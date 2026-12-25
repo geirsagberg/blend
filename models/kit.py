@@ -1,0 +1,237 @@
+"""Small mesh-building helpers on top of bpy. Units are metres, Z is up, +Y is forward."""
+
+import math
+import random
+
+import bpy
+from mathutils import Matrix, Vector, noise
+
+PALETTE = {
+    "concrete": "#cbb5ab",
+    "concrete_dark": "#8b7f92",
+    "slab": "#e6d0bd",
+    "steel": "#2f2a3d",
+    "frame": "#3a3146",
+    "rock": "#6b6078",
+    "grass": "#7d8a4a",
+    "pine": "#56663f",
+    "blossom": "#e5688a",
+    "trunk": "#43303a",
+    "window": "#ffc987",
+    "glass": "#8d93b8",
+    "lamp": "#ffe2ae",
+    "ceramic": "#f0e3d3",
+    "brass": "#b9824a",
+    "solar": "#9a96ec",
+    "awning": "#c2334f",
+    "awning_gold": "#eaa24a",
+    "coral": "#ff7a55",
+    "purple": "#5b3b8c",
+    "glove": "#332d3d",
+    "glove_light": "#554c60",
+    "indigo": "#33357c",
+    "cream": "#eedfc7",
+    "ink": "#17131f",
+    "skin": "#c47a52",
+    "skin_dark": "#7d4a3a",
+    "jacket": "#5a5160",
+    "brow": "#2b45d4",
+    "iris": "#9a5a26",
+    "mouth": "#7a1f33",
+    "teal": "#2fb3a4",
+    "pitch": "#86a84e",
+    "wood": "#7b4a3c",
+    "harlequin": "#ffffff",
+}
+EMISSIVE = {"window", "lamp"}
+
+
+def _linear(channel):
+    return channel / 12.92 if channel <= 0.04045 else ((channel + 0.055) / 1.055) ** 2.4
+
+
+def material(name):
+    if name in bpy.data.materials:
+        return bpy.data.materials[name]
+    rgb = [_linear(int(PALETTE[name][i : i + 2], 16) / 255) for i in (1, 3, 5)]
+    mat = bpy.data.materials.new(name)
+    mat.use_nodes = True
+    mat.use_backface_culling = False
+    bsdf = mat.node_tree.nodes["Principled BSDF"]
+    bsdf.inputs["Base Color"].default_value = (*rgb, 1)
+    bsdf.inputs["Roughness"].default_value = 0.8
+    if name in EMISSIVE:
+        bsdf.inputs["Emission Color"].default_value = (*rgb, 1)
+        bsdf.inputs["Emission Strength"].default_value = 1
+    if name == "harlequin":
+        node = mat.node_tree.nodes.new("ShaderNodeTexImage")
+        node.image = _harlequin_image()
+        mat.node_tree.links.new(node.outputs["Color"], bsdf.inputs["Base Color"])
+    return mat
+
+
+def _harlequin_image(size=256):
+    image = bpy.data.images.new("harlequin", size, size)
+    dark = [int(PALETTE["ink"][i : i + 2], 16) / 255 + 0.05 for i in (1, 3, 5)]
+    light = [int(PALETTE["cream"][i : i + 2], 16) / 255 for i in (1, 3, 5)]
+    pixels = []
+    for y in range(size):
+        for x in range(size):
+            u, v = (x + 0.5) / size - 0.5, (y + 0.5) / size - 0.5
+            pixels += [*(light if abs(u) + abs(v) < 0.5 else dark), 1]
+    image.pixels = pixels
+    image.pack()
+    return image
+
+
+class Part:
+    """Collects primitives into one mesh object with a material per face."""
+
+    def __init__(self, name):
+        self.name = name
+        self.verts, self.faces, self.mats, self.smooth, self.uvs = [], [], [], [], []
+        self.matrix = Matrix()
+
+    def at(self, x=0, y=0, z=0, rz=0, rx=0, ry=0, scale=1):
+        """Set the transform for the primitives that follow."""
+        self.matrix = (
+            Matrix.Translation((x, y, z))
+            @ Matrix.Rotation(rz, 4, "Z")
+            @ Matrix.Rotation(ry, 4, "Y")
+            @ Matrix.Rotation(rx, 4, "X")
+            @ Matrix.Scale(scale, 4)
+        )
+        return self
+
+    def add(self, verts, faces, mat, smooth=False, uvs=None):
+        base = len(self.verts)
+        self.verts += [self.matrix @ Vector(v) for v in verts]
+        for face in faces:
+            self.faces.append([base + i for i in face])
+            self.mats.append(mat)
+            self.smooth.append(smooth)
+            self.uvs.append([uvs[i] if uvs else (0, 0) for i in face])
+        return self
+
+    def box(self, center, size, mat, taper=1.0):
+        cx, cy, cz = center
+        x, y, z = (s / 2 for s in size)
+        verts = [
+            (cx + sx * x * k, cy + sy * y * k, cz + sz * z)
+            for sz, k in ((-1, 1), (1, taper))
+            for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))
+        ]
+        faces = [(3, 2, 1, 0), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
+        return self.add(verts, faces, mat)
+
+    def tube(self, path, radius, mat, sides=12, caps=True, smooth=True, uv_scale=(1, 1)):
+        """Sweep a circle along a path. `radius` is a number or one number per point."""
+        path = [Vector(p) for p in path]
+        radii = radius if isinstance(radius, (list, tuple)) else [radius] * len(path)
+        verts, uvs, faces = [], [], []
+        side = None
+        length = 0
+        for i, point in enumerate(path):
+            tangent = (path[min(i + 1, len(path) - 1)] - path[max(i - 1, 0)]).normalized()
+            if side is None:
+                side = tangent.orthogonal().normalized()
+            side = (side - tangent * side.dot(tangent)).normalized()
+            up = tangent.cross(side)
+            length += (point - path[i - 1]).length if i else 0
+            for j in range(sides + 1):
+                a = 2 * math.pi * j / sides
+                verts.append(point + (side * math.cos(a) + up * math.sin(a)) * radii[i])
+                uvs.append((j / sides * uv_scale[0], length * uv_scale[1]))
+        ring = sides + 1
+        for i in range(len(path) - 1):
+            for j in range(sides):
+                a = i * ring + j
+                faces.append((a, a + 1, a + ring + 1, a + ring))
+        self.add(verts, faces, mat, smooth, uvs)
+        if caps:
+            self.add(verts[:sides][::-1], [tuple(range(sides))], mat)
+            self.add(verts[-ring:-1], [tuple(range(sides))], mat)
+        return self
+
+    def beam(self, a, b, width, mat):
+        """A square beam between two points."""
+        return self.tube([a, b], width / math.sqrt(2), mat, sides=4, smooth=False)
+
+    def blob(self, center, size, mat, bumps=0.0, freq=1.0, seed=0, rings=10, sides=16, smooth=True):
+        """An ellipsoid with optional noise, for foliage, heads and rocks."""
+        c, s = Vector(center), Vector(size)
+        verts, faces = [], []
+        for i in range(rings + 1):
+            lat = math.pi * i / rings
+            for j in range(sides):
+                lon = 2 * math.pi * j / sides
+                d = Vector((math.sin(lat) * math.cos(lon), math.sin(lat) * math.sin(lon), math.cos(lat)))
+                k = 1 + bumps * noise.noise(d * freq + Vector((seed * 7.3, seed * 1.7, 0)))
+                verts.append((c.x + d.x * s.x * k, c.y + d.y * s.y * k, c.z + d.z * s.z * k))
+        for i in range(rings):
+            for j in range(sides):
+                a, b = i * sides + j, i * sides + (j + 1) % sides
+                faces.append((a, a + sides, b + sides, b))
+        return self.add(verts, faces, mat, smooth)
+
+    def build(self):
+        mesh = bpy.data.meshes.new(self.name)
+        mesh.from_pydata(self.verts, [], self.faces)
+        names = list(dict.fromkeys(self.mats))
+        for name in names:
+            mesh.materials.append(material(name))
+        layer = mesh.uv_layers.new(name="UVMap")
+        for polygon, mat, smooth, uvs in zip(mesh.polygons, self.mats, self.smooth, self.uvs):
+            polygon.material_index = names.index(mat)
+            polygon.use_smooth = smooth
+            for loop, uv in zip(polygon.loop_indices, uvs):
+                layer.data[loop].uv = uv
+        mesh.validate()
+        obj = bpy.data.objects.new(self.name, mesh)
+        bpy.context.scene.collection.objects.link(obj)
+        return obj
+
+
+def bezier(a, b, c, d, steps=10):
+    a, b, c, d = map(Vector, (a, b, c, d))
+    out = []
+    for i in range(steps + 1):
+        t = i / steps
+        out.append(a * (1 - t) ** 3 + b * 3 * t * (1 - t) ** 2 + c * 3 * t * t * (1 - t) + d * t**3)
+    return out
+
+
+def rounded_path(points, radius, steps=6):
+    """A polyline with its corners rounded, for pipework."""
+    pts = [Vector(p) for p in points]
+    out = [pts[0]]
+    for prev, corner, nxt in zip(pts, pts[1:], pts[2:]):
+        a = corner + (prev - corner).normalized() * radius
+        b = corner + (nxt - corner).normalized() * radius
+        for i in range(steps + 1):
+            t = i / steps
+            out.append(a * (1 - t) ** 2 + corner * 2 * t * (1 - t) + b * t * t)
+    return [*out, pts[-1]]
+
+
+def person(part, x, y, z, rz=0, sitting=False, seed=0, scale=1.0, running=False):
+    """A simple painted figure, about 1.75 m tall."""
+    rng = random.Random(seed)
+    top = rng.choice(["cream", "indigo", "awning", "jacket", "teal", "awning_gold", "purple", "ceramic"])
+    legs = rng.choice(["indigo", "glove", "jacket", "steel"])
+    skin = rng.choice(["skin", "skin_dark", "skin"])
+    part.at(x, y, z, rz=rz, scale=scale)
+    hip = 0.5 if sitting else 0.9
+    for side in (-1, 1):
+        if sitting:
+            part.tube([(side * 0.1, 0, hip), (side * 0.11, 0.42, hip), (side * 0.11, 0.45, 0.05)], [0.09, 0.08, 0.055], legs, 7)
+        else:
+            stride = side * (0.42 if running else 0.05)
+            part.tube([(side * 0.09, 0, hip), (side * 0.1, stride * 0.7 + 0.05, 0.48), (side * 0.1, stride, 0.03)], [0.1, 0.08, 0.055], legs, 7)
+        reach = rng.uniform(0.1, 0.35)
+        part.tube([(side * 0.19, 0, hip + 0.5), (side * 0.26, 0.05, hip + 0.24), (side * 0.2, reach, hip + rng.uniform(0.05, 0.3))], [0.065, 0.055, 0.04], top, 7)
+    part.tube([(0, 0, hip - 0.05), (0, 0, hip + 0.2), (0, 0.01, hip + 0.45), (0, 0.01, hip + 0.57)], [0.15, 0.15, 0.2, 0.09], top, 9)
+    part.tube([(0, 0.01, hip + 0.55), (0, 0.02, hip + 0.68)], 0.05, skin, 7)
+    part.blob((0, 0.03, hip + 0.77), (0.095, 0.11, 0.13), skin, rings=8, sides=10)
+    part.blob((0, -0.01, hip + 0.81), (0.115, 0.12, 0.13), "ink", bumps=0.3, freq=2, seed=seed, rings=7, sides=9)
+    part.at()

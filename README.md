@@ -4,6 +4,13 @@ A first-person parkour game about Pim, a puppeteer, and Pom, the grappling hook 
 
 ![Pim and Pom trade grins on the outside of a commuter train](concepts/train.webp)
 
+## Gameplay concept
+
+In a ten-second first-person run, Pim vaults, leaps and swings twice through Saltcourt, then lands on the train. Pom winks. The look combines the open dawn sky of [Dawn](concepts/dawn.webp) with the painted planes of [Partners in crime](concepts/train.webp).
+
+- [`models`](models) holds the models as `.glb` files, with rigged hands and Pom's expressions as shape keys. They are built in Blender by [`build.py`](models/build.py), so edit the scripts rather than the files. Rebuild all with `bun run models`, or name the ones you want.
+- [`film`](film) holds the three.js scene, the painted look, the flight path and the synthesised sound. Render the video to `concepts/gameplay.mp4` with `bun run film`; the file is not in the repository. This needs `ffmpeg` and Playwright's Chromium (`bunx playwright-core install chromium`).
+
 ## The swing
 
 Sprint off a rooftop, catch the underside of a train line and swing low over a night market. Release into a vault as the train passes overhead. Someone’s still singing karaoke in the window you just flew past.
