@@ -71,7 +71,7 @@ vec3 room(vec2 at, vec3 view, float h) {
   return lamp * light * (1. - .6 * shelf) * (1. - .88 * there) * (1. - .45 * curtain);
 }
 
-/** The light that a pool with a glass floor throws on what lies below it: still turquoise, and warm ripples that move. */
+/** The light that a pool with a glass floor throws on what lies below it: soft daylight, and a few patches of ripples that wander. */
 vec3 throughPool(vec3 p, vec3 n, float wet) {
   float under = uPoolGlass.x - p.y;
   vec2 out_ = max(max(uPool.xy - p.xz, p.xz - uPool.zw), 0.);
@@ -80,19 +80,29 @@ vec3 throughPool(vec3 p, vec3 n, float wet) {
   // Light leaves the water in every direction. What reaches a wall comes in at a slant, so the ripples lie across it as streaks and keep their shape.
   float up_ = max(n.y, 0.);
   vec3 to = normalize(vec3(n.x * .55 + .1, 1., n.z * .55 + mix(.62, .16, up_)));
-  float facing = max(.22, dot(n, to)) * mix(1.7, 1., up_);
   vec2 at = p.xz + to.xz / to.y * max(under, 0.);
   vec2 edge = min(at - uPool.xy, uPool.zw - at);
   float inside = smoothstep(-.3 - .22 * under, .3 + .1 * under, min(edge.x, edge.y)) * smoothstep(0., .3, under);
-  float ripple = mix(textureLod(uRipples, at / 8., 1.5 + under * .12).r, textureLod(uRipples, at / 8., 3.6).r, .3 * (1. - up_));
-  // The waves let the light through in patches that wander.
-  float gate = smoothstep(mix(.57, .47, up_), .72, noise(vec3(at * vec2(.42, .30), uTime * .10)) * .7 + noise(vec3(at * 1.1, uTime * .16 + 4.)) * .3);
-  vec3 light = (mix(vec3(.05, .13, .12), vec3(.10, .80, .68), up_ * wet * mix(.35, 1., gate)) + mix(vec3(1., .60, .22), vec3(.80, .86, .48), up_) * pow(ripple, 2.) * mix(.03, mix(2.9, 2.2, up_), gate)) * inside;
+  // Far away the ripples blend together. Drawn sharp there, they would flicker.
+  float blur = max(.8, log2(distance(p, cameraPosition) * .22) + up_);
+  vec3 light = mix(vec3(.37, .335, .29), vec3(.27, .28, .26), up_) * smoothstep(-1.4, .1, n.y) * inside;
+  #if KIND != 7
+  if (inside > .01) {
+    float gate = smoothstep(mix(.60, .49, up_), mix(.74, .72, up_), noise(vec3(at * .33, uTime * .035)) * .75 + noise(vec3(at * 1.1, uTime * .05 + 4.)) * .25);
+    if (gate > 0.) {
+      float ripple = min(textureLod(uRipples, at / 6.5, blur).r, 3.);
+      light += mix(vec3(1., .43, .09) * 1.45, vec3(.30, .95, .72) * (2. + 7. * wet), up_) * (ripple * ripple + .12 * up_) * gate * inside;
+    }
+  }
   // Beside the pool only stray glints get through.
-  vec2 far = p.xz + to.xz / to.y * (under + 9.);
-  float stray = smoothstep(uPoolGlass.z, uPoolGlass.z * .4, beside) * (1. - inside) * smoothstep(-7., -4., under);
-  if (stray > .01) light += vec3(1., .72, .38) * (.35 + pow(textureLod(uRipples, far / 13., 3.6).r, 1.8)) * smoothstep(.52, .74, noise(vec3(far * .55, uTime * .07)) * .7 + noise(vec3(far * 1.7, uTime * .1)) * .3) * stray * .9;
-  return light * facing * uPoolGlass.y;
+  float stray = smoothstep(uPoolGlass.z, uPoolGlass.z * .4, beside) * (1. - inside) * smoothstep(-7., -4., under) * .6;
+  if (stray > .01) {
+    vec2 far = p.xz + to.xz / to.y * (under + 9.);
+    float gate = smoothstep(.54, .74, noise(vec3(far * .4, uTime * .03)) * .7 + noise(vec3(far * 1.5, uTime * .05)) * .3);
+    if (gate > 0.) light += vec3(1., .72, .38) * (.35 + pow(textureLod(uRipples, far / 13., max(2.6, blur)).r, 1.8)) * gate * stray;
+  }
+  #endif
+  return light * uPoolGlass.y;
 }
 `;
 
@@ -237,9 +247,9 @@ vec3 glowColor = diffuse; float wetness = max(uWet, uSoaked);
   vec2 block13 = vec2(floor(at13.x / size13.x), row13), in13 = (fract(at13 / size13) - .5) * size13;
   float tone13 = hash(vec3(block13, 5.)), worn13 = noise(vSpot * 9.) * .5 + noise(vSpot * 27.) * .5;
   float gap13 = min(size13.x * .5 - abs(in13.x), size13.y * .5 - abs(in13.y)) - .012 * worn13;
-  float seam13 = abs(flatN.y) > .6 ? .013 : .005, joint13 = smoothstep(seam13 + soft13, seam13, gap13) * min(1., 3.2 * seam13 / soft13), rim13 = smoothstep(.05, .01, gap13) * (1. - joint13);
+  float seam13 = abs(flatN.y) > .6 ? .012 : .006, joint13 = smoothstep(seam13 + soft13, seam13, gap13) * min(1., 4.5 * seam13 / soft13), rim13 = smoothstep(.05, .01, gap13) * (1. - joint13);
   diffuseColor.rgb *= (.87 + .26 * tone13) * mix(vec3(.97, 1., 1.02), vec3(1.05, 1., .93), fract(tone13 * 13.)) * (.80 + .40 * worn13);
-  diffuseColor.rgb *= mix(1., abs(flatN.y) > .6 ? .38 : .52, joint13) * (1. + .16 * rim13 * worn13);
+  diffuseColor.rgb *= mix(1., abs(flatN.y) > .6 ? .38 : .46, joint13) * (1. + .16 * rim13 * worn13);
   diffuseColor.rgb *= 1. - .35 * smoothstep(.66, .78, noise(vSpot * 5.) * .6 + worn13 * .4);
   bumpN = normalize(bumpN + (worn13 - .5) * .1);
   // No two flags lie quite level, so each gives back its own piece of a reflection.
@@ -309,12 +319,23 @@ ${THREE.ShaderChunk.envmap_physical_pars_fragment.replaceAll("textureLod( envMap
 const SKY_SHARE = /* glsl */ `
 float open_ = skyOpen(vWorld.y);
 #ifndef HELD
-  if (uPoolGlass.y > 0. && vWorld.y < uPoolGlass.x) { vec2 in_ = min(vWorld.xz - uPool.xy, uPool.zw - vWorld.xz); open_ *= 1. - .42 * smoothstep(-2., 5., min(in_.x + 3., in_.y)); }
+  if (uPoolGlass.y > 0. && vWorld.y < uPoolGlass.x) { vec2 in_ = min(vWorld.xz - uPool.xy, uPool.zw - vWorld.xz); open_ *= 1. - .3 * smoothstep(-2., 5., min(in_.x + 3., in_.y)); }
 #endif
 #ifndef HELD
   open_ *= mix(.55, 1., smoothstep(-1., .6, worldFlat.y)); // undersides see little of the sky
 #endif
 irradiance *= open_; radiance *= open_ * open_;
+#ifndef HELD
+  if (uPoolGlass.y > 0. && wetHere > .02 && vWorld.y < uPoolGlass.x) {
+    // Under the pool, wet ground still mirrors the sky at the ends of the street, where the ray gets out before it meets the glass.
+    vec3 ray_ = reflect(normalize(vWorld - cameraPosition), worldFlat);
+    vec2 out_ = vWorld.xz + ray_.xz * (uPoolGlass.x - vWorld.y) / max(ray_.y, .02);
+    // A ray that leans to the side meets a wall first.
+    vec2 ends_ = vWorld.xz + ray_.xz * (mix(uPool.y, uPool.w, step(0., ray_.z)) - vWorld.z) / ray_.z;
+    float free_ = smoothstep(-1., 3., min(ends_.x - uPool.x, uPool.z - ends_.x));
+    radiance *= mix(1., .4 / (open_ * open_), smoothstep(-2., 9., max(uPool.y - out_.y, out_.y - uPool.w)) * free_);
+  }
+#endif
 #ifndef HELD
   reflectedLight.directDiffuse += diffuseColor.rgb * throughPool(vWorld, worldFlat, wetHere);
 #endif

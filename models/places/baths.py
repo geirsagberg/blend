@@ -17,7 +17,7 @@ GLASS, DECK = 7.9, 10.95
 ARCHES = [0, 6.2, 12.4, 18.6, 24.8, 31]
 CAP = 4.25
 
-kit.PALETTE |= {"glazed": "#c4c6c4", "seam": "#6a6c6a", "dressed": "#a39a88", "limestone": "#b3a68c", "parlor": "#f29a3e", "soil": "#33271d", "copper": "#5c7a74", "stoneware": "#6d645a", "riveted": "#46525a", "joinery": "#36424a", "bloom": "#d8d2bd", "coping": "#a49a8a", "canvas": "#6e2d2f", "lantern": "#ff9d3f", "pink": "#c27f94"}
+kit.PALETTE |= {"capital": "#a39d92", "glazed": "#c4c6c4", "seam": "#6a6c6a", "dressed": "#a39a88", "limestone": "#b3a68c", "parlor": "#f29a3e", "soil": "#33271d", "copper": "#5c7a74", "stoneware": "#6d645a", "riveted": "#46525a", "joinery": "#36424a", "bloom": "#d8d2bd", "coping": "#a49a8a", "canvas": "#6e2d2f", "lantern": "#ff9d3f", "pink": "#c98a9c"}
 
 
 def turned(x, y, rz):
@@ -38,19 +38,19 @@ def stone(part, x0, x1, y0, y1, z0, z1, mat="dressed", chamfer=0.0):
     return part.box(((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), (x1 - x0, y1 - y0, z1 - z0), mat)
 
 
-def rivet(part, points, out, size=0.045, mat="riveted"):
+def rivet(part, points, out, size=0.045, mat="riveted", sides=6):
     """Round heads on a face that looks along `out`."""
     n = Vector(out).normalized()
     u = n.orthogonal().normalized()
     v = n.cross(u)
     for p in points:
         p = Vector(p)
-        rim = [p + (u * math.cos(TAU * i / 6) + v * math.sin(TAU * i / 6)) * size for i in range(6)]
-        mid = [p + n * size * 0.6 + (u * math.cos(TAU * i / 6) + v * math.sin(TAU * i / 6)) * size * 0.6 for i in range(6)]
-        part.add([*rim, *mid], [(i, (i + 1) % 6, 6 + (i + 1) % 6, 6 + i) for i in range(6)] + [tuple(range(6, 12))], mat, True)
+        rim = [p + (u * math.cos(TAU * i / sides) + v * math.sin(TAU * i / sides)) * size for i in range(sides)]
+        mid = [p + n * size * 0.6 + (u * math.cos(TAU * i / sides) + v * math.sin(TAU * i / sides)) * size * 0.6 for i in range(sides)]
+        part.add([*rim, *mid], [(i, (i + 1) % sides, sides + (i + 1) % sides, sides + i) for i in range(sides)] + [tuple(range(sides, 2 * sides))], mat, True)
 
 
-def interior(part, to, x, z0, w, h, deep, seed):
+def interior(part, to, x, z0, w, h, deep, seed, plain=False):
     """A small lit room behind a window: a glowing wall, shelves and what the baths keep on them."""
     rng = random.Random(seed)
     quad = lambda verts, mat, uvs=None: part.add([to(*v) for v in verts], [(0, 1, 2, 3)], mat, False, uvs)
@@ -70,28 +70,28 @@ def interior(part, to, x, z0, w, h, deep, seed):
         quad([(a, deep - 0.34, z), (b, deep - 0.34, z), (b, deep - 0.02, z), (a, deep - 0.02, z)], "wood")
         quad([(a, deep - 0.34, z - 0.04), (b, deep - 0.34, z - 0.04), (b, deep - 0.34, z), (a, deep - 0.34, z)], "wood")
         at = a + 0.1
-        while at < b - 0.12:
+        while at < b - 0.12 and not plain:
             size = rng.uniform(0.09, 0.17)
             kind = rng.random()
             if kind < 0.5:  # folded towels
-                for i in range(rng.randint(1, 3)):
-                    part.blob(to(at + size, deep - 0.2, z + 0.05 + i * 0.09), (size, size * 0.8, 0.05), rng.choice(["cream", "cream", "cream"]), rings=4, sides=7)
+                tall = 0.08 * rng.randint(1, 3)
+                part.add([to(at + size + q * size * 0.9, deep - 0.2 + o * 0.12, z + h_) for h_ in (0.005, tall) for q, o in ((-1, -1), (1, -1), (1, 1), (-1, 1))], [(4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (3, 0, 4, 7)], "cream")
             elif kind < 0.8:  # jars and jugs
                 tall = rng.uniform(0.14, 0.32)
                 part.tube([to(at + size, deep - 0.2, z), to(at + size, deep - 0.2, z + tall * 0.7), to(at + size, deep - 0.2, z + tall)], [size * 0.7, size * 0.8, size * 0.35], rng.choice(["glaze", "ceramic", "wood"]), 7)
             at += size * 2 + rng.uniform(0.03, 0.25)
 
 
-def wall(part, x, y, rz, a0, a1, z0, z1, holes=(), depth=0.45, mat="dressed", seed=1):
+def wall(part, x, y, rz, a0, a1, z0, z1, holes=(), depth=0.45, mat="dressed", seed=1, plain=False):
     """A stone wall that faces -Y before it is turned by `rz`, from `a0` to `a1` along itself, with arched openings side by side.
-    A hole is (middle, width, sill, spring, rise, kind), where kind is `window`, `door` or `open`."""
+    A hole is (middle, width, sill, spring, rise, kind), where kind is `window`, `door` or `open`. A `plain` wall is one that nobody comes close to."""
     to = turned(x, y, rz)
     slab = lambda a, b, c, d: b - a > 0.01 and d - c > 0.01 and part.add(
         [to(p, o, q) for o in (0, depth) for p, q in ((a, c), (b, c), (b, d), (a, d))],
         [(0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)], mat)
     at = a0
     for n, (mid, w, sill, spring, rise, kind) in enumerate(sorted(holes)):
-        r, steps = w / 2, 14
+        r, steps = w / 2, 8 if plain else 14
         slab(at, mid - r, z0, z1)
         slab(mid - r, mid + r, z0, sill)
         arc = [(mid - r * math.cos(math.pi * i / steps), spring + rise * math.sin(math.pi * i / steps)) for i in range(steps + 1)]
@@ -100,7 +100,7 @@ def wall(part, x, y, rz, a0, a1, z0, z1, holes=(), depth=0.45, mat="dressed", se
             part.add([to(pa, 0, qa), to(pb, 0, qb), to(pb, depth, qb), to(pa, depth, qa)], [(0, 3, 2, 1)], "limestone")
         # Wedge-shaped stones over the opening and long ones up its sides, each a little apart from the next.
         band = 0.26 + 0.07 * w
-        count = 2 * round((w * 1.2 + rise) / 0.8) + 1
+        count = 2 * round((w * 1.2 + rise) / (1.6 if plain else 0.8)) + 1
         for i in range(count):
             t0, t1 = (math.pi * (i + e) / count for e in (0.03, 0.97))
             proud = 0.05 + (0.05 if i == count // 2 else 0)
@@ -111,19 +111,19 @@ def wall(part, x, y, rz, a0, a1, z0, z1, holes=(), depth=0.45, mat="dressed", se
             part.add([to(p, o, q) for o in (-0.14, depth) for p, q in ((mid - r - 0.14, sill - 0.14), (mid + r + 0.14, sill - 0.14), (mid + r + 0.14, sill), (mid - r - 0.14, sill))],
                      [(0, 1, 2, 3), (0, 4, 5, 1), (3, 2, 6, 7)], "limestone")
         if kind != "open":
-            joinery(part, to, mid, w, sill, spring, rise, depth * 0.55, kind)
-            interior(part, to, mid, sill if kind == "window" else z0 + 0.02, w, spring + rise - (sill if kind == "window" else z0), depth + 0.5, seed * 31 + n)
+            joinery(part, to, mid, w, sill, spring, rise, depth * 0.55, kind, plain)
+            interior(part, to, mid, sill if kind == "window" else z0 + 0.02, w, spring + rise - (sill if kind == "window" else z0), depth + 0.5, seed * 31 + n, plain)
         at = mid + r
     slab(at, a1, z0, z1)
 
 
-def joinery(part, to, mid, w, sill, spring, rise, back, kind):
+def joinery(part, to, mid, w, sill, spring, rise, back, kind, plain=False):
     """The frame of a window or a pair of doors, with panes about 35 cm wide."""
     r = w / 2
     top = lambda p: spring + rise * math.sqrt(max(0, 1 - ((p - mid) / r) ** 2))
     bar = lambda a, b, c, d, thick=0.08, mat="joinery": part.add(
         [to(p, o, q) for o in (back - thick / 2, back + thick / 2) for p, q in ((a, c), (b, c), (b, d), (a, d))],
-        [(0, 1, 2, 3), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)], mat)
+        [(0, 1, 2, 3)] if plain else [(0, 1, 2, 3), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)], mat)
     panel = 0.95 if kind == "door" else 0
     leaves_ = max(1, round(w / 0.85)) if kind == "door" else 1
     wide = w / leaves_
@@ -152,7 +152,7 @@ def joinery(part, to, mid, w, sill, spring, rise, back, kind):
         half = r * math.sqrt(1 - 0.25)
         bar(mid - half, mid + half, q - 0.018, q + 0.018, 0.05)
     arc = [(mid - r * math.cos(math.pi * i / 14), spring + rise * math.sin(math.pi * i / 14)) for i in range(15)]
-    part.tube([to(mid + (p - mid) * 0.98, back, spring + (q - spring) * 0.98) for p, q in arc], 0.075, "joinery", 4, caps=False, smooth=False)
+    part.tube([to(mid + (p - mid) * 0.98, back, spring + (q - spring) * 0.98) for p, q in arc], 0.075, "joinery", 3 if plain else 4, caps=False, smooth=False)
 
 
 def lantern(part, x, y, z, rz, scale=1.0):
@@ -181,7 +181,7 @@ def curve(t, spring, crown):
     return spring + (crown - spring) * (0.5 * math.sqrt(max(0, 1 - t * t * 0.985)) + 0.5 * (1 - t * t))
 
 
-def rib(part, y, spring, crown, thick=0.62):
+def rib(part, y, spring, crown, thick=0.62, wide=0.24, bolt=0.06):
     """A riveted arch across the street: a web between two flanges. `crown` is the height of its underside in the middle."""
     n = 40
     half = HALF - 0.62
@@ -208,12 +208,12 @@ def rib(part, y, spring, crown, thick=0.62):
         part.add(verts, faces, mat)
 
     strip(0.05, lambda i: deep[i] - 0.05, -0.1, 0.1, "riveted")
-    strip(0, 0.06, -0.24, 0.24, "riveted")
-    strip(lambda i: deep[i] - 0.06, lambda i: deep[i], -0.24, 0.24, "riveted")
+    strip(0, 0.06, -wide, wide, "riveted")
+    strip(lambda i: deep[i] - 0.06, lambda i: deep[i], -wide, wide, "riveted")
     for s in (-1, 1):
         for i in range(1, n):
             p, m = points[i] + Vector((0, s * 0.1, 0)), normal[i]
-            rivet(part, [p + m * 0.15, p + m * (deep[i] - 0.15)], (0, s, 0), 0.06)
+            rivet(part, [p + m * (0.09 + bolt), p + m * (deep[i] - 0.09 - bolt)], (0, s, 0), bolt, sides=10 if bolt > 0.07 else 6)
     return points, normal, deep
 
 
@@ -240,53 +240,74 @@ def shoe(part, x, y, inward, top):
 def pier(part, x, y, s, wide=1.25, out=1.0):
     """A stone pier against the wall, with a plinth and a heavy cap that the arch stands on."""
     a, b = sorted((x, x + s * out))
-    grow = lambda k, z0, z1, cut=0.0: stone(part, a - (k if s < 0 else 0), b + (k if s > 0 else 0), y - wide / 2 - k, y + wide / 2 + k, z0, z1, "dressed", cut)
+    grow = lambda k, z0, z1, cut=0.0, mat="dressed": stone(part, a - (k if s < 0 else 0), b + (k if s > 0 else 0), y - wide / 2 - k, y + wide / 2 + k, z0, z1, mat, cut)
     grow(0.16, -0.05, 0.95, 0.14)
-    grow(0, 0.9, CAP - 0.75)
-    grow(0.08, CAP - 0.78, CAP - 0.62, 0.0)
-    grow(0.18, CAP - 0.64, CAP, 0.05)
+    grow(0, 0.9, CAP - 0.95)
+    # The capital is one block of limestone that leans out from the pier and carries the steel.
+    low, high = [], []
+    for ring, k, z in ((low, 0.0, CAP - 0.98), (high, 0.22, CAP - 0.68)):
+        ring += [(p, q, z) for p, q in ((a - (k if s < 0 else 0), y - wide / 2 - k), (b + (k if s > 0 else 0), y - wide / 2 - k), (b + (k if s > 0 else 0), y + wide / 2 + k), (a - (k if s < 0 else 0), y + wide / 2 + k))]
+    part.add(low + high, [(i, (i + 1) % 4, 4 + (i + 1) % 4, 4 + i) for i in range(4)], "capital")
+    grow(0.22, CAP - 0.68, CAP, 0.06, "capital")
+
+
+def arch():
+    """One arch under the glass with the two shoes it stands in. It lies along x at y 0."""
+    part = Part("baths_arch")
+    rib(part, 0, CAP + 0.35, GLASS - 0.62)
+    for x, s in ((WEST, 1), (EAST, -1)):
+        shoe(part, x, 0, s, GLASS)
+    part.box((MIDDLE, 0, GLASS - 0.03), (HALF * 2, 0.12, 0.05), "riveted")
+    return part.build()
+
+
+FRONT = 6.0
+"""The first arch hangs lower than the ones behind it, since it also carries the end of the pool."""
+
+
+def front():
+    """The first arch: deep and heavy, with posts and braces up to the frame of the pool."""
+    part = Part("baths_front")
+    points, normal, deep = rib(part, 0, CAP + 0.35, FRONT, 0.9, 0.34, 0.085)
+    for x, s in ((WEST, 1), (EAST, -1)):
+        shoe(part, x, 0, s, GLASS)
+        rivet(part, [(x + s * (0.52 + a), -0.40, CAP + 0.55 + b) for a in (-0.3, 0.3) for b in (-0.28, 0.28)], (0, -1, 0), 0.12, sides=12)
+    fascia = GLASS - 0.55
+    tops = [(p + m * d) for p, m, d in zip(points, normal, deep)]
+    height = lambda x: next((a.lerp(b, (x - a.x) / max(1e-6, b.x - a.x)).z for a, b in zip(tops, tops[1:]) if a.x <= x <= b.x), fascia)
+    for s in (-1, 1):
+        xs = [MIDDLE + s * (HALF - d) for d in (0.75, 2.0, 3.3, 4.8)]
+        for a in xs[1:]:
+            part.box((a, 0, (height(a) + fascia) / 2), (0.2, 0.16, max(0.05, fascia - height(a) + 0.1)), "riveted")
+        for a, b in zip(xs, xs[1:]):
+            part.beam((a, 0, fascia), (b, 0, height(b) + 0.05), 0.15, "riveted")
+    return part.build()
+
+
+def end():
+    """The frame around the window at one end of the pool, seen from the south."""
+    part = Part("baths_end")
+    part.box((MIDDLE, 0.26, GLASS - 0.27), (HALF * 2, 0.12, 0.55), "riveted")
+    for z in (GLASS - 0.53, GLASS - 0.02):
+        part.box((MIDDLE, 0.28, z), (HALF * 2, 0.6, 0.07), "riveted")
+    rivet(part, [(WEST + 0.3 + k * 0.63, 0.195, GLASS - 0.27 + q) for k in range(30) for q in (-0.17, 0.17)], (0, -1, 0), 0.036)
+    face = -0.06
+    part.box((MIDDLE, face, GLASS + 0.12), (HALF * 2 + 0.1, 0.3, 0.26), "riveted")
+    part.box((MIDDLE, face, DECK - 0.38), (HALF * 2 + 0.1, 0.3, 0.34), "riveted")
+    rivet(part, [(WEST + 0.2 + k * 0.5, face - 0.15, DECK - 0.38) for k in range(38)], (0, -1, 0), 0.035)
+    for x in (WEST + 0.17, WEST + HALF * 0.47, WEST + HALF * 1.41, EAST - 0.17):
+        part.box((x, face, (GLASS + DECK) / 2 - 0.1), (0.34, 0.26, DECK - GLASS - 0.4), "riveted")
+        part.box((x, face - 0.15, (GLASS + DECK) / 2 - 0.1), (0.2, 0.06, DECK - GLASS - 0.4), "riveted")
+        rivet(part, [(x + q, face - 0.135, GLASS + 0.4 + k * 0.33) for k in range(7) for q in (-0.135, 0.135)], (0, -1, 0), 0.026)
+    for x in (WEST + 0.17, EAST - 0.17):
+        for z in (GLASS + 0.42, DECK - 0.7):
+            part.box((x, face - 0.14, z), (0.5, 0.05, 0.4), "riveted")
+    return part.build()
 
 
 def pool():
-    """The steel that carries the pool: arches from pier to pier, the bars under the glass, and the frame of its two ends."""
+    """The bars under the glass along the pool, and the beams that seat it on the walls."""
     part = Part("baths_pool")
-    for i, y in enumerate(ARCHES):
-        end = y in (0, LONG)
-        y = y + (0.28 if y == 0 else -0.28 if y == LONG else 0)
-        crown = GLASS - 0.62 - (0.5 if end else 0)
-        points, normal, deep = rib(part, y, CAP + 0.35, crown)
-        for x, s in ((WEST, 1), (EAST, -1)):
-            shoe(part, x, y, s, GLASS)
-        if not end:
-            continue
-        # Between the arch and the frame of an end stand posts and braces.
-        out = -1 if y < 1 else 1
-        fascia = GLASS - 0.55
-        tops = [(p + m * d) for p, m, d in zip(points, normal, deep)]
-        height = lambda x: next((a.lerp(b, (x - a.x) / max(1e-6, b.x - a.x)).z for a, b in zip(tops, tops[1:]) if a.x <= x <= b.x), fascia)
-        for s in (-1, 1):
-            xs = [MIDDLE + s * (HALF - d) for d in (0.75, 2.0, 3.3, 4.8)]
-            for a in xs[1:]:
-                part.box((a, y, (height(a) + fascia) / 2), (0.2, 0.16, max(0.05, fascia - height(a) + 0.1)), "riveted")
-            for a, b in zip(xs, xs[1:]):
-                part.beam((a, y, fascia), (b, y, height(b) + 0.05), 0.15, "riveted")
-        part.box((MIDDLE, y + out * 0.02, GLASS - 0.27), (HALF * 2, 0.12, 0.55), "riveted")
-        for z in (GLASS - 0.53, GLASS - 0.02):
-            part.box((MIDDLE, y, z), (HALF * 2, 0.6, 0.07), "riveted")
-        rivet(part, [(WEST + 0.3 + k * 0.42, y + out * 0.085, GLASS - 0.27 + q) for k in range(45) for q in (-0.17, 0.17)], (0, out, 0), 0.032)
-    for y0, out in ((0, -1), (LONG, 1)):
-        face = y0 + out * 0.06
-        part.box((MIDDLE, face, GLASS + 0.12), (HALF * 2 + 0.1, 0.3, 0.26), "riveted")
-        part.box((MIDDLE, face, DECK - 0.38), (HALF * 2 + 0.1, 0.3, 0.34), "riveted")
-        rivet(part, [(WEST + 0.2 + k * 0.5, face + out * 0.15, DECK - 0.38) for k in range(38)], (0, out, 0), 0.035)
-        for x in (WEST + 0.17, WEST + HALF * 0.47, WEST + HALF * 1.41, EAST - 0.17):
-            part.box((x, face, (GLASS + DECK) / 2 - 0.1), (0.34, 0.26, DECK - GLASS - 0.4), "riveted")
-            part.box((x, face + out * 0.15, (GLASS + DECK) / 2 - 0.1), (0.2, 0.06, DECK - GLASS - 0.4), "riveted")
-            rivet(part, [(x + q, face + out * 0.135, GLASS + 0.4 + k * 0.33) for k in range(7) for q in (-0.135, 0.135)], (0, out, 0), 0.026)
-        for x in (WEST + 0.17, EAST - 0.17):
-            for z in (GLASS + 0.42, DECK - 0.7):
-                part.box((x, face + out * 0.14, z), (0.5, 0.05, 0.4), "riveted")
-    # Bars under the glass along the pool, and the beam that seats it on the walls.
     for x in (WEST + HALF * 2 / 3, WEST + HALF * 4 / 3):
         part.box((x, LONG / 2, GLASS - 0.03), (0.2, LONG, 0.05), "riveted")
         part.box((x, LONG / 2, GLASS - 0.11), (0.07, LONG, 0.16), "riveted")
@@ -294,9 +315,7 @@ def pool():
         part.box((x + s * 0.17, LONG / 2, GLASS - 0.04), (0.42, LONG, 0.08), "riveted")
         part.box((x + s * 0.05, LONG / 2, GLASS - 0.27), (0.1, LONG, 0.5), "riveted")
         part.box((x + s * 0.15, LONG / 2, GLASS - 0.52), (0.32, LONG, 0.07), "riveted")
-        rivet(part, [(x + s * 0.105, 0.6 + k * 0.6, GLASS - 0.27) for k in range(50)], (s, 0, 0), 0.03)
-    for y in ARCHES[1:-1]:
-        part.box((MIDDLE, y, GLASS - 0.03), (HALF * 2, 0.12, 0.05), "riveted")
+        rivet(part, [(x + s * 0.105, 0.6 + k, GLASS - 0.27) for k in range(31)], (s, 0, 0), 0.035)
     return part.build()
 
 
@@ -338,7 +357,7 @@ def passage():
     """The two walls under the pool, with their piers, one pair of doors on each side and a lamp beside them."""
     part = Part("baths_passage")
     # West. Along itself the wall runs north.
-    wall(part, WEST, 0, math.pi / 2, 0, LONG, 0, GLASS - 0.5, [(8.9, 2.7, 0.02, 3.35, 1.25, "door")], 0.6, seed=3)
+    wall(part, WEST, 0, math.pi / 2, 0, LONG, 0, GLASS - 0.5, [(3.25, 2.7, 0.02, 3.2, 1.1, "door")], 0.6, seed=3)
     # East. Along itself the wall runs south, so a door 3.1 m from the front is at -3.1.
     wall(part, EAST, 0, -math.pi / 2, -LONG, 0, 0, GLASS - 0.5, [(-2.9, 1.7, 0.02, 2.5, 0.85, "door")], 0.6, seed=8)
     for y in ARCHES:
@@ -346,11 +365,11 @@ def passage():
         pier(part, WEST, y, 1)
         pier(part, EAST, y, -1)
     # A low plinth runs between the piers.
-    for x, s, gaps in ((WEST, 1, (8.9, 1.6)), (EAST, -1, (2.9, 1.1))):
+    for x, s, gaps in ((WEST, 1, (3.25, 1.5)), (EAST, -1, (2.9, 1.1))):
         for a, b in ((0, gaps[0] - gaps[1]), (gaps[0] + gaps[1], LONG)):
             if b - a > 0.2:
                 stone(part, *sorted((x, x + s * 0.14)), a, b, 0, 0.8, "dressed", 0.08)
-    lantern(part, WEST, 10.95, 3.62, math.pi / 2, 1.25)
+    lantern(part, WEST, 5.05, 3.55, math.pi / 2, 1.25)
     lantern(part, WEST, 21.7, 3.5, math.pi / 2, 1.1)
     return part.build()
 
@@ -362,14 +381,14 @@ def main_pipe():
     out = -10.7 + 1.2
     beside = lambda y: out + 0.3 * (y + 9.55) / 8.6
     path = rounded_path([(-30, -9.55, z), (out, -9.55, z), (-9.2, -0.95, z), (-9.2, -0.95, 5.4)], 1.7, 12)
-    part.tube(path, r, "glazed", 36)
+    part.tube(path, r, "glazed", 32)
     # The main is made of curved plates. Seams run around it, and along it from ring to ring.
     along = [(Vector(b) - Vector(a)).normalized() for a, b in zip(path, path[1:])]
     side = [Vector((w.y, -w.x, 0)).normalized() if abs(w.z) < 0.9 else Vector((1, 0, 0)) for w in along]
     for k in range(8):
         a = TAU * (k + 0.5) / 8
-        part.tube([Vector(p) + (s * math.cos(a) + w.cross(s) * math.sin(a)) * r * 0.995 for p, w, s in zip(path, along, side)], 0.014, "seam", 4, caps=False)
-    joint = lambda a, b, k: part.tube([a, b], r * k, "seam", 36, smooth=False)
+        part.tube([Vector(p) + (s * math.cos(a) + w.cross(s) * math.sin(a)) * r * 0.995 for p, w, s in zip(path, along, side)], 0.014, "seam", 3, caps=False)
+    joint = lambda a, b, k: part.tube([a, b], r * k, "seam", 32, caps=False)
     for x in [-29 + i * 1.1 for i in range(16)]:
         joint((x, -9.55, z), (x + 0.03, -9.55, z), 1.006)
     for y in [-7.4 + i * 1.1 for i in range(5)]:
@@ -380,8 +399,8 @@ def main_pipe():
     def collar(at, way):
         at, way = Vector(at), Vector(way)
         for k in (-0.17, 0.17):
-            part.tube([at + way * (k - 0.08), at + way * (k + 0.08)], r * 1.085, "brass", 32, smooth=False)
-        part.tube([at - way * 0.2, at + way * 0.2], r * 1.045, "brass", 32, smooth=False)
+            part.tube([at + way * (k - 0.08), at + way * (k + 0.08)], r * 1.085, "brass", 24, smooth=False)
+        part.tube([at - way * 0.2, at + way * 0.2], r * 1.045, "brass", 24, caps=False, smooth=False)
         u = way.orthogonal().normalized()
         v = way.cross(u)
         for i in range(18):
@@ -624,7 +643,7 @@ def hanging(part, points, rng, size=0.17, count=60, spread=0.28, mats=("leaf", "
 
 
 def planting():
-    """What grows by the houses: ivy, trailing plants, and pots of white flowers."""
+    """What grows on the houses: ivy, trailing plants, and herbs in a trough."""
     part = Part("baths_planting")
     rng = random.Random(5)
     # Over the rail of the balcony.
@@ -636,9 +655,6 @@ def planting():
     # Ivy down the wall towards the court.
     for x, z, long in ((-15.0, 6.0, 4.4), (-14.2, 6.1, 2.6), (-17.1, 6.0, 3.2), (-15.8, 6.2, 2.2), (-13.2, 6.0, 1.0)):
         hanging(part, [(x, -8.42, z + 0.2), (x + 0.1, -8.5, z - long * 0.5), (x + 0.45, -8.42, z - long)], rng, 0.19, 60, 0.5)
-    for x, y, scale, seed in ((-9.5, -9.35, 1.3, 1), (-9.6, -2.55, 0.92, 2), (-9.0, 33.9, 0.9, 6), (12.2, -8.2, 0.0, 4)):
-        if scale:
-            pot(part, x, y, scale, seed)
     # A stone trough in the corner of the court, with herbs and a few pink flowers.
     stone(part, -14.6, -8.3, -12.0, -11.0, -0.1, 1.4, "dressed")
     stone(part, -14.7, -8.2, -12.1, -10.9, 1.35, 1.52, "limestone", 0.04)
@@ -649,29 +665,55 @@ def planting():
 
 
 def flowers(part, center, size, count, mat, rng, head=0.13):
-    """Heads of small flowers on the outside of a bush."""
+    """Round heads of small flowers on the outside of a bush. The game cuts petals out of each card, as it does with leaves."""
     for _ in range(count):
         d = Vector((rng.gauss(0, 1), rng.gauss(0, 1), abs(rng.gauss(0, 1)) * 0.9)).normalized()
-        c = Vector(center) + Vector(d[i] * size[i] * rng.uniform(0.85, 1.05) for i in range(3))
-        part.blob(tuple(c), (head * rng.uniform(0.7, 1.1),) * 3, mat, 0.55, 5, rng.randint(0, 99), 4, 6, smooth=False)
+        c = Vector(center) + Vector(d[i] * size[i] * rng.uniform(0.9, 1.08) for i in range(3))
+        r = head * rng.uniform(0.75, 1.15)
+        leaves(part, tuple(c), (r, r, r), 7, mat, rng, r * 0.72)
 
 
-def pot(part, x, y, s, seed):
+def pot():
     """A glazed stoneware pot of white hydrangea."""
-    rng = random.Random(seed)
-    part.tube([(x, y, z * s) for z in (0, 0.05, 0.35, 0.7, 0.98, 1.08, 1.16, 1.16, 1.0)], [r * s for r in (0.34, 0.37, 0.53, 0.58, 0.46, 0.42, 0.48, 0.40, 0.36)], "stoneware", 24)
-    part.tube([(x, y, 1.03 * s), (x, y, 1.05 * s)], 0.4 * s, "soil", 16)
-    leaves(part, (x, y, 1.5 * s), (0.78 * s, 0.78 * s, 0.5 * s), 130, "pine", rng, 0.17 * s)
-    leaves(part, (x, y, 1.62 * s), (0.7 * s, 0.7 * s, 0.42 * s), 46, "leaf", rng, 0.17 * s)
-    flowers(part, (x, y, 1.62 * s), (0.72 * s, 0.72 * s, 0.5 * s), 15, "bloom", rng, 0.155 * s)
+    part = Part("baths_pot")
+    rng = random.Random(1)
+    part.tube([(0, 0, z) for z in (0, 0.05, 0.35, 0.7, 0.98, 1.08, 1.16, 1.16, 1.0)], [0.34, 0.37, 0.53, 0.58, 0.46, 0.42, 0.48, 0.40, 0.36], "stoneware", 24)
+    part.tube([(0, 0, 1.03), (0, 0, 1.05)], 0.4, "soil", 16)
+    leaves(part, (0, 0, 1.5), (0.78, 0.78, 0.5), 130, "pine", rng, 0.17)
+    leaves(part, (0, 0, 1.62), (0.7, 0.7, 0.42), 46, "leaf", rng, 0.17)
+    flowers(part, (0, 0, 1.62), (0.74, 0.74, 0.52), 17, "bloom", rng, 0.17)
+    return part.build()
+
+
+def shrub(name, heads):
+    """A loose shrub about two meters wide, with or without pink flowers. Its origin is on top of the wall it grows behind."""
+    part = Part(name)
+    rng = random.Random(heads + 3)
+    for x, y, z, size in ((0, 0, 0.35, 0.95), (0.35, 0.55, 0.2, 0.75), (-0.2, -0.6, 0.25, 0.8)):
+        leaves(part, (x, y, z), (size, size, size * 0.72), 62, "leaf" if y else "pine", rng, 0.2)
+        if heads:
+            flowers(part, (x, y, z + 0.08), (size, size, size * 0.75), heads, "pink", rng, 0.17)
+    return part.build()
+
+
+def trail():
+    """A plant that hangs three meters down the face of a wall. Its origin is on the edge, and it hangs to the south."""
+    part = Part("baths_trail")
+    rng = random.Random(7)
+    hanging(part, [(0, 0.35, 0.22), (0, -0.12, 0.05), (0.08, -0.22, -1.2), (0.2, -0.16, -3.0)], rng, 0.18, 74, 0.5)
+    return part.build()
+
+
+SQUARE = -19.5
+"""Where the upper walk ends."""
 
 
 def approach():
     """The low wall that ends the upper walk, with chipped limestone on top, and the drain down the street."""
     part = Part("baths_approach")
     rng = random.Random(12)
-    y, top = -16.15, 2.14
-    spans = [(-26, -13.2, 0.0), (-13.2, -2.5, 0.09), (-2.5, -0.2, 0.0), (-0.2, 1.1, 0.07)]
+    y, top = SQUARE - 0.35, 2.14
+    spans = [(-36, -13.2, 0.0), (-13.2, -2.5, 0.09), (-2.5, -0.2, 0.0), (-0.2, 1.1, 0.07)]
     for a, b, up in spans:
         stone(part, a + 0.08, b - 0.08, y - 0.3, y + 0.3, 0, top - 0.25 + up, "dressed")
         cuts = [a] + sorted(a + (b - a) * (k + rng.uniform(-0.12, 0.12)) / max(1, round((b - a) / 2.3)) for k in range(1, max(1, round((b - a) / 2.3)))) + [b]
@@ -680,10 +722,11 @@ def approach():
     # An iron drain, with one slot every 9 cm.
     x = -7.2
     for s in (-1, 1):
-        part.box((x + s * 0.2, 25, 0.012), (0.07, 84, 0.03), "riveted")
-    for i in range(470):
-        part.box((x, -15.6 + i * 0.18, 0.006), (0.34, 0.075, 0.03), "riveted")
-    part.box((x, 25, 0.004), (0.34, 84, 0.004), "ink")
+        part.box((x + s * 0.2, (79 + SQUARE) / 2, 0.012), (0.07, 79 - SQUARE, 0.03), "riveted")
+    for i in range(int((79 - SQUARE) / 0.18)):
+        q = SQUARE + 0.1 + i * 0.18
+        part.add([(x - 0.17, q, 0.02), (x + 0.17, q, 0.02), (x + 0.17, q + 0.075, 0.02), (x - 0.17, q + 0.075, 0.02)], [(0, 1, 2, 3)], "riveted")
+    part.box((x, (79 + SQUARE) / 2, 0.004), (0.34, 79 - SQUARE, 0.004), "ink")
     return part.build()
 
 
@@ -692,14 +735,14 @@ def shop(part, y0, y1, high, seed, hood_=None, face=WEST, gable=False):
     rng = random.Random(seed)
     long = y1 - y0
     mat = rng.choice(["dressed", "lime", "dressed"])
-    wall(part, face, 0, math.pi / 2, y0, y1, 0, 4.1, [(y0 + long * 0.3, long * rng.uniform(0.28, 0.36), 0.02, 2.6, rng.uniform(0.3, 0.6), "door"), (y0 + long * 0.75, long * rng.uniform(0.22, 0.3), 0.8, 2.5, rng.uniform(0.3, 0.6), "window")], 0.4, seed=seed)
+    wall(part, face, 0, math.pi / 2, y0, y1, 0, 4.1, [(y0 + long * 0.3, long * rng.uniform(0.28, 0.36), 0.02, 2.6, rng.uniform(0.3, 0.6), "door"), (y0 + long * 0.75, long * rng.uniform(0.22, 0.3), 0.8, 2.5, rng.uniform(0.3, 0.6), "window")], 0.4, seed=seed, plain=True)
     floors = int((high - 4.1) / 3.1)
     for k in range(floors):
         count = rng.choice([2, 3]) if long > 7 else 2
         w = rng.uniform(0.95, 1.35)
         z = 4.1 + k * 3.1
         end = high if k == floors - 1 else z + 3.1
-        wall(part, face, 0, math.pi / 2, y0, y1, z, end, [(y0 + long * (i + 0.5) / count, w, z + 0.75, z + 2.0, rng.choice([0.12, w / 2, 0.3]), "window") for i in range(count)], 0.35, mat, seed=seed * 7 + k)
+        wall(part, face, 0, math.pi / 2, y0, y1, z, end, [(y0 + long * (i + 0.5) / count, w, z + 0.75, z + 2.0, rng.choice([0.12, w / 2, 0.3]), "window") for i in range(count)], 0.35, mat, seed=seed * 7 + k, plain=True)
         stone(part, face - 0.2, face + 0.1, y0, y1, z - 0.1, z + 0.08, "limestone")
     cornice(part, face - 10, face, y0, y1, high, 0.28, 0.45)
     if gable:
@@ -722,8 +765,6 @@ def shops():
     shop(part, 49.6, 59.0, 11.0, 33, "canvas")
     shop(part, 59.2, 66.4, 14.2, 34, "coral", gable=True)
     shop(part, 66.6, 76.0, 10.8, 35, "canvas")
-    for i, y in enumerate((40.0, 46.3, 50.4, 58.4, 65.6, 72.0)):
-        pot(part, WEST + 0.95, y, 0.8 + 0.12 * (i % 3), 40 + i)
     return part.build()
 
 
@@ -752,24 +793,6 @@ def retaining():
     return part.build()
 
 
-def garden():
-    """Flowers and shrubs that spill over the walls of the garden beside the approach."""
-    part = Part("baths_garden")
-    rng = random.Random(17)
-    for x, z, y0, y1 in ((14.7, 4.1, -24, -7.2), (18.2, 8.0, -26, -7.2)):
-        y = y0
-        while y < y1:
-            size = rng.uniform(0.85, 1.35)
-            at = (x + rng.uniform(0.3, 1.2), y, z + size * 0.35)
-            leaves(part, at, (size, size * 1.1, size * 0.75), 90, rng.choice(["pine", "leaf", "pine"]), rng, 0.2)
-            if rng.random() < 0.85:
-                flowers(part, (at[0] - 0.1, at[1], at[2] + 0.1), (size, size * 1.05, size * 0.85), 70, "pink", rng, 0.13)
-            if rng.random() < 0.55:
-                hanging(part, [(x - 0.5, y, z + 0.25), (x - 0.75, y + 0.1, z - 0.5), (x - 0.68, y + 0.2, z - rng.uniform(1.2, 3.2))], rng, 0.17, 46, 0.42)
-            y += size * rng.uniform(1.0, 1.7)
-    return part.build()
-
-
 def casing():
     """Riveted plates around the railway's pier, 25 m tall, that stand on the roof of the west wing."""
     part = Part("baths_casing")
@@ -778,7 +801,7 @@ def casing():
         for a in (-1, 1):
             part.box((s * w * 0.86, a * w * 0.93, high / 2), (0.5, 0.3, high), "riveted")
             part.box((s * w * 0.93, a * w * 0.86, high / 2), (0.3, 0.5, high), "riveted")
-            rivet(part, [(s * w * 0.86 + q, a * (w * 0.93 + 0.15), 0.4 + k * 0.6) for k in range(40) for q in (-0.15, 0.15)], (0, a, 0), 0.04)
+            rivet(part, [(s * w * 0.86 + q, a * (w * 0.93 + 0.15), 0.4 + k * 0.95) for k in range(26) for q in (-0.15, 0.15)], (0, a, 0), 0.04)
         part.box((s * (w - 0.12), 0, high / 2), (0.1, w * 1.7, high), "riveted")
         part.box((0, s * (w - 0.12), high / 2), (w * 1.7, 0.1, high), "riveted")
         part.box((0, s * (w - 0.03), high / 2), (0.16, 0.14, high), "riveted")
@@ -790,6 +813,9 @@ def casing():
 
 MODELS = {
     "baths-pool": pool,
+    "baths-arch": arch,
+    "baths-front": front,
+    "baths-end": end,
     "baths-deck": deck,
     "baths-passage": passage,
     "baths-main": main_pipe,
@@ -799,7 +825,10 @@ MODELS = {
     "baths-approach": approach,
     "baths-shops": shops,
     "baths-retaining": retaining,
-    "baths-garden": garden,
+    "baths-pot": pot,
+    "baths-shrub": lambda: shrub("baths_shrub", 0),
+    "baths-bloom": lambda: shrub("baths_bloom", 13),
+    "baths-trail": trail,
     "baths-casing": casing,
     "baths-hut": hut,
 }

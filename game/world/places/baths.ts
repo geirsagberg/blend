@@ -18,6 +18,8 @@ export const BALCONY_FLOOR = STREET + BALCONY.y;
 /** The ropes between the lanes, by z. */
 export const ROPES = Array.from({ length: 11 }, (_, i) => Z - 2.4 - i * 2.62);
 const ARCHES = [0.28, 6.2, 12.4, 18.6, 24.8, 30.72];
+/** Where the upper walk ends towards the pool. */
+const SQUARE = -19.5;
 /** The upper walk that Pim comes in by, and the lane from the lower city that leads up to it. */
 const WALK = STREET + 1.36;
 
@@ -29,8 +31,8 @@ export const baths: Place = {
   name: "baths",
   area: [56, 116, -408, -225],
   views: {
-    wide: { stand: [X + 0.1, STREET + 3 - 1.64, Z + 19.3], yaw: -0.06, pitch: 0.278, weather: "clear" },
-    eye: { stand: [X - 2.6, STREET, Z - 0.7], yaw: -0.076, pitch: 0.305, weather: "clear" },
+    wide: { stand: [X - 0.6, WALK, Z + 24.2], yaw: -0.03, pitch: 0.14, weather: "clear" },
+    eye: { stand: [X - 3.6, STREET, Z + 3.5], yaw: -0.076, pitch: 0.29, weather: "clear" },
   },
   weather: "clear",
   floors: [
@@ -45,11 +47,10 @@ export const baths: Place = {
       solid("pool", -8, 11, 7.35, 9.2, 0, 31),
       solid("steel", -8, 11, 7.35, 10.7, -0.1, 0.2),
       solid("steel", -8, 11, 7.35, 10.7, 30.8, 31.1),
-      ...ARCHES.flatMap((n) => [
-        // The feet of the arches, as steps up to the flat middle.
-        ...[[-7.9, -6.4, 4.25, 7.3], [-6.4, -4.4, 5.9, 7.3], [7.4, 9.4, 5.9, 7.3], [9.4, 10.9, 4.25, 7.3]].map(([a, b, low, high]) => solid("steel", a, b, low, high, n - 0.27, n + 0.27)),
-      ]),
     ],
+    // The feet of an arch, as steps up to the flat middle.
+    "baths-arch": [[-7.9, -6.4, 4.25, 7.3], [-6.4, -4.4, 5.9, 7.3], [7.4, 9.4, 5.9, 7.3], [9.4, 10.9, 4.25, 7.3]].map(([a, b, low, high]) => solid("steel", a, b, low, high, -0.27, 0.27)),
+    "baths-front": [[-7.9, -6.4, 4.25, 7.3], [-6.4, -4.4, 5.4, 7.3], [-4.4, 7.4, 6, 7.3], [7.4, 9.4, 5.4, 7.3], [9.4, 10.9, 4.25, 7.3]].map(([a, b, low, high]) => solid("steel", a, b, low, high, -0.3, 0.3)),
     "baths-deck": [solid("limestone", -9.6, 12.4, 10.75, 10.95, -0.3, 1.25), solid("limestone", -9.6, 12.4, 10.75, 10.95, 29.75, 31.3), solid("steel", -8, 11, 10.95, 12.05, -0.2, -0.1), solid("steel", -8, 11, 10.95, 12.05, 31.1, 31.2)],
     "baths-passage": [
       solid("dressed", -8.6, -8, 0, 7.9, 0, 31),
@@ -83,7 +84,7 @@ export const baths: Place = {
       }),
     ],
     "baths-planting": [solid("dressed", -14.6, -8.2, 0, 1.6, -12.1, -10.9)],
-    "baths-approach": [solid("limestone", -26, 1.1, 0, 2.2, -16.55, -15.75)],
+    "baths-approach": [solid("limestone", -36, 1.1, 0, 2.2, SQUARE - 0.75, SQUARE + 0.05)],
     "baths-shops": [solid("dressed", -18, -8, 0, 11, 31, 76)],
     "baths-retaining": [solid("boards", 11, 11.8, 0, 6, 31, 79), solid("dressed", 14.1, 14.9, 0, 4.1, -40, -5.4), solid("dressed", 17.5, 18.4, 0, 8, -40, -5.4)],
     "baths-hut": [solid("dressed", -2.7, 2.7, 0, 8.8, -2.7, 2.7)],
@@ -95,11 +96,14 @@ export const baths: Place = {
     /** A box in the frame of the models. */
     const box = (surface: string, x0: number, x1: number, y0: number, y1: number, n0: number, n1: number) =>
       build(surface, boxAt(X + (x0 + x1) / 2, STREET + y1, Z - (n0 + n1) / 2, x1 - x0, y1 - y0, n1 - n0));
-    for (const name of ["pool", "deck", "passage", "main", "west", "east", "planting", "approach", "shops", "retaining", "garden"]) put(`baths-${name}`, here);
+    for (const name of ["pool", "deck", "passage", "main", "west", "east", "planting", "approach", "shops", "retaining"]) put(`baths-${name}`, here);
+    ARCHES.forEach((n, i) => put(i ? "baths-arch" : "baths-front", { ...here, z: Z - n }));
+    put("baths-end", here);
+    put("baths-end", { x: X + 3, y: STREET, z: Z - 31, turn: Math.PI });
 
     // The street, the upper walk behind its wall, and a ramp down beside it.
     box("flagged", -12, 15, -2.2, 0, -41, 79);
-    box("flagged", -36, 1.1, -2, 1.36, -41, -16.3);
+    box("flagged", -36, 1.1, -2, 1.36, -41, SQUARE - 0.5);
     // Steps come up to it from the lane between the houses. Pim runs on a slope just under their edges.
     const [low, high] = [GROUND - STREET, WALK - STREET];
     const count = 20;
@@ -112,26 +116,26 @@ export const baths: Place = {
     // The court at the top: a wall at its back, trees in stone troughs, and places to sit.
     box("dressed", -36, 14, -2, 2.5, -41, -40.5);
     box("coping", -36, 14, 2.5, 2.62, -41.1, -40.4);
-    for (const [x, n, size] of [[-29, -20, 1.1], [-23, -34.5, 1.25], [-9.5, -35.5, 1.15]] as const) {
+    for (const [x, n, size] of [[-29, -34, 1.1], [-20.5, -33.5, 1.25], [-9.5, -36.5, 1.15]] as const) {
       box("dressed", x - 1.2, x + 1.2, 1.3, 2.05, n - 1.2, n + 1.2);
       box("coping", x - 1.32, x + 1.32, 2.05, 2.15, n - 1.32, n + 1.32);
       put("tree", { x: X + x, y: STREET + 2.1, z: Z - n, turn: x, scale: size });
     }
-    for (const [x, n, turn] of [[-26.5, -39.9, 0], [-19.5, -39.8, 0], [-14.8, -17, Math.PI]] as const) put("bench", { x: X + x, y: WALK, z: Z - n, turn });
-    for (const [x, n] of [[-19, -21], [-3.5, -38.5]] as const) {
+    for (const [x, n, turn] of [[-26.5, -39.9, 0], [-19.5, -39.8, 0], [-15.5, -24.6, Math.PI]] as const) put("bench", { x: X + x, y: WALK, z: Z - n, turn });
+    for (const [x, n] of [[-19, -25], [-3.5, -38.5]] as const) {
       put("street-lamp", { x: X + x, y: WALK, z: Z - n });
       light(X + x + 0.9, WALK + 4.7, Z - n, 14, PALE, 0.8);
     }
-    gather(X - 25, WALK, Z + 37);
+    gather(X - 25, WALK, Z + 36);
     gather(X + 7, STREET, Z - 47);
     // Broad steps go down from the walk to the street.
-    for (let k = 1; k < 5; k++) box("limestone", 1.1 + (k - 1) * 0.5, 1.1 + k * 0.5, -0.2, 1.36 - k * 0.27, -40, -20);
-    box("flagged", -44, -12, -2.2, 0, -15.8, 0);
+    for (let k = 1; k < 5; k++) box("limestone", 1.1 + (k - 1) * 0.5, 1.1 + k * 0.5, -0.2, 1.36 - k * 0.27, -40, SQUARE - 1.5);
+    box("flagged", -44, -12, -2.2, 0, SQUARE - 0.5, 0);
     // The back rooms of the west bathhouse, under the same roof.
     box("dressed", -30, -16, 0, 11.1, -0.2, 9);
     // The west wing carries the railway's pier on its roof, and the east wing leans on the hill.
-    box("dressed", -16, -8.6, 0, 10.75, 0, 31);
-    box("dressed", 11.6, 16, 0, 10.75, 0, 31);
+    box("dressed", -16, -9.3, 0, 10.75, 0, 31);
+    box("dressed", 12.3, 16, 0, 10.75, 0, 31);
     box("limestone", -16, -9.6, 10.75, 10.95, 0, 31);
     box("limestone", 12.4, 16, 10.75, 10.95, 0, 31);
     box("dressed", -16.3, -15.9, 0, 11.9, 0, 31);
@@ -150,22 +154,36 @@ export const baths: Place = {
       put(roof, { x, y: top, z, turn, scale: Math.min(turn ? deep / 18 : wide / 18, turn ? wide / 21 : deep / 21) });
     }
 
-    // The street goes on as an avenue towards the sea, with houses on one side and trees on the other.
+    // The street goes on as an avenue between houses and trees. Where it bends towards the quay, more houses close the view.
     box("flagged", -12, 26, -2.2, -0.02, 79, 141);
-    for (const [surface, n, long, high, roof] of [["facade_plaster", 86, 13, 11, "roof-gable"], ["facade_ochre", 101, 14, 14, "roof-top"], ["facade_plaster", 118, 17, 12, "roof-gable"], ["facade", 134, 12, 16, "roof-top"]] as const) {
-      const [x, z] = [X - 13.5, Z - n];
-      build(surface, boxAt(x, STREET + high, z, 13, high + 2, long));
-      build("slab", boxAt(x, STREET + high + 0.02, z, 13.7, 0.45, long + 0.7));
-      put(roof, { x, y: STREET + high, z, turn: Math.PI / 2, scale: Math.min(long / 18, 13 / 21) });
+    for (const [surface, x, n, wide, long, high, roof] of [
+      ["facade_plaster", -13.5, 84.5, 13, 13, 11, "roof-gable"], ["facade_ochre", -13.5, 99, 13, 14, 14, "roof-top"], ["facade_plaster", -13.5, 115, 13, 16, 12, "roof-gable"],
+      ["facade_plaster", -7, 133, 13, 14, 15, "roof-gable"], ["facade_ochre", 4.5, 136, 9, 10, 11.5, "roof-gable"], ["facade_plaster", 21, 131, 12, 15, 13, "roof-top"],
+    ] as const) {
+      const at = { x: X + x, y: STREET + high, z: Z - n };
+      build(surface, boxAt(at.x, at.y, at.z, wide, high + 2, long));
+      build("slab", boxAt(at.x, at.y + 0.02, at.z, wide + 0.7, 0.45, long + 0.7));
+      put(roof, { ...at, turn: Math.PI / 2, scale: Math.min(long / 18, wide / 21) });
     }
-    for (let n = 84; n < 140; n += 6.5) for (const x of [-3.8, 14.5]) put("tree", { x: X + x + roll(), y: STREET, z: Z - n - roll() * 2, turn: roll() * 6, scale: 0.8 + roll() * 0.3 });
+    for (let n = 82; n < 124; n += 6.5) for (const x of [-4.2, 13.5]) put("tree", { x: X + x + roll(), y: STREET, z: Z - n - roll() * 2, turn: roll() * 6, scale: 0.85 + roll() * 0.35 });
 
     // Pom can hold on under the crown of every arch, and along the bars between them.
     for (const n of ARCHES) hold(new Vector3(X - 5, GLASS - 0.12, Z - n), new Vector3(X + 8, GLASS - 0.12, Z - n));
 
-    for (const [x, y, n, reach, power] of [[-10, 3.7, -7.45, 11, 1], [-7.3, 3.3, -1.3, 9, 0.8], [-7.2, 3.6, 10.95, 11, 1.1], [-7.2, 3.5, 21.7, 10, 0.9], [10.2, 3.7, -1.55, 10, 1]] as const) light(X + x, STREET + y, Z - n, reach, AMBER, power * 1.7);
+    for (const [x, y, n, reach, power] of [[-10, 3.7, -7.45, 11, 1], [-7.3, 3.3, -1.3, 9, 0.8], [-7, 3.5, 5.05, 12, 1.35], [-7.2, 3.5, 21.7, 10, 0.9], [10.2, 3.7, -1.55, 10, 1]] as const) light(X + x, STREET + y, Z - n, reach, AMBER, power * 1.7);
     for (const n of [36.7, 45.4, 54.3, 62.8, 71.3]) light(X - 6.5, STREET + 2.6, Z - n, 12, PALE, 0.5);
     for (const [x, y, n] of [[16.9, 16, -2.2], [13.4, 15, -1.6]]) vents.push({ at: new Vector3(X + x, STREET + y, Z - n), size: 3.4, rise: 4.5 });
+
+    // White flowers in pots, by the doors and along the street.
+    for (const [x, n, scale] of [[-9.5, -9.35, 1.3], [-9.6, -2.55, 0.92], [-7, 34.2, 0.9], [-7.05, 40, 0.8], [-7.05, 46.3, 0.95], [-7.05, 50.4, 1], [-7.05, 58.4, 0.85], [-7.05, 65.6, 0.95], [-7.05, 72, 0.8]] as const) put("baths-pot", { x: X + x, y: STREET, z: Z - n, turn: n, scale });
+    // The garden spills over both of its walls.
+    for (const [x, y, wild] of [[14.75, 4.1, 0.75], [18.3, 8, 0.6]]) {
+      for (let n = -39; n < -6.3; n += 1.35 + roll() * 0.6) {
+        put(roll() < wild ? "baths-bloom" : "baths-shrub", { x: X + x + roll() * 0.5, y: STREET + y, z: Z - n, turn: roll() * 6, scale: 0.85 + roll() * 0.45 });
+        if (roll() < 0.65) put("baths-trail", { x: X + x - 0.72, y: STREET + y, z: Z - n - roll(), turn: -Math.PI / 2, scale: 0.6 + roll() * 0.55 });
+      }
+    }
+    for (let n = 32.5; n < 78; n += 2.6 + roll() * 2) put(roll() < 0.25 ? "baths-bloom" : "baths-shrub", { x: X + 11.9, y: STREET + 5.8, z: Z - n, turn: roll() * 6, scale: 0.8 + roll() * 0.5 });
 
     // Trees on the walls and up the hill.
     for (let i = 0; i < 26; i++) put("tree", { x: X + 13 + roll() * 5, y: STREET + 5.2, z: Z - 33 - i * 1.8, turn: roll() * 6, scale: 0.75 + roll() * 0.4 });
