@@ -6,7 +6,7 @@ export const LAMPS = 14;
 
 export const AIR = /* glsl */ `
 const float STEAM = ${STEAM.toFixed(1)}, STREET = ${STREET.toFixed(1)};
-uniform float uTime, uSteam, uHaze;
+uniform float uTime, uSteam, uHaze, uOpen;
 /** Where the steam thins for a falling Pim: x, z, strength and radius. */
 uniform vec4 uRift;
 
@@ -34,7 +34,7 @@ float sunThrough(vec3 p, vec3 sun) {
   return mix(1., exp(-uSteam * (.5 + 5. * bank(at))), under);
 }
 /** Share of the sky that a point can see, which shrinks on the way down into the streets. */
-float skyOpen(float y) { return mix(1., .42, smoothstep(STEAM + 8., STREET + 4., y)); }
+float skyOpen(float y) { return mix(1., .42, smoothstep(STEAM + 8., STREET + 4., y) * (1. - uOpen)); }
 `;
 
 export const direction = (around: number, up: number) => {

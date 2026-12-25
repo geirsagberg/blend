@@ -16,7 +16,7 @@ To play locally, run `bun install`, then `bun run play` and open the address it 
 | W A S D | Run |
 | Space | Jump. Vaults and climbs happen on their own. On the line, it reels in. |
 | Hold a mouse button | Pom catches whatever gives a good arc: beams, girders, pipes, cranes and the railway. A worn golden rail shows where. Let go to fly. On the orchard line Pom runs along the cable, the way you look. Hold W for full speed and S to slow down. |
-| 1–3 | Keep one weather: storm, afternoon or dusk |
+| 1–4 | Keep one weather: storm, afternoon, dusk or ebb |
 | 0 | Let the weather change along the route |
 | P | Pause. The mouse draws on the picture, C clears the drawing and S saves a screenshot. |
 | H | Show or hide the help on screen |
@@ -38,11 +38,11 @@ One sky, one light and one set of materials cover the whole city. Sun and garden
 
 ![Pom runs home along the orchard line at dusk, past the football pitch](concepts/prototype-line.webp)
 
-**The weather follows the route.** It is afternoon on the terraces, a storm rolls in for the leap, and the train climbs out of the steam into dusk. The next lap comes back up to an afternoon.
+**The weather follows the route.** It is afternoon on the terraces, a storm rolls in for the leap, and the train climbs out of the steam into dusk. Low tide at the harbor has a light of its own. The next lap comes back up to an afternoon.
 
-All three share the same city and materials. Each weather sets its own sky, light and air as plain values in [`weather.ts`](game/look/weather.ts), and [`surfaces.ts`](game/look/surfaces.ts) says what everything is made of.
+They all share the same city and materials. Each weather sets its own sky, light and air as plain values in [`weather.ts`](game/look/weather.ts), and [`surfaces.ts`](game/look/surfaces.ts) says what everything is made of.
 
-- Keys 1–3 keep one weather, also in a pause, and 0 lets it change again. `?weather=dusk` in the address keeps one from the start.
+- Keys 1–4 keep one weather, also in a pause, and 0 lets it change again. `?weather=dusk` in the address keeps one from the start.
 - `bun run capture --compare terrace,leap,street,train --out folder` renders every weather from the same spots.
 
 ![The same swing in a storm, in the afternoon and at dusk](concepts/prototype-weathers.webp)

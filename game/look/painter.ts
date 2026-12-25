@@ -151,7 +151,7 @@ void main() {
   float dist = open_ ? 2600. : mine / cosine;
   vec3 p = uEye + dir * dist;
   // A weak sun is one behind clouds, so its disc fades much faster than its light.
-  if (open_) col = sky(dir, 0.) + uSunColor * min(1., pow(dot(uSunColor, vec3(.33)), 3.)) * smoothstep(.99955, .9998, dot(dir, uSun)) * 14.;
+  if (open_) col = sky(dir, 0.) + uSunColor * min(1., pow(dot(uSunColor, vec3(.33)), 3.)) * smoothstep(.99955, .9998, dot(dir, uSun)) * mix(14., 2.5, uOpen);
   else {
     col *= shade;
     if (data.z > .03) {
@@ -159,7 +159,12 @@ void main() {
       vec4 m = mirrored(p, r, jitter);
       float fresnel = .04 + .96 * pow(1. - max(0., dot(-dir, n)), 5.);
       // The sky was already reflected, so what stands in its way takes its place.
-      col = mix(col, m.rgb, m.a * data.z * clamp(fresnel * 1.6 + .05, 0., .85));
+      col = mix(col, m.rgb, m.a * data.z * clamp(fresnel * 1.6 + .05 + .28 * uOpen, 0., .85));
+      if (uOpen > 0.) {
+        // Under an open sky the whole of it lies in the puddles, with a broken path of light towards the sun.
+        float path = pow(max(0., dot(normalize(r.xz), normalize(uSun.xz))), 90.) * smoothstep(.45, .75, noise(p * vec3(2.3, 1., 2.3)) * .7 + noise(p * 9.) * .4);
+        col = mix(col, sky(r, 3.) + uSunColor * vec3(1., .62, .3) * path * mix(6., .8, fresnel), (1. - m.a) * data.z * uOpen * smoothstep(400., 150., dist) * (fresnel + .2));
+      }
     }
     // Haze is thicker low down.
     float low = exp(-max(0., min(p.y, uEye.y) - STREET) / 60.);
@@ -341,6 +346,7 @@ export class Painter {
     this.sun.intensity = sun.power;
     shared.uSteam.value = weather.steam;
     shared.uHaze.value = weather.haze;
+    shared.uOpen.value = weather.open;
     shared.uWet.value = weather.wet;
     shared.uRain.value = weather.rain;
     shared.uLampPower.value = weather.lamps;
@@ -402,7 +408,7 @@ export class Painter {
     // Eyes get used to the darker streets over a second or so.
     const deep = THREE.MathUtils.smoothstep(STEAM + 6 - u.uEye.value.y, 0, 26);
     this.adapted = this.adapted < 0 ? deep : this.adapted + (deep - this.adapted) * Math.min(1, elapsed * 1.6);
-    u.toneMappingExposure.value = this.exposure * (1 + 0.45 * this.adapted);
+    u.toneMappingExposure.value = this.exposure * (1 + 0.45 * this.adapted * (1 - shared.uOpen.value));
 
     renderer.setRenderTarget(this.world);
     renderer.setClearColor(0, 0);
