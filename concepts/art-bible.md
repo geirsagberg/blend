@@ -40,7 +40,7 @@ Every object answers four questions. If one has no answer, the object goes.
 
 **Steam, below.** The piers, vaults and undersides of the city above, filled in with brick and steel buildings, baths, workshops and stalls. Mains of white glazed ceramic run along streets and into walls. Lamps, wet ground, rain that finds its way down.
 
-**Between them** is a real place: terrace edges, stairwells, viaducts, chimneys that let steam up and wells that let daylight down. Steam is thick near its vents and thin elsewhere. It is weather, not a floor.
+**Between them** is a real place: terrace edges, stairwells, viaducts, chimneys that let steam up and wells that let daylight down. Steam is weather, not a floor: thick near its vents, thin elsewhere. Passing through it is like passing through fog. The light dims and the lamps come up gradually, and the materials and the art style stay the same on both sides.
 
 Trains run on viaducts through both. Beams, cranes and the undersides of bridges are where Pom can hold on.
 
