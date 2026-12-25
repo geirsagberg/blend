@@ -4,24 +4,21 @@ import { type Synth, pitch } from "./synth";
 /** An eighth note lasts as long as one stride at a sprint, so the feet fall on the beat. */
 const EIGHTH = 0.245;
 const BAR = 16;
-type Chord = { bass: number; notes: number[] };
-/** Bright and weightless, with a raised fourth. */
-const SOLAR: Chord[] = [
-  { bass: 38, notes: [57, 64, 66, 69, 73] },
-  { bass: 38, notes: [56, 59, 64, 68, 71] },
-  { bass: 35, notes: [57, 62, 64, 66, 69] },
-  { bass: 31, notes: [59, 62, 66, 69, 73] },
+/** One song for the whole city, bright and weightless. Below the steam the same notes stand on another bass, which turns them wistful. */
+type Chord = { above: number; below: number; notes: number[] };
+const SONG: Chord[] = [
+  { above: 38, below: 35, notes: [57, 64, 66, 69, 73] },
+  { above: 38, below: 37, notes: [56, 59, 64, 68, 71] },
+  { above: 35, below: 31, notes: [57, 62, 64, 66, 69] },
+  { above: 31, below: 28, notes: [59, 62, 66, 69, 73] },
 ];
-const STEAM: Chord[] = [
-  { bass: 35, notes: [54, 57, 61, 62, 66] },
-  { bass: 31, notes: [54, 57, 59, 62, 66] },
-  { bass: 28, notes: [54, 55, 59, 62, 66] },
-  { bass: 33, notes: [52, 57, 61, 64, 66] },
-];
+const mix = (above: number, below: number, depth: number) => above + (below - above) * depth;
+/** Between two frequencies, as the ear hears it. */
+const glide = (above: number, below: number, depth: number) => above * (below / above) ** depth;
 const CLIMB = [0, 2, 4, 1, 3, 5, 2, 4, 6, 3, 5, 7, 4, 6, 5, 3];
 
-/** What the music needs to know about the moment: `energy` 0–1, and in flight how high the tune should lie, 0–1. */
-export type Moment = { deep: boolean; energy: number; flying: boolean; swinging: boolean; height: number };
+/** What the music needs to know about the moment: `depth` from 0 in the sun to 1 in the streets, `energy` 0–1, and in flight how high the tune should lie, 0–1. */
+export type Moment = { depth: number; energy: number; flying: boolean; swinging: boolean; height: number };
 
 export function createMusic(synth: Synth, dry: AudioNode, wet: AudioNode) {
   const veil = synth.filter("lowpass", 9000, 0.6);
@@ -38,36 +35,41 @@ export function createMusic(synth: Synth, dry: AudioNode, wet: AudioNode) {
 
   let next = 0;
   let beat = 0;
-  let deep: boolean | null = null;
-  let chord = SOLAR[0];
+  let depth = 0;
+  let chord: Chord | null = null;
   let pluck = 0;
   let sung = 0;
   let sungAt = 0;
 
-  const note = (i: number) => chord.notes[((i % 5) + 5) % 5] + 12 * Math.floor(i / 5);
-  const glass = (at: number, n: number, gain: number, pan = 0, length = 0.9) =>
-    deep
-      ? synth.strike({ at, note: n, ratio: 1, edge: 1.5, length: length * 0.8, gain: gain * 1.25, pan, out: veil })
-      : synth.strike({ at, note: n + 12, ratio: 2, edge: 0.8, length, gain: gain * 0.8, pan, out: veil });
+  const notes = () => (chord ?? SONG[0]).notes;
+  const bass = () => (chord ?? SONG[0])[depth > 0.5 ? "below" : "above"];
+  const note = (i: number) => notes()[((i % 5) + 5) % 5] + 12 * Math.floor(i / 5);
+  /** Glass bells above and warm keys below play the same tune, and cross over in the steam. */
+  const glass = (at: number, n: number, gain: number, pan = 0, length = 0.9) => {
+    const [bells, keys] = [Math.cos((depth * Math.PI) / 2), Math.sin((depth * Math.PI) / 2)];
+    if (bells > 0.03) synth.strike({ at, note: n + 12, ratio: 2, edge: 0.8, length, gain: gain * 0.8 * bells, pan, out: veil });
+    if (keys > 0.03) synth.strike({ at, note: n, ratio: 1, edge: 1.5, length: length * 0.8, gain: gain * 1.25 * keys, pan, out: veil });
+  };
 
   function strum(at: number) {
-    pads.forEach((pair, i) => pair.forEach((p) => p.frequency.setTargetAtTime(pitch(chord.notes[i]), at, 0.03)));
+    pads.forEach((pair, i) => pair.forEach((p) => p.frequency.setTargetAtTime(pitch(notes()[i]), at, 0.03)));
   }
 
   function play(at: number, { energy, swinging, height }: Moment) {
     const place = beat % BAR;
     if (place === 0) {
-      chord = (deep ? STEAM : SOLAR)[Math.floor(beat / BAR) % 4];
+      chord = SONG[Math.floor(beat / BAR) % 4];
       strum(at);
     }
-    const root = pitch(chord.bass);
+    const root = pitch(bass());
     if (energy > 0.3) {
       const accent = [1, 0, 0.55, 0.7, 0, 0.6, 0.85, 0][place % 8];
       if (accent) {
         const gain = accent * 0.2 * Math.min(1, (energy - 0.3) * 3);
         const lift = place === 14 ? 1.5 : 1;
         synth.tone({ at, from: root * lift, length: 0.3, gain, out: dry });
-        synth.tone({ at, from: root * 2 * lift, type: deep ? "square" : "triangle", length: 0.16, gain: gain * (deep ? 0.12 : 0.4), out: warm });
+        if (depth < 0.97) synth.tone({ at, from: root * 2 * lift, type: "triangle", length: 0.16, gain: gain * 0.4 * (1 - depth), out: warm });
+        if (depth > 0.03) synth.tone({ at, from: root * 2 * lift, type: "square", length: 0.16, gain: gain * 0.12 * depth, out: warm });
       }
     } else if (place === 0) synth.tone({ at, from: root, length: 2.6, attack: 0.3, gain: 0.12, out: dry });
 
@@ -79,8 +81,8 @@ export function createMusic(synth: Synth, dry: AudioNode, wet: AudioNode) {
         breath.gain.setTargetAtTime(1, at + 0.06, 0.09);
       }
       if (place === 4 || place === 12) {
-        synth.burst({ at, type: "bandpass", from: deep ? 1100 : 1900, q: 0.9, length: 0.17, gain: 0.2 * push, out: veil });
-        if (deep) synth.strike({ at, note: 50, ratio: 2.76, edge: 2.2, length: 0.22, gain: 0.05 * push, pan: 0.3, out: veil });
+        synth.burst({ at, type: "bandpass", from: glide(1900, 1100, depth), q: 0.9, length: 0.17, gain: 0.2 * push, out: veil });
+        if (depth > 0.1) synth.strike({ at, note: 50, ratio: 2.76, edge: 2.2, length: 0.22, gain: 0.05 * push * depth, pan: 0.3, out: veil });
       }
       for (const half of [0, 0.5]) {
         const loud = half ? 0.35 : place % 2 ? 1 : 0.5;
@@ -95,18 +97,9 @@ export function createMusic(synth: Synth, dry: AudioNode, wet: AudioNode) {
 
   return {
     update(at: number, moment: Moment) {
-      if (deep !== moment.deep) {
-        // Through the steam everything is muffled for a breath, then the other world's music opens.
-        if (deep !== null) {
-          veil.frequency.cancelScheduledValues(at);
-          veil.frequency.setTargetAtTime(260, at, 0.03);
-          veil.frequency.setTargetAtTime(moment.deep ? 5200 : 9000, at + 0.35, 0.4);
-        }
-        deep = moment.deep;
-        beat = 0;
-        chord = (deep ? STEAM : SOLAR)[0];
-        strum(at);
-      }
+      depth = moment.depth;
+      // The steam muffles the song on the way through, but it never stops or starts over.
+      veil.frequency.setTargetAtTime(glide(9000, 5200, depth) * (1 - 2.6 * depth * (1 - depth)), at, 0.08);
       // After a pause the beat starts again from now.
       if (next < at - 0.3) next = at;
       while (next < at + 0.06) {
@@ -114,7 +107,7 @@ export function createMusic(synth: Synth, dry: AudioNode, wet: AudioNode) {
         next += EIGHTH;
         beat++;
       }
-      warm.frequency.setTargetAtTime((deep ? 380 : 620) + moment.energy * (deep ? 900 : 1900), at, 0.25);
+      warm.frequency.setTargetAtTime(mix(620, 380, depth) + moment.energy * mix(1900, 900, depth), at, 0.25);
       pads.forEach((pair, i) => pair.forEach((p) => p.level.setTargetAtTime(0.026 + 0.012 * moment.energy - i * 0.002, at, 0.4)));
       // Flight has a voice of its own that rises and falls with Pim.
       const singing = moment.flying && moment.energy > 0.4;
@@ -143,7 +136,7 @@ export function createMusic(synth: Synth, dry: AudioNode, wet: AudioNode) {
     land(at: number, impact: number) {
       const weight = Math.min(1, impact / 16);
       if (weight < 0.35) return;
-      synth.tone({ at, from: pitch(chord.bass + 12), to: pitch(chord.bass), bend: 0.12, length: 1.1, gain: 0.34 * weight, out: dry });
+      synth.tone({ at, from: pitch(bass() + 12), to: pitch(bass()), bend: 0.12, length: 1.1, gain: 0.34 * weight, out: dry });
       [0, 1, 2, 4].forEach((n, i) => glass(at + i * 0.008, note(n), 0.07 * weight, (i - 1.5) * 0.4, 1.8));
     },
   };

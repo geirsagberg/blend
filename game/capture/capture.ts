@@ -45,7 +45,11 @@ page.on("console", (message) => {
   if (message.type() === "error" && !seen.has(line) && seen.size < 5) console.error(line);
   seen.add(line);
 });
-page.on("pageerror", (error) => console.error(error));
+// A broken page would never finish, so the capture ends with it.
+page.on("pageerror", (error) => {
+  console.error(error);
+  process.exit(1);
+});
 
 if (values.speed) {
   await page.goto(address());

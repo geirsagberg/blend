@@ -40,13 +40,14 @@ export function createSound<C extends Context>(context: C) {
   let energy = 0;
   let last = -1;
   let below: boolean | null = null;
+  let depth = -1;
   let reeled = 0;
   let length = 0;
   let clack = 0;
   let nextHiss = 1.5;
 
   const foot = (surface: string, at: number, weight: number, pan: number) => {
-    if (surface === "train") {
+    if (["train", "steel", "zinc"].includes(surface)) {
       synth.strike({ at, note: 45, ratio: 2.37, edge: 2, length: 0.13, gain: 0.07 * weight, pan, out: near });
       synth.burst({ at, type: "bandpass", from: 900, q: 1, length: 0.06, gain: 0.16 * weight, pan, out: near });
     } else if (surface === "pitch") {
@@ -126,29 +127,30 @@ export function createSound<C extends Context>(context: C) {
       synth.burst({ at, type: "lowpass", from: 300, to: 3800, length: 0.95, attack: 0.2, gain: 0.32, out: near });
       synth.burst({ at: at + 0.05, type: "highpass", from: 5200, length: 0.8, attack: 0.1, gain: 0.1, out: near });
     }
-    if (below !== deep) {
-      ease(air.gain, deep ? 0 : 0.4, 0.3);
-      ease(stone.gain, deep ? 0.5 : 0, 0.3);
-    }
     below = deep;
+    // How far the sound of the streets has taken over. A fast fall is through the steam in a moment, so this follows a little behind.
+    const sunk = smoothstep(STEAM - eye, -10, 10);
+    depth = depth < 0 ? sunk : depth + (sunk - depth) * (1 - Math.exp(-passed * 2.4));
+    ease(air.gain, 0.4 * (1 - depth));
+    ease(stone.gain, 0.5 * depth);
 
     // Energy comes with speed and lingers a little after it.
     const wanted = riding ? 0.16 + smoothstep(own, 2, 10) * 0.5 : smoothstep(speed, 1, 18);
     energy += (wanted - energy) * (1 - Math.exp(-passed * (wanted > energy ? 2.6 : 0.8)));
     const line = p.rope ? smoothstep(p.velocity.y, -20, 20) * 0.4 + 0.6 * smoothstep(p.position.y - p.rope.point.y, -p.rope.length - 1, -p.rope.length * 0.55) : smoothstep(p.velocity.y, -26, 9);
-    music.update(at, { deep, energy, flying: !p.grounded && !p.vault && p.sinceGround > 0.3, swinging: !!p.rope?.taut, height: line });
+    music.update(at, { depth, energy, flying: !p.grounded && !p.vault && p.sinceGround > 0.3, swinging: !!p.rope?.taut, height: line });
 
-    // Falling through the steam, the world holds its breath.
+    // Falling through the steam, the wind holds its breath and the song leans back a little.
     const open = riding || p.velocity.y > -8 ? 1 : 0.15 + 0.85 * smoothstep(Math.abs(eye - STEAM), 1, 7);
-    ease(score.gain, open, 0.05);
+    ease(score.gain, 0.7 + 0.3 * open, 0.12);
     const breeze = riding ? 13 : speed;
     const gust = 0.85 + 0.15 * Math.sin(at * 2.3) * Math.sin(at * 0.9 + 1);
     ease(wind.level, 0.02 + smoothstep(breeze, 3, 38) * 0.25 * gust * open);
     ease(wind.frequency, 260 + breeze * 21);
     ease(rush.level, smoothstep(breeze, 16, 40) * 0.07 * gust * open);
     ease(rush.frequency, 1100 + breeze * 42);
-    ease(sea.level, deep ? 0.02 : 0.05 + 0.1 * smoothstep(eye - STEAM, 30, 0), 0.3);
-    ease(city.level, deep ? 0.4 : 0.03, 0.3);
+    ease(sea.level, 0.02 * depth + (0.05 + 0.1 * smoothstep(eye - STEAM, 30, 0)) * (1 - depth), 0.3);
+    ease(city.level, 0.03 + 0.37 * depth, 0.3);
 
     const stalls = Math.min(...market.map((m) => m.distanceTo(p.position)));
     ease(crowd.level, (0.2 * (0.7 + 0.3 * Math.sin(at * 5.1) * Math.sin(at * 3.3))) / (1 + (stalls / 14) ** 2), 0.1);

@@ -15,7 +15,7 @@ To play locally, run `bun install`, then `bun run play` and open the address it 
 | Mouse | Look |
 | W A S D | Run |
 | Space | Jump. Vaults and climbs happen on their own. On the line, it reels in. |
-| Hold a mouse button | Pom catches the next beam that gives a good arc. Let go to fly. |
+| Hold a mouse button | Pom catches whatever gives a good arc: beams, girders, pipes, cranes and the railway. A worn golden rail shows where. Let go to fly. |
 | 1–3 | Keep one weather: storm, afternoon or dusk |
 | 0 | Let the weather change along the route |
 | P | Pause. The mouse draws on the picture, C clears the drawing and S saves a screenshot. |
@@ -45,9 +45,9 @@ All three share the same city and materials. Each weather sets its own sky, ligh
 
 ![The same swing in a storm, in the afternoon and at dusk](concepts/prototype-weathers.webp)
 
-**Movement plays the music.** Every step, catch and landing is a note. An eighth note lasts one stride at a sprint, so the feet fall on the beat. In flight a voice rises and falls with Pim.
+**Movement plays the music.** Every step, catch and landing is a note. An eighth note lasts one stride at a sprint, so the feet fall on the beat. In flight a voice rises and falls with Pim. One song plays through both cities. On the way down its bells turn into warm keys, and the same notes land on a darker bass.
 
-The materials and skies come from [Poly Haven](https://polyhaven.com) under CC0. [`pack.py`](textures/pack.py) fetches and packs them, with `bun run textures`.
+The materials and skies come from [Poly Haven](https://polyhaven.com) under CC0. [`pack.py`](textures/pack.py) fetches and packs them, with `bun run textures`. The posters, numbers and stains on `textures/marks.avif` were painted by Astra.
 
 ## Direction
 
