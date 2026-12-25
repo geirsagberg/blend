@@ -178,11 +178,10 @@ function layOut() {
     }
   }
   of("tower").forEach((tower, i) => trim(facadeOf(WALLS[(i + (i >> 2)) % 4]), tower));
-  // Flagstones along the lane, with drains and patches where the street has been dug up.
+  // Flagstones along the lane, with covers and drains.
   trim("flags", boxAt(-5, STREET + 0.02, -240, 8.6, 0.04, 176));
   for (let z = -156; z > -380; z -= 9) {
     mark(COVER, -5 + 5 * (wear() - 0.5), STREET + 0.02, z, 0.8, 0.8, 0, true);
-    mark(PATCH, 13.5 + 5 * (wear() - 0.5), STREET, z - 4, 2.2, 1.7, wear() * 6, true);
     mark(GRATE, -0.9, STREET + 0.02, z + 3, 0.55, 0.55, 0, true);
   }
 
