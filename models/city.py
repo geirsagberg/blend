@@ -566,3 +566,18 @@ def main_drop():
     ring(part, (0, 0, 1.9), (0, 0, 2.1), 0.68)
     part.beam((0, 0, 2), (-2.1, 0, 2), 0.16, "steel")
     return part.build()
+
+
+def door_bay():
+    """The same bay as `street_bay` with a door and a lamp over it, for floors that a footbridge leads to."""
+    part = Part("door_bay")
+    wall_around(part, 3, 3.2, [(0, 1.27, 1.5, 2.5)], 0.24, "brick")
+    part.box((0, 0.2, 1.05), (1.5, 0.08, 2.1), "wood")
+    window(part, 0, 0.06, 2.31, 1.5, 0.42, pane="window", bars=2)
+    for s in (-1, 1):
+        part.box((s * 0.8, -0.03, 1.27), (0.16, 0.12, 2.54), "slab")
+    part.box((0, -0.05, 2.64), (1.9, 0.18, 0.22), "slab")
+    part.box((0.55, 0.13, 1.05), (0.05, 0.08, 0.2), "brass")
+    part.beam((0, -0.05, 2.95), (0, -0.4, 2.95), 0.05, "steel")
+    part.blob((0, -0.4, 2.82), (0.13, 0.13, 0.15), "lamp", rings=6, sides=10)
+    return part.build()

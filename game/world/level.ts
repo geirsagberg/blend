@@ -69,9 +69,10 @@ export const beams: Beam[] = [
   beam(-46, 58, -16, 16, 2),
   beam(-131, 37, -24, 24, 3),
   beam(-190, 17, -20, 34, 3),
-  beam(-246, 10, -20, 34, 2, true),
+  // The bridges meet the houses at a floor and a door.
+  beam(-247.5, 11.15, -20, 34, 1.5, true),
   beam(-274, 9, -20, 34, -4),
-  beam(-302, 11, -20, 34, 3, true),
+  beam(-302, 11.15, -20, 34, 3, true),
   beam(-332, 10, -20, 34, -3),
 ];
 for (const { a, b, bridge } of beams) {

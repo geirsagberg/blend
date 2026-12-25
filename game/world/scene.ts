@@ -295,7 +295,9 @@ export async function buildWorld() {
     for (let floor = hall ? 3 : 0; floor < floors; floor++)
       for (let b = 0; b < 7; b++) {
         const z = center.z + (b - 3) * 3;
-        const kind = floor === 0 ? "shop-bay" : (b * 3 + floor * 5 + i) % 7 === 0 && floor < floors - 1 ? "balcony-bay" : "street-bay";
+        const door = beams.some(({ a, b, bridge }) => bridge && Math.abs((side < 0 ? a : b).z - z) < 1 && Math.abs(a.y + 2.05 - STREET - floor * FLOOR) < 0.5);
+        if (door) light(face - side * 1, STREET + floor * FLOOR + 2.6, z, 9, AMBER, 0.7);
+        const kind = door ? "door-bay" : floor === 0 ? "shop-bay" : (b * 3 + floor * 5 + i) % 7 === 0 && floor < floors - 1 ? "balcony-bay" : "street-bay";
         put(kind, { x: face - side * 0.24, y: STREET + floor * FLOOR, z, turn });
       }
     build("slab", boxAt(center.x, top + 0.02, center.z, half.x * 2 + 0.9, 0.5, half.z * 2 + 0.9));

@@ -59,7 +59,7 @@ export const SURFACES: Record<string, Surface> = {
   pane: { color: "#1c2529", rough: 0.1, kind: "room", glow: 0.36 },
   /** The tall windows of the workshops. */
   hall: { color: "#ffb566", rough: 0.12, kind: "hall", glow: 1 },
-  lamp: { color: "#ffb868", glow: 4.5 },
+  lamp: { color: "#ffb868", glow: 3.2 },
   glass: { color: "#1c2529", rough: 0.08, metal: 0.2 },
   solar: { color: "#bd9a68", rough: 0.2, kind: "petal" },
   // wood, cloth and leaves

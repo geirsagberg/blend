@@ -28,6 +28,7 @@ MODELS = {
     "street-bay": city.street_bay,
     "balcony-bay": city.balcony_bay,
     "shop-bay": city.shop_bay,
+    "door-bay": city.door_bay,
     "hall-bay": city.hall_bay,
     "arch-bay": city.arch_bay,
     "home-bay": city.home_bay,
