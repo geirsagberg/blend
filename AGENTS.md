@@ -2,6 +2,8 @@
 
 [README.md](README.md) holds the game's direction. Read it before changing movement, art or sound.
 
+[The art bible](concepts/art-bible.md) decides how Blend looks. Before making art, models or shaders, open its paintings as images. Afterwards, compare the game with the painting from the same spot.
+
 ## Workflow
 
 - Commit to `main` and push. Use a branch only when asked for one.
