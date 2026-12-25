@@ -2,16 +2,16 @@
 // and steam mains below. Everything stands on something: `floorAt` finds what is under a pier. What is laid out here is both
 // drawn and solid, so nothing can look firm and give way. No rendering here.
 import { MathUtils, Matrix4, Quaternion, Vector3 } from "three";
-import { type Box, STAIRS, STREET, TRACK_LENGTH, alongTrack, beams, route } from "./level";
+import { type Box, STAIR, STREET, TRACK_LENGTH, alongTrack, beams, route } from "./level";
 import { type Spot, boxAt, matrixAt, random } from "./place";
 import { SHAPES } from "./shapes";
 
 const AMBER = [1, 0.55, 0.22];
 const PALE = [1, 0.74, 0.46];
-/** A light that shines on what is near it. */
-/** A place under the railway that Pom can hold, and the way across the track. */
-export type Hold = { point: Vector3; side: Vector3 };
+/** A place that Pom can hold on to. `beam` says which beam, pipe or stretch of railway it is on. Those in `beams` come first. */
+export type Hold = { point: Vector3; beam: number };
 export type Vent = { at: Vector3; size: number; rise: number };
+/** A light that shines on what is near it. */
 export type Lamp = { at: Vector3; reach: number; color: Vector3 };
 
 /** The lower city lies on this, and the estuary laps at its quay. */
@@ -61,6 +61,26 @@ function layOut() {
   const build = (surface: string, ...boxes: Box[]) => {
     trim(surface, ...boxes);
     solid.push(...boxes.map((box) => ({ ...box, surface })));
+  };
+  const holds: Hold[] = [];
+  let held = 0;
+  /** Lets Pom hold on all the way along a line. */
+  const hold = (...line: Vector3[]) => {
+    line.slice(1).forEach((b, i) => {
+      const count = Math.ceil(line[i].distanceTo(b) / 2.25);
+      for (let k = i ? 1 : 0; k <= count; k++) holds.push({ point: line[i].clone().lerp(b, k / count), beam: held });
+    });
+    held++;
+  };
+  /** Rows of one model along a line from `a` to `b`, each stretched a little so that they meet. `long` is how long one is along its own x axis. */
+  const lineUp = (name: string, a: Vector3, b: Vector3, long = 4) => {
+    const along = b.clone().sub(a);
+    const count = Math.max(1, Math.round(along.length() / long));
+    const turn = Math.atan2(-along.z, along.x);
+    for (let i = 0; i < count; i++) {
+      const { x, y, z } = a.clone().addScaledVector(along, (i + 0.5) / count);
+      place(name, matrixAt({ x, y, z, turn }).scale(new Vector3(along.length() / count / long, 1, 1)));
+    }
   };
   const of = (...surfaces: string[]) => route.filter((b) => surfaces.includes(b.surface));
   trim("terrace", ...of("terrace"));
@@ -118,21 +138,52 @@ function layOut() {
     build(surface, boxAt(x, top, z, width, top - foot, width), boxAt(x, foot + 0.5, z, width + 0.9, 0.5, width + 0.9));
     return foot;
   };
-  /** A slab on piers, with a beam across each pair. */
-  const carry = ({ center, half }: Box) => {
-    const under = center.y - half.y;
-    const rows = Math.max(2, Math.ceil((half.z * 2 - 5) / 13) + 1);
-    for (let i = 0; i < rows; i++) {
-      const z = center.z + (half.z - 2.5) * ((i / (rows - 1)) * 2 - 1);
-      build("concrete", boxAt(center.x, under, z, half.x * 2 - 1.2, 1.5, 1.7));
-      for (const s of half.x > 5 ? [-1, 1] : [0]) if (clearOfTrack(center.x + s * (half.x - 2.6), z, 3)) pier("concrete", center.x + s * (half.x - 2.6), under - 1, z, 1.8);
+  // Where Pom can hold on is listed in the order of `beams` first, so an index means the same in both.
+  for (const { a, b } of beams) hold(a, b);
+  /** What holds a floor up: rows of piers with a girder across each, and shallow brick vaults from girder to girder. */
+  const carry = ({ center, half }: Box, under = center.y - half.y) => {
+    const count = Math.max(2, Math.ceil((half.z * 2 - 5) / 13) + 1);
+    const rows = Array.from({ length: count }, (_, i) => center.z + (half.z - 2.5) * ((i / (count - 1)) * 2 - 1));
+    const [left, right] = [center.x - half.x + 0.4, center.x + half.x - 0.4];
+    for (const z of rows) {
+      lineUp("girder-bay", new Vector3(left, under, z), new Vector3(right, under, z));
+      if (half.x > 5) hold(new Vector3(left + 3.8, under - 1.02, z), new Vector3(right - 3.8, under - 1.02, z));
+      for (const s of half.x > 5 ? [-1, 1] : [0]) if (clearOfTrack(center.x + s * (half.x - 2.6), z, 3)) pier("boards", center.x + s * (half.x - 2.6), under, z, 1.8);
+    }
+    const ends = [center.z - half.z + 0.1, ...rows, center.z + half.z - 0.1];
+    const bays = Math.max(1, Math.round((right - left) / 4));
+    const wide = (right - left) / bays;
+    for (let i = 1; i < ends.length; i++)
+      for (let b = 0; b < bays; b++)
+        place("vault-bay", matrixAt({ x: left + (b + 0.5) * wide, y: under, z: (ends[i - 1] + ends[i]) / 2 }).scale(new Vector3(wide / 4, 1, ends[i] - ends[i - 1])));
+    // A work lamp hangs in every other space.
+    for (let i = 1; i < count; i += 2) {
+      const z = (rows[i - 1] + rows[i]) / 2;
+      trim("steel", boxAt(center.x, under - 0.1, z, 0.04, 1.4, 0.04), boxAt(center.x, under - 1.5, z, 0.7, 0.08, 0.7));
+      trim("lamp", boxAt(center.x, under - 1.58, z, 0.4, 0.08, 0.4));
+      light(center.x, under - 1.9, z, 22, AMBER, 1.6);
+    }
+    for (const x of half.x > 5 ? [left + 0.5, right - 0.5] : []) lineUp("tray-bay", new Vector3(x, under - 1.5, ends[0]), new Vector3(x, under - 1.5, ends[ends.length - 1]));
+  };
+  /** A steam main over the line from `a` to `b`. It comes up from the streets at one end and goes back down at the other.
+   * The way down is held to a pier under the end, or to one beside it that `wall` turns to. */
+  const main = (name: string, a: Vector3, b: Vector3, wall?: number) => {
+    lineUp(name, a, b);
+    const along = b.clone().sub(a).normalize();
+    const turn = Math.atan2(-along.z, along.x);
+    for (const [end, way, facing] of [[a, -1, turn + Math.PI], [b, 1, turn]] as const) {
+      put("truss-main-end", { x: end.x, y: end.y, z: end.z, turn: facing });
+      const { x, z } = end.clone().addScaledVector(along, way * 2.1);
+      const foot = floorAt(x, z, end.y);
+      for (let y = end.y - 4; y > foot - 4; y -= 4) put("main-drop", { x, y, z, turn: wall ?? facing });
+      build("concrete_dark", boxAt(x, foot + 0.4, z, 2, 0.6, 2));
     }
   };
 
   // ---------------------------------------------------------------- terraces
-  for (const slab of of("terrace", "pitch")) if (slab.half.y > 1.2) carry(slab);
   // Workshops hang between the piers under the decks, on a floor of their own.
   const HALL = 9.6;
+  for (const slab of of("terrace", "pitch")) if (slab.half.y > 1.2) carry(slab, slab.center.z < -40 && slab.surface === "terrace" ? undefined : slab.center.y - slab.half.y - HALL - 0.9);
   const workshop = (x0: number, x1: number, z0: number, z1: number, top: number, sides: ("left" | "right" | "front")[]) => {
     const [x, z, wide, deep] = [(x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0];
     build("brick", boxAt(x, top, z, wide - 1, HALL, deep - 1));
@@ -224,18 +275,15 @@ function layOut() {
 
   // ---------------------------------------------------------------- beams and rails
   beams.forEach(({ a, b, bridge }) => {
-    const along = b.clone().sub(a);
-    const length = along.length();
-    const bays = Math.round(length / 4);
-    const turn = Math.atan2(-along.z, along.x);
-    for (let i = 0; i < bays; i++) {
-      const at = a.clone().addScaledVector(along, (i + 0.5) / bays);
-      place("beam-bay", matrixAt({ x: at.x, y: at.y, z: at.z, turn }).scale(new Vector3(length / bays / 4, 1, 1)));
-    }
+    lineUp("beam-bay", a, b);
     const low = a.y < 25;
     for (const end of [a, b]) pier(low ? "steel" : "concrete", end.x, end.y + (low ? 1.7 : 1.9), end.z, low ? 0.9 : 1.7);
     if (bridge) {
       // A footbridge from house to house.
+      const along = b.clone().sub(a);
+      const length = along.length();
+      const turn = Math.atan2(-along.z, along.x);
+      const posts = Math.round(length / 2);
       const flat = (surface: string, side: number, up: number, wide: number, thick: number) => {
         const middle = a.clone().add(b).multiplyScalar(0.5);
         const box = boxAt(middle.x - (side * along.z) / length, a.y + up, middle.z + (side * along.x) / length, length + 4, thick, wide);
@@ -243,28 +291,35 @@ function layOut() {
       };
       for (const side of [-1.2, 1.2]) {
         for (const up of [2.6, 3.15]) flat("steel", side, up, 0.06, 0.06);
-        for (let i = 0; i <= bays * 2; i++) {
-          const at = a.clone().addScaledVector(along, i / (bays * 2));
+        for (let i = 0; i <= posts; i++) {
+          const at = a.clone().addScaledVector(along, i / posts);
           build("steel", boxAt(at.x - (side * along.z) / length, a.y + 3.15, at.z + (side * along.x) / length, 0.06, 1.15, 0.06));
         }
       }
       for (const k of [0.3, 0.72]) gather(a.x + along.x * k, a.y + 2.05, a.z + along.z * k, 0.35);
       return;
     }
-    // The others carry a main. It comes up from the streets at one end and goes back down at the other.
-    for (let i = 0; i < bays; i++) {
-      const at = a.clone().addScaledVector(along, (i + 0.5) / bays);
-      place("truss-main", matrixAt({ x: at.x, y: at.y, z: at.z, turn }).scale(new Vector3(length / bays / 4, 1, 1)));
-    }
-    for (const [end, way, facing] of [[a, -1, turn + Math.PI], [b, 1, turn]] as const) {
-      put("truss-main-end", { x: end.x, y: end.y, z: end.z, turn: facing });
-      const [x, z] = [end.x + (way * 2.1 * along.x) / length, end.z + (way * 2.1 * along.z) / length];
-      const foot = floorAt(x, z, end.y);
-      for (let y = end.y - 4; y > foot - 4; y -= 4) put("main-drop", { x, y, z, turn: facing });
-      build("concrete_dark", boxAt(x, foot + 0.4, z, 2, 0.6, 2));
-    }
+    main("truss-main", a, b);
     if (low) for (const k of [0.25, 0.75]) light(MathUtils.lerp(a.x, b.x, k), a.y - 0.6, MathUtils.lerp(a.z, b.z, k), 15, AMBER, 0.4);
   });
+  // Under the decks run mains of their own, slung from the girders beside a row of piers.
+  for (const [x, y, z0, z1, wall] of [[8.85, 19.85, -97.4, -70.6, Math.PI], [-4.85, 21.85, -21.4, 29.4, 0], [34.15, 17.75, -136.4, -119.6, 0]]) {
+    const [a, b] = [new Vector3(x, y, z0), new Vector3(x, y, z1)];
+    main("hung-main", a, b, wall);
+    hold(...[a, b].map((end) => end.clone().setY(y + 1.5)));
+  }
+  // Trusses take the power from the fans across to the next deck, from pier to pier.
+  for (const [ax, az, y, bx, bz] of [[-30.6, -34, 27, -6.9, -33.5], [11, -18.5, 21.4, 42.6, -26], [-31.6, -103.5, 21.4, -10.4, -99.5], [10.4, -99.5, 19.4, 32.6, -117.5]]) {
+    const [a, b] = [new Vector3(ax, y, az), new Vector3(bx, y, bz)];
+    lineUp("beam-bay", a, b);
+    lineUp("tray-bay", a.clone().setY(y + 1.8), b.clone().setY(y + 1.8));
+    hold(a.clone().lerp(b, 0.05), a.clone().lerp(b, 0.95));
+  }
+  // The mains are looked after from walks on the piers.
+  for (const [x, y, z] of [[-24, 24, -133.15], [24, 27, -127.15], [32.6, 13, -116.6], [-31.6, 15, -102.6]]) {
+    put("pier-walk", { x, y, z });
+    light(x + 0.75, y + 2.3, z + 0.8, 9, AMBER, 0.7);
+  }
   const arched = new Set<number>();
   track.forEach(({ at, next }, i) => {
     const m = new Matrix4().lookAt(next, at, new Vector3(0, 1, 0)).multiply(new Matrix4().makeRotationY(Math.PI));
@@ -283,18 +338,17 @@ function layOut() {
     place("viaduct-arch", arch.scale(new Vector3(1, 1, at.distanceTo(span.at) / 30)).setPosition(middle));
   });
 
-  // Pom can hold on along the whole underside of the line, except right by a pier.
-  const holds: Hold[] = [];
-  track.forEach(({ at, next }, i) => {
-    const side = new Vector3(at.z - next.z, 0, next.x - at.x).normalize();
-    for (const k of [0, 0.5]) {
-      const along = ((i % 5) + k) * 6 - 15;
-      if (Math.abs(along) > 11.5) continue;
-      const point = at.clone().lerp(next, k);
-      point.y -= arched.has(i) ? 3.55 + 7.6 * (along / 14.4) ** 2 : 2.1;
-      holds.push({ point, side });
-    }
-  });
+  // Pom can hold on under both sides of the line, from pier to pier. Under an arch the holds follow the rib.
+  for (let i = 0; i + 5 <= track.length; i += 5)
+    for (const side of [-1, 1])
+      hold(...Array.from({ length: 11 }, (_, k) => {
+        const { at, next } = track[i + Math.min(4, Math.floor(k * 0.4 + 0.5))];
+        const along = k * 2.4 + 3 - 6 * Math.min(4, Math.floor(k * 0.4 + 0.5));
+        const way = next.clone().sub(at).normalize();
+        const point = at.clone().addScaledVector(way, along);
+        point.y -= arched.has(i) ? 3.55 + 7.6 * ((k * 2.4 - 12) / 14.4) ** 2 : 1.95;
+        return point.add(new Vector3(-way.z, 0, way.x).setLength(side * (arched.has(i) ? 1.25 : 1.1)));
+      }));
 
   // ---------------------------------------------------------------- the street
   for (const [i, { center, half }] of of("tower").entries()) {
@@ -317,6 +371,12 @@ function layOut() {
     build("slab", boxAt(center.x, top + 0.02, center.z, half.x * 2 + 0.9, 0.5, half.z * 2 + 0.9));
     put("roof-top", { x: center.x, y: top, z: center.z });
     vents.push({ at: new Vector3(center.x + 4.3, top + 2.8, center.z - 6.5), size: 5, rise: 13 });
+    // Some workshops lift their goods with a crane on the wall.
+    if ([2, 3, 4, 7, 10, 15, 18].includes(i)) {
+      const [x, y, z] = [face - side * 0.3, STREET + FLOOR * Math.min(8, floors - 2), center.z + 4.5];
+      put("jib-crane", { x, y, z, turn: side < 0 ? 0 : Math.PI });
+      hold(new Vector3(x - side * 2, y - 0.05, z), new Vector3(x - side * 7.2, y - 0.05, z));
+    }
     if (hall) for (const dz of [-7, 0, 7]) light(face - side * 1.7, STREET + 3.6, center.z + dz, 13, AMBER, 1.1);
     else for (const dz of [-6, 6]) light(face - side * 1.6, STREET + 2.4, center.z + dz, 13, PALE, 0.7);
   }
@@ -356,7 +416,7 @@ function layOut() {
     for (let k = 0; k < 8; k++) place("arch-bay", matrixAt({ x: face - 0.09, y: STREET + 10.2, z: center.z + ((k - 3.5) * deep) / 8, turn: -Math.PI / 2 }).scale(new Vector3(deep / 24, 1, 1)));
     for (const k of [-1, 0, 1]) light(face - 1.7, STREET + 3.6, center.z + (k * deep) / 3, 13, AMBER, 1.1);
   }
-  const PLATFORM = STAIRS[1].top;
+  const PLATFORM = STAIR.top;
   for (let z = -326; z > -348; z -= 5) {
     // Waiting rooms behind the platform, with a lamp over each door.
     trim("window", boxAt(14.4, PLATFORM + 2.2, z, 0.08, 1.4, 2.4));
@@ -366,9 +426,12 @@ function layOut() {
   }
   trim("cream", boxAt(16.95, PLATFORM + 0.015, -337.75, 0.22, 0.03, 28.5));
   for (const z of [-327, -334, -343]) gather(15.5, PLATFORM, z);
-  // Stairs on solid brick, with windows under the higher part.
-  of("stair").forEach(({ center, half, turn }, i) => {
-    const { x, wide, top, head, foot } = STAIRS[i];
+  // On its roof stand a row of roof lights and two chimneys, clear of the side where the trains pass.
+  for (let z = -344; z < -326; z += 3) put("roof-light", { x: 10.4, y: -7.4, z });
+  for (const z of [-347.2, -324.8]) build("brick", boxAt(9.4, -5, z, 0.9, 2.4, 0.9));
+  // The stair stands on solid brick, with windows under the higher part.
+  for (const { center, half, turn } of of("stair")) {
+    const { x, wide, top, head, foot } = STAIR;
     const [rise, run] = [top - STREET, head - foot];
     const steps = Math.round(rise / 0.18);
     for (let k = 0; k < steps; k++) {
@@ -388,7 +451,7 @@ function layOut() {
       const down = 1.7 + k * 3.1;
       for (let y = STREET + 0.3; y + 4 < top - (rise * (down + 1.5)) / Math.abs(run); y += 3.8) put("arch-bay", { x: x - wide / 2 - 0.19, y, z: head - Math.sign(run) * down, turn: -Math.PI / 2 });
     }
-  });
+  }
   // ---------------------------------------------------------------- the land
   for (const side of [-1, 1]) {
     // The hill the homes are cut into, just under their floors.

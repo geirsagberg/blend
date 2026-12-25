@@ -1,6 +1,7 @@
 // Pim's movement at a fixed step. Everything the picture and the sound need is in the state and its events.
 import { Quaternion, Vector3 } from "three";
-import { START_POSITION, beams, route } from "../world/level";
+import { type Hold, city } from "../world/city";
+import { START_POSITION, route } from "../world/level";
 import { FIRST_CAR, carVelocity, moveTrains, near, solids } from "../world/solids";
 import { overlap, raycast } from "./solid";
 
@@ -61,7 +62,7 @@ type Vault = { time: number; length: number; from: Vector3; direction: Vector3; 
 /** `arrives` is when the hook, thrown at age 0, bites the beam. */
 type Rope = { point: Vector3; beam: number; length: number; target: number; taut: boolean; age: number; arrives: number };
 const castTime = (distance: number) => 0.05 + distance / 330;
-export type Target = { point: Vector3; beam: number };
+export type Target = Hold;
 
 export type Player = {
   time: number;
@@ -276,28 +277,25 @@ function findTarget(p: Player): Target | null {
   lookDirection(p.yaw, p.pitch, look);
   let best: Target | null = null;
   let bestScore = 0.62;
-  const point = new Vector3();
   const to = new Vector3();
-  beams.forEach(({ a, b }, beam) => {
-    // Slide along the beam to the spot closest to the line of sight.
-    for (let i = 0; i <= 24; i++) {
-      point.lerpVectors(a, b, i / 24);
-      to.copy(point).sub(eye);
-      const distance = to.length();
-      if (distance > FEEL.ropeReach || distance < 5 || point.y < eye.y + 3) continue;
-      to.divideScalar(distance);
-      // Looking level still finds the beam overhead, because height is forgiven more than heading.
-      const heading = Math.abs(Math.atan2(look.x * to.z - look.z * to.x, look.x * to.x + look.z * to.z));
-      const rise = Math.asin(to.y);
-      if (!p.grounded && p.velocity.y < 0 && rise > FEEL.steepest) continue;
-      const height = rise - p.pitch;
-      const score = heading + Math.max(0, Math.abs(height - 0.35) - 0.55) * 0.8 + distance * 0.0016;
-      if (score >= bestScore) continue;
-      if (raycast(eye, to, distance - 1.5) < distance - 1.5) continue;
-      bestScore = score;
-      best = { point: point.clone(), beam };
-    }
-  });
+  for (const hold of city.holds) {
+    const { point } = hold;
+    if (point.y < eye.y + 3 || Math.abs(point.z - eye.z) > FEEL.ropeReach) continue;
+    to.copy(point).sub(eye);
+    const distance = to.length();
+    if (distance > FEEL.ropeReach || distance < 5) continue;
+    to.divideScalar(distance);
+    // Looking level still finds the beam overhead, because height is forgiven more than heading.
+    const heading = Math.abs(Math.atan2(look.x * to.z - look.z * to.x, look.x * to.x + look.z * to.z));
+    const rise = Math.asin(to.y);
+    if (!p.grounded && p.velocity.y < 0 && rise > FEEL.steepest) continue;
+    const height = rise - p.pitch;
+    const score = heading + Math.max(0, Math.abs(height - 0.35) - 0.55) * 0.8 + distance * 0.0016;
+    if (score >= bestScore) continue;
+    if (raycast(eye, to, distance - 1.5) < distance - 1.5) continue;
+    bestScore = score;
+    best = hold;
+  }
   return best;
 }
 

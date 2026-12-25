@@ -37,15 +37,13 @@ for (const [x, z] of [[-7.4, 4], [-7.4, -16], [7.4, -20], [-8, -38], [6, -38]]) 
 // The street under the steam, with a station whose roof is level with the train roofs.
 block("street", 6.5, STREET, -267, 57, 4, 254);
 block("stop", 11.5, -7.4, -336, 6, 14.6, 25);
-// The platform is level with the train floors.
+// The platform is level with the train floors, and starts at a landing in front of the station.
 block("stop", 15.9, -10, -336, 2.8, 1, 25);
-block("stop", 14.1, -10, -350.25, 6.4, 1, 3.5);
-/** Stairs from the street: one to the station roof and one to the platform. `head` and `foot` say where along the street they end. */
-export const STAIRS = [
-  { x: 11, wide: 5, top: -7.4, head: -323.5, foot: -292 },
-  { x: 12.4, wide: 3, top: -10, head: -352, foot: -373 },
-];
-for (const { x, wide, top, head, foot } of STAIRS) {
+block("stop", 14.1, -10, -321.5, 6.4, 1, 4);
+/** The stair from the street to the platform. `head` and `foot` say where along the street it ends. */
+export const STAIR = { x: 13, wide: 4, top: -10, head: -319.5, foot: -296 };
+{
+  const { x, wide, top, head, foot } = STAIR;
   const turn = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -Math.atan((top - STREET) / (head - foot)));
   const half = new Vector3(wide / 2, 0.5, Math.hypot(head - foot, top - STREET) / 2);
   route.push({ center: new Vector3(x, (top + STREET) / 2, (head + foot) / 2).add(new Vector3(0, -half.y, 0).applyQuaternion(turn)), half, turn, surface: "stair" });

@@ -31,6 +31,15 @@ MATERIALS = {
     "wood": "weathered_planks",
     "cloth": "denim_fabric",
     "leather": "brown_leather",
+    "boards": "wood_textured_concrete",
+    "ashlar": "seaworn_sandstone_brick",
+    "peeling": "peeling_painted_wall",
+    "setts": "square_cobblestone",
+    "corrugated": "corrugated_iron_02",
+    "glaze": "long_white_tiles",
+    "rubber": "rubberized_track",
+    "grate": "metal_grate_rusty",
+    "tread": "anti_skid_tiles",
 }
 SKIES = {
     "storm": "overcast_soil_puresky",

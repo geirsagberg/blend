@@ -32,10 +32,13 @@ export const SURFACES: Record<string, Surface> = {
   concrete: { ...concrete, color: "#8b857b" },
   concrete_dark: { ...concrete, color: "#5f5c59" },
   slab: { ...concrete, color: "#9a9286" },
+  /** Concrete cast against rough boards, for whatever carries a load. */
+  boards: { map: "boards", tile: 2.4, color: "#7f7a72", rough: 0.88, stain: 0.75 },
   street: { map: "slabs", tile: 3.4, color: "#5d5f61", rough: 0.6, stain: 0.3 },
   ground: { ...concrete, tile: 7, color: "#3c3e40" },
   brick: { map: "brick", tile: 1.6, color: "#7d5445", rough: 0.82, stain: 0.6 },
   brick_dark: { map: "brick", tile: 1.6, color: "#40383a", rough: 0.78, stain: 0.6 },
+  brick_red: { map: "brick", tile: 1.3, color: "#8f5640", rough: 0.8, stain: 0.2 },
   render: { map: "render", tile: 3.2, color: "#9b9184", rough: 0.9, stain: 0.8 },
   facade: { map: "brick", tile: 1.6, color: "#6b5047", rough: 0.85, stain: 0.6, kind: "facade" },
   estate: { ...concrete, color: "#7d766c", kind: "facade" },
@@ -44,6 +47,9 @@ export const SURFACES: Record<string, Surface> = {
   rock: { ...concrete, tile: 9, color: "#5a5752", bump: 1.6 },
   // metal
   steel: { map: "paint", tile: 1.1, color: "#34393d", rough: 0.5, metal: 0.35, rust: 0.5, stain: 0.3 },
+  girder: { map: "paint", tile: 1.1, color: "#25464a", rough: 0.42, metal: 0.3, rust: 0.5, stain: 0.25 },
+  zinc: { map: "paint", tile: 1.8, color: "#8b9092", rough: 0.42, metal: 0.7, stain: 0.5 },
+  grating: { map: "grate", tile: 0.5, color: "#504b45", rough: 0.6, metal: 0.5, bump: 1.6 },
   frame: { map: "paint", tile: 1.1, color: "#2b2f33", rough: 0.5, metal: 0.3, rust: 0.2 },
   rail: { map: "rust", tile: 0.8, color: "#a8793f", rough: 0.36, metal: 0.8 },
   brass: { map: "paint", tile: 0.7, color: "#9a7136", rough: 0.32, metal: 0.9 },

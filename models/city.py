@@ -261,6 +261,7 @@ def rail_bay():
         part.beam((x, -3, -1.7), (x, 3, -1.7), 0.3, "steel")
         part.beam((x, -3, -1.7), (x, 0, -0.55), 0.16, "steel")
         part.beam((x, 0, -0.55), (x, 3, -1.7), 0.16, "steel")
+        part.box((x, 0, -1.87), (0.2, 6, 0.05), "rail")
     part.beam((-1.1, -3, -1.7), (1.1, -3, -1.7), 0.16, "steel")
     return part.build()
 
@@ -523,6 +524,7 @@ def viaduct_arch():
     for x in (-1.25, 1.25):
         for drop in (0, 0.9):
             part.tube([(x, y, rib(y, drop)) for y in ys], 0.24, "steel", 4, smooth=False)
+        part.tube([(x, y, rib(y, 1.12)) for y in ys], 0.09, "rail", 6, smooth=False)
         for i, y in enumerate(ys):
             part.beam((x, y, rib(y, 0.9)), (x, y, -1.8), 0.17, "steel")
             if i < steps:
@@ -580,4 +582,148 @@ def door_bay():
     part.box((0.55, 0.13, 1.05), (0.05, 0.08, 0.2), "brass")
     part.beam((0, -0.05, 2.95), (0, -0.4, 2.95), 0.05, "steel")
     part.blob((0, -0.4, 2.82), (0.13, 0.13, 0.15), "lamp", rings=6, sides=10)
+    return part.build()
+
+
+def rivets(part, points, mat="girder", size=0.045):
+    for x, y, z in points:
+        part.box((x, y, z), (size, size, size), mat)
+
+
+def girder_bay():
+    """4 m of riveted girder along +X. Its top is at z = 0, and the worn flange at z = -1 is what Pom holds on to."""
+    part = Part("girder_bay")
+    part.box((0, 0, -0.5), (4, 0.06, 0.9), "girder")
+    part.box((0, 0, -0.03), (4, 0.46, 0.06), "girder")
+    part.box((0, 0, -0.93), (4, 0.46, 0.06), "girder")
+    part.box((0, 0, -0.98), (4, 0.4, 0.05), "rail")
+    for s in (-1, 1):
+        for z in (-0.12, -0.84):
+            part.box((0, s * 0.09, z), (4, 0.12, 0.12), "girder")
+        for x in (-1, 1):
+            part.box((x, s * 0.13, -0.48), (0.09, 0.2, 0.84), "girder")
+        # Two lengths meet under a plate.
+        part.box((-2, s * 0.05, -0.48), (0.5, 0.05, 0.6), "girder")
+        rivets(part, [(-2 + x, s * 0.085, -0.48 + z) for x in (-0.16, 0.16) for z in (-0.2, 0, 0.2)])
+        rivets(part, [(x * 0.4 - 1.8, s * 0.155, z) for x in range(10) for z in (-0.12, -0.84)])
+    return part.build()
+
+
+def vault_bay():
+    """A shallow brick vault under a floor, 4 m wide and 1 m long along +Y, resting on small steel beams. The floor is at z = 0."""
+    part = Part("vault_bay")
+    arc = [(x, -0.08 - 0.6 * (x / 2) ** 2) for x in (-2, -1.3, -0.45, 0.45, 1.3, 2)]
+    for (xa, za), (xb, zb) in zip(arc, arc[1:]):
+        part.add([(xa, -0.5, za), (xb, -0.5, zb), (xb, 0.5, zb), (xa, 0.5, za)], [(0, 1, 2, 3)], "brick_red")
+        for y in (-0.5, 0.5):
+            part.add([(xa, y, za), (xb, y, zb), (xb, y, 0), (xa, y, 0)], [(0, 1, 2, 3)], "brick_red")
+    for x in (-2, 2):
+        part.box((x, 0, -0.72), (0.26, 1, 0.05), "girder")
+        part.box((x, 0, -0.5), (0.05, 1, 0.42), "girder")
+    return part.build()
+
+
+def tray_bay():
+    """4 m of cable tray along +X. It lies at z = 0 and can hang from the hooks above it."""
+    part = Part("tray_bay")
+    for y in (-0.2, 0.2):
+        part.box((0, y, 0.06), (4, 0.03, 0.12), "zinc")
+    for i in range(8):
+        part.box((-1.75 + i * 0.5, 0, 0.015), (0.06, 0.4, 0.03), "zinc")
+    for y, r in ((-0.11, 0.05), (0, 0.035), (0.09, 0.045)):
+        part.tube([(-2, y, 0.03 + r), (2, y, 0.03 + r)], r, "ink", 6, caps=False)
+    for y in (-0.22, 0.22):
+        part.box((-1, y, 0.28), (0.03, 0.03, 0.6), "zinc")
+    part.box((-1, 0, -0.02), (0.05, 0.5, 0.04), "zinc")
+    return part.build()
+
+
+def hung_main():
+    """4 m of steam main along +X, slung under a floor. It lies as high over the origin as `truss_main`, with a rail under it."""
+    part = Part("hung_main")
+    part.tube([(-2, 0, 2.45), (2, 0, 2.45)], 0.6, "ceramic", 20, caps=False)
+    ring(part, (-0.1, 0, 2.45), (0.1, 0, 2.45), 0.68)
+    ring(part, (-2, 0, 2.45), (-1.88, 0, 2.45), 0.66)
+    for y in (-0.7, 0.7):
+        part.box((0, y, 3.0), (0.12, 0.05, 1.3), "steel")
+        part.beam((0, y, 2.5), (0, y * 0.2, 1.62), 0.07, "steel")
+    part.box((0, 0, 3.6), (0.2, 1.7, 0.1), "steel")
+    part.tube([(-2, 0, 1.6), (2, 0, 1.6)], 0.09, "rail", 8, caps=False)
+    return part.build()
+
+
+def jib_crane():
+    """A crane on the wall of a workshop. Its arm reaches 7.5 m out along +X from the wall at x = 0, with its underside at z = 0."""
+    part = Part("jib_crane")
+    part.box((0.18, 0, 1.4), (0.3, 0.34, 4.4), "livery")
+    for z in (-0.5, 3.3):
+        part.box((0.06, 0, z), (0.12, 0.9, 0.5), "steel")
+    part.box((3.9, 0, 0.46), (7.2, 0.3, 0.05), "livery")
+    part.box((3.9, 0, 0.25), (7.2, 0.05, 0.4), "livery")
+    part.box((3.9, 0, 0.03), (7.2, 0.3, 0.06), "rail")
+    part.beam((0.3, 0, 3.4), (6.6, 0, 0.5), 0.09, "steel")
+    part.beam((0.3, 0, 3.4), (3.4, 0, 0.5), 0.07, "steel")
+    part.beam((0.3, 0, -0.6), (1.5, 0, 0.05), 0.12, "livery")
+    # The hoist, with its hook drawn up out of the way.
+    part.box((5.4, 0, -0.16), (0.7, 0.42, 0.3), "steel")
+    part.tube([(5.4, -0.3, -0.16), (5.4, 0.3, -0.16)], 0.17, "brass", 12, smooth=False)
+    part.beam((5.4, 0, -0.3), (5.4, 0, -1.2), 0.04, "ink")
+    part.box((5.4, 0, -1.3), (0.22, 0.14, 0.26), "livery")
+    part.tube(bezier((5.4, 0, -1.4), (5.65, 0, -1.6), (5.4, 0, -1.85), (5.25, 0, -1.62), 6), 0.035, "steel", 6)
+    part.box((7.46, 0, 0.25), (0.08, 0.34, 0.5), "brass")
+    return part.build()
+
+
+def pier_walk():
+    """An inspection walk 3 m wide on the face of a pier, with a service door and a lamp. It faces -Y; the pier's face is at y = 0."""
+    part = Part("pier_walk")
+    part.box((0, -0.5, -0.04), (3.4, 1, 0.08), "grating")
+    for x in (-1.4, 0, 1.4):
+        part.beam((x, -0.05, -0.1), (x, -1, -0.1), 0.1, "steel")
+        if abs(x) < 1:
+            part.beam((x, -0.05, -0.95), (x, -0.9, -0.15), 0.1, "steel")
+    part.box((0, -0.06, -0.1), (3.4, 0.12, 0.2), "steel")
+    for z in (0.55, 1.1):
+        part.tube([(-1.68, -0.02, z), (-1.68, -0.97, z), (1.68, -0.97, z), (1.68, -0.02, z)], 0.025, "steel", 6, smooth=False)
+    for x in (-1.68, -0.56, 0.56, 1.68):
+        part.box((x, -0.97, 0.55), (0.05, 0.05, 1.1), "steel")
+    part.box((0, -0.03, 1.08), (1.1, 0.08, 2.24), "steel")
+    part.box((0, -0.08, 1.04), (0.9, 0.04, 2.06), "girder")
+    part.box((0, -0.105, 1.6), (0.36, 0.02, 0.42), "window")
+    part.box((0.34, -0.13, 1.0), (0.05, 0.08, 0.16), "brass")
+    part.tube(rounded_path([(0.75, -0.03, 0.9), (0.75, -0.03, 2.75), (0.75, -0.5, 2.75), (0.75, -0.5, 2.6)], 0.12, 4), 0.025, "steel", 6)
+    part.box((0.75, -0.05, 0.9), (0.22, 0.1, 0.34), "steel")
+    part.tube([(0.75, -0.5, 2.62), (0.75, -0.5, 2.48)], [0.05, 0.2], "steel", 12, smooth=False)
+    part.tube([(0.75, -0.5, 2.48), (0.75, -0.5, 2.45)], 0.15, "lamp", 12)
+    return part.build()
+
+
+def roof_light():
+    """3 m of glazed roof light along +Y on a brick curb, 2 m wide. The roof is at z = 0."""
+    part = Part("roof_light")
+    for s in (-1, 1):
+        part.box((s * 0.92, 0, 0.3), (0.16, 3, 0.6), "brick")
+        part.box((s * 0.95, 0, 0.63), (0.3, 3, 0.06), "zinc")
+        part.add([(s * 0.96, -1.5, 0.68), (s * 0.96, 1.5, 0.68), (0, 1.5, 1.3), (0, -1.5, 1.3)], [(0, 1, 2, 3)[::s]], "pane")
+        for i in range(5):
+            y = -1.5 + i * 0.75
+            part.beam((s * 0.98, y, 0.69), (0, y, 1.33), 0.05, "frame")
+    part.box((0, 0, 1.33), (0.22, 3, 0.05), "zinc")
+    for y in (-1.5, 1.5):
+        part.add([(-0.96, y, 0.6), (0.96, y, 0.6), (0, y, 1.3)], [(0, 1, 2)], "frame")
+        part.box((0, y * 0.95, 0.3), (1.9, 0.14, 0.6), "brick")
+    return part.build()
+
+
+def bench():
+    """A slatted bench 2 m long along +X, with its back at y = 0."""
+    part = Part("bench")
+    for y in (-0.12, -0.24, -0.36, -0.48):
+        part.box((0, y, 0.45), (2, 0.1, 0.04), "wood")
+    for z in (0.62, 0.76):
+        part.box((0, -0.04, z), (2, 0.03, 0.1), "wood")
+    for x in (-0.8, 0.8):
+        part.box((x, -0.05, 0.42), (0.06, 0.05, 0.84), "steel")
+        part.box((x, -0.46, 0.21), (0.06, 0.05, 0.42), "steel")
+        part.box((x, -0.26, 0.41), (0.06, 0.46, 0.04), "steel")
     return part.build()

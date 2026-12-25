@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { Vector3 } from "three";
-import { STAIRS, STEAM, STREET, beams } from "../world/level";
+import { STAIR, STEAM, STREET, beams } from "../world/level";
 import { FIRST_CAR, solids } from "../world/solids";
 import { createBot } from "./bot";
 import { type Event, FEEL, type Input, type Player, STEP, createPlayer, step } from "./player";
@@ -148,18 +148,23 @@ test("a fall out of the city returns Pim to firm footing", () => {
   expect(p.grounded).toBe(true);
 });
 
-test("Pim can run up both station stairs from the street and back down without leaving the ground", () => {
-  for (const { x, top, head, foot } of STAIRS) {
-    const way = Math.sign(head - foot);
-    const [up, down] = way > 0 ? [Math.PI, 0] : [0, Math.PI];
-    const p = airborne(x, STREET + 0.1, foot - way * 4);
-    play(p, 0.3, still);
-    const events = play(p, 8, press({ move: forward, yaw: up }), (p) => (p.position.z - head) * way > 1);
-    expect(p.position.y).toBeCloseTo(top, 1);
-    events.push(...play(p, 8, press({ move: forward, yaw: down }), (p) => (foot - p.position.z) * way > 1));
-    expect(p.position.y).toBeCloseTo(STREET, 1);
-    expect(events.filter((e) => e.kind !== "step")).toEqual([]);
-  }
+test("Pim can run up the stair to the platform and back down without leaving the ground", () => {
+  const { x, top, head, foot } = STAIR;
+  const p = airborne(x, STREET + 0.1, foot + 4);
+  play(p, 0.3, still);
+  const events = play(p, 8, press({ move: forward }), (p) => p.position.z < head - 1);
+  expect(p.position.y).toBeCloseTo(top, 1);
+  events.push(...play(p, 8, press({ move: forward, yaw: Math.PI }), (p) => p.position.z > foot + 1));
+  expect(p.position.y).toBeCloseTo(STREET, 1);
+  expect(events.filter((e) => e.kind !== "step")).toEqual([]);
+});
+
+test("Pim can swing from the underside of the railway", () => {
+  const p = airborne(19, STREET + 0.1, -200);
+  play(p, 3, press({ move: forward, hook: true }), (p) => !!p.rope && p.position.z < p.rope.point.z - 2);
+  expect(Math.abs(p.rope!.point.x - 19)).toBeLessThan(1.5);
+  expect(p.rope!.point.y).toBeLessThan(-11);
+  expect(p.position.y).toBeGreaterThan(STREET);
 });
 
 test("Pim can stand on a footbridge between the houses", () => {
