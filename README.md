@@ -38,6 +38,10 @@ The route starts on a terrace above the steam. Leap off, swing down through it, 
 
 **Movement plays the city.** Every step, catch and landing sends a ring of color through the streets and a note into the music. An eighth note lasts one stride at a sprint, so the feet fall on the beat. In flight a voice rises and falls with Pim.
 
+## Direction
+
+The [art bible](concepts/art-bible.md) says how Blend should look and which paintings to follow. Read it before making art, models or shaders. The look of the prototype above does not follow it.
+
 ## The swing
 
 Sprint off a rooftop, catch the underside of a train line and swing low over a night market. Release into a vault as the train passes overhead. Someone’s still singing karaoke in the window you just flew past.
@@ -63,9 +67,9 @@ Both districts should feel like places people would choose to live. Dark steel, 
 
 Six pairs of paintings explore how a run might feel, from the quiet of a suspended orchard to a close call with a train.
 
-## Five open art directions
+## Five art studies
 
-Each study tries a different scene. The final style is open.
+Each study tries a different scene.
 
 | Study | What to look at |
 | --- | --- |
