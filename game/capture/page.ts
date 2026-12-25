@@ -5,30 +5,47 @@ import { STEP, createPlayer, step } from "../movement/player";
 import { soundtrack } from "../sound/sound";
 
 const FPS = 60;
-export type Request = { from: number; to: number; every: number; width: number; height: number; look?: { yaw: number; pitch: number } };
+type Size = { width: number; height: number };
+export type Clip = Size & { from: number; to: number };
+export type Still = Size & { at: number; look?: { yaw: number; pitch: number } };
 
 async function start() {
   const canvas = document.querySelector("canvas")!;
   const game = await createGame(canvas);
   const gl = canvas.getContext("webgl2")!;
+  const send = async (path: string, body: Blob | Uint8Array<ArrayBuffer>) => void (await fetch(path, { method: "POST", body }));
   return {
-    async picture({ from, to, every, width, height, look }: Request) {
+    async film({ from, to, width, height }: Clip) {
       game.resize(width, height);
       const bot = createBot();
-      // The run up to the first frame is played without drawing.
-      const pixels = new Uint8Array(width * height * 4);
       let sent = Promise.resolve();
-      let count = 0;
+      const encoder = new VideoEncoder({
+        output(chunk) {
+          const bytes = new Uint8Array(chunk.byteLength);
+          chunk.copyTo(bytes);
+          sent = sent.then(() => send("/video", bytes));
+        },
+        error: (e) => console.error(e),
+      });
+      encoder.configure({ codec: "avc1.64002a", width, height, framerate: FPS, bitrate: width * height * 22, avc: { format: "annexb" } });
       for (let i = 0; i < to * FPS; i++) {
         const t = i / FPS;
-        const wanted = t >= from && (count = count + 1) % every === 0;
-        game.frame(1 / FPS, (p) => (look && t > from - 0.4 ? { ...bot(p), ...look } : bot(p)), wanted || t > from - 1.7);
-        if (!wanted) continue;
-        gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
-        await sent;
-        sent = fetch("/frame", { method: "POST", body: pixels.slice() }).then(() => {});
+        // What comes before the clip is played, but only its last moments are drawn.
+        game.frame(1 / FPS, bot, t > from - 1.7);
+        if (t < from) continue;
+        const frame = new VideoFrame(canvas, { timestamp: (i * 1e6) / FPS });
+        encoder.encode(frame, { keyFrame: i % FPS === 0 });
+        frame.close();
+        while (encoder.encodeQueueSize > 4) await new Promise((next) => encoder.addEventListener("dequeue", next, { once: true }));
       }
+      await encoder.flush();
       await sent;
+    },
+    async still({ at, look, width, height }: Still) {
+      game.resize(width, height);
+      const bot = createBot();
+      for (let t = 0; t < at; t += 1 / FPS) game.frame(1 / FPS, (p) => (look && t > at - 0.4 ? { ...bot(p), ...look } : bot(p)), t > at - 1.7);
+      await send("/still", await new Promise<Blob>((done) => canvas.toBlob((blob) => done(blob!))));
     },
     async sound(from: number, to: number) {
       const player = createPlayer();
@@ -39,7 +56,7 @@ async function start() {
           update(player, player.events, player.time);
         }
       });
-      await fetch("/sound", { method: "POST", body: wav });
+      await send("/sound", wav);
     },
     /** Milliseconds per frame on the graphics card, measured by waiting for each frame to finish. */
     async speed(at: number[], width: number, height: number) {

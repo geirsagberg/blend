@@ -449,7 +449,7 @@ function startVault(p: Player) {
   const car = hit.box >= FIRST_CAR ? hit.box : -1;
   const hand = p.position.clone().addScaledVector(heading, edge + 0.14);
   hand.y += height;
-  p.vault = { time: 0, length: Math.max(distance / pace, high ? 0.42 : 0.2), from: p.position.clone(), direction: heading, distance, edge, rise: height + 0.03, over, speed: pace, car };
+  p.vault = { time: 0, length: Math.max(distance / pace, high ? 0.5 : 0.2), from: p.position.clone(), direction: heading, distance, edge, rise: height + 0.03, over, speed: pace, car };
   p.grounded = false;
   groundVelocity(hit.box, p, p.ground);
   p.events.push({ kind: "vault", high, hand });
@@ -461,10 +461,16 @@ function stepVault(p: Player) {
   const last = scratch.copy(p.position).clone();
   v.time += STEP;
   const s = Math.min(1, v.time / v.length);
-  // Hands first: the climb rises, then moves in. The vault is one low arc.
-  const forward = v.over ? s : v.rise > FEEL.vaultHeight ? ease(Math.max(0, s * 1.35 - 0.35)) : s;
-  const reach = Math.max(0.16, Math.min(0.75, (v.edge / v.distance) * 0.95));
-  const lift = v.rise > FEEL.vaultHeight ? ease(Math.min(1, s * 1.35)) : ease(Math.min(1, s / reach));
+  // The vault is one low arc.
+  let forward = s;
+  let lift = ease(Math.min(1, s / Math.max(0.16, Math.min(0.75, (v.edge / v.distance) * 0.95))));
+  if (v.rise > FEEL.vaultHeight) {
+    // The climb leaps to the wall until the hands reach the ledge, pulls up, then steps in.
+    const leap = 1 - (1 - Math.min(1, s / 0.28)) ** 2;
+    const near = Math.max(0, v.edge - 0.4) / v.distance;
+    forward = near * leap + (1 - near) * ease(Math.max(0, (s - 0.4) / 0.6));
+    lift = 0.2 * leap + 0.8 * ease(Math.max(0, Math.min(1, (s - 0.12) / 0.7)));
+  }
   p.position.copy(v.from).addScaledVector(v.direction, v.distance * forward);
   p.position.y += v.rise * lift + (v.over ? Math.sin(s * Math.PI) * 0.1 : 0);
   p.velocity.copy(p.position).sub(last).divideScalar(STEP);

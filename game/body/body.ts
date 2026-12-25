@@ -112,11 +112,10 @@ export async function createBody() {
     let shake = 0;
     if (p.vault) {
       const v = p.vault;
-      const s = v.time / v.length;
       const high = v.rise > 1.4;
       both = high;
       const across = v3(-v.direction.z, 0, v.direction.x);
-      const edge = v.from.clone().addScaledVector(v.direction, v.edge + 0.12);
+      const edge = v.from.clone().addScaledVector(v.direction, v.edge + (high ? 0.12 : 0.25));
       edge.y = v.from.y + v.rise - 0.02;
       const plant = (side: number): Pose => {
         const point = v.direction.clone().addScaledVector(across, -side * 0.25).normalize().transformDirection(eye.matrixWorldInverse);
@@ -125,12 +124,17 @@ export async function createBody() {
       };
       l = plant(-1);
       r = high ? plant(1) : posed(RIGHT.air);
-      const hold = smoothstep(s, high ? 0 : 0.12, high ? 0.12 : 0.34) * (1 - smoothstep(s, 0.55, 0.8));
+      // The hands hold the ledge for as long as the arms reach it.
+      const shoulder = eye.localToWorld(v3(0, shoulders.left.y, 0));
+      const away = shoulder.distanceTo(edge);
+      const passed = shoulder.sub(edge).dot(v.direction);
+      const hold = (1 - smoothstep(away, 0.62, 0.8)) * (1 - smoothstep(passed, 0.1, 0.35));
       pinned = hold;
       haste = 26;
-      if (!high && s < 0.12) l = posed(LEFT.reach);
-      if (s > 0.7) l = posed(LEFT.air);
-      if (s > 0.7 && high) r = posed(RIGHT.air);
+      if (hold < 0.01) {
+        l = posed(passed < 0 ? LEFT.reach : high ? LEFT.low : LEFT.air);
+        if (high) r = posed(passed < 0 ? RIGHT.brace : RIGHT.low);
+      }
       const contact = edge.clone().addScaledVector(across, -0.24);
       shared.uPalm.value.set(contact.x, contact.y, contact.z, hold);
     } else if (p.rope && line) {

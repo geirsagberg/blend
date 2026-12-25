@@ -25,7 +25,7 @@ export class Head {
   private dip = new Spring(0, 150, 17);
   private lean = new Spring(0, 60, 14);
   private zoom = new Spring(70, 40, 12);
-  private crouch = new Spring(0, 140, 22);
+  private crouch = new Spring(0, 900, 52);
   private bob = 0;
   private lastSide = 0;
 
@@ -53,8 +53,8 @@ export class Head {
     if (p.vault && !p.vault.over) lean += 0.012;
     if (p.vault?.over) lean += 0.07;
 
-    // The body stays low over an obstacle and rises with the climb.
-    const tuck = p.vault ? (p.vault.over ? 0.34 : 0.2) * Math.sin(Math.min(1, p.vault.time / p.vault.length) * Math.PI) : 0;
+    // The body stays low over an obstacle, within reach of the hand on it, and rises with the climb.
+    const tuck = p.vault ? (p.vault.over ? 1 : 0.2) * Math.sin(Math.min(1, p.vault.time / p.vault.length) ** 0.75 * Math.PI) : 0;
     this.bob += ((p.grounded ? smoothstep(pace, 1, 9) : 0) - this.bob) * Math.min(1, dt * 9);
     const beat = p.stride * Math.PI;
     const speed = p.velocity.length();

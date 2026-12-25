@@ -451,7 +451,7 @@ def bath():
 def washing():
     """12 m of washing along +X, hung from z = 0. The cloth flaps in the game."""
     part = Part("washing")
-    part.tube([(-6, 0, 0), (0, 0, -0.25), (6, 0, 0)], 0.02, "ink", 5)
+    part.tube([(-6, 0, 0), (0, 0, -0.25), (6, 0, 0)], 0.035, "ink", 5)
     rng = random.Random(21)
     x = -5.4
     colors = ["awning", "awning_gold", "indigo", "coral", "teal_cloth", "purple", "cream"]
