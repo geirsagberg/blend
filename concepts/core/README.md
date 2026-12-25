@@ -61,3 +61,23 @@ Light from the pool falls across the main and the stalls. Can Pim clear the balc
 ![Low tide exposes a cobbled road beneath ships on braced timber stands.](painted/salt-road.webp)
 
 The shipyard gives the sand flats a place below the city. When the tide covers the road, can Pim still swing between the bows?
+
+## Built in 3D
+
+The scenes are built at true scale in Blender by the scripts in [`models/core`](../../models/core). Render one with `uv run models/core/render.py solar`, and add `--clay` for the gray version.
+
+### Solar
+
+![A gray model of a terrace with a solar fan, a viaduct and stepped housing.](built/solar-clay.webp)
+
+### Between
+
+![A gray model of a planted terrace over vaults, with mains running down the piers.](built/between-clay.webp)
+
+### Steam
+
+![A gray model of a street of works and stalls below a lattice viaduct.](built/steam-clay.webp)
+
+### Swing
+
+![A gray model of Pom on the line between a train and a roof to land on.](built/swing-clay.webp)
