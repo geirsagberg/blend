@@ -59,8 +59,10 @@ export function createBot() {
       return input;
     }
     if (boarded > 5) {
-      lookAt(p, goal.set(0, 41, 10));
-      input.move.y = Math.hypot(p.position.x, z - 10) > 3 ? 1 : 0;
+      // Home again: in over the terrace, then around to the route in the same turn.
+      const landed = p.grounded && p.position.x < 8;
+      lookAt(p, landed ? goal.set(p.position.x, p.position.y + 2, z - 30) : goal.set(0, 41, 10));
+      input.move.y = landed ? 0 : 1;
       return input;
     }
     const next = beams.findIndex(({ a, b }) => (a.z + b.z) / 2 < z - 15);

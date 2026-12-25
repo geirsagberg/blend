@@ -78,7 +78,7 @@ void main() {
   outShade = vec4(shade, 0., 0., 1.);
 
   // Steam: walk through the band it lives in.
-  const float HALF = 10., BAND = 21.;
+  const float HALF = 10., BAND = 28.;
   float t0 = 0., t1 = min(dist, 700.);
   if (abs(dir.y) > 1e-4) {
     float a = (STEAM - BAND - uEye.y) / dir.y, b = (STEAM + BAND - uEye.y) / dir.y;

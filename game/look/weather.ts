@@ -37,8 +37,8 @@ export const WEATHERS = {
   },
   dusk: {
     sky: "dusk", turn: 0.0, skyColor: [1.05, 0.9, 1.0], skyPower: 0.55, drama: 1.1,
-    sun: { around: 28, up: 9, color: [1.0, 0.5, 0.25], power: 4.2 },
-    haze: 0.65, steam: 0.6, rain: 0, wet: 0.5, lamps: 1.1, exposure: 1.0,
+    sun: { around: 28, up: 9, color: [1.0, 0.5, 0.25], power: 3.3 },
+    haze: 0.65, steam: 0.6, rain: 0, wet: 0.2, lamps: 1.1, exposure: 1.0,
   },
 } satisfies Record<string, Weather>;
 

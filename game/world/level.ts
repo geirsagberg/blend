@@ -4,7 +4,8 @@ import { CatmullRomCurve3, Matrix4, Quaternion, Vector3 } from "three";
 /** What a box is made of, which decides how it is drawn and how it sounds. */
 export type Surface = "terrace" | "wall" | "pitch" | "street" | "stall" | "tower" | "planter" | "stop" | "stair" | "fence";
 export type Box = { center: Vector3; half: Vector3; turn: Quaternion; surface: Surface | "train" };
-export type Beam = { a: Vector3; b: Vector3 };
+/** `bridge` marks those that people walk over. The others carry a steam main. */
+export type Beam = { a: Vector3; b: Vector3; bridge: boolean };
 
 /** The top of the steam. Solar city above, steam city below. */
 export const STEAM = 14;
@@ -32,45 +33,45 @@ for (const s of [-1, 1]) {
 }
 for (const [x, z] of [[-7.4, 4], [-7.4, -16], [7.4, -20], [-8, -38], [6, -38]]) block("planter", x, x < -7.9 || x === 6 ? 39.8 : 40.8, z, 1.8, 0.8, 5);
 
-// The street under the steam, with a station that steps up to the train roofs.
+// The street under the steam, with a station whose roof is level with the train roofs.
 block("street", 6.5, STREET, -267, 57, 4, 254);
-block("stop", 11, -19.9, -296, 5, 2.1, 5);
-block("stop", 11, -17.8, -301, 5, 4.2, 5);
-block("stop", 11, -15.7, -306, 5, 6.3, 5);
-block("stop", 11, -13.6, -311, 5, 8.4, 5);
-block("stop", 11, -11.5, -316, 5, 10.5, 5);
-block("stop", 11, -9.4, -321, 5, 12.6, 5);
 block("stop", 11.5, -7.4, -336, 6, 14.6, 25);
-// The platform is level with the train floors, and a stair leads down to the street.
+// The platform is level with the train floors.
 block("stop", 15.9, -10, -336, 2.8, 1, 25);
 block("stop", 14.1, -10, -350.25, 6.4, 1, 3.5);
-export const STAIR = { x: 12.4, wide: 3, top: -10, from: -352, to: -373 };
-{
-  const run = STAIR.from - STAIR.to;
-  const rise = STAIR.top - STREET;
-  const turn = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -Math.atan2(rise, run));
-  const half = new Vector3(STAIR.wide / 2, 0.5, Math.hypot(run, rise) / 2);
-  boxes.push({ center: new Vector3(STAIR.x, (STAIR.top + STREET) / 2, (STAIR.from + STAIR.to) / 2).add(new Vector3(0, -half.y, 0).applyQuaternion(turn)), half, turn, surface: "stair" });
+/** Stairs from the street: one to the station roof and one to the platform. `head` and `foot` say where along the street they end. */
+export const STAIRS = [
+  { x: 11, wide: 5, top: -7.4, head: -323.5, foot: -292 },
+  { x: 12.4, wide: 3, top: -10, head: -352, foot: -373 },
+];
+for (const { x, wide, top, head, foot } of STAIRS) {
+  const turn = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -Math.atan((top - STREET) / (head - foot)));
+  const half = new Vector3(wide / 2, 0.5, Math.hypot(head - foot, top - STREET) / 2);
+  boxes.push({ center: new Vector3(x, (top + STREET) / 2, (head + foot) / 2).add(new Vector3(0, -half.y, 0).applyQuaternion(turn)), half, turn, surface: "stair" });
 }
-// Market stalls stand close along both sides of a lane, and here and there against the houses behind the track.
+// Market stalls stand close along both sides of a lane, back to back with a row that faces the swing, and here and there
+// against the houses behind the track.
 for (let i = 0; i < 26; i++) for (const x of [-11.5, 1.5]) if ((i * 5 + (x > 0 ? 2 : 0)) % 7 > 1) block("stall", x, STREET + 3.2, -158 - i * 6.6, 3.6, 3.2, 5.6);
+for (let i = 0; i < 18; i++) if (i % 5 !== 3) block("stall", 5.4, STREET + 3.2, -164 - i * 6.6, 3.6, 3.2, 5.6);
 for (let i = 0; i < 9; i++) block("stall", 29, STREET + 3.2, -168 - i * 21, 3.6, 3.2, 5.6);
 
 // Towers line the street and close it off.
 for (let i = 0; i < 10; i++) {
   const z = -152 - i * 25;
-  block("tower", -28 - (i % 3) * 2, -2 + ((i * 7) % 4) * 4, z, 18, 60, 21);
-  block("tower", 42 + (i % 2) * 3, ((i * 5) % 4) * 3.4, z, 18, 60, 21);
+  // Two pairs are tall enough for a footbridge between them.
+  const tall = i === 4 || i === 6;
+  block("tower", -28 - (i % 3) * 2, tall ? 20 : -2 + ((i * 7) % 4) * 4, z, 18, 60, 21);
+  block("tower", 42 + (i % 2) * 3, tall ? 17 : ((i * 5) % 4) * 3.4, z, 18, 60, 21);
 }
 
-const beam = (z: number, y: number, x0: number, x1: number, skew = 0): Beam => ({ a: new Vector3(x0, y, z - skew), b: new Vector3(x1, y, z + skew) });
+const beam = (z: number, y: number, x0: number, x1: number, skew = 0, bridge = false): Beam => ({ a: new Vector3(x0, y, z - skew), b: new Vector3(x1, y, z + skew), bridge });
 export const beams: Beam[] = [
   beam(-46, 58, -16, 16, 2),
   beam(-131, 37, -24, 24, 3),
   beam(-190, 17, -20, 34, 3),
-  beam(-246, 10, -20, 34, 2),
+  beam(-246, 10, -20, 34, 2, true),
   beam(-274, 9, -20, 34, -4),
-  beam(-302, 11, -20, 34, 3),
+  beam(-302, 11, -20, 34, 3, true),
   beam(-332, 10, -20, 34, -3),
 ];
 

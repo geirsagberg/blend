@@ -173,12 +173,12 @@ vec3 glowColor = diffuse;
   vec3 to9 = normalize(cameraPosition - vWorld);
   vec2 slant9 = vec2(abs(flatN.x) > abs(flatN.z) ? to9.z : to9.x, to9.y) / max(.3, abs(dot(to9, flatN)));
   // What is close stands dark against the lamps and the haze further in.
-  vec2 near9 = vec2(along, vSpot.y - STREET) - slant9 * 1.6, far9 = vec2(along, vSpot.y - STREET) - slant9 * 6.;
+  vec2 at9 = vec2(vCloth.x, 1. - vCloth.y), near9 = at9 - slant9 * 1.6, far9 = at9 - slant9 * 6.;
   vec2 lamp9 = vec2((fract(far9.x / 3.5) - .5) * 3.5, far9.y - 6.6);
   float glow9 = smoothstep(.34, .22, length(lamp9)) * 2.2 + exp(-.75 * length(lamp9 * vec2(1., .8))) * .8;
   float haze9 = (.10 + .16 * smoothstep(0., 7., far9.y)) * (.5 + noise(vec3(far9 * .5, 4.)));
   haze9 *= 1. - .6 * smoothstep(.12, .06, abs(abs(fract(far9.x / 3.5) - .5) - .5) * 3.5);
-  float house9 = floor(near9.x / 7.), x9 = (fract(near9.x / 7.) - .5) * 7.;
+  float house9 = floor(vOne * 97.), x9 = near9.x;
   vec2 hub9 = vec2(x9 - (hash(vec3(house9, 3., 1.)) - .5) * 1.6, near9.y - 2.9);
   float wheel9 = length(hub9), spoke9 = abs(sin(atan(hub9.y, hub9.x) * 3. + house9)) * wheel9;
   float dark9 = max(smoothstep(.2, .14, abs(wheel9 - 1.55)), step(wheel9, 1.55) * max(smoothstep(.13, .07, spoke9), step(wheel9, .3)));
@@ -315,7 +315,7 @@ export function paint(name: string, options: Options = {}) {
     THING: options.held ? 4 : options.line ? 3 : options.rides ? 2 : 1,
     ...(map && { MAPPED: "" }),
     ...(rust && { RUSTS: "" }),
-    ...((kind === "harlequin" || kind === "petal" || kind === "leaf") && { USE_UV_: "" }),
+    ...((kind === "harlequin" || kind === "petal" || kind === "leaf" || kind === "hall") && { USE_UV_: "" }),
     ...((options.held || options.rides || options.runs || options.flaps || options.own) && { OWN_SPACE: "" }),
     ...(options.held && { HELD: "" }),
     ...(options.flaps && { FLAPS: "" }),

@@ -202,7 +202,7 @@ def beam_bay():
         part.beam((-2, y, 0.42), (-2, y, 1.7), 0.14, "steel")
     for x in (-2, 0):
         part.beam((x, -0.55, 0.42), (x, 0.55, 0.42), 0.12, "steel")
-    part.tube([(-2, 0, 0.05), (2, 0, 0.05)], 0.13, "rail", 10)
+    part.tube([(-2, 0, 0.05), (2, 0, 0.05)], 0.18, "rail", 10)
     part.beam((-1, 0, 0.05), (-1, 0, 0.5), 0.1, "brass")
     part.beam((1, 0, 0.05), (1, 0, 0.5), 0.1, "brass")
     return part.build()
@@ -452,8 +452,9 @@ def street_lamp():
     return part.build()
 
 
-def arched_window(part, w, h, hole, sill, spring, depth, panes=(5, 5)):
-    """A brick wall in the plane y = 0 with one round-headed window, framed in stone and divided by iron bars. It faces -Y."""
+def arched_window(part, w, h, hole, sill, spring, depth, panes=(5, 5), above=0):
+    """A brick wall in the plane y = 0 with one round-headed window, framed in stone and divided by iron bars. It faces -Y.
+    The glass keeps its place in meters, counted from `above` meters over the workshop floor, so the room behind can be drawn."""
     r, n = hole / 2, 16
     arc = [(-r * math.cos(math.pi * i / n), spring + r * math.sin(math.pi * i / n)) for i in range(n + 1)]
     for s in (-1, 1):
@@ -479,7 +480,8 @@ def arched_window(part, w, h, hole, sill, spring, depth, panes=(5, 5)):
     part.box((0, -0.1, sill - 0.08), (hole + band * 2.6, 0.4, 0.16), "slab")
     # Glass and bars.
     y = depth * 0.7
-    part.add([(-r, y, sill), (r, y, sill), *((x, y, z) for x, z in reversed(arc))], [tuple(range(n + 3))], "hall")
+    glass = [(-r, sill), (r, sill), *reversed(arc)]
+    part.add([(x, y, z) for x, z in glass], [tuple(range(n + 3))], "hall", uvs=[(x, z + above) for x, z in glass])
     columns, rows = panes
     for i in range(columns + 1):
         x = -r + hole * i / columns
@@ -508,7 +510,7 @@ def hall_bay():
 def arch_bay():
     """A small round-headed window in brick, 3 m wide and 3.4 m tall. It faces -Y."""
     part = Part("arch_bay")
-    arched_window(part, 3, 3.4, 1.7, 0.75, 1.85, 0.24, (4, 4))
+    arched_window(part, 3, 3.4, 1.7, 0.75, 1.85, 0.24, (4, 4), above=4)
     return part.build()
 
 

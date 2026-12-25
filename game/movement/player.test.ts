@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { Vector3 } from "three";
-import { FIRST_CAR, STAIR, STEAM, STREET, solids } from "../world/level";
+import { FIRST_CAR, STAIRS, STEAM, STREET, solids } from "../world/level";
 import { createBot } from "./bot";
 import { type Event, FEEL, type Input, type Player, STEP, createPlayer, step } from "./player";
 
@@ -147,14 +147,18 @@ test("a fall out of the city returns Pim to firm footing", () => {
   expect(p.grounded).toBe(true);
 });
 
-test("Pim can run up the station stair from the street and back down without leaving the ground", () => {
-  const p = airborne(STAIR.x, STREET + 0.1, STAIR.to - 4);
-  play(p, 0.3, still);
-  const up = play(p, 8, press({ move: forward, yaw: Math.PI }), (p) => p.position.z > STAIR.from + 1);
-  expect(p.position.y).toBeCloseTo(STAIR.top, 1);
-  const down = play(p, 8, press({ move: forward }), (p) => p.position.z < STAIR.to - 1);
-  expect(p.position.y).toBeCloseTo(STREET, 1);
-  expect([...up, ...down].filter((e) => e.kind !== "step")).toEqual([]);
+test("Pim can run up both station stairs from the street and back down without leaving the ground", () => {
+  for (const { x, top, head, foot } of STAIRS) {
+    const way = Math.sign(head - foot);
+    const [up, down] = way > 0 ? [Math.PI, 0] : [0, Math.PI];
+    const p = airborne(x, STREET + 0.1, foot - way * 4);
+    play(p, 0.3, still);
+    const events = play(p, 8, press({ move: forward, yaw: up }), (p) => (p.position.z - head) * way > 1);
+    expect(p.position.y).toBeCloseTo(top, 1);
+    events.push(...play(p, 8, press({ move: forward, yaw: down }), (p) => (foot - p.position.z) * way > 1));
+    expect(p.position.y).toBeCloseTo(STREET, 1);
+    expect(events.filter((e) => e.kind !== "step")).toEqual([]);
+  }
 });
 
 test("the net keeps Pim on the pitch, except where it opens for the leap", () => {
