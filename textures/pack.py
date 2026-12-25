@@ -41,6 +41,8 @@ MATERIALS = {
     "grate": "metal_grate_rusty",
     "tread": "anti_skid_tiles",
 }
+# What peels off these has another color than what stays, which would look wrong under any other tint.
+GRAY = {"peeling"}
 SKIES = {
     "storm": "overcast_soil_puresky",
     "afternoon": "table_mountain_2_puresky",
@@ -70,6 +72,8 @@ def pack_material(name, source):
     size = json.loads(get(f"https://api.polyhaven.com/info/{source}"))["dimensions"][0] / 1000
     color, normal, rough = (picture(get(files[kind]["1k"]["jpg"]["url"])).astype(float) for kind in ("Diffuse", "nor_gl", "Rough"))
     linear = (color / 255) ** 2.2
+    if name in GRAY:
+        linear = np.repeat(linear.mean(axis=2, keepdims=True), 3, axis=2)
     even = linear / linear.mean(axis=(0, 1)) * 0.25
     kb = save(name, 255 * even ** (1 / 2.2), 62)
     kb += save(f"{name}-relief", np.dstack([normal[..., 0], normal[..., 1], rough[..., 0]]), 66)

@@ -10,9 +10,10 @@ const CLOTH = new Set(["awning", "awning_gold", "indigo", "coral", "teal_cloth",
 /** Copies further apart than this are drawn separately, so that those out of view cost nothing. */
 const CELL = 130;
 
-/** Many copies of one model, drawn as instances. Those that move or run can be placed again later with `move`. */
-export async function scatter(name: string, places: THREE.Matrix4[], life?: "moves" | "runs") {
+/** Many copies of one model, drawn as instances. A name such as `street-bay/plaster` swaps the brick for something else. Those that move or run can be placed again later with `move`. */
+export async function scatter(variant: string, places: THREE.Matrix4[], life?: "moves" | "runs") {
   const group = new THREE.Group();
+  const [name, wall] = variant.split("/");
   const model = await load(name);
   model.updateMatrixWorld(true);
   const cells = new Map<string, THREE.Matrix4[]>();
@@ -25,7 +26,8 @@ export async function scatter(name: string, places: THREE.Matrix4[], life?: "mov
   const parts: { mesh: THREE.InstancedMesh; local: THREE.Matrix4 }[] = [];
   model.traverse((node) => {
     if (!(node instanceof THREE.Mesh)) return;
-    const { name: surface } = node.material as THREE.Material;
+    const made = (node.material as THREE.Material).name;
+    const surface = wall && made === "brick" ? wall : made;
     const material = paint(surface, { flaps: name === "washing" && CLOTH.has(surface), catch: surface === "rail", rides: name.startsWith("train"), runs: life === "runs", own: !!life || surface === "pane" || surface === "window" });
     for (const [cell, spots] of cells) {
       const mesh = new THREE.InstancedMesh(node.geometry, material, spots.length);

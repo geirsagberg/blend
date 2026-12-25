@@ -290,6 +290,9 @@ def tree():
         c = Vector((r * math.cos(a), r * math.sin(a), rng.uniform(2.9, 4.0) if i else 4.3))
         part.tube(bezier(trunk[5 + i % 3], trunk[8], (c.x * 0.6, c.y * 0.6, c.z - 0.6), c, 5), [0.08, 0.07, 0.06, 0.05, 0.035, 0.02], "trunk", 6)
         leaves(part, c, (1.05, 1.05, 0.8), 46, "leaf" if i % 3 else "pine", rng, 0.34)
+    for _ in range(26):
+        d = Vector((rng.gauss(0, 1), rng.gauss(0, 1), rng.gauss(0, 0.7))).normalized()
+        part.blob((d.x * 2.0, d.y * 2.0, 3.55 + d.z * 1.2), (0.075, 0.075, 0.075), "orange", rings=4, sides=7)
     return part.build()
 
 
@@ -380,12 +383,12 @@ def home_bay():
     """One terraced home, 6 m wide, 3.2 m to the next floor and 7 m deep. It looks out over -Y; its front edge is at y = 0."""
     part = Part("home_bay")
     part.box((0, 3.5, -0.18), (6, 7, 0.36), "concrete")
-    part.box((0, 0.09, 0.42), (6, 0.18, 0.86), "concrete")
+    part.box((0, 0.09, 0.42), (6, 0.18, 0.86), "stucco")
     part.box((0, 0.42, 0.2), (6, 0.5, 0.42), "concrete_dark")
     for s in (-1, 1):
-        part.box((s * 2.92, 4.0, 1.42), (0.16, 5.6, 2.84), "concrete")
-    part.box((-2.1, 2.4, 1.42), (1.6, 0.3, 2.84), "render")
-    part.box((0.75, 2.4, 2.72), (4.2, 0.3, 0.24), "render")
+        part.box((s * 2.92, 4.0, 1.42), (0.16, 5.6, 2.84), "stucco")
+    part.box((-2.1, 2.4, 1.42), (1.6, 0.3, 2.84), "stucco")
+    part.box((0.75, 2.4, 2.72), (4.2, 0.3, 0.24), "stucco")
     for x in (-0.55, 0.85, 2.2):
         window(part, x, 2.3, 1.3, 1.34, 2.56, bars=0)
     part.box((0, 7, 1.42), (6, 0.2, 2.84), "render")

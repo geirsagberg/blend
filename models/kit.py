@@ -15,6 +15,8 @@ PALETTE = {
     "brick_dark": "#40383a",
     "brick_red": "#6b4a3e",
     "girder": "#1f3b40",
+    "stucco": "#9c9282",
+    "orange": "#c8701c",
     "zinc": "#8a9092",
     "grating": "#504b45",
     "render": "#9b9184",

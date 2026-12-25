@@ -16,7 +16,7 @@ export type Surface = {
   /** Light of its own. */
   glow?: number;
   /** A surface with a pattern of its own, drawn in `paint.ts`. */
-  kind?: "room" | "facade" | "petal" | "pitch" | "water" | "harlequin" | "leaf" | "pool" | "hall" | "net";
+  kind?: "room" | "facade" | "petal" | "pitch" | "water" | "harlequin" | "leaf" | "pool" | "hall" | "net" | "mark" | "stucco";
 };
 
 const concrete = { map: "concrete", tile: 2.6, rough: 0.86, stain: 0.7 };
@@ -34,13 +34,26 @@ export const SURFACES: Record<string, Surface> = {
   slab: { ...concrete, color: "#9a9286" },
   /** Concrete cast against rough boards, for whatever carries a load. */
   boards: { map: "boards", tile: 2.4, color: "#7f7a72", rough: 0.88, stain: 0.75 },
-  street: { map: "slabs", tile: 3.4, color: "#5d5f61", rough: 0.6, stain: 0.3 },
-  ground: { ...concrete, tile: 7, color: "#3c3e40" },
+  street: { map: "setts", tile: 2.6, color: "#55544f", rough: 0.62, bump: 1.2 },
+  /** Smooth flagstones where people walk the most. */
+  flags: { map: "slabs", tile: 3.4, color: "#6b6a66", rough: 0.55, stain: 0.3 },
+  ground: { map: "setts", tile: 4, color: "#3c3e40", rough: 0.75 },
+  ashlar: { map: "ashlar", tile: 2.2, color: "#8f8371", rough: 0.85, stain: 0.8 },
+  /** Pale stone for copings and rims, worn smooth. */
+  limestone: { map: "render", tile: 1.3, color: "#b3a68c", rough: 0.6, bump: 1.4, stain: 0.35 },
+  soil: { map: "concrete", tile: 0.9, color: "#33271d", rough: 0.95, bump: 2.5 },
   brick: { map: "brick", tile: 1.6, color: "#7d5445", rough: 0.82, stain: 0.6 },
   brick_dark: { map: "brick", tile: 1.6, color: "#40383a", rough: 0.78, stain: 0.6 },
   brick_red: { map: "brick", tile: 1.3, color: "#8f5640", rough: 0.8, stain: 0.2 },
+  brick_ochre: { map: "brick", tile: 1.6, color: "#8a6c45", rough: 0.84, stain: 0.7 },
+  plaster: { map: "peeling", tile: 2.6, color: "#93806c", rough: 0.88, stain: 0.75 },
+  lime: { map: "render", tile: 2.2, color: "#ab9672", rough: 0.9, stain: 0.45 },
+  /** Every home on the hill is painted in its own color. */
+  stucco: { map: "peeling", tile: 3, color: "#9c9282", rough: 0.88, stain: 0.7, kind: "stucco" },
   render: { map: "render", tile: 3.2, color: "#9b9184", rough: 0.9, stain: 0.8 },
   facade: { map: "brick", tile: 1.6, color: "#6b5047", rough: 0.85, stain: 0.6, kind: "facade" },
+  facade_ochre: { map: "brick", tile: 1.6, color: "#7d633f", rough: 0.85, stain: 0.7, kind: "facade" },
+  facade_plaster: { map: "peeling", tile: 2.6, color: "#85745f", rough: 0.88, stain: 0.75, kind: "facade" },
   estate: { ...concrete, color: "#7d766c", kind: "facade" },
   /** Scrub and thin soil on the valley sides. */
   hillside: { map: "render", tile: 5, color: "#4b4a35", rough: 0.95, bump: 2, stain: 0.6 },
@@ -57,7 +70,11 @@ export const SURFACES: Record<string, Surface> = {
   livery_dark: { ...painted, tile: 3, color: "#3b1213", rough: 0.35, rust: 0.2 },
   livery_line: { ...painted, tile: 3, color: "#cbb994", rough: 0.35, rust: 0.1 },
   roof: { ...painted, tile: 2, color: "#5a5d5e", rough: 0.5, rust: 0.2, stain: 0.7 },
+  corrugated: { map: "corrugated", tile: 2.7, color: "#5f6160", rough: 0.5, metal: 0.4, rust: 0.35 },
   ceramic: { map: "render", tile: 2.4, color: "#c3beb2", rough: 0.16, bump: 0.25, stain: 0.55 },
+  glaze: { map: "glaze", tile: 1, color: "#557468", rough: 0.16, stain: 0.3 },
+  tread: { map: "tread", tile: 0.9, color: "#a88a55", rough: 0.7, stain: 0.3 },
+  rubber: { map: "rubber", tile: 2, color: "#7d4a38", rough: 0.9 },
   tile: { map: "render", tile: 1.2, color: "#4d8583", rough: 0.2, bump: 0.3, stain: 0.3 },
   // light and glass
   /** For windows, `glow` is the share of rooms with a light on. */
@@ -73,6 +90,7 @@ export const SURFACES: Record<string, Surface> = {
   trunk: { map: "wood", tile: 0.9, color: "#4a4038", rough: 0.92 },
   pine: { ...leaf, color: "#43552f" },
   leaf: { ...leaf, color: "#66773a" },
+  orange: { color: "#c8701c", rough: 0.55 },
   blossom: { ...leaf, color: "#8a5560" },
   awning: { ...cloth, color: "#8e2f2c" },
   awning_gold: { ...cloth, color: "#b0823f" },
@@ -96,6 +114,8 @@ export const SURFACES: Record<string, Surface> = {
   iris: { color: "#8a5426", rough: 0.1 },
   mouth: { color: "#6b1c2a", rough: 0.35 },
   cable: { map: "cloth", tile: 0.08, color: "#2b2b2e", rough: 0.5, metal: 0.4 },
+  /** Posters, numbers, stains, drains and patches, cut out of one sheet of 4 by 4 painted by Astra. */
+  mark: { map: "marks", color: "#ffffff", rough: 0.8, kind: "mark" },
   // places
   net: { color: "#2f3a36", rough: 0.8, kind: "net" },
   pitch: { color: "#4a5b3a", rough: 0.95, kind: "pitch" },

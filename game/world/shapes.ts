@@ -44,6 +44,7 @@ export const SHAPES: Record<string, Shape[]> = {
   "hung-main": [part("ceramic", 0, 2.4, 0, 4, 1.3, 1.15)],
   "jib-crane": [part("steel", 3.75, 0.25, 0, 7.5, 0.5, 0.3), part("steel", 0.18, 1.4, 0, 0.36, 4.4, 0.4)],
   "pier-walk": [part("steel", 0, -0.08, 0.5, 3.4, 0.16, 1), part("steel", 0, 0.55, 0.97, 3.4, 1.1, 0.06)],
+  bench: [part("wood", 0, 0.24, 0.3, 2, 0.48, 0.5), part("wood", 0, 0.42, 0.05, 2, 0.84, 0.08)],
   "roof-light": [part("steel", 0, 0.34, 0, 2.2, 0.68, 3), part("steel", 0, 0.95, 0, 0.9, 0.75, 3)],
   "main-drop": [part("ceramic", 0, 2, 0, 1.15, 4, 1.15)],
   "rail-bay": [part("steel", 0, -1, 0, 2.5, 1.7, 6)],

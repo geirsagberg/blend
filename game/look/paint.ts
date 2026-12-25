@@ -192,6 +192,13 @@ vec3 glowColor = diffuse;
   vec2 g10 = vec2(along + vSpot.y, along - vSpot.y) / .19, wide10 = max(fwidth(g10), vec2(1e-4)), cord10 = max(vec2(.08), wide10);
   vec2 on10 = smoothstep(cord10, cord10 * .5, abs(fract(g10) - .5)) * (.08 / cord10);
   if (max(on10.x, on10.y) < fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))))) discard;
+#elif KIND == 11 // painted, printed or stained onto something else. Soft edges thin out in a fine grain.
+  vec4 mark11 = texture(uMap, vCloth);
+  if (mark11.a < .12 + .76 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))))) discard;
+  diffuseColor.rgb = mark11.rgb * .8;
+#elif KIND == 12
+  float tint12 = fract(vOne * 7.) * 5.;
+  diffuseColor.rgb *= tint12 < 1.5 ? vec3(1.08, 1.03, .95) : tint12 < 2.5 ? vec3(1.18, .92, .62) : tint12 < 3.3 ? vec3(1.10, .74, .62) : tint12 < 4. ? vec3(.74, .92, .84) : vec3(.8);
 #endif
 
 #ifdef CATCH // the rail Pom looks at catches the light
@@ -300,7 +307,7 @@ export function texture(name: string, colors: boolean) {
 }
 export const texturesLoaded = () => Promise.all(loading);
 
-const KINDS = { room: 1, facade: 2, petal: 3, pitch: 4, water: 5, harlequin: 6, leaf: 7, pool: 8, hall: 9, net: 10 };
+const KINDS = { room: 1, facade: 2, petal: 3, pitch: 4, water: 5, harlequin: 6, leaf: 7, pool: 8, hall: 9, net: 10, mark: 11, stucco: 12 };
 /** Pom's face is glazed, though the model calls it cream like cloth. */
 const HELD_NAMES: Record<string, string> = { cream: "mask", ceramic: "mask" };
 
@@ -313,9 +320,9 @@ export function paint(name: string, options: Options = {}) {
   Object.assign(material.defines!, {
     KIND: kind ? KINDS[kind] : 0,
     THING: options.held ? 4 : options.line ? 3 : options.rides ? 2 : 1,
-    ...(map && { MAPPED: "" }),
+    ...(map && kind !== "mark" && { MAPPED: "" }),
     ...(rust && { RUSTS: "" }),
-    ...((kind === "harlequin" || kind === "petal" || kind === "leaf" || kind === "hall") && { USE_UV_: "" }),
+    ...((kind === "harlequin" || kind === "petal" || kind === "leaf" || kind === "hall" || kind === "mark") && { USE_UV_: "" }),
     ...((options.held || options.rides || options.runs || options.flaps || options.own) && { OWN_SPACE: "" }),
     ...(options.held && { HELD: "" }),
     ...(options.flaps && { FLAPS: "" }),
@@ -324,7 +331,7 @@ export function paint(name: string, options: Options = {}) {
   });
   const own = {
     uMap: { value: map ? texture(map, true) : null },
-    uRelief: { value: map ? texture(`${map}-relief`, false) : null },
+    uRelief: { value: map && kind !== "mark" ? texture(`${map}-relief`, false) : null },
     uRustMap: { value: rust ? texture("rust", true) : null },
     uTile: { value: tile },
     uBump: { value: bump },
@@ -335,6 +342,8 @@ export function paint(name: string, options: Options = {}) {
     uLayer: { value: 0 },
   };
   material.userData.uLayer = own.uLayer;
+  // Marks lie flat on what they are painted on.
+  if (kind === "mark") Object.assign(material, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, shared, own);
     shader.vertexShader = VERTEX_HEAD + shader.vertexShader.replace("#include <skinning_vertex>", `#include <skinning_vertex>\n${VERTEX_MOVE}`).replace("#include <shadowmap_vertex>", `#include <shadowmap_vertex>\n${VERTEX_TAIL}`);

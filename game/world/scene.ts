@@ -4,12 +4,19 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { LAMPS } from "../look/air";
 import { drifting } from "../look/drift";
 import { paint, shared } from "../look/paint";
-import { type Lamp, QUAY, type Vent, WATER, city } from "./city";
+import { type Lamp, type Mark, QUAY, type Vent, WATER, city } from "./city";
 import { type Box, CARS, TRAINS, placeCar } from "./level";
 import { load, scatter } from "./models";
 import { matrixAt, random } from "./place";
 
 const boxGeometry = ({ center, half, turn }: Box) => new THREE.BoxGeometry(half.x * 2, half.y * 2, half.z * 2).applyQuaternion(turn).translate(center.x, center.y, center.z);
+/** One of the 4 by 4 pictures on the sheet of marks, a finger's breadth off the surface. */
+const markGeometry = ({ cell, place }: Mark) => {
+  const flat = new THREE.PlaneGeometry(1, 1);
+  const uv = flat.getAttribute("uv");
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, ((cell % 4) + uv.getX(i)) / 4, 1 - (Math.floor(cell / 4) + 1 - uv.getY(i)) / 4);
+  return flat.applyMatrix4(place);
+};
 /** Wide ground and thin nets cast no shadow worth drawing. */
 const SHADOWLESS = new Set(["ground", "hillside", "net"]);
 
@@ -29,6 +36,9 @@ export async function buildWorld() {
     mesh.receiveShadow = true;
     world.add(mesh);
   }
+  const marks = new THREE.Mesh(mergeGeometries(city.marks.map(markGeometry)), paint("mark"));
+  marks.receiveShadow = true;
+  world.add(marks);
   world.add(...(await Promise.all([...city.spots].map(([name, places]) => scatter(name, places)))).map((made) => made.group));
 
   const plumes = steam(city.vents);

@@ -10,6 +10,8 @@ const AMBER = [1, 0.55, 0.22];
 const PALE = [1, 0.74, 0.46];
 /** A place that Pom can hold on to. `beam` says which beam, pipe or stretch of railway it is on. Those in `beams` come first. */
 export type Hold = { point: Vector3; beam: number };
+/** A picture from the sheet of marks, and where its square of 1 m by 1 m goes. */
+export type Mark = { cell: number; place: Matrix4 };
 export type Vent = { at: Vector3; size: number; rise: number };
 /** A light that shines on what is near it. */
 export type Lamp = { at: Vector3; reach: number; color: Vector3 };
@@ -22,7 +24,11 @@ export const QUAY = -470;
 const FOOT = 114;
 const SLOPE = 0.8;
 const FLOOR = 3.2;
-
+/** What the houses are built of. Most are brick. */
+const WALLS = ["brick", "brick_ochre", "brick", "plaster"];
+const facadeOf = (wall: string) => wall.replace("brick", "facade").replace("plaster", "facade_plaster");
+/** The pictures on the sheet of marks, row by row. */
+const [ESTUARY, CITRUS, TRAIN, , THREE, TWELVE, SEVEN, DANGER, RUNOFF, RUST, SALTS, MOSS, GRATE, COVER, PATCH] = Array.from({ length: 16 }, (_, i) => i);
 
 const track = Array.from({ length: Math.round(TRACK_LENGTH / 6) }, (_, i) => {
   const at = alongTrack(i * 6, new Vector3());
@@ -47,7 +53,7 @@ function layOut() {
     const places = spots.get(name);
     if (places) places.push(matrix);
     else spots.set(name, [matrix]);
-    solid.push(...(SHAPES[name] ?? []).map((shape) => shape(matrix)));
+    solid.push(...(SHAPES[name.split("/")[0]] ?? []).map((shape) => shape(matrix)));
   };
   const put = (name: string, spot: Spot) => place(name, matrixAt(spot));
 
@@ -61,6 +67,19 @@ function layOut() {
   const build = (surface: string, ...boxes: Box[]) => {
     trim(surface, ...boxes);
     solid.push(...boxes.map((box) => ({ ...box, surface })));
+  };
+  const marks: Mark[] = [];
+  /** Puts a mark on a wall that faces `turn`, or flat on the ground. A negative height turns it upside down. */
+  const mark = (cell: number, x: number, y: number, z: number, wide: number, high: number, turn = 0, flat = false) => {
+    const place = new Matrix4().makeRotationY(turn).multiply(new Matrix4().makeRotationX(flat ? -Math.PI / 2 : 0));
+    marks.push({ cell, place: place.multiply(new Matrix4().makeRotationZ(high < 0 ? Math.PI : 0)).multiply(new Matrix4().makeScale(wide, Math.abs(high), 1).setPosition(0, 0, 0.008)).premultiply(new Matrix4().makeTranslation(x, y, z)) });
+  };
+  /** Chance for wear and tear, apart from the one that lays out the city. */
+  const wear = random(77);
+  /** A row of coping stones along x, their top at `top`. */
+  const coping = (x: number, top: number, z: number, wide: number, deep: number) => {
+    const count = Math.round(wide);
+    for (let i = 0; i < count; i++) trim("limestone", boxAt(x + ((i + 0.5) / count - 0.5) * wide, top, z, wide / count - 0.015, 0.1, deep));
   };
   const holds: Hold[] = [];
   let held = 0;
@@ -84,11 +103,66 @@ function layOut() {
   };
   const of = (...surfaces: string[]) => route.filter((b) => surfaces.includes(b.surface));
   trim("terrace", ...of("terrace"));
-  trim("wall", ...of("wall", "planter"));
+  // Low walls of brick under pale coping stones.
+  for (const { center, half } of of("wall")) {
+    const top = center.y + half.y;
+    trim("brick_red", boxAt(center.x, top - 0.1, center.z, half.x * 2 - 0.04, half.y * 2 - 0.1, half.z * 2 - 0.05));
+    coping(center.x, top, center.z, half.x * 2, half.z * 2);
+    for (const s of [-1, 1]) for (let x = 1 + wear() * 2 - half.x; x < half.x - 1; x += 3 + wear() * 5) {
+      const high = 0.2 + wear() * 0.25;
+      mark(wear() < 0.6 ? SALTS : MOSS, x, top - half.y * 2 + high / 2, center.z + s * (half.z - 0.025), 0.7 + wear(), high, s < 0 ? Math.PI : 0);
+    }
+  }
+  // Glazed troughs with a rim to sit on.
+  for (const { center, half } of of("planter")) {
+    const [x, y, z, wide, deep] = [center.x, center.y + half.y, center.z, half.x * 2, half.z * 2];
+    trim("glaze", boxAt(x, y - 0.08, z, wide - 0.04, 0.72, deep - 0.04));
+    for (const s of [-1, 1]) trim("limestone", boxAt(x + s * (half.x - 0.07), y, z, 0.14, 0.08, deep), boxAt(x, y, z + s * (half.z - 0.07), wide - 0.28, 0.08, 0.14));
+    trim("soil", boxAt(x, y - 0.03, z, wide - 0.28, 0.08, deep - 0.28));
+    mark(MOSS, x, y - 0.74, z + half.z - 0.02, 1.2, 0.3);
+    mark(RUNOFF, x - Math.sign(x) * (half.x - 0.02), y - 0.42, z + 1.2, 0.5, 0.66, (-Math.sign(x) * Math.PI) / 2);
+  }
+  // Rain runs off the terraces into iron channels, and out over a zinc edge through short spouts.
+  for (const { center, half } of of("terrace")) {
+    const [x, y, z] = [center.x, center.y + half.y - 0.01, center.z];
+    for (const s of [-1, 1]) {
+      trim("zinc", boxAt(x + s * (half.x + 0.02), y, z, 0.06, 0.32, half.z * 2 + 0.1), boxAt(x + s * (half.x + 0.05), y - 0.32, z, 0.1, 0.03, half.z * 2 + 0.1));
+      trim("zinc", boxAt(x, y, z + s * (half.z + 0.02), half.x * 2, 0.32, 0.06), boxAt(x, y - 0.32, z + s * (half.z + 0.05), half.x * 2, 0.03, 0.1));
+      if (half.x < 6) continue;
+      trim("grating", boxAt(x + s * (half.x - 3), y + 0.014, z, 0.16, 0.03, half.z * 2 - 1));
+      for (let along = 4 - half.z; along < half.z; along += 8) {
+        mark(GRATE, x + s * (half.x - 3), y + 0.016, z + along, 0.4, 0.4, 0, true);
+        trim("zinc", boxAt(x + s * (half.x + 0.12), y - 0.1, z + along, 0.26, 0.09, 0.18));
+        if (half.y > 1.2) mark(RUNOFF, x + s * half.x, y - 1.5, z + along, 1.6, 2.3, (s * Math.PI) / 2);
+      }
+    }
+  }
+  // The home terrace has a hut over the stair from the workshops, and a deck to sit on.
+  build("plaster", boxAt(-5.6, 43, 30.4, 5.4, 3, 4.4));
+  build("zinc", boxAt(-5.6, 43.16, 30.3, 6, 0.16, 5.2));
+  put("door-bay/plaster", { x: -4.4, y: 40, z: 27.95, turn: Math.PI });
+  mark(CITRUS, -7.2, 41.6, 28.2, 0.95, 0.95, Math.PI);
+  light(-4.4, 42.6, 27, 9, AMBER, 0.6);
+  for (let i = 0; i < 26; i++) trim("wood", boxAt(6.2, 40.05, 9.2 + i * 0.6, 4.4, 0.06, 0.575));
+  for (const [z, turn] of [[11, 0], [17, 0.1], [23, -0.05]]) put("bench", { x: 8.1, y: 40.05, z, turn: turn - Math.PI / 2 });
+  put("bench", { x: -6.35, y: 40, z: 4, turn: Math.PI / 2 });
+  put("bench", { x: -6.9, y: 39, z: -38, turn: Math.PI / 2 });
+  // The step up to the last terrace: warm render, a pale lip, and what is left of a mural.
+  for (const { center, half } of of("terrace").filter((b) => b.half.y === 1)) {
+    const [x, y, z] = [center.x, center.y + half.y, center.z + half.z];
+    trim("lime", boxAt(x, y - 0.12, z, half.x * 2 - 0.02, 1.88, 0.05));
+    trim("limestone", boxAt(x, y, z, half.x * 2, 0.12, 0.16));
+    trim("concrete_dark", boxAt(x, y - 1.85, z + 0.02, half.x * 2 - 0.02, 0.15, 0.06));
+    mark(ESTUARY, x - 3.4, y - 0.98, z + 0.025, 2.7, 1.6);
+    mark(PATCH, x + 3.6, y - 1.1, z + 0.025, 0.9, 0.7);
+    mark(RUNOFF, x + 6, y - 0.8, z + 0.025, 1.3, 1.3);
+  }
   for (const { center, half } of of("pitch")) {
     const top = center.y + half.y;
     trim("pitch", boxAt(center.x, top, center.z, half.x * 2 - 0.5, 0.3, half.z * 2 - 0.5));
     trim("wall", boxAt(center.x, top - 0.02, center.z, half.x * 2, half.y * 2 - 0.02, half.z * 2));
+    // A rubber track runs around the grass.
+    for (const s of [-1, 1]) trim("rubber", boxAt(center.x + s * (half.x - 0.68), top + 0.01, center.z, 0.85, 0.02, half.z * 2 - 0.5), boxAt(center.x, top + 0.01, center.z + s * (half.z - 0.68), half.x * 2 - 2.21, 0.02, 0.85));
   }
   trim("street", ...of("street"));
   trim("slab", ...of("bridge"));
@@ -103,7 +177,14 @@ function layOut() {
       trim("steel", boxAt(x + (long ? 0 : at * half.x), top + 0.08, z + (long ? at * half.z : 0), 0.11, half.y * 2 + 0.3, 0.11));
     }
   }
-  trim("facade", ...of("tower"));
+  of("tower").forEach((tower, i) => trim(facadeOf(WALLS[(i + (i >> 2)) % 4]), tower));
+  // Flagstones along the lane, with drains and patches where the street has been dug up.
+  trim("flags", boxAt(-5, STREET + 0.02, -240, 8.6, 0.04, 176));
+  for (let z = -156; z > -380; z -= 9) {
+    mark(COVER, -5 + 5 * (wear() - 0.5), STREET + 0.02, z, 0.8, 0.8, 0, true);
+    mark(PATCH, 13.5 + 5 * (wear() - 0.5), STREET, z - 4, 2.2, 1.7, wear() * 6, true);
+    mark(GRATE, -0.9, STREET + 0.02, z + 3, 0.55, 0.55, 0, true);
+  }
 
   // ---------------------------------------------------------------- the lower city
   build("ground", boxAt(0, GROUND, (170 + QUAY) / 2, 2 * FOOT + 30, 8, 170 - QUAY));
@@ -119,10 +200,10 @@ function layOut() {
     if (Math.abs(x) + wide / 2 > FOOT - 4 || z - deep / 2 < QUAY + 8 || !clearOfTrack(x, z, 9 + Math.max(wide, deep) * 0.6) || !free(x, z, wide, deep)) continue;
     blocks.push(boxAt(x, GROUND + FLOOR * (3 + Math.floor(roll() * (Math.abs(x) < 50 ? 4 : 8))) + 0.8, z, wide, 60, deep));
   }
-  build("facade", ...blocks);
-  for (const { center, half } of [...blocks]) {
+  blocks.forEach((block, i) => build(facadeOf(WALLS[i % 4]), block));
+  for (const [i, { center, half }] of blocks.entries()) {
     const top = center.y + half.y;
-    build("roof", boxAt(center.x, top + 0.1, center.z, half.x * 2 - 0.8, 0.3, half.z * 2 - 0.8));
+    build(i % 3 ? "roof" : "corrugated", boxAt(center.x, top + 0.1, center.z, half.x * 2 - 0.8, 0.3, half.z * 2 - 0.8));
     for (const s of [-1, 1]) build("brick_dark", boxAt(center.x + s * (half.x - 0.2), top + 0.9, center.z, 0.4, 1, half.z * 2), boxAt(center.x, top + 0.9, center.z + s * (half.z - 0.2), half.x * 2, 1, 0.4));
     if (roll() < 0.6) build("brick", boxAt(center.x + (roll() - 0.5) * half.x, top + 2.6, center.z + (roll() - 0.5) * half.z, 3, 2.6, 3.6));
   }
@@ -226,7 +307,11 @@ function layOut() {
     if (!wide) continue;
     const slab = boxAt(x, top, z, wide, 2.6, deep);
     build("terrace", slab);
-    for (const s of [-1, 1]) build("wall", boxAt(x + s * (wide / 2 - 0.2), top + 1.05, z, 0.4, 1.05, deep), boxAt(x, top + 1.05, z + s * (deep / 2 - 0.2), wide, 1.05, 0.4));
+    for (const s of [-1, 1]) {
+      build("ashlar", boxAt(x + s * (wide / 2 - 0.2), top + 1.05, z, 0.4, 1.05, deep), boxAt(x, top + 1.05, z + s * (deep / 2 - 0.2), wide, 1.05, 0.4));
+      for (let along = 2 - deep / 2; along < deep / 2; along += 3 + wear() * 5) mark(RUNOFF, x + (s * wide) / 2, top - 0.6, z + along, 1.6 + wear(), 2.6, (s * Math.PI) / 2);
+      for (let along = 2 - wide / 2; along < wide / 2; along += 3 + wear() * 5) mark(RUNOFF, x + along, top - 0.6, z + (s * deep) / 2, 1.6 + wear(), 2.6, s < 0 ? Math.PI : 0);
+    }
     carry(slab);
     put("solar-fan", { x: x * 1.04, y: top, z: z + deep * 0.22, turn: Math.atan2(-x, 120) * 0.6, scale: fan });
     for (let i = 0; i < 9; i++) put("tree", { x: x + (roll() - 0.5) * (wide - 5), y: top, z: z + (roll() - 0.5) * (deep - 5), turn: roll() * 6, scale: 0.8 + roll() * 0.5 });
@@ -258,7 +343,7 @@ function layOut() {
           if (r > rows - 5 && roll() < 0.3) put("far-tree", { x: x + side * 4, y: foot + (r + 1) * FLOOR - 0.36, z: at, turn: roll() * 6, scale: 0.7 });
         }
       }
-      build("wall", boxAt(side * (FOOT + 7.5 + back), foot - 0.3, z - bays * 3, 7, 14, bays * 6));
+      build("ashlar", boxAt(side * (FOOT + 7.5 + back), foot - 0.3, z - bays * 3, 7, 14, bays * 6));
       z -= bays * 6;
       for (let i = 0; i < 16; i++) {
         const up = 4 + roll() * 120;
@@ -319,14 +404,19 @@ function layOut() {
   for (const [x, y, z] of [[-24, 24, -133.15], [24, 27, -127.15], [32.6, 13, -116.6], [-31.6, 15, -102.6]]) {
     put("pier-walk", { x, y, z });
     light(x + 0.75, y + 2.3, z + 0.8, 9, AMBER, 0.7);
+    mark(DANGER, x - 0.72, y + 1.5, z, 0.3, 0.27);
   }
+  mark(THREE, -24, 34.6, -133.15, 1.3, 1.2);
+  mark(TWELVE, 24, 35.4, -127.15, 1.3, 1.2);
   const arched = new Set<number>();
   track.forEach(({ at, next }, i) => {
     const m = new Matrix4().lookAt(next, at, new Vector3(0, 1, 0)).multiply(new Matrix4().makeRotationY(Math.PI));
     place("rail-bay", m.setPosition(at.clone().add(next).multiplyScalar(0.5)));
     if (i % 5) return;
     build("concrete", boxAt(at.x, at.y - 1.75, at.z, 3.6, 0.9, 3.6));
-    const foot = pier("concrete", at.x, at.y - 2.5, at.z, 2);
+    const foot = pier("boards", at.x, at.y - 2.5, at.z, 2);
+    if (i % 3 === 0) mark([THREE, TWELVE, SEVEN][(i / 5) % 3], at.x, at.y - 5.4, at.z + 1, 1.2, 1.1);
+    mark(RUST, at.x + 0.4, at.y - 4.1, at.z + 1, 0.5, 1.4);
     // High up and where it runs straight, the line is a viaduct.
     const span = track[i + 5];
     if (!span) return;
@@ -359,14 +449,15 @@ function layOut() {
     const floors = Math.floor((top - STREET) / FLOOR);
     // Every other house has a workshop at the bottom, as tall as three floors.
     const hall = i % 4 === 0 || i % 4 === 3;
-    if (hall) for (const dz of [-7, 0, 7]) put("hall-bay", { x: face - side * 0.45, y: STREET, z: center.z + dz, turn });
+    const wall = WALLS[(i + (i >> 2)) % 4];
+    if (hall) for (const dz of [-7, 0, 7]) put(`hall-bay/${wall}`, { x: face - side * 0.45, y: STREET, z: center.z + dz, turn });
     for (let floor = hall ? 3 : 0; floor < floors; floor++)
       for (let b = 0; b < 7; b++) {
         const z = center.z + (b - 3) * 3;
         const door = beams.some(({ a, b, bridge }) => bridge && Math.abs((side < 0 ? a : b).z - z) < 1 && Math.abs(a.y + 2.05 - STREET - floor * FLOOR) < 0.5);
         if (door) light(face - side * 1, STREET + floor * FLOOR + 2.6, z, 9, AMBER, 0.7);
         const kind = door ? "door-bay" : floor === 0 ? "shop-bay" : (b * 3 + floor * 5 + i) % 7 === 0 && floor < floors - 1 ? "balcony-bay" : "street-bay";
-        put(kind, { x: face - side * 0.24, y: STREET + floor * FLOOR, z, turn });
+        put(`${kind}/${wall}`, { x: face - side * 0.24, y: STREET + floor * FLOOR, z, turn });
       }
     build("slab", boxAt(center.x, top + 0.02, center.z, half.x * 2 + 0.9, 0.5, half.z * 2 + 0.9));
     put("roof-top", { x: center.x, y: top, z: center.z });
@@ -412,6 +503,9 @@ function layOut() {
     }
     trim("slab", boxAt(center.x, top, center.z, wide + 0.6, 0.35, deep));
     trim("brick", boxAt(center.x, top - 0.35, center.z, wide - 0.3, high - 0.35, deep));
+    mark(TRAIN, 14.36, -8.6, -332.2, 1.35, 1.12, Math.PI / 2);
+    mark(CITRUS, 14.36, -8.7, -341, 0.95, 0.95, Math.PI / 2);
+    for (const k of [-1, 0, 1]) mark(SALTS, face + 0.15, STREET + 0.75, center.z + (k + 0.5) * 8, 2.4, -1.3, -Math.PI / 2);
     for (const k of [-1, 0, 1]) place("hall-bay", matrixAt({ x: face - 0.3, y: STREET, z: center.z + (k * deep) / 3, turn: -Math.PI / 2 }).scale(new Vector3(deep / 21, 1, 1)));
     for (let k = 0; k < 8; k++) place("arch-bay", matrixAt({ x: face - 0.09, y: STREET + 10.2, z: center.z + ((k - 3.5) * deep) / 8, turn: -Math.PI / 2 }).scale(new Vector3(deep / 24, 1, 1)));
     for (const k of [-1, 0, 1]) light(face - 1.7, STREET + 3.6, center.z + (k * deep) / 3, 13, AMBER, 1.1);
@@ -424,7 +518,9 @@ function layOut() {
     light(15.6, PLATFORM + 2.1, z - 2.5, 9, PALE, 0.8);
     trim("lamp", boxAt(14.6, PLATFORM + 2.2, z - 2.5, 0.3, 0.16, 0.3));
   }
-  trim("cream", boxAt(16.95, PLATFORM + 0.015, -337.75, 0.22, 0.03, 28.5));
+  trim("tread", boxAt(17, PLATFORM + 0.012, -334, 0.6, 0.02, 29));
+  trim("limestone", boxAt(16.62, PLATFORM + 0.012, -334, 0.1, 0.02, 29));
+  for (const z of [-331, -336, -346.6]) put("bench", { x: 14.55, y: PLATFORM, z, turn: Math.PI / 2 });
   for (const z of [-327, -334, -343]) gather(15.5, PLATFORM, z);
   // On its roof stand a row of roof lights and two chimneys, clear of the side where the trains pass.
   for (let z = -344; z < -326; z += 3) put("roof-light", { x: 10.4, y: -7.4, z });
@@ -460,7 +556,7 @@ function layOut() {
     const center = new Vector3(side * 86, -20, 0).applyQuaternion(turn).add(new Vector3(side * (FOOT + 2), GROUND - 1.5, 170 - long / 2));
     build("hillside", { center, half: new Vector3(86, 20, long / 2), turn, surface: "hillside" });
   }
-  return { built, spots, lamps, vents, crowds, holds, solid };
+  return { built, spots, marks, lamps, vents, crowds, holds, solid };
 }
 
 export const city = layOut();
