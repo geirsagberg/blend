@@ -7,7 +7,7 @@ import { STEAM } from "../world/level";
 import { AIR, LAMPS, direction } from "./air";
 import { view } from "./drift";
 import { shared, texture } from "./paint";
-import { WEATHERS, type Weather, type WeatherName, between } from "./weather";
+import { type Mood, WEATHERS, type Weather, type WeatherName, between } from "./weather";
 
 const FULLSCREEN = /* glsl */ `out vec2 vUv; void main() { vUv = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }`;
 const pass = (fragmentShader: string, uniforms: Record<string, THREE.IUniform>) =>
@@ -167,11 +167,11 @@ void main() {
     vec3 haze = hazeColor(dir) * mix(1., skyOpen(mix(p.y, uEye.y, .5)), .75);
     col = mix(col, haze, far);
   }
-  // Light hangs around lamps, more so in wet air.
+  // Light hangs around lamps, more so in wet air. One that reaches over 30 m stands for the glow of a whole street, and has none.
   vec3 halo = vec3(0.); float end = min(dist, 200.);
   for (int i = 0; i < ${LAMPS}; i++) {
     vec3 to = uLamp[i].xyz - uEye; float b = dot(to, dir), h = sqrt(max(dot(to, to) - b * b, .09));
-    halo += uLampColor[i] * smoothstep(uLamp[i].w * .7, 0., h) * (atan((end - b) / h) - atan(-b / h)) / h;
+    halo += uLampColor[i] * smoothstep(uLamp[i].w * .7, 0., h) * step(uLamp[i].w, 30.) * (atan((end - b) / h) - atan(-b / h)) / h;
   }
   col += halo * uLampPower * (.005 + .006 * uWet);
   col = col * steam.a + steam.rgb;
@@ -241,6 +241,7 @@ void main() {
 }`;
 
 const DROPS = 2600;
+const tint = new THREE.Vector3();
 
 export class Painter {
   readonly renderer: THREE.WebGLRenderer;
@@ -329,8 +330,8 @@ export class Painter {
     }
   }
 
-  /** Shows the weather on its way from one to another. */
-  setWeather(from: WeatherName, to: WeatherName, blend: number) {
+  /** Shows the weather on its way from one to another, in the mood of the place around the eye. */
+  setWeather(from: WeatherName, to: WeatherName, blend: number, mood?: Mood) {
     const u = this.uniforms;
     const weather = between(WEATHERS[from], WEATHERS[to], blend);
     const { sun } = weather;
@@ -340,23 +341,25 @@ export class Painter {
     this.sun.color.setRGB(...sun.color);
     this.sun.intensity = sun.power;
     shared.uSteam.value = weather.steam;
-    shared.uHaze.value = weather.haze;
+    shared.uHaze.value = weather.haze * (mood?.haze ?? 1);
     shared.uWet.value = weather.wet;
     shared.uRain.value = weather.rain;
-    shared.uLampPower.value = weather.lamps;
-    this.exposure = weather.exposure;
+    shared.uLampPower.value = weather.lamps * (mood?.lamps ?? 1);
+    this.exposure = weather.exposure * (mood?.exposure ?? 1);
 
     shared.uBlend.value = blend;
     const hang = ({ sky, turn, drama, skyColor, skyPower }: Weather, picture: THREE.IUniform, shape: THREE.IUniform, color: THREE.IUniform) => {
       picture.value = texture(`sky-${sky}`, false);
-      shape.value.set(turn, drama);
+      shape.value.set(turn, drama * (mood?.drama ?? 1));
       color.value.fromArray(skyColor).multiplyScalar(skyPower);
+      if (mood) color.value.multiply(tint.fromArray(mood.sky));
     };
     hang(WEATHERS[from], u.uSky, u.uSkyShape, u.uSkyColor);
     hang(WEATHERS[to], u.uSkyNext, u.uSkyShapeNext, u.uSkyColorNext);
     u.uTint.value.lerpVectors(u.uSkyColor.value, u.uSkyColorNext.value, blend).multiplyScalar(1.5);
     u.uAirLight.value.copy(u.uTint.value).multiplyScalar(0.6);
     this.scene.environment = this.environments.get(from) ?? null;
+    this.scene.environmentIntensity = mood?.bounce ?? 1;
     shared.uNextLight.value = this.environments.get(to) ?? null;
   }
 
