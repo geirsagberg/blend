@@ -11,6 +11,8 @@ import { CALM, type Mood, Pom } from "./pom";
 
 const { clamp, smoothstep } = THREE.MathUtils;
 const PIECES = 40;
+/** Seconds between the times Pom comes up during a ride. */
+const REST = 8;
 const v3 = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
 // Poses are written for a level look, with the shoulders here.
@@ -72,6 +74,8 @@ export async function createBody() {
   let sinceLanding = 9;
   let impact = 0;
   let still = 0;
+  /** Seconds since Pom's wheel knocked over a pylon. */
+  let knock = 9;
   const lag = { yaw: 0, pitch: 0, lastYaw: 0, lastPitch: 0 };
 
   function update(p: Player, head: Head, events: Player["events"], eye: THREE.PerspectiveCamera, armsEye: THREE.PerspectiveCamera, dt: number, opening: THREE.Vector3 | null) {
@@ -82,10 +86,13 @@ export async function createBody() {
     for (const event of events) {
       if (event.kind === "land") [sinceLanding, impact] = [0, event.impact];
       if (event.kind === "hook") line = { point: event.point, arrives: event.arrives, age: 0, taut: 0, gone: 0 };
+      if (event.kind === "pylon") knock = 0;
       if (event.kind === "respawn") line = null;
     }
     sinceLanding += dt;
+    knock += dt;
     still = p.grounded && pace < 0.5 ? still + dt : 0;
+    const calm = still % REST;
 
     const shoulders = trunk.update(p, head, eye, dt);
     const { down } = shoulders;
@@ -125,7 +132,7 @@ export async function createBody() {
       const high = v.rise > 1.4;
       both = high;
       const across = v3(-v.direction.z, 0, v.direction.x);
-      const edge = v.from.clone().addScaledVector(v.direction, v.edge + (high ? 0.12 : 0.1));
+      const edge = v.from.clone().addScaledVector(v.direction, v.edge + 0.1);
       edge.y = v.from.y + v.rise - 0.02;
       const plant = (side: number): Pose => {
         const point = v.direction.clone().addScaledVector(across, -side * 0.25).normalize().transformDirection(eye.matrixWorldInverse);
@@ -140,9 +147,9 @@ export async function createBody() {
       const shoulder = eye.localToWorld(shoulders.left.clone());
       const away = shoulder.distanceTo(edge.clone().addScaledVector(across, -0.2));
       const passed = shoulder.sub(edge).dot(v.direction);
-      const hold = (1 - smoothstep(away, 0.62, high ? 0.95 : 0.8)) * (1 - smoothstep(passed, high ? 0.25 : 0.1, high ? 0.6 : 0.35));
+      const hold = (1 - smoothstep(away, high ? 0.54 : 0.62, high ? 0.7 : 0.8)) * (1 - smoothstep(passed, high ? 0.25 : 0.1, high ? 0.6 : 0.35));
       pinned = hold;
-      haste = high ? 32 : 26;
+      haste = high ? 46 : 26;
       // The fingers stay open until the palm is down, and then they close over the edge.
       if (high) l.curl = r.curl = 0.3 * hold;
       if (passed < 0) {
@@ -165,6 +172,8 @@ export async function createBody() {
       const grip = line_.clone().add(v3(0.12, -0.22, -1.25)).setLength(p.rope.taut ? 0.5 : 0.42);
       // The load snaps the wrist forward for a moment.
       if (line.taut > 0) grip.addScaledVector(line_, 0.09 * Math.exp(-line.taut * 13));
+      // Every pylon knocks the wrist, which gives and settles.
+      if (p.rope.run) grip.add(v3(0.35, -1, 0.7).multiplyScalar(0.05 * Math.exp(-knock * 7) * Math.sin(Math.min(knock, 0.6) * 24)));
       grip.y = Math.min(grip.y, 0.29);
       const hang: Pose = { wrist: grip.applyQuaternion(chest).add(shoulder), turn: chest.clone().multiply(pointAt(HANG, line_.add(v3(0, 0.3, -0.35)))), curl: 1 };
       r = mix(hang, cast, casting);
@@ -188,7 +197,8 @@ export async function createBody() {
     } else {
       const effort = smoothstep(pace, 2, 9);
       const braced = smoothstep(impact, 7, 13) * (1 - smoothstep(sinceLanding, 0.1, 0.42));
-      const show = p.car >= 0 ? smoothstep(still, 0.7, 1.1) : 0;
+      // On the train Pom comes up for a grin, goes down again, and later comes back to look at what lies ahead.
+      const show = p.car >= 0 ? smoothstep(calm, 0.7, 1.1) * (1 - smoothstep(calm, 3.4, 4)) : 0;
       r = posed(mix(mix(mix(RIGHT.low, pump(1, p.stride, effort, down), smoothstep(pace, 1, 4)), RIGHT.show, show), RIGHT.brace, braced));
       l = posed(mix(mix(LEFT.low, pump(-1, p.stride, effort, down), smoothstep(pace, 1, 4)), LEFT.brace, braced));
       haste = braced > 0.1 ? 26 : show > 0 ? 9 : 24;
@@ -239,6 +249,7 @@ export async function createBody() {
       mood = { raise: 0.3 + fear * 0.7, angry: 0, grin: 0.4 * (1 - fear), smirk: 0, whoa: fear };
     } else if (still > 0.7 && p.car >= 0) mood = { raise: 0.5, angry: 0, grin: 1, smirk: 0.4, whoa: 0 };
     else if (p.target) look = glance(p.target.point, 0.8);
+    if (p.car >= 0 && still > REST) look = glance(p.position.clone().addScaledVector(p.ground, 3).add(v3(0, 4, 0)), 1.4);
     pom.wink = p.car >= 0 ? smoothstep(still, 1.75, 1.82) * (1 - smoothstep(still, 2.05, 2.14)) : 0;
     pom.update(look, mood, time, dt);
     shared.uLure.value += ((p.target || p.rope ? 1 : 0) - shared.uLure.value) * Math.min(1, dt * 9);

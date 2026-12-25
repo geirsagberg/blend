@@ -2,7 +2,7 @@
 import { MathUtils, Vector3 } from "three";
 import { EYE, type Event, type Player } from "../movement/player";
 import { overlap, raycast } from "../movement/solid";
-import { PYLONS, STEAM } from "../world/level";
+import { STEAM } from "../world/level";
 import { FIRST_CAR, near as around, solids } from "../world/solids";
 import { createMusic } from "./music";
 import { type Context, Synth, wav } from "./synth";
@@ -24,7 +24,8 @@ export function createSound<C extends Context>(context: C) {
   limiter.ratio.value = 12;
   limiter.attack.value = 0.002;
   limiter.release.value = 0.12;
-  limiter.connect(context.destination);
+  // The limiter lifts what it has held down, so a little room is left above it.
+  limiter.connect(synth.gain(0.88, context.destination));
   const master = synth.gain(1.15, limiter);
   // Open air above, wet stone below. Each has its own echo.
   const rooms = { above: synth.room(3.4, 7000, master), below: synth.room(2.2, 2600, master) };
@@ -58,7 +59,7 @@ export function createSound<C extends Context>(context: C) {
   let length = 0;
   let clack = 0;
   let nextDrop = 0;
-  let passedPylons = -1;
+  let nextRing = 0;
   let nextHiss = 1.5;
 
   const foot = (surface: string, at: number, weight: number, pan: number) => {
@@ -88,10 +89,10 @@ export function createSound<C extends Context>(context: C) {
       cloth(at, 0.1, 0.24);
     }
     if (event.kind === "land") {
-      const weight = clamp(event.impact / 14, 0.25, 1.5);
-      foot(event.surface, at, weight * 1.4, -0.12);
-      foot(event.surface, at + 0.035, weight * 1.1, 0.12);
-      synth.tone({ at, from: 95, to: 38, bend: 0.12, length: 0.28, gain: 0.42 * weight, out: near });
+      const weight = clamp(event.impact / 14, 0.25, 1.2);
+      foot(event.surface, at, weight * 1.1, -0.12);
+      foot(event.surface, at + 0.035, weight * 0.9, 0.12);
+      synth.tone({ at, from: 95, to: 38, bend: 0.12, length: 0.28, attack: 0.012, gain: 0.3 * weight, out: near });
       cloth(at + 0.02, 0.08 * weight, 0.2);
       music.land(at, event.impact);
     }
@@ -117,6 +118,10 @@ export function createSound<C extends Context>(context: C) {
       synth.tone({ at, type: "sawtooth", from: 196, to: 98, bend: 0.08, length: 0.42, gain: 0.07, out: near });
       synth.tone({ at, from: 72, to: 40, bend: 0.2, length: 0.5, gain: 0.4, out: near });
       synth.burst({ at, type: "bandpass", from: 480, to: 260, q: 5, length: 0.2, gain: 0.35, pan: 0.2, out: near });
+    }
+    if (event.kind === "pylon") {
+      synth.strike({ at, note: 50, ratio: 2.41, edge: 3, length: 0.22, gain: 0.2, pan: 0.15, out: near });
+      synth.tone({ at, from: 120, to: 55, length: 0.12, gain: 0.4, out: near });
     }
     if (event.kind === "release") {
       synth.burst({ at, type: "bandpass", from: 3200, to: 700, q: 2, length: 0.16, gain: 0.3, pan: 0.25, out: near });
@@ -206,6 +211,11 @@ export function createSound<C extends Context>(context: C) {
     ease(rainfall.level, rain * (covered ? 0.03 : 0.055), 0.25);
     ease(rainfall.frequency, covered ? 1500 : 3200, 0.25);
     ease(drumming.level, rain * metal * 0.11, 0.12);
+    // Now and then a heavy drop finds a gutter or a hollow pipe.
+    if (rain * metal > 0.1 && at > nextRing) {
+      nextRing = at + (0.2 + 0.9 * synth.random()) / (rain * metal);
+      synth.strike({ at, note: 64 + Math.floor(synth.random() * 5) * 5, ratio: 2.76, edge: 0.9, length: 0.3 + 0.3 * synth.random(), gain: 0.05 + 0.04 * synth.random(), pan: synth.random() * 1.6 - 0.8, out: near });
+    }
     const drops = rain * metal * 26;
     nextDrop = Math.max(nextDrop, at);
     while (drops > 0.5 && nextDrop < at + 0.025) {
@@ -213,16 +223,10 @@ export function createSound<C extends Context>(context: C) {
       nextDrop += (0.3 + 1.4 * synth.random()) / drops;
     }
 
-    // On the orchard line the wheel sings higher the faster it goes, and knocks over every pylon.
+    // On the orchard line the wheel sings higher the faster it goes.
     const run = p.rope?.taut ? p.rope.run : null;
     ease(whirr.level, run ? smoothstep(run.speed, 2, 60) * 0.34 : 0);
     ease(whirr.frequency, 500 + (run?.speed ?? 0) * 42);
-    const pylons = run ? PYLONS.filter((head) => head.z > p.rope!.point.z).length : -1;
-    if (run && passedPylons >= 0 && pylons !== passedPylons) {
-      synth.strike({ at, note: 50, ratio: 2.41, edge: 3, length: 0.22, gain: 0.2, pan: 0.15, out: near });
-      synth.tone({ at, from: 120, to: 55, length: 0.12, gain: 0.4, out: near });
-    }
-    passedPylons = pylons;
 
     // The line hums with its load, and the reel clicks as it takes up slack.
     const load = p.rope?.taut ? smoothstep(speed, 6, 34) : 0;

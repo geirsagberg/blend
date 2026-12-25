@@ -46,6 +46,7 @@ export class Head {
       if (event.kind === "land") this.dip.velocity -= Math.min(6.2, 0.6 + event.impact * 0.2);
       if (event.kind === "jump") this.dip.velocity += 0.9;
       if (event.kind === "taut") this.dip.velocity -= 1.3;
+      if (event.kind === "pylon") this.dip.velocity -= 0.35;
       if (event.kind === "respawn") this.dip.value = this.dip.velocity = 0;
     }
     const dip = clamp(this.dip.step(0, dt), -0.62, 0.12);

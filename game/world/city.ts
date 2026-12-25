@@ -32,9 +32,9 @@ const facadeOf = (wall: string) => wall.replace("brick", "facade").replace("plas
  * pylon of the orchard line have a flat roof. Homes have small windows, some with glazed rooms that stand out from the wall. */
 const HOUSES = [
   ["loft", "roof-saw"], ["oriel", "roof-gable"], ["home", "roof-top"], ["tall", "roof-works"], ["tall", "roof-gable"],
-  ["loft", "roof-saw"], ["loft", "roof-works"], ["oriel", "roof-top"], ["home", "roof-top"], ["oriel", "roof-gable"],
+  ["works", "roof-saw"], ["loft", "roof-works"], ["oriel", "roof-top"], ["home", "roof-top"], ["oriel", "roof-gable"],
   ["loft", "roof-saw"], ["tall", "roof-works"], ["oriel", "roof-top"], ["home", "roof-saw"], ["tall", "roof-gable"],
-  ["loft", "roof-gable"], ["home", "roof-top"], ["loft", "roof-saw"], ["oriel", "roof-top"], ["tall", "roof-top"],
+  ["loft", "roof-gable"], ["home", "roof-top"], ["works", "roof-saw"], ["oriel", "roof-top"], ["tall", "roof-top"],
 ].map(([style, roof]) => ({ style, roof }));
 /** The pictures on the sheet of marks, row by row. */
 const [ESTUARY, CITRUS, TRAIN, , THREE, TWELVE, SEVEN, DANGER, RUNOFF, RUST, SALTS, MOSS, GRATE, COVER, PATCH] = Array.from({ length: 16 }, (_, i) => i);
@@ -503,6 +503,11 @@ function layOut() {
     };
     const { style, roof } = HOUSES[i];
     for (let floor = hall ? 3 : 0; floor < floors; floor++) {
+      if (style === "works" && floor + 3 <= floors) {
+        front("hall-bay", floor, 3, 7);
+        floor += 2;
+        continue;
+      }
       if (floor && style === "loft") {
         front("loft-bay", floor, 4, 5.25);
         continue;
@@ -532,6 +537,19 @@ function layOut() {
     }
     if (hall) for (const dz of [-7, 0, 7]) light(face - side * 1.7, STREET + 3.6, center.z + dz, 13, AMBER, 1.1);
     else for (const dz of [-6, 6]) light(face - side * 1.6, STREET + 2.4, center.z + dz, 13, PALE, 0.7);
+  }
+  // The yard in front of the house that stands back: trees in glazed troughs under lamps, benches and people.
+  const yard = { x: -23.5, z: -227 };
+  trim("flags", boxAt(yard.x, STREET + 0.04, yard.z, 9.6, 0.08, 20));
+  for (const dz of [-6.5, 0, 6.5]) {
+    build("glaze", boxAt(yard.x + 0.6, STREET + 0.62, yard.z + dz, 2, 0.62, 2));
+    build("limestone", boxAt(yard.x + 0.6, STREET + 0.7, yard.z + dz, 2.24, 0.08, 2.24));
+    put("tree", { x: yard.x + 0.6, y: STREET + 0.66, z: yard.z + dz, turn: dz, scale: 1.25 });
+    if (!dz) continue;
+    put("bench", { x: yard.x + 2.6, y: STREET + 0.04, z: yard.z + dz, turn: Math.PI / 2 });
+    put("street-lamp", { x: yard.x - 1.6, y: STREET, z: yard.z + dz / 2, turn: 0 });
+    light(yard.x - 1.6, STREET + 4.8, yard.z + dz / 2, 14, PALE, 1);
+    gather(yard.x - 0.8, STREET + 0.04, yard.z + dz * 0.55);
   }
   // A main runs the length of the street beside the stalls, and dives under it at both ends.
   for (let z = -166; z > -380; z -= 12) put("main-run", { x: -15.6, y: STREET, z });

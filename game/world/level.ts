@@ -54,12 +54,15 @@ for (let i = 0; i < 26; i++) for (const x of [-11.5, 1.5]) if ((i * 5 + (x > 0 ?
 for (let i = 0; i < 18; i++) if (i % 5 !== 3) block("stall", 5.4, STREET + 3.2, -164 - i * 6.6, 3.6, 3.2, 5.6);
 for (let i = 0; i < 9; i++) block("stall", 29, STREET + 3.2, -168 - i * 21, 3.6, 3.2, 5.6);
 
+/** Which of the houses on the left has a yard in front. */
+const YARD = 3;
 // Towers line the street and close it off.
 for (let i = 0; i < 10; i++) {
   const z = -152 - i * 25;
   // Two pairs are tall enough for a footbridge between them.
   const tall = i === 4 || i === 6;
-  block("tower", -28 - (i % 3) * 2, tall ? 20 : -2 + ((i * 7) % 4) * 4, z, 18, 60, 21);
+  // One house stands back from the street, behind a yard.
+  block("tower", i === YARD ? -37 : -28 - (i % 3) * 2, tall ? 20 : -2 + ((i * 7) % 4) * 4, z, 18, 60, 21);
   block("tower", 42 + (i % 2) * 3, tall ? 17 : ((i * 5) % 4) * 3.4, z, 18, 60, 21);
 }
 
@@ -71,7 +74,7 @@ export const beams: Beam[] = [
   beam(-190, 13, -20, 34, 3),
   // The bridges meet the houses at a floor and a door.
   beam(-247.5, 11.15, -20, 34, 1.5, true),
-  beam(-274, 9, -20, 34, -4),
+  beam(-285, 11, -20, 34, -8),
   beam(-302, 11.15, -20, 34, 3, true),
   beam(-332, 10, -20, 34, -3),
 ];
@@ -112,7 +115,7 @@ export const alongTrack = (distance: number, out: Vector3) => rails.at(((distanc
 
 /** The orchard line brings fruit from the gardens to the quay: over the valley, along the roofs and down past the last house.
  * These are the heads of its pylons. */
-export const PYLONS = [[-34, 43, -26], [-21, 47.5, -64], [-20, 50, -112], [-23.5, 38, -177], [-23.5, 31, -252], [-21.5, 29, -302], [-25.5, 22, -352], [-13, 13, -425]].map(([x, y, z]) => new Vector3(x, y, z));
+export const PYLONS = [[-38, 42, -24], [-23, 47.5, -64], [-20, 50, -112], [-23.5, 38, -177], [-23.5, 31, -252], [-21.5, 29, -302], [-25.5, 22, -352], [-13, 13, -425]].map(([x, y, z]) => new Vector3(x, y, z));
 /** How far to each side of the pylons its two cables hang. */
 export const LINE_GAUGE = 1.75;
 /** The way to the right along the line at one of its pylons. */
@@ -125,8 +128,15 @@ const cable = (side: number) => {
   const heads = PYLONS.map((head, i) => head.clone().addScaledVector(besideLine(i), side * LINE_GAUGE));
   return measured(new CatmullRomCurve3(heads.flatMap((head, i) => (i ? [heads[i - 1].clone().lerp(head, 0.5).add(new Vector3(0, -0.03 * head.distanceTo(heads[i - 1]), 0)), head] : [head]))), 400);
 };
-/** One cable is for Pom to run along, and the crates travel on the other. */
-export const orchardLine = { ride: cable(1), crates: cable(-1) };
+const ride = cable(1);
+/** How far along a curve it comes closest to a point. */
+const closest = ({ length, at }: typeof ride, point: Vector3) => {
+  const spot = new Vector3();
+  const steps = Array.from({ length: Math.ceil(length) }, (_, i) => i);
+  return steps.reduce((best, d) => (at(d, spot).distanceToSquared(point) < at(best, spot).distanceToSquared(point) ? d : best));
+};
+/** One cable is for Pom to run along, and the crates travel on the other. `pylons` is how far along the ride they stand. */
+export const orchardLine = { ride, crates: cable(-1), pylons: PYLONS.map((head) => closest(ride, head)) };
 export const TRAIN_SPEED = 25;
 export const TRAINS = 5;
 export const CARS = 5;

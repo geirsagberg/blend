@@ -136,7 +136,7 @@ export function createMusic(synth: Synth, dry: AudioNode, wet: AudioNode) {
     land(at: number, impact: number) {
       const weight = Math.min(1, impact / 16);
       if (weight < 0.35) return;
-      synth.tone({ at, from: pitch(bass() + 12), to: pitch(bass()), bend: 0.12, length: 1.1, gain: 0.34 * weight, out: dry });
+      synth.tone({ at, from: pitch(bass() + 12), to: pitch(bass()), bend: 0.12, length: 1.1, attack: 0.015, gain: 0.27 * weight, out: dry });
       [0, 1, 2, 4].forEach((n, i) => glass(at + i * 0.008, note(n), 0.07 * weight, (i - 1.5) * 0.4, 1.8));
     },
   };

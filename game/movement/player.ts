@@ -48,6 +48,7 @@ export const FEEL = {
   lineSpeed: 60,
   linePull: 42,
   lineSlow: 14,
+  lineEnd: 16,
   /** How far under the cable the eyes hang, and how quickly the body falls in behind the hook. */
   lineHang: 2.2,
   lineSettle: 7,
@@ -63,6 +64,8 @@ export type Event =
   | { kind: "hook"; point: Vector3; beam: number; arrives: number }
   | { kind: "taut" }
   | { kind: "release"; speed: number }
+  /** Pom's wheel knocks over the head of a pylon on the orchard line. */
+  | { kind: "pylon" }
   | { kind: "respawn" };
 
 type Vault = { time: number; length: number; from: Vector3; direction: Vector3; distance: number; edge: number; rise: number; over: boolean; speed: number; car: number };
@@ -349,6 +352,8 @@ const lineWay = (along: number, out: Vector3) => {
   return out.subVectors(ride.at(from + 1, further), out).normalize();
 };
 
+/** This close to the end of the orchard line, Pom lets go as soon as there is firm ground below. */
+const LET_GO = 22;
 const hang = new Vector3();
 const pull = new Vector3();
 /** Pom runs along the cable, and Pim falls in behind and sways after, like a weight on a spring. */
@@ -372,16 +377,19 @@ function runLine(p: Player, rope: Rope, run: Run) {
   drift.addScaledVector(away, -k * k * STEP).multiplyScalar(1 - 2 * k * STEP);
 
   const left = run.way > 0 ? ride.length - run.along : run.along;
-  // It eases off before the wheel at the end, and there it lets go.
-  const wanted = Math.min(wish.dot(along) < -0.5 ? FEEL.lineSlow : FEEL.lineSpeed, Math.sqrt(9 ** 2 + 2 * FEEL.linePull * Math.max(0, left - 3)));
+  // It eases off towards the end, and lets go with enough speed to land running.
+  const wanted = Math.min(wish.dot(along) < -0.5 ? FEEL.lineSlow : FEEL.lineSpeed, Math.sqrt(FEEL.lineEnd ** 2 + 2 * FEEL.linePull * Math.max(0, left - LET_GO)));
   // Pom reels Pim up to the cable first, then pulls away.
   const reeled = Math.max(0, Math.min(1, 1.4 - away.length() / 6));
   run.speed += Math.max(-FEEL.linePull * 1.4 * STEP, Math.min(FEEL.linePull * reeled * STEP, wanted - run.speed));
+  const before = run.along;
   run.along += run.way * run.speed * STEP;
+  if (orchardLine.pylons.some((at) => at > Math.min(before, run.along) && at <= Math.max(before, run.along))) p.events.push({ kind: "pylon" });
   ride.at(run.along, rope.point);
   p.velocity.copy(drift).addScaledVector(lineWay(run.along, normal), run.way * run.speed);
   // Something solid in the way tears Pim loose.
-  if (left < 3 || (rope.age > 1 && rope.length > 7)) letGo(p);
+  const landing = left < LET_GO && raycast(p.position, scratch.set(0, -1, 0), 12) < 12;
+  if (landing || left < 3 || (rope.age > 1 && rope.length > 7)) letGo(p);
 }
 
 function swing(p: Player, reel: boolean) {
@@ -568,10 +576,12 @@ function stepVault(p: Player, jumpPressed: boolean) {
   let lift = ease(Math.min(1, s / Math.max(0.16, Math.min(0.75, (v.edge / v.distance) * 0.95))));
   if (climbing) {
     // The climb leaps to the wall until the hands reach the ledge, pulls up, then steps in.
-    const leap = 1 - (1 - Math.min(1, s / 0.38)) ** 2;
-    const near = Math.max(0, v.edge - 0.4) / v.distance;
-    forward = near * leap + (1 - near) * ease(Math.max(0, (s - 0.18) / 0.82));
-    lift = 0.34 * leap + 0.66 * ease(Math.max(0, Math.min(1, (s - 0.16) / 0.72)));
+    // For a moment the weight hangs on the palms, with the eyes just over the edge.
+    const leap = 1 - (1 - Math.min(1, s / 0.27)) ** 2;
+    const near = Math.max(0, v.edge - 0.3) / v.distance;
+    const after = (from: number, length: number) => ease(Math.max(0, Math.min(1, (s - from) / length)) ** 1.3);
+    forward = near * leap + (1 - near) * after(0.36, 0.64);
+    lift = 0.28 * leap + 0.72 * after(0.22, 0.72);
   }
   p.position.copy(v.from).addScaledVector(v.direction, v.distance * forward);
   p.position.y += v.rise * lift + (v.over ? Math.sin(s * Math.PI) * 0.1 : 0);
