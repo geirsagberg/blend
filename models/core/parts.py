@@ -330,6 +330,9 @@ def car(cab=0):
         m.slab(-L / 2, L / 2, -0.035, 0.0, sill - 0.13, sill - 0.08, "aluminum", 0.008)
         m.slab(-L / 2, L / 2, -0.03, 0.0, eave - 0.06, eave - 0.02, "aluminum", 0.008)
         m.slab(-L / 2, L / 2, -0.02, 0.0, 1.12, 1.2, "train_cream")
+        # Side marker lamps, low at each end.
+        for s in (-1, 1):
+            m.slab(s * 7.4 - 0.16, s * 7.4 + 0.16, -0.03, 0.0, 1.46, 1.56, "tail_lamp", 0.01)
         side = [(0, 0.95), (0.02, 0.7), (0.1, 0.5), (0.28, 0.42)]
         m.sweep([(-L / 2, 0, 0), (L / 2, 0, 0)], [(-a, b) for a, b in side], "train_red", closed=False, smooth=True)
         roof = [(0.0, eave), (0.05, 3.36), (0.22, 3.55), (0.6, 3.68), (1.5, 3.74)]
@@ -404,14 +407,6 @@ def main(m, points, r=0.9, collars=(), joint=2.4, mat="ceramic", sides=40, bolts
                 q = p + (f * math.cos(a) + g * math.sin(a)) * r * 1.09
                 m.rod(q - d * 0.13, q + d * 0.13, r * 0.028 + 0.012, "brass", 6)
     return t
-
-
-def saddle(m, p, r, down, mat="steel_dark", w=0.35):
-    """A cradle that carries a level main, standing on `down` meters of post."""
-    x, y, z = p
-    for s in (-1, 1):
-        m.beam((x + s * r * 0.75, y, z - r * 0.55), (x + s * r * 0.75, y, z - r - down), w * 0.6, w * 0.5, mat, 0.01)
-    m.slab(x - r * 1.05, x + r * 1.05, y - w / 2, y + w / 2, z - r - 0.3, z - r - 0.02, mat, 0.02)
 
 
 def bracket(m, p, r, wall, mat="steel_dark"):
@@ -673,6 +668,9 @@ def solar_fan(m, radius=26.0, spread=200.0, tilt=28.0, mast=20.0, petals=10, rin
             q = np.array([g[i, j], g[i, j + 1], g[i + 1, j + 1], g[i + 1, j]])
             c = q.mean(0)
             m.add(c + (q - c) * 0.985, [(0, 1, 2, 3)], "solar", uv=[(0, 0), (1, 0), (1, 1), (0, 1)])
+    # A steel plate closes the middle, where the ribs meet.
+    for j in range(n):
+        m.add(np.array([hub, g[0, j], g[0, j + 1]]), [(0, 1, 2)], "fan_frame")
     for j, a in enumerate(angles):
         big = j % panes == 0
         rib = np.array([at(a, t) for t in np.linspace(0, 1, 15)])

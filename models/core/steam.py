@@ -3,22 +3,21 @@
 import math
 
 import air
-import land
 import look
 import numpy as np
 import parts
-from mesh import Mesh, Track, catmull, place, put, rounded, vec
+from mesh import Mesh, Track, place, put, rounded
 from people import figure
 
-GRADE = {}
+GRADE = {"exposure": 1.65, "glow": 0.6, "glow_from": 1.2, "contrast": 0.15, "shadows": (0.006, 0.010, 0.013), "vignette": 0.22, "paint": 2.5, "paint_from": 45.0, "paint_full": 200.0}
 LEFT, RIGHT = -7.0, 7.0
 WELL = (0.0, 96.0)  # where daylight comes down
 
 
 def build():
-    look.set_air(reach=95, floor=0, height=60, color=(0.10, 0.12, 0.15), glow=(0.3, 0.34, 0.36), sun=(0, 1, 0.05), focus=8)
+    look.set_air(reach=95, floor=0, height=60, color=(0.030, 0.048, 0.060), glow=(0.085, 0.12, 0.125), sun=(0, 1, 0.05), focus=14)
     look.wet = 1.0
-    air.camera((-0.6, 0, 7.6), turn=(0.015, 1, -0.10), fov=76)
+    eye = air.camera((-0.6, 0, 7.6), turn=(0.015, 1, -0.10), fov=76)
     if look.clay:
         look.set_air(reach=260, color=(0.55, 0.55, 0.55), glow=(0.75, 0.75, 0.75))
         air.plain_sky((0.8, 0.8, 0.8), 0.3)
@@ -32,11 +31,44 @@ def build():
     stalls()
     overhead()
     walkway()
+    if not look.clay:
+        night(eye)
+
+
+def night(eye):
+    air.plain_sky((0.10, 0.15, 0.18), 0.45)
+    # Pale light falls down the well onto the square.
+    pale = (0.72, 0.92, 1.0)
+    air.lamp((0, WELL[1], 48), 60000, pale, 3, spot=36)
+    air.shaft((0, WELL[1], 43), (0, WELL[1], 0), 6.5, 9.5, pale, 0.24)
+    for y in (13, 31, 49, 67):
+        air.lamp((RIGHT - 2.9, y, 4.1), 420, (1, 0.56, 0.24), 0.12)
+    # Light from the walkway door behind us, on the rail and the nearest walls.
+    air.lamp((-3.5, -0.9, 8.6), 110, (1, 0.6, 0.3), 0.3)
+    for i, y in enumerate(STALLS):
+        air.lamp((LEFT + 4.4, y, 2.25), 150, (1, 0.5, 0.18), 0.1)
+    for y in (36.0, 41.2, 55.0):
+        air.lamp((RIGHT - 3.9, y, 2.25), 150, (1, 0.5, 0.18), 0.1)
+    air.rain(eye, 4200, wind=(-0.10, 0.02, -1.0), color=(0.62, 0.66, 0.64), strength=0.5, alpha=0.26)
+    # Steam from the grates, the bathhouse and the kitchens.
+    amber, slate = (0.50, 0.30, 0.15), (0.085, 0.105, 0.12)
+    for foot, height, lean, seed, opacity in (((0.65, 24.3, 0), 9, 0.3, 4, 0.55), ((0.65, 46.3, 0), 14, -0.3, 2, 0.7), ((0.65, 68.3, 0), 17, 0.3, 3, 0.7), ((*STOVE, 4.3), 12, 0.35, 1, 0.65), ((RIGHT - 1.0, 64, 5.0), 17, -0.45, 5, 0.8)):
+        air.steam(foot, height, lean, seed, sun=amber, sky=slate, light=(-0.8, -0.1, -0.35), opacity=opacity, start=0.035)
+
+
+STOVE = (LEFT + 3.4, 27.0)  # its pipe rises between two stalls
+STALLS = [8.0 + 5.1 * i + 2.3 * (i // 4) for i in range(12)]
 
 
 def street():
     m = Mesh("street", seed=3)
     m.slab(LEFT, RIGHT, -20, 190, -0.4, 0, "setts")
+    # The yards behind the houses, and the blocks across them.
+    m.slab(-60, 60, -20, 190, -0.6, -0.02, "setts")
+    for side in (-1, 1):
+        m.slab(*sorted((side * 30, side * 42)), 0, 80, 0, 24, "far_stone")
+    m.tube([(*STOVE, 0), (*STOVE, 4.3)], 0.13, "steel_dark", 14)
+    m.lathe([(0.45, 0), (0.45, 0.9), (0.13, 1.1)], "steel_dark", 20, (*STOVE, 0), smooth=False)
     for x0, x1 in ((LEFT, LEFT + 1.6), (RIGHT - 1.6, RIGHT)):
         m.slab(x0, x1, -20, 88, 0, 0.14, "paving_wet", 0.03)
     # A gutter runs down the middle to iron grates.
@@ -102,9 +134,11 @@ def houses():
             parts.building(m, 14, 9, 5 + i % 2, "brick", None, seed=i + 40, sides=i == 0)
     m.at()
     for side in (-1, 1):
-        for x0, x1 in ((15, 24),):
-            m.at(place(side * 15 if side < 0 else 15, 86 if side < 0 else 112, 0, rz=-side * math.pi / 2))
-            parts.building(m, 26, 9, 5, "works", "shop", seed=60 + side, ground_h=4.0)
+        m.at(place(side * 15, 86 if side < 0 else 112, 0, rz=-side * math.pi / 2))
+        parts.building(m, 26, 9, 5, "works", "shop", seed=60 + side, ground_h=4.0)
+    # It ends at a bathhouse.
+    m.at(place(-12, 150, 0))
+    parts.building(m, 24, 9, 7, "works", None, seed=70)
     m.at()
     m.build()
 
@@ -135,15 +169,11 @@ def main_line():
 def stalls():
     cloths = ["awning", "awning", "awning_dark"]
     made = {}
-    y = 8.0
-    for i in range(12):
+    for i, y in enumerate(STALLS):
         k = (i % 4, cloths[i % 3])
         if k not in made:
             made[k] = parts.stall(k[0], cloth=k[1]).data()
         put(made[k], place(LEFT + 4.35, y, 0.0, rz=math.pi / 2))
-        y += 5.1 if i % 4 != 3 else 7.4
-        if y > 78:
-            break
     for j, y in enumerate((36.0, 41.2, 55.0)):
         k = (1 + j % 2, "awning_dark")
         if k not in made:
@@ -157,9 +187,6 @@ def stalls():
         put(figure(poses[i % 5], i % 6), place(x, y, 0.0, rz=rng.uniform(0, 6.3) if poses[i % 5] != "walk" else rng.choice([0, math.pi]) + rng.normal(0, 0.2)))
     for i, y in enumerate((8.6, 13.4, 23.6, 34.0, 39.0)):
         put(figure("stand", i), place(LEFT + 3.1, y, 0.14, rz=-math.pi / 2))
-
-
-CROSSING = 39.0  # where the viaduct crosses the street
 
 
 def overhead():
@@ -187,12 +214,6 @@ def overhead():
         for y in np.arange(-18, 200, 24.0):
             parts.pier(c, x, y, z - 1.6, 0, 3.0, 3.0)
     c.build()
-
-
-def train_over(track):
-    from solar import train
-
-    train(track, 92, 3)
 
 
 def walkway():

@@ -58,7 +58,7 @@ class Graph:
         else:
             try:
                 socket.default_value = value
-            except TypeError:
+            except (TypeError, ValueError):
                 socket.default_value = [value] * len(socket.default_value)
 
     def node(self, kind, inputs=None, out=0, **props):

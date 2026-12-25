@@ -15,14 +15,12 @@ TEXTURES = {
     "dirty_concrete": "cast concrete",
     "concrete_wall_006": "rough concrete on piers",
     "large_grey_tiles": "terrace paving",
-    "concrete_pavement": "terrace edges",
     "red_brick_03": "brick",
     "church_bricks_02": "distant and vault brick",
     "square_brick_paving": "street setts",
     "rusty_metal_04": "flaking paint on steel",
     "rust_coarse_01": "rust",
     "green_metal_rust": "scratches in painted steel",
-    "corrugated_iron_02": "stall roofs",
     "brown_leather": "Pim's glove",
     "denim_fabric_03": "Pim's sleeve and awnings",
     "weathered_planks": "timber",
@@ -34,7 +32,7 @@ SKIES = {
     "belfast_sunset_puresky": "the dusk in Between",
 }
 # Older assets name their color map differently.
-MAPS = {"color": ("Diffuse", "diff_png", "diffuse", "col_1", "coll1", "col_01"), "normal": ("nor_gl",), "rough": ("Rough",)}
+MAPS = {"color": ("Diffuse", "diff_png", "diffuse", "col_1", "coll1", "col_01"), "height": ("Displacement",)}
 
 
 def _fetch(url, to):

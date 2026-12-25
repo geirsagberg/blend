@@ -8,31 +8,32 @@ import look
 import numpy as np
 import parts
 import plants
-from mesh import Mesh, Track, catmull, place, put, rounded, vec
+from mesh import Mesh, Track, catmull, place, put, rounded
 from people import figure
+from textures import sky as texture_sky
 
-SUN = look.direction(6, 4)
+SUN = look.direction(8, 5)
 WATER = -52.0
 BAY, FIRST, BAYS = 15.0, 6.0, 6
 END = FIRST + BAY * BAYS
 STREET = -21.0
-GRADE = {}
+GRADE = {"exposure": 1.25, "glow": 0.5, "glow_from": 1.6, "contrast": 0.2, "vignette": 0.22, "paint": 3.0, "paint_from": 90.0, "paint_full": 500.0}
 
 
 def bank(x, y):
     """Our side: a rock face the vaults are built against. It turns away at the end of the terrace."""
-    t = np.clip((x - 7 + np.maximum(0, y - END) * 0.35) / 14, 0, 1)
+    t = np.clip((x + 8 + np.maximum(0, y - END) * 0.35) / 14, 0, 1)
     return STREET - 0.9 + (WATER - 8 - STREET) * t**0.7
 
 
 def other(x, y):
     """The far bank, across the gap."""
-    edge = 95 - 0.12 * y + 14 * np.sin(y / 70)
-    return WATER - 8 + 92 * np.clip((x - edge) / 90, 0, 1) ** 0.55
+    edge = 150 + 0.10 * y + 14 * np.sin(y / 70)
+    return WATER - 8 + 92 * np.clip((x - edge) / 170, 0, 1) ** 0.7
 
 
 def build():
-    look.set_air(reach=520, floor=WATER, height=38, color=(0.33, 0.36, 0.5), glow=(0.85, 0.5, 0.36), sun=SUN, focus=5)
+    look.set_air(reach=520, floor=WATER, height=38, color=(0.15, 0.165, 0.27), glow=(1.0, 0.47, 0.27), sun=SUN, focus=5)
     air.camera((17.5, -5, -2.0), turn=(-0.56, 1, -0.10), fov=80)
     if look.clay:
         air.plain_sky((0.8, 0.8, 0.8), 0.75)
@@ -42,6 +43,8 @@ def build():
     vaults()
     mains()
     garden()
+    if not look.clay:
+        dusk()
 
     track = Track(catmull([(-30, 74, 8.5), (-14, 80, 8.5), (8, 90, 8.5), (50, 106, 8.5), (105, 122, 8.5), (170, 130, 8.5)], 14))
     v = Mesh("viaduct")
@@ -54,8 +57,8 @@ def build():
 
     land.water(WATER)
     land.terrain("bank", bank, -60, 70, -40, 420, 6, "rock")
-    land.terrain("other", other, 60, 420, -80, 900, 12, "rock")
-    spots = land.scatter(230, 80, 300, 90, 800, 15, 3, keep=lambda x, y: x > 100 - 0.12 * y)
+    land.terrain("other", other, 100, 520, -80, 900, 12, "rock")
+    spots = land.scatter(230, 140, 420, 90, 800, 15, 3, keep=lambda x, y: x > 158 + 0.10 * y)
     land.quarter("across", other, spots, green=0.7, face=lambda x, y: -math.pi / 2, seed=2, floors=(3, 7))
     land.ridge("shore", 1900, -2600, 2600, 190, 5, base=WATER)
     # A lower bridge and the piers of others show how deep the gap is.
@@ -64,6 +67,26 @@ def build():
         t = Track(catmull(pts, 10))
         parts.viaduct(b, t, list(np.arange(0, t.length + 1, t.length / round(t.length / step))), lambda x, y: WATER - 4, "arch", rise=11, rail=False, lamps=18)
     b.build()
+
+
+def dusk():
+    air.sky(texture_sky("belfast_sunset_puresky", "8k"), turn=-118, strength=0.5, horizon=(-0.03, 0.14, 0.85))
+    air.sun(SUN, 7.0, (1.0, 0.45, 0.2), 1.0)
+    # Lamplight in the vaults, one lamp to a floor.
+    for i in range(-1, BAYS):
+        y = FIRST + (i + 0.5) * BAY
+        for x, z, watts in ((-3.5, STREET + 4.6, 700), (-5.0, -10.6, 500), (-6.0, -4.2, 350)):
+            air.lamp((x, y + (i % 2) * 3 - 1.5, z), watts, (1, 0.47, 0.17), 0.25)
+    # Two vents: the stack on the quay and the chimney in the garden. The last sun is behind them.
+    rose, blue = (1.0, 0.50, 0.32), (0.20, 0.19, 0.30)
+    for foot, height, lean, seed, opacity in (((*STACK, STREET + 7.0), 48, 0.3, 4, 0.95), ((-5.6, 72, 6.4), 30, 0.5, 2, 0.9)):
+        air.steam(foot, height, lean, seed, sun=rose, sky=blue, light=(0.55, 0.75, 0.3), opacity=opacity)
+    # Warm breath over the pools.
+    for i in range(0, 4):
+        air.steam((-3.0, FIRST + (i + 0.5) * BAY, STREET + 0.4), 9, 0.2, 10 + i, sun=(0.55, 0.25, 0.10), sky=(0.16, 0.10, 0.08), light=(-0.7, 0.5, 0.2), opacity=0.45, start=0.13)
+
+
+STACK = (5.6, 58.0)
 
 
 def deck():
@@ -153,6 +176,11 @@ def vaults():
     m.at()
     # The quay along the foot of the vaults.
     m.slab(-0.6, 7.5, -30, END, STREET - 0.8, STREET, "paving_wet", 0.04)
+    m.slab(5.0, 7.2, -30, END, WATER - 4, STREET - 0.8, "brick")
+    m.slab(-18, 7.2, END - 1.5, END, WATER - 4, STREET - 0.8, "brick")
+    for y in np.arange(-24, END, 7.5):
+        m.slab(7.2, 7.9, y - 0.7, y + 0.7, WATER - 4, STREET - 1.6, "brick", 0.05)
+    parts.chimney(m, *STACK, STREET, 7.0, 0.8)
     parts.railing(m, [(7.3, -30, STREET), (7.3, END, STREET)], bars="upright")
     for y in np.arange(4, END, 15):
         parts.street_lamp(m, 6.6, y, STREET, 4.4, rz=math.pi)
@@ -200,8 +228,8 @@ def garden():
         m.slab(x - 0.07, x + 0.07, -1.4, -1.26, 0, 3.4, "steel_dark")
     m.at()
     # The vent that lets steam up through the garden.
-    parts.chimney(m, -7.5, 62, 0, 6.5, 0.9)
-    for y in (9, 17, 34, 57, 70):
+    parts.chimney(m, -5.6, 72, 0, 6.5, 0.9)
+    for y in (9, 17, 34, 57, 66):
         parts.street_lamp(m, -5.0, y, 0, 3.4)
     m.build()
 

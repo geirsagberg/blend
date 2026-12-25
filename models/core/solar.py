@@ -8,12 +8,12 @@ import look
 import numpy as np
 import parts
 import plants
-from mesh import Mesh, Track, catmull, place, put, vec
-from people import figure
+from mesh import Mesh, Track, catmull, place, put
+from textures import sky as texture_sky
 
-SUN = look.direction(-40, 21)
+SUN = look.direction(-60, 20)
 WATER = -62.0
-GRADE = {}
+GRADE = {"exposure": 1.0, "glow": 0.3, "glow_from": 2.5, "contrast": 0.22, "vignette": 0.2, "shadows": (0.012, 0.012, 0.016), "paint": 3.0, "paint_from": 120.0, "paint_full": 700.0}
 
 
 def slope(x, y):
@@ -22,11 +22,20 @@ def slope(x, y):
 
 
 def build():
-    look.set_air(reach=1500, floor=WATER, height=70, color=(0.62, 0.66, 0.7), glow=(0.8, 0.72, 0.6), sun=SUN, focus=5)
+    look.set_air(reach=2600, floor=WATER, height=60, color=(0.30, 0.34, 0.40), glow=(1.15, 0.66, 0.30), sun=SUN, focus=5)
+    look.stone, look.lamps = 1.6, 0.25
     air.camera((0, 0, 1.65), turn=(0.0, 1, 0.055), fov=80)
     if look.clay:
         air.plain_sky((0.8, 0.8, 0.8), 0.6)
         air.sun(SUN, 4.0, (1, 1, 1), 1.0)
+    else:
+        def tint(g, color, v):
+            # Gold around the sun, and a deeper blue away from it.
+            near = g.vmath("DOT_PRODUCT", v, tuple(SUN), out="Value").max(0) ** 3
+            return g.mix(near * 0.85, g.times(color, (0.80, 0.92, 1.05)), g.times(color, (1.25, 0.72, 0.36)))
+
+        air.sky(texture_sky("evening_road_01_puresky", "8k"), turn=-39 - 150, strength=0.55, tint=tint, horizon=(-0.02, 0.2, 0.9))
+        air.sun(SUN, 11.0, (1.0, 0.60, 0.29), 0.7)
 
     terrace()
     planters()
@@ -104,7 +113,7 @@ def terrace():
 
 def planters():
     m = Mesh("planters", seed=4)
-    trees = []
+    trees, herbs = [], []
 
     def planter(x0, x1, y0, y1, z=0.0, h=0.62, n=2, scale=1.0):
         t = 0.14
@@ -116,6 +125,11 @@ def planters():
             f = (i + 0.5) / n
             x, y = ((x0 + x1) / 2, y0 + (y1 - y0) * f) if long else (x0 + (x1 - x0) * f, (y0 + y1) / 2)
             trees.append((x, y, z + h - 0.1, scale))
+        # Herbs fill the bed and spill over its edge.
+        for f in np.arange(0.35, max(x1 - x0, y1 - y0), 0.42):
+            for side in (0.28, 0.72):
+                x, y = (x0 + (x1 - x0) * side, y0 + f) if long else (x0 + f, y0 + (y1 - y0) * side)
+                herbs.append((x, y, z + h - 0.1, 0.5 + 0.35 * ((len(herbs) * 0.618) % 1)))
 
     planter(-4.4, -3.2, 5.4, 8.6, n=2, scale=0.95)
     planter(-14.5, -10.5, 7.2, 8.4, n=2)
@@ -128,6 +142,9 @@ def planters():
     for x in (-0.4, 1.0):
         m.slab(x - 0.05, x + 0.05, 8.2, 8.55, 0, 0.4, "steel_dark")
     m.build(place(rz=TURN))
+    low = [plants.shrub(i).data() for i in range(3)]
+    for i, (x, y, z, k) in enumerate(herbs):
+        put(low[i % 3], place(rz=TURN) @ place(x, y, z, rz=i * 1.7, scale=k))
     protos = [plants.citrus(i).data() for i in range(3)]
     for i, (x, y, z, k) in enumerate(trees):
         put(protos[i % 3], place(rz=TURN) @ place(x, y, z, rz=i * 2.1, scale=k * (0.94 + 0.05 * (i % 4))))
@@ -154,12 +171,12 @@ def housing():
                 yy = y + u * 6.0
                 jut = 0.0 if (u + k) % 3 else -0.9
                 put(homes[int(rng.integers(0, 3))], place(x + jut, yy + 6.0, z, rz=-math.pi / 2))
-                if rng.random() < 0.8:
-                    for q in (1.6, 4.3):
-                        s = rng.uniform(0.75, 1.25)
+                if rng.random() < 0.9:
+                    for q in (1.0, 2.6, 4.3, 5.3):
+                        s = rng.uniform(0.8, 1.6)
                         put(shrubs[int(rng.integers(0, 4))], place(x + jut + 0.35, yy + q, z + 0.6, rz=rng.uniform(0, 6), scale=s))
-                if rng.random() < 0.55:
-                    put(vines[int(rng.integers(0, 3))], place(x + jut + 0.1, yy + rng.uniform(1, 5), z + 0.8, rz=-math.pi / 2, scale=rng.uniform(0.6, 1.1)))
+                if rng.random() < 0.85:
+                    put(vines[int(rng.integers(0, 3))], place(x + jut + 0.1, yy + rng.uniform(1, 5), z + 0.8, rz=-math.pi / 2, scale=rng.uniform(0.9, 1.7)))
             # The roof of each row is the next one's terrace; the ends are solid walls.
             m.slab(x + 9, x + 14, y, y + units * 6, z - 0.3, z + 3.2, "concrete")
         x0, x1 = shift, shift + rows * 3.0
@@ -167,7 +184,8 @@ def housing():
         top = -14 + rows * 3.2
         m.slab(x1 - 3.0 + 0.2, x1 + 12, y, y + units * 6, top - 0.3, top, "concrete", 0.03)
         parts.parapet(m, [(x1 - 2.8, y, top), (x1 - 2.8, y + units * 6, top)])
-        put(trees[b % 2], place(x1 + 2.5, y + units * 3, top, rz=b, scale=0.9))
+        for q in range(units):
+            put(trees[(b + q) % 2], place(x1 + rng.uniform(0, 6), y + q * 6 + 3, top, rz=b + q * 2, scale=rng.uniform(0.6, 1.1)))
         # A public stair between blocks.
         gap = 5.0
         m.at(shift + 1, y + units * 6 + gap / 2, -14, rz=-math.pi / 2)

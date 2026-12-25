@@ -10,8 +10,9 @@ import numpy as np
 import parts
 from mesh import Mesh, Track, catmull, place, put, rounded, unit, vec
 from people import figure
+from textures import sky as texture_sky
 
-GRADE = {}
+GRADE = {"exposure": 1.6, "glow": 0.5, "glow_from": 1.2, "contrast": 0.25, "vignette": 0.25, "paint": 3.0}
 EYE = vec(0, 0, 44)
 WATER = -14.0
 ROOF = 34.0  # the landing
@@ -26,8 +27,8 @@ def left(x, y):
 
 
 def right(x, y):
-    edge = 74 + 0.16 * y + 16 * np.sin(y / 60)
-    return WATER - 6 + 48 * np.clip((x - edge) / 90, 0, 1) ** 0.7
+    edge = 80 + 0.55 * y + 16 * np.sin(y / 60)
+    return WATER - 6 + 44 * np.clip((x - edge) / 90, 0, 1) ** 0.7
 
 
 def ground(x, y):
@@ -35,7 +36,7 @@ def ground(x, y):
 
 
 def build():
-    look.set_air(reach=330, floor=WATER, height=55, color=(0.085, 0.155, 0.165), glow=(0.27, 0.42, 0.36), sun=BREAK, focus=4)
+    look.set_air(reach=330, floor=WATER, height=95, color=(0.040, 0.092, 0.092), glow=(0.17, 0.30, 0.25), sun=BREAK, focus=4)
     look.wet = 1.0
     eye = air.camera(tuple(EYE), turn=(0.0, 1, -0.10), fov=92, roll=1.5)
     if look.clay:
@@ -47,13 +48,78 @@ def build():
     landing()
     gorge()
     arm(eye)
+    if not look.clay:
+        storm(eye)
+
+
+def storm(eye):
+    def tint(g, color, v):
+        # Repaint the clouds: ink teal in the folds, a pale green where they open.
+        gap = g.vmath("DOT_PRODUCT", v, tuple(BREAK), out="Value").max(0) ** 14
+        return g.curve(g.gray(color) * (0.40 + gap * 0.9), [(0.0, (0.004, 0.013, 0.016)), (0.12, (0.012, 0.042, 0.046)), (0.32, (0.045, 0.13, 0.125)), (0.62, (0.22, 0.42, 0.34)), (1.0, (0.85, 1.0, 0.76))])
+
+    air.sky(texture_sky("overcast_soil_puresky", "8k"), turn=200, tint=tint, horizon=(-0.05, 0.16, 0.85))
+    air.sun(look.direction(24, 32), 0.55, (0.72, 1.0, 0.86), 25)
+    air.rain(eye, 5200, wind=(-0.34, -0.12, -1.0), alpha=0.24, strength=0.7)
+    # The roof is lit for the men who tend the pumps.
+    for x, y in ((-7.1 + 0.8, 32), (5.6 - 0.8, 32), (-6.3, 44.5), (4.8, 44.5)):
+        air.lamp((x, y, ROOF + 2.7), 900, (1, 0.58, 0.24), 0.1, glossy=False)
+    air.lamp((-1.1, 41.3, ROOF + 2.4), 700, (1, 0.6, 0.26), 0.1)
+    # Rain bursts on the girder.
+    root, tip = vec(-15.5, 27.5, ANCHOR[2] + 0.1), vec(15.0, 16.4, ANCHOR[2] - 0.25)
+    air.splashes([root + (tip - root) * t + vec(0, 0, 2.5) for t in np.linspace(0, 1, 90)], 1300, eye, 0.07)
+    speed()
+    plumes()
+
+
+def speed():
+    """The train moves half a meter while we look at it."""
+    import bpy
+
+    scene = bpy.context.scene
+    scene.render.use_motion_blur = True
+    scene.render.motion_blur_shutter = 0.5
+    for o in [o for o in bpy.data.objects if o.name.startswith("train_")]:
+        go = o.matrix_world.to_3x3().col[1] if "rider" not in o.name else bpy.data.objects[f"train_{o.name.split('_')[2].split('.')[0]}"].matrix_world.to_3x3().col[1]
+        there = o.location.copy()
+        for frame, k in ((0, -1), (2, 1)):
+            o.location = there + go * 0.25 * k
+            o.keyframe_insert("location", frame=frame)
+        for layer in o.animation_data.action.layers:
+            for strip in layer.strips:
+                for bag in strip.channelbags:
+                    for f in bag.fcurves:
+                        for point in f.keyframe_points:
+                            point.interpolation = "LINEAR"
+        o.location = there
+    scene.frame_set(1)
+
+
+def plumes():
+    """Steam where it leaves the mains and the chimneys."""
+    green, dusk = (0.33, 0.45, 0.39), (0.12, 0.19, 0.185)
+    for foot, height, lean, seed, opacity in (
+        ((9.6, 56.0, 33.2), 17, -0.45, 1, 0.8),
+        ((6.0, 66, 46.2), 30, -0.5, 2, 0.75),
+        ((15.0, 66, 46.2), 26, -0.5, 3, 0.6),
+        ((-5.8, 43.4, 39.4), 15, -0.4, 7, 0.8),
+        ((-11.4, 37, 8.0), 24, 0.1, 4, 0.9),
+        ((9.5, 22, 14.0), 26, -0.3, 8, 0.5),
+        ((20, 100, 4.0), 48, -0.4, 5, 0.6),
+        ((62, 150, 0.0), 60, -0.4, 6, 0.5),
+    ):
+        air.steam(foot, height, lean, seed, sun=green, sky=dusk, light=(0.4, 0.8, 0.45), opacity=opacity)
+    # The wheels throw water off the edge of the track.
+    for i, y in enumerate((4.5, 6.5, 9.0, 12.0, 16.0, 21.0)):
+        foot = (-1.15 - 0.231 * y, y, EYE[2] - 2.6)
+        air.steam(foot, 2.7, -0.5, 1 + i % 4, sun=green, sky=(0.17, 0.25, 0.25), light=(0.4, 0.8, 0.45), opacity=0.36, start=0.14)
 
 
 def rail():
     """The train passes 2 m away, then the line swings right across the gorge."""
-    z = EYE[2] - 1.35
+    z = EYE[2] - 2.0
     d = unit(vec(-0.225, 0.974, 0))
-    p = vec(-3.62, -0.8, z)
+    p = vec(-3.22, -0.75, z)
     pts = [p + d * k for k in (-60, -30, 0, 30, 58)] + [vec(-19, 86, z - 0.4), vec(-13, 116, z - 1), vec(8, 142, z - 2), vec(26, 168, z - 3), vec(26, 200, z - 4), vec(4, 232, z - 5), vec(-34, 262, z - 6), vec(-70, 300, z - 6)]
     track = Track(catmull(pts, 14))
     m = Mesh("viaduct", seed=2)
@@ -66,7 +132,8 @@ def rail():
     m.build()
     from solar import parts_car
 
-    riders = [("strap", 0.6, -5.6, 1.4, 0), ("strap", 0.6, -6.6, 1.9, 1), ("sit", 1.1, -7.4, -1.57, 2), ("read", 0.6, -3.1, 0.8, 3), ("strap", 0.62, 0.9, 1.6, 2), ("sit", 1.1, -0.4, -1.57, 3), ("sit", 1.1, 1.7, -1.57, 0), ("strap", 0.2, 5.6, 2.4, 3), ("sit", 1.1, 6.4, -1.57, 1), ("read", 0.6, 3.1, 0.3, 1), ("strap", 0.6, 7.4, 1.5, 2)]
+    # Most stand by the glass; the seats run under the windows.
+    riders = [("sit", 1.12, 7.7, -1.57, 0), ("read", 1.1, 8.7, 2.0, 0), ("strap", 1.12, -7.6, 1.5, 0), ("stand", 1.14, -6.9, 1.2, 1), ("read", 1.1, -5.2, 1.9, 2), ("sit", 1.1, -4.6, -1.57, 3), ("stand", 1.12, -3.4, 1.7, 2), ("strap", 1.08, -1.4, 1.3, 3), ("read", 1.12, -0.3, 1.8, 0), ("stand", 1.12, 1.6, 1.4, 1), ("sit", 1.1, 2.0, -1.57, 2), ("strap", 1.1, 4.7, 1.6, 2), ("stand", 1.14, 5.5, 1.1, 0)]
     for i in range(6):
         mid = 56.5 + i * (parts.CAR + 0.75)
         a, b = track.at(mid - 6.3), track.at(mid + 6.3)
@@ -75,7 +142,7 @@ def rail():
         put(parts_car(1 if i == 5 else 0), where, f"train_{i}")
         for pose, x, y, rz, k in riders:
             if (i + k) % 5 != 4:
-                put(figure(pose, k), where @ place(x, y + (i * 0.7) % 1.1, 1.05, rz=-rz), f"train_rider_{i}")
+                put(figure(pose, k), where @ place(x, min(8.7, y + (i * 0.7) % 0.5), 1.05, rz=-rz), f"train_rider_{i}")
 
 
 def crane():
@@ -102,7 +169,7 @@ def crane():
     m.box((root[0], root[1], foot), (6.5, 6.5, 2.4), "concrete", 0.1)
     # Stays run from the masthead to the jib and the counterweight.
     head = vec(root[0], root[1], top)
-    for t in (0.55, 0.93, 0.02):
+    for t in (0.74, 0.96, 0.02):
         for s in (-1, 1):
             m.rod(head + side * s * w * 0.6, at(t, s, 2.3), 0.05, "cable", 8)
     m.box(root - d * 11 + vec(0, 0, 0.2), (2.6, 2.6, 2.2), "concrete", 0.08, rz=math.atan2(-d[0], d[1]))
@@ -155,9 +222,7 @@ def landing():
     m = Mesh("landing", seed=7)
     x0, x1, y0, y1 = -8.0, 6.5, 25.0, 46.0
     base = WATER
-    floors = 5
     h = ROOF
-    keep = np.eye(4)
     # Two tall works floors with arched windows under the roof, then brick down to the quay.
     m.at(place(x0, y0, h - 6.6))
     parts.facade(m, x1 - x0, 1, "bath", bays=5, h=6.6)
@@ -233,11 +298,11 @@ def landing():
 def gorge():
     land.water(WATER)
     land.terrain("left", left, -420, 0, -60, 900, 12, "rock")
-    land.terrain("right", right, 40, 520, -60, 900, 12, "rock")
+    land.terrain("right", right, 30, 620, -60, 900, 12, "rock")
     keep = lambda x, y: left(np.array(x), np.array(y)) > WATER and not (-30 < x and y < 60)
-    land.quarter("city_left", left, land.scatter(520, -330, -14, 40, 780, 13, 5, keep), "far_stone", floors=(3, 8), seed=3, green=0.2, face=lambda x, y: math.pi / 2)
+    land.quarter("city_left", left, land.scatter(520, -330, -14, 40, 780, 13, 5, keep), "far_stone", floors=(2, 5), steps=3, seed=3, green=0.2, face=lambda x, y: math.pi / 2)
     keep = lambda x, y: right(np.array(x), np.array(y)) > WATER
-    land.quarter("city_right", right, land.scatter(300, 70, 420, 60, 820, 14, 6, keep), "far_stone", floors=(3, 9), seed=9, face=lambda x, y: -math.pi / 2)
+    land.quarter("city_right", right, land.scatter(420, 60, 520, 60, 820, 14, 6, keep), "far_stone", floors=(1, 3), seed=9, steps=3, face=lambda x, y: -math.pi / 2)
     land.ridge("shore", 1500, -900, 2600, 130, 4, base=WATER, depth=500)
     land.ridge("shore2", 2600, -2400, 4200, 260, 11, base=WATER)
     b = Mesh("bridges", seed=4)
@@ -250,6 +315,8 @@ def gorge():
         parts.solar_fan(f, radius=r, mast=20, tilt=40, petals=8, rings=7, panes=3)
         f.slab(-10, 10, -10, 10, -60, 0, "far_stone")
         f.build(place(x, y, z, rz=0.3))
+        if not look.clay:
+            air.lamp((x, y - 5, z + 25), 60000, (1, 0.62, 0.28), 1.0, glossy=False)
 
 
 def arm(eye):
@@ -257,11 +324,11 @@ def arm(eye):
     inv = np.array(eye.matrix_world.inverted())
     c = inv[:3, :3] @ HOOK + inv[:3, 3]
     target = vec(c[0], -c[2], c[1])
-    shoulder, wrist = vec(0.19, -0.02, -0.27), vec(0.27, 0.40, -0.17)
+    shoulder, wrist = vec(0.25, -0.02, -0.25), vec(0.185, 0.43, -0.095)
     point = unit(target - wrist)
     toward = -wrist
-    rig, new, view = hand.right_arm(eye, shoulder, wrist, point, toward + vec(0, 0, 0.1), pole=(0.75, -0.1, -0.7), curl=0.92)
-    hand.express(whoa=0.55, raise_=0.7, look_at=(-26, 10))
+    rig, new, view = hand.right_arm(eye, shoulder, wrist, point, toward + vec(0.02, 0, 0.03), pole=(0.9, 0.1, -0.5), curl=0.92)
+    hand.express(whoa=0.85, grin=0.25, raise_=0.5, angry=-1.2, wide=1.0, look_at=(-24, 6))
     # The line leaves the brass throat of the reel.
     import bpy
 

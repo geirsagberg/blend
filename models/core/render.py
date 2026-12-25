@@ -58,7 +58,7 @@ module.build()
 print(f"built in {time.time() - start:.0f} s, {len(bpy.data.objects)} objects", flush=True)
 
 c = scene.cycles
-c.samples = args.samples or (128 if args.clay else 512)
+c.samples = args.samples or (128 if args.clay else 256)
 c.use_adaptive_sampling, c.adaptive_threshold = True, 0.02
 c.use_denoising, c.denoiser = True, "OPENIMAGEDENOISE"
 c.denoising_input_passes = "RGB_ALBEDO_NORMAL"
