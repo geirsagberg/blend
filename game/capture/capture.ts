@@ -4,8 +4,8 @@
 //   bun run capture --to 20 --out sound.wav   only the sound
 //   bun run capture --still 1.2,3.5 --out folder [--yaw 0 --pitch -1]
 //   bun run capture --speed 2,12,18          frame times
-//   bun run capture --compare leap,street --out folder   every weather and finish on one sheet per view
-//   Add --weather and --finish to any of these to pick a style. They are listed in look/style.ts.
+//   bun run capture --compare leap,street --out folder   every weather side by side, one sheet per view
+//   Add --weather to any of these to pick one from look/weather.ts.
 import { appendFile, mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -15,10 +15,10 @@ import { chromium } from "playwright-core";
 import { serve } from "../serve";
 
 const text = { type: "string" } as const;
-const { values } = parseArgs({ options: { from: text, to: text, out: text, still: text, speed: text, compare: text, weather: text, finish: text, yaw: text, pitch: text, size: text } });
+const { values } = parseArgs({ options: { from: text, to: text, out: text, still: text, speed: text, compare: text, weather: text, yaw: text, pitch: text, size: text } });
 const [width, height] = (values.size ?? (values.still || values.speed || values.compare ? "1600x900" : "1920x1080")).split("x").map(Number);
-const address = () => `${server.url}capture?${new URLSearchParams({ ...(values.weather && { weather: values.weather }), ...(values.finish && { finish: values.finish }) })}`;
-/** Moments on the route that show what a style has to handle. */
+const address = () => `${server.url}capture?${new URLSearchParams(values.weather && { weather: values.weather })}`;
+/** Moments on the route that show what a weather has to handle. */
 const VIEWS: Record<string, number> = { terrace: 0.6, leap: 14, street: 16.6, train: 21 };
 const scratch = await mkdtemp(join(tmpdir(), "blend-"));
 const sound = join(scratch, "sound.wav");

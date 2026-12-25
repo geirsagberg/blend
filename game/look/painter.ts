@@ -1,4 +1,4 @@
-// Draws a frame: the lit world, the air in it, motion blur, glow, and last the finish that decides how it is drawn.
+// Draws a frame: the lit world, the air in it, motion blur, glow, and last the film it is developed on.
 import * as THREE from "three";
 import { SunLight } from "three/addons/lights/SunLight.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
@@ -7,7 +7,7 @@ import { STEAM } from "../world/level";
 import { AIR, LAMPS, direction } from "./air";
 import { view } from "./drift";
 import { shared, texture } from "./paint";
-import { FINISHES, type Finish, type Style, WEATHERS, type Weather } from "./style";
+import { WEATHERS, type Weather, type WeatherName } from "./weather";
 
 const FULLSCREEN = /* glsl */ `out vec2 vUv; void main() { vUv = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }`;
 const pass = (fragmentShader: string, uniforms: Record<string, THREE.IUniform>) =>
@@ -218,67 +218,19 @@ void main() {
   c = vec4(total > 0. ? sum / total : here.rgb, 1.);
 }`;
 
-/** From light to paint: exposure, a film-like curve and the grade. */
+/** From light to picture: exposure, a film-like curve, the grade, darker corners and a little grain. */
 const DEVELOP = /* glsl */ `
-precision highp float; in vec2 vUv; out vec4 c; uniform sampler2D uColor; uniform float uSaturation, uContrast;
+precision highp float; in vec2 vUv; out vec4 c; uniform sampler2D uColor;
 #include <tonemapping_pars_fragment>
 void main() {
   vec3 col = clamp(AgXToneMapping(min(texture(uColor, vUv).rgb, vec3(60.))), 0., 1.);
   col = mix(col * 12.92, 1.055 * pow(col, vec3(1. / 2.4)) - .055, step(.0031308, col));
-  col = mix(vec3(dot(col, vec3(.2126, .7152, .0722))), col, uSaturation * 1.12);
-  col = mix(col, smoothstep(0., 1., col), clamp((uContrast - 1.) * 3.2, 0., 1.));
-  c = vec4(col, 1.);
-}`;
-
-/** The hand: brush marks that follow the shapes, and drawn lines. */
-const DRAW = /* glsl */ `
-precision highp float; in vec2 vUv; out vec4 c;
-uniform sampler2D uColor, uSteamed; uniform vec2 uBrush; uniform float uInk, uHaze;
-${VIEW}
-vec3 at(vec2 o) { return texture(uColor, vUv + o * uPixel).rgb; }
-void main() {
-  vec4 data = texture(uData, vUv); bool held = data.w > 3.5, open_ = data.w < .5;
-  float dist = held ? .5 : open_ ? 1000. : metres(vUv), scale = 1. / (900. * uPixel.y);
-  float size = mix(uBrush.x, uBrush.y, smoothstep(6., 120., dist)) * scale * (held ? .8 : 1.);
-  vec3 col = at(vec2(0.));
-  if (size > .1) {
-    // Follow the direction in which the picture changes least.
-    vec3 gx = at(vec2(2, 0)) - at(vec2(-2, 0)), gy = at(vec2(0, 2)) - at(vec2(0, -2));
-    float e = dot(gx, gx), g = dot(gy, gy), f = dot(gx, gy);
-    float angle = .5 * atan(2. * f, e - g) + 1.5708; vec2 u = vec2(cos(angle), sin(angle)), v = vec2(-u.y, u.x);
-    float stretch = 1. + .9 * sqrt((e - g) * (e - g) + 4. * f * f) / (e + g + 1e-4);
-    // Eight wedges: the calmest ones win.
-    vec4 sum = vec4(0.);
-    for (int k = 0; k < 8; k++) {
-      float a = float(k) * .7854; vec2 w = vec2(cos(a), sin(a)); vec3 m = vec3(0.), s = vec3(0.); float n = 0.;
-      for (int j = 0; j < 5; j++) {
-        float r = j < 1 ? .0 : j < 3 ? .5 : 1., t = j < 1 ? 0. : j % 2 == 1 ? -.3 : .3;
-        vec2 o = mat2(cos(t), sin(t), -sin(t), cos(t)) * w * r * size;
-        vec3 q = at(u * o.x * stretch + v * o.y / stretch); float g_ = 1. - .4 * r; m += q * g_; s += q * q * g_; n += g_;
-      }
-      m /= n; s = abs(s / n - m * m);
-      float calm = 1. / (1. + pow(2500. * (s.r + s.g + s.b), 2.5));
-      sum += vec4(m * calm, calm);
-    }
-    col = sum.rgb / max(1e-5, sum.a);
-  }
-  if (uInk > 0. && !open_) {
-    float w = (held ? 1.4 : mix(1.2, .7, smoothstep(8., 90., dist))) * scale, ink = 0.; vec3 n = unoct(data.xy);
-    for (int i = 0; i < 4; i++) {
-      vec2 o = i == 0 ? vec2(1, 0) : i == 1 ? vec2(-1, 0) : i == 2 ? vec2(0, 1) : vec2(0, -1);
-      vec4 s = texture(uData, vUv + o * uPixel * w);
-      if ((s.w > 3.5) != held) { ink = max(ink, held ? 1. : 0.); continue; }
-      if (s.w < .5) { ink = max(ink, smoothstep(400., 60., dist)); continue; }
-      if (!held) ink = max(ink, smoothstep(.06, .16, abs(metres(vUv + o * uPixel * w) - dist) / dist) * smoothstep(260., 40., dist));
-      ink = max(ink, smoothstep(.35, .9, 1. - dot(n, unoct(s.xy))) * (held ? .5 : .8 * smoothstep(90., 10., dist)));
-    }
-    // Lines fade with the air in front of them.
-    if (!held) ink *= pow(texture(uSteamed, vUv).a, 2.) * exp(-dist * uHaze * .008);
-    col = mix(col, col * col * vec3(.30, .26, .30), ink * uInk);
-  }
+  col = mix(vec3(dot(col, vec3(.2126, .7152, .0722))), col, 1.12);
+  col = mix(col, smoothstep(0., 1., col), .26);
   vec2 off = vUv - .5;
   col *= 1. - dot(off, off) * .42;
-  c = vec4(col + (grain(gl_FragCoord.xy + 7.) - .5) * .012, 1.);
+  col += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) - .5) * .012;
+  c = vec4(col, 1.);
 }`;
 
 const DROPS = 2600;
@@ -291,13 +243,12 @@ export class Painter {
   private world: THREE.WebGLRenderTarget;
   private half: THREE.WebGLRenderTarget;
   private targets: THREE.WebGLRenderTarget[];
-  /** The developed picture, before and after its edges are smoothed. */
+  /** The developed picture, before its edges are smoothed. */
   private developed: THREE.WebGLRenderTarget;
-  private smoothed: THREE.WebGLRenderTarget;
   private sun = new SunLight(0xffffff, 1);
   private bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.12, 0.5, 1.6);
   private falling: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
-  private passes: { steam: THREE.ShaderMaterial; compose: THREE.ShaderMaterial; motion: THREE.ShaderMaterial; develop: THREE.ShaderMaterial; smooth: THREE.ShaderMaterial; draw: THREE.ShaderMaterial };
+  private passes: { steam: THREE.ShaderMaterial; compose: THREE.ShaderMaterial; motion: THREE.ShaderMaterial; develop: THREE.ShaderMaterial; smooth: THREE.ShaderMaterial };
   private uniforms: Record<string, THREE.IUniform>;
   private environments = new Map<string, THREE.Texture>();
   private weather!: Weather;
@@ -319,7 +270,6 @@ export class Painter {
     this.half = target({ count: 2 });
     this.targets = [target(), target()];
     this.developed = target({ type: THREE.UnsignedByteType });
-    this.smoothed = target({ type: THREE.UnsignedByteType });
 
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
@@ -340,7 +290,7 @@ export class Painter {
       uRay: value(new THREE.Matrix4()), uView: value(new THREE.Matrix4()),
       uAhead: value(new THREE.Vector3()),
       uPrevious: value(new THREE.Matrix4()), uCarried: value(this.carried), uShutter: value(0.5),
-      uSaturation: value(1), uContrast: value(1), toneMappingExposure: value(1), uBrush: value(new THREE.Vector2()), uInk: value(0),
+      toneMappingExposure: value(1),
       uFlow: value(new THREE.Vector3()), uTint: value(new THREE.Vector3()),
     };
     this.uniforms = u;
@@ -352,7 +302,6 @@ export class Painter {
       motion: pass(MOTION, { ...u, uColor: value(first.texture) }),
       develop: pass(DEVELOP, { ...u, uColor: value(second.texture) }),
       smooth: new THREE.ShaderMaterial({ ...FXAAShader, uniforms: { tDiffuse: value(this.developed.texture), resolution: u.uPixel }, depthTest: false, depthWrite: false, toneMapped: false }),
-      draw: pass(DRAW, { ...u, uColor: value(this.smoothed.texture), uSteamed: value(this.half.textures[0]) }),
     };
     this.passes.develop.toneMapped = false;
 
@@ -364,10 +313,8 @@ export class Painter {
     air.add(this.falling);
   }
 
-  /** Changes the look at once. The city, the light and the finish stay independent of each other. */
-  setStyle(style: Style) {
-    const weather: Weather = WEATHERS[style.weather];
-    const finish: Finish = FINISHES[style.finish];
+  setWeather(name: WeatherName) {
+    const weather: Weather = WEATHERS[name];
     const u = this.uniforms;
     this.weather = weather;
     const { sun } = weather;
@@ -388,11 +335,7 @@ export class Painter {
     u.uSkyColor.value.fromArray(weather.skyColor);
     u.uTint.value.fromArray(weather.skyColor).multiplyScalar(weather.skyPower * 1.5);
     u.uAirLight.value.fromArray(weather.skyColor).multiplyScalar(weather.skyPower * 0.9);
-    u.uSaturation.value = finish.saturation;
-    u.uContrast.value = finish.contrast;
-    u.uBrush.value.fromArray(finish.brush);
-    u.uInk.value = finish.ink;
-    this.scene.environment = this.environment(style.weather);
+    this.scene.environment = this.environment(name);
     this.adapted = -1;
   }
 
@@ -420,7 +363,7 @@ export class Painter {
     this.renderer.setSize(width, height, false);
     this.world.setSize(width, height);
     this.half.setSize(width >> 1, height >> 1);
-    for (const target of [...this.targets, this.developed, this.smoothed]) target.setSize(width, height);
+    for (const target of [...this.targets, this.developed]) target.setSize(width, height);
     this.bloom.setSize(width, height);
     this.uniforms.uPixel.value.set(1 / width, 1 / height);
     this.previous = null;
@@ -462,8 +405,7 @@ export class Painter {
     this.draw(passes.motion, second);
     this.bloom.render(renderer, first, second, elapsed, false);
     this.draw(passes.develop, this.developed);
-    this.draw(passes.smooth, this.smoothed);
-    this.draw(passes.draw, null);
+    this.draw(passes.smooth, null);
   }
 
   private draw(material: THREE.ShaderMaterial, target: THREE.WebGLRenderTarget | null) {

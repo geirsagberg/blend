@@ -1,4 +1,4 @@
-// What decides the art style, as plain values. Pick a pair with ?weather=…&finish=… or with the keys 1-3 and 4-6.
+// The weathers over Saltcourt, as plain values. Pick one with ?weather=… or with the keys 1-3.
 
 /** The sky, the light and the air. */
 export type Weather = {
@@ -40,29 +40,10 @@ export const WEATHERS = {
   },
 } satisfies Record<string, Weather>;
 
-/** The hand that draws what the light shows. */
-export type Finish = {
-  /** Size of the brush in pixels at 900 lines, near and far. 0 keeps the picture as it is. */
-  brush: [number, number];
-  /** Strength of the drawn lines. */
-  ink: number;
-  saturation: number;
-  contrast: number;
-};
+export type WeatherName = keyof typeof WEATHERS;
 
-export const FINISHES = {
-  photo: { brush: [0, 0], ink: 0, saturation: 1, contrast: 1.08 },
-  painted: { brush: [6, 3], ink: 0, saturation: 1.08, contrast: 1.12 },
-  drawn: { brush: [3, 4.5], ink: 0.75, saturation: 1.12, contrast: 1.16 },
-} satisfies Record<string, Finish>;
-
-export type Style = { weather: keyof typeof WEATHERS; finish: keyof typeof FINISHES };
-export const STYLE: Style = { weather: "storm", finish: "photo" };
-
-/** Reads a style from an address, and falls back to the default for anything it does not name. */
-export function styleFrom(query: string): Style {
-  const asked = new URLSearchParams(query);
-  const weather = asked.get("weather") ?? "";
-  const finish = asked.get("finish") ?? "";
-  return { weather: weather in WEATHERS ? (weather as Style["weather"]) : STYLE.weather, finish: finish in FINISHES ? (finish as Style["finish"]) : STYLE.finish };
+/** Reads the weather from an address, with a storm unless it names another. */
+export function weatherFrom(query: string): WeatherName {
+  const asked = new URLSearchParams(query).get("weather") ?? "";
+  return asked in WEATHERS ? (asked as WeatherName) : "storm";
 }

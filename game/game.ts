@@ -4,7 +4,7 @@ import { createBody } from "./body/body";
 import { drifting } from "./look/drift";
 import { shared, texturesLoaded } from "./look/paint";
 import { Painter } from "./look/painter";
-import type { Style } from "./look/style";
+import type { WeatherName } from "./look/weather";
 import { Head } from "./movement/camera";
 import { type Event, FEEL, type Input, type Player, STEP, createPlayer, step } from "./movement/player";
 import { FIRST_CAR, STEAM, carVelocity, solids } from "./world/level";
@@ -27,7 +27,7 @@ function nearestCar(point: THREE.Vector3) {
   return best;
 }
 
-export async function createGame(canvas: HTMLCanvasElement, style: Style) {
+export async function createGame(canvas: HTMLCanvasElement, weather: WeatherName) {
   const [city, pim] = await Promise.all([buildWorld(), createBody()]);
   const air = wind();
   city.world.add(...pim.line, pim.arms, pim.body);
@@ -57,12 +57,12 @@ export async function createGame(canvas: HTMLCanvasElement, style: Style) {
   let wasAbove = true;
 
   await texturesLoaded();
-  painter.setStyle(style);
+  painter.setWeather(weather);
 
   return {
     player,
     head,
-    setStyle: (next: Style) => painter.setStyle(next),
+    setWeather: (next: WeatherName) => painter.setWeather(next),
     resize(width: number, height: number) {
       painter.resize(width, height);
       eye.aspect = armsEye.aspect = width / height;

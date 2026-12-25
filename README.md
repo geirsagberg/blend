@@ -16,7 +16,7 @@ To play locally, run `bun install`, then `bun run play` and open the address it 
 | W A S D | Run |
 | Space | Jump. Vaults and climbs happen on their own. On the line, it reels in. |
 | Hold a mouse button | Pom catches the next beam that gives a good arc. Let go to fly. |
-| 1–3, 4–6 | Weather and finish |
+| 1–3 | Weather: storm, afternoon or dusk |
 | P | Pause. The mouse draws on the picture, C clears the drawing and S saves a screenshot. |
 | H | Show or hide the help on screen |
 
@@ -35,12 +35,12 @@ One sky, one light and one set of materials cover the whole city. Sun and garden
 
 ![Pim swings over a wet brick street beside a red train](concepts/prototype-below.webp)
 
-**A style is a weather and a finish.** The weather sets the sky, the light and the air. The finish decides whether the picture is left as it is, painted or drawn. Both are plain values in [`style.ts`](game/look/style.ts), and [`surfaces.ts`](game/look/surfaces.ts) says what everything is made of.
+**Storm, afternoon and dusk** share the same city and materials. Each weather sets its own sky, light and air as plain values in [`weather.ts`](game/look/weather.ts), and [`surfaces.ts`](game/look/surfaces.ts) says what everything is made of.
 
-- In the game, keys 1–3 change the weather and 4–6 the finish, also in a pause. `?weather=dusk&finish=drawn` in the address picks a pair from the start.
-- `bun run capture --compare terrace,leap,street,train --out folder` renders every pair from the same spots.
+- In the game, keys 1–3 change the weather, also in a pause. `?weather=dusk` in the address picks one from the start.
+- `bun run capture --compare terrace,leap,street,train --out folder` renders every weather from the same spots.
 
-![The same swing in three weathers and three finishes](concepts/prototype-styles.webp)
+![The same swing in a storm, in the afternoon and at dusk](concepts/prototype-weathers.webp)
 
 **Movement plays the music.** Every step, catch and landing is a note. An eighth note lasts one stride at a sprint, so the feet fall on the beat. In flight a voice rises and falls with Pim.
 

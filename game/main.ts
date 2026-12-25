@@ -1,14 +1,14 @@
 import { createGame } from "./game";
 import type { Input } from "./movement/player";
 import { createInk } from "./pause";
-import { FINISHES, WEATHERS, styleFrom } from "./look/style";
+import { WEATHERS, type WeatherName, weatherFrom } from "./look/weather";
 import { createSound } from "./sound/sound";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#picture")!;
 const cover = document.querySelector("button")!;
-const style = styleFrom(location.search);
+let weather = weatherFrom(location.search);
 const ink = createInk(canvas, document.querySelector<HTMLCanvasElement>("#ink")!);
-const game = await createGame(canvas, style);
+const game = await createGame(canvas, weather);
 
 const input: Input = { move: { x: 0, y: 0 }, yaw: 0, pitch: 0, jump: false, hook: false };
 const held = new Set<string>();
@@ -17,7 +17,7 @@ const tapped = new Set<string>();
 let mode: "cover" | "playing" | "paused" = "cover";
 let sound: ReturnType<typeof createSound<AudioContext>> | undefined;
 
-// The picture is drawn at up to 900 lines and scaled, which keeps the brushwork the same size on every screen.
+// The picture is drawn at up to 900 lines and scaled, which keeps it quick on every screen.
 const fit = () => {
   const lines = Math.min(900, innerHeight * devicePixelRatio);
   game.resize(Math.round((lines * innerWidth) / innerHeight), Math.round(lines));
@@ -55,7 +55,7 @@ document.addEventListener("pointerlockchange", () => {
 const spot = () => {
   const { x, y, z } = game.player.position;
   const degrees = (angle: number) => Math.round((angle * 180) / Math.PI);
-  return `blend x${x.toFixed(1)} y${y.toFixed(1)} z${z.toFixed(1)} yaw${degrees(input.yaw)} pitch${degrees(input.pitch)} ${style.weather} ${style.finish}`;
+  return `blend x${x.toFixed(1)} y${y.toFixed(1)} z${z.toFixed(1)} yaw${degrees(input.yaw)} pitch${degrees(input.pitch)} ${weather}`;
 };
 document.addEventListener("keydown", (event) => {
   // Browser shortcuts still work in a pause.
@@ -63,13 +63,10 @@ document.addEventListener("keydown", (event) => {
   event.preventDefault();
   if (event.repeat) return;
   if (event.code === "KeyH") document.body.classList.toggle("quiet");
-  // 1-3 change the weather and 4-6 the finish, to compare them on the same spot.
-  const picked = Number(event.key) - 1;
-  const weather = Object.keys(WEATHERS)[picked] as keyof typeof WEATHERS | undefined;
-  const finish = Object.keys(FINISHES)[picked - 3] as keyof typeof FINISHES | undefined;
-  if (weather || finish) game.setStyle(Object.assign(style, weather && { weather }, finish && { finish }));
+  const picked = Object.keys(WEATHERS)[Number(event.key) - 1] as WeatherName | undefined;
+  if (picked) game.setWeather((weather = picked));
   if (mode === "paused") {
-    if (weather || finish) redraw();
+    if (picked) redraw();
     if (event.code === "KeyC") ink.clear();
     if (event.code === "KeyS") ink.save(spot());
     if (event.code === "KeyP") lock();
