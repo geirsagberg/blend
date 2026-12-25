@@ -16,6 +16,9 @@ To play locally, run `bun install`, then `bun run play` and open the address it 
 | W A S D | Run |
 | Space | Jump. Vaults and climbs happen on their own. On the line, it reels in. |
 | Hold a mouse button | Pom catches the next beam that gives a good arc. Let go to fly. |
+| 1–3, 4–6 | Weather and finish |
+| P | Pause. The mouse draws on the picture, C clears the drawing and S saves a screenshot. |
+| H | Show or hide the help on screen |
 
 The route starts on a terrace above the steam. Leap off, swing down through it, land on the train below and ride back up.
 
@@ -34,7 +37,7 @@ One sky, one light and one set of materials cover the whole city. Sun and garden
 
 **A style is a weather and a finish.** The weather sets the sky, the light and the air. The finish decides whether the picture is left as it is, painted or drawn. Both are plain values in [`style.ts`](game/look/style.ts), and [`surfaces.ts`](game/look/surfaces.ts) says what everything is made of.
 
-- In the game, keys 1–3 change the weather and 4–6 the finish. `?weather=dusk&finish=drawn` in the address picks a pair from the start.
+- In the game, keys 1–3 change the weather and 4–6 the finish, also in a pause. `?weather=dusk&finish=drawn` in the address picks a pair from the start.
 - `bun run capture --compare terrace,leap,street,train --out folder` renders every pair from the same spots.
 
 ![The same swing in three weathers and three finishes](concepts/prototype-styles.webp)
