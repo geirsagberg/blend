@@ -1,0 +1,164 @@
+// The water of the baths: the pool seen from any side, and the ripples of light it throws on the street.
+import * as THREE from "three";
+import { AIR } from "../../look/air";
+import { shared } from "../../look/paint";
+import { GLASS, POOL, ROPES, WATER_TOP } from "./baths";
+import type { Drawing } from "./draw";
+
+/** One tile of ripples is this wide in meters on the water. */
+const TILE = 11;
+/** The waves on the pool. Each fits a whole number of times in a tile, so that the ripples repeat without a seam. */
+const WAVES = [[2, 1, 0.0115], [-1, 3, 0.0095], [4, -2, 0.0075], [3, 5, 0.006], [-6, 3, 0.0052], [7, 4, 0.0042], [-4, -8, 0.0038], [10, -5, 0.0028], [5, 11, 0.0024], [-13, 6, 0.0019], [9, 13, 0.0016], [17, -4, 0.0013]];
+const waves = WAVES.map(([x, z, high], i) => {
+  const [kx, kz] = [(x * 2 * Math.PI) / TILE, (z * 2 * Math.PI) / TILE];
+  const speed = Math.sqrt(9.8 * Math.hypot(kx, kz)) * 0.55;
+  const f = (v: number) => v.toFixed(5);
+  return `a = dot(p, vec2(${f(kx)}, ${f(kz)})) + uTime * ${f(speed)} + ${f(i * 2.4)}; g += vec2(${f(kx * high)}, ${f(kz * high)}) * cos(a);`;
+}).join("\n  ");
+const SLOPE = /* glsl */ `
+/** How steeply the surface of the water leans at a spot. */
+vec2 slope(vec2 p) {
+  vec2 g = vec2(0.); float a;
+  ${waves}
+  return g;
+}`;
+
+/** Sunlight bends where it enters the water. Where a patch of light is squeezed together, it is bright. */
+function ripples() {
+  const target = new THREE.WebGLRenderTarget(1024, 1024, { type: THREE.HalfFloatType, depthBuffer: false, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true, anisotropy: 8 });
+  const material = new THREE.ShaderMaterial({
+    glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false, side: THREE.DoubleSide, uniforms: { uTime: shared.uTime },
+    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
+    vertexShader: `out vec2 vFrom, vTo; uniform float uTime; ${SLOPE}
+void main() { vFrom = position.xy * ${TILE.toFixed(1)}; vTo = vFrom - slope(vFrom) * 5.2; gl_Position = vec4(vTo / ${TILE.toFixed(1)} * 2. - 1., 0., 1.); }`,
+    fragmentShader: `precision highp float; in vec2 vFrom, vTo; out vec4 c;
+void main() { float before = length(cross(vec3(dFdx(vFrom), 0.), vec3(dFdy(vFrom), 0.))), after = length(cross(vec3(dFdx(vTo), 0.), vec3(dFdy(vTo), 0.))); c = vec4(vec3(min(before / max(after, 1e-7), 9.) * .55), 1.); }`,
+  });
+  // The grid reaches past the tile, since light from next door falls in over the edge.
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1.2, 230, 230).translate(0.5, 0.5, 0), material);
+  mesh.frustumCulled = false;
+  const scene = new THREE.Scene().add(mesh);
+  const camera = new THREE.Camera();
+  return {
+    texture: target.texture,
+    draw(renderer: THREE.WebGLRenderer) {
+      const before = renderer.getRenderTarget();
+      const { autoUpdate, needsUpdate } = renderer.shadowMap;
+      renderer.shadowMap.autoUpdate = renderer.shadowMap.needsUpdate = false;
+      renderer.setRenderTarget(target);
+      const color = renderer.getClearColor(new THREE.Color());
+      const alpha = renderer.getClearAlpha();
+      renderer.setClearColor(0, 1);
+      renderer.clear();
+      renderer.render(scene, camera);
+      renderer.setClearColor(color, alpha);
+      renderer.shadowMap.autoUpdate = autoUpdate;
+      renderer.shadowMap.needsUpdate = needsUpdate;
+      renderer.setRenderTarget(before);
+    },
+  };
+}
+
+const [X0, X1, Z0, Z1] = POOL;
+const f = (v: number) => v.toFixed(3);
+/** The pool is one block of water. Every ray is bent at the glass or the surface and followed to where it leaves. */
+const WATER_FRAGMENT = /* glsl */ `
+precision highp float; precision highp int;
+layout(location = 0) out vec4 c; layout(location = 1) out highp vec4 outData;
+in vec3 vAt, vFace; uniform sampler2D uRipples; uniform vec3 uSun, uSunColor;
+${AIR}${SLOPE}
+const vec3 LOW = vec3(${f(X0)}, ${f(GLASS)}, ${f(Z0)}), HIGH = vec3(${f(X1)}, ${f(WATER_TOP)}, ${f(Z1)});
+vec2 oct(vec3 n) { n /= abs(n.x) + abs(n.y) + abs(n.z); return n.z >= 0. ? n.xy : (1. - abs(n.yx)) * vec2(n.x >= 0. ? 1. : -1., n.y >= 0. ? 1. : -1.); }
+/** Daylight that has come down through the water, seen from below. */
+vec3 daylight(vec2 at, float bright) { return mix(vec3(.003, .115, .125), vec3(.012, .27, .25), bright) * (.25 + 1.3 * noise(vec3(at * .23, uTime * .06))); }
+void main() {
+  vec3 dir = normalize(vAt - cameraPosition), face = normalize(vFace), n = face;
+  bool top = face.y > .5;
+  if (top) { vec2 g = slope(vAt.xz) * 1.6; n = normalize(vec3(-g.x, 1., -g.y)); }
+  vec3 ray = refract(dir, n, 1. / 1.33);
+  vec3 way = 1. / (ray + step(abs(ray), vec3(1e-5)) * 1e-5), ends = max((LOW - vAt) * way, (HIGH - vAt) * way);
+  float t = min(ends.x, min(ends.y, ends.z));
+  vec3 col; vec3 p = vAt + ray * t;
+  // Light thrown back up by the street and the bottom of the pool.
+  vec3 deep = vec3(.002, .045, .055);
+  if (ends.y <= t + 1e-3 && ray.y > 0.) {
+    vec2 g = slope(p.xz) * 3.2 + slope(p.xz * 2.3 + 4.) * 1.2; vec3 up = normalize(vec3(-g.x, 1., -g.y));
+    float through = smoothstep(.60, .80, dot(ray, up));
+    vec3 out_ = refract(ray, -up, 1.33);
+    float sunny = pow(max(0., dot(normalize(out_ + vec3(1e-4)), normalize(uSun + vec3(0., .6, 0.)))), 5.);
+    col = mix(deep * (.6 + 1.6 * noise(vec3(p.xz * vec2(1.1, 2.6), uTime * .3))), daylight(p.xz, through * .7) + vec3(.50, .55, .30) * sunny * .35, through);
+  } else if (ray.y < 0. && ends.y <= t + 1e-3) {
+    float ripple = texture(uRipples, p.xz / ${f(TILE)}).r;
+    col = vec3(.008, .20, .20) * (.8 + .25 * min(ripple, 2.));
+  } else {
+    // The end walls are tiled, and ripples run over them.
+    vec2 wall = vec2(ends.x < ends.z ? p.z : p.x, p.y);
+    vec2 tile = abs(fract(wall / .3) - .5);
+    float ripple = texture(uRipples, vec2(wall.x, wall.y * .8 + wall.x * .2) / ${f(TILE)}).r;
+    col = vec3(.015, .21, .21) * (1. - .22 * step(.46, max(tile.x, tile.y))) * (.8 + .3 * min(ripple, 2.)) * mix(.7, 1.35, (p.y - LOW.y) / (HIGH.y - LOW.y));
+  }
+  col = mix(vec3(.010, .165, .17), col, exp(-t * .09));
+  // The ropes between the lanes: blue floats on a line, bleached on top.
+  float close = 1e9;
+  float rope = 0.;
+  for (int i = 0; i < ${ROPES.length}; i++) {
+    float z = float[${ROPES.length}](${ROPES.map(f).join(", ")})[i], y = HIGH.y - .16;
+    vec2 from = vec2(vAt.y - y, vAt.z - z), along = ray.yz; float l = dot(along, along);
+    float near = -dot(from, along) / max(l, 1e-6); if (near < 0. || near > t + .5 || near > close) continue;
+    vec2 off = from + along * near; float x = vAt.x + ray.x * near;
+    float part_ = fract(x / .46 + .13 * hash(vec3(floor(x / .46), z, 1.))), bead = smoothstep(.0, .05, part_) * smoothstep(.80, .75, part_), r = mix(.08, .21, bead), d = length(off);
+    if (d > r) continue;
+    close = near; float veil = exp(-near * (abs(face.y) > .5 ? .03 : .30)); float side = off.x / r, round_ = sqrt(max(0., 1. - d * d / (r * r)));
+    vec3 blue = mix(vec3(.0, .022, .06), vec3(.0, .062, .22), bead);
+    blue *= .55 + .75 * round_; blue += vec3(.06, .26, .42) * smoothstep(.45, .85, side) * bead * .45;
+    col = mix(col, blue, veil); rope = veil;
+  }
+  if (!top) {
+    // What lies on the glass catches the light: a bright net of ripples, and chalk along the seals.
+    vec2 spot = abs(face.y) > .5 ? vAt.xz : vec2(vAt.x + vAt.z, vAt.y);
+    vec2 warp = vec2(noise(vec3(spot * .7, 3.)), noise(vec3(spot * .7, 8.))) + .4 * vec2(noise(vec3(spot * 2.1, 3.)), noise(vec3(spot * 2.1, 8.)));
+    float wide = texture(uRipples, (abs(face.y) > .5 ? spot : spot * vec2(1., .9)) / ${f(TILE)} * 1.7 + warp * .07, .8).r, fine = texture(uRipples, spot.yx / ${f(TILE)} * 2.9 + warp * .05, .5).r;
+    float patch_ = .30 + 1.3 * smoothstep(.40, .75, noise(vec3(spot * .23 + 9., uTime * .05)));
+    col += vec3(1., .96, .36) * (pow(wide, 1.9) * .10 + pow(fine, 1.9) * .05) * patch_ * (abs(face.y) > .5 ? 1. : .4) * (1. - .65 * rope);
+    float fresnel = pow(1. - max(0., dot(-dir, face)), 4.);
+    col = mix(col, vec3(.05, .09, .10), fresnel * .5);
+  } else {
+    float fresnel = .02 + .98 * pow(1. - max(0., dot(-dir, n)), 5.);
+    vec3 r = reflect(dir, n);
+    col = mix(col * 1.1, vec3(.50, .60, .70), fresnel) + uSunColor * pow(max(0., dot(r, uSun)), 500.) * 3.;
+  }
+  c = vec4(col, 1.); outData = vec4(oct(top ? n : face), top ? .5 : 0., 1.);
+}`;
+
+export async function drawBaths(): Promise<Drawing> {
+  const light = ripples();
+  shared.uRipples.value = light.texture;
+  shared.uPool.value.set(X0, Z0, X1, Z1);
+  const water = new THREE.Mesh(
+    new THREE.BoxGeometry(X1 - X0, WATER_TOP - GLASS, Z1 - Z0).translate((X0 + X1) / 2, (GLASS + WATER_TOP) / 2, (Z0 + Z1) / 2),
+    new THREE.ShaderMaterial({
+      glslVersion: THREE.GLSL3, uniforms: shared, fragmentShader: WATER_FRAGMENT,
+      vertexShader: "out vec3 vAt, vFace; void main() { vAt = position; vFace = normal; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }",
+    }),
+  );
+  water.castShadow = true;
+  // The ripples are drawn just before the first thing they fall on.
+  let drawn = -1;
+  const first = new THREE.Mesh(new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(9, 3)), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
+  first.frustumCulled = false;
+  first.renderOrder = -1;
+  first.onBeforeRender = (renderer) => {
+    if (drawn === shared.uTime.value || shared.uPoolGlass.value.y <= 0) return;
+    drawn = shared.uTime.value;
+    light.draw(renderer);
+  };
+  return {
+    world: new THREE.Group().add(first, water),
+    update(_, eye) {
+      const away = Math.hypot(eye.x - (X0 + X1) / 2, eye.z - (Z0 + Z1) / 2);
+      // The ripples cost time, so they fade out where they are hard to see: from far away, and from the railway above.
+      const bright = THREE.MathUtils.clamp((85 - away) / 20, 0, 1) * THREE.MathUtils.clamp((4 - eye.y) / 8, 0, 1);
+      shared.uPoolGlass.value.set(GLASS, bright, 26);
+    },
+  };
+}
