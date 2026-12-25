@@ -1,56 +1,66 @@
-// Pim's body as Pim sees it, posed in camera space (x right, y up, -z ahead) from the state of the movement.
+// Pim as Pim sees them, posed in camera space (x right, y up, -z ahead) from the state of the movement.
 import * as THREE from "three";
 import type { Head } from "../movement/camera";
 import { type Player, lookDirection } from "../movement/player";
 import { obstacleAhead } from "../movement/solid";
 import { paint, repaint, shared } from "../look/paint";
 import { load } from "../world/models";
-import { Arm, type Pose, Rig, aim, bendLimb, mix, pose } from "./arms";
+import { Arm, type Pose, REACH, Rig, aim, mix, pointAt, pose } from "./arms";
+import { Body } from "./legs";
 import { CALM, type Mood, Pom } from "./pom";
 
-const { clamp, lerp, smoothstep } = THREE.MathUtils;
-const THIGH = 0.44;
-const SHIN = 0.44;
-const ANKLE = 0.086;
+const { clamp, smoothstep } = THREE.MathUtils;
 const PIECES = 40;
 const v3 = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
+// Poses are written for a level look, with the shoulders here.
+const SHOULDERS = v3(0, -0.245, 0.09);
 const RIGHT = {
-  low: pose([0.25, -0.5, -0.18], [0.05, -0.5, -0.8], [0.8, 0.5, 0.2], 0.45),
+  low: pose([0.225, -0.72, -0.07], [0.02, -0.92, -0.4], [0.85, 0.2, -0.45], 0.26),
   air: pose([0.27, -0.2, -0.4], [0.06, 0.42, -0.9], [0.35, 0.75, 0.6], 0.3),
   ready: pose([0.17, -0.135, -0.43], [-0.16, 0.6, -0.8], [0.22, 0.5, 0.85], 0.4),
   brace: pose([0.23, -0.27, -0.4], [-0.1, -0.05, -1], [0.1, 0.95, 0.3], 0.15),
+  /** Out to the side for balance, clear of the feet that Pim looks at. */
+  balance: pose([0.44, -0.5, -0.12], [0.5, -0.5, -0.7], [0.5, 0.85, 0.1], 0.3),
   show: pose([0.12, -0.15, -0.36], [-0.3, 0.92, -0.3], [0.08, 0.2, 1], 0.75),
 };
 const LEFT = {
-  low: pose([-0.25, -0.5, -0.18], [-0.05, -0.5, -0.8], [-0.8, 0.5, 0.2], 0.45),
+  low: pose([-0.225, -0.72, -0.07], [-0.02, -0.92, -0.4], [-0.85, 0.2, -0.45], 0.26),
   air: pose([-0.35, -0.17, -0.41], [-0.42, 0.34, -0.85], [-0.25, 0.9, 0.3], 0.1),
   trail: pose([-0.36, -0.25, -0.36], [-0.5, 0.1, -0.8], [-0.3, 0.9, 0.25], 0.2),
   reach: pose([-0.22, -0.16, -0.45], [-0.12, 0.25, -0.95], [-0.2, 0.95, 0.25], 0.08),
+  balance: pose([-0.45, -0.46, -0.12], [-0.6, -0.4, -0.7], [-0.5, 0.85, 0.1], 0.15),
   brace: pose([-0.23, -0.27, -0.4], [0.1, -0.05, -1], [-0.1, 0.95, 0.3], 0.1),
 };
 
-/** Fists drive back and forth from the shoulder. Each comes into view only at the front of its swing. */
-function pump(side: 1 | -1, stride: number, effort: number): Pose {
+/** How the arm holds a taut line, and how it throws one. Both turn with the line. */
+const HANG = aim(v3(0, 0.76, -0.65), v3(0.18, 0.12, 1));
+const CAST = aim(v3(0, 0.5, -0.85), v3(0.25, 0.85, 0.5));
+
+/** A running fist in the middle of its swing. It pitches with the swing, and never rolls. */
+const FIST = { right: aim(v3(-0.12, 0.62, -0.7), v3(0.62, 0.3, 0.7)), left: aim(v3(0.12, 0.62, -0.7), v3(-0.85, 0.25, 0.45)) };
+
+/** Fists drive back and forth from the shoulder, up in front of the chest and back past the hip. Each comes into view only at the front of its swing. They stay lower when Pim looks down. */
+function pump(side: 1 | -1, stride: number, effort: number, down: number): Pose {
   const s = Math.sin(stride * Math.PI + (side > 0 ? 0 : Math.PI));
   const front = Math.max(0, s);
-  return pose(
-    [side * (0.22 - 0.07 * front), -0.36 + 0.15 * s * effort, -0.27 - 0.15 * s * effort],
-    [side * (-0.12 - 0.2 * front), 0.62 + 0.25 * s, -0.7],
-    side > 0 ? [0.62, 0.3, 0.7] : [-0.85, 0.25, 0.45],
-    0.92,
-  );
+  const back = Math.max(0, -s) * effort;
+  return {
+    wrist: v3(side * (0.22 + 0.04 * down - 0.07 * front), -0.38 - 0.15 * down + (s > 0 ? 0.2 : 0.17) * s * effort + 0.04 * down * back, -0.2 + 0.03 * down - (s > 0 ? 0.24 : 0.27) * s * effort),
+    turn: pointAt(side > 0 ? FIST.right : FIST.left, v3(side * (-0.12 - 0.2 * front), 0.62 * (1 - back) + 0.25 * s, -0.7)),
+    curl: 0.85,
+  };
 }
 
 export async function createBody() {
   const arms = new THREE.Scene();
   const body = new THREE.Scene();
-  const [rightModel, leftModel, legModel, otherLeg, torso] = await Promise.all(["pim-right-with-pom", "pim-left", "pim-leg", "pim-leg", "pim-torso"].map(load));
+  const [rightModel, leftModel, bodyModel] = await Promise.all(["pim-right-with-pom", "pim-left", "pim-body"].map(load));
   for (const model of [rightModel, leftModel]) arms.add(repaint(model, { held: true, grain: 34 }));
-  for (const model of [legModel, otherLeg, torso]) body.add(repaint(model, { held: true, grain: 14 }));
+  body.add(repaint(bodyModel, { held: true, grain: 14 }));
   const right = new Arm(new Rig(rightModel), 1, RIGHT.low);
   const left = new Arm(new Rig(leftModel), -1, LEFT.low);
-  const legs = [legModel, otherLeg].map((model, i) => ({ rig: new Rig(model), side: i ? -1 : 1, foot: v3(0, 0, 0) }));
+  const trunk = new Body(new Rig(bodyModel));
   const pom = new Pom(right.rig);
 
   const cable = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 6), paint("cable"), PIECES);
@@ -77,25 +87,25 @@ export async function createBody() {
     sinceLanding += dt;
     still = p.grounded && pace < 0.5 ? still + dt : 0;
 
-    // The chest turns with the view but tips only a third of the way, so the arms leave the view when Pim looks up.
-    const fix = new THREE.Euler(-p.pitch * 0.62, 0, -head.roll * 0.6);
-    const neck = v3(0, -0.17, 0.07);
-    const chest = (v: THREE.Vector3) => v.applyEuler(fix).add(neck);
+    const shoulders = trunk.update(p, head, eye, dt);
+    const { down } = shoulders;
+    // The chest tips a third of the way with the view, and less when Pim looks at their own feet, so the arms leave the view when Pim looks up.
+    const tipped = p.pitch > 0 ? p.pitch * 0.38 : (Math.exp(p.pitch * 1.27) - 1) * 0.3;
+    const chest = new THREE.Quaternion().setFromEuler(new THREE.Euler(tipped - p.pitch, 0, -head.roll * 0.6));
     // Arms trail a quick look by a few degrees.
     const turned = Math.atan2(Math.sin(p.yaw - lag.lastYaw), Math.cos(p.yaw - lag.lastYaw));
     const k = Math.exp(-dt * 11);
     lag.yaw = clamp((lag.yaw + turned) * k, -0.1, 0.1);
     lag.pitch = clamp((lag.pitch + p.pitch - lag.lastPitch) * k, -0.08, 0.08);
     [lag.lastYaw, lag.lastPitch] = [p.yaw, p.pitch];
-    const trail = new THREE.Euler(-lag.pitch, -lag.yaw, 0);
-    const shoulders = { right: chest(v3(0.19, -0.075, 0.02)).applyEuler(trail), left: chest(v3(-0.19, -0.075, 0.02)).applyEuler(trail) };
-    const posed = (q: Pose): Pose => ({
-      wrist: chest(q.wrist.clone().sub(neck)).applyEuler(trail),
-      point: q.point.clone().applyEuler(fix),
-      back: q.back.clone().applyEuler(fix),
-      curl: q.curl,
-    });
+    const trailing = new THREE.Quaternion().setFromEuler(new THREE.Euler(-lag.pitch, -lag.yaw, 0)).multiply(chest);
+    // Soft knees lower the shoulders, but not the hands that Pim sees when looking ahead.
+    const middle = shoulders.right.clone().lerp(shoulders.left, 0.5).addScaledVector(v3(0, 1, 0).applyQuaternion(chest), shoulders.drop * (1 - down));
+    const posed = (q: Pose): Pose => ({ wrist: q.wrist.clone().sub(SHOULDERS).applyQuaternion(trailing).add(middle), turn: chest.clone().multiply(q.turn), curl: q.curl });
 
+    // Looking down, arms and body share one lens, so the sleeves meet the jacket.
+    armsEye.fov = THREE.MathUtils.lerp(58, eye.fov, down);
+    armsEye.updateProjectionMatrix();
     // The arms have a narrower lens than the world. This maps a point in view between the two.
     const lens = Math.tan(THREE.MathUtils.degToRad(armsEye.fov / 2)) / Math.tan(THREE.MathUtils.degToRad(eye.fov / 2));
     const toArms = (world: THREE.Vector3) => {
@@ -119,58 +129,66 @@ export async function createBody() {
       edge.y = v.from.y + v.rise - 0.02;
       const plant = (side: number): Pose => {
         const point = v.direction.clone().addScaledVector(across, -side * 0.25).normalize().transformDirection(eye.matrixWorldInverse);
-        const wrist = toArms(edge.clone().addScaledVector(across, side * 0.24)).addScaledVector(viewUp, 0.028).addScaledVector(point, -0.075);
-        return { wrist, point, back: viewUp.clone(), curl: high ? 0.35 : 0.02 };
+        const wrist = toArms(edge.clone().addScaledVector(across, side * 0.2)).addScaledVector(viewUp, 0.022).addScaledVector(point, -0.075);
+        return { wrist, turn: aim(point, viewUp), curl: high ? 0.35 : 0.02 };
       };
       l = plant(-1);
-      r = high ? plant(1) : posed(RIGHT.air);
+      r = high ? plant(1) : posed(mix(RIGHT.air, RIGHT.balance, down));
+      // The free hand makes room for the legs.
+      if (!high) r.wrist.x += 0.08 * down;
       // The hands hold the ledge for as long as the arms reach it.
       const shoulder = eye.localToWorld(shoulders.left.clone());
-      const away = shoulder.distanceTo(edge.clone().addScaledVector(across, -0.24));
+      const away = shoulder.distanceTo(edge.clone().addScaledVector(across, -0.2));
       const passed = shoulder.sub(edge).dot(v.direction);
       const hold = (1 - smoothstep(away, 0.62, high ? 0.95 : 0.8)) * (1 - smoothstep(passed, 0.1, 0.35));
       pinned = hold;
       haste = 26;
-      if (hold < 0.01) {
-        l = posed(passed < 0 ? LEFT.reach : high ? LEFT.low : LEFT.air);
-        if (high) r = posed(passed < 0 ? RIGHT.brace : RIGHT.low);
+      if (passed < 0) {
+        // Until they get there, the hands reach for the spot where they will land.
+        l.wrist.sub(shoulders.left).clampLength(0, REACH).add(shoulders.left);
+        if (high) r.wrist.sub(shoulders.right).clampLength(0, REACH).add(shoulders.right);
+      } else if (hold < 0.01) {
+        l = posed(high ? LEFT.low : mix(LEFT.air, LEFT.balance, down));
+        if (high) r = posed(RIGHT.low);
       }
-      const contact = edge.clone().addScaledVector(across, -0.24);
+      const contact = edge.clone().addScaledVector(across, -0.2);
       shared.uPalm.value.set(contact.x, contact.y, contact.z, hold);
     } else if (p.rope && line) {
       const to = eye.worldToLocal(p.rope.point.clone()).normalize();
       const casting = 1 - smoothstep(line.age, 0.14, 0.34);
       const shoulder = shoulders.right;
-      const cast: Pose = { wrist: shoulder.clone().addScaledVector(to.clone().add(v3(-0.1, 0, -0.12)).normalize(), 0.5), point: to, back: v3(0.25, 0.85, 0.5).normalize(), curl: 0.12 };
-      // Hanging, the arm follows the line but stays where Pim can see Pom.
-      const pull = to.clone().add(v3(0.12, -0.22, -1.25)).normalize();
-      const load_ = p.rope.taut ? 0.5 : 0.42;
-      const grip = shoulder.clone().addScaledVector(pull, load_);
+      const cast: Pose = { wrist: shoulder.clone().addScaledVector(to.clone().add(v3(-0.1, 0, -0.12)).normalize(), 0.5), turn: pointAt(chest.clone().multiply(CAST), to), curl: 0.12 };
+      // Hanging, the arm follows the line but stays where Pim can see Pom when looking ahead.
+      const line_ = to.clone().applyQuaternion(chest.clone().invert());
+      const grip = line_.clone().add(v3(0.12, -0.22, -1.25)).setLength(p.rope.taut ? 0.5 : 0.42);
       // The load snaps the wrist forward for a moment.
-      if (line.taut > 0) grip.addScaledVector(to, 0.09 * Math.exp(-line.taut * 13));
-      grip.y = Math.min(grip.y, 0.045);
-      const hang: Pose = { wrist: grip, point: to.clone().add(v3(0, 0.3, -0.35)).normalize(), back: v3(0.18, 0.12, 1).normalize(), curl: 1 };
+      if (line.taut > 0) grip.addScaledVector(line_, 0.09 * Math.exp(-line.taut * 13));
+      grip.y = Math.min(grip.y, 0.29);
+      const hang: Pose = { wrist: grip.applyQuaternion(chest).add(shoulder), turn: chest.clone().multiply(pointAt(HANG, line_.add(v3(0, 0.3, -0.35)))), curl: 1 };
       r = mix(hang, cast, casting);
       const side = clamp(v3(1, 0, 0).applyQuaternion(eye.quaternion).dot(p.velocity) / 14, -1, 1);
-      l = posed(mix(LEFT.trail, LEFT.air, smoothstep(falling, -12, 14)));
+      l = posed(mix(mix(LEFT.trail, LEFT.air, smoothstep(falling, -12, 14)), LEFT.balance, down));
       l.wrist.x -= side * 0.07;
       haste = casting > 0.5 ? 34 : 18;
       shake = smoothstep(speed, 18, 42);
     } else if (!p.grounded) {
       const drop = smoothstep(-falling, 2, 22);
       const near = smoothstep(-falling, 9, 16);
-      r = posed(mix(RIGHT.air, RIGHT.ready, p.target || opening ? 1 : 0.25));
+      r = posed(mix(mix(RIGHT.air, RIGHT.ready, p.target || opening ? 1 : 0.25), RIGHT.balance, down));
       if (opening) r.curl = 0.4 + 0.4 * Math.sin(time * 9) ** 8;
-      l = posed(mix(mix(LEFT.air, LEFT.trail, 0.4 * (1 - drop)), LEFT.reach, near * 0.45));
+      l = posed(mix(mix(mix(LEFT.air, LEFT.trail, 0.4 * (1 - drop)), LEFT.reach, near * 0.45), LEFT.balance, down));
       l.wrist.y += drop * 0.05;
+      // Nothing holds still in the air.
+      l.wrist.add(v3(0.02 * Math.sin(time * 3.1), 0.03 * Math.sin(time * 3.7), 0.025 * Math.sin(time * 2.6)));
+      r.wrist.add(v3(0.01 * Math.sin(time * 2.9 + 2), 0.02 * Math.sin(time * 3.3 + 2), 0.015 * Math.sin(time * 2.3)));
       shake = smoothstep(speed, 14, 40);
       haste = 13;
     } else {
       const effort = smoothstep(pace, 2, 9);
       const braced = smoothstep(impact, 7, 13) * (1 - smoothstep(sinceLanding, 0.1, 0.42));
       const show = p.car >= 0 ? smoothstep(still, 0.7, 1.1) : 0;
-      r = posed(mix(mix(mix(RIGHT.low, pump(1, p.stride, effort), smoothstep(pace, 1, 4)), RIGHT.show, show), RIGHT.brace, braced));
-      l = posed(mix(mix(LEFT.low, pump(-1, p.stride, effort), smoothstep(pace, 1, 4)), LEFT.brace, braced));
+      r = posed(mix(mix(mix(RIGHT.low, pump(1, p.stride, effort, down), smoothstep(pace, 1, 4)), RIGHT.show, show), RIGHT.brace, braced));
+      l = posed(mix(mix(LEFT.low, pump(-1, p.stride, effort, down), smoothstep(pace, 1, 4)), LEFT.brace, braced));
       haste = braced > 0.1 ? 26 : show > 0 ? 9 : 24;
       // The hands go out before the obstacle arrives.
       const height = pace > 4 ? obstacleAhead(p.position, v3(p.velocity.x, 0, p.velocity.z).normalize(), 0.6 + pace * 0.34) : 0;
@@ -187,8 +205,8 @@ export async function createBody() {
 
     right.chase(r, haste, both ? pinned : 0, dt);
     left.chase(l, haste, pinned, dt);
-    right.solve(shoulders.right, time, shake * (1 - right.now.curl));
-    left.solve(shoulders.left, time + 3, shake);
+    right.solve(shoulders.right, chest, time, shake * (1 - right.now.curl));
+    left.solve(shoulders.left, chest, time + 3, shake);
 
     // ---------------------------------------------------------------- Pom
     arms.updateMatrixWorld(true);
@@ -225,61 +243,7 @@ export async function createBody() {
     const lure = p.rope ?? p.target;
     if (lure) shared.uCatch.value.set(lure.point.x, lure.point.z);
 
-    poseLegs(p, head, eye, pace, dt);
     poseLine(p, eye, lens, time, dt);
-  }
-
-  function poseLegs(p: Player, head: Head, eye: THREE.PerspectiveCamera, pace: number, dt: number) {
-    const forward = lookDirection(p.yaw, 0);
-    const across = v3(-forward.z, 0, forward.x);
-    const view = (v: THREE.Vector3) => eye.worldToLocal(v);
-    const turnView = eye.quaternion.clone().invert();
-    const spine = v3(0, 1, 0);
-    const lean = clamp(pace / 40, 0, 0.2);
-    // The picture is drawn between two steps of the movement. The body is drawn at the same moment.
-    const between = eye.position.clone().sub(head.position);
-    const feet = p.position.clone().add(between);
-    const top = eye.position.clone().addScaledVector(forward, -0.19);
-    top.y -= 0.25;
-    const hips = top.clone().addScaledVector(forward, -lean * 0.4).addScaledVector(spine, -0.5);
-    const up = top.clone().sub(hips).normalize();
-    torso.position.copy(view(top.clone()));
-    torso.quaternion.copy(turnView).multiply(aim(up, forward));
-
-    const effort = smoothstep(pace, 0.5, 8);
-    for (const leg of legs) {
-      const { side, foot } = leg;
-      const want = v3(side * 0.1, 0, 0); // across, up, forward
-      let quick = 16;
-      if (p.vault) {
-        want.set(side * 0.1 + 0.3, 0.5, 0.25 - (side > 0 ? 0 : 0.25));
-      } else if (p.grounded) {
-        const u = (((p.stride / 2 + (side > 0 ? 0 : 0.5)) % 1) + 1) % 1;
-        if (u < 0.5) want.z = lerp(0.42, -0.5, u * 2) * effort;
-        else {
-          const s = (u - 0.5) * 2;
-          want.z = lerp(-0.5, 0.42, s * s * (3 - 2 * s)) * effort;
-          want.y = Math.sin(s * Math.PI) * 0.42 * effort;
-        }
-        quick = 40;
-      } else if (p.rope) {
-        const rise = smoothstep(p.velocity.y, -16, 16);
-        want.set(side * 0.09, 0.06 + 0.05 * side, lerp(0.3, -0.3, rise) + side * 0.09);
-      } else {
-        const drop = smoothstep(-p.velocity.y, 0, 14);
-        want.set(side * 0.11, lerp(side > 0 ? 0.24 : 0.16, 0.1, drop), lerp(side > 0 ? 0.26 : -0.32, 0.24 + side * 0.08, drop));
-      }
-      foot.lerp(want, 1 - Math.exp(-quick * dt));
-      const hip = hips.clone().addScaledVector(across, side * 0.09);
-      const ankle = feet.clone().add(v3(0, foot.y + ANKLE, 0)).addScaledVector(across, foot.x).addScaledVector(forward, foot.z - 0.1);
-      const knee = bendLimb(hip, ankle, forward.clone().addScaledVector(across, side * 0.12).add(v3(0, 0.15, 0)), THIGH, SHIN);
-      const shin = ankle.clone().sub(knee).normalize();
-      const local = (q: THREE.Quaternion) => turnView.clone().multiply(q);
-      leg.rig.place("thigh", view(hip.clone()), local(aim(knee.clone().sub(hip), forward)));
-      leg.rig.place("shin", view(knee.clone()), local(aim(shin, forward)));
-      const toe = forward.clone().addScaledVector(v3(0, 1, 0), p.grounded ? clamp(-foot.y * 0.9, -0.6, 0) : -0.3).addScaledVector(across, side * 0.1);
-      leg.rig.place("foot", view(ankle.clone()), local(aim(toe.clone().cross(across).normalize().multiplyScalar(toe.clone().cross(across).y > 0 ? -1 : 1), toe)));
-    }
   }
 
   /** The line leaves the reel, flies out with a wobble, snaps straight, and whips back when Pim lets go. */

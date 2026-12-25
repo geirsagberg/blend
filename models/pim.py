@@ -79,6 +79,10 @@ def glove(name, mat, mirror):
     remesh.voxel_size = 0.0022
     smooth = obj.modifiers.new("smooth", "SMOOTH")
     smooth.iterations = 5
+    crease = bpy.data.textures.new("leather", "CLOUDS")
+    crease.noise_scale, crease.noise_type = 0.021, "HARD_NOISE"
+    leather = obj.modifiers.new("leather", "DISPLACE")
+    leather.texture, leather.strength, leather.mid_level = crease, 0.0026, 0.4
     decimate = obj.modifiers.new("reduce", "DECIMATE")
     decimate.ratio = 0.3
     mesh = bpy.data.meshes.new_from_object(obj.evaluated_get(bpy.context.evaluated_depsgraph_get()))
@@ -91,8 +95,42 @@ def glove(name, mat, mirror):
     for polygon in mesh.polygons:
         _, t, i, finger = min((*segment_distance(polygon.center, points[i], points[i + 1]), i, name) for name, (points, _) in chains.items() for i in range(3))
         # The glove is cut off above the middle knuckle.
-        polygon.material_index = 1 if i == 2 or (i == 1 and t > (0.1 if finger == "thumb" else 0.45)) else 0
+        polygon.material_index = 1 if (i, t) > glove_end(finger) else 0
     return obj, chains
+
+
+# Where the glove ends on each finger: the segment, and how far along it.
+def glove_end(finger):
+    return (1, 0.1 if finger == "thumb" else 0.45)
+
+
+def finish_glove(rig, chains):
+    """Rolled hems where the fingers come out, and nails."""
+    for finger, (points, radius) in chains.items():
+        i, t = glove_end(finger)
+        a, b = points[i], points[i + 1]
+        along = (b - a).normalized()
+        end = a.lerp(b, t)
+        size = radius * (1 - 0.13 * (i + t)) * 0.97
+        hem = Part(f"hem_{finger}")
+        hem.tube([end - along * 0.0035, end - along * 0.002, end + along * 0.0015, end + along * 0.003], [size * 0.98, size + 0.0014, size + 0.0014, size * 0.94], "glove", sides=20)
+        bind(hem.build(), rig, f"{finger}_{i + 1}")
+        a, b = points[2], points[3]
+        along = (b - a).normalized()
+        up = (Vector((0, 0, 1)) if finger != "thumb" else Vector((-0.35 if b.x < 0 else 0.35, -0.2, 0.9))).normalized()
+        up = (up - along * up.dot(along)).normalized()
+        across = along.cross(up)
+        size = radius * 0.64
+        verts = []
+        for u in range(7):
+            for k in range(7):
+                x, y = k / 3 - 1, u / 6
+                round_ = math.sqrt(max(0, 1 - max(0, y - 0.55) ** 2 / 0.2025)) * 0.35 + 0.65
+                angle = x * 0.95 * round_
+                verts.append(a.lerp(b, 0.62) + along * (y * radius * 1.05) + (across * math.sin(angle) + up * math.cos(angle)) * (size * (1.06 - 0.10 * y)))
+        nail = Part(f"nail_{finger}")
+        nail.add(verts, [(u * 7 + k, u * 7 + k + 1, u * 7 + k + 8, u * 7 + k + 7) for u in range(6) for k in range(6)], "nail", True)
+        bind(nail.build(), rig, f"{finger}_3")
 
 
 def armature(name, chains, extra=()):
@@ -109,6 +147,7 @@ def armature(name, chains, extra=()):
         b.parent = data.edit_bones[parent] if parent else None
 
     bone("upper", (0, -FOREARM - UPPER, 0), (0, -FOREARM, 0))
+    bone("elbow", (0, -FOREARM, 0), (0, -FOREARM + 0.05, 0), "upper")
     bone("forearm", (0, -FOREARM, 0), (0, 0, 0), "upper")
     bone("hand", (0, 0, 0), (0, 0.09, 0), "forearm")
     for finger, (points, _) in chains.items():
@@ -168,10 +207,10 @@ def bind(obj, rig, bone):
     parent_to_rig(obj, rig)
 
 
-def limb(name, rig, joint, bones, sections, seed, folds=0.07, sides=40, steps=72):
-    """Cloth or skin around a two-bone limb that lies along Y and bends at `joint`.
+def limb(name, rig, joint, sections, seed, folds=0.07, sides=40, steps=72, flat=0.95):
+    """Cloth or skin around an arm that lies along Y and bends at `joint`.
 
-    `sections` lists (y, radius, material) from the far end to the near end. Folds gather at the joint.
+    `sections` lists (y, radius, material) from the shoulder to the wrist. Folds gather at the joint and at the pushed-up hem, and `flat` is how thick the arm is for its width.
     """
     part = Part(name)
     start, end = sections[0][0], sections[-1][0]
@@ -186,7 +225,7 @@ def limb(name, rig, joint, bones, sections, seed, folds=0.07, sides=40, steps=72
     verts, uvs = [], []
     for i in range(steps + 1):
         y = start + (end - start) * i / steps
-        gather = 1 + 1.2 * math.exp(-(((y - joint) / 0.05) ** 2))
+        gather = 1 + 1.2 * math.exp(-(((y - joint) / 0.05) ** 2)) + math.exp(-(((y - end) / 0.035) ** 2))
         for j in range(sides + 1):
             a = 2 * math.pi * j / sides
             p = Vector((math.cos(a), math.sin(a), 0))
@@ -194,13 +233,16 @@ def limb(name, rig, joint, bones, sections, seed, folds=0.07, sides=40, steps=72
             crease = abs(noise.noise(Vector((p.x * 0.9 + seed, y * 15 + p.y * 1.2, p.y * 0.9))))
             wide = noise.noise(Vector((p.x * 0.7 + seed * 3, y * 7 + p.x * 0.8, p.y * 0.7)))
             r = at(y) * (1 + folds * gather * (crease * 1.7 - 0.45) + folds * 0.8 * wide)
-            verts.append((p.x * r, y, p.y * r * 0.95))
+            # The hem never sits quite level.
+            slack = folds * 0.09 * smoothstep(y, end - 0.05, end) * noise.noise(Vector((p.x * 1.1 + seed * 7, p.y * 1.1, 0)))
+            verts.append((p.x * r, y + slack, p.y * r * (flat + (0.97 - flat) * smoothstep(-y, 0.02, 0.2))))
             uvs.append((j / sides, y))
     ring = sides + 1
     for i in range(steps):
         y = start + (end - start) * (i + 0.5) / steps
         mat = next(m for (y0, _, _), (y1, _, m) in zip(sections, sections[1:]) if y <= y1)
-        scale = (5, 11)
+        # Cloth is measured in meters, and the harlequin in diamonds.
+        scale = (6, 8.5) if mat == "harlequin" else (0.36, 1)
         faces = [(j, j + 1, j + ring + 1, j + ring) for j in range(sides)]
         block = verts[i * ring : (i + 2) * ring]
         part.add(block, faces, mat, True, [(u * scale[0], v * scale[1]) for u, v in uvs[i * ring : (i + 2) * ring]])
@@ -211,46 +253,41 @@ def limb(name, rig, joint, bones, sections, seed, folds=0.07, sides=40, steps=72
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-6)
     bm.to_mesh(obj.data)
     bm.free()
-    far, near = (obj.vertex_groups.new(name=b) for b in bones)
-    for v in obj.data.vertices:
-        k = max(0.0, min(1.0, (v.co.y - joint) / 0.09 + 0.5))
-        k = k * k * (3 - 2 * k)
-        if k < 1:
-            far.add([v.index], 1 - k, "REPLACE")
-        if k > 0:
-            near.add([v.index], k, "REPLACE")
-    parent_to_rig(obj, rig)
+    skin_to(obj, rig, lambda p: dict(zip(("upper", "elbow", "forearm"), tent((p.y - joint) / 0.07))))
     return obj
 
 
 def dress(rig, side, seed):
-    """A cropped jacket with its sleeve pushed up over an indigo lining, and a bare forearm."""
+    """A cropped jacket with its sleeve pushed up over an indigo lining, and a bare forearm. The right sleeve carries the harlequin."""
     elbow = -FOREARM
-    limb(f"skin_{side}", rig, elbow, ("upper", "forearm"), [(-0.19, 0.040, "skin"), (-0.13, 0.0385, "skin"), (-0.05, 0.029, "skin"), (-0.02, 0.0285, "skin")], seed, folds=0.0, steps=24)
-    limb(f"lining_{side}", rig, elbow, ("upper", "forearm"), [(-0.22, 0.046, "indigo"), (-0.135, 0.0475, "indigo"), (-0.118, 0.046, "indigo")], seed + 5, folds=0.10, steps=26)
+    panel, seam = ("harlequin", "harlequin") if side == "right" else ("jacket", "cream")
+    limb(f"skin_{side}", rig, elbow, [(-0.19, 0.039, "skin"), (-0.145, 0.0395, "skin"), (-0.055, 0.0268, "skin"), (-0.02, 0.0262, "skin")], seed, folds=0.0, steps=30, flat=0.8)
+    limb(f"lining_{side}", rig, elbow, [(-0.21, 0.041, "indigo"), (-0.150, 0.0465, "indigo"), (-0.132, 0.0455, "indigo"), (-0.131, 0.041, "indigo")], seed + 5, folds=0.08, steps=30)
     limb(
-        f"sleeve_{side}", rig, elbow, ("upper", "forearm"),
-        [(-0.60, 0.086, "harlequin"), (-0.47, 0.070, "harlequin"), (-0.335, 0.064, "harlequin"), (-0.325, 0.065, "cream"),
-         (-0.25, 0.060, "jacket"), (-0.185, 0.064, "jacket"), (-0.181, 0.067, "cream"), (-0.150, 0.066, "jacket"), (-0.146, 0.052, "jacket")],
-        seed, folds=0.075, steps=110,
+        f"sleeve_{side}", rig, elbow,
+        [(-0.600, 0.002, "jacket"), (-0.595, 0.026, "jacket"), (-0.582, 0.043, "jacket"), (-0.555, 0.056, panel), (-0.500, 0.060, panel), (-0.400, 0.055, panel), (-0.315, 0.052, panel), (-0.309, 0.055 if seam == "cream" else 0.052, seam),
+         (-0.250, 0.052, panel), (-0.200, 0.053, panel), (-0.196, 0.056, "cream"), (-0.166, 0.055, "jacket"), (-0.161, 0.045, "jacket")],
+        seed, folds=0.075, steps=130,
     )
 
 
 def cuff(part, y, radius, width, mat, thickness=0.004):
-    """A strap or ring around the forearm."""
-    profile = [(-1, 0), (-0.8, 1), (0.8, 1), (1, 0)]
-    sides = 32
+    """A worn leather strap around the wrist: rounded at the edges, a little wider towards the arm, and never quite round."""
+    profile = [(-1, 0), (-0.94, 0.6), (-0.8, 1), (-0.3, 0.8), (0.3, 0.75), (0.8, 1), (0.94, 0.6), (1, 0)]
+    sides = 40
     verts, faces = [], []
     for px, pr in profile:
         for j in range(sides):
             a = 2 * math.pi * j / sides
-            r = radius + pr * thickness
-            verts.append((math.cos(a) * r, y + px * width / 2, math.sin(a) * r * 0.94))
+            at = y + px * width / 2
+            worn = 0.0016 * noise.noise(Vector((math.cos(a) * 1.6, math.sin(a) * 1.6, at * 40)))
+            r = radius - (at + 0.03) * 0.05 + pr * thickness + worn
+            verts.append((math.cos(a) * r, at + worn, math.sin(a) * r * 0.9))
     for i in range(len(profile) - 1):
         for j in range(sides):
             k = (j + 1) % sides
             faces.append((i * sides + j, i * sides + k, (i + 1) * sides + k, (i + 1) * sides + j))
-    part.add(verts, faces, mat)
+    part.add(verts, faces, mat, True)
 
 
 # ---------------------------------------------------------------- Pom
@@ -577,6 +614,7 @@ def build_right():
     wrist.tube([(0, 0, 0.007), (0, 0, 0.011)], 0.008, "brass", sides=20, smooth=False)
     wrist.at()
     bind(wrist.build(), rig, "forearm")
+    finish_glove(rig, chains)
     dress(rig, "right", 2)
 
     head = pom()
@@ -604,57 +642,388 @@ def build_left():
         one = Part(f"ring_{name}")
         one.tube([c - d * 0.002, c + d * 0.002], radius * 1.02, "brass", sides=20)
         bind(one.build(), rig, f"{name}_1")
+    pads = Part("pads")
+    for name in ("index", "middle", "ring", "pinky"):
+        p = chains[name][0][0]
+        pads.blob((p.x, p.y + 0.001, p.z + 0.0085), (0.0098, 0.0125, 0.0062), "glove_light", rings=8, sides=12)
+    bind(pads.build(), rig, "hand")
+    finish_glove(rig, chains)
     dress(rig, "left", 7)
     return rig
 
 
-THIGH, SHIN = 0.44, 0.44
+# ---------------------------------------------------------------- the body
+
+# Pim stands on z = 0 and faces +Y, with the right side at +X. `game/body/legs.ts` poses the same joints.
+ANKLE, KNEE, HIP, HIP_X, KNEE_X = 0.08, 0.48, 0.90, 0.085, 0.078
+WAIST, SHOULDER = 1.05, 1.385
+HEM, WAISTBAND = 0.158, 1.0
+
+# Height, half width, depth in front and behind.
+TRUNK = [
+    (0.800, 0.095, 0.045, 0.070), (0.840, 0.140, 0.072, 0.100), (0.885, 0.162, 0.086, 0.114), (0.935, 0.157, 0.088, 0.108), (0.985, 0.140, 0.083, 0.088),
+    (1.050, 0.119, 0.077, 0.072), (1.110, 0.123, 0.081, 0.076), (1.190, 0.135, 0.092, 0.086), (1.255, 0.141, 0.100, 0.090), (1.320, 0.146, 0.088, 0.090),
+    (1.375, 0.140, 0.070, 0.082), (1.410, 0.104, 0.060, 0.072), (1.440, 0.063, 0.054, 0.062), (1.475, 0.054, 0.050, 0.054), (1.500, 0.053, 0.050, 0.052),
+]
+# Height, center across, half width, depth in front and behind.
+LEG = [
+    (0.100, 0.080, 0.040, 0.040, 0.041), (0.150, 0.080, 0.041, 0.040, 0.043), (0.200, 0.080, 0.041, 0.038, 0.047), (0.270, 0.080, 0.047, 0.041, 0.059),
+    (0.335, 0.080, 0.052, 0.045, 0.065), (0.400, 0.079, 0.050, 0.048, 0.057), (0.445, 0.078, 0.050, 0.055, 0.050), (0.485, 0.078, 0.053, 0.060, 0.049),
+    (0.530, 0.079, 0.056, 0.058, 0.055), (0.600, 0.081, 0.063, 0.066, 0.063), (0.690, 0.085, 0.073, 0.076, 0.073), (0.780, 0.087, 0.079, 0.081, 0.084), (0.840, 0.084, 0.077, 0.081, 0.094), (0.890, 0.074, 0.074, 0.076, 0.088), (0.940, 0.060, 0.060, 0.050, 0.060),
+]
 
 
-def build_leg():
-    """The right leg, hip at -Y and ankle at the origin, with the knee cap facing +Z. The game mirrors it."""
-    data = bpy.data.armatures.new("pim_leg")
-    rig = bpy.data.objects.new("pim_leg", data)
+def smoothstep(x, a, b):
+    t = max(0.0, min(1.0, (x - a) / (b - a)))
+    return t * t * (3 - 2 * t)
+
+
+def sample(table, z):
+    """A smooth curve through the rows of a table, by its first column."""
+    i = max(0, min(len(table) - 2, next((i for i in range(len(table) - 1) if z <= table[i + 1][0]), len(table) - 2)))
+    a, b = table[i], table[i + 1]
+    before, after = table[max(0, i - 1)], table[min(len(table) - 1, i + 2)]
+    span = b[0] - a[0]
+    t = max(0.0, min(1.0, (z - a[0]) / span))
+    out = []
+    for p, q, r, s in zip(before[1:], a[1:], b[1:], after[1:]):
+        into = (r - p) / max(1e-6, b[0] - before[0]) * span
+        away = (s - q) / max(1e-6, after[0] - a[0]) * span
+        out.append((2 * t**3 - 3 * t**2 + 1) * q + (t**3 - 2 * t**2 + t) * into + (3 * t**2 - 2 * t**3) * r + (t**3 - t**2) * away)
+    return out
+
+
+def oval(angle, width, front, back, square=2.25):
+    """A rounded cross-section, deeper on one side than the other. Zero degrees is the right side, and ninety the front."""
+    c, s = math.cos(angle), math.sin(angle)
+    k = (abs(c) ** square + abs(s) ** square) ** (-1 / square)
+    return c * k * width, s * k * (front if s > 0 else back)
+
+
+def loft(part, rows, mat, sides=48, caps=True):
+    """Joins rows of points, each a closed ring, into one skin."""
+    verts = [p for row in rows for p in row]
+    faces = [(i * sides + j, i * sides + (j + 1) % sides, (i + 1) * sides + (j + 1) % sides, (i + 1) * sides + j) for i in range(len(rows) - 1) for j in range(sides)]
+    if caps:
+        faces += [tuple(range(sides))[::-1], tuple(range((len(rows) - 1) * sides, len(rows) * sides))]
+    part.add(verts, faces, mat, True)
+
+
+def ring(z, width, front, back, x=0.0, sides=48, square=2.25):
+    return [(x + px, py, z) for px, py in (oval(2 * math.pi * j / sides, width, front, back, square) for j in range(sides))]
+
+
+def fuse(obj, voxel, iterations, ratio):
+    for kind, values in (("REMESH", {"mode": "VOXEL", "voxel_size": voxel}), ("SMOOTH", {"iterations": iterations}), ("DECIMATE", {"ratio": ratio})):
+        modifier = obj.modifiers.new(kind, kind)
+        for key, value in values.items():
+            setattr(modifier, key, value)
+    mesh = bpy.data.meshes.new_from_object(obj.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+    obj.modifiers.clear()
+    obj.data = mesh
+    mesh.polygons.foreach_set("use_smooth", [True] * len(mesh.polygons))
+
+
+def wrinkle(p, across, along, seed):
+    """Folds in cloth: broad planes that meet in soft creases. Zero on average."""
+    n = noise.noise(Vector((p.x * across + seed, p.y * across, p.z * along)))
+    return 0.24 - abs(n) * 1.5
+
+
+def cloth_folds(p):
+    """How far the cloth of the top and trousers stands out at a point, in meters."""
+    side = 1 if p.x > 0 else -1
+    lean = Vector((p.x, p.y, p.z + 0.35 * p.y + 0.12 * side * p.x))
+    behind = smoothstep(-p.y, -0.01, 0.04)
+    knee = math.exp(-(((p.z - KNEE) / 0.05) ** 2))
+    ankle = math.exp(-(((p.z - 0.19) / 0.045) ** 2))
+    groin = math.exp(-(((p.z - 0.845 - 0.25 * (abs(p.x) - 0.08)) / 0.045) ** 2)) * smoothstep(p.y, 0.0, 0.05)
+    seat = math.exp(-(((p.z - 0.79) / 0.03) ** 2)) * behind
+    waist = math.exp(-(((p.z - 1.07) / 0.05) ** 2))
+    folds = wrinkle(lean, 9, 34, 3) * (0.0085 * knee * (0.45 + 0.55 * behind) + 0.0075 * ankle + 0.0028 * groin + 0.0022 * seat + 0.0055 * waist)
+    return folds + 0.0022 * noise.noise(p * 11) + 0.0016 * wrinkle(lean, 7, 12, 8)
+
+
+def tent(x):
+    """Shares a point at x, from -1 to 1 across a joint, between the bone behind it, the half-bent joint, and the bone ahead."""
+    x = max(-1.0, min(1.0, x))
+    k = smoothstep(abs(x), 0, 1)
+    return (k if x < 0 else 0, 1 - k, k if x > 0 else 0)
+
+
+def body_weights(p):
+    """Which bones move a point of the clothes or the skin under them."""
+    side = "r" if p.x > 0 else "l"
+    if p.z > 0.94:
+        hips, waist, chest = tent((p.z - WAIST) / 0.09)
+        return {"hips": hips, "waist": waist, "chest": chest}
+    if p.z > KNEE + 0.09:
+        # The crease runs from the hip bone down to the crotch, and the seat stretches further than the front.
+        crease = p.z - 0.862 - 0.45 * (abs(p.x) - HIP_X)
+        thigh, groin, hips = tent((crease + 0.012) / (0.052 + 0.03 * smoothstep(-p.y, 0, 0.08)))
+        own = smoothstep(abs(p.x), 0.0, 0.028) if p.z > 0.78 else 1
+        return {f"thigh_{side}": thigh * own, f"groin_{side}": groin * own, "hips": hips + (1 - own) * (thigh + groin)}
+    if p.z > 0.2:
+        shin, knee, thigh = tent((p.z - KNEE) / 0.075)
+        return {f"shin_{side}": shin, f"knee_{side}": knee, f"thigh_{side}": thigh}
+    foot = smoothstep(-p.z, -0.115, -0.075)
+    return {f"shin_{side}": 1 - foot, f"foot_{side}": foot}
+
+
+def skin_to(obj, rig, weights):
+    """`weights` gives the share of each bone at a point."""
+    groups = {}
+    for v in obj.data.vertices:
+        shares = {bone: w for bone, w in weights(v.co).items() if w > 0.002}
+        total = sum(shares.values())
+        for bone, w in shares.items():
+            group = groups.get(bone) or groups.setdefault(bone, obj.vertex_groups.new(name=bone))
+            group.add([v.index], w / total, "REPLACE")
+    parent_to_rig(obj, rig)
+
+
+def wrap_uvs(obj):
+    """Wraps cloth around the trunk and each leg. One unit is one meter."""
+    layer = obj.data.uv_layers.active or obj.data.uv_layers.new(name="UVMap")
+    for polygon in obj.data.polygons:
+        c = polygon.center
+        leg = c.z < 0.85
+        x, radius = ((HIP_X if c.x > 0 else -HIP_X), 0.066) if leg else (0, 0.125)
+        middle = math.atan2(c.y, c.x - x)
+        for loop in polygon.loop_indices:
+            p = obj.data.vertices[obj.data.loops[loop].vertex_index].co
+            turn = math.atan2(p.y, p.x - x) - middle
+            layer.data[loop].uv = ((middle + math.atan2(math.sin(turn), math.cos(turn))) * radius, p.z)
+
+
+def clothes(rig):
+    """The top and trousers, one surface from the collar to the hems."""
+    part = Part("clothes")
+    heights = [0.80 + 0.70 * i / 70 for i in range(71)]
+    loft(part, [ring(z, *sample(TRUNK, z)) for z in heights], "trousers")
+    for side in (-1, 1):
+        rows = []
+        for i in range(85):
+            z = 0.10 + 0.84 * i / 84
+            x, width, front, back = sample(LEG, z)
+            rows.append(ring(z, width, front, back, side * x))
+        loft(part, rows, "trousers")
+        part.blob((side * 0.074, -0.052, 0.868), (0.074, 0.070, 0.080), "trousers", rings=16, sides=24)
+        part.blob((side * 0.062, 0.052, 1.262), (0.060, 0.058, 0.060), "trousers", rings=16, sides=24)
+        part.blob((side * KNEE_X, 0.030, KNEE + 0.008), (0.036, 0.034, 0.044), "trousers", rings=12, sides=20)
+    obj = part.build()
+    fuse(obj, 0.0055, 9, 1.0)
+    mesh = obj.data
+    normals = [v.normal.copy() for v in mesh.vertices]
+    for v, n in zip(mesh.vertices, normals):
+        v.co += n * cloth_folds(v.co)
+    reduce = obj.modifiers.new("reduce", "DECIMATE")
+    reduce.ratio = 0.2
+    mesh = bpy.data.meshes.new_from_object(obj.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+    obj.modifiers.clear()
+    obj.data = mesh
+
+    # Straight cuts at the hems and the waistband.
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    for z in (HEM, WAISTBAND):
+        bmesh.ops.bisect_plane(bm, geom=[*bm.verts, *bm.edges, *bm.faces], plane_co=(0, 0, z), plane_no=(0, 0, 1), clear_inner=z == HEM)
+    hems = {side: [v.co.copy() for v in bm.verts if v.is_boundary and v.co.x * side > 0] for side in (-1, 1)}
+    bm.to_mesh(mesh)
+    bm.free()
+    mesh.materials.clear()
+    for name in ("trousers", "indigo"):
+        mesh.materials.append(material(name))
+    for polygon in mesh.polygons:
+        polygon.material_index = 1 if polygon.center.z > WAISTBAND else 0
+        polygon.use_smooth = True
+    wrap_uvs(obj)
+    skin_to(obj, rig, body_weights)
+
+    # A turned hem on each leg.
+    part = Part("hems")
+    for side, edge in hems.items():
+        x = side * sample(LEG, HEM)[0]
+        edge.sort(key=lambda p: math.atan2(p.y, p.x - x))
+        part.tube([*edge, edge[0]], 0.0028, "trousers", 6, caps=False)
+    skin_to(part.build(), rig, body_weights)
+
+
+def belt(rig):
+    part = Part("belt")
+    sides = 64
+    band = [(-0.020, 0.002), (-0.019, 0.007), (0.013, 0.007), (0.014, 0.001)]
+    rows = []
+    for dz, out in band:
+        width, front, back = sample(TRUNK, WAISTBAND + dz)
+        rows.append(ring(WAISTBAND + dz, width + out, front + out + 0.001, back + out, sides=sides))
+    loft(part, rows, "glove", sides, caps=False)
+    front = sample(TRUNK, WAISTBAND)[1]
+    part.box((0, front + 0.010, WAISTBAND - 0.003), (0.046, 0.007, 0.030), "brass")
+    part.box((0, front + 0.0125, WAISTBAND - 0.003), (0.030, 0.006, 0.016), "glove")
+    for side in (-1, 1):
+        for dx in (0.062, 0.112):
+            width, depth, _ = sample(TRUNK, WAISTBAND)
+            y = depth * max(0.0, 1 - (dx / width) ** 2.25) ** (1 / 2.25)
+            part.at(side * dx, y + 0.008, WAISTBAND - 0.003, rz=-side * dx * 5)
+            part.box((0, 0, 0), (0.011, 0.006, 0.042), "trousers")
+        part.at()
+    obj = part.build()
+    skin_to(obj, rig, body_weights)
+
+
+def jacket(rig):
+    """Cropped and worn open, with a standing collar. The sleeves belong to the arms."""
+    shell = [
+        (1.110, 0.146, 0.116, 0.104), (1.150, 0.152, 0.121, 0.106), (1.210, 0.156, 0.130, 0.107), (1.265, 0.159, 0.133, 0.107), (1.325, 0.162, 0.112, 0.105),
+        (1.375, 0.158, 0.086, 0.096), (1.408, 0.122, 0.071, 0.084), (1.430, 0.088, 0.064, 0.074), (1.450, 0.078, 0.064, 0.070), (1.490, 0.084, 0.074, 0.074),
+    ]
+    columns, rows = 72, 40
+
+    def gap(z):
+        """Half the opening at the front, as an angle. It is widest at the collar and the hem."""
+        return 0.24 + 0.55 * smoothstep(z, 1.30, 1.47) + 0.16 * smoothstep(-z, -1.22, -1.11)
+
+    def point(i, j):
+        z = shell[0][0] + (shell[-1][0] - shell[0][0]) * i / rows
+        width, front, back = sample(shell, z)
+        t = j / columns
+        turn = math.pi / 2 + gap(z) + (2 * math.pi - 2 * gap(z)) * t
+        x, y = oval(turn, width, front, back)
+        edge = min(t, 1 - t) * columns
+        p = Vector((x, y, z))
+        out = Vector((x, y * 1.4, 0)).normalized()
+        hem = 1 - smoothstep(z, 1.11, 1.20)
+        folds = 0.0085 * wrinkle(Vector((x, y, z + 0.5 * abs(x))), 8, 15, 21) * smoothstep(edge, 0, 8) + 0.004 * hem * math.sin(turn * 7)
+        # The front edges stand away from the chest and roll back at the collar.
+        lapel = (1 - smoothstep(edge, 0, 9)) * (0.007 + 0.014 * smoothstep(z, 1.36, 1.46))
+        p += out * (folds + lapel)
+        p.z -= 0.010 * hem * smoothstep(y, 0.0, 0.1)
+        return p
+
+    grid = [[point(i, j) for j in range(columns + 1)] for i in range(rows + 1)]
+    part = Part("jacket")
+    verts = [p for row in grid for p in row]
+    faces = [(i * (columns + 1) + j, i * (columns + 1) + j + 1, (i + 1) * (columns + 1) + j + 1, (i + 1) * (columns + 1) + j) for i in range(rows) for j in range(columns)]
+    part.add(verts, faces, "jacket", True, [((j / columns) * 0.86, verts[i * (columns + 1) + j].z) for i in range(rows + 1) for j in range(columns + 1)])
+    obj = part.build()
+    face_outwards(obj)
+    solid = obj.modifiers.new("solid", "SOLIDIFY")
+    solid.thickness, solid.offset = 0.0045, 1
+    obj.data = bpy.data.meshes.new_from_object(obj.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+    obj.modifiers.clear()
+
+    trim = Part("trim")
+    outer = lambda i, j, lift: grid[i][j] + Vector((grid[i][j].x, grid[i][j].y * 1.4, 0)).normalized() * lift
+    # A zip along each edge, and a pale seam above the hem like the one in the paintings.
+    for j in (0, columns):
+        trim.tube([outer(i, j, 0.0025) for i in range(0, rows + 1)], 0.0034, "brass", 8)
+    trim.tube([outer(3, j, 0.0050) for j in range(1, columns)], 0.0016, "cream", 6)
+    trim.tube([outer(0, j, 0.0022) for j in range(0, columns + 1)], 0.0036, "jacket", 8)
+    trim.tube([outer(rows, j, 0.0022) for j in range(0, columns + 1)], 0.0036, "jacket", 8)
+    pull = outer(round(rows * 0.18), columns, 0.007)
+    trim.box((pull.x, pull.y, pull.z - 0.012), (0.007, 0.004, 0.026), "ceramic")
+    for each in (obj, trim.build()):
+        skin_to(each, rig, lambda p: {"chest": smoothstep(p.z, 1.04, 1.22), "waist": 1 - smoothstep(p.z, 1.04, 1.22)})
+
+
+# Along the foot: half width, height of the upper, and height of the ground under the sole.
+SHOE = [
+    (-0.068, 0.010, 0.050, 0.010), (-0.062, 0.022, 0.066, 0.004), (-0.045, 0.031, 0.083, 0.000), (-0.015, 0.0345, 0.091, 0.0), (0.020, 0.0345, 0.092, 0.0), (0.050, 0.036, 0.082, 0.0),
+    (0.085, 0.041, 0.066, 0.0), (0.120, 0.0455, 0.053, 0.0), (0.150, 0.0445, 0.046, 0.002), (0.175, 0.036, 0.040, 0.007), (0.190, 0.024, 0.034, 0.012), (0.197, 0.010, 0.028, 0.016),
+]
+BALL = 0.112
+
+
+def shoe(rig, side):
+    """A low trainer with a worn pale sole, on the foot at `side`."""
+    tag = "r" if side > 0 else "l"
+    foot_x = side * 0.080
+
+    def middle(y):
+        # The foot curves in towards the big toe.
+        return foot_x - side * 0.010 * smoothstep(y, 0.07, 0.19) + side * 0.004 * smoothstep(y, 0.0, 0.1) * (1 - smoothstep(y, 0.12, 0.19))
+
+    def section(y, a, lift=0.0):
+        """A point on the upper. `a` runs over the instep, from the right side at 0 to the left at pi."""
+        width, top, ground = sample(SHOE, y)
+        low = ground + 0.012
+        c, s = math.cos(a), math.sin(a)
+        # Full at the sides and narrower along the instep.
+        narrow = 1 - 0.42 * max(0, s) ** 1.6 * (1 - smoothstep(y, 0.10, 0.17))
+        return Vector((middle(y) + c * (width * narrow * 0.97 + lift), y, low + (top - low) * (0.5 + 0.5 * s) ** 0.85 + lift * s))
+
+    def sole(y, sides=36):
+        width, _, ground = sample(SHOE, y)
+        thick = 0.020 + 0.009 * (1 - smoothstep(y, -0.02, 0.09))
+        flat = [oval(2 * math.pi * j / sides, 1, 1, 1, 5) for j in range(sides)]
+        return [(middle(y) + x * (width + 0.0035 - 0.0015 * z), y * 1.012, ground + thick * (0.5 + 0.5 * z)) for x, z in flat]
+
+    skin = Part(f"upper_{tag}")
+    along = [SHOE[0][0] + (SHOE[-1][0] - SHOE[0][0]) * (1 - math.cos(math.pi * i / 44)) / 2 for i in range(45)]
+    loft(skin, [[section(y, 2 * math.pi * j / 36) for j in range(36)] for y in along], "glove", 36)
+    skin.tube([(foot_x, -0.012, 0.070), (foot_x, -0.006, 0.100)], [0.034, 0.033], "glove", 28)
+    obj = skin.build()
+    fuse(obj, 0.0028, 4, 0.4)
+    for polygon in obj.data.polygons:
+        polygon.material_index = 0
+    layer = obj.data.uv_layers.active or obj.data.uv_layers.new(name="UVMap")
+    for loop in obj.data.loops:
+        p = obj.data.vertices[loop.vertex_index].co
+        layer.data[loop.index].uv = (p.y, p.z + abs(p.x - foot_x) * 0.6)
+
+    part = Part(f"shoe_{tag}")
+    loft(part, [sole(y) for y in along], "cream", 36)
+    # The tongue, five laces and a toe guard lie on the upper.
+    def patch(ys, start, end, lift, mat, steps=12):
+        rows = [[section(y, start + (end - start) * k / steps, lift) for k in range(steps + 1)] for y in ys]
+        n = steps + 1
+        part.add([p for row in rows for p in row], [(i * n + k, i * n + k + 1, i * n + k + n + 1, i * n + k + n) for i in range(len(rows) - 1) for k in range(steps)], mat, True)
+
+    patch([0.026 + 0.072 * i / 8 for i in range(9)], 1.0, math.pi - 1.0, 0.0012, "glove_light")
+    patch([0.150 + 0.042 * i / 8 for i in range(9)], 0.0, math.pi, 0.0010, "glove_light")
+    for i in range(5):
+        y = 0.036 + 0.0135 * i
+        lean = 0.004 * (1 if i % 2 else -1)
+        part.tube([section(y + lean * (k / 4 - 1), 0.85 + (math.pi - 1.7) * k / 8, 0.0030) for k in range(9)], 0.0023, "cream", 7)
+    collar = [(foot_x + math.cos(a) * 0.0315, -0.009 + math.sin(a) * 0.033, 0.0965 + 0.007 * math.sin(a) ** 2) for a in (2 * math.pi * j / 28 for j in range(29))]
+    part.tube(collar, 0.0042, "glove", 8, caps=False)
+    details = part.build()
+
+    def flex(p):
+        toe = smoothstep(p.y, BALL - 0.022, BALL + 0.022)
+        return {f"toe_{tag}": toe, f"foot_{tag}": 1 - toe}
+
+    for each in (obj, details):
+        skin_to(each, rig, flex)
+
+    leg = Part(f"ankle_{tag}")
+    leg.tube([(foot_x, -0.006, 0.085), (foot_x, -0.006, 0.112), (foot_x, -0.005, 0.128), (foot_x, -0.005, 0.129)], [0.0315, 0.0300, 0.0310, 0.029], "ink", 24, caps=False)
+    leg.tube([(foot_x, -0.005, 0.118), (foot_x, -0.004, 0.150), (foot_x, -0.004, 0.200)], [0.0285, 0.0290, 0.0340], "skin", 24, caps=False)
+    skin_to(leg.build(), rig, body_weights)
+
+
+def build_body():
+    """Everything of Pim but the arms, as one body in cloth with bones from the chest to the toes."""
+    data = bpy.data.armatures.new("pim_body")
+    rig = bpy.data.objects.new("pim_body", data)
     bpy.context.scene.collection.objects.link(rig)
     bpy.context.view_layer.objects.active = rig
     bpy.ops.object.mode_set(mode="EDIT")
-    for label, head, tail, parent in (("thigh", -THIGH - SHIN, -SHIN, None), ("shin", -SHIN, 0, "thigh"), ("foot", 0, 0.09, "shin")):
-        b = data.edit_bones.new(label)
-        b.head, b.tail = (0, head, 0), (0, tail, 0)
-        b.align_roll(Vector((0, 0, 1)))
-        b.parent = data.edit_bones[parent] if parent else None
+    joints = {"hips": (0, 0, HIP), "waist": (0, 0, WAIST), "chest": (0, 0, SHOULDER)}
+    for tag, side in (("r", 1), ("l", -1)):
+        joints |= {
+            f"groin_{tag}": (side * HIP_X, 0, HIP), f"thigh_{tag}": (side * HIP_X, 0, HIP), f"knee_{tag}": (side * KNEE_X, 0, KNEE), f"shin_{tag}": (side * KNEE_X, 0, KNEE),
+            f"foot_{tag}": (side * 0.080, 0, ANKLE), f"toe_{tag}": (side * 0.080, BALL, 0.012),
+        }
+    # Every bone rests upright and unparented, because the game places each one directly.
+    for label, at in joints.items():
+        bone = data.edit_bones.new(label)
+        bone.head, bone.tail = at, Vector(at) + Vector((0, 0, 0.05))
     bpy.ops.object.mode_set(mode="OBJECT")
-    limb("trousers", rig, -SHIN, ("thigh", "shin"), [(-0.90, 0.105, "indigo"), (-0.70, 0.094, "indigo"), (-SHIN, 0.072, "indigo"), (-0.27, 0.070, "indigo"), (-0.10, 0.056, "indigo"), (-0.07, 0.048, "cream"), (-0.055, 0.046, "cream")], 12, folds=0.08, steps=90)
-    shoe = Part("shoe")
-    # The sole lies at y = 0.085 and the toe points towards +Z.
-    shoe.tube([(0, -0.07, -0.005), (0, -0.01, 0.0), (0, 0.035, 0.01)], [0.043, 0.045, 0.05], "glove", 18)
-    shoe.blob((0, 0.040, 0.045), (0.048, 0.044, 0.105), "glove", rings=14, sides=18)
-    shoe.blob((0, 0.046, 0.125), (0.047, 0.032, 0.055), "cream", rings=12, sides=18)
-    shoe.blob((0, 0.066, 0.055), (0.054, 0.020, 0.135), "coral", rings=12, sides=20)
-    for i in range(4):
-        shoe.beam((-0.03, -0.004 + i * 0.002, 0.045 + i * 0.022), (0.03, -0.004 + i * 0.002, 0.045 + i * 0.022), 0.008, "cream")
-    bind(shoe.build(), rig, "foot")
+    clothes(rig)
+    belt(rig)
+    jacket(rig)
+    for side in (1, -1):
+        shoe(rig, side)
     return rig
-
-
-def build_torso():
-    """Pim from the collarbones (y = 0) down to the hips, as seen when looking down. The chest faces +Z."""
-    part = Part("torso")
-    rings = [(0.035, 0.002, 0.002, "cream"), (0.03, 0.045, 0.045, "cream"), (0.0, 0.062, 0.058, "cream"), (-0.02, 0.10, 0.075, "indigo"), (-0.08, 0.165, 0.10, "jacket"), (-0.20, 0.175, 0.118, "jacket"), (-0.33, 0.160, 0.112, "jacket"), (-0.345, 0.150, 0.100, "cream"),
-             (-0.36, 0.142, 0.095, "indigo"), (-0.45, 0.138, 0.093, "indigo"), (-0.52, 0.150, 0.10, "glove"), (-0.555, 0.152, 0.102, "glove"), (-0.66, 0.16, 0.11, "indigo")]
-    sides = 40
-    for (y0, w0, d0, _), (y1, w1, d1, mat) in zip(rings, rings[1:]):
-        verts = []
-        for y, w, d in ((y0, w0, d0), (y1, w1, d1)):
-            for j in range(sides):
-                a = 2 * math.pi * j / sides
-                fold = 1 + 0.05 * noise.noise(Vector((math.cos(a) * 1.4, y * 9, math.sin(a) * 1.4)))
-                verts.append((math.cos(a) * w * fold, y, math.sin(a) * d * fold))
-        part.add(verts, [(j, (j + 1) % sides, sides + (j + 1) % sides, sides + j) for j in range(sides)], mat, True)
-    # The harlequin panel and a crooked zip.
-    panel = [(0.02 + 0.13 * u, -0.09 - 0.22 * v, 0.0) for v in (0, 0.25, 0.5, 0.75, 1) for u in (0, 0.33, 0.66, 1)]
-    verts = [(x, y, 0.122 * math.sqrt(max(0, 1 - (x / 0.18) ** 2)) + 0.004) for x, y, _ in panel]
-    part.add(verts, [(r * 4 + c, r * 4 + c + 1, r * 4 + c + 5, r * 4 + c + 4) for r in range(4) for c in range(3)], "harlequin", True, [(x * 14, y * 9) for x, y, _ in panel])
-    part.tube([(0.015, -0.07, 0.108), (0.0, -0.18, 0.126), (-0.02, -0.34, 0.118)], 0.005, "ceramic", 6)
-    part.box((0, -0.538, 0.103), (0.05, 0.03, 0.012), "brass")
-    return part.build()

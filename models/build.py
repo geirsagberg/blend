@@ -20,8 +20,7 @@ import pim  # noqa: E402
 MODELS = {
     "pim-right-with-pom": pim.build_right,
     "pim-left": pim.build_left,
-    "pim-leg": pim.build_leg,
-    "pim-torso": pim.build_torso,
+    "pim-body": pim.build_body,
     "solar-fan": city.solar_fan,
     "tree": city.tree,
     "far-tree": city.far_tree,
