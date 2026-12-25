@@ -68,6 +68,8 @@ async function start() {
       const { stand, yaw, pitch, weather } = PLACES.find((p) => p.name === place)!.views[name];
       game.resize(width, height);
       game.keepWeather(weather);
+      // Some views hang in the air, where the arms would reach out in front of the place.
+      game.arms.visible = false;
       const play = (p: Player): Input => {
         p.position.fromArray(stand);
         p.velocity.set(0, 0, 0);

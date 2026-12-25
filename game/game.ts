@@ -68,6 +68,7 @@ export async function createGame(canvas: HTMLCanvasElement, keep?: WeatherName, 
   return {
     player,
     head,
+    arms: pim.arms,
     /** What the sky is doing. */
     weather: forecast.now,
     /** Keeps one weather, or lets it change along the route again. */

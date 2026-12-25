@@ -254,7 +254,10 @@ function layOut() {
   }
 
   // ---------------------------------------------------------------- the lower city
-  build("ground", boxAt(0, GROUND, (170 + QUAY) / 2, 2 * FOOT + 30, 8, 170 - QUAY));
+  const around = ([x0, x1, z0, z1]: number[], [a, b, c, d]: number[]) =>
+    [[x0, x1, Math.max(z0, d), z1], [x0, x1, z0, Math.min(z1, c)], [x0, Math.min(x1, a), Math.max(z0, c), Math.min(z1, d)], [Math.max(x0, b), x1, Math.max(z0, c), Math.min(z1, d)]].filter(([a, b, c, d]) => a < b && c < d);
+  const ground = PLACES.flatMap(({ dug }) => (dug ? [dug] : [])).reduce((parts, hole) => parts.flatMap((part) => around(part, hole)), [[-FOOT - 15, FOOT + 15, QUAY, 170]]);
+  build("ground", ...ground.map(([x0, x1, z0, z1]) => boxAt((x0 + x1) / 2, GROUND, (z0 + z1) / 2, x1 - x0, 8, z1 - z0)));
   // At the end of the orchard line stands the fruit house, by the water.
   const fruitHouse = boxAt(-13, 1, -428, 20, 25, 26);
   if (!placeAt(-13, -428)) blocks.push(fruitHouse);
