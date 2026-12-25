@@ -1,6 +1,6 @@
 # Building a place
 
-A place is one painting made real, and it can be added or taken out without touching the others. [The map](../../../concepts/places/README.md) says where each lies. Its folder in `concepts/places` holds the paintings and notes for builders.
+A place is one painting made real, and it can be added or taken out without touching the others. [The map](../../../concepts/places/README.md) says where each lies. Its folder in `concepts/places` holds the paintings and notes for builders. `bun run capture --map <file>` draws the city from above as it is now.
 
 | File | What it holds |
 | --- | --- |

@@ -53,7 +53,7 @@ The materials and skies come from [Poly Haven](https://polyhaven.com) under CC0.
 
 ## Direction
 
-The [art bible](concepts/art-bible.md) says how Blend should look and which paintings to follow. Read it before making art, models or shaders.
+The [art bible](concepts/art-bible.md) says how Blend should look and which paintings to follow. Read it before making art, models or shaders. The [map](https://geirsagberg.github.io/blend/map/) shows the city from above, and each place opens its paintings.
 
 ## The swing
 

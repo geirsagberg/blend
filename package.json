@@ -5,7 +5,7 @@
   "scripts": {
     "models": "uv run models/build.py",
     "textures": "uv run textures/pack.py",
-    "build": "bun build game/index.html --minify --outdir dist && mkdir -p dist/models dist/textures && cp models/*.glb dist/models/ && cp textures/*.avif dist/textures/",
+    "build": "bun build game/index.html game/map/index.html --minify --root game --outdir dist && mkdir -p dist/models dist/textures && bun game/map/copy.ts && cp models/*.glb dist/models/ && cp textures/*.avif dist/textures/",
     "play": "bun --hot game/serve.ts",
     "capture": "bun game/capture/capture.ts"
   },
