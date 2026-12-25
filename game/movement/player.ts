@@ -444,7 +444,8 @@ function startVault(p: Player) {
     if (height > 0.38 && height <= top) break;
     height = 0;
   }
-  if (!height) return;
+  // A stair and the landing at its top are for running up, not for climbing over.
+  if (!height || solids[hit.box].surface === "stair" || (p.grounded && p.surface === "stair")) return;
   if (p.velocity.y - p.ground.y > 5.5 && height < 0.9) return;
   // The space above the ledge has to be free.
   if (raycast(probe, UP, 1.2) < 1.2) return;

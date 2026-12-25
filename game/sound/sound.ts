@@ -51,7 +51,7 @@ export function createSound<C extends Context>(context: C) {
     } else if (surface === "pitch") {
       synth.burst({ at, type: "lowpass", from: 900, to: 260, length: 0.09, gain: 0.34 * weight, pan, out: near });
       synth.burst({ at: at + 0.012, type: "highpass", from: 4200, length: 0.05, attack: 0.015, gain: 0.035 * weight, pan, out: near });
-    } else if (["street", "stop", "stall"].includes(surface)) {
+    } else if (["street", "stop", "stair", "stall"].includes(surface)) {
       synth.burst({ at, type: "bandpass", from: 1500, to: 3400, q: 0.8, length: 0.14, gain: 0.14 * weight, pan, out: near });
       synth.tone({ at, from: 105, to: 60, length: 0.08, gain: 0.2 * weight, pan, out: near });
     } else {

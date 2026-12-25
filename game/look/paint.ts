@@ -169,6 +169,29 @@ vec3 glowColor = diffuse;
   if (leafed < .5) discard;
   diffuseColor.rgb *= .55 + .8 * rib.y + .25 * smoothstep(.03, .0, abs(rib.x));
   bumpN = normalize(flatN + vec3(rib.x * 2., .4, rib.x));
+#elif KIND == 9 // into a workshop: a row of lamps, columns and flywheels in warm haze
+  vec3 to9 = normalize(cameraPosition - vWorld);
+  vec2 slant9 = vec2(abs(flatN.x) > abs(flatN.z) ? to9.z : to9.x, to9.y) / max(.3, abs(dot(to9, flatN)));
+  // What is close stands dark against the lamps and the haze further in.
+  vec2 near9 = vec2(along, vSpot.y - STREET) - slant9 * 1.6, far9 = vec2(along, vSpot.y - STREET) - slant9 * 6.;
+  vec2 lamp9 = vec2((fract(far9.x / 3.5) - .5) * 3.5, far9.y - 6.6);
+  float glow9 = smoothstep(.34, .22, length(lamp9)) * 2.2 + exp(-.75 * length(lamp9 * vec2(1., .8))) * .8;
+  float haze9 = (.10 + .16 * smoothstep(0., 7., far9.y)) * (.5 + noise(vec3(far9 * .5, 4.)));
+  haze9 *= 1. - .6 * smoothstep(.12, .06, abs(abs(fract(far9.x / 3.5) - .5) - .5) * 3.5);
+  float house9 = floor(near9.x / 7.), x9 = (fract(near9.x / 7.) - .5) * 7.;
+  vec2 hub9 = vec2(x9 - (hash(vec3(house9, 3., 1.)) - .5) * 1.6, near9.y - 2.9);
+  float wheel9 = length(hub9), spoke9 = abs(sin(atan(hub9.y, hub9.x) * 3. + house9)) * wheel9;
+  float dark9 = max(smoothstep(.2, .14, abs(wheel9 - 1.55)), step(wheel9, 1.55) * max(smoothstep(.13, .07, spoke9), step(wheel9, .3)));
+  dark9 = max(dark9, smoothstep(.12, .06, abs(near9.y - 1.9 - .5 * hash(vec3(floor(near9.x / .8), 1., house9)))) * step(1.7, abs(hub9.x)));
+  dark9 = max(dark9, step(near9.y, 1.9 + .5 * hash(vec3(floor(near9.x / .8), 1., house9))) * step(1.7, abs(hub9.x)));
+  dark9 = max(dark9, smoothstep(.13, .08, abs(near9.y - 7.)));
+  glowColor = mix(vec3(1., .40, .10), vec3(1., .64, .32), clamp(glow9, 0., 1.));
+  glowing = (haze9 + glow9) * (1. - .9 * dark9) * (.85 + .25 * hash(floor(vSpot / .63)));
+  diffuseColor.rgb = vec3(.015, .018, .02);
+#elif KIND == 10 // a net. Far away its cords thin out instead of flickering.
+  vec2 g10 = vec2(along + vSpot.y, along - vSpot.y) / .19, wide10 = max(fwidth(g10), vec2(1e-4)), cord10 = max(vec2(.08), wide10);
+  vec2 on10 = smoothstep(cord10, cord10 * .5, abs(fract(g10) - .5)) * (.08 / cord10);
+  if (max(on10.x, on10.y) < fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))))) discard;
 #endif
 
 #ifdef CATCH // the rail Pom looks at catches the light
@@ -277,7 +300,7 @@ export function texture(name: string, colors: boolean) {
 }
 export const texturesLoaded = () => Promise.all(loading);
 
-const KINDS = { room: 1, facade: 2, petal: 3, pitch: 4, water: 5, harlequin: 6, leaf: 7, pool: 8 };
+const KINDS = { room: 1, facade: 2, petal: 3, pitch: 4, water: 5, harlequin: 6, leaf: 7, pool: 8, hall: 9, net: 10 };
 /** Pom's face is glazed, though the model calls it cream like cloth. */
 const HELD_NAMES: Record<string, string> = { cream: "mask", ceramic: "mask" };
 

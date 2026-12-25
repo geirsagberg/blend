@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { Vector3 } from "three";
-import { FIRST_CAR, STEAM, solids } from "../world/level";
+import { FIRST_CAR, STAIR, STEAM, STREET, solids } from "../world/level";
 import { createBot } from "./bot";
 import { type Event, FEEL, type Input, type Player, STEP, createPlayer, step } from "./player";
 
@@ -145,4 +145,21 @@ test("a fall out of the city returns Pim to firm footing", () => {
   expect(events.at(-1)?.kind).toBe("respawn");
   play(p, 0.5, still);
   expect(p.grounded).toBe(true);
+});
+
+test("Pim can run up the station stair from the street and back down without leaving the ground", () => {
+  const p = airborne(STAIR.x, STREET + 0.1, STAIR.to - 4);
+  play(p, 0.3, still);
+  const up = play(p, 8, press({ move: forward, yaw: Math.PI }), (p) => p.position.z > STAIR.from + 1);
+  expect(p.position.y).toBeCloseTo(STAIR.top, 1);
+  const down = play(p, 8, press({ move: forward }), (p) => p.position.z < STAIR.to - 1);
+  expect(p.position.y).toBeCloseTo(STREET, 1);
+  expect([...up, ...down].filter((e) => e.kind !== "step")).toEqual([]);
+});
+
+test("the net keeps Pim on the pitch, except where it opens for the leap", () => {
+  const p = airborne(9, 38.1, -90);
+  play(p, 3, press({ move: forward, yaw: -Math.PI / 2 }));
+  expect(p.position.x).toBeLessThan(12.8);
+  expect(p.position.y).toBeCloseTo(38, 1);
 });

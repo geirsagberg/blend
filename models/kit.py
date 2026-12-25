@@ -25,6 +25,7 @@ PALETTE = {
     "blossom": "#d4409c",
     "trunk": "#6a5590",
     "window": "#ffc987",
+    "hall": "#ffc987",
     "glass": "#7f8fd0",
     "lamp": "#ffe2ae",
     "ceramic": "#f7f0e2",

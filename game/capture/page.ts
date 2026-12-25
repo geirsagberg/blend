@@ -2,13 +2,13 @@
 import { createGame } from "../game";
 import { createBot } from "../movement/bot";
 import { WEATHERS, type WeatherName, weatherFrom } from "../look/weather";
-import { STEP, createPlayer, step } from "../movement/player";
+import { type Input, type Player, STEP, createPlayer, step } from "../movement/player";
 import { soundtrack } from "../sound/sound";
 
 const FPS = 60;
 type Size = { width: number; height: number };
 export type Clip = Size & { from: number; to: number };
-export type Still = Size & { at: number; look?: { yaw: number; pitch: number } };
+export type Still = Size & { at: number; look?: { yaw: number; pitch: number }; stand?: number[] };
 
 async function start() {
   const canvas = document.querySelector("canvas")!;
@@ -42,10 +42,16 @@ async function start() {
       await encoder.flush();
       await sent;
     },
-    async still({ at, look, width, height }: Still) {
+    async still({ at, look, stand, width, height }: Still) {
       game.resize(width, height);
       const bot = createBot();
-      for (let t = 0; t < at; t += 1 / FPS) game.frame(1 / FPS, (p) => (look && t > at - 0.4 ? { ...bot(p), ...look } : bot(p)), t > at - 1.7);
+      const play = (p: Player): Input => {
+        if (!stand) return { ...bot(p), ...look };
+        p.position.fromArray(stand);
+        p.velocity.set(0, 0, 0);
+        return { move: { x: 0, y: 0 }, yaw: 0, pitch: 0, jump: false, hook: false, ...look };
+      };
+      for (let t = 0; t < at; t += 1 / FPS) game.frame(1 / FPS, t > at - 0.4 ? play : bot, t > at - 1.7);
       await send("/still", await new Promise<Blob>((done) => canvas.toBlob((blob) => done(blob!))));
     },
     /** The same moment in every weather, side by side. */

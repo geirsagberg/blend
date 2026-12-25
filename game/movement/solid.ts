@@ -41,7 +41,8 @@ export function obstacleAhead(feet: Vector3, heading: Vector3, reach: number) {
   const chest = feet.clone();
   chest.y += 0.6;
   if (raycast(chest, heading, reach, hit) === Number.POSITIVE_INFINITY) return 0;
-  return solids[hit.box].center.y + solids[hit.box].half.y - feet.y;
+  const { surface, center, half } = solids[hit.box];
+  return surface === "stair" ? 0 : center.y + half.y - feet.y;
 }
 
 /** Distance to the first box along a ray, or Infinity. */

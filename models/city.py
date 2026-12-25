@@ -450,3 +450,117 @@ def street_lamp():
     part.tube([(0.9, 0, 5.22), (0.9, 0, 5.02)], [0.08, 0.3], "steel", 16, smooth=False)
     part.tube([(0.9, 0, 5.02), (0.9, 0, 4.98)], 0.24, "lamp", 16)
     return part.build()
+
+
+def arched_window(part, w, h, hole, sill, spring, depth, panes=(5, 5)):
+    """A brick wall in the plane y = 0 with one round-headed window, framed in stone and divided by iron bars. It faces -Y."""
+    r, n = hole / 2, 16
+    arc = [(-r * math.cos(math.pi * i / n), spring + r * math.sin(math.pi * i / n)) for i in range(n + 1)]
+    for s in (-1, 1):
+        part.box((s * (r + w / 2) / 2, depth / 2, h / 2), (w / 2 - r, depth, h), "brick")
+    part.box((0, depth / 2, sill / 2), (hole, depth, sill), "brick")
+    for (xa, za), (xb, zb) in zip(arc, arc[1:]):
+        part.add([(xa, 0, za), (xb, 0, zb), (xb, 0, h), (xa, 0, h)], [(0, 1, 2, 3)], "brick")
+        part.add([(xa, 0, za), (xb, 0, zb), (xb, depth, zb), (xa, depth, za)], [(0, 3, 2, 1)], "slab")
+    # The stones around the opening.
+    outline = [(-r, sill), *arc, (r, sill)]
+    band = 0.09 * hole**0.5 + 0.08
+    for (xa, za), (xb, zb) in zip(outline, outline[1:]):
+        def out(x, z):
+            if z <= spring:
+                return x + math.copysign(band, x), z
+            k = 1 + band / r
+            return x * k, spring + (z - spring) * k
+        (xc, zc), (xd, zd) = out(xb, zb), out(xa, za)
+        front = [(x, -0.09, z) for x, z in ((xa, za), (xb, zb), (xc, zc), (xd, zd))]
+        back = [(x, 0.02, z) for _, x, z in ((0, xa, za), (0, xb, zb), (0, xc, zc), (0, xd, zd))]
+        part.add(front + back, [(0, 1, 2, 3), (0, 4, 5, 1), (2, 6, 7, 3)], "slab")
+    part.box((0, -0.12, spring + r + band * 0.6), (band * 1.3, 0.2, band * 2.2), "slab")
+    part.box((0, -0.1, sill - 0.08), (hole + band * 2.6, 0.4, 0.16), "slab")
+    # Glass and bars.
+    y = depth * 0.7
+    part.add([(-r, y, sill), (r, y, sill), *((x, y, z) for x, z in reversed(arc))], [tuple(range(n + 3))], "hall")
+    columns, rows = panes
+    for i in range(columns + 1):
+        x = -r + hole * i / columns
+        top = spring + math.sqrt(max(0, r * r - x * x))
+        wide = 0.1 if i in (0, columns) else 0.05
+        part.box((x, y - 0.04, (sill + top) / 2), (wide, 0.09, top - sill), "frame")
+    for i in range(rows + 1):
+        z = sill + (spring + r - sill) * i / rows
+        half = r if z <= spring else math.sqrt(max(0, r * r - (z - spring) ** 2))
+        if half > 0.1:
+            part.box((0, y - 0.04, z), (half * 2, 0.09, 0.05), "frame")
+    part.tube([(x * 0.98, y - 0.04, spring + (z - spring) * 0.98) for x, z in arc], 0.06, "frame", 4, caps=False, smooth=False)
+
+
+def hall_bay():
+    """One bay of a workshop, 7 m wide and as tall as three floors, 9.6 m. It faces -Y."""
+    part = Part("hall_bay")
+    arched_window(part, 7, 9.6, 4.4, 1.3, 5.5, 0.45, (7, 8))
+    part.box((0, -0.12, 0.45), (7, 0.24, 0.9), "concrete")
+    part.box((-3.5, -0.2, 4.3), (0.95, 0.5, 8.6), "concrete")
+    part.box((-3.5, -0.2, 8.75), (1.2, 0.7, 0.3), "slab")
+    part.box((0, -0.16, 9.35), (7, 0.42, 0.5), "slab")
+    return part.build()
+
+
+def arch_bay():
+    """A small round-headed window in brick, 3 m wide and 3.4 m tall. It faces -Y."""
+    part = Part("arch_bay")
+    arched_window(part, 3, 3.4, 1.7, 0.75, 1.85, 0.24, (4, 4))
+    return part.build()
+
+
+def viaduct_arch():
+    """An iron arch between two piers 30 m apart along +Y. It carries the rails, whose head is at z = 0."""
+    part = Part("viaduct_arch")
+    rib = lambda y, drop=0: -2.3 - drop - 7.6 * (y / 14.4) ** 2
+    steps = 12
+    ys = [-14.4 + 28.8 * i / steps for i in range(steps + 1)]
+    for x in (-1.25, 1.25):
+        for drop in (0, 0.9):
+            part.tube([(x, y, rib(y, drop)) for y in ys], 0.24, "steel", 4, smooth=False)
+        for i, y in enumerate(ys):
+            part.beam((x, y, rib(y, 0.9)), (x, y, -1.8), 0.17, "steel")
+            if i < steps:
+                part.beam((x, y, rib(y, 0.9)), (x, ys[i + 1], rib(ys[i + 1])), 0.1, "steel")
+        part.box((x, 0, -1.95), (0.36, 30, 0.22), "steel")
+    for i, y in enumerate(ys):
+        part.beam((-1.25, y, rib(y, 0.9)), (1.25, y, rib(y, 0.9)), 0.14, "steel")
+        if i < steps:
+            part.beam((-1.25, y, rib(y, 0.9)), (1.25, ys[i + 1], rib(ys[i + 1], 0.9)), 0.08, "steel")
+    return part.build()
+
+
+def ring(part, a, b, radius):
+    part.tube([a, b], radius, "brass", 20, smooth=False)
+
+
+def truss_main():
+    """4 m of steam main along +X, resting on top of a truss whose rail is at z = 0."""
+    part = Part("truss_main")
+    part.tube([(-2, 0, 2.45), (2, 0, 2.45)], 0.6, "ceramic", 20, caps=False)
+    ring(part, (-0.14, 0, 2.45), (0.14, 0, 2.45), 0.68)
+    part.box((0, 0, 1.85), (0.34, 1.5, 0.22), "steel")
+    for s in (-1, 1):
+        part.beam((0, s * 0.7, 1.8), (0, s * 0.62, 2.5), 0.12, "steel")
+    return part.build()
+
+
+def truss_main_end():
+    """The main leaves the truss along +X, passes the pier at the origin and turns down."""
+    part = Part("truss_main_end")
+    part.tube(rounded_path([(-0.1, 0, 2.45), (2.1, 0, 2.45), (2.1, 0, 0)], 1.4, 8), 0.6, "ceramic", 20, caps=False)
+    ring(part, (0.45, 0, 2.45), (0.7, 0, 2.45), 0.68)
+    ring(part, (2.1, 0, 0.95), (2.1, 0, 0.7), 0.68)
+    return part.build()
+
+
+def main_drop():
+    """4 m of the same main standing up from the origin, held to a wall or a pier 2.1 m away along -X."""
+    part = Part("main_drop")
+    part.tube([(0, 0, 0), (0, 0, 4)], 0.6, "ceramic", 20, caps=False)
+    ring(part, (0, 0, 1.9), (0, 0, 2.1), 0.68)
+    part.beam((0, 0, 2), (-2.1, 0, 2), 0.16, "steel")
+    return part.build()

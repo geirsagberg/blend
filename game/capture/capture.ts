@@ -2,7 +2,7 @@
 //   bun run capture                          the whole route to concepts/prototype.mp4
 //   bun run capture --from 10 --to 20 --out clip.mp4
 //   bun run capture --to 20 --out sound.wav   only the sound
-//   bun run capture --still 1.2,3.5 --out folder [--yaw 0 --pitch -1]
+//   bun run capture --still 1.2,3.5 --out folder [--yaw 0 --pitch -1] [--stand 0,40,10]
 //   bun run capture --speed 2,12,18          frame times
 //   bun run capture --compare leap,street --out folder   every weather side by side, one sheet per view
 //   Add --weather to any of these to keep one from look/weather.ts. Without it the weather changes along the route.
@@ -15,7 +15,7 @@ import { chromium } from "playwright-core";
 import { serve } from "../serve";
 
 const text = { type: "string" } as const;
-const { values } = parseArgs({ options: { from: text, to: text, out: text, still: text, speed: text, compare: text, weather: text, yaw: text, pitch: text, size: text } });
+const { values } = parseArgs({ options: { from: text, to: text, out: text, still: text, speed: text, compare: text, weather: text, yaw: text, pitch: text, stand: text, size: text } });
 const [width, height] = (values.size ?? (values.still || values.speed || values.compare ? "1600x900" : "1920x1080")).split("x").map(Number);
 const address = () => `${server.url}capture?${new URLSearchParams(values.weather && { weather: values.weather })}`;
 /** Moments on the route that show what a weather has to handle. */
@@ -63,11 +63,12 @@ if (values.speed) {
 } else if (values.still) {
   const out = values.out ?? scratch;
   await mkdir(out, { recursive: true });
-  const look = values.yaw || values.pitch ? { yaw: Number(values.yaw ?? 0), pitch: Number(values.pitch ?? 0) } : undefined;
+  const look = values.yaw || values.pitch || values.stand ? { yaw: Number(values.yaw ?? 0), pitch: Number(values.pitch ?? 0) } : undefined;
+  const stand = values.stand?.split(",").map(Number);
   for (const at of values.still.split(",").map(Number)) {
     still = join(out, `${at.toFixed(2)}.png`);
     await page.goto(address());
-    await page.evaluate(async (r) => (await window.ready).still(r), { at, look, width, height });
+    await page.evaluate(async (r) => (await window.ready).still(r), { at, look, stand, width, height });
   }
 } else {
   const [from, to] = [Number(values.from ?? 0), Number(values.to ?? 45)];

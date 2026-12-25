@@ -16,7 +16,7 @@ export type Surface = {
   /** Light of its own. */
   glow?: number;
   /** A surface with a pattern of its own, drawn in `paint.ts`. */
-  kind?: "room" | "facade" | "petal" | "pitch" | "water" | "harlequin" | "leaf" | "pool";
+  kind?: "room" | "facade" | "petal" | "pitch" | "water" | "harlequin" | "leaf" | "pool" | "hall" | "net";
 };
 
 const concrete = { map: "concrete", tile: 2.6, rough: 0.86, stain: 0.7 };
@@ -57,7 +57,9 @@ export const SURFACES: Record<string, Surface> = {
   /** For windows, `glow` is the share of rooms with a light on. */
   window: { color: "#ffb566", rough: 0.12, kind: "room", glow: 1 },
   pane: { color: "#1c2529", rough: 0.1, kind: "room", glow: 0.36 },
-  lamp: { color: "#ffd9a0", glow: 9 },
+  /** The tall windows of the workshops. */
+  hall: { color: "#ffb566", rough: 0.12, kind: "hall", glow: 1 },
+  lamp: { color: "#ffb868", glow: 4.5 },
   glass: { color: "#1c2529", rough: 0.08, metal: 0.2 },
   solar: { color: "#bd9a68", rough: 0.2, kind: "petal" },
   // wood, cloth and leaves
@@ -89,6 +91,7 @@ export const SURFACES: Record<string, Surface> = {
   mouth: { color: "#6b1c2a", rough: 0.35 },
   cable: { map: "cloth", tile: 0.08, color: "#2b2b2e", rough: 0.5, metal: 0.4 },
   // places
+  net: { color: "#2f3a36", rough: 0.8, kind: "net" },
   pitch: { color: "#4a5b3a", rough: 0.95, kind: "pitch" },
   teal: { color: "#1f6f70", rough: 0.06, kind: "pool" },
   water: { color: "#1b2c30", rough: 0.08, kind: "water" },

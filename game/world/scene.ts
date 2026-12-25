@@ -5,7 +5,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { LAMPS } from "../look/air";
 import { drifting } from "../look/drift";
 import { paint, shared } from "../look/paint";
-import { type Box, CARS, FIRST_CAR, STREET, TRACK_LENGTH, TRAINS, alongTrack, beams, placeCar, solids } from "./level";
+import { type Box, CARS, FIRST_CAR, STAIR, STREET, TRACK_LENGTH, TRAINS, alongTrack, beams, placeCar, solids } from "./level";
 import { type Spot, load, matrixAt, scatter } from "./models";
 
 export function random(seed: number) {
@@ -33,7 +33,7 @@ const FLOOR = 3.2;
 const boxAt = (x: number, top: number, z: number, width: number, height: number, depth: number): Box => ({
   center: new THREE.Vector3(x, top - height / 2, z), half: new THREE.Vector3(width / 2, height / 2, depth / 2), turn: new THREE.Quaternion(), surface: "wall",
 });
-const boxGeometry = ({ center, half }: Box) => new THREE.BoxGeometry(half.x * 2, half.y * 2, half.z * 2).translate(center.x, center.y, center.z);
+const boxGeometry = ({ center, half, turn }: Box) => new THREE.BoxGeometry(half.x * 2, half.y * 2, half.z * 2).applyQuaternion(turn).translate(center.x, center.y, center.z);
 
 const track = Array.from({ length: Math.round(TRACK_LENGTH / 6) }, (_, i) => {
   const at = alongTrack(i * 6, new THREE.Vector3());
@@ -69,11 +69,16 @@ export async function buildWorld() {
     build("wall", boxAt(center.x, top - 0.02, center.z, half.x * 2, half.y * 2 - 0.02, half.z * 2));
   }
   build("street", ...of("street"));
-  // The tram stop climbs in brick steps with worn stone on top.
-  for (const { center, half } of of("stop")) {
-    const top = center.y + half.y;
-    build("slab", boxAt(center.x, top, center.z, half.x * 2, 0.35, half.z * 2));
-    build("brick", boxAt(center.x, top - 0.35, center.z, half.x * 2 - 0.3, half.y * 2 - 0.35, half.z * 2 - (half.z > 5 ? 0.3 : 0)));
+  for (const { center, half } of of("fence")) {
+    const [x, top, z] = [center.x, center.y + half.y, center.z];
+    const long = half.z > half.x;
+    build("net", boxAt(x, top, z, long ? 0.02 : half.x * 2, half.y * 2, long ? half.z * 2 : 0.02));
+    for (const down of [0, 1.95, 3.6]) build("steel", boxAt(x, top - down, z, long ? 0.07 : half.x * 2, 0.07, long ? half.z * 2 : 0.07));
+    const posts = Math.round(Math.max(half.x, half.z) / 1.5);
+    for (let i = 0; i <= posts; i++) {
+      const at = (i / posts) * 2 - 1;
+      build("steel", boxAt(x + (long ? 0 : at * half.x), top + 0.08, z + (long ? at * half.z : 0), 0.11, half.y * 2 + 0.3, 0.11));
+    }
   }
   build("facade", ...of("tower"));
 
@@ -108,6 +113,7 @@ export async function buildWorld() {
   const pier = (surface: string, x: number, top: number, z: number, width: number) => {
     const foot = floorAt(x, z, top);
     build(surface, boxAt(x, top, z, width, top - foot, width), boxAt(x, foot + 0.5, z, width + 0.9, 0.5, width + 0.9));
+    return foot;
   };
   /** A slab on piers, with a beam across each pair. */
   const carry = ({ center, half }: Box) => {
@@ -122,7 +128,6 @@ export async function buildWorld() {
 
   // ---------------------------------------------------------------- terraces
   for (const slab of of("terrace", "pitch")) if (slab.half.y > 1.2) carry(slab);
-  for (const slab of of("stop")) if (slab.half.z > 5) carry(slab);
   for (const box of of("planter")) {
     const { x, z } = box.center;
     const y = box.center.y + box.half.y;
@@ -207,7 +212,19 @@ export async function buildWorld() {
       place("beam-bay", matrixAt({ x: at.x, y: at.y, z: at.z, turn }).scale(new THREE.Vector3(length / bays / 4, 1, 1)));
     }
     const low = a.y < 25;
-    for (const end of [a, b]) pier(low ? "steel" : "concrete", end.x, end.y + 1.9, end.z, low ? 0.9 : 1.7);
+    for (const end of [a, b]) pier(low ? "steel" : "concrete", end.x, end.y + (low ? 1.7 : 1.9), end.z, low ? 0.9 : 1.7);
+    // Each truss carries a main. It comes up from the streets at one end and goes back down at the other.
+    for (let i = 0; i < bays; i++) {
+      const at = a.clone().addScaledVector(along, (i + 0.5) / bays);
+      place("truss-main", matrixAt({ x: at.x, y: at.y, z: at.z, turn }).scale(new THREE.Vector3(length / bays / 4, 1, 1)));
+    }
+    for (const [end, way, facing] of [[a, -1, turn + Math.PI], [b, 1, turn]] as const) {
+      put("truss-main-end", { x: end.x, y: end.y, z: end.z, turn: facing });
+      const [x, z] = [end.x + (way * 2.1 * along.x) / length, end.z + (way * 2.1 * along.z) / length];
+      const foot = floorAt(x, z, end.y);
+      for (let y = end.y - 4; y > foot - 4; y -= 4) put("main-drop", { x, y, z, turn: facing });
+      build("concrete_dark", boxAt(x, foot + 0.4, z, 2, 0.6, 2));
+    }
     if (low) for (const k of [0.25, 0.75]) light(THREE.MathUtils.lerp(a.x, b.x, k), a.y - 0.6, THREE.MathUtils.lerp(a.z, b.z, k), 15, AMBER, 0.4);
   });
   track.forEach(({ at, next }, i) => {
@@ -215,7 +232,15 @@ export async function buildWorld() {
     place("rail-bay", m.setPosition(at.clone().add(next).multiplyScalar(0.5)));
     if (i % 5) return;
     build("concrete", boxAt(at.x, at.y - 1.75, at.z, 3.6, 0.9, 3.6));
-    pier("concrete", at.x, at.y - 2.5, at.z, 1.7);
+    const foot = pier("concrete", at.x, at.y - 2.5, at.z, 2);
+    // High up and where it runs straight, the line is a viaduct.
+    const span = track[i + 5];
+    if (!span) return;
+    const middle = at.clone().add(span.at).multiplyScalar(0.5);
+    const strays = track[i + 2].at.clone().add(track[i + 3].at).multiplyScalar(0.5).sub(middle).setY(0).length();
+    if (at.y - foot < 15 || strays > 1.3) return;
+    const arch = new THREE.Matrix4().lookAt(span.at, at, new THREE.Vector3(0, 1, 0)).multiply(new THREE.Matrix4().makeRotationY(Math.PI));
+    place("viaduct-arch", arch.scale(new THREE.Vector3(1, 1, at.distanceTo(span.at) / 30)).setPosition(middle));
   });
 
   // ---------------------------------------------------------------- the street
@@ -226,7 +251,10 @@ export async function buildWorld() {
     const top = center.y + half.y;
     const turn = (-side * Math.PI) / 2;
     const floors = Math.floor((top - STREET) / FLOOR);
-    for (let floor = 0; floor < floors; floor++)
+    // Every other house has a workshop at the bottom, as tall as three floors.
+    const hall = i % 4 === 0 || i % 4 === 3;
+    if (hall) for (const dz of [-7, 0, 7]) put("hall-bay", { x: face - side * 0.45, y: STREET, z: center.z + dz, turn });
+    for (let floor = hall ? 3 : 0; floor < floors; floor++)
       for (let b = 0; b < 7; b++) {
         const z = center.z + (b - 3) * 3;
         const kind = floor === 0 ? "shop-bay" : (b * 3 + floor * 5 + i) % 7 === 0 && floor < floors - 1 ? "balcony-bay" : "street-bay";
@@ -235,7 +263,8 @@ export async function buildWorld() {
     build("slab", boxAt(center.x, top + 0.02, center.z, half.x * 2 + 0.9, 0.5, half.z * 2 + 0.9));
     put("roof-top", { x: center.x, y: top, z: center.z });
     vents.push({ at: new THREE.Vector3(center.x + 4.3, top + 2.8, center.z - 6.5), size: 5, rise: 13 });
-    for (const dz of [-6, 6]) light(face - side * 1.6, STREET + 2.4, center.z + dz, 13, PALE, 0.7);
+    if (hall) light(face - side * 3, STREET + 5, center.z, 20, AMBER, 1.3);
+    else for (const dz of [-6, 6]) light(face - side * 1.6, STREET + 2.4, center.z + dz, 13, PALE, 0.7);
   }
   // A main runs the length of the street beside the stalls, and dives under it at both ends.
   for (let z = -166; z > -380; z -= 12) put("main-run", { x: -15.6, y: STREET, z });
@@ -247,11 +276,61 @@ export async function buildWorld() {
   for (const [i, box] of of("stall").entries()) {
     const { x, z } = box.center;
     const inward = x < -5 ? Math.PI / 2 : -Math.PI / 2;
-    put(stalls[i % 3], { x, y: STREET, z, turn: inward + Math.PI });
-    light(x + (x < -5 ? 2.4 : -2.4), STREET + 2.3, z, 13, AMBER, 0.95);
-    people.gather(x + (x < -5 ? 5.4 : -5.2), STREET, z + 3 + roll() * 5);
+    put(stalls[i % 3], { x, y: STREET, z, turn: inward });
+    light(x + (x < -5 ? 2.4 : -2.4), STREET + 2.3, z, 13, AMBER, 0.7);
+    if (i % 2) continue;
+    if (x < 20) people.gather(x + (x < -5 ? 4.6 : -4.4), STREET, z + roll() * 5);
     vents.push({ at: new THREE.Vector3(x, STREET + 3.4, z), size: 2.6, rise: 6 });
   }
+
+  // ---------------------------------------------------------------- the station
+  // A brick hall whose roof is level with the roofs of the trains, and a stepped annex that climbs to it.
+  for (const { center, half } of of("stop")) {
+    const top = center.y + half.y;
+    const [wide, high, deep] = [half.x * 2, half.y * 2, half.z * 2];
+    const face = center.x - half.x;
+    if (high < 1.5) {
+      build("slab", boxAt(center.x, top, center.z, wide, 0.3, deep));
+      build("concrete", boxAt(center.x, top - 0.3, center.z, wide - 0.3, high - 0.3, deep - 0.3));
+      for (let z = center.z - half.z + 1.5; z < center.z + half.z; z += 7.2) pier("concrete", center.x, top - 1, z, 1);
+      continue;
+    }
+    build("slab", boxAt(center.x, top, center.z, wide + (deep > 5 ? 0.6 : 0), 0.35, deep));
+    build("brick", boxAt(center.x, top - 0.35, center.z, wide - 0.3, high - 0.35, deep));
+    if (deep > 5) {
+      for (const k of [-1, 0, 1]) place("hall-bay", matrixAt({ x: face - 0.3, y: STREET, z: center.z + (k * deep) / 3, turn: -Math.PI / 2 }).scale(new THREE.Vector3(deep / 21, 1, 1)));
+      for (let k = 0; k < 8; k++) place("arch-bay", matrixAt({ x: face - 0.09, y: STREET + 10.2, z: center.z + ((k - 3.5) * deep) / 8, turn: -Math.PI / 2 }).scale(new THREE.Vector3(deep / 24, 1, 1)));
+    } else for (let y = STREET + 0.2; y + 3.6 < top; y += 3.8) put("arch-bay", { x: face - 0.09, y, z: center.z, turn: -Math.PI / 2 });
+  }
+  const PLATFORM = STAIR.top;
+  for (let z = -326; z > -348; z -= 5) {
+    // Waiting rooms behind the platform, with a lamp over each door.
+    build("window", boxAt(14.4, PLATFORM + 2.2, z, 0.08, 1.4, 2.4));
+    build("steel", boxAt(14.42, PLATFORM + 2.3, z, 0.12, 0.1, 2.6), boxAt(14.42, PLATFORM + 0.82, z, 0.12, 0.1, 2.6), boxAt(14.42, PLATFORM + 2.2, z, 0.12, 1.4, 0.07));
+    light(15.6, PLATFORM + 2.1, z - 2.5, 9, PALE, 0.8);
+    build("lamp", boxAt(14.6, PLATFORM + 2.2, z - 2.5, 0.3, 0.16, 0.3));
+  }
+  build("cream", boxAt(16.95, PLATFORM + 0.015, -337.75, 0.22, 0.03, 28.5));
+  for (const z of [-327, -334, -343]) people.gather(15.5, PLATFORM, z);
+  // The stair down to the street, on solid brick.
+  const run = STAIR.from - STAIR.to;
+  const rise = STAIR.top - STREET;
+  const STEPS = 64;
+  for (let i = 0; i < STEPS; i++) {
+    const [top, z] = [STAIR.top - (rise * (i + 0.5)) / STEPS, STAIR.from - (run * (i + 0.5)) / STEPS];
+    build("slab", boxAt(STAIR.x, top, z, STAIR.wide, 0.1, run / STEPS));
+    build("brick", boxAt(STAIR.x, top - 0.1, z, STAIR.wide - 0.1, top - 0.1 - STREET, run / STEPS));
+  }
+  for (const { center, half, turn } of of("stair"))
+    for (const s of [-1, 1]) {
+      const rail = (surface: string, up: number, thick: number) => build(surface, { center: center.clone().add(new THREE.Vector3(s * (half.x + 0.05), 0.5 + up, 0)), half: new THREE.Vector3(thick / 2, thick / 2, half.z), turn, surface: "stair" });
+      rail("concrete", 0.05, 0.3);
+      rail("steel", 1.15, 0.07);
+      for (let k = 0; k <= 8; k++) {
+        const at = k / 8;
+        build("steel", boxAt(STAIR.x + s * (half.x + 0.05), STAIR.top - rise * at + 1.15, STAIR.from - run * at, 0.07, 1.2, 0.07));
+      }
+    }
   for (let i = 0; i < 16; i++) people.gather(-6 + roll() * 13, STREET, -152 - i * 14);
   for (let z = -148; z > -384; z -= 22) {
     const left = z % 4 !== 0;
@@ -276,7 +355,7 @@ export async function buildWorld() {
 
   for (const [surface, boxes] of built) {
     const mesh = new THREE.Mesh(mergeGeometries(boxes.map(boxGeometry)), paint(surface));
-    mesh.castShadow = mesh.receiveShadow = surface !== "ground";
+    mesh.castShadow = mesh.receiveShadow = surface !== "ground" && surface !== "net";
     mesh.receiveShadow = true;
     world.add(mesh);
   }
