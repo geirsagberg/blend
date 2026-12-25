@@ -1,0 +1,26 @@
+# Building a place
+
+A place is one painting made real, and it can be added or taken out without touching the others. [The map](../../../concepts/places/README.md) says where each lies. Its folder in `concepts/places` holds the paintings and notes for builders.
+
+| File | What it holds |
+| --- | --- |
+| `game/world/places/<place>.ts` | Its ground, views, weather, solid shapes and layout, as a `Place`. Runs without a browser. |
+| `game/world/places/<place>.draw.ts` | What moves or needs a shape of its own, as a `Drawing`. Only when needed. |
+| `models/places/<place>.py` | Its models, listed in `MODELS`. Names start with the place, and file names use underscores. |
+| `game/capture/tours/<place>.ts` | A `Tour`: a bot that runs through it for clips and tests. |
+
+Add one line each to `PLACES`, `DRAWINGS` and `TOURS`. Taking out those lines brings the ordinary city back.
+
+`layOut` gets the same `Tools` as the rest of the city: `build` for solid boxes, `trim` for boxes that only dress, `put` for models, `hold` for what Pom can catch, `light`, `mark`, `gather` and more in [`city.ts`](../city.ts).
+
+## Matching the painting
+
+A view has the same name as its painting, so `bun run capture --place <place> --out <folder>` puts them side by side and prints the frame time. `?place=<place>` starts a game there.
+
+Work from large to small: outline and scale, then light and values, then materials, then wear. Compare after each step.
+
+- The picture reads in gray, like the painting.
+- No two neighbors are the same. Make the big pieces for this place only.
+- Everything visible answers the four questions in the [art bible](../../../concepts/art-bible.md), and what looks solid is solid.
+- Pim can cross it at a run, swing in it, and get in and out from the rest of the city.
+- A frame stays under 16 ms in every view.

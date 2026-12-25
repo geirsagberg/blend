@@ -7,6 +7,7 @@
 import os
 import sys
 from functools import partial
+from importlib import import_module
 from pathlib import Path
 
 import bpy
@@ -72,6 +73,10 @@ MODELS = {
     "bird": city.bird,
     "grapple": city.grapple,
 }
+
+# Each place has its models in a file of its own, listed there in `MODELS`.
+for file in sorted((HERE / "places").glob("*.py")):
+    MODELS |= import_module(f"places.{file.stem}").MODELS
 
 wanted = sys.argv[1:] or MODELS
 for name in wanted:

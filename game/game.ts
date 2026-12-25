@@ -30,7 +30,7 @@ function nearestCar(point: THREE.Vector3) {
 }
 
 /** The weather changes along the route, unless one is named to `keep`. */
-export async function createGame(canvas: HTMLCanvasElement, keep?: WeatherName) {
+export async function createGame(canvas: HTMLCanvasElement, keep?: WeatherName, start?: THREE.Vector3) {
   const [city, pim] = await Promise.all([buildWorld(), createBody()]);
   const air = wind();
   city.world.add(...pim.line, pim.arms, pim.body);
@@ -47,7 +47,7 @@ export async function createGame(canvas: HTMLCanvasElement, keep?: WeatherName) 
   const eye = new THREE.PerspectiveCamera(70, 1, 0.12, 3000);
   eye.rotation.order = "YXZ";
   const armsEye = new THREE.PerspectiveCamera(58, 1, 0.02, 10);
-  const player = createPlayer();
+  const player = createPlayer(start);
   const head = new Head();
   head.step(player, STEP);
   const before = { position: head.position.clone(), roll: 0, fov: 70 };

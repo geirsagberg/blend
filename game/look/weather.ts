@@ -1,6 +1,7 @@
 // The weathers over Saltcourt, as plain values, and how they follow each other along the route.
 import type { Player } from "../movement/player";
 import { STEAM } from "../world/level";
+import { placeAt } from "../world/places";
 import { FIRST_CAR } from "../world/solids";
 
 /** The sky, the light and the air. */
@@ -76,7 +77,8 @@ const CLEARING = STEAM - 16;
 /** Seconds from one weather to the next. */
 const CHANGE = 9;
 
-/** Afternoon on the terraces, storm in the streets, and dusk on the way home. The next lap comes back up to an afternoon. */
+/** Afternoon on the terraces, storm in the streets, and dusk on the way home. The next lap comes back up to an afternoon.
+ * A place can have a weather of its own. */
 export function createForecast() {
   let clear: WeatherName = "afternoon";
   let since = CHANGE;
@@ -97,7 +99,10 @@ export function createForecast() {
     step({ car, position, rope }: Player, elapsed: number) {
       const riding = car >= FIRST_CAR || (rope?.run?.way ?? 1) < 0;
       if (since >= CHANGE) {
-        if (now.to !== "storm" && !riding && (position.z < STORM_LINE || position.y < CLEARING)) turnTo("storm");
+        const own = riding ? undefined : placeAt(position.x, position.z)?.weather;
+        if (own) {
+          if (now.to !== own) turnTo(own);
+        } else if (now.to !== "storm" && !riding && (position.z < STORM_LINE || position.y < CLEARING)) turnTo("storm");
         else if (now.to === "storm" && riding && position.y > CLEARING) turnTo((clear = clear === "dusk" ? "afternoon" : "dusk"));
       }
       since += elapsed;

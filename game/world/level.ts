@@ -10,6 +10,10 @@ export type Beam = { a: Vector3; b: Vector3; bridge: boolean };
 /** The top of the steam. Solar city above, steam city below. */
 export const STEAM = 14;
 export const STREET = -22;
+/** The lower city lies on this, and the estuary laps at its quay. */
+export const GROUND = STREET - 2;
+export const WATER = GROUND - 3;
+export const QUAY = -470;
 const STILL = new Quaternion();
 
 /** Everything on the route that Pim runs on, over or along. */

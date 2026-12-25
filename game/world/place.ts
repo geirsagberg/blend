@@ -12,6 +12,11 @@ export function random(seed: number) {
   };
 }
 
+export const AMBER = [1, 0.55, 0.22];
+export const PALE = [1, 0.74, 0.46];
+/** The pictures on the sheet of marks, row by row. */
+export const [ESTUARY, CITRUS, TRAIN, , THREE, TWELVE, SEVEN, DANGER, RUNOFF, RUST, SALTS, MOSS, GRATE, COVER, PATCH] = Array.from({ length: 16 }, (_, i) => i);
+
 export type Spot = { x: number; y: number; z: number; turn?: number; scale?: number };
 const UP = new Vector3(0, 1, 0);
 export const matrixAt = ({ x, y, z, turn = 0, scale = 1 }: Spot) => new Matrix4().compose(new Vector3(x, y, z), new Quaternion().setFromAxisAngle(UP, turn), new Vector3(scale, scale, scale));

@@ -4,10 +4,11 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { LAMPS } from "../look/air";
 import { drifting } from "../look/drift";
 import { paint, shared } from "../look/paint";
-import { type Lamp, type Mark, QUAY, type Vent, WATER, city } from "./city";
-import { type Box, CARS, TRAINS, orchardLine, placeCar } from "./level";
+import { type Lamp, type Mark, type Vent, city } from "./city";
+import { type Box, CARS, QUAY, TRAINS, WATER, orchardLine, placeCar } from "./level";
 import { load, scatter } from "./models";
 import { matrixAt, random } from "./place";
+import { drawPlaces } from "./places/draw";
 
 const boxGeometry = ({ center, half, turn }: Box) => new THREE.BoxGeometry(half.x * 2, half.y * 2, half.z * 2).applyQuaternion(turn).translate(center.x, center.y, center.z);
 /** One of the 4 by 4 pictures on the sheet of marks, a finger's breadth off the surface. */
@@ -61,6 +62,12 @@ export async function buildWorld() {
   world.add(cable(ride.at, ride.length, 0.07, "rail"), cable(crates.at, crates.length, 0.045, "ink"), carriers.group);
   world.add(noses.group, bodies.group, birds.mesh, await people.arrive());
 
+  const places = await drawPlaces();
+  for (const place of places) {
+    if (place.world) world.add(place.world);
+    if (place.air) air.add(place.air);
+  }
+
   const position = new THREE.Vector3();
   const turn = new THREE.Quaternion();
   const one = new THREE.Vector3(1, 1, 1);
@@ -96,6 +103,7 @@ export async function buildWorld() {
         carriers.move(i, matrixAt({ x: position.x, y: position.y, z: position.z, turn: turned }).multiply(sway.makeRotationZ(Math.sin(time * 1.3 + i * 2) * 0.05)));
       }
       birds.update(time);
+      for (const place of places) place.update?.(time, eye);
       plumes.update(time, eye);
       chooseLamps(all, eye);
     },

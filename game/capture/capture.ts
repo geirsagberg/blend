@@ -5,6 +5,8 @@
 //   bun run capture --still 1.2,3.5 --out folder [--yaw 0 --pitch -1] [--stand 0,40,10]
 //   bun run capture --speed 2,12,18          frame times
 //   bun run capture --compare leap,street --out folder   every weather side by side, one sheet per view
+//   bun run capture --place harbor --out folder   every view of a place, beside its painting, with its frame time
+//   bun run capture --tour harbor --out clip.mp4  a run through a place
 //   Add --weather to any of these to keep one from look/weather.ts. Without it the weather changes along the route.
 import { appendFile, mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -13,11 +15,13 @@ import { parseArgs } from "node:util";
 import { $ } from "bun";
 import { chromium } from "playwright-core";
 import { serve } from "../serve";
+import { PLACES } from "../world/places";
+import { TOURS } from "./tours";
 
 const text = { type: "string" } as const;
-const { values } = parseArgs({ options: { from: text, to: text, out: text, still: text, speed: text, compare: text, weather: text, yaw: text, pitch: text, stand: text, size: text } });
-const [width, height] = (values.size ?? (values.still || values.speed || values.compare ? "1600x900" : "1920x1080")).split("x").map(Number);
-const address = () => `${server.url}capture?${new URLSearchParams(values.weather && { weather: values.weather })}`;
+const { values } = parseArgs({ options: { from: text, to: text, out: text, still: text, speed: text, compare: text, weather: text, yaw: text, pitch: text, stand: text, size: text, place: text, tour: text } });
+const [width, height] = (values.size ?? (values.still || values.speed || values.compare || values.place ? "1600x900" : "1920x1080")).split("x").map(Number);
+const address = () => `${server.url}capture?${new URLSearchParams({ ...(values.weather && { weather: values.weather }), ...(values.tour && { tour: values.tour }) })}`;
 /** Moments on the route that show what a weather has to handle. */
 const VIEWS: Record<string, number> = { terrace: 0.6, leap: 14, street: 16.6, train: 21 };
 const scratch = await mkdtemp(join(tmpdir(), "blend-"));
@@ -55,6 +59,19 @@ if (values.speed) {
   await page.goto(address());
   const lines = await page.evaluate(async ([at, w, h]) => (await window.ready).speed(at, w, h), [values.speed.split(",").map(Number), width, height] as const);
   console.log(lines.join("\n"));
+} else if (values.place) {
+  const out = values.out ?? scratch;
+  await mkdir(out, { recursive: true });
+  await page.goto(address());
+  for (const name of Object.keys(PLACES.find((place) => place.name === values.place)!.views)) {
+    still = join(out, `${name}.png`);
+    const each = await page.evaluate(async ([place, view, w, h]) => (await window.ready).view(place, view, w, h), [values.place, name, width, height] as const);
+    console.log(`${still}  ${each.toFixed(1)} ms`);
+    const painting = join(import.meta.dir, `../../concepts/places/${values.place}/${name}.webp`);
+    if (!(await Bun.file(painting).exists())) continue;
+    const fill = "scale=960:540:force_original_aspect_ratio=increase,crop=960:540";
+    await $`ffmpeg -y -loglevel error -i ${still} -i ${painting} -filter_complex ${`[0]${fill}[a];[1]${fill}[b];[a][b]hstack`} -frames:v 1 ${join(out, `${name}-beside.jpg`)}`;
+  }
 } else if (values.compare) {
   const out = values.out ?? scratch;
   await mkdir(out, { recursive: true });
@@ -75,7 +92,7 @@ if (values.speed) {
     await page.evaluate(async (r) => (await window.ready).still(r), { at, look, stand, width, height });
   }
 } else {
-  const [from, to] = [Number(values.from ?? 0), Number(values.to ?? 45)];
+  const [from, to] = [Number(values.from ?? 0), Number(values.to ?? TOURS[values.tour ?? ""]?.length ?? 45)];
   const out = values.out ?? join(import.meta.dir, "../../concepts/prototype.mp4");
   await page.goto(address());
   await page.evaluate(async ([a, b]) => (await window.ready).sound(a, b), [from, to] as const);

@@ -2,12 +2,12 @@
 // and steam mains below. Everything stands on something: `floorAt` finds what is under a pier. What is laid out here is both
 // drawn and solid, so nothing can look firm and give way. No rendering here.
 import { MathUtils, Matrix4, Quaternion, Vector3 } from "three";
-import { type Box, PYLONS, STAIR, STREET, TRACK_LENGTH, alongTrack, beams, besideLine, orchardLine, route } from "./level";
-import { type Spot, boxAt, matrixAt, random } from "./place";
-import { SHAPES } from "./shapes";
+import { type Box, GROUND, PYLONS, QUAY, STAIR, STREET, TRACK_LENGTH, alongTrack, beams, besideLine, orchardLine, route } from "./level";
+import { AMBER, CITRUS, COVER, DANGER, ESTUARY, GRATE, MOSS, PALE, PATCH, RUNOFF, RUST, SALTS, SEVEN, THREE, TRAIN, TWELVE, type Spot, boxAt, matrixAt, random } from "./place";
+import { PLACES, placeAt } from "./places";
+import { SHAPES as COMMON, type Shape } from "./shapes";
 
-const AMBER = [1, 0.55, 0.22];
-const PALE = [1, 0.74, 0.46];
+const SHAPES: Record<string, Shape[]> = Object.assign({}, COMMON, ...PLACES.map((place) => place.shapes));
 /** A place that Pom can hold on to. `beam` says which beam, pipe or stretch of railway it is on. Those in `beams` come first.
  * On the orchard line, `along` is how far along its cable the place is, and Pom runs on from there. */
 export type Hold = { point: Vector3; beam: number; along?: number };
@@ -17,10 +17,6 @@ export type Vent = { at: Vector3; size: number; rise: number };
 /** A light that shines on what is near it. */
 export type Lamp = { at: Vector3; reach: number; color: Vector3 };
 
-/** The lower city lies on this, and the estuary laps at its quay. */
-export const GROUND = STREET - 2;
-export const WATER = GROUND - 3;
-export const QUAY = -470;
 /** The valley sides start here and climb 0.8 m for every meter. */
 const FOOT = 114;
 const SLOPE = 0.8;
@@ -36,17 +32,14 @@ const HOUSES = [
   ["loft", "roof-saw"], ["tall", "roof-works"], ["oriel", "roof-top"], ["home", "roof-saw"], ["tall", "roof-gable"],
   ["loft", "roof-gable"], ["home", "roof-top"], ["works", "roof-saw"], ["oriel", "roof-top"], ["tall", "roof-top"],
 ].map(([style, roof]) => ({ style, roof }));
-/** The pictures on the sheet of marks, row by row. */
-const [ESTUARY, CITRUS, TRAIN, , THREE, TWELVE, SEVEN, DANGER, RUNOFF, RUST, SALTS, MOSS, GRATE, COVER, PATCH] = Array.from({ length: 16 }, (_, i) => i);
-
 const track = Array.from({ length: Math.round(TRACK_LENGTH / 6) }, (_, i) => {
   const at = alongTrack(i * 6, new Vector3());
   return { at, next: alongTrack(i * 6 + 6, new Vector3()) };
 });
 const clearOfTrack = (x: number, z: number, gap: number) => track.every(({ at }) => Math.hypot(at.x - x, at.z - z) > gap);
 
-function layOut() {
-  const roll = random(5);
+/** What the city is laid out with. Places use the same tools. */
+function createTools() {
   const lamps: Lamp[] = [];
   const vents: Vent[] = [];
   /** Where people stand and talk, and how much room they keep between them. */
@@ -83,22 +76,20 @@ function layOut() {
     const place = new Matrix4().makeRotationY(turn).multiply(new Matrix4().makeRotationX(flat ? -Math.PI / 2 : 0));
     marks.push({ cell, place: place.multiply(new Matrix4().makeRotationZ(high < 0 ? Math.PI : 0)).multiply(new Matrix4().makeScale(wide, Math.abs(high), 1).setPosition(0, 0, 0.008)).premultiply(new Matrix4().makeTranslation(x, y, z)) });
   };
-  /** Chance for wear and tear, apart from the one that lays out the city. */
-  const wear = random(77);
   /** A row of coping stones along x, their top at `top`. */
   const coping = (x: number, top: number, z: number, wide: number, deep: number) => {
     const count = Math.round(wide);
     for (let i = 0; i < count; i++) trim("limestone", boxAt(x + ((i + 0.5) / count - 0.5) * wide, top, z, wide / count - 0.015, 0.1, deep));
   };
   const holds: Hold[] = [];
-  let held = 0;
+  const nextBeam = () => (holds.at(-1)?.beam ?? -1) + 1;
   /** Lets Pom hold on all the way along a line. */
   const hold = (...line: Vector3[]) => {
+    const beam = nextBeam();
     line.slice(1).forEach((b, i) => {
       const count = Math.ceil(line[i].distanceTo(b) / 2.25);
-      for (let k = i ? 1 : 0; k <= count; k++) holds.push({ point: line[i].clone().lerp(b, k / count), beam: held });
+      for (let k = i ? 1 : 0; k <= count; k++) holds.push({ point: line[i].clone().lerp(b, k / count), beam });
     });
-    held++;
   };
   /** Rows of one model along a line from `a` to `b`, each stretched a little so that they meet. `long` is how long one is along its own x axis. */
   const lineUp = (name: string, a: Vector3, b: Vector3, long = 4) => {
@@ -110,6 +101,68 @@ function layOut() {
       place(name, matrixAt({ x, y, z, turn }).scale(new Vector3(along.length() / count / long, 1, 1)));
     }
   };
+  /** The houses that fill the city. A pier can stand on them. */
+  const blocks: Box[] = [];
+  /** The highest thing under a point, to stand a pier on. */
+  const floorAt = (x: number, z: number, under: number) =>
+    [...route, ...blocks, ...PLACES.flatMap((place) => place.floors ?? [])].reduce((best, { center, half }) => {
+      const top = center.y + half.y;
+      return Math.abs(center.x - x) < half.x && Math.abs(center.z - z) < half.z && top < under - 1 ? Math.max(best, top) : best;
+    }, GROUND);
+  const pier = (surface: string, x: number, top: number, z: number, width: number) => {
+    const foot = floorAt(x, z, top);
+    build(surface, boxAt(x, top, z, width, top - foot, width), boxAt(x, foot + 0.5, z, width + 0.9, 0.5, width + 0.9));
+    return foot;
+  };
+  /** What holds a floor up: rows of piers with a girder across each, and shallow brick vaults from girder to girder. */
+  const carry = ({ center, half }: Box, under = center.y - half.y) => {
+    const count = Math.max(2, Math.ceil((half.z * 2 - 5) / 13) + 1);
+    const rows = Array.from({ length: count }, (_, i) => center.z + (half.z - 2.5) * ((i / (count - 1)) * 2 - 1));
+    const [left, right] = [center.x - half.x + 0.4, center.x + half.x - 0.4];
+    for (const z of rows) {
+      lineUp("girder-bay", new Vector3(left, under, z), new Vector3(right, under, z));
+      if (half.x > 5) hold(new Vector3(left + 3.8, under - 1.02, z), new Vector3(right - 3.8, under - 1.02, z));
+      for (const s of half.x > 5 ? [-1, 1] : [0]) if (clearOfTrack(center.x + s * (half.x - 2.6), z, 3)) pier("boards", center.x + s * (half.x - 2.6), under, z, 1.8);
+    }
+    const ends = [center.z - half.z + 0.1, ...rows, center.z + half.z - 0.1];
+    const bays = Math.max(1, Math.round((right - left) / 4));
+    const wide = (right - left) / bays;
+    for (let i = 1; i < ends.length; i++)
+      for (let b = 0; b < bays; b++)
+        place("vault-bay", matrixAt({ x: left + (b + 0.5) * wide, y: under, z: (ends[i - 1] + ends[i]) / 2 }).scale(new Vector3(wide / 4, 1, ends[i] - ends[i - 1])));
+    // A work lamp hangs in every other space.
+    for (let i = 1; i < count; i += 2) {
+      const z = (rows[i - 1] + rows[i]) / 2;
+      trim("steel", boxAt(center.x, under - 0.1, z, 0.04, 1.4, 0.04), boxAt(center.x, under - 1.5, z, 0.7, 0.08, 0.7));
+      trim("lamp", boxAt(center.x, under - 1.58, z, 0.4, 0.08, 0.4));
+      light(center.x, under - 1.9, z, 22, AMBER, 1.6);
+    }
+    for (const x of half.x > 5 ? [left + 0.5, right - 0.5] : []) lineUp("tray-bay", new Vector3(x, under - 1.5, ends[0]), new Vector3(x, under - 1.5, ends[ends.length - 1]));
+  };
+  /** A steam main over the line from `a` to `b`. It comes up from the streets at one end and goes back down at the other.
+   * The way down is held to a pier under the end, or to one beside it that `wall` turns to. */
+  const main = (name: string, a: Vector3, b: Vector3, wall?: number) => {
+    lineUp(name, a, b);
+    const along = b.clone().sub(a).normalize();
+    const turn = Math.atan2(-along.z, along.x);
+    for (const [end, way, facing] of [[a, -1, turn + Math.PI], [b, 1, turn]] as const) {
+      put("truss-main-end", { x: end.x, y: end.y, z: end.z, turn: facing });
+      const { x, z } = end.clone().addScaledVector(along, way * 2.1);
+      const foot = floorAt(x, z, end.y);
+      for (let y = end.y - 4; y > foot - 4; y -= 4) put("main-drop", { x, y, z, turn: wall ?? facing });
+      build("concrete_dark", boxAt(x, foot + 0.4, z, 2, 0.6, 2));
+    }
+  };
+  return { lamps, vents, crowds, gather, light, solid, spots, place, put, built, trim, build, marks, mark, coping, holds, nextBeam, hold, lineUp, blocks, floorAt, pier, carry, main };
+}
+export type Tools = ReturnType<typeof createTools>;
+
+function layOut() {
+  const roll = random(5);
+  /** Chance for wear and tear, apart from the one that lays out the city. */
+  const wear = random(77);
+  const tools = createTools();
+  const { vents, gather, light, place, put, trim, build, mark, coping, holds, nextBeam, hold, lineUp, blocks, floorAt, pier, carry, main } = tools;
   const of = (...surfaces: string[]) => route.filter((b) => surfaces.includes(b.surface));
   trim("terrace", ...of("terrace"));
   // Low walls of brick under pale coping stones.
@@ -204,7 +257,7 @@ function layOut() {
   build("ground", boxAt(0, GROUND, (170 + QUAY) / 2, 2 * FOOT + 30, 8, 170 - QUAY));
   // At the end of the orchard line stands the fruit house, by the water.
   const fruitHouse = boxAt(-13, 1, -428, 20, 25, 26);
-  const blocks: Box[] = [fruitHouse];
+  if (!placeAt(-13, -428)) blocks.push(fruitHouse);
   const free = (x: number, z: number, wide: number, deep: number) => [...blocks, ...of("tower", "street")].every((b) => Math.abs(b.center.x - x) > b.half.x + wide / 2 + 5 || Math.abs(b.center.z - z) > b.half.z + deep / 2 + 5);
   for (let i = 0; i < 2400; i++) {
     const x = (roll() - 0.5) * 2 * (FOOT - 12);
@@ -213,70 +266,21 @@ function layOut() {
     const large = i < 700;
     const wide = large ? 12 + Math.floor(roll() * 5) * 3 : 9;
     const deep = large ? 12 + Math.floor(roll() * 6) * 3 : 9 + Math.floor(roll() * 3) * 3;
-    if (Math.abs(x) + wide / 2 > FOOT - 4 || z - deep / 2 < QUAY + 8 || !clearOfTrack(x, z, 9 + Math.max(wide, deep) * 0.6) || !free(x, z, wide, deep)) continue;
+    if (Math.abs(x) + wide / 2 > FOOT - 4 || z - deep / 2 < QUAY + 8 || !clearOfTrack(x, z, 9 + Math.max(wide, deep) * 0.6) || !free(x, z, wide, deep) || placeAt(x, z, wide / 2, deep / 2)) continue;
     blocks.push(boxAt(x, GROUND + FLOOR * (3 + Math.floor(roll() * (Math.abs(x) < 50 ? 4 : 8))) + 0.8, z, wide, 60, deep));
   }
+  /** Chance of their own, so that a new place does not change the rest of the city. */
+  const huts = random(9);
   blocks.forEach((block, i) => build(facadeOf(WALLS[i % 4]), block));
   for (const [i, { center, half }] of blocks.entries()) {
     const top = center.y + half.y;
     build(i % 3 ? "roof" : "corrugated", boxAt(center.x, top + 0.1, center.z, half.x * 2 - 0.8, 0.3, half.z * 2 - 0.8));
     for (const s of [-1, 1]) build("brick_dark", boxAt(center.x + s * (half.x - 0.2), top + 0.9, center.z, 0.4, 1, half.z * 2), boxAt(center.x, top + 0.9, center.z + s * (half.z - 0.2), half.x * 2, 1, 0.4));
-    if (roll() < 0.6) build("brick", boxAt(center.x + (roll() - 0.5) * half.x, top + 2.6, center.z + (roll() - 0.5) * half.z, 3, 2.6, 3.6));
+    if (huts() < 0.6) build("brick", boxAt(center.x + (huts() - 0.5) * half.x, top + 2.6, center.z + (huts() - 0.5) * half.z, 3, 2.6, 3.6));
   }
 
-  /** The highest thing under a point, to stand a pier on. */
-  const floorAt = (x: number, z: number, under: number) =>
-    [...route, ...blocks].reduce((best, { center, half }) => {
-      const top = center.y + half.y;
-      return Math.abs(center.x - x) < half.x && Math.abs(center.z - z) < half.z && top < under - 1 ? Math.max(best, top) : best;
-    }, GROUND);
-  const pier = (surface: string, x: number, top: number, z: number, width: number) => {
-    const foot = floorAt(x, z, top);
-    build(surface, boxAt(x, top, z, width, top - foot, width), boxAt(x, foot + 0.5, z, width + 0.9, 0.5, width + 0.9));
-    return foot;
-  };
   // Where Pom can hold on is listed in the order of `beams` first, so an index means the same in both.
   for (const { a, b } of beams) hold(a, b);
-  /** What holds a floor up: rows of piers with a girder across each, and shallow brick vaults from girder to girder. */
-  const carry = ({ center, half }: Box, under = center.y - half.y) => {
-    const count = Math.max(2, Math.ceil((half.z * 2 - 5) / 13) + 1);
-    const rows = Array.from({ length: count }, (_, i) => center.z + (half.z - 2.5) * ((i / (count - 1)) * 2 - 1));
-    const [left, right] = [center.x - half.x + 0.4, center.x + half.x - 0.4];
-    for (const z of rows) {
-      lineUp("girder-bay", new Vector3(left, under, z), new Vector3(right, under, z));
-      if (half.x > 5) hold(new Vector3(left + 3.8, under - 1.02, z), new Vector3(right - 3.8, under - 1.02, z));
-      for (const s of half.x > 5 ? [-1, 1] : [0]) if (clearOfTrack(center.x + s * (half.x - 2.6), z, 3)) pier("boards", center.x + s * (half.x - 2.6), under, z, 1.8);
-    }
-    const ends = [center.z - half.z + 0.1, ...rows, center.z + half.z - 0.1];
-    const bays = Math.max(1, Math.round((right - left) / 4));
-    const wide = (right - left) / bays;
-    for (let i = 1; i < ends.length; i++)
-      for (let b = 0; b < bays; b++)
-        place("vault-bay", matrixAt({ x: left + (b + 0.5) * wide, y: under, z: (ends[i - 1] + ends[i]) / 2 }).scale(new Vector3(wide / 4, 1, ends[i] - ends[i - 1])));
-    // A work lamp hangs in every other space.
-    for (let i = 1; i < count; i += 2) {
-      const z = (rows[i - 1] + rows[i]) / 2;
-      trim("steel", boxAt(center.x, under - 0.1, z, 0.04, 1.4, 0.04), boxAt(center.x, under - 1.5, z, 0.7, 0.08, 0.7));
-      trim("lamp", boxAt(center.x, under - 1.58, z, 0.4, 0.08, 0.4));
-      light(center.x, under - 1.9, z, 22, AMBER, 1.6);
-    }
-    for (const x of half.x > 5 ? [left + 0.5, right - 0.5] : []) lineUp("tray-bay", new Vector3(x, under - 1.5, ends[0]), new Vector3(x, under - 1.5, ends[ends.length - 1]));
-  };
-  /** A steam main over the line from `a` to `b`. It comes up from the streets at one end and goes back down at the other.
-   * The way down is held to a pier under the end, or to one beside it that `wall` turns to. */
-  const main = (name: string, a: Vector3, b: Vector3, wall?: number) => {
-    lineUp(name, a, b);
-    const along = b.clone().sub(a).normalize();
-    const turn = Math.atan2(-along.z, along.x);
-    for (const [end, way, facing] of [[a, -1, turn + Math.PI], [b, 1, turn]] as const) {
-      put("truss-main-end", { x: end.x, y: end.y, z: end.z, turn: facing });
-      const { x, z } = end.clone().addScaledVector(along, way * 2.1);
-      const foot = floorAt(x, z, end.y);
-      for (let y = end.y - 4; y > foot - 4; y -= 4) put("main-drop", { x, y, z, turn: wall ?? facing });
-      build("concrete_dark", boxAt(x, foot + 0.4, z, 2, 0.6, 2));
-    }
-  };
-
   // ---------------------------------------------------------------- terraces
   // Workshops hang between the piers under the decks, on a floor of their own.
   const HALL = 9.6;
@@ -335,6 +339,7 @@ function layOut() {
   }
 
   // ---------------------------------------------------------------- homes on the valley sides
+  const settle = (name: string, spot: Spot) => placeAt(spot.x, spot.z, 4, 4) || put(name, spot);
   for (const side of [-1, 1]) {
     const turn = (-side * Math.PI) / 2;
     let z = 150;
@@ -350,26 +355,29 @@ function layOut() {
           if (r > rows - 4 && (b * 7 + r * 3) % 5 < r - rows + 4) continue;
           const at = z - 3 - b * 6 + shift;
           if (roll() < 0.12) {
-            put("far-tree", { x: side * (FOOT + 6 + back + (r * FLOOR) / SLOPE), y: foot + r * FLOOR, z: at, turn: roll() * 6, scale: 0.7 });
+            settle("far-tree", { x: side * (FOOT + 6 + back + (r * FLOOR) / SLOPE), y: foot + r * FLOOR, z: at, turn: roll() * 6, scale: 0.7 });
             continue;
           }
           const x = side * (FOOT + 4 + back + (r * FLOOR) / SLOPE);
-          put("home-bay", { x, y: foot + r * FLOOR, z: at, turn });
-          if (roll() < 0.7) put("bush", { x: x + side * 0.45, y: foot + r * FLOOR + 0.42, z: at + (roll() - 0.5) * 3, turn, scale: 0.9 + roll() * 0.7 });
-          if (r > rows - 5 && roll() < 0.3) put("far-tree", { x: x + side * 4, y: foot + (r + 1) * FLOOR - 0.36, z: at, turn: roll() * 6, scale: 0.7 });
+          settle("home-bay", { x, y: foot + r * FLOOR, z: at, turn });
+          if (roll() < 0.7) settle("bush", { x: x + side * 0.45, y: foot + r * FLOOR + 0.42, z: at + (roll() - 0.5) * 3, turn, scale: 0.9 + roll() * 0.7 });
+          if (r > rows - 5 && roll() < 0.3) settle("far-tree", { x: x + side * 4, y: foot + (r + 1) * FLOOR - 0.36, z: at, turn: roll() * 6, scale: 0.7 });
         }
       }
-      build("ashlar", boxAt(side * (FOOT + 7.5 + back), foot - 0.3, z - bays * 3, 7, 14, bays * 6));
+      for (let b = 0; b < bays; b++) {
+        const [x, at] = [side * (FOOT + 7.5 + back), z - b * 6 - 3];
+        if (!placeAt(x, at, 3.5, 3)) build("ashlar", boxAt(x, foot - 0.3, at, 7, 14, 6));
+      }
       z -= bays * 6;
       for (let i = 0; i < 16; i++) {
         const up = 4 + roll() * 120;
-        put("far-tree", { x: side * (FOOT + up), y: GROUND + up * SLOPE - 1.2, z: z - 1 - roll() * 7, turn: roll() * 6, scale: 0.9 + roll() * 0.7 });
+        settle("far-tree", { x: side * (FOOT + up), y: GROUND + up * SLOPE - 1.2, z: z - 1 - roll() * 7, turn: roll() * 6, scale: 0.9 + roll() * 0.7 });
       }
       z -= 9;
       // Woods grow over the crest, above the last homes.
       for (let i = 0; i < 44; i++) {
         const up = Math.max((rows + 1) * 4 + back, 134 - roll() ** 2 * 80);
-        put("far-tree", { x: side * (FOOT + up), y: GROUND + up * SLOPE - 2.6, z: z + roll() * (bays * 6 + 9), turn: roll() * 6, scale: 1.2 + roll() * 1.3 });
+        settle("far-tree", { x: side * (FOOT + up), y: GROUND + up * SLOPE - 2.6, z: z + roll() * (bays * 6 + 9), turn: roll() * 6, scale: 1.2 + roll() * 1.3 });
       }
     }
   }
@@ -443,8 +451,8 @@ function layOut() {
   mark(TWELVE, 24, 35.4, -127.15, 1.3, 1.2);
   // The orchard line.
   const { ride } = orchardLine;
-  for (let along = 4; along < ride.length - 4; along += 3) holds.push({ point: ride.at(along, new Vector3()), beam: held, along });
-  held++;
+  const cable = nextBeam();
+  for (let along = 4; along < ride.length - 4; along += 3) holds.push({ point: ride.at(along, new Vector3()), beam: cable, along });
   PYLONS.forEach((head, i) => {
     const across = besideLine(i);
     const turn = Math.atan2(-across.z, across.x);
@@ -454,7 +462,7 @@ function layOut() {
     for (let y = head.y - 3; y > foot + 1; y -= 6) trim("zinc", boxAt(head.x, y, head.z, 0.75, 0.12, 0.75));
     if (last) for (const [dx, dz] of [[3.4, 4], [3.8, 5.6], [-3.6, 4.6]]) put("fruit-crates", { x: head.x + dx, y: foot, z: head.z + dz, turn: dx * dz });
   });
-  gather(-18, 1, -436);
+  if (blocks.includes(fruitHouse)) gather(-18, 1, -436);
   const arched = new Set<number>();
   track.forEach(({ at, next }, i) => {
     const m = new Matrix4().lookAt(next, at, new Vector3(0, 1, 0)).multiply(new Matrix4().makeRotationY(Math.PI));
@@ -636,7 +644,8 @@ function layOut() {
     const center = new Vector3(side * 86, -20, 0).applyQuaternion(turn).add(new Vector3(side * (FOOT + 2), GROUND - 1.5, 170 - long / 2));
     build("hillside", { center, half: new Vector3(86, 20, long / 2), turn, surface: "hillside" });
   }
-  return { built, spots, marks, lamps, vents, crowds, holds, solid };
+  for (const place of PLACES) place.layOut(tools);
+  return tools;
 }
 
 export const city = layOut();

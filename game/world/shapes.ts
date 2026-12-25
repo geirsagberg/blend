@@ -2,10 +2,10 @@
 import { Matrix4, Quaternion, Vector3 } from "three";
 import type { Box } from "./level";
 
-type Shape = (place: Matrix4) => Box;
+export type Shape = (place: Matrix4) => Box;
 const [at, turned, size] = [new Vector3(), new Quaternion(), new Vector3()];
 /** A box given by its middle and its full size, tipped by `tip` radians about the x axis. */
-const part = (surface: string, x: number, y: number, z: number, wide: number, high: number, deep: number, tip = 0): Shape => {
+export const part = (surface: string, x: number, y: number, z: number, wide: number, high: number, deep: number, tip = 0): Shape => {
   const own = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), tip);
   return (place) => {
     place.decompose(at, turned, size);

@@ -108,9 +108,9 @@ export type Player = {
   events: Event[];
 };
 
-export const createPlayer = (): Player => ({
+export const createPlayer = (start = START_POSITION): Player => ({
   time: 0,
-  position: START_POSITION.clone(),
+  position: start.clone(),
   velocity: new Vector3(),
   yaw: 0,
   pitch: 0,
@@ -126,7 +126,7 @@ export const createPlayer = (): Player => ({
   sinceJumpPress: 9,
   reaching: false,
   held: { jump: false, hook: false },
-  safe: START_POSITION.clone(),
+  safe: start.clone(),
   events: [],
 });
 
@@ -173,7 +173,7 @@ export function step(p: Player, input: Input) {
     if (!p.rope) startVault(p);
   }
 
-  if (p.position.y < -70 || p.position.length() > 700) respawn(p);
+  if (p.position.y < -70 || p.position.length() > 1000) respawn(p);
 }
 
 /** Moves Pim with the car underfoot, including through curves and climbs. */
