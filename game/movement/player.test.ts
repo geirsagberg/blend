@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { Vector3 } from "three";
-import { FIRST_CAR, STAIRS, STEAM, STREET, beams, solids } from "../world/level";
+import { STAIRS, STEAM, STREET, beams } from "../world/level";
+import { FIRST_CAR, solids } from "../world/solids";
 import { createBot } from "./bot";
 import { type Event, FEEL, type Input, type Player, STEP, createPlayer, step } from "./player";
 
@@ -95,7 +96,7 @@ test("the line turns a fall into forward speed and never stretches", () => {
 
 test("holding the hook early waits for the beam that gives a real arc", () => {
   for (const early of [0, 0.4, 0.8]) {
-    const p = airborne(10, 18, -200 + early * 24, new Vector3(0, -14 + early * 18, -24));
+    const p = airborne(10, 18 + early * 3, -200 + early * 24, new Vector3(0, -14 + early * 18, -24));
     play(p, 1.5, press({ hook: true, move: forward }), (p) => !!p.rope);
     expect(p.rope!.point.z).toBeLessThan(p.position.z - 20);
   }
@@ -140,7 +141,7 @@ test("Pim stands still on a moving train, through its curves and climbs", () => 
 });
 
 test("a fall out of the city returns Pim to firm footing", () => {
-  const p = airborne(60, 0, 60);
+  const p = airborne(30, 30, 60);
   const events = play(p, 5, still, (p) => p.events.some((e) => e.kind === "respawn"));
   expect(events.at(-1)?.kind).toBe("respawn");
   play(p, 0.5, still);

@@ -1,6 +1,7 @@
 // Geometry queries against the level's boxes.
 import { Quaternion, Vector3 } from "three";
-import { type Box, solids } from "../world/level";
+import type { Box } from "../world/level";
+import { near, solids } from "../world/solids";
 
 const local = new Vector3();
 const nearest = new Vector3();
@@ -48,7 +49,12 @@ export function obstacleAhead(feet: Vector3, heading: Vector3, reach: number) {
 /** Distance to the first box along a ray, or Infinity. */
 export function raycast(origin: Vector3, direction: Vector3, length: number, hit?: { box: number }) {
   let best = Number.POSITIVE_INFINITY;
-  solids.forEach((box, index) => {
+  for (const index of near(origin.x, origin.z, origin.x + direction.x * length, origin.z + direction.z * length, 0.1)) {
+    const box = solids[index];
+    // Most boxes are nowhere near the ray, and this is the quickest way to tell.
+    from.copy(origin).sub(box.center);
+    const ahead = Math.max(0, Math.min(length, -from.dot(direction)));
+    if (from.addScaledVector(direction, ahead).lengthSq() > box.half.lengthSq()) continue;
     inverse.copy(box.turn).invert();
     from.copy(origin).sub(box.center).applyQuaternion(inverse);
     along.copy(direction).applyQuaternion(inverse);
@@ -57,17 +63,18 @@ export function raycast(origin: Vector3, direction: Vector3, length: number, hit
     for (const axis of ["x", "y", "z"] as const) {
       const speed = along[axis];
       if (Math.abs(speed) < 1e-9) {
-        if (Math.abs(from[axis]) > box.half[axis]) return;
+        if (Math.abs(from[axis]) > box.half[axis]) leave = -1;
         continue;
       }
       const a = (-box.half[axis] - from[axis]) / speed;
       const b = (box.half[axis] - from[axis]) / speed;
       enter = Math.max(enter, Math.min(a, b));
       leave = Math.min(leave, Math.max(a, b));
-      if (enter > leave) return;
+      if (enter > leave) break;
     }
+    if (enter > leave) continue;
     best = enter;
     if (hit) hit.box = index;
-  });
+  }
   return best;
 }

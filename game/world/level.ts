@@ -3,7 +3,7 @@ import { CatmullRomCurve3, Matrix4, Quaternion, Vector3 } from "three";
 
 /** What a box is made of, which decides how it is drawn and how it sounds. */
 export type Surface = "terrace" | "wall" | "pitch" | "street" | "stall" | "tower" | "planter" | "stop" | "stair" | "fence" | "bridge";
-export type Box = { center: Vector3; half: Vector3; turn: Quaternion; surface: Surface | "train" };
+export type Box = { center: Vector3; half: Vector3; turn: Quaternion; surface: string };
 /** `bridge` marks those that people walk over. The others carry a steam main. */
 export type Beam = { a: Vector3; b: Vector3; bridge: boolean };
 
@@ -12,10 +12,11 @@ export const STEAM = 14;
 export const STREET = -22;
 const STILL = new Quaternion();
 
-const boxes: Box[] = [];
+/** Everything on the route that Pim runs on, over or along. */
+export const route: Box[] = [];
 /** A box given by its top surface: centre x, top y, centre z, then width, height and depth. */
 function block(surface: Surface, x: number, top: number, z: number, width: number, height: number, depth: number) {
-  boxes.push({ center: new Vector3(x, top - height / 2, z), half: new Vector3(width / 2, height / 2, depth / 2), turn: STILL, surface });
+  route.push({ center: new Vector3(x, top - height / 2, z), half: new Vector3(width / 2, height / 2, depth / 2), turn: STILL, surface });
 }
 
 // Solar terraces: run, vault, jump, climb, then over the last rail and into the open.
@@ -47,7 +48,7 @@ export const STAIRS = [
 for (const { x, wide, top, head, foot } of STAIRS) {
   const turn = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -Math.atan((top - STREET) / (head - foot)));
   const half = new Vector3(wide / 2, 0.5, Math.hypot(head - foot, top - STREET) / 2);
-  boxes.push({ center: new Vector3(x, (top + STREET) / 2, (head + foot) / 2).add(new Vector3(0, -half.y, 0).applyQuaternion(turn)), half, turn, surface: "stair" });
+  route.push({ center: new Vector3(x, (top + STREET) / 2, (head + foot) / 2).add(new Vector3(0, -half.y, 0).applyQuaternion(turn)), half, turn, surface: "stair" });
 }
 // Market stalls stand close along both sides of a lane, back to back with a row that faces the swing, and here and there
 // against the houses behind the track.
@@ -68,7 +69,8 @@ const beam = (z: number, y: number, x0: number, x1: number, skew = 0, bridge = f
 export const beams: Beam[] = [
   beam(-46, 58, -16, 16, 2),
   beam(-131, 37, -24, 24, 3),
-  beam(-190, 17, -20, 34, 3),
+  // Low enough to fly over after the first swing.
+  beam(-190, 13, -20, 34, 3),
   // The bridges meet the houses at a floor and a door.
   beam(-247.5, 11.15, -20, 34, 1.5, true),
   beam(-274, 9, -20, 34, -4),
@@ -79,7 +81,7 @@ for (const { a, b, bridge } of beams) {
   if (!bridge) continue;
   const turn = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.atan2(a.z - b.z, b.x - a.x));
   const center = a.clone().lerp(b, 0.5).add(new Vector3(0, 1.94, 0));
-  boxes.push({ center, half: new Vector3(a.distanceTo(b) / 2 + 2, 0.11, 1.3), turn, surface: "bridge" });
+  route.push({ center, half: new Vector3(a.distanceTo(b) / 2 + 2, 0.11, 1.3), turn, surface: "bridge" });
 }
 
 /** The line runs down the steam street, climbs out through the surface and passes the first terrace. */
@@ -98,7 +100,7 @@ export const TRAIN_SPEED = 25;
 export const TRAINS = 5;
 export const CARS = 5;
 export const CAR_LENGTH = 18;
-const CAR_HALF = new Vector3(1.5, 1.85, 9.1);
+export const CAR_HALF = new Vector3(1.5, 1.85, 9.1);
 
 // The curve is sampled once; looking up a point on it is then cheap enough for every car on every step.
 const SAMPLES = 2400;
@@ -122,33 +124,5 @@ export function placeCar(train: number, car: number, time: number, position: Vec
 }
 /** Chosen so that a train draws level with a runner who takes the route without stopping. */
 const START = 150;
-
-const cars: Box[] = Array.from({ length: TRAINS * CARS }, () => ({ center: new Vector3(), half: CAR_HALF, turn: new Quaternion(), surface: "train" as const }));
-const inverse = new Quaternion();
-let placedAt = Number.NaN;
-/** Everything solid at a moment in time. Cars come last, so their index stays the same from step to step. */
-export const solids: Box[] = [...boxes, ...cars];
-export const FIRST_CAR = boxes.length;
-export function moveTrains(time: number) {
-  if (time === placedAt) return;
-  placedAt = time;
-  cars.forEach((box, i) => {
-    placeCar(Math.floor(i / CARS), i % CARS, time, box.center, box.turn);
-    box.center.addScaledVector(front.set(0, 1, 0).applyQuaternion(box.turn), CAR_HALF.y);
-  });
-}
-moveTrains(0);
-
-const past = new Vector3();
-const pastTurn = new Quaternion();
-/** Velocity of a point on a car, including the sweep of its ends through a curve. */
-export function carVelocity(index: number, point: Vector3, out: Vector3) {
-  const box = solids[index];
-  const moment = 1 / 120;
-  placeCar(Math.floor((index - FIRST_CAR) / CARS), (index - FIRST_CAR) % CARS, placedAt - moment, past, pastTurn);
-  past.addScaledVector(out.set(0, 1, 0).applyQuaternion(pastTurn), CAR_HALF.y);
-  out.copy(point).sub(box.center).applyQuaternion(inverse.copy(box.turn).invert()).applyQuaternion(pastTurn).add(past);
-  return out.subVectors(point, out).divideScalar(moment);
-}
 
 export const START_POSITION = new Vector3(0, 40, 10);

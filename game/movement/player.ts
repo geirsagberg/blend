@@ -1,6 +1,7 @@
 // Pim's movement at a fixed step. Everything the picture and the sound need is in the state and its events.
 import { Quaternion, Vector3 } from "three";
-import { FIRST_CAR, START_POSITION, beams, carVelocity, moveTrains, solids } from "../world/level";
+import { START_POSITION, beams, route } from "../world/level";
+import { FIRST_CAR, carVelocity, moveTrains, near, solids } from "../world/solids";
 import { overlap, raycast } from "./solid";
 
 export const STEP = 1 / 120;
@@ -18,6 +19,8 @@ export const FEEL = {
   carry: 2.4,
   gravity: 23,
   fallLimit: 42,
+  /** Hitting anything off the route this fast ends the run, and Pim is back on firm footing. */
+  deadFall: 34,
   jump: 8.4,
   coyote: 0.12,
   buffer: 0.15,
@@ -371,7 +374,8 @@ function collide(p: Player) {
   let floor = -1;
   for (let pass = 0; pass < 3; pass++) {
     let touched = false;
-    for (let index = 0; index < solids.length; index++) {
+    const { x, z } = p.position;
+    for (const index of near(x, z, x, z, RADIUS + 0.5)) {
       for (const height of BODY) {
         probe.copy(p.position);
         probe.y += height;
@@ -410,6 +414,7 @@ function collide(p: Player) {
     }
     return;
   }
+  if (!wasGrounded && falling < -FEEL.deadFall && floor >= route.length && floor < FIRST_CAR) return respawn(p);
   const car = floor >= FIRST_CAR ? floor : -1;
   if (!wasGrounded || car !== p.car) groundVelocity(floor, p, p.ground);
   p.grounded = true;

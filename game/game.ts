@@ -7,8 +7,10 @@ import { Painter } from "./look/painter";
 import { type WeatherName, createForecast } from "./look/weather";
 import { Head } from "./movement/camera";
 import { type Event, FEEL, type Input, type Player, STEP, createPlayer, step } from "./movement/player";
-import { FIRST_CAR, STEAM, carVelocity, solids } from "./world/level";
-import { buildWorld, random } from "./world/scene";
+import { STEAM } from "./world/level";
+import { random } from "./world/place";
+import { buildWorld } from "./world/scene";
+import { FIRST_CAR, carVelocity, solids } from "./world/solids";
 
 const { smoothstep } = THREE.MathUtils;
 

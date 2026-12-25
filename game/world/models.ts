@@ -5,11 +5,6 @@ import { paint } from "../look/paint";
 const loader = new GLTFLoader();
 export const load = async (name: string) => (await loader.loadAsync(`./models/${name}.glb`)).scene;
 
-export type Spot = { x: number; y: number; z: number; turn?: number; scale?: number };
-const UP = new THREE.Vector3(0, 1, 0);
-export const matrixAt = ({ x, y, z, turn = 0, scale = 1 }: Spot) =>
-  new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(UP, turn), new THREE.Vector3(scale, scale, scale));
-
 const CLOTH = new Set(["awning", "awning_gold", "indigo", "coral", "teal_cloth", "purple", "cream"]);
 
 /** Copies further apart than this are drawn separately, so that those out of view cost nothing. */

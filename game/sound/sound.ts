@@ -1,7 +1,8 @@
 // Everything Pim hears, made from the state and events of the movement.
 import { MathUtils } from "three";
 import { EYE, type Event, type Player } from "../movement/player";
-import { FIRST_CAR, STEAM, solids } from "../world/level";
+import { STEAM } from "../world/level";
+import { FIRST_CAR, solids } from "../world/solids";
 import { createMusic } from "./music";
 import { type Context, Synth, wav } from "./synth";
 

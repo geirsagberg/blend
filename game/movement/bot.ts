@@ -1,6 +1,7 @@
 // Plays the route by looking and pressing keys like a person would. Used by the tests and the captured clips.
 import { Vector3 } from "three";
-import { FIRST_CAR, beams, solids } from "../world/level";
+import { beams } from "../world/level";
+import { FIRST_CAR, solids } from "../world/solids";
 import { EYE, type Input, type Player, STEP } from "./player";
 
 const angle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));

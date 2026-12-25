@@ -1,6 +1,7 @@
 // The weathers over Saltcourt, as plain values, and how they follow each other along the route.
 import type { Player } from "../movement/player";
-import { FIRST_CAR, STEAM } from "../world/level";
+import { STEAM } from "../world/level";
+import { FIRST_CAR } from "../world/solids";
 
 /** The sky, the light and the air. */
 export type Weather = {
