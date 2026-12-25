@@ -36,6 +36,8 @@ One sky, one light and one set of materials cover the whole city. Sun and garden
 
 ![A wet market lane between brick workshops, with steam mains crossing overhead](concepts/prototype-below.webp)
 
+![Pom runs home along the orchard line at dusk, past the football pitch](concepts/prototype-line.webp)
+
 **The weather follows the route.** It is afternoon on the terraces, a storm rolls in for the leap, and the train climbs out of the steam into dusk. The next lap comes back up to an afternoon.
 
 All three share the same city and materials. Each weather sets its own sky, light and air as plain values in [`weather.ts`](game/look/weather.ts), and [`surfaces.ts`](game/look/surfaces.ts) says what everything is made of.
