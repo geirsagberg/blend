@@ -150,7 +150,8 @@ void main() {
 
   float dist = open_ ? 2600. : mine / cosine;
   vec3 p = uEye + dir * dist;
-  if (open_) col = sky(dir, 0.) + uSunColor * smoothstep(.99955, .9998, dot(dir, uSun)) * 14.;
+  // A weak sun is one behind clouds, so its disc fades much faster than its light.
+  if (open_) col = sky(dir, 0.) + uSunColor * min(1., pow(dot(uSunColor, vec3(.33)), 3.)) * smoothstep(.99955, .9998, dot(dir, uSun)) * 14.;
   else {
     col *= shade;
     if (data.z > .03) {
@@ -172,7 +173,7 @@ void main() {
     vec3 to = uLamp[i].xyz - uEye; float b = dot(to, dir), h = sqrt(max(dot(to, to) - b * b, .09));
     halo += uLampColor[i] * smoothstep(uLamp[i].w * .7, 0., h) * (atan((end - b) / h) - atan(-b / h)) / h;
   }
-  col += halo * uLampPower * (.007 + .008 * uWet);
+  col += halo * uLampPower * (.005 + .006 * uWet);
   col = col * steam.a + steam.rgb;
   c = vec4(col, 0.);
 }`;

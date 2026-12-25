@@ -34,7 +34,7 @@ One sky, one light and one set of materials cover the whole city. Sun and garden
 
 ![Pim leaps from the gardens above the steam towards the lit streets below](concepts/prototype-between.webp)
 
-![Pim swings over a wet brick street beside a red train](concepts/prototype-below.webp)
+![A wet market lane between brick workshops, with steam mains crossing overhead](concepts/prototype-below.webp)
 
 **The weather follows the route.** It is afternoon on the terraces, a storm rolls in for the leap, and the train climbs out of the steam into dusk. The next lap comes back up to an afternoon.
 
