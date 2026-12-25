@@ -69,6 +69,7 @@ export async function buildWorld() {
     build("wall", boxAt(center.x, top - 0.02, center.z, half.x * 2, half.y * 2 - 0.02, half.z * 2));
   }
   build("street", ...of("street"));
+  build("slab", ...of("bridge"));
   for (const { center, half } of of("fence")) {
     const [x, top, z] = [center.x, center.y + half.y, center.z];
     const long = half.z > half.x;
@@ -240,7 +241,6 @@ export async function buildWorld() {
         const box = boxAt(middle.x - (side * along.z) / length, a.y + up, middle.z + (side * along.x) / length, length + 4, thick, wide);
         build(surface, { ...box, turn: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), turn) });
       };
-      flat("slab", 0, 2.05, 2.6, 0.22);
       for (const side of [-1.2, 1.2]) {
         for (const up of [2.6, 3.15]) flat("steel", side, up, 0.06, 0.06);
         for (let i = 0; i <= bays * 2; i++) {

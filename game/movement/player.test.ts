@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { Vector3 } from "three";
-import { FIRST_CAR, STAIRS, STEAM, STREET, solids } from "../world/level";
+import { FIRST_CAR, STAIRS, STEAM, STREET, beams, solids } from "../world/level";
 import { createBot } from "./bot";
 import { type Event, FEEL, type Input, type Player, STEP, createPlayer, step } from "./player";
 
@@ -159,6 +159,14 @@ test("Pim can run up both station stairs from the street and back down without l
     expect(p.position.y).toBeCloseTo(STREET, 1);
     expect(events.filter((e) => e.kind !== "step")).toEqual([]);
   }
+});
+
+test("Pim can stand on a footbridge between the houses", () => {
+  const { a, b } = beams.find((beam) => beam.bridge)!;
+  const p = airborne((a.x + b.x) / 2, a.y + 5, (a.z + b.z) / 2);
+  play(p, 2, still);
+  expect(p.grounded).toBe(true);
+  expect(p.position.y).toBeCloseTo(a.y + 2.05, 1);
 });
 
 test("the net keeps Pim on the pitch, except where it opens for the leap", () => {

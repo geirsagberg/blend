@@ -2,7 +2,7 @@
 import { CatmullRomCurve3, Matrix4, Quaternion, Vector3 } from "three";
 
 /** What a box is made of, which decides how it is drawn and how it sounds. */
-export type Surface = "terrace" | "wall" | "pitch" | "street" | "stall" | "tower" | "planter" | "stop" | "stair" | "fence";
+export type Surface = "terrace" | "wall" | "pitch" | "street" | "stall" | "tower" | "planter" | "stop" | "stair" | "fence" | "bridge";
 export type Box = { center: Vector3; half: Vector3; turn: Quaternion; surface: Surface | "train" };
 /** `bridge` marks those that people walk over. The others carry a steam main. */
 export type Beam = { a: Vector3; b: Vector3; bridge: boolean };
@@ -74,6 +74,12 @@ export const beams: Beam[] = [
   beam(-302, 11, -20, 34, 3, true),
   beam(-332, 10, -20, 34, -3),
 ];
+for (const { a, b, bridge } of beams) {
+  if (!bridge) continue;
+  const turn = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.atan2(a.z - b.z, b.x - a.x));
+  const center = a.clone().lerp(b, 0.5).add(new Vector3(0, 1.94, 0));
+  boxes.push({ center, half: new Vector3(a.distanceTo(b) / 2 + 2, 0.11, 1.3), turn, surface: "bridge" });
+}
 
 /** The line runs down the steam street, climbs out through the surface and passes the first terrace. */
 export const track = new CatmullRomCurve3(
