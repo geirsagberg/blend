@@ -6,7 +6,12 @@ import { EYE, type Player } from "./player";
 export class Spring {
   velocity = 0;
   constructor(public value = 0, private stiffness = 120, private damping = 18) {}
-  step(target: number, dt: number) {
+  step(target: number, dt: number): number {
+    // A stiff spring runs away when a slow frame is taken in one step.
+    if (dt > 1 / 60) {
+      this.step(target, dt / 2);
+      return this.step(target, dt / 2);
+    }
     this.velocity += ((target - this.value) * this.stiffness - this.velocity * this.damping) * dt;
     this.value += this.velocity * dt;
     return this.value;

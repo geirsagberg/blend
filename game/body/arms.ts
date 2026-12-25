@@ -1,5 +1,6 @@
 // Pim's arms. A shoulder, an elbow and a wrist, solved so the hand arrives where it is needed and never further than it can reach.
 import * as THREE from "three";
+import { STEP } from "../movement/player";
 
 export const UPPER = 0.29;
 export const FOREARM = 0.25;
@@ -89,8 +90,12 @@ export class Arm {
   /** `haste` is how eagerly the arm follows, and `pinned` holds it fast to something solid. */
   chase(want: Pose, haste: number, pinned: number, dt: number) {
     const { now } = this;
-    this.speed.addScaledVector(want.wrist.clone().sub(now.wrist).multiplyScalar(haste * haste).addScaledVector(this.speed, -haste * 1.55), dt);
-    now.wrist.addScaledVector(this.speed, dt);
+    // Small steps keep the hand from swinging past its pose when frames are slow.
+    const steps = Math.ceil(dt / STEP);
+    for (let i = 0; i < steps; i++) {
+      this.speed.addScaledVector(want.wrist.clone().sub(now.wrist).multiplyScalar(haste * haste).addScaledVector(this.speed, -haste * 1.55), dt / steps);
+      now.wrist.addScaledVector(this.speed, dt / steps);
+    }
     now.wrist.lerp(want.wrist, pinned);
     if (pinned > 0.9) this.speed.set(0, 0, 0);
     const k = Math.max(pinned, 1 - Math.exp(-haste * 0.8 * dt));

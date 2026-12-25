@@ -15,6 +15,16 @@ test("following a new pose leaves the pose an arm started from as it was", () =>
   expect(JSON.stringify(rest)).toBe(before);
 });
 
+test.each([10, 20, 30])("a hand settles without swinging past its pose at %d frames per second", (rate) => {
+  const arm = new Arm(new Rig(new THREE.Group()), 1, pose([0, 0, 0], [0, 0, -1], [0, 1, 0], 0));
+  const reached = Array.from({ length: rate }, () => {
+    arm.chase(pose([0.4, 0, 0], [0, 0, -1], [0, 1, 0], 0), 34, 0, 1 / rate);
+    return arm.now.wrist.x;
+  });
+  expect(Math.max(...reached)).toBeLessThan(0.42);
+  expect(reached.at(-1)).toBeCloseTo(0.4);
+});
+
 test("a hand on the line never spins, even as the line passes through the way its back faces", () => {
   const rest = aim(v3(0, 0.76, -0.65), v3(0.18, 0.12, 1));
   let last: THREE.Quaternion | null = null;
