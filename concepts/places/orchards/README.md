@@ -1,0 +1,32 @@
+# Orchards
+
+Set the orchard deck at y 40, x −110 to −68, z −22 to 24.
+Bring a goods lift up through the west pier to the beds.
+Centre the fan at (−94, 40, 3). Put the shed at x −85 to −73, z −4 to 5.
+Curve the trolley rails from the beds into the bay at (−77, 40, 5).
+Run a short feeder from (−71, 46, 4) to (−50, 37, −21) on the next terrace.
+Lower bins to y 33 for the existing line at (−38, 42, −24). Keep its return wheel free.
+
+## Views in the afternoon
+
+- [Across the gap](wide.webp) from above the railway at (−65, 52, 53), yaw 0.28, pitch −0.22.
+- [Loading bay](eye.webp) from (−73, 40, 17), yaw 0.2, pitch 0.04.
+
+## Build in metres
+
+- Flare 4 wide concrete piers under the 2.6 thick deck. Streak the joints below drains.
+- Carry a 44 wide amber glass fan on a 10 high steel mast. Dust the rib edges.
+- Bolt four steel stays to concrete blocks 7 from the mast. Rust the pins.
+- Sink 2.4 wide concrete beds 0.6 into the slab. Moss the rims 0.8 above the path.
+- Prune citrus to 3 high. Show scarred bark and fruit below glossy leaves.
+- Give the timber shed a 5.5 high zinc ridge. Bleach the boards and rust the roof seams.
+- Hang a 3 wide sliding door on a steel track. Scuff the boards at crate height.
+- Set steel trolley rails 0.6 apart flush with the paving. Polish the crowns.
+- Bolt a 6 high green steel A-frame to two plinths 4 apart. Chip the paint at the feet.
+- Set a 4 high steel winch post at the receiving end. Rust the foot bolts.
+- Seat both wire ropes on 0.7 steel sheaves. Grease the grooves. Sag the span 1.
+- Sling a 1.2 × 0.8 pine bin under the trolley. Bruise the slats at the corners.
+
+Sun from the right shines through the fan. Break the shadows with moving leaves.
+Pim can vault a bed, climb the frame plinth and swing from the pulley beam.
+Leave out a second fan over the shed, loose cables and trees in the loading path.

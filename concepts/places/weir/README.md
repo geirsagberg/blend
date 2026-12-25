@@ -1,0 +1,29 @@
+# Weir
+
+Feet in meters (x, y, z).
+
+- [From the pier](from-the-pier.webp) (24, −24, −484). Look toward (133, −11, −542).
+- [Crest](crest.webp) (170, −10, −503). Follow the right bank toward (181, −10, −546).
+
+The sea fills the basin at high tide. At low tide the sheet falls 16 m to y −27.
+In plan, draw a 110 m radius around (x 200, z −610). Use the arc from (90, −610) to (167, −505).
+Keep the water behind it. Turn the path inland at the right end, then bend left under the railway.
+Late sun from the sea picks out the lip and shines through the spray. Keep the arch cool.
+
+## Build
+
+- Crest at y −11. Round the concrete nose to a 2 m radius. Flow scours it smooth.
+- End walls, 3 m thick, keyed into dark rock. Leave green tide marks on the lower 2 m.
+- Basin path, 5 m clear. Cast in 6 m bays. Feet dull the wet finish down the middle.
+- Rock curb, 0.55 m high and 0.45 m deep. Chip the outer corners. Leave a flat ledge behind it.
+- Water rail, 1.1 m high. Bolt dark steel posts down every 2 m. Polish the top tube.
+- Drains, 0.6 × 0.3 m. Rust the iron grates. Cut scuppers through the wall below them.
+- Viaduct from (119, 5, −630) to (194, 5, −529). Three 36 m concrete arches. Rain darkens the form seams.
+- Two 6 m piers on bedrock. Algae wraps the feet. Leave 9 m clear over the path.
+- Rail deck, 7 m wide. Salt blooms under the joints. Carry the track into rock cuts at both ends.
+- Train, three 18 × 3 m cars. Red enamel with brake dust low on the skirts.
+
+## Run
+
+Vault the curb onto the rock ledge. Balance on the top rail. Climb the stepped rock beside the arch.
+Leave out gates across the falling sheet, a second bridge and houses on the ridge.
