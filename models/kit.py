@@ -7,22 +7,21 @@ import bpy
 from mathutils import Matrix, Vector, noise
 
 PALETTE = {
-    "concrete": "#cbb5ab",
-    "concrete_dark": "#8b7f92",
-    "slab": "#e6d0bd",
+    "concrete": "#f3ece0",
+    "concrete_dark": "#c9c3d2",
+    "shell": "#f3ece0",
+    "slab": "#fbf5e8",
     "steel": "#2f2a3d",
     "frame": "#3a3146",
-    "rock": "#6b6078",
-    "grass": "#7d8a4a",
-    "pine": "#56663f",
-    "blossom": "#e5688a",
-    "trunk": "#43303a",
+    "pine": "#1f8f7d",
+    "blossom": "#d4409c",
+    "trunk": "#6a5590",
     "window": "#ffc987",
-    "glass": "#8d93b8",
+    "glass": "#7f8fd0",
     "lamp": "#ffe2ae",
-    "ceramic": "#f0e3d3",
+    "ceramic": "#f7f0e2",
     "brass": "#b9824a",
-    "solar": "#9a96ec",
+    "solar": "#ffd9a0",
     "awning": "#c2334f",
     "awning_gold": "#eaa24a",
     "coral": "#ff7a55",
@@ -39,7 +38,11 @@ PALETTE = {
     "iris": "#9a5a26",
     "mouth": "#7a1f33",
     "teal": "#2fb3a4",
-    "pitch": "#86a84e",
+    "teal_cloth": "#2fb3a4",
+    "tile": "#2a9c98",
+    "leaf": "#7cc36a",
+    "rail": "#ffb066",
+    "pitch": "#46c08a",
     "wood": "#7b4a3c",
     "harlequin": "#ffffff",
 }
@@ -104,11 +107,12 @@ class Part:
         return self
 
     def add(self, verts, faces, mat, smooth=False, uvs=None):
+        """`mat` is one material, or a list with one per face."""
         base = len(self.verts)
         self.verts += [self.matrix @ Vector(v) for v in verts]
-        for face in faces:
+        for n, face in enumerate(faces):
             self.faces.append([base + i for i in face])
-            self.mats.append(mat)
+            self.mats.append(mat[n] if isinstance(mat, list) else mat)
             self.smooth.append(smooth)
             self.uvs.append([uvs[i] if uvs else (0, 0) for i in face])
         return self

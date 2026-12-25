@@ -1,0 +1,489 @@
+// Pim's movement at a fixed step. Everything the picture and the sound need is in the state and its events.
+import { Quaternion, Vector3 } from "three";
+import { FIRST_CAR, START_POSITION, beams, carVelocity, moveTrains, solids } from "../world/level";
+import { overlap, raycast } from "./solid";
+
+export const STEP = 1 / 120;
+export const EYE = 1.64;
+const RADIUS = 0.34;
+const BODY = [RADIUS, 0.92, 1.5];
+
+/** Every number that shapes the feel, in metres and seconds. */
+export const FEEL = {
+  runSpeed: 10.5,
+  launch: 27,
+  build: 8,
+  brake: 26,
+  /** How fast speed above a sprint fades on the ground. Low, so a swing carries into the run. */
+  carry: 2.4,
+  gravity: 23,
+  fallLimit: 42,
+  jump: 8.4,
+  coyote: 0.12,
+  buffer: 0.15,
+  /** A catch asked for this early still happens when a beam comes within reach. */
+  hookBuffer: 0.35,
+  airControl: 15,
+  airTurn: 1.5,
+  vaultHeight: 1.4,
+  climbHeight: 2.45,
+  ropeReach: 48,
+  ropeMin: 6,
+  swingGravity: 21,
+  swingDrive: 11,
+  takeUp: 15,
+  reelIn: 9,
+  releaseBoost: 1.04,
+  releaseLift: 3.2,
+  /** Wind resistance starts here, so swings settle at about the speed of the train. */
+  cruise: 27,
+  drag: 0.9,
+};
+
+/** `yaw` and `pitch` are where the player looks, in radians. `move` is strafe (x) and forward (y). */
+export type Input = { move: { x: number; y: number }; yaw: number; pitch: number; jump: boolean; hook: boolean };
+export type Event =
+  | { kind: "step"; foot: number; speed: number }
+  | { kind: "jump" }
+  | { kind: "land"; impact: number; speed: number; surface: string }
+  | { kind: "vault"; high: boolean; hand: Vector3 }
+  | { kind: "hook"; point: Vector3; beam: number }
+  | { kind: "taut" }
+  | { kind: "release"; speed: number }
+  | { kind: "respawn" };
+
+type Vault = { time: number; length: number; from: Vector3; direction: Vector3; distance: number; edge: number; rise: number; over: boolean; speed: number; car: number };
+type Rope = { point: Vector3; beam: number; length: number; target: number; taut: boolean; age: number };
+export type Target = { point: Vector3; beam: number };
+
+export type Player = {
+  time: number;
+  position: Vector3;
+  velocity: Vector3;
+  yaw: number;
+  pitch: number;
+  grounded: boolean;
+  /** Index of the train car underfoot, or -1. */
+  car: number;
+  /** Velocity of the ground underfoot. */
+  ground: Vector3;
+  vault: Vault | null;
+  rope: Rope | null;
+  /** The beam Pom would catch right now. */
+  target: Target | null;
+  /** Distance run, for footfalls. */
+  stride: number;
+  sinceGround: number;
+  sinceJumpPress: number;
+  sinceHookPress: number;
+  held: { jump: boolean; hook: boolean };
+  /** The last place with firm footing. A long fall returns here. */
+  safe: Vector3;
+  events: Event[];
+};
+
+export const createPlayer = (): Player => ({
+  time: 0,
+  position: START_POSITION.clone(),
+  velocity: new Vector3(),
+  yaw: 0,
+  pitch: 0,
+  grounded: true,
+  car: -1,
+  ground: new Vector3(),
+  vault: null,
+  rope: null,
+  target: null,
+  stride: 0,
+  sinceGround: 0,
+  sinceJumpPress: 9,
+  sinceHookPress: 9,
+  held: { jump: false, hook: false },
+  safe: START_POSITION.clone(),
+  events: [],
+});
+
+const UP = new Vector3(0, 1, 0);
+const wish = new Vector3();
+const flat = new Vector3();
+const normal = new Vector3();
+const probe = new Vector3();
+const scratch = new Vector3();
+const before = { center: new Vector3(), turn: new Quaternion() };
+
+export function step(p: Player, input: Input) {
+  p.events.length = 0;
+  p.yaw = input.yaw;
+  p.pitch = input.pitch;
+  const jumpPressed = input.jump && !p.held.jump;
+  const hookPressed = input.hook && !p.held.hook;
+  const hookReleased = !input.hook && p.held.hook;
+  p.held = { jump: input.jump, hook: input.hook };
+  p.sinceJumpPress = jumpPressed ? 0 : p.sinceJumpPress + STEP;
+  p.sinceHookPress = hookPressed ? 0 : p.sinceHookPress + STEP;
+
+  const carried = rideTrain(p);
+
+  wish.set(input.move.x, 0, -input.move.y).applyAxisAngle(UP, p.yaw);
+  if (wish.lengthSq() > 1) wish.normalize();
+
+  if (!p.rope) p.target = findTarget(p);
+  if (input.hook && p.sinceHookPress < FEEL.hookBuffer && p.target && !p.rope && !p.vault) catchBeam(p, p.target);
+  if (p.rope && hookReleased) letGo(p);
+
+  if (p.vault) stepVault(p);
+  else {
+    if (p.rope) swing(p, input.jump);
+    else if (p.grounded) run(p);
+    else fly(p);
+    if (!p.grounded) drag(p);
+    if (!p.rope && p.sinceJumpPress < FEEL.buffer && p.sinceGround < FEEL.coyote) jump(p);
+    p.position.addScaledVector(p.velocity, STEP);
+    if (carried) p.position.addScaledVector(p.ground, -STEP);
+    if (p.rope) holdRope(p, p.rope);
+    collide(p);
+    if (!p.rope) startVault(p);
+  }
+
+  if (p.position.y < -70 || p.position.length() > 700) respawn(p);
+}
+
+/** Moves Pim with the car underfoot, including through curves and climbs. */
+function rideTrain(p: Player) {
+  const car = p.vault ? p.vault.car : p.grounded ? p.car : -1;
+  const box = car >= 0 ? solids[car] : null;
+  if (box) {
+    before.center.copy(box.center);
+    before.turn.copy(box.turn);
+  }
+  p.time += STEP;
+  moveTrains(p.time);
+  if (!box) return false;
+  const carry = (v: Vector3) => v.sub(before.center).applyQuaternion(before.turn.clone().invert()).applyQuaternion(box.turn).add(box.center);
+  scratch.copy(p.position);
+  carry(p.position);
+  const ground = scratch.subVectors(p.position, scratch).divideScalar(STEP);
+  p.velocity.add(ground).sub(p.ground);
+  p.ground.copy(ground);
+  if (p.vault) carry(p.vault.from);
+  return true;
+}
+
+function run(p: Player) {
+  p.sinceGround = 0;
+  flat.copy(p.velocity).sub(p.ground).setY(0);
+  let speed = flat.length();
+  if (wish.lengthSq() > 0.01) {
+    if (speed < 0.5) flat.copy(wish).multiplyScalar(Math.max(speed, 0.01));
+    const turn = signedAngle(flat, wish);
+    if (Math.abs(turn) > 2.1 && speed > 3) speed = Math.max(0, speed - FEEL.brake * 1.5 * STEP);
+    else {
+      // Feet steer the momentum instead of replacing it.
+      const rate = Math.max(4.5, 16 - speed * 0.75) * STEP;
+      flat.applyAxisAngle(UP, Math.max(-rate, Math.min(rate, turn)));
+      const top = FEEL.runSpeed * wish.length();
+      if (speed < top) {
+        const eager = speed < 6.5 ? FEEL.launch : FEEL.build * (1 - (speed - 6.5) / (FEEL.runSpeed - 6.5)) + 1.2;
+        speed = Math.min(top, speed + eager * STEP);
+      } else speed = Math.max(top, speed - (FEEL.carry + (speed - top) * 0.6) * STEP);
+    }
+  } else speed = Math.max(0, speed - FEEL.brake * STEP);
+  if (flat.lengthSq() > 1e-8) flat.setLength(speed);
+  p.velocity.x = flat.x + p.ground.x;
+  p.velocity.z = flat.z + p.ground.z;
+  p.velocity.y = Math.min(p.velocity.y, p.ground.y) - 2 * STEP;
+
+  // Strides lengthen with speed, so the cadence stays human.
+  const length = 1.05 + speed * 0.145;
+  const last = Math.floor(p.stride);
+  p.stride += (speed * STEP) / length;
+  if (Math.floor(p.stride) !== last && p.car < 0 && standsClear(p)) p.safe.copy(p.position);
+  if (Math.floor(p.stride) !== last && speed > 1) p.events.push({ kind: "step", foot: Math.floor(p.stride) % 2, speed });
+}
+
+/** Whether there is floor all around, so a fall can bring Pim back here. */
+function standsClear(p: Player) {
+  return [0, 1, 2, 3].every((i) => {
+    probe.copy(p.position);
+    probe.x += Math.cos((i * Math.PI) / 2) * 2.2;
+    probe.z += Math.sin((i * Math.PI) / 2) * 2.2;
+    probe.y += 1;
+    return raycast(probe, scratch.set(0, -1, 0), 1.3) < 1.3;
+  });
+}
+
+function signedAngle(a: Vector3, b: Vector3) {
+  return Math.atan2(a.z * b.x - a.x * b.z, a.x * b.x + a.z * b.z);
+}
+
+/** Steers in the air without ever bleeding speed the player has earned. */
+function airSteer(p: Player, accelerate: number, turn: number) {
+  flat.copy(p.velocity).setY(0);
+  const speed = flat.length();
+  if (wish.lengthSq() < 0.01) return;
+  if (speed > 4) {
+    const angle = signedAngle(flat, wish);
+    if (Math.abs(angle) < 2) {
+      const rate = turn * STEP;
+      flat.applyAxisAngle(UP, Math.max(-rate, Math.min(rate, angle)));
+    }
+  }
+  flat.addScaledVector(wish, accelerate * STEP);
+  const limit = Math.max(speed, FEEL.runSpeed);
+  if (flat.length() > limit) flat.setLength(limit);
+  p.velocity.x = flat.x;
+  p.velocity.z = flat.z;
+}
+
+function fly(p: Player) {
+  p.sinceGround += STEP;
+  if (p.sinceGround > 0.5) p.ground.set(0, 0, 0);
+  airSteer(p, FEEL.airControl, FEEL.airTurn);
+  p.velocity.y = Math.max(-FEEL.fallLimit, p.velocity.y - FEEL.gravity * STEP);
+}
+
+function drag(p: Player) {
+  const speed = p.velocity.length();
+  if (speed > FEEL.cruise) p.velocity.multiplyScalar(1 - ((speed - FEEL.cruise) / speed) * FEEL.drag * STEP);
+}
+
+function jump(p: Player) {
+  p.velocity.y = Math.max(p.velocity.y, p.ground.y) + FEEL.jump;
+  p.sinceJumpPress = p.sinceGround = 9;
+  p.grounded = false;
+  p.car = -1;
+  p.events.push({ kind: "jump" });
+}
+
+const look = new Vector3();
+export const lookDirection = (yaw: number, pitch: number, out = new Vector3()) => out.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
+
+/** The best catch near where the player looks: high enough, in reach, in sight. */
+function findTarget(p: Player): Target | null {
+  const eye = probe.copy(p.position).addScaledVector(UP, EYE);
+  lookDirection(p.yaw, p.pitch, look);
+  let best: Target | null = null;
+  let bestScore = 0.62;
+  const point = new Vector3();
+  const to = new Vector3();
+  beams.forEach(({ a, b }, beam) => {
+    // Slide along the beam to the spot closest to the line of sight.
+    for (let i = 0; i <= 24; i++) {
+      point.lerpVectors(a, b, i / 24);
+      to.copy(point).sub(eye);
+      const distance = to.length();
+      if (distance > FEEL.ropeReach || distance < 5 || point.y < eye.y + 3) continue;
+      to.divideScalar(distance);
+      // Looking level still finds the beam overhead, because height is forgiven more than heading.
+      const heading = Math.abs(Math.atan2(look.x * to.z - look.z * to.x, look.x * to.x + look.z * to.z));
+      const height = Math.asin(to.y) - p.pitch;
+      const score = heading + Math.max(0, Math.abs(height - 0.35) - 0.55) * 0.8 + distance * 0.0016;
+      if (score >= bestScore) continue;
+      if (raycast(eye, to, distance - 1.5) < distance - 1.5) continue;
+      bestScore = score;
+      best = { point: point.clone(), beam };
+    }
+  });
+  return best;
+}
+
+function catchBeam(p: Player, target: Target) {
+  const hand = scratch.copy(p.position).addScaledVector(UP, EYE);
+  const length = hand.distanceTo(target.point);
+  // Take up enough line to clear whatever lies under the arc.
+  const drop = raycast(target.point, new Vector3(0, -1, 0), 90);
+  const clear = Math.min(drop, 60) - 3.1;
+  p.rope = { point: target.point.clone(), beam: target.beam, length, target: Math.max(FEEL.ropeMin, Math.min(length, clear)), taut: false, age: 0 };
+  p.target = target;
+  if (p.grounded) {
+    p.velocity.y = Math.max(p.velocity.y, p.ground.y + 5.5);
+    p.grounded = false;
+    p.car = -1;
+  }
+  p.sinceGround = p.sinceHookPress = 9;
+  p.events.push({ kind: "hook", point: target.point.clone(), beam: target.beam });
+}
+
+function swing(p: Player, reel: boolean) {
+  const rope = p.rope!;
+  rope.age += STEP;
+  p.sinceGround += STEP;
+  p.grounded = false;
+  p.velocity.y -= FEEL.swingGravity * STEP;
+  p.velocity.addScaledVector(wish, FEEL.swingDrive * STEP);
+  const from = rope.length;
+  if (rope.length > rope.target) rope.length = Math.max(rope.target, rope.length - FEEL.takeUp * STEP);
+  if (reel) rope.length = Math.max(FEEL.ropeMin, rope.length - FEEL.reelIn * STEP);
+  if (rope.taut && rope.length < from) p.velocity.multiplyScalar(Math.min(1.01, 1 + (from / rope.length - 1) * 0.25));
+}
+
+/** A line only pulls. It never pushes, and it removes only the speed that would stretch it. */
+function holdRope(p: Player, rope: Rope) {
+  const out = normal.copy(p.position).addScaledVector(UP, EYE).sub(rope.point);
+  const distance = out.length();
+  if (distance < rope.length) {
+    if (rope.taut && distance < rope.length - 0.6) rope.taut = false;
+    return;
+  }
+  out.divideScalar(distance);
+  if (!rope.taut) {
+    rope.taut = true;
+    p.events.push({ kind: "taut" });
+  }
+  const outward = p.velocity.dot(out);
+  if (outward > 0) {
+    // The catch turns a fall into a swing: some of the lost speed comes back along the arc.
+    const speed = p.velocity.length();
+    p.velocity.addScaledVector(out, -outward);
+    const kept = p.velocity.length();
+    if (kept > 1) p.velocity.setLength(kept + (speed - kept) * 0.4);
+  }
+  p.position.addScaledVector(out, rope.length - distance);
+}
+
+function letGo(p: Player) {
+  const speed = p.velocity.length();
+  p.rope = null;
+  if (p.velocity.y > -4 && speed > 8) {
+    p.velocity.multiplyScalar(FEEL.releaseBoost);
+    p.velocity.y += FEEL.releaseLift;
+  }
+  p.events.push({ kind: "release", speed });
+}
+
+function collide(p: Player) {
+  const wasGrounded = p.grounded;
+  const falling = p.velocity.y - p.ground.y;
+  let floor = -1;
+  for (let pass = 0; pass < 3; pass++) {
+    let touched = false;
+    for (let index = 0; index < solids.length; index++) {
+      for (const height of BODY) {
+        probe.copy(p.position);
+        probe.y += height;
+        const depth = overlap(solids[index], probe, RADIUS, normal);
+        if (!depth) continue;
+        touched = true;
+        const into = scratch.subVectors(p.velocity, groundVelocity(index, p, scratch)).dot(normal);
+        if (normal.y > 0.7) {
+          // Floors push straight up, so nobody creeps down a slope.
+          floor = index;
+          p.position.y += depth / normal.y;
+          if (into < 0) p.velocity.y -= into / normal.y;
+        } else {
+          p.position.addScaledVector(normal, depth);
+          if (into < 0) p.velocity.addScaledVector(normal, -into);
+        }
+      }
+    }
+    if (!touched) break;
+  }
+  // Stay on the floor over small drops and the seams between train cars.
+  if (floor < 0 && wasGrounded && falling < 1.5) {
+    const hit = { box: -1 };
+    probe.copy(p.position).addScaledVector(UP, 0.4);
+    const drop = raycast(probe, scratch.set(0, -1, 0), 0.75, hit);
+    if (drop < 0.75) {
+      p.position.y += 0.4 - drop;
+      floor = hit.box;
+    }
+  }
+  if (floor < 0 || p.rope) {
+    if (wasGrounded) {
+      p.grounded = false;
+      p.car = -1;
+      p.sinceGround = STEP;
+    }
+    return;
+  }
+  const car = floor >= FIRST_CAR ? floor : -1;
+  if (!wasGrounded || car !== p.car) groundVelocity(floor, p, p.ground);
+  p.grounded = true;
+  p.car = car;
+  if (!wasGrounded && falling < -2) {
+    flat.copy(p.velocity).sub(p.ground).setY(0);
+    p.events.push({ kind: "land", impact: Math.max(0, -falling), speed: flat.length(), surface: solids[floor].surface });
+  }
+  p.sinceGround = 0;
+}
+
+/** Velocity of the solid where Pim touches it. Only the train moves. */
+const groundVelocity = (index: number, p: Player, out: Vector3) => (index < FIRST_CAR ? out.set(0, 0, 0) : carVelocity(index, p.position, out));
+
+/** Finds a ledge just ahead that Pim can vault over or climb onto. */
+function startVault(p: Player) {
+  if (wish.lengthSq() < 0.2) return;
+  flat.copy(p.velocity).sub(p.ground).setY(0);
+  const speed = flat.length();
+  const heading = speed > 2 ? flat.normalize().clone() : wish.clone().normalize();
+  if (heading.dot(wish) < 0.35 * wish.length()) return;
+  const hit = { box: -1 };
+  // A vault takes off well before the obstacle. A climb needs the wall within reach of the hands.
+  let ahead = 0;
+  let height = 0;
+  for (const [reach, top] of [[RADIUS + 0.3 + speed * 0.13, FEEL.vaultHeight], [RADIUS + 0.25 + speed * 0.05, FEEL.climbHeight]]) {
+    ahead = reach;
+    probe.copy(p.position).addScaledVector(heading, ahead);
+    probe.y += top + 0.05;
+    height = top + 0.05 - raycast(probe, scratch.set(0, -1, 0), top, hit);
+    if (height > 0.38 && height <= top) break;
+    height = 0;
+  }
+  if (!height) return;
+  if (p.velocity.y - p.ground.y > 5.5 && height < 0.9) return;
+  // The space above the ledge has to be free.
+  if (raycast(probe, UP, 1.2) < 1.2) return;
+  const high = height > FEEL.vaultHeight;
+  // How far away the edge is, and how deep the obstacle is beyond it.
+  let edge = ahead;
+  const at = (distance: number) => {
+    probe.copy(p.position).addScaledVector(heading, distance).y += height + 0.3;
+    return raycast(probe, scratch.set(0, -1, 0), 0.6) < 0.6;
+  };
+  while (edge > 0.1 && at(edge)) edge -= 0.08;
+  let depth = 0;
+  while (depth < 1.6 && at(ahead + depth)) depth += 0.1;
+  const over = !high && depth < 1.5;
+  const pace = Math.max(high ? 4.2 : 6, speed * (high ? 0.7 : 0.98));
+  const distance = over ? ahead + depth + RADIUS + 0.25 : edge + RADIUS + 0.45;
+  const car = hit.box >= FIRST_CAR ? hit.box : -1;
+  const hand = p.position.clone().addScaledVector(heading, edge + 0.14);
+  hand.y += height;
+  p.vault = { time: 0, length: Math.max(distance / pace, high ? 0.42 : 0.2), from: p.position.clone(), direction: heading, distance, edge, rise: height + 0.03, over, speed: pace, car };
+  p.grounded = false;
+  groundVelocity(hit.box, p, p.ground);
+  p.events.push({ kind: "vault", high, hand });
+}
+
+const ease = (t: number) => t * t * (3 - 2 * t);
+function stepVault(p: Player) {
+  const v = p.vault!;
+  const last = scratch.copy(p.position).clone();
+  v.time += STEP;
+  const s = Math.min(1, v.time / v.length);
+  // Hands first: the climb rises, then moves in. The vault is one low arc.
+  const forward = v.over ? s : v.rise > FEEL.vaultHeight ? ease(Math.max(0, s * 1.35 - 0.35)) : s;
+  const reach = Math.max(0.16, Math.min(0.75, (v.edge / v.distance) * 0.95));
+  const lift = v.rise > FEEL.vaultHeight ? ease(Math.min(1, s * 1.35)) : ease(Math.min(1, s / reach));
+  p.position.copy(v.from).addScaledVector(v.direction, v.distance * forward);
+  p.position.y += v.rise * lift + (v.over ? Math.sin(s * Math.PI) * 0.1 : 0);
+  p.velocity.copy(p.position).sub(last).divideScalar(STEP);
+  if (v.time < v.length) return;
+  p.velocity.copy(v.direction).multiplyScalar(v.speed).add(p.ground);
+  p.velocity.y = p.ground.y + (v.over ? 0.8 : 0);
+  p.vault = null;
+  p.sinceGround = 0;
+  if (!v.over) {
+    p.grounded = true;
+    p.car = v.car;
+  } else p.car = -1;
+}
+
+function respawn(p: Player) {
+  p.position.copy(p.safe).addScaledVector(UP, 0.05);
+  p.velocity.set(0, 0, 0);
+  p.ground.set(0, 0, 0);
+  p.rope = p.vault = null;
+  p.car = -1;
+  p.events.push({ kind: "respawn" });
+}

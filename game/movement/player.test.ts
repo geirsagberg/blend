@@ -1,0 +1,132 @@
+import { expect, test } from "bun:test";
+import { Vector3 } from "three";
+import { FIRST_CAR, STEAM, solids } from "../world/level";
+import { createBot } from "./bot";
+import { type Event, FEEL, type Input, type Player, STEP, createPlayer, step } from "./player";
+
+const still: Input = { move: { x: 0, y: 0 }, yaw: 0, pitch: 0, jump: false, hook: false };
+const press = (input: Partial<Input>): Input => ({ ...still, ...input });
+const forward = { x: 0, y: 1 };
+
+/** Plays until the time is up or `until` is met, and returns every event on the way. */
+function play(p: Player, seconds: number, input: Input | ((p: Player) => Input), until?: (p: Player) => boolean) {
+  const events: Event[] = [];
+  for (let i = 0; i < seconds / STEP; i++) {
+    step(p, typeof input === "function" ? input(p) : input);
+    events.push(...p.events);
+    if (until?.(p)) break;
+  }
+  return events;
+}
+const pace = (p: Player) => Math.hypot(p.velocity.x - p.ground.x, p.velocity.z - p.ground.z);
+const airborne = (x: number, y: number, z: number, velocity = new Vector3()) => {
+  const p = createPlayer();
+  p.position.set(x, y, z);
+  p.velocity.copy(velocity);
+  p.grounded = false;
+  p.sinceGround = 9;
+  return p;
+};
+
+test("the whole route can be played: vault, dive through the steam, land on the train and ride home", () => {
+  const p = createPlayer();
+  const bot = createBot();
+  const events = play(p, 21, bot);
+  expect(events.some((e) => e.kind === "vault" && !e.high)).toBe(true);
+  expect(events.some((e) => e.kind === "vault" && e.high)).toBe(true);
+  expect(events.filter((e) => e.kind === "hook")).toHaveLength(2);
+  expect(p.position.y).toBeLessThan(STEAM);
+  expect(p.car).toBeGreaterThanOrEqual(FIRST_CAR);
+  const ride = play(p, 40, bot, (p) => p.grounded && p.car < 0);
+  expect(ride.some((e) => e.kind === "respawn")).toBe(false);
+  expect(p.position.y).toBeCloseTo(40, 1);
+});
+
+test("the same input always gives the same run", () => {
+  const run = () => {
+    const p = createPlayer();
+    play(p, 20, createBot());
+    return p.position.toArray();
+  };
+  expect(run()).toEqual(run());
+});
+
+test("a sprint builds quickly and stops within a few steps", () => {
+  const p = createPlayer();
+  play(p, 1.2, press({ move: forward }));
+  expect(pace(p)).toBeGreaterThan(FEEL.runSpeed * 0.95);
+  const from = p.position.z;
+  play(p, 1, still);
+  expect(pace(p)).toBe(0);
+  expect(from - p.position.z).toBeLessThan(3);
+});
+
+test("a vault keeps the speed of the run", () => {
+  const p = createPlayer();
+  play(p, 1.6, press({ move: forward }));
+  const before = pace(p);
+  play(p, 2, press({ move: forward }), (p) => p.events.some((e) => e.kind === "land"));
+  expect(p.position.z).toBeLessThan(-9.5);
+  expect(pace(p)).toBeGreaterThan(before * 0.95);
+});
+
+test("a jump pressed just before landing or just after an edge still counts", () => {
+  const early = airborne(0, 40.35, 5, new Vector3(0, -4, 0));
+  play(early, STEP, press({ jump: true }));
+  expect(play(early, 0.2, still).some((e) => e.kind === "jump")).toBe(true);
+
+  const late = createPlayer();
+  play(late, 6, (p) => press({ move: forward, jump: false }), (p) => !p.grounded && !p.vault && p.position.z < -25);
+  play(late, 0.08, press({ move: forward }));
+  expect(play(late, STEP * 2, press({ move: forward, jump: true })).some((e) => e.kind === "jump")).toBe(true);
+});
+
+test("the line turns a fall into forward speed and never stretches", () => {
+  const p = airborne(0, 30, -109, new Vector3(0, -14, -10));
+  let longest = 0;
+  play(p, 1.3, press({ hook: true, move: forward }), (p) => {
+    if (p.rope?.taut) longest = Math.max(longest, p.position.clone().setY(p.position.y + 1.64).distanceTo(p.rope.point) - p.rope.length);
+    return false;
+  });
+  expect(p.rope).not.toBeNull();
+  expect(-p.velocity.z).toBeGreaterThan(20);
+  expect(longest).toBeLessThan(0.05);
+});
+
+test("letting go on the way up throws Pim onward without losing speed", () => {
+  const p = airborne(0, 30, -109, new Vector3(0, -14, -10));
+  play(p, 3, press({ hook: true, move: forward }), (p) => p.velocity.y > 8);
+  const before = p.velocity.length();
+  play(p, STEP, press({ move: forward }));
+  expect(p.velocity.length()).toBeGreaterThan(before);
+});
+
+test("steering in the air never costs speed", () => {
+  const p = airborne(0, 60, -150, new Vector3(0, 0, -24));
+  play(p, 0.6, press({ move: { x: 1, y: 0.4 } }));
+  expect(Math.hypot(p.velocity.x, p.velocity.z)).toBeCloseTo(24, 1);
+  expect(p.velocity.x).toBeGreaterThan(5);
+});
+
+test("Pim stands still on a moving train, through its curves and climbs", () => {
+  const p = createPlayer();
+  p.position.copy(solids[FIRST_CAR + 1].center).add(new Vector3(0, solids[FIRST_CAR].half.y + 0.02, 0));
+  p.grounded = false;
+  // Pim starts at rest, so the roof slides past until their feet catch it.
+  play(p, 2, still);
+  const { car } = p;
+  expect(car).toBeGreaterThanOrEqual(FIRST_CAR);
+  const local = () => p.position.clone().sub(solids[car].center).applyQuaternion(solids[car].turn.clone().invert());
+  const from = local();
+  play(p, 45, still);
+  expect(p.car).toBe(car);
+  expect(local().distanceTo(from)).toBeLessThan(0.3);
+});
+
+test("a fall out of the city returns Pim to firm footing", () => {
+  const p = airborne(60, 0, 60);
+  const events = play(p, 5, still, (p) => p.events.some((e) => e.kind === "respawn"));
+  expect(events.at(-1)?.kind).toBe("respawn");
+  play(p, 0.5, still);
+  expect(p.grounded).toBe(true);
+});

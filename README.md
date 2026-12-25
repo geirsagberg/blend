@@ -4,12 +4,35 @@ A first-person parkour game about Pim, a puppeteer, and Pom, the grappling hook 
 
 ![Pim and Pom trade grins on the outside of a commuter train](concepts/train.webp)
 
-## Gameplay concept
+## Play
 
-In a ten-second first-person run, Pim vaults, leaps and swings twice through Saltcourt, then lands on the train. Pom winks. The look combines the open dawn sky of [Dawn](concepts/dawn.webp) with the painted planes of [Partners in crime](concepts/train.webp).
+`bun install`, then `bun run play` and open the address it prints. Click to start.
 
-- [`models`](models) holds the models as `.glb` files, with rigged hands and Pom's expressions as shape keys. They are built in Blender by [`build.py`](models/build.py), so edit the scripts rather than the files. Rebuild all with `bun run models`, or name the ones you want.
-- [`film`](film) holds the three.js scene, the painted look, the flight path and the synthesised sound. Render the video to `concepts/gameplay.mp4` with `bun run film`; the file is not in the repository. This needs `ffmpeg` and Playwright's Chromium (`bunx playwright-core install chromium`).
+| | |
+| --- | --- |
+| Mouse | Look |
+| W A S D | Run |
+| Space | Jump. Vaults and climbs happen on their own. On the line, it reels in. |
+| Hold a mouse button | Pom catches the beam ahead. Let go to fly. |
+
+The route starts on a terrace above the steam. Leap off, swing down through it, land on the train below and ride back up.
+
+- [`game/movement`](game/movement) holds the movement. `FEEL` in [`player.ts`](game/movement/player.ts) has every number that shapes it, and a bot plays the route for tests and captures. Check it with `bun test`.
+- [`game/world`](game/world) holds the route and the city, [`game/body`](game/body) Pim and Pom, [`game/look`](game/look) the painting and [`game/sound`](game/sound) the sound.
+- [`models`](models) holds the models as `.glb` files. They are built in Blender by [`build.py`](models/build.py), so edit the scripts rather than the files. Rebuild all with `bun run models`, or name the ones you want.
+- `bun run capture` films the bot. [`capture.ts`](game/capture/capture.ts) lists the options. It needs `ffmpeg` and Playwright's Chromium (`bunx playwright-core install chromium`).
+
+## Look and sound of the prototype
+
+**Above the steam**, the city is white and all its color lives in the shadows. A shadow's hue tells how far away the thing that casts it is: ink blue where they touch, then violet, magenta, coral and gold, and mint for the farthest. A beam overhead can be read from the color it lays on the ground.
+
+![Pom catches a beam above the marbled steam, among white towers with colored shadows](concepts/prototype-above.jpg)
+
+**Below it**, the city is dark and drawn in lines of light. The steam is a pearl sea from above and a glowing ceiling from below. Swinging down through it is how Pim changes worlds.
+
+![Pim swings low over wet streets beside a train, under a ceiling of steam](concepts/prototype-below.jpg)
+
+**Movement plays the city.** Every step, catch and landing sends a ring of color through the streets and a note into the music. An eighth note lasts one stride at a sprint, so the feet fall on the beat. In flight a voice rises and falls with Pim.
 
 ## The swing
 

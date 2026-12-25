@@ -1,0 +1,70 @@
+// How the head carries the view. It bobs, dips and leans, and never turns away from where the player looks.
+import { MathUtils, Vector3 } from "three";
+import { EYE, type Player } from "./player";
+
+/** A damped spring that settles on a target. */
+export class Spring {
+  velocity = 0;
+  constructor(public value = 0, private stiffness = 120, private damping = 18) {}
+  step(target: number, dt: number) {
+    this.velocity += ((target - this.value) * this.stiffness - this.velocity * this.damping) * dt;
+    this.value += this.velocity * dt;
+    return this.value;
+  }
+}
+
+const { clamp, smoothstep, lerp } = MathUtils;
+const right = new Vector3();
+const flat = new Vector3();
+
+export class Head {
+  readonly position = new Vector3();
+  roll = 0;
+  /** Vertical field of view in degrees. */
+  fov = 70;
+  private dip = new Spring(0, 150, 17);
+  private lean = new Spring(0, 60, 14);
+  private zoom = new Spring(70, 40, 12);
+  private crouch = new Spring(0, 140, 22);
+  private bob = 0;
+  private lastSide = 0;
+
+  /** Call once for every movement step. */
+  step(p: Player, dt: number) {
+    flat.copy(p.velocity).sub(p.ground);
+    right.set(Math.cos(p.yaw), 0, -Math.sin(p.yaw));
+    const pace = Math.hypot(flat.x, flat.z);
+    const side = flat.dot(right);
+    for (const event of p.events) {
+      if (event.kind === "land") this.dip.velocity -= Math.min(6.2, 0.6 + event.impact * 0.2);
+      if (event.kind === "jump") this.dip.velocity += 0.9;
+      if (event.kind === "taut") this.dip.velocity -= 1.3;
+      if (event.kind === "respawn") this.dip.value = this.dip.velocity = 0;
+    }
+    const dip = clamp(this.dip.step(0, dt), -0.62, 0.12);
+
+    // Lean into turns and away from the line, as a body does.
+    let lean = clamp((side - this.lastSide) / dt, -30, 30) * 0.0016 + clamp(side, -8, 8) * 0.0022;
+    this.lastSide = side;
+    if (p.rope?.taut) {
+      const x = (p.rope.point.x - p.position.x) * right.x + (p.rope.point.z - p.position.z) * right.z;
+      lean += clamp(Math.atan2(x, Math.max(4, p.rope.point.y - p.position.y - EYE)), -0.9, 0.9) * 0.34;
+    }
+    if (p.vault && !p.vault.over) lean += 0.012;
+    if (p.vault?.over) lean += 0.07;
+
+    // The body stays low over an obstacle and rises with the climb.
+    const tuck = p.vault ? (p.vault.over ? 0.34 : 0.2) * Math.sin(Math.min(1, p.vault.time / p.vault.length) * Math.PI) : 0;
+    this.bob += ((p.grounded ? smoothstep(pace, 1, 9) : 0) - this.bob) * Math.min(1, dt * 9);
+    const beat = p.stride * Math.PI;
+    const speed = p.velocity.length();
+    const rush = smoothstep(speed, 24, 46) * (p.car >= 0 ? 0 : 1);
+    const shake = Math.sin(p.time * 61) * Math.sin(p.time * 37) * rush * 0.012;
+
+    this.position.copy(p.position);
+    this.position.y += EYE + dip - this.crouch.step(tuck, dt) + shake + (Math.abs(Math.sin(beat)) - 0.6) * 0.055 * this.bob;
+    this.position.addScaledVector(right, Math.sin(beat) * 0.028 * this.bob);
+    this.roll = -clamp(this.lean.step(lean, dt), -0.24, 0.24) + Math.sin(beat) * 0.0045 * this.bob;
+    this.fov = this.zoom.step(lerp(70, 88, smoothstep(p.car >= 0 ? pace : speed, 8, 42)), dt);
+  }
+}

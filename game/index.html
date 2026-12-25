@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width" />
+  <title>Blend</title>
+  <link rel="icon" href="data:," />
+  <style>
+    html, body { margin: 0; height: 100%; background: #f6efe3; overflow: hidden; }
+    canvas { display: block; width: 100vw; height: 100vh; }
+    button {
+      position: fixed; inset: 0; border: 0; cursor: pointer; color: #2a2470; background: linear-gradient(#fffaf000, #fffaf0d9 35% 65%, #fffaf000);
+      display: grid; place-content: center; justify-items: center; gap: 1.2rem; font: 500 1rem/1.5 ui-rounded, system-ui, sans-serif;
+    }
+    button[hidden] { display: none; }
+    h1 { margin: 0; font-size: clamp(4rem, 14vw, 11rem); font-weight: 800; letter-spacing: -0.06em; line-height: 0.9; }
+    p { margin: 0; }
+  </style>
+  <canvas></canvas>
+  <button autofocus>
+    <h1>Blend</h1>
+    <p>WASD to run · Space to jump · Hold the mouse button to swing</p>
+  </button>
+  <script type="module" src="./main.ts"></script>
+</html>

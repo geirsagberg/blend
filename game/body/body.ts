@@ -1,0 +1,316 @@
+// Pim's body as Pim sees it, posed in camera space (x right, y up, -z ahead) from the state of the movement.
+import * as THREE from "three";
+import type { Head } from "../movement/camera";
+import { type Player, lookDirection } from "../movement/player";
+import { obstacleAhead } from "../movement/solid";
+import { paint, repaint, shared } from "../look/paint";
+import { load } from "../world/models";
+import { Arm, type Pose, Rig, aim, bendLimb, mix, pose } from "./arms";
+import { CALM, type Mood, Pom } from "./pom";
+
+const { clamp, lerp, smoothstep } = THREE.MathUtils;
+const THIGH = 0.44;
+const SHIN = 0.44;
+const ANKLE = 0.086;
+const PIECES = 40;
+const v3 = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+
+const RIGHT = {
+  low: pose([0.25, -0.5, -0.18], [0.05, -0.5, -0.8], [0.8, 0.5, 0.2], 0.45),
+  air: pose([0.27, -0.2, -0.4], [0.06, 0.42, -0.9], [0.35, 0.75, 0.6], 0.3),
+  ready: pose([0.17, -0.135, -0.43], [-0.16, 0.6, -0.8], [0.22, 0.5, 0.85], 0.4),
+  brace: pose([0.23, -0.27, -0.4], [-0.1, -0.05, -1], [0.1, 0.95, 0.3], 0.15),
+  show: pose([0.12, -0.15, -0.36], [-0.3, 0.92, -0.3], [0.08, 0.2, 1], 0.75),
+};
+const LEFT = {
+  low: pose([-0.25, -0.5, -0.18], [-0.05, -0.5, -0.8], [-0.8, 0.5, 0.2], 0.45),
+  air: pose([-0.35, -0.17, -0.41], [-0.42, 0.34, -0.85], [-0.25, 0.9, 0.3], 0.1),
+  trail: pose([-0.36, -0.25, -0.36], [-0.5, 0.1, -0.8], [-0.3, 0.9, 0.25], 0.2),
+  reach: pose([-0.22, -0.16, -0.45], [-0.12, 0.25, -0.95], [-0.2, 0.95, 0.25], 0.08),
+  brace: pose([-0.23, -0.27, -0.4], [0.1, -0.05, -1], [-0.1, 0.95, 0.3], 0.1),
+};
+
+/** Fists drive back and forth from the shoulder. Each comes into view only at the front of its swing. */
+function pump(side: 1 | -1, stride: number, effort: number): Pose {
+  const s = Math.sin(stride * Math.PI + (side > 0 ? 0 : Math.PI));
+  const front = Math.max(0, s);
+  return pose(
+    [side * (0.22 - 0.07 * front), -0.36 + 0.15 * s * effort, -0.27 - 0.15 * s * effort],
+    [side * (-0.12 - 0.2 * front), 0.62 + 0.25 * s, -0.7],
+    side > 0 ? [0.62, 0.3, 0.7] : [-0.85, 0.25, 0.45],
+    0.92,
+  );
+}
+
+export async function createBody() {
+  const arms = new THREE.Scene();
+  const body = new THREE.Scene();
+  const [rightModel, leftModel, legModel, otherLeg, torso] = await Promise.all(["pim-right-with-pom", "pim-left", "pim-leg", "pim-leg", "pim-torso"].map(load));
+  for (const model of [rightModel, leftModel]) arms.add(repaint(model, { held: true, grain: 34 }));
+  for (const model of [legModel, otherLeg, torso]) body.add(repaint(model, { held: true, grain: 14 }));
+  const right = new Arm(new Rig(rightModel), 1, RIGHT.low);
+  const left = new Arm(new Rig(leftModel), -1, LEFT.low);
+  const legs = [legModel, otherLeg].map((model, i) => ({ rig: new Rig(model), side: i ? -1 : 1, foot: v3(0, 0, 0) }));
+  const pom = new Pom(right.rig);
+
+  const cable = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 6), paint("cable"), PIECES);
+  const hook = repaint(await load("grapple"));
+  cable.frustumCulled = false;
+  for (const part of [cable, hook]) part.traverse((node) => node.layers.set(1));
+
+  let line: { point: THREE.Vector3; age: number; taut: number; gone: number } | null = null;
+  let sinceLanding = 9;
+  let impact = 0;
+  let still = 0;
+  const lag = { yaw: 0, pitch: 0, lastYaw: 0, lastPitch: 0 };
+
+  function update(p: Player, head: Head, events: Player["events"], eye: THREE.PerspectiveCamera, armsEye: THREE.PerspectiveCamera, dt: number) {
+    const { time } = p;
+    const pace = Math.hypot(p.velocity.x - p.ground.x, p.velocity.z - p.ground.z);
+    const speed = p.velocity.length();
+    const falling = p.velocity.y;
+    for (const event of events) {
+      if (event.kind === "land") [sinceLanding, impact] = [0, event.impact];
+      if (event.kind === "hook") line = { point: event.point, age: 0, taut: 0, gone: 0 };
+      if (event.kind === "respawn") line = null;
+    }
+    sinceLanding += dt;
+    still = p.grounded && pace < 0.5 ? still + dt : 0;
+
+    // The chest turns with the view but tips only a third of the way, so the arms leave the view when Pim looks up.
+    const fix = new THREE.Euler(-p.pitch * 0.62, 0, -head.roll * 0.6);
+    const neck = v3(0, -0.17, 0.07);
+    const chest = (v: THREE.Vector3) => v.applyEuler(fix).add(neck);
+    // Arms trail a quick look by a few degrees.
+    const turned = Math.atan2(Math.sin(p.yaw - lag.lastYaw), Math.cos(p.yaw - lag.lastYaw));
+    const k = Math.exp(-dt * 11);
+    lag.yaw = clamp((lag.yaw + turned) * k, -0.1, 0.1);
+    lag.pitch = clamp((lag.pitch + p.pitch - lag.lastPitch) * k, -0.08, 0.08);
+    [lag.lastYaw, lag.lastPitch] = [p.yaw, p.pitch];
+    const trail = new THREE.Euler(-lag.pitch, -lag.yaw, 0);
+    const shoulders = { right: chest(v3(0.19, -0.075, 0.02)).applyEuler(trail), left: chest(v3(-0.19, -0.075, 0.02)).applyEuler(trail) };
+    const posed = (q: Pose): Pose => ({
+      wrist: chest(q.wrist.clone().sub(neck)).applyEuler(trail),
+      point: q.point.clone().applyEuler(fix),
+      back: q.back.clone().applyEuler(fix),
+      curl: q.curl,
+    });
+
+    // The arms have a narrower lens than the world. This maps a point in view between the two.
+    const lens = Math.tan(THREE.MathUtils.degToRad(armsEye.fov / 2)) / Math.tan(THREE.MathUtils.degToRad(eye.fov / 2));
+    const toArms = (world: THREE.Vector3) => {
+      const v = eye.worldToLocal(world.clone());
+      return v3(v.x * lens, v.y * lens, v.z);
+    };
+    const viewUp = v3(0, 1, 0).applyQuaternion(eye.quaternion.clone().invert());
+
+    let r: Pose;
+    let l: Pose;
+    let haste = 16;
+    let pinned = 0;
+    let both = false;
+    let shake = 0;
+    if (p.vault) {
+      const v = p.vault;
+      const s = v.time / v.length;
+      const high = v.rise > 1.4;
+      both = high;
+      const across = v3(-v.direction.z, 0, v.direction.x);
+      const edge = v.from.clone().addScaledVector(v.direction, v.edge + 0.12);
+      edge.y = v.from.y + v.rise - 0.02;
+      const plant = (side: number): Pose => {
+        const point = v.direction.clone().addScaledVector(across, -side * 0.25).normalize().transformDirection(eye.matrixWorldInverse);
+        const wrist = toArms(edge.clone().addScaledVector(across, side * 0.24)).addScaledVector(viewUp, 0.028).addScaledVector(point, -0.075);
+        return { wrist, point, back: viewUp.clone(), curl: high ? 0.35 : 0.02 };
+      };
+      l = plant(-1);
+      r = high ? plant(1) : posed(RIGHT.air);
+      const hold = smoothstep(s, high ? 0 : 0.12, high ? 0.12 : 0.34) * (1 - smoothstep(s, 0.55, 0.8));
+      pinned = hold;
+      haste = 26;
+      if (!high && s < 0.12) l = posed(LEFT.reach);
+      if (s > 0.7) l = posed(LEFT.air);
+      if (s > 0.7 && high) r = posed(RIGHT.air);
+      const contact = edge.clone().addScaledVector(across, -0.24);
+      shared.uPalm.value.set(contact.x, contact.y, contact.z, hold);
+    } else if (p.rope && line) {
+      const to = eye.worldToLocal(p.rope.point.clone()).normalize();
+      const casting = 1 - smoothstep(line.age, 0.14, 0.34);
+      const shoulder = shoulders.right;
+      const cast: Pose = { wrist: shoulder.clone().addScaledVector(to.clone().add(v3(-0.1, 0, -0.12)).normalize(), 0.5), point: to, back: v3(0.25, 0.85, 0.5).normalize(), curl: 0.12 };
+      // Hanging, the arm follows the line but stays where Pim can see Pom.
+      const pull = to.clone().add(v3(-0.12, 0, -0.75)).normalize();
+      const load_ = p.rope.taut ? 0.5 : 0.42;
+      const grip = shoulder.clone().addScaledVector(pull, load_);
+      grip.y = Math.min(grip.y, 0.045);
+      const hang: Pose = { wrist: grip, point: to.clone().add(v3(0, 0.3, -0.35)).normalize(), back: v3(0.18, 0.12, 1).normalize(), curl: 1 };
+      r = mix(hang, cast, casting);
+      const side = clamp(v3(1, 0, 0).applyQuaternion(eye.quaternion).dot(p.velocity) / 14, -1, 1);
+      l = posed(mix(LEFT.trail, LEFT.air, smoothstep(falling, -12, 14)));
+      l.wrist.x -= side * 0.07;
+      haste = casting > 0.5 ? 34 : 18;
+      shake = smoothstep(speed, 18, 42);
+    } else if (!p.grounded) {
+      const drop = smoothstep(-falling, 2, 22);
+      const near = smoothstep(-falling, 9, 16);
+      r = posed(mix(RIGHT.air, RIGHT.ready, p.target ? 1 : 0.25));
+      l = posed(mix(mix(LEFT.air, LEFT.trail, 0.4 * (1 - drop)), LEFT.reach, near * 0.45));
+      l.wrist.y += drop * 0.05;
+      shake = smoothstep(speed, 14, 40);
+      haste = 13;
+    } else {
+      const effort = smoothstep(pace, 2, 9);
+      const braced = smoothstep(impact, 7, 13) * (1 - smoothstep(sinceLanding, 0.1, 0.42));
+      const show = p.car >= 0 ? smoothstep(still, 0.7, 1.1) : 0;
+      r = posed(mix(mix(mix(RIGHT.low, pump(1, p.stride, effort), smoothstep(pace, 1, 4)), RIGHT.show, show), RIGHT.brace, braced));
+      l = posed(mix(mix(LEFT.low, pump(-1, p.stride, effort), smoothstep(pace, 1, 4)), LEFT.brace, braced));
+      haste = braced > 0.1 ? 26 : show > 0 ? 9 : 24;
+      // The hands go out before the obstacle arrives.
+      const height = pace > 4 ? obstacleAhead(p.position, v3(p.velocity.x, 0, p.velocity.z).normalize(), 0.6 + pace * 0.34) : 0;
+      if (height > 0.4 && height < 2.45) {
+        l = posed(LEFT.reach);
+        if (height > 1.4) r = posed(RIGHT.brace);
+        haste = 20;
+      }
+    }
+    // Rushing air shakes the hands, the left one most.
+    const hum = (f: number, s: number) => (Math.sin(time * f + s) + Math.sin(time * f * 1.7 + s * 2)) * 0.5 * shake;
+    r.wrist.add(v3(hum(23, 1) * 0.0025, hum(27, 2) * 0.0035, 0));
+    l.wrist.add(v3(hum(21, 4) * 0.007, hum(25, 5) * 0.008 + Math.sin(time * 2.7) * 0.012 * shake, 0));
+
+    right.chase(r, haste, both ? pinned : 0, dt);
+    left.chase(l, haste, pinned, dt);
+    right.solve(shoulders.right, time, shake * (1 - right.now.curl));
+    left.solve(shoulders.left, time + 3, shake);
+
+    // ---------------------------------------------------------------- Pom
+    arms.updateMatrixWorld(true);
+    const at = right.rig.find("pom").getWorldPosition(new THREE.Vector3());
+    shared.uPom.value.copy(at);
+    let look = { x: 0, y: 0 };
+    let mood: Mood = CALM;
+    const glance = (world: THREE.Vector3, strength = 1) => {
+      const v = eye.worldToLocal(world.clone()).normalize();
+      const from = at.clone().normalize();
+      return { x: clamp((v.x - from.x) * 2.2, -1, 1) * strength, y: clamp((v.y - from.y) * 2.2, -1, 1) * strength };
+    };
+    const below = p.position.clone().addScaledVector(lookDirection(p.yaw, 0), 12).add(v3(0, -20, 0));
+    if (p.rope) {
+      const joy = smoothstep(speed, 18, 34);
+      look = line && line.age < 0.35 ? glance(p.rope.point) : Math.sin(time * 1.9) > 0.1 ? { x: 0.1, y: 0.1 } : glance(below, 0.8);
+      mood = { raise: 0.4 + joy * 0.4, angry: line && line.age < 0.3 ? 1 : 0, grin: 0.35 + joy * 0.65, smirk: 0, whoa: 0 };
+    } else if (!p.grounded && p.target) {
+      look = glance(p.target.point);
+      mood = { raise: 0, angry: 0.9, grin: 0.1, smirk: 0.7, whoa: 0 };
+    } else if (!p.grounded) {
+      const fear = smoothstep(-falling, 9, 24);
+      look = glance(below, 0.5 + fear * 0.5);
+      mood = { raise: 0.3 + fear * 0.7, angry: 0, grin: 0.4 * (1 - fear), smirk: 0, whoa: fear };
+    } else if (still > 0.7 && p.car >= 0) mood = { raise: 0.5, angry: 0, grin: 1, smirk: 0.4, whoa: 0 };
+    else if (p.target) look = glance(p.target.point, 0.8);
+    pom.wink = p.car >= 0 ? smoothstep(still, 1.75, 1.82) * (1 - smoothstep(still, 2.05, 2.14)) : 0;
+    pom.update(look, mood, time, dt);
+    shared.uLure.value += ((p.target || p.rope ? 1 : 0) - shared.uLure.value) * Math.min(1, dt * 9);
+    const lure = p.rope ?? p.target;
+    if (lure) shared.uCatch.value.set(lure.point.x, lure.point.z);
+
+    poseLegs(p, head, eye, pace, dt);
+    poseLine(p, eye, lens, time, dt);
+  }
+
+  function poseLegs(p: Player, head: Head, eye: THREE.PerspectiveCamera, pace: number, dt: number) {
+    const forward = lookDirection(p.yaw, 0);
+    const across = v3(-forward.z, 0, forward.x);
+    const view = (v: THREE.Vector3) => eye.worldToLocal(v);
+    const turnView = eye.quaternion.clone().invert();
+    const spine = v3(0, 1, 0);
+    const lean = clamp(pace / 40, 0, 0.2);
+    // The picture is drawn between two steps of the movement. The body is drawn at the same moment.
+    const between = eye.position.clone().sub(head.position);
+    const feet = p.position.clone().add(between);
+    const top = eye.position.clone().addScaledVector(forward, -0.19);
+    top.y -= 0.25;
+    const hips = top.clone().addScaledVector(forward, -lean * 0.4).addScaledVector(spine, -0.5);
+    const up = top.clone().sub(hips).normalize();
+    torso.position.copy(view(top.clone()));
+    torso.quaternion.copy(turnView).multiply(aim(up, forward));
+
+    const effort = smoothstep(pace, 0.5, 8);
+    for (const leg of legs) {
+      const { side, foot } = leg;
+      const want = v3(side * 0.1, 0, 0); // across, up, forward
+      let quick = 16;
+      if (p.vault) {
+        want.set(side * 0.1 + 0.3, 0.5, 0.25 - (side > 0 ? 0 : 0.25));
+      } else if (p.grounded) {
+        const u = (((p.stride / 2 + (side > 0 ? 0 : 0.5)) % 1) + 1) % 1;
+        if (u < 0.5) want.z = lerp(0.42, -0.5, u * 2) * effort;
+        else {
+          const s = (u - 0.5) * 2;
+          want.z = lerp(-0.5, 0.42, s * s * (3 - 2 * s)) * effort;
+          want.y = Math.sin(s * Math.PI) * 0.42 * effort;
+        }
+        quick = 40;
+      } else if (p.rope) {
+        const rise = smoothstep(p.velocity.y, -16, 16);
+        want.set(side * 0.09, 0.06 + 0.05 * side, lerp(0.3, -0.3, rise) + side * 0.09);
+      } else {
+        const drop = smoothstep(-p.velocity.y, 0, 14);
+        want.set(side * 0.11, lerp(side > 0 ? 0.24 : 0.16, 0.1, drop), lerp(side > 0 ? 0.26 : -0.32, 0.24 + side * 0.08, drop));
+      }
+      foot.lerp(want, 1 - Math.exp(-quick * dt));
+      const hip = hips.clone().addScaledVector(across, side * 0.09);
+      const ankle = feet.clone().add(v3(0, foot.y + ANKLE, 0)).addScaledVector(across, foot.x).addScaledVector(forward, foot.z - 0.1);
+      const knee = bendLimb(hip, ankle, forward.clone().addScaledVector(across, side * 0.12).add(v3(0, 0.15, 0)), THIGH, SHIN);
+      const shin = ankle.clone().sub(knee).normalize();
+      const local = (q: THREE.Quaternion) => turnView.clone().multiply(q);
+      leg.rig.place("thigh", view(hip.clone()), local(aim(knee.clone().sub(hip), forward)));
+      leg.rig.place("shin", view(knee.clone()), local(aim(shin, forward)));
+      const toe = forward.clone().addScaledVector(v3(0, 1, 0), p.grounded ? clamp(-foot.y * 0.9, -0.6, 0) : -0.3).addScaledVector(across, side * 0.1);
+      leg.rig.place("foot", view(ankle.clone()), local(aim(toe.clone().cross(across).normalize().multiplyScalar(toe.clone().cross(across).y > 0 ? -1 : 1), toe)));
+    }
+  }
+
+  /** The line leaves the reel, flies out with a wobble, snaps straight, and whips back when Pim lets go. */
+  function poseLine(p: Player, eye: THREE.PerspectiveCamera, lens: number, time: number, dt: number) {
+    cable.visible = hook.visible = !!line;
+    if (!line) return;
+    line.age += dt;
+    if (p.rope?.taut) line.taut += dt;
+    if (!p.rope) line.gone += dt;
+    if (line.gone > 0.2) {
+      line = null;
+      cable.visible = hook.visible = false;
+      return;
+    }
+    const throat = right.rig.find("hand").localToWorld(v3(0, 0.13, -0.031));
+    const start = eye.localToWorld(v3(throat.x / lens, throat.y / lens, throat.z));
+    const distance = line.point.distanceTo(start);
+    const out = smoothstep(line.age, 0, 0.05 + distance / 330) * (1 - smoothstep(line.gone, 0, 0.18));
+    const loose = (1 - smoothstep(line.taut, 0, 0.1)) * (p.rope ? 1 : 0.6);
+    const tip = start.clone().lerp(line.point, out);
+    const along = tip.clone().sub(start);
+    const span = along.length();
+    // Any side will do, even when the line hangs straight down.
+    const across = along.clone().cross(v3(0.13, 1, 0.31)).normalize();
+    const lift = across.clone().cross(along).normalize();
+    const piece = (s: number) => {
+      const swell = Math.sin(s * Math.PI) * (1 - s * 0.6) * loose * span * 0.035;
+      const thrum = Math.sin(s * Math.PI) * Math.exp(-line!.taut * 7) * (line!.taut > 0 ? 0.12 : 0) * Math.sin(time * 130);
+      return start.clone().lerp(tip, s).addScaledVector(across, Math.sin(s * 9 - time * 60) * swell + thrum).addScaledVector(lift, Math.cos(s * 7 - time * 55) * swell);
+    };
+    for (let i = 0; i < PIECES; i++) {
+      // Shorter pieces near the hand, and never thinner than a drawn line.
+      const [a, b] = [piece((i / PIECES) ** 2), piece(((i + 1) / PIECES) ** 2)];
+      const width = Math.max(0.0045, a.distanceTo(eye.position) * 0.0013);
+      const turn = new THREE.Quaternion().setFromUnitVectors(v3(0, 1, 0), b.clone().sub(a).normalize());
+      cable.setMatrixAt(i, new THREE.Matrix4().compose(a.clone().add(b).multiplyScalar(0.5), turn, v3(width, a.distanceTo(b), width)));
+    }
+    cable.instanceMatrix.needsUpdate = true;
+    hook.position.copy(tip);
+    hook.quaternion.setFromUnitVectors(v3(0, 0, -1), line.point.clone().sub(start).normalize());
+    hook.scale.setScalar(clamp(tip.distanceTo(eye.position) * 0.11, 0.7, 3));
+  }
+
+  return { arms, body, line: [cable, hook], update };
+}

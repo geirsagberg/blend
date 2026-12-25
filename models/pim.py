@@ -17,6 +17,8 @@ FINGERS = {
     "ring": ((0.013, 0.093, 0.004), (0.047, 0.030, 0.024), 0.0122, -0.08),
     "pinky": ((0.034, 0.083, -0.002), (0.037, 0.023, 0.021), 0.0108, -0.2),
 }
+# Shoulder to elbow and elbow to wrist. Together they are Pim's whole reach.
+UPPER, FOREARM = 0.29, 0.25
 THUMB = ((-0.026, 0.026, -0.012), (0.046, 0.036, 0.029), 0.0165)
 
 
@@ -83,8 +85,13 @@ def glove(name, mat, mirror):
     obj.modifiers.clear()
     obj.data = mesh
     mesh.polygons.foreach_set("use_smooth", [True] * len(mesh.polygons))
-    if not mesh.materials:
-        mesh.materials.append(material(mat))
+    mesh.materials.clear()
+    for name in (mat, "skin"):
+        mesh.materials.append(material(name))
+    for polygon in mesh.polygons:
+        _, t, i, finger = min((*segment_distance(polygon.center, points[i], points[i + 1]), i, name) for name, (points, _) in chains.items() for i in range(3))
+        # The glove is cut off above the middle knuckle.
+        polygon.material_index = 1 if i == 2 or (i == 1 and t > (0.1 if finger == "thumb" else 0.45)) else 0
     return obj, chains
 
 
@@ -101,7 +108,8 @@ def armature(name, chains, extra=()):
         b.align_roll(Vector(roll_to))
         b.parent = data.edit_bones[parent] if parent else None
 
-    bone("forearm", (0, -0.28, 0), (0, 0, 0))
+    bone("upper", (0, -FOREARM - UPPER, 0), (0, -FOREARM, 0))
+    bone("forearm", (0, -FOREARM, 0), (0, 0, 0), "upper")
     bone("hand", (0, 0, 0), (0, 0.09, 0), "forearm")
     for finger, (points, _) in chains.items():
         for i in range(3):
@@ -160,29 +168,72 @@ def bind(obj, rig, bone):
     parent_to_rig(obj, rig)
 
 
-def sleeve(name, mat, start, end, r0, r1, seed, uv_scale=(1, 1)):
-    """A cloth sleeve with folds that bunch up towards the wrist."""
-    steps, sides = 60, 48
-    verts, uvs, faces = [], [], []
+def limb(name, rig, joint, bones, sections, seed, folds=0.07, sides=40, steps=72):
+    """Cloth or skin around a two-bone limb that lies along Y and bends at `joint`.
+
+    `sections` lists (y, radius, material) from the far end to the near end. Folds gather at the joint.
+    """
+    part = Part(name)
+    start, end = sections[0][0], sections[-1][0]
+
+    def at(y):
+        for (y0, r0, _), (y1, r1, _) in zip(sections, sections[1:]):
+            if y <= y1 + 1e-9:
+                t = (y - y0) / (y1 - y0) if y1 > y0 else 1
+                return r0 + (r1 - r0) * t * t * (3 - 2 * t)
+        return sections[-1][1]
+
+    verts, uvs = [], []
     for i in range(steps + 1):
-        t = i / steps
-        y = start + (end - start) * t
+        y = start + (end - start) * i / steps
+        gather = 1 + 1.2 * math.exp(-(((y - joint) / 0.05) ** 2))
         for j in range(sides + 1):
             a = 2 * math.pi * j / sides
             p = Vector((math.cos(a), math.sin(a), 0))
-            fold = noise.noise(Vector((p.x * 0.8 + seed, y * 26 + p.y * 1.3, p.y * 0.8)))
-            crease = 1 - abs(noise.noise(Vector((p.x + seed * 3, y * 13 + p.x * 1.8, p.y)))) * 2
-            r = (r0 + (r1 - r0) * t) * (1 + 0.07 * fold + 0.06 * crease * (1 - t * 0.5))
-            if i == 0:
-                r *= 0.94
-            verts.append((p.x * r, y, p.y * r * 0.94))
-            uvs.append((j / sides * uv_scale[0], t * uv_scale[1]))
+            # Broad flat planes with sharp creases between them, like folded card.
+            crease = abs(noise.noise(Vector((p.x * 0.9 + seed, y * 15 + p.y * 1.2, p.y * 0.9))))
+            wide = noise.noise(Vector((p.x * 0.7 + seed * 3, y * 7 + p.x * 0.8, p.y * 0.7)))
+            r = at(y) * (1 + folds * gather * (crease * 1.7 - 0.45) + folds * 0.8 * wide)
+            verts.append((p.x * r, y, p.y * r * 0.95))
+            uvs.append((j / sides, y))
     ring = sides + 1
     for i in range(steps):
-        for j in range(sides):
-            a = i * ring + j
-            faces.append((a, a + 1, a + ring + 1, a + ring))
-    return Part(name).add(verts, faces, mat, True, uvs).build()
+        y = start + (end - start) * (i + 0.5) / steps
+        mat = next(m for (y0, _, _), (y1, _, m) in zip(sections, sections[1:]) if y <= y1)
+        scale = (5, 11)
+        faces = [(j, j + 1, j + ring + 1, j + ring) for j in range(sides)]
+        block = verts[i * ring : (i + 2) * ring]
+        part.add(block, faces, mat, True, [(u * scale[0], v * scale[1]) for u, v in uvs[i * ring : (i + 2) * ring]])
+    obj = part.build()
+    # Each strip was added on its own, so weld them back into one surface.
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-6)
+    bm.to_mesh(obj.data)
+    bm.free()
+    far, near = (obj.vertex_groups.new(name=b) for b in bones)
+    for v in obj.data.vertices:
+        k = max(0.0, min(1.0, (v.co.y - joint) / 0.09 + 0.5))
+        k = k * k * (3 - 2 * k)
+        if k < 1:
+            far.add([v.index], 1 - k, "REPLACE")
+        if k > 0:
+            near.add([v.index], k, "REPLACE")
+    parent_to_rig(obj, rig)
+    return obj
+
+
+def dress(rig, side, seed):
+    """A cropped jacket with its sleeve pushed up over an indigo lining, and a bare forearm."""
+    elbow = -FOREARM
+    limb(f"skin_{side}", rig, elbow, ("upper", "forearm"), [(-0.19, 0.040, "skin"), (-0.13, 0.0385, "skin"), (-0.05, 0.029, "skin"), (-0.02, 0.0285, "skin")], seed, folds=0.0, steps=24)
+    limb(f"lining_{side}", rig, elbow, ("upper", "forearm"), [(-0.22, 0.046, "indigo"), (-0.135, 0.0475, "indigo"), (-0.118, 0.046, "indigo")], seed + 5, folds=0.10, steps=26)
+    limb(
+        f"sleeve_{side}", rig, elbow, ("upper", "forearm"),
+        [(-0.60, 0.086, "harlequin"), (-0.47, 0.070, "harlequin"), (-0.335, 0.064, "harlequin"), (-0.325, 0.065, "cream"),
+         (-0.25, 0.060, "jacket"), (-0.185, 0.064, "jacket"), (-0.181, 0.067, "cream"), (-0.150, 0.066, "jacket"), (-0.146, 0.052, "jacket")],
+        seed, folds=0.075, steps=110,
+    )
 
 
 def cuff(part, y, radius, width, mat, thickness=0.004):
@@ -519,18 +570,14 @@ def build_right():
     bind(reel.build(), rig, "hand")
 
     wrist = Part("wrist_right")
-    for y, r, w, mat in ((-0.012, 0.033, 0.013, "glove_light"), (-0.030, 0.0345, 0.018, "glove"), (-0.050, 0.036, 0.014, "glove_light"), (-0.070, 0.037, 0.020, "glove")):
-        cuff(wrist, y, r, w, mat)
-    wrist.tube([(0, -0.055, 0), (0, -0.115, 0)], [0.032, 0.036], "skin", sides=24)
-    wrist.at(-0.037, -0.045, 0.006, ry=-math.pi / 2)
+    cuff(wrist, -0.030, 0.0315, 0.046, "glove")
+    cuff(wrist, -0.030, 0.0335, 0.014, "glove_light")
+    wrist.at(-0.034, -0.030, 0.006, ry=-math.pi / 2)
     wrist.tube([(0, 0, 0), (0, 0, 0.008)], 0.013, "glove_light", sides=20, smooth=False)
     wrist.tube([(0, 0, 0.007), (0, 0, 0.011)], 0.008, "brass", sides=20, smooth=False)
     wrist.at()
     bind(wrist.build(), rig, "forearm")
-    lining = sleeve("lining_right", "indigo", -0.092, -0.17, 0.044, 0.05, 4)
-    bind(lining, rig, "forearm")
-    outer = sleeve("sleeve_right", "harlequin", -0.115, -0.75, 0.053, 0.088, 2, uv_scale=(6, 9))
-    bind(outer, rig, "forearm")
+    dress(rig, "right", 2)
 
     head = pom()
     mount = Matrix.Translation((0, 0.036, 0.062)) @ Matrix.Rotation(math.radians(38), 4, "X")
@@ -543,14 +590,12 @@ def build_right():
 
 
 def build_left():
-    obj, chains = glove("glove_left", "indigo", mirror=True)
+    obj, chains = glove("glove_left", "glove", mirror=True)
     rig = armature("pim_left", chains)
     skin_glove(obj, rig, chains)
     wrist = Part("wrist_left")
-    cuff(wrist, -0.03, 0.034, 0.02, "glove")
-    cuff(wrist, -0.055, 0.036, 0.012, "brass", 0.0025)
-    cuff(wrist, -0.078, 0.037, 0.024, "indigo")
-    wrist.tube([(0, -0.06, 0), (0, -0.125, 0)], [0.032, 0.036], "skin", sides=24)
+    cuff(wrist, -0.026, 0.0315, 0.038, "glove")
+    cuff(wrist, -0.026, 0.0335, 0.010, "brass", 0.0025)
     bind(wrist.build(), rig, "forearm")
     for name, seg, t in (("index", 0, 0.62), ("ring", 0, 0.6)):
         points, radius = chains[name]
@@ -559,6 +604,57 @@ def build_left():
         one = Part(f"ring_{name}")
         one.tube([c - d * 0.002, c + d * 0.002], radius * 1.02, "brass", sides=20)
         bind(one.build(), rig, f"{name}_1")
-    bind(sleeve("lining_left", "indigo", -0.100, -0.18, 0.045, 0.05, 9), rig, "forearm")
-    bind(sleeve("sleeve_left", "harlequin", -0.125, -0.75, 0.054, 0.088, 7, uv_scale=(6, 9)), rig, "forearm")
+    dress(rig, "left", 7)
     return rig
+
+
+THIGH, SHIN = 0.44, 0.44
+
+
+def build_leg():
+    """The right leg, hip at -Y and ankle at the origin, with the knee cap facing +Z. The game mirrors it."""
+    data = bpy.data.armatures.new("pim_leg")
+    rig = bpy.data.objects.new("pim_leg", data)
+    bpy.context.scene.collection.objects.link(rig)
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.mode_set(mode="EDIT")
+    for label, head, tail, parent in (("thigh", -THIGH - SHIN, -SHIN, None), ("shin", -SHIN, 0, "thigh"), ("foot", 0, 0.09, "shin")):
+        b = data.edit_bones.new(label)
+        b.head, b.tail = (0, head, 0), (0, tail, 0)
+        b.align_roll(Vector((0, 0, 1)))
+        b.parent = data.edit_bones[parent] if parent else None
+    bpy.ops.object.mode_set(mode="OBJECT")
+    limb("trousers", rig, -SHIN, ("thigh", "shin"), [(-0.90, 0.105, "indigo"), (-0.70, 0.094, "indigo"), (-SHIN, 0.072, "indigo"), (-0.27, 0.070, "indigo"), (-0.10, 0.056, "indigo"), (-0.07, 0.048, "cream"), (-0.055, 0.046, "cream")], 12, folds=0.08, steps=90)
+    shoe = Part("shoe")
+    # The sole lies at y = 0.085 and the toe points towards +Z.
+    shoe.tube([(0, -0.07, -0.005), (0, -0.01, 0.0), (0, 0.035, 0.01)], [0.043, 0.045, 0.05], "glove", 18)
+    shoe.blob((0, 0.040, 0.045), (0.048, 0.044, 0.105), "glove", rings=14, sides=18)
+    shoe.blob((0, 0.046, 0.125), (0.047, 0.032, 0.055), "cream", rings=12, sides=18)
+    shoe.blob((0, 0.066, 0.055), (0.054, 0.020, 0.135), "coral", rings=12, sides=20)
+    for i in range(4):
+        shoe.beam((-0.03, -0.004 + i * 0.002, 0.045 + i * 0.022), (0.03, -0.004 + i * 0.002, 0.045 + i * 0.022), 0.008, "cream")
+    bind(shoe.build(), rig, "foot")
+    return rig
+
+
+def build_torso():
+    """Pim from the collarbones (y = 0) down to the hips, as seen when looking down. The chest faces +Z."""
+    part = Part("torso")
+    rings = [(0.035, 0.002, 0.002, "cream"), (0.03, 0.045, 0.045, "cream"), (0.0, 0.062, 0.058, "cream"), (-0.02, 0.10, 0.075, "indigo"), (-0.08, 0.165, 0.10, "jacket"), (-0.20, 0.175, 0.118, "jacket"), (-0.33, 0.160, 0.112, "jacket"), (-0.345, 0.150, 0.100, "cream"),
+             (-0.36, 0.142, 0.095, "indigo"), (-0.45, 0.138, 0.093, "indigo"), (-0.52, 0.150, 0.10, "glove"), (-0.555, 0.152, 0.102, "glove"), (-0.66, 0.16, 0.11, "indigo")]
+    sides = 40
+    for (y0, w0, d0, _), (y1, w1, d1, mat) in zip(rings, rings[1:]):
+        verts = []
+        for y, w, d in ((y0, w0, d0), (y1, w1, d1)):
+            for j in range(sides):
+                a = 2 * math.pi * j / sides
+                fold = 1 + 0.05 * noise.noise(Vector((math.cos(a) * 1.4, y * 9, math.sin(a) * 1.4)))
+                verts.append((math.cos(a) * w * fold, y, math.sin(a) * d * fold))
+        part.add(verts, [(j, (j + 1) % sides, sides + (j + 1) % sides, sides + j) for j in range(sides)], mat, True)
+    # The harlequin panel and a crooked zip.
+    panel = [(0.02 + 0.13 * u, -0.09 - 0.22 * v, 0.0) for v in (0, 0.25, 0.5, 0.75, 1) for u in (0, 0.33, 0.66, 1)]
+    verts = [(x, y, 0.122 * math.sqrt(max(0, 1 - (x / 0.18) ** 2)) + 0.004) for x, y, _ in panel]
+    part.add(verts, [(r * 4 + c, r * 4 + c + 1, r * 4 + c + 5, r * 4 + c + 4) for r in range(4) for c in range(3)], "harlequin", True, [(x * 14, y * 9) for x, y, _ in panel])
+    part.tube([(0.015, -0.07, 0.108), (0.0, -0.18, 0.126), (-0.02, -0.34, 0.118)], 0.005, "ceramic", 6)
+    part.box((0, -0.538, 0.103), (0.05, 0.03, 0.012), "brass")
+    return part.build()

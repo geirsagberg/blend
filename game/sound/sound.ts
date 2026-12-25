@@ -1,0 +1,209 @@
+// Everything Pim hears, made from the state and events of the movement.
+import { MathUtils } from "three";
+import { EYE, type Event, type Player } from "../movement/player";
+import { FIRST_CAR, STEAM, solids } from "../world/level";
+import { createMusic } from "./music";
+import { type Context, Synth, wav } from "./synth";
+
+const { clamp, smoothstep } = MathUtils;
+const SAMPLE_RATE = 48000;
+const market = solids.filter((s) => s.surface === "stall").map((s) => s.center);
+
+export function createSound<C extends Context>(context: C) {
+  const synth = new Synth(context);
+  const limiter = context.createDynamicsCompressor();
+  limiter.threshold.value = -9;
+  limiter.ratio.value = 12;
+  limiter.attack.value = 0.002;
+  limiter.release.value = 0.12;
+  limiter.connect(context.destination);
+  const master = synth.gain(1.15, limiter);
+  // Open air above, wet stone below. Each has its own echo.
+  const rooms = { above: synth.room(3.4, 7000, master), below: synth.room(2.2, 2600, master) };
+  const air = synth.gain(0.4, rooms.above);
+  const stone = synth.gain(0, rooms.below);
+  const echo = synth.gain(1, air, stone);
+  const near = synth.gain(1, master, synth.gain(0.22, echo));
+  const music = createMusic(synth, synth.gain(0.95, master), synth.gain(0.6, echo));
+
+  const wind = synth.stream("bandpass", 400, 0.5, master);
+  const rush = synth.stream("bandpass", 1600, 1.4, master);
+  const sea = synth.stream("lowpass", 420, 0.4, master);
+  const city = synth.stream("lowpass", 95, 1.1, master);
+  const crowd = synth.stream("bandpass", 520, 1.6, near);
+  const rumble = synth.stream("lowpass", 150, 1.2, near);
+  const rails = synth.stream("bandpass", 2300, 3, near);
+  const hum = synth.hold("triangle", 0, near);
+
+  let energy = 0;
+  let last = -1;
+  let below: boolean | null = null;
+  let reeled = 0;
+  let length = 0;
+  let clack = 0;
+  let nextHiss = 1.5;
+
+  const foot = (p: Player, at: number, weight: number, pan: number) => {
+    if (p.car >= 0) {
+      synth.strike({ at, note: 45, ratio: 2.37, edge: 2, length: 0.13, gain: 0.07 * weight, pan, out: near });
+      synth.burst({ at, type: "bandpass", from: 900, q: 1, length: 0.06, gain: 0.16 * weight, pan, out: near });
+    } else if (p.position.y < STEAM) {
+      synth.burst({ at, type: "bandpass", from: 1500, to: 3400, q: 0.8, length: 0.14, gain: 0.14 * weight, pan, out: near });
+      synth.tone({ at, from: 105, to: 60, length: 0.08, gain: 0.2 * weight, pan, out: near });
+    } else {
+      synth.burst({ at, type: "bandpass", from: 2100, q: 1.1, length: 0.035, gain: 0.17 * weight, pan, out: near });
+      synth.tone({ at, from: 130, to: 70, length: 0.07, gain: 0.24 * weight, pan, out: near });
+    }
+  };
+  const cloth = (at: number, gain: number, seconds: number) => synth.burst({ at, type: "bandpass", from: 700, to: 1700, q: 0.7, length: seconds, attack: seconds * 0.35, gain, out: near });
+
+  function hear(p: Player, event: Event, at: number) {
+    if (event.kind === "step") {
+      foot(p, at, 0.45 + event.speed * 0.045, event.foot ? 0.16 : -0.16);
+      music.step(at, event.speed);
+    }
+    if (event.kind === "jump") {
+      foot(p, at, 0.9, 0);
+      cloth(at, 0.1, 0.24);
+    }
+    if (event.kind === "land") {
+      const weight = clamp(event.impact / 14, 0.25, 1.5);
+      foot(p, at, weight * 1.4, -0.12);
+      foot(p, at + 0.035, weight * 1.1, 0.12);
+      synth.tone({ at, from: 95, to: 38, bend: 0.12, length: 0.28, gain: 0.42 * weight, out: near });
+      cloth(at + 0.02, 0.08 * weight, 0.2);
+      music.land(at, event.impact);
+    }
+    if (event.kind === "vault") {
+      // A gloved palm, then the sweep of the legs.
+      synth.burst({ at: at + 0.05, type: "bandpass", from: 1300, to: 600, q: 0.9, length: 0.07, gain: 0.42, pan: -0.2, out: near });
+      synth.tone({ at: at + 0.05, from: 170, to: 80, length: 0.09, gain: 0.26, pan: -0.2, out: near });
+      cloth(at + 0.08, 0.17, event.high ? 0.42 : 0.28);
+    }
+    if (event.kind === "hook") {
+      const flight = 0.05 + event.point.distanceTo(p.position) / 330;
+      const side = pan(p, event.point);
+      synth.burst({ at, type: "lowpass", from: 5200, to: 300, length: 0.09, gain: 0.5, pan: 0.2, out: near });
+      synth.tone({ at, from: 420, to: 90, bend: 0.06, length: 0.1, gain: 0.34, pan: 0.2, out: near });
+      synth.burst({ at: at + 0.02, type: "bandpass", from: 1500, to: 5200, q: 6, length: flight, attack: 0.02, gain: 0.3, pan: side * 0.5, out: near });
+      // The bite, out where the beam is.
+      synth.strike({ at: at + flight, note: 66, ratio: 2.76, edge: 3, length: 0.34, gain: 0.13, pan: side, out: near });
+      synth.strike({ at: at + flight + 0.018, note: 74, ratio: 1.83, edge: 2, length: 0.2, gain: 0.07, pan: side, out: near });
+      music.bite(at + flight, event.beam);
+    }
+    if (event.kind === "taut") {
+      synth.tone({ at, type: "sawtooth", from: 196, to: 98, bend: 0.08, length: 0.42, gain: 0.07, out: near });
+      synth.tone({ at, from: 72, to: 40, bend: 0.2, length: 0.5, gain: 0.4, out: near });
+      synth.burst({ at, type: "bandpass", from: 480, to: 260, q: 5, length: 0.2, gain: 0.35, pan: 0.2, out: near });
+    }
+    if (event.kind === "release") {
+      synth.burst({ at, type: "bandpass", from: 3200, to: 700, q: 2, length: 0.16, gain: 0.3, pan: 0.25, out: near });
+      cloth(at + 0.02, 0.16, 0.4);
+      music.letGo(at, event.speed);
+    }
+  }
+
+  function update(p: Player, events: Event[], at: number) {
+    for (const event of events) hear(p, event, at);
+    // The steady sounds only need to follow the movement about as fast as the ear does.
+    if (at - last < 0.025) return;
+    const passed = last < 0 ? 0 : Math.min(0.1, at - last);
+    last = at;
+    const ease = (param: AudioParam, value: number, seconds = 0.07) => param.setTargetAtTime(value, at, seconds);
+
+    const eye = p.position.y + EYE;
+    const deep = eye < STEAM;
+    const speed = p.velocity.length();
+    const own = Math.hypot(p.velocity.x - p.ground.x, p.velocity.z - p.ground.z);
+    const riding = p.car >= 0;
+    if (below !== null && below !== deep) {
+      synth.burst({ at, type: "lowpass", from: 300, to: 3800, length: 0.95, attack: 0.12, gain: 0.55, out: near });
+      synth.burst({ at: at + 0.05, type: "highpass", from: 5200, length: 0.8, attack: 0.1, gain: 0.1, out: near });
+    }
+    if (below !== deep) {
+      ease(air.gain, deep ? 0 : 0.4, 0.3);
+      ease(stone.gain, deep ? 0.5 : 0, 0.3);
+    }
+    below = deep;
+
+    // Energy comes with speed and lingers a little after it.
+    const wanted = riding ? 0.16 + smoothstep(own, 2, 10) * 0.5 : smoothstep(speed, 1, 18);
+    energy += (wanted - energy) * (1 - Math.exp(-passed * (wanted > energy ? 2.6 : 0.8)));
+    const line = p.rope ? smoothstep(p.velocity.y, -20, 20) * 0.4 + 0.6 * smoothstep(p.position.y - p.rope.point.y, -p.rope.length - 1, -p.rope.length * 0.55) : smoothstep(p.velocity.y, -26, 9);
+    music.update(at, { deep, energy, flying: !p.grounded && !p.vault && p.sinceGround > 0.3, swinging: !!p.rope?.taut, height: line });
+
+    const breeze = riding ? 13 : speed;
+    const gust = 0.85 + 0.15 * Math.sin(at * 2.3) * Math.sin(at * 0.9 + 1);
+    ease(wind.level, 0.02 + smoothstep(breeze, 3, 38) * 0.5 * gust);
+    ease(wind.frequency, 260 + breeze * 21);
+    ease(rush.level, smoothstep(breeze, 16, 40) * 0.15 * gust);
+    ease(rush.frequency, 1100 + breeze * 42);
+    ease(sea.level, deep ? 0.02 : 0.05 + 0.1 * smoothstep(eye - STEAM, 30, 0), 0.3);
+    ease(city.level, deep ? 0.4 : 0.03, 0.3);
+
+    const stalls = Math.min(...market.map((m) => m.distanceTo(p.position)));
+    ease(crowd.level, (0.2 * (0.7 + 0.3 * Math.sin(at * 5.1) * Math.sin(at * 3.3))) / (1 + (stalls / 14) ** 2), 0.1);
+
+    let distance = 1e9;
+    let nearest = p.position;
+    for (let i = FIRST_CAR; i < solids.length; i++) {
+      const d = solids[i].center.distanceTo(p.position);
+      if (d < distance) [distance, nearest] = [d, solids[i].center];
+    }
+    const close = riding ? 1 : 1 / (1 + (Math.max(0, distance - 6) / 11) ** 2);
+    const side = riding ? 0 : pan(p, nearest) * 0.8;
+    ease(rumble.level, close * 0.55);
+    ease(rumble.pan, side);
+    ease(rails.level, close * 0.05);
+    ease(rails.pan, side);
+    // Wheels cross a joint in the rail in pairs.
+    if (close > 0.06 && at > clack) {
+      clack = Math.max(clack, at - 0.1) + 0.73;
+      for (const [late, loud] of [[0, 1], [0.095, 0.8]]) {
+        synth.burst({ at: at + late, type: "bandpass", from: 340, q: 3, length: 0.07, gain: 0.42 * close * loud, pan: side, out: near });
+        synth.tone({ at: at + late, from: 88, to: 55, length: 0.08, gain: 0.24 * close * loud, pan: side, out: near });
+      }
+    }
+
+    // The line hums with its load, and the reel clicks as it takes up slack.
+    const load = p.rope?.taut ? smoothstep(speed, 6, 34) : 0;
+    ease(hum.level, load * 0.035);
+    ease(hum.frequency, 70 + 900 / Math.max(6, p.rope?.length ?? 20) + speed * 1.6);
+    if (p.rope) {
+      if (length) reeled += Math.max(0, length - p.rope.length);
+      length = p.rope.length;
+      if (reeled > 0.62) {
+        reeled = 0;
+        synth.strike({ at, note: 88, ratio: 1.41, edge: 2, length: 0.03, gain: 0.05, pan: 0.25, out: near });
+      }
+    } else length = reeled = 0;
+
+    // Valves let go of steam somewhere down the street.
+    if (deep && at > nextHiss) {
+      nextHiss = at + 1.4 + synth.random() * 2.6;
+      synth.burst({ at, type: "highpass", from: 2600, to: 4200, length: 0.5 + synth.random() * 0.9, attack: 0.05, gain: 0.05, pan: synth.random() * 1.6 - 0.8, out: near });
+    }
+  }
+
+  return { context, update };
+}
+
+/** Where a point lies between the left ear (-1) and the right (1). */
+function pan(p: Player, point: { x: number; z: number }) {
+  const [x, z] = [point.x - p.position.x, point.z - p.position.z];
+  return clamp((x * Math.cos(p.yaw) - z * Math.sin(p.yaw)) / (Math.hypot(x, z) + 4), -1, 1);
+}
+
+/** Records the sound of a game from one moment to another. `play` moves the game on to the given time. */
+export async function soundtrack(from: number, to: number, play: (update: ReturnType<typeof createSound>["update"], until: number) => void) {
+  const context = new OfflineAudioContext(2, Math.ceil(to * SAMPLE_RATE), SAMPLE_RATE);
+  const { update } = createSound(context);
+  // The game plays just ahead of the recording, because thousands of waiting notes would slow it to a crawl.
+  play(update, 1);
+  for (let t = 0.5; t < to; t += 0.5)
+    context.suspend(t).then(() => {
+      play(update, Math.min(to, t + 1));
+      context.resume();
+    });
+  return wav(await context.startRendering(), from);
+}
