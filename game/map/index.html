@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width" />
+  <title>Saltcourt from above</title>
+  <link rel="icon" href="data:," />
+  <style>
+    :root { color-scheme: dark; --paper: #f3e6cf; --ink: #0e1b1c; --gold: #e2ab52; }
+    * { box-sizing: border-box; }
+    body { margin: 0; height: 100dvh; display: grid; grid-template-columns: minmax(0, 1fr) minmax(20rem, 34rem); background: var(--ink); color: var(--paper); font: 1rem/1.55 ui-rounded, system-ui, sans-serif; }
+    #map { position: relative; overflow: hidden; }
+    #sheet { position: absolute; left: 50%; top: 50%; translate: -50% -50%; }
+    canvas { display: block; width: 100%; height: 100%; }
+    .place, .spot { position: absolute; border: 0; padding: 0; color: var(--paper); font: inherit; cursor: pointer; background: none; }
+    .place { border-radius: 4px; outline: 1.5px solid #f3e6cf99; background: center / cover; }
+    .place::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(#0e1b1c00 40%, #0e1b1ccc); }
+    .place span { position: absolute; inset: auto 0 6px; font-size: 0.8rem; font-weight: 650; line-height: 1.15; text-shadow: 0 0 5px var(--ink); }
+    .bare .place { background-image: none !important; }
+    .bare .place::before { background: none; }
+    .spot { width: 14px; height: 14px; translate: -50% -50%; border-radius: 50%; background: var(--paper); box-shadow: 0 0 0 4px #0e1b1c88; }
+    .spot span { position: absolute; left: 22px; top: -4px; white-space: nowrap; font-size: 0.8rem; font-weight: 650; text-shadow: 0 0 4px var(--ink), 0 0 8px var(--ink); }
+    .chosen { outline: 3px solid var(--gold); z-index: 1; }
+    .spot.chosen { outline-offset: 3px; }
+    button:focus-visible, a:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+    #layers { position: absolute; left: 1.25rem; bottom: 1.25rem; display: flex; border-radius: 99px; background: #0e1b1cd9; overflow: hidden; }
+    #layers button { border: 0; background: none; color: inherit; font: inherit; font-size: 0.9rem; padding: 0.55rem 1.1rem; cursor: pointer; }
+    #layers button[aria-pressed="true"] { background: var(--paper); color: var(--ink); }
+    #lines { position: absolute; left: 1.25rem; top: 1rem; margin: 0; padding: 0.35rem 0.9rem; border-radius: 99px; background: #0e1b1cd9; font-size: 0.85rem; }
+    #lines i { display: inline-block; width: 1.1rem; height: 4px; border-radius: 2px; margin: 0 0.35rem 0.2rem 0; }
+    #lines i + i, #lines i:last-of-type { margin-left: 0.7rem; }
+    aside { overflow-y: auto; padding: 1.75rem; background: #13262700; border-left: 1px solid #f3e6cf22; }
+    h1 { margin: 0; font-size: 2.1rem; font-weight: 750; letter-spacing: -0.03em; line-height: 1.1; }
+    .remember { margin: 0.4rem 0 1.25rem; font-size: 1.1rem; color: #f3e6cfcc; text-wrap: balance; }
+    figure { margin: 0 0 1.1rem; }
+    img { display: block; width: 100%; border-radius: 6px; }
+    figcaption { margin-top: 0.35rem; font-size: 0.85rem; color: #f3e6cf99; }
+    a.play { display: inline-block; margin: 0.25rem 0 1rem; padding: 0.6rem 1.2rem; border-radius: 99px; background: var(--gold); color: var(--ink); font-weight: 650; text-decoration: none; }
+    @media (max-width: 800px) { body { height: auto; grid-template-columns: 1fr; } #map { height: 78dvh; } aside { border: 0; } }
+  </style>
+  <main id="map"><div id="sheet"><canvas></canvas></div><div id="layers"><button aria-pressed="true">Paintings</button><button aria-pressed="false">City</button><button aria-pressed="false">Below the steam</button></div><p id="lines"><i style="background: #c23a30"></i>Railway <i style="background: #e2ab52"></i>Orchard line</p></main>
+  <aside></aside>
+  <script type="module" src="./map.ts"></script>
+</html>
