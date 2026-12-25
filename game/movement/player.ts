@@ -44,10 +44,13 @@ export const FEEL = {
   /** Wind resistance starts here, so swings settle at about the speed of the train. */
   cruise: 27,
   drag: 0.9,
-  /** On the orchard line Pom drives, faster than any swing. Pulling back slows down. */
-  lineSpeed: 60,
-  linePull: 42,
+  /** On the orchard line Pom drives, a little faster than a swing. Pushing forward brings top speed, and pulling back slows down. */
+  lineSpeed: 34,
+  lineFast: 60,
   lineSlow: 14,
+  linePull: 42,
+  /** How gently the speed falls when the player stops pushing. */
+  lineCoast: 14,
   lineEnd: 16,
   /** How far under the cable the eyes hang, and how quickly the body falls in behind the hook. */
   lineHang: 2.2,
@@ -164,7 +167,7 @@ export function step(p: Player, input: Input) {
     if (!p.rope && p.sinceJumpPress < FEEL.buffer && p.sinceGround < FEEL.coyote) jump(p);
     p.position.addScaledVector(p.velocity, STEP);
     if (carried) p.position.addScaledVector(p.ground, -STEP);
-    if (p.rope?.run) runLine(p, p.rope, p.rope.run);
+    if (p.rope?.run) runLine(p, p.rope, p.rope.run, input.move.y);
     else if (p.rope) holdRope(p, p.rope);
     collide(p);
     if (!p.rope) startVault(p);
@@ -356,8 +359,9 @@ const lineWay = (along: number, out: Vector3) => {
 const LET_GO = 22;
 const hang = new Vector3();
 const pull = new Vector3();
-/** Pom runs along the cable, and Pim falls in behind and sways after, like a weight on a spring. */
-function runLine(p: Player, rope: Rope, run: Run) {
+/** Pom runs along the cable, and Pim falls in behind and sways after, like a weight on a spring. `push` is forward or back on the
+ * keys, wherever the player looks. */
+function runLine(p: Player, rope: Rope, run: Run, push: number) {
   const { ride } = orchardLine;
   rope.length = scratch.copy(p.position).addScaledVector(UP, EYE).distanceTo(rope.point);
   if (rope.age < rope.arrives) return;
@@ -377,11 +381,14 @@ function runLine(p: Player, rope: Rope, run: Run) {
   drift.addScaledVector(away, -k * k * STEP).multiplyScalar(1 - 2 * k * STEP);
 
   const left = run.way > 0 ? ride.length - run.along : run.along;
-  // It eases off towards the end, and lets go with enough speed to land running.
-  const wanted = Math.min(wish.dot(along) < -0.5 ? FEEL.lineSlow : FEEL.lineSpeed, Math.sqrt(FEEL.lineEnd ** 2 + 2 * FEEL.linePull * Math.max(0, left - LET_GO)));
   // Pom reels Pim up to the cable first, then pulls away.
   const reeled = Math.max(0, Math.min(1, 1.4 - away.length() / 6));
-  run.speed += Math.max(-FEEL.linePull * 1.4 * STEP, Math.min(FEEL.linePull * reeled * STEP, wanted - run.speed));
+  const brake = FEEL.linePull * 1.4;
+  const wanted = push > 0 ? FEEL.lineFast : push < 0 ? FEEL.lineSlow : FEEL.lineSpeed;
+  const next = Math.max(run.speed - (push ? brake : FEEL.lineCoast) * STEP, Math.min(run.speed + FEEL.linePull * reeled * STEP, wanted));
+  // It eases off towards the end, and lets go with enough speed to land running.
+  const most = Math.sqrt(FEEL.lineEnd ** 2 + 2 * FEEL.linePull * Math.max(0, left - LET_GO));
+  run.speed = Math.max(run.speed - brake * STEP, Math.min(next, most));
   const before = run.along;
   run.along += run.way * run.speed * STEP;
   if (orchardLine.pylons.some((at) => at > Math.min(before, run.along) && at <= Math.max(before, run.along))) p.events.push({ kind: "pylon" });

@@ -187,6 +187,20 @@ test("Pom runs along the orchard line both ways, faster than any swing, and lets
   }
 });
 
+test("the orchard line runs faster while forward is held, wherever Pim looks, and slows when back is held", () => {
+  const { ride } = orchardLine;
+  const at = ride.at(30, new Vector3());
+  const p = airborne(at.x, at.y - 9, at.z);
+  const speedAfter = (seconds: number, y: number, yaw = 0) => {
+    play(p, seconds, press({ move: { x: 0, y }, yaw, hook: true }));
+    return p.rope!.run!.speed;
+  };
+  const pace = speedAfter(3, 0);
+  expect(speedAfter(1, 1, Math.PI / 2)).toBeGreaterThan(pace * 1.5);
+  expect(speedAfter(2.2, 0)).toBeCloseTo(pace, 1);
+  expect(speedAfter(1, -1)).toBeLessThan(pace / 2);
+});
+
 test("Pim can stand on a footbridge between the houses", () => {
   const { a, b } = beams.find((beam) => beam.bridge)!;
   const p = airborne((a.x + b.x) / 2, a.y + 5, (a.z + b.z) / 2);
