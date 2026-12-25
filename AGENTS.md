@@ -5,6 +5,7 @@
 ## Workflow
 
 - Commit to `main` and push. Use a branch only when asked for one.
+- Agents may publish Blend to GitHub Pages.
 - Astra 6.3 reviews movement, picture and sound before they are called done. Give it a captured clip with audio, not only stills.
 - Rendered video stays out of Git.
 

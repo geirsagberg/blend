@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "models": "uv run models/build.py",
+    "build": "bun build game/index.html --minify --outdir dist && mkdir -p dist/models && cp models/*.glb dist/models/",
     "play": "bun --hot game/serve.ts",
     "capture": "bun game/capture/capture.ts"
   },

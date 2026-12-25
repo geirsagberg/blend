@@ -6,7 +6,9 @@ A first-person parkour game about Pim, a puppeteer, and Pom, the grappling hook 
 
 ## Play
 
-`bun install`, then `bun run play` and open the address it prints. Click to start.
+[Play Blend](https://geirsagberg.github.io/blend/) with a keyboard and mouse. Click to start.
+
+To play locally, run `bun install`, then `bun run play` and open the address it prints.
 
 | | |
 | --- | --- |

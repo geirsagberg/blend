@@ -3,7 +3,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { paint } from "../look/paint";
 
 const loader = new GLTFLoader();
-export const load = async (name: string) => (await loader.loadAsync(`/models/${name}.glb`)).scene;
+export const load = async (name: string) => (await loader.loadAsync(`./models/${name}.glb`)).scene;
 
 export type Spot = { x: number; y: number; z: number; turn?: number; scale?: number };
 const UP = new THREE.Vector3(0, 1, 0);
