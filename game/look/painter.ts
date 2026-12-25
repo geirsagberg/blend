@@ -7,20 +7,26 @@ import { STEAM } from "../world/level";
 import { AIR, LAMPS, direction } from "./air";
 import { view } from "./drift";
 import { shared, texture } from "./paint";
-import { WEATHERS, type Weather, type WeatherName } from "./weather";
+import { WEATHERS, type Weather, type WeatherName, between } from "./weather";
 
 const FULLSCREEN = /* glsl */ `out vec2 vUv; void main() { vUv = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }`;
 const pass = (fragmentShader: string, uniforms: Record<string, THREE.IUniform>) =>
   new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: FULLSCREEN, fragmentShader, uniforms, depthTest: false, depthWrite: false });
 
 const SKY = /* glsl */ `
-uniform sampler2D uSky; uniform float uTurn, uSkyPower, uDrama; uniform vec3 uSkyColor, uSun, uSunColor;
-/** Light from the sky in a direction. Below the horizon it stays the color of the haze. */
-vec3 sky(vec3 d, float blur) {
-  vec2 at = vec2(fract(atan(d.x, -d.z) / 6.28318 + .5 + uTurn), 1. - clamp(asin(clamp(d.y, -1., 1.)) / 1.5708, .015, .995));
-  vec3 s = textureLod(uSky, vec2(at.x, 1. - at.y), blur).rgb;
+uniform sampler2D uSky, uSkyNext; uniform vec3 uSkyColor, uSkyColorNext, uSun, uSunColor; uniform float uBlend;
+/** How far each sky is turned, and how hard its clouds stand out. */
+uniform vec2 uSkyShape, uSkyShapeNext;
+vec3 oneSky(sampler2D picture, vec2 shape, vec3 color, vec3 d, float blur) {
+  vec2 at = vec2(fract(atan(d.x, -d.z) / 6.28318 + .5 + shape.x), clamp(asin(clamp(d.y, -1., 1.)) / 1.5708, .015, .995));
+  vec3 s = textureLod(picture, at, blur).rgb;
   s = s * s * 8.; float l = max(1e-3, dot(s, vec3(.33)));
-  return s * pow(l, uDrama - 1.) * uSkyColor * uSkyPower;
+  return s * pow(l, shape.y - 1.) * color;
+}
+/** Light from the sky in a direction, on its way from one weather to the next. Below the horizon it stays the color of the haze. */
+vec3 sky(vec3 d, float blur) {
+  vec3 now = uBlend < 1. ? oneSky(uSky, uSkyShape, uSkyColor, d, blur) : vec3(0.);
+  return uBlend > 0. ? mix(now, oneSky(uSkyNext, uSkyShapeNext, uSkyColorNext, d, blur), uBlend) : now;
 }
 /** The color distance fades to, brighter towards the sun but never white. */
 vec3 hazeColor(vec3 d) {
@@ -250,8 +256,8 @@ export class Painter {
   private falling: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   private passes: { steam: THREE.ShaderMaterial; compose: THREE.ShaderMaterial; motion: THREE.ShaderMaterial; develop: THREE.ShaderMaterial; smooth: THREE.ShaderMaterial };
   private uniforms: Record<string, THREE.IUniform>;
-  private environments = new Map<string, THREE.Texture>();
-  private weather!: Weather;
+  private environments = new Map<WeatherName, THREE.Texture>();
+  private exposure = 1;
   private previous: THREE.Matrix4 | null = null;
   private adapted = -1;
   /** How far the nearest train moved since the last frame. */
@@ -286,7 +292,8 @@ export class Painter {
     view.uData.value = this.world.textures[1];
     const u: Record<string, THREE.IUniform> = {
       ...shared, ...view,
-      uSky: value(null), uTurn: value(0), uSkyPower: value(1), uDrama: value(1), uSkyColor: value(new THREE.Vector3()),
+      uSky: value(null), uSkyShape: value(new THREE.Vector2()), uSkyColor: value(new THREE.Vector3()),
+      uSkyNext: value(null), uSkyShapeNext: value(new THREE.Vector2()), uSkyColorNext: value(new THREE.Vector3()),
       uRay: value(new THREE.Matrix4()), uView: value(new THREE.Matrix4()),
       uAhead: value(new THREE.Vector3()),
       uPrevious: value(new THREE.Matrix4()), uCarried: value(this.carried), uShutter: value(0.5),
@@ -313,10 +320,18 @@ export class Painter {
     air.add(this.falling);
   }
 
-  setWeather(name: WeatherName) {
-    const weather: Weather = WEATHERS[name];
+  /** Makes the light of every sky ahead of time, so that no frame has to wait for one. */
+  prepare() {
+    for (const name of Object.keys(WEATHERS) as WeatherName[]) {
+      this.setWeather(name, name, 1);
+      this.environments.set(name, this.environment());
+    }
+  }
+
+  /** Shows the weather on its way from one to another. */
+  setWeather(from: WeatherName, to: WeatherName, blend: number) {
     const u = this.uniforms;
-    this.weather = weather;
+    const weather = between(WEATHERS[from], WEATHERS[to], blend);
     const { sun } = weather;
     shared.uSun.value.copy(direction(sun.around, sun.up));
     shared.uSunColor.value.fromArray(sun.color).multiplyScalar(sun.power);
@@ -328,21 +343,29 @@ export class Painter {
     shared.uWet.value = weather.wet;
     shared.uRain.value = weather.rain;
     shared.uLampPower.value = weather.lamps;
-    u.uSky.value = texture(`sky-${weather.sky}`, false);
-    u.uTurn.value = weather.turn;
-    u.uSkyPower.value = weather.skyPower;
-    u.uDrama.value = weather.drama;
-    u.uSkyColor.value.fromArray(weather.skyColor);
-    u.uTint.value.fromArray(weather.skyColor).multiplyScalar(weather.skyPower * 1.5);
-    u.uAirLight.value.fromArray(weather.skyColor).multiplyScalar(weather.skyPower * 0.9);
-    this.scene.environment = this.environment(name);
+    this.exposure = weather.exposure;
+
+    shared.uBlend.value = blend;
+    const hang = ({ sky, turn, drama, skyColor, skyPower }: Weather, picture: THREE.IUniform, shape: THREE.IUniform, color: THREE.IUniform) => {
+      picture.value = texture(`sky-${sky}`, false);
+      shape.value.set(turn, drama);
+      color.value.fromArray(skyColor).multiplyScalar(skyPower);
+    };
+    hang(WEATHERS[from], u.uSky, u.uSkyShape, u.uSkyColor);
+    hang(WEATHERS[to], u.uSkyNext, u.uSkyShapeNext, u.uSkyColorNext);
+    u.uTint.value.lerpVectors(u.uSkyColor.value, u.uSkyColorNext.value, blend).multiplyScalar(1.5);
+    u.uAirLight.value.copy(u.uTint.value).multiplyScalar(0.6);
+    this.scene.environment = this.environments.get(from) ?? null;
+    shared.uNextLight.value = this.environments.get(to) ?? null;
+  }
+
+  /** Eyes start out used to the light, as after a cut. */
+  settle() {
     this.adapted = -1;
   }
 
-  /** The light of a sky as the materials read it. */
-  private environment(name: string) {
-    const known = this.environments.get(name);
-    if (known) return known;
+  /** The light of the sky as the materials read it. */
+  private environment() {
     const dome = new THREE.Mesh(
       new THREE.SphereGeometry(10, 64, 32),
       new THREE.ShaderMaterial({
@@ -355,7 +378,6 @@ export class Painter {
     const generator = new THREE.PMREMGenerator(this.renderer);
     const made = generator.fromScene(new THREE.Scene().add(dome), 0.01, 0.1, 100).texture;
     generator.dispose();
-    this.environments.set(name, made);
     return made;
   }
 
@@ -379,7 +401,7 @@ export class Painter {
     // Eyes get used to the darker streets over a second or so.
     const deep = THREE.MathUtils.smoothstep(STEAM + 6 - u.uEye.value.y, 0, 26);
     this.adapted = this.adapted < 0 ? deep : this.adapted + (deep - this.adapted) * Math.min(1, elapsed * 1.6);
-    u.toneMappingExposure.value = this.weather.exposure * (1 + 0.45 * this.adapted);
+    u.toneMappingExposure.value = this.exposure * (1 + 0.45 * this.adapted);
 
     renderer.setRenderTarget(this.world);
     renderer.setClearColor(0, 0);
@@ -399,7 +421,7 @@ export class Painter {
     const [first, second] = this.targets;
     this.draw(passes.steam, this.half);
     this.draw(passes.compose, first);
-    this.falling.visible = this.weather.rain > 0;
+    this.falling.visible = shared.uRain.value > 0;
     renderer.setRenderTarget(first);
     renderer.render(this.air, eye);
     this.draw(passes.motion, second);

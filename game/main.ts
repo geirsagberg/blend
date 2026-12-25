@@ -6,9 +6,8 @@ import { createSound } from "./sound/sound";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#picture")!;
 const cover = document.querySelector("button")!;
-let weather = weatherFrom(location.search);
 const ink = createInk(canvas, document.querySelector<HTMLCanvasElement>("#ink")!);
-const game = await createGame(canvas, weather);
+const game = await createGame(canvas, weatherFrom(location.search));
 
 const input: Input = { move: { x: 0, y: 0 }, yaw: 0, pitch: 0, jump: false, hook: false };
 const held = new Set<string>();
@@ -55,7 +54,7 @@ document.addEventListener("pointerlockchange", () => {
 const spot = () => {
   const { x, y, z } = game.player.position;
   const degrees = (angle: number) => Math.round((angle * 180) / Math.PI);
-  return `blend x${x.toFixed(1)} y${y.toFixed(1)} z${z.toFixed(1)} yaw${degrees(input.yaw)} pitch${degrees(input.pitch)} ${weather}`;
+  return `blend x${x.toFixed(1)} y${y.toFixed(1)} z${z.toFixed(1)} yaw${degrees(input.yaw)} pitch${degrees(input.pitch)} ${game.weather.to}`;
 };
 document.addEventListener("keydown", (event) => {
   // Browser shortcuts still work in a pause.
@@ -64,9 +63,10 @@ document.addEventListener("keydown", (event) => {
   if (event.repeat) return;
   if (event.code === "KeyH") document.body.classList.toggle("quiet");
   const picked = Object.keys(WEATHERS)[Number(event.key) - 1] as WeatherName | undefined;
-  if (picked) game.setWeather((weather = picked));
+  const weather = picked || event.key === "0";
+  if (weather) game.keepWeather(picked);
   if (mode === "paused") {
-    if (picked) redraw();
+    if (weather) redraw();
     if (event.code === "KeyC") ink.clear();
     if (event.code === "KeyS") ink.save(spot());
     if (event.code === "KeyP") lock();

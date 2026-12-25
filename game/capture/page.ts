@@ -59,7 +59,7 @@ async function start() {
       const pen = sheet.getContext("2d")!;
       pen.imageSmoothingQuality = "high";
       weathers.forEach((weather, column) => {
-        game.setWeather(weather);
+        game.keepWeather(weather);
         game.frame(0, bot);
         pen.drawImage(canvas, column * w, 0, w - 4, h);
       });

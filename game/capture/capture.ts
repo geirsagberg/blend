@@ -5,7 +5,7 @@
 //   bun run capture --still 1.2,3.5 --out folder [--yaw 0 --pitch -1]
 //   bun run capture --speed 2,12,18          frame times
 //   bun run capture --compare leap,street --out folder   every weather side by side, one sheet per view
-//   Add --weather to any of these to pick one from look/weather.ts.
+//   Add --weather to any of these to keep one from look/weather.ts. Without it the weather changes along the route.
 import { appendFile, mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

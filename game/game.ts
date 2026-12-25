@@ -4,7 +4,7 @@ import { createBody } from "./body/body";
 import { drifting } from "./look/drift";
 import { shared, texturesLoaded } from "./look/paint";
 import { Painter } from "./look/painter";
-import type { WeatherName } from "./look/weather";
+import { type WeatherName, createForecast } from "./look/weather";
 import { Head } from "./movement/camera";
 import { type Event, FEEL, type Input, type Player, STEP, createPlayer, step } from "./movement/player";
 import { FIRST_CAR, STEAM, carVelocity, solids } from "./world/level";
@@ -27,7 +27,8 @@ function nearestCar(point: THREE.Vector3) {
   return best;
 }
 
-export async function createGame(canvas: HTMLCanvasElement, weather: WeatherName) {
+/** The weather changes along the route, unless one is named to `keep`. */
+export async function createGame(canvas: HTMLCanvasElement, keep?: WeatherName) {
   const [city, pim] = await Promise.all([buildWorld(), createBody()]);
   const air = wind();
   city.world.add(...pim.line, pim.arms, pim.body);
@@ -57,12 +58,22 @@ export async function createGame(canvas: HTMLCanvasElement, weather: WeatherName
   let wasAbove = true;
 
   await texturesLoaded();
-  painter.setWeather(weather);
+  painter.prepare();
+  const forecast = createForecast();
+  let kept = keep;
+  if (kept) forecast.keep(kept);
 
   return {
     player,
     head,
-    setWeather: (next: WeatherName) => painter.setWeather(next),
+    /** What the sky is doing. */
+    weather: forecast.now,
+    /** Keeps one weather, or lets it change along the route again. */
+    keepWeather(name?: WeatherName) {
+      kept = name;
+      if (name) forecast.keep(name);
+      painter.settle();
+    },
     resize(width: number, height: number) {
       painter.resize(width, height);
       eye.aspect = armsEye.aspect = width / height;
@@ -83,7 +94,9 @@ export async function createGame(canvas: HTMLCanvasElement, weather: WeatherName
         events.push(...player.events);
         if (player.events.some((e) => e.kind === "respawn")) before.position.copy(head.position);
       }
+      if (!kept) forecast.step(player, elapsed);
       if (!draw) return events;
+      painter.setWeather(forecast.now.from, forecast.now.to, forecast.now.blend);
 
       const t = spare / STEP;
       eye.position.lerpVectors(before.position, head.position, t);

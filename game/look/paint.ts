@@ -210,6 +210,15 @@ for (int i = 0; i < ${LAMPS}; i++) {
 }
 `;
 
+/** The light of the sky, on its way from one weather to the next. */
+const TWO_SKIES = `
+uniform samplerCube uNextLight; uniform float uBlend;
+vec4 skies(samplerCube now, vec3 d, float blur) {
+  vec4 light = uBlend < 1. ? textureLod(now, d, blur) : vec4(0.);
+  return uBlend > 0. ? mix(light, textureLod(uNextLight, d, blur), uBlend) : light;
+}
+${THREE.ShaderChunk.envmap_physical_pars_fragment.replaceAll("textureLod( envMap,", "skies( envMap,")}`;
+
 const SKY_SHARE = /* glsl */ `
 float open_ = skyOpen(vWorld.y);
 #ifndef HELD
@@ -229,6 +238,9 @@ export const shared = {
   uSun: { value: new THREE.Vector3(0, 1, 0) },
   uSunColor: { value: new THREE.Vector3() },
   uSteam: { value: 0 },
+  /** How far the weather has come on its way to the next, and the light of that next sky. */
+  uBlend: { value: 0 },
+  uNextLight: { value: null as THREE.Texture | null },
   uHaze: { value: 0 },
   uRift: { value: new THREE.Vector4(0, 0, 0, 1) },
   uWet: { value: 0 },
@@ -306,6 +318,7 @@ export function paint(name: string, options: Options = {}) {
     const lights = THREE.ShaderChunk.lights_fragment_begin.replace("getSunLightInfo( sunLight, directLight );", "getSunLightInfo( sunLight, directLight );\n directLight.color *= sunThrough(vWorld, uSun);");
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", `#include <common>\nuniform vec3 uSunColor;\n${FRAGMENT_HEAD}`)
+      .replace("#include <envmap_physical_pars_fragment>", TWO_SKIES)
       .replace("#include <map_fragment>", COLOR)
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor = clamp(roughHere, .04, 1.);")
       .replace("#include <metalnessmap_fragment>", "float metalnessFactor = metalHere;")
