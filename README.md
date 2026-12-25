@@ -15,13 +15,13 @@ To play locally, run `bun install`, then `bun run play` and open the address it 
 | Mouse | Look |
 | W A S D | Run |
 | Space | Jump. Vaults and climbs happen on their own. On the line, it reels in. |
-| Hold a mouse button | Pom catches whatever gives a good arc: beams, girders, pipes, cranes and the railway. A worn golden rail shows where. Let go to fly. |
+| Hold a mouse button | Pom catches whatever gives a good arc: beams, girders, pipes, cranes and the railway. A worn golden rail shows where. Let go to fly. On the orchard line Pom runs along the cable, the way you look. Pull back to slow down. |
 | 1–3 | Keep one weather: storm, afternoon or dusk |
 | 0 | Let the weather change along the route |
 | P | Pause. The mouse draws on the picture, C clears the drawing and S saves a screenshot. |
 | H | Show or hide the help on screen |
 
-The route starts on a terrace above the steam. Leap off, swing down through it, land on the train below and ride back up.
+The route starts on a terrace above the steam. Leap off, swing down through it, land on the train below and ride back up. The orchard line, on green pylons to the left of the pitch, is the fast way to the quay and home again.
 
 - [`game/movement`](game/movement) holds the movement. `FEEL` in [`player.ts`](game/movement/player.ts) has every number that shapes it, and a bot plays the route for tests and captures. Check it with `bun test`.
 - [`game/world`](game/world) holds the route and the city, [`game/body`](game/body) Pim and Pom, [`game/look`](game/look) the picture and [`game/sound`](game/sound) the sound.

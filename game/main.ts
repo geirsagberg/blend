@@ -1,7 +1,7 @@
 import { createGame } from "./game";
 import type { Input } from "./movement/player";
 import { createInk } from "./pause";
-import { WEATHERS, type WeatherName, weatherFrom } from "./look/weather";
+import { WEATHERS, type WeatherName, rainIn, weatherFrom } from "./look/weather";
 import { createSound } from "./sound/sound";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#picture")!;
@@ -101,6 +101,6 @@ const frame = (now: number) => {
   input.jump = held.has("Space") || tapped.has("Space");
   tapped.clear();
   const events = game.frame(elapsed, () => input);
-  if (sound && mode === "playing") sound.update(game.player, events, sound.context.currentTime);
+  if (sound && mode === "playing") sound.update(game.player, events, sound.context.currentTime, rainIn(game.weather));
 };
 requestAnimationFrame(frame);

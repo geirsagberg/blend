@@ -74,6 +74,6 @@ export class Head {
     this.position.y += EYE + dip - this.crouch.step(tuck, dt) + shake + (Math.abs(Math.sin(beat)) - 0.6) * 0.055 * this.bob;
     this.position.addScaledVector(right, Math.sin(beat) * 0.028 * this.bob);
     this.roll = -clamp(this.lean.step(lean, dt), -0.24, 0.24) + Math.sin(beat) * 0.0045 * this.bob;
-    this.fov = this.zoom.step(lerp(70, 88, smoothstep(this.felt, 8, 42)), dt);
+    this.fov = this.zoom.step(lerp(70, 88, smoothstep(this.felt, 8, 42)) + 10 * smoothstep(this.felt, 42, 60), dt);
   }
 }

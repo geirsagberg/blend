@@ -5,7 +5,7 @@ import { LAMPS } from "../look/air";
 import { drifting } from "../look/drift";
 import { paint, shared } from "../look/paint";
 import { type Lamp, type Mark, QUAY, type Vent, WATER, city } from "./city";
-import { type Box, CARS, TRAINS, placeCar } from "./level";
+import { type Box, CARS, TRAINS, orchardLine, placeCar } from "./level";
 import { load, scatter } from "./models";
 import { matrixAt, random } from "./place";
 
@@ -48,12 +48,25 @@ export async function buildWorld() {
   const noses = await scatter("train-nose", Array.from({ length: TRAINS }, () => new THREE.Matrix4()), "moves");
   const bodies = await scatter("train-car", Array.from({ length: TRAINS * (CARS - 1) }, () => new THREE.Matrix4()), "moves");
   const birds = await flock();
+  // The orchard line: a bright cable for Pom, and crates that travel slowly along the other.
+  const cable = (at: (distance: number, out: THREE.Vector3) => THREE.Vector3, length: number, radius: number, surface: string) => {
+    const path = new THREE.CatmullRomCurve3(Array.from({ length: 161 }, (_, i) => at((i / 160) * length, new THREE.Vector3())));
+    const mesh = new THREE.Mesh(new THREE.TubeGeometry(path, 320, radius, 6), paint(surface, { catch: surface === "rail" }));
+    mesh.castShadow = true;
+    return mesh;
+  };
+  const { ride, crates } = orchardLine;
+  const count = Math.floor(crates.length / 34);
+  const carriers = await scatter("fruit-carrier", Array.from({ length: count }, () => new THREE.Matrix4()), "moves");
+  world.add(cable(ride.at, ride.length, 0.07, "rail"), cable(crates.at, crates.length, 0.045, "ink"), carriers.group);
   world.add(noses.group, bodies.group, birds.mesh, await people.arrive());
 
   const position = new THREE.Vector3();
   const turn = new THREE.Quaternion();
   const one = new THREE.Vector3(1, 1, 1);
   const matrix = new THREE.Matrix4();
+  const ahead = new THREE.Vector3();
+  const sway = new THREE.Matrix4();
   const headlights = Array.from({ length: TRAINS }, (): Lamp => ({ at: new THREE.Vector3(), reach: 24, color: new THREE.Vector3(1, 0.85, 0.62) }));
   const interiors = Array.from({ length: TRAINS * CARS }, (): Lamp => ({ at: new THREE.Vector3(), reach: 11, color: new THREE.Vector3(1, 0.66, 0.34).multiplyScalar(0.45) }));
   const all = [...city.lamps, ...headlights, ...interiors];
@@ -74,6 +87,14 @@ export async function buildWorld() {
             headlights[train].at.set(0, 1.6, -12).applyMatrix4(matrix);
           }
         }
+      for (let i = 0; i < count; i++) {
+        const along = (((i / count) * crates.length + time * 6) % (crates.length - 2)) + 1;
+        crates.at(along - 1, position);
+        crates.at(along + 1, ahead);
+        const turned = Math.atan2(position.x - ahead.x, position.z - ahead.z);
+        crates.at(along, position);
+        carriers.move(i, matrixAt({ x: position.x, y: position.y, z: position.z, turn: turned }).multiply(sway.makeRotationZ(Math.sin(time * 1.3 + i * 2) * 0.05)));
+      }
       birds.update(time);
       plumes.update(time, eye);
       chooseLamps(all, eye);

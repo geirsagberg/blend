@@ -1,13 +1,20 @@
 // Everything Pim hears, made from the state and events of the movement.
-import { MathUtils } from "three";
+import { MathUtils, Vector3 } from "three";
 import { EYE, type Event, type Player } from "../movement/player";
-import { STEAM } from "../world/level";
-import { FIRST_CAR, solids } from "../world/solids";
+import { overlap, raycast } from "../movement/solid";
+import { PYLONS, STEAM } from "../world/level";
+import { FIRST_CAR, near as around, solids } from "../world/solids";
 import { createMusic } from "./music";
 import { type Context, Synth, wav } from "./synth";
 
 const { clamp, smoothstep } = MathUtils;
 const SAMPLE_RATE = 48000;
+/** What rings when rain hits it, and how far off that is heard. */
+const METAL = new Set(["train", "steel", "zinc"]);
+const RINGS = 9;
+const UP = new Vector3(0, 1, 0);
+const ear = new Vector3();
+const aside = new Vector3();
 const market = solids.filter((s) => s.surface === "stall").map((s) => s.center);
 
 export function createSound<C extends Context>(context: C) {
@@ -36,6 +43,12 @@ export function createSound<C extends Context>(context: C) {
   const rumble = synth.stream("lowpass", 150, 1.2, near);
   const rails = synth.stream("bandpass", 2300, 3, near);
   const hum = synth.hold("triangle", 0, near);
+  // The weight of the train, felt more than heard.
+  const weight = synth.hold("sine", 0, near);
+  const rainfall = synth.stream("bandpass", 3200, 0.4, master);
+  const drumming = synth.stream("bandpass", 780, 1.8, near);
+  // Pom's wheel on the orchard line.
+  const whirr = synth.stream("bandpass", 700, 5, near);
 
   let energy = 0;
   let last = -1;
@@ -44,10 +57,12 @@ export function createSound<C extends Context>(context: C) {
   let reeled = 0;
   let length = 0;
   let clack = 0;
+  let nextDrop = 0;
+  let passedPylons = -1;
   let nextHiss = 1.5;
 
   const foot = (surface: string, at: number, weight: number, pan: number) => {
-    if (["train", "steel", "zinc"].includes(surface)) {
+    if (METAL.has(surface)) {
       synth.strike({ at, note: 45, ratio: 2.37, edge: 2, length: 0.13, gain: 0.07 * weight, pan, out: near });
       synth.burst({ at, type: "bandpass", from: 900, q: 1, length: 0.06, gain: 0.16 * weight, pan, out: near });
     } else if (surface === "pitch") {
@@ -110,7 +125,8 @@ export function createSound<C extends Context>(context: C) {
     }
   }
 
-  function update(p: Player, events: Event[], at: number) {
+  /** `rain` goes from 0, dry, to 1, a downpour. */
+  function update(p: Player, events: Event[], at: number, rain: number) {
     for (const event of events) hear(p, event, at);
     // The steady sounds only need to follow the movement about as fast as the ear does.
     if (at - last < 0.025) return;
@@ -163,7 +179,11 @@ export function createSound<C extends Context>(context: C) {
     }
     const close = riding ? 1 : 1 / (1 + (Math.max(0, distance - 6) / 11) ** 2);
     const side = riding ? 0 : pan(p, nearest) * 0.8;
-    ease(rumble.level, close * 0.55);
+    const heavy = 0.85 + 0.15 * Math.sin(at * 8.6) * Math.sin(at * 3.1);
+    ease(rumble.level, close * 0.62 * heavy);
+    ease(rumble.frequency, 95 + 70 * close);
+    ease(weight.level, close * 0.075 * heavy);
+    ease(weight.frequency, 48 + 3 * Math.sin(at * 1.7));
     ease(rumble.pan, side);
     ease(rails.level, close * 0.05);
     ease(rails.pan, side);
@@ -171,15 +191,43 @@ export function createSound<C extends Context>(context: C) {
     if (close > 0.06 && at > clack) {
       clack = Math.max(clack, at - 0.1) + 0.73;
       for (const [late, loud] of [[0, 1], [0.095, 0.8]]) {
-        synth.burst({ at: at + late, type: "bandpass", from: 340, q: 3, length: 0.07, gain: 0.75 * close * loud, pan: side, out: near });
-        synth.tone({ at: at + late, from: 88, to: 55, length: 0.08, gain: 0.4 * close * loud, pan: side, out: near });
+        synth.burst({ at: at + late, type: "bandpass", from: 340, q: 3, length: 0.07, gain: 0.6 * close * loud, pan: side, out: near });
+        synth.tone({ at: at + late, from: 80, to: 40, bend: 0.1, length: 0.22, gain: 0.55 * close * loud, pan: side, out: near });
+        synth.strike({ at: at + late, note: 41, ratio: 1.73, edge: 2.5, length: 0.3, gain: 0.05 * close * loud, pan: side, out: near });
       }
     }
 
+    // Rain hisses in the open, and rings on whatever metal is near.
+    ear.copy(p.position).setY(eye);
+    const covered = rain > 0 && raycast(ear, UP, 40) < 40;
+    let metal = 0;
+    if (rain > 0) for (const index of around(ear.x, ear.z, ear.x, ear.z, RINGS)) if (METAL.has(solids[index].surface)) metal = Math.max(metal, overlap(solids[index], ear, RINGS, aside) / RINGS);
+    metal = Math.min(1, metal) ** 2;
+    ease(rainfall.level, rain * (covered ? 0.03 : 0.055), 0.25);
+    ease(rainfall.frequency, covered ? 1500 : 3200, 0.25);
+    ease(drumming.level, rain * metal * 0.11, 0.12);
+    const drops = rain * metal * 26;
+    nextDrop = Math.max(nextDrop, at);
+    while (drops > 0.5 && nextDrop < at + 0.025) {
+      synth.strike({ at: nextDrop, note: 70 + synth.random() * 22, ratio: 1.5 + synth.random() * 1.5, edge: 1.6, length: 0.05 + synth.random() * 0.09, gain: 0.008 + 0.022 * synth.random() ** 2, pan: synth.random() * 1.6 - 0.8, out: near });
+      nextDrop += (0.3 + 1.4 * synth.random()) / drops;
+    }
+
+    // On the orchard line the wheel sings higher the faster it goes, and knocks over every pylon.
+    const run = p.rope?.taut ? p.rope.run : null;
+    ease(whirr.level, run ? smoothstep(run.speed, 2, 60) * 0.34 : 0);
+    ease(whirr.frequency, 500 + (run?.speed ?? 0) * 42);
+    const pylons = run ? PYLONS.filter((head) => head.z > p.rope!.point.z).length : -1;
+    if (run && passedPylons >= 0 && pylons !== passedPylons) {
+      synth.strike({ at, note: 50, ratio: 2.41, edge: 3, length: 0.22, gain: 0.2, pan: 0.15, out: near });
+      synth.tone({ at, from: 120, to: 55, length: 0.12, gain: 0.4, out: near });
+    }
+    passedPylons = pylons;
+
     // The line hums with its load, and the reel clicks as it takes up slack.
     const load = p.rope?.taut ? smoothstep(speed, 6, 34) : 0;
-    ease(hum.level, load * 0.035);
-    ease(hum.frequency, 70 + 900 / Math.max(6, p.rope?.length ?? 20) + speed * 1.6);
+    ease(hum.level, load * (run ? 0.055 : 0.035));
+    ease(hum.frequency, run ? 80 + run.speed * 7 : 70 + 900 / Math.max(6, p.rope?.length ?? 20) + speed * 1.6);
     if (p.rope) {
       if (length) reeled += Math.max(0, length - p.rope.length);
       length = p.rope.length;

@@ -292,7 +292,7 @@ def tree():
         leaves(part, c, (1.05, 1.05, 0.8), 46, "leaf" if i % 3 else "pine", rng, 0.34)
     for _ in range(26):
         d = Vector((rng.gauss(0, 1), rng.gauss(0, 1), rng.gauss(0, 0.7))).normalized()
-        part.blob((d.x * 2.0, d.y * 2.0, 3.55 + d.z * 1.2), (0.075, 0.075, 0.075), "orange", rings=4, sides=7)
+        part.blob((d.x * 1.75, d.y * 1.75, 3.45 + d.z * 0.95), (0.075, 0.075, 0.075), "orange", rings=4, sides=7)
     return part.build()
 
 
@@ -729,4 +729,79 @@ def bench():
         part.box((x, -0.05, 0.42), (0.06, 0.05, 0.84), "steel")
         part.box((x, -0.46, 0.21), (0.06, 0.05, 0.42), "steel")
         part.box((x, -0.26, 0.41), (0.06, 0.46, 0.04), "steel")
+    return part.build()
+
+
+def line_pylon():
+    """The head of a pylon on the orchard line. The two cables run along Y at x = -1.75 and 1.75, z = 0."""
+    part = Part("line_pylon")
+    part.box((0, 0, 0.5), (4.3, 0.22, 0.26), "girder")
+    for s in (-1, 1):
+        part.beam((0, 0, -1.4), (s * 1.6, 0, 0.42), 0.12, "girder")
+        # Each cable lies in a shoe held from above, so whatever hangs from it can pass.
+        part.box((s * 1.75, 0, 0.3), (0.12, 0.2, 0.3), "steel")
+        part.box((s * 1.75, 0, 0.12), (0.2, 1.7, 0.12), "steel")
+        for y in (-0.7, -0.25, 0.25, 0.7):
+            part.tube([(s * 1.75 - 0.05, y, 0.1), (s * 1.75 + 0.05, y, 0.1)], 0.13, "brass", 10, smooth=False)
+    part.box((0, 0, 0.75), (0.3, 0.3, 0.3), "steel")
+    part.box((0, 0, 0.95), (0.18, 0.18, 0.12), "lamp")
+    return part.build()
+
+
+def line_wheel():
+    """The great wheel at an end of the orchard line, which turns the cable around. The cables leave it as at `line_pylon`."""
+    part = Part("line_wheel")
+    rim = [(1.75 * math.cos(TAU * i / 28), 1.75 * math.sin(TAU * i / 28), 0) for i in range(29)]
+    part.tube(rim, 0.14, "livery", 6, caps=False)
+    for i in range(8):
+        a = TAU * i / 8
+        part.beam((0, 0, 0), (1.7 * math.cos(a), 1.7 * math.sin(a), 0), 0.1, "livery")
+    part.tube([(0, 0, -0.3), (0, 0, 0.8)], 0.22, "brass", 14, smooth=False)
+    part.box((0, 0, 0.6), (4.4, 0.4, 0.3), "girder")
+    for s in (-1, 1):
+        part.beam((0, 0, -2.4), (s * 2.1, 0, 0.5), 0.16, "girder")
+    return part.build()
+
+
+def crate(part, x, y, z, seed, w=1.2, d=0.8, h=0.5):
+    """A slatted crate with its bottom at z, full of oranges."""
+    rng = random.Random(seed)
+    for k in range(3):
+        for s in (-1, 1):
+            part.box((x, y + s * d / 2, z + 0.09 + k * 0.17), (w, 0.03, 0.13), "wood")
+            part.box((x + s * w / 2, y, z + 0.09 + k * 0.17), (0.03, d, 0.13), "wood")
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            part.box((x + sx * (w / 2 - 0.03), y + sy * (d / 2 - 0.03), z + h / 2), (0.06, 0.06, h), "wood")
+    part.box((x, y, z + 0.02), (w, d, 0.04), "wood")
+    for i in range(6):
+        for j in range(4):
+            part.blob((x + (i - 2.5) * w / 6.4, y + (j - 1.5) * d / 4.5, z + h - 0.06 + rng.uniform(-0.03, 0.05)), (0.095, 0.095, 0.09), "orange", rings=4, sides=7)
+
+
+def fruit_carrier():
+    """A crate on its way along the orchard line, which runs along Y at the origin."""
+    part = Part("fruit_carrier")
+    for y in (-0.22, 0.22):
+        part.tube([(-0.05, y, 0.1), (0.05, y, 0.1)], 0.1, "brass", 10, smooth=False)
+    part.box((0.09, 0, 0.08), (0.05, 0.6, 0.12), "steel")
+    part.tube([(0.09, 0, 0.05), (0.09, 0, -0.5), (0, 0, -0.7), (0, 0, -1.0)], 0.03, "steel", 6)
+    for s in (-1, 1):
+        part.beam((0, 0, -1.0), (0.36, s * 0.55, -1.75), 0.035, "steel")
+        part.beam((0, 0, -1.0), (-0.36, s * 0.55, -1.75), 0.035, "steel")
+    part.at(rz=math.pi / 2)
+    crate(part, 0, 0, -2.2, 3)
+    part.at()
+    return part.build()
+
+
+def fruit_crates():
+    """Crates of oranges, stacked and ready to go."""
+    part = Part("fruit_crates")
+    crate(part, 0, 0, 0, 5)
+    part.at(0.05, 0.02, 0.5, rz=0.12)
+    crate(part, 0, 0, 0, 6)
+    part.at(1.35, 0.1, 0, rz=-0.3)
+    crate(part, 0, 0, 0, 7)
+    part.at()
     return part.build()

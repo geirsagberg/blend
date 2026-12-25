@@ -2,14 +2,15 @@
 // and steam mains below. Everything stands on something: `floorAt` finds what is under a pier. What is laid out here is both
 // drawn and solid, so nothing can look firm and give way. No rendering here.
 import { MathUtils, Matrix4, Quaternion, Vector3 } from "three";
-import { type Box, STAIR, STREET, TRACK_LENGTH, alongTrack, beams, route } from "./level";
+import { type Box, PYLONS, STAIR, STREET, TRACK_LENGTH, alongTrack, beams, besideLine, orchardLine, route } from "./level";
 import { type Spot, boxAt, matrixAt, random } from "./place";
 import { SHAPES } from "./shapes";
 
 const AMBER = [1, 0.55, 0.22];
 const PALE = [1, 0.74, 0.46];
-/** A place that Pom can hold on to. `beam` says which beam, pipe or stretch of railway it is on. Those in `beams` come first. */
-export type Hold = { point: Vector3; beam: number };
+/** A place that Pom can hold on to. `beam` says which beam, pipe or stretch of railway it is on. Those in `beams` come first.
+ * On the orchard line, `along` is how far along its cable the place is, and Pom runs on from there. */
+export type Hold = { point: Vector3; beam: number; along?: number };
 /** A picture from the sheet of marks, and where its square of 1 m by 1 m goes. */
 export type Mark = { cell: number; place: Matrix4 };
 export type Vent = { at: Vector3; size: number; rise: number };
@@ -127,7 +128,7 @@ function layOut() {
     const [x, y, z] = [center.x, center.y + half.y - 0.01, center.z];
     for (const s of [-1, 1]) {
       trim("zinc", boxAt(x + s * (half.x + 0.02), y, z, 0.06, 0.32, half.z * 2 + 0.1), boxAt(x + s * (half.x + 0.05), y - 0.32, z, 0.1, 0.03, half.z * 2 + 0.1));
-      trim("zinc", boxAt(x, y, z + s * (half.z + 0.02), half.x * 2, 0.32, 0.06), boxAt(x, y - 0.32, z + s * (half.z + 0.05), half.x * 2, 0.03, 0.1));
+      if (half.y > 1.2) trim("zinc", boxAt(x, y, z + s * (half.z + 0.02), half.x * 2, 0.32, 0.06), boxAt(x, y - 0.32, z + s * (half.z + 0.05), half.x * 2, 0.03, 0.1));
       if (half.x < 6) continue;
       trim("grating", boxAt(x + s * (half.x - 3), y + 0.014, z, 0.16, 0.03, half.z * 2 - 1));
       for (let along = 4 - half.z; along < half.z; along += 8) {
@@ -187,7 +188,9 @@ function layOut() {
 
   // ---------------------------------------------------------------- the lower city
   build("ground", boxAt(0, GROUND, (170 + QUAY) / 2, 2 * FOOT + 30, 8, 170 - QUAY));
-  const blocks: Box[] = [];
+  // At the end of the orchard line stands the fruit house, by the water.
+  const fruitHouse = boxAt(-13, 1, -428, 20, 25, 26);
+  const blocks: Box[] = [fruitHouse];
   const free = (x: number, z: number, wide: number, deep: number) => [...blocks, ...of("tower", "street")].every((b) => Math.abs(b.center.x - x) > b.half.x + wide / 2 + 5 || Math.abs(b.center.z - z) > b.half.z + deep / 2 + 5);
   for (let i = 0; i < 2400; i++) {
     const x = (roll() - 0.5) * 2 * (FOOT - 12);
@@ -407,6 +410,20 @@ function layOut() {
   }
   mark(THREE, -24, 34.6, -133.15, 1.3, 1.2);
   mark(TWELVE, 24, 35.4, -127.15, 1.3, 1.2);
+  // The orchard line.
+  const { ride } = orchardLine;
+  for (let along = 4; along < ride.length - 4; along += 3) holds.push({ point: ride.at(along, new Vector3()), beam: held, along });
+  held++;
+  PYLONS.forEach((head, i) => {
+    const across = besideLine(i);
+    const turn = Math.atan2(-across.z, across.x);
+    const last = !i || i === PYLONS.length - 1;
+    put(last ? "line-wheel" : "line-pylon", { x: head.x, y: head.y, z: head.z, turn });
+    const foot = pier("girder", head.x, head.y + 0.3, head.z, last ? 0.7 : 0.55);
+    for (let y = head.y - 3; y > foot + 1; y -= 6) trim("zinc", boxAt(head.x, y, head.z, 0.75, 0.12, 0.75));
+    if (last) for (const [dx, dz] of [[3.4, 4], [3.8, 5.6], [-3.6, 4.6]]) put("fruit-crates", { x: head.x + dx, y: foot, z: head.z + dz, turn: dx * dz });
+  });
+  gather(-18, 1, -436);
   const arched = new Set<number>();
   track.forEach(({ at, next }, i) => {
     const m = new Matrix4().lookAt(next, at, new Vector3(0, 1, 0)).multiply(new Matrix4().makeRotationY(Math.PI));

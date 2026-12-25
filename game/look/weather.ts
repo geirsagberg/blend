@@ -44,6 +44,7 @@ export const WEATHERS = {
 } satisfies Record<string, Weather>;
 
 export type WeatherName = keyof typeof WEATHERS;
+export type Forecast = { from: WeatherName; to: WeatherName; blend: number };
 
 /** The weather that ?weather=… asks to keep. Without one it changes along the route. */
 export function weatherFrom(query: string): WeatherName | undefined {
@@ -52,6 +53,8 @@ export function weatherFrom(query: string): WeatherName | undefined {
 }
 
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+/** How hard it rains right now, from 0 to 1. */
+export const rainIn = ({ from, to, blend }: Forecast) => mix(WEATHERS[from].rain, WEATHERS[to].rain, blend);
 const mixed = (a: number[], b: number[], t: number) => a.map((v, i) => mix(v, b[i], t)) as [number, number, number];
 /** Everything between two weathers but their skies, which are blended as pictures. */
 export function between(a: Weather, b: Weather, t: number): Omit<Weather, "sky" | "turn" | "skyColor" | "skyPower" | "drama"> {
@@ -68,7 +71,7 @@ export function between(a: Weather, b: Weather, t: number): Omit<Weather, "sky" 
 
 /** The storm rolls in over the later terraces, so that it is there for the leap. */
 const STORM_LINE = -30;
-/** It clears while a train climbs through the steam, which hides most of the change. */
+/** It clears on the way up, by train through the steam, which hides most of the change, or along the orchard line. */
 const CLEARING = STEAM - 16;
 /** Seconds from one weather to the next. */
 const CHANGE = 9;
@@ -77,7 +80,7 @@ const CHANGE = 9;
 export function createForecast() {
   let clear: WeatherName = "afternoon";
   let since = CHANGE;
-  const now = { from: clear as WeatherName, to: clear as WeatherName, blend: 1 };
+  const now: Forecast = { from: clear, to: clear, blend: 1 };
   const turnTo = (next: WeatherName) => {
     now.from = now.to;
     now.to = next;
@@ -91,8 +94,8 @@ export function createForecast() {
       since = CHANGE;
       now.blend = 1;
     },
-    step({ car, position }: Player, elapsed: number) {
-      const riding = car >= FIRST_CAR;
+    step({ car, position, rope }: Player, elapsed: number) {
+      const riding = car >= FIRST_CAR || (rope?.run?.way ?? 1) < 0;
       if (since >= CHANGE) {
         if (now.to !== "storm" && !riding && (position.z < STORM_LINE || position.y < CLEARING)) turnTo("storm");
         else if (now.to === "storm" && riding && position.y > CLEARING) turnTo((clear = clear === "dusk" ? "afternoon" : "dusk"));

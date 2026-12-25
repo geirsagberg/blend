@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { Vector3 } from "three";
-import { STAIR, STEAM, STREET, beams } from "../world/level";
+import { STAIR, STEAM, STREET, beams, orchardLine } from "../world/level";
 import { FIRST_CAR, solids } from "../world/solids";
 import { createBot } from "./bot";
 import { type Event, FEEL, type Input, type Player, STEP, createPlayer, step } from "./player";
@@ -165,6 +165,26 @@ test("Pim can swing from the underside of the railway", () => {
   expect(Math.abs(p.rope!.point.x - 19)).toBeLessThan(1.5);
   expect(p.rope!.point.y).toBeLessThan(-11);
   expect(p.position.y).toBeGreaterThan(STREET);
+});
+
+test("Pom runs along the orchard line both ways, faster than any swing, and lets go over firm ground", () => {
+  const { ride } = orchardLine;
+  for (const [along, yaw] of [[30, 0], [ride.length - 30, Math.PI]]) {
+    const at = ride.at(along, new Vector3());
+    const p = airborne(at.x, at.y - 9, at.z);
+    let fastest = 0;
+    let farthest = 0;
+    const events = play(p, 14, press({ move: forward, yaw, hook: true }), (p) => {
+      fastest = Math.max(fastest, p.velocity.length());
+      if (p.rope?.taut && p.rope.age > 1) farthest = Math.max(farthest, p.rope.length);
+      return p.grounded;
+    });
+    expect(events.filter((e) => e.kind === "hook")).toHaveLength(1);
+    expect(fastest).toBeGreaterThan(55);
+    expect(farthest).toBeLessThan(4);
+    expect(ride.at(yaw ? 0 : ride.length, at).distanceTo(p.position)).toBeLessThan(18);
+    expect(events.some((e) => e.kind === "respawn")).toBe(false);
+  }
 });
 
 test("Pim can stand on a footbridge between the houses", () => {

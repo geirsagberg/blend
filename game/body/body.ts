@@ -130,7 +130,7 @@ export async function createBody() {
       const plant = (side: number): Pose => {
         const point = v.direction.clone().addScaledVector(across, -side * 0.25).normalize().transformDirection(eye.matrixWorldInverse);
         const wrist = toArms(edge.clone().addScaledVector(across, side * 0.2)).addScaledVector(viewUp, 0.022).addScaledVector(point, -0.075);
-        return { wrist, turn: aim(point, viewUp), curl: high ? 0.35 : 0.02 };
+        return { wrist, turn: aim(point, viewUp), curl: 0.02 };
       };
       l = plant(-1);
       r = high ? plant(1) : posed(mix(RIGHT.air, RIGHT.balance, down));
@@ -140,9 +140,11 @@ export async function createBody() {
       const shoulder = eye.localToWorld(shoulders.left.clone());
       const away = shoulder.distanceTo(edge.clone().addScaledVector(across, -0.2));
       const passed = shoulder.sub(edge).dot(v.direction);
-      const hold = (1 - smoothstep(away, 0.62, high ? 0.95 : 0.8)) * (1 - smoothstep(passed, 0.1, 0.35));
+      const hold = (1 - smoothstep(away, 0.62, high ? 0.95 : 0.8)) * (1 - smoothstep(passed, high ? 0.25 : 0.1, high ? 0.6 : 0.35));
       pinned = hold;
-      haste = 26;
+      haste = high ? 32 : 26;
+      // The fingers stay open until the palm is down, and then they close over the edge.
+      if (high) l.curl = r.curl = 0.3 * hold;
       if (passed < 0) {
         // Until they get there, the hands reach for the spot where they will land.
         l.wrist.sub(shoulders.left).clampLength(0, REACH).add(shoulders.left);

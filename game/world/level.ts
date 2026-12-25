@@ -93,21 +93,45 @@ export const track = new CatmullRomCurve3(
   "centripetal",
 );
 track.arcLengthDivisions = 1200;
-export const TRACK_LENGTH = track.getLength();
+/** A curve is sampled once. Looking up a point at a distance along it is then cheap enough for every car on every step. */
+function measured(curve: CatmullRomCurve3, samples: number) {
+  const points = curve.getSpacedPoints(samples);
+  const length = curve.getLength();
+  return {
+    length,
+    at(distance: number, out: Vector3) {
+      const s = Math.max(0, Math.min(1, distance / length)) * samples;
+      const i = Math.min(samples - 1, Math.floor(s));
+      return out.copy(points[i]).lerp(points[i + 1], s - i);
+    },
+  };
+}
+const rails = measured(track, 2400);
+export const TRACK_LENGTH = rails.length;
+export const alongTrack = (distance: number, out: Vector3) => rails.at(((distance % TRACK_LENGTH) + TRACK_LENGTH) % TRACK_LENGTH, out);
+
+/** The orchard line brings fruit from the gardens to the quay: over the valley, along the roofs and down past the last house.
+ * These are the heads of its pylons. */
+export const PYLONS = [[-34, 43, -26], [-21, 47.5, -64], [-20, 50, -112], [-23.5, 38, -177], [-23.5, 31, -252], [-21.5, 29, -302], [-25.5, 22, -352], [-13, 13, -425]].map(([x, y, z]) => new Vector3(x, y, z));
+/** How far to each side of the pylons its two cables hang. */
+export const LINE_GAUGE = 1.75;
+/** The way to the right along the line at one of its pylons. */
+export function besideLine(i: number) {
+  const along = PYLONS[Math.min(PYLONS.length - 1, i + 1)].clone().sub(PYLONS[Math.max(0, i - 1)]);
+  return new Vector3(-along.z, 0, along.x).normalize();
+}
+/** Between the pylons a cable sags. */
+const cable = (side: number) => {
+  const heads = PYLONS.map((head, i) => head.clone().addScaledVector(besideLine(i), side * LINE_GAUGE));
+  return measured(new CatmullRomCurve3(heads.flatMap((head, i) => (i ? [heads[i - 1].clone().lerp(head, 0.5).add(new Vector3(0, -0.03 * head.distanceTo(heads[i - 1]), 0)), head] : [head]))), 400);
+};
+/** One cable is for Pom to run along, and the crates travel on the other. */
+export const orchardLine = { ride: cable(1), crates: cable(-1) };
 export const TRAIN_SPEED = 25;
 export const TRAINS = 5;
 export const CARS = 5;
 export const CAR_LENGTH = 18;
 export const CAR_HALF = new Vector3(1.5, 1.85, 9.1);
-
-// The curve is sampled once; looking up a point on it is then cheap enough for every car on every step.
-const SAMPLES = 2400;
-const points = track.getSpacedPoints(SAMPLES);
-export function alongTrack(distance: number, out: Vector3) {
-  const s = ((((distance / TRACK_LENGTH) % 1) + 1) % 1) * SAMPLES;
-  const i = Math.floor(s);
-  return out.copy(points[i]).lerp(points[(i + 1) % SAMPLES], s - i);
-}
 
 const front = new Vector3();
 const back = new Vector3();

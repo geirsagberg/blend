@@ -1,7 +1,7 @@
 // The bot plays the real game one frame at a time, and every frame is handed to the capture tool.
 import { createGame } from "../game";
 import { createBot } from "../movement/bot";
-import { WEATHERS, type WeatherName, weatherFrom } from "../look/weather";
+import { WEATHERS, type WeatherName, createForecast, rainIn, weatherFrom } from "../look/weather";
 import { type Input, type Player, STEP, createPlayer, step } from "../movement/player";
 import { soundtrack } from "../sound/sound";
 
@@ -74,10 +74,14 @@ async function start() {
     async sound(from: number, to: number) {
       const player = createPlayer();
       const bot = createBot();
+      const forecast = createForecast();
+      const kept = weatherFrom(location.search);
+      if (kept) forecast.keep(kept);
       const wav = await soundtrack(from, to, (update, until) => {
         while (player.time < until) {
           step(player, bot(player));
-          update(player, player.events, player.time);
+          if (!kept) forecast.step(player, STEP);
+          update(player, player.events, player.time, rainIn(forecast.now));
         }
       });
       await send("/sound", wav);
