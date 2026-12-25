@@ -52,6 +52,7 @@ in vec3 vWorld; in vec3 vSpot; in vec3 vSpotNormal; in vec2 vCloth; flat in floa
 uniform sampler2D uMap, uRelief, uRustMap;
 uniform float uTile, uBump, uRust, uStain, uGlow, uWet, uRain, uLampPower, uLure; uniform vec2 uCatch; uniform vec3 uSun;
 uniform vec4 uLamp[${LAMPS}]; uniform vec3 uLampColor[${LAMPS}];
+uniform float uSoaked; uniform sampler2D uRipples; uniform vec4 uPool; uniform vec3 uPoolGlass;
 ${AIR}
 vec2 oct(vec3 n) { n /= abs(n.x) + abs(n.y) + abs(n.z); return n.z >= 0. ? n.xy : (1. - abs(n.yx)) * vec2(n.x >= 0. ? 1. : -1., n.y >= 0. ? 1. : -1.); }
 vec3 sides(vec3 n) { vec3 w = pow(abs(n), vec3(6.)); return w / (w.x + w.y + w.z); }
@@ -68,6 +69,30 @@ vec3 room(vec2 at, vec3 view, float h) {
   float there = step(.55, fract(h * 23.)) * smoothstep(.02, -.02, person);
   float curtain = smoothstep(.02, .0, abs(abs(at.x) - .62) - .16 * fract(h * 41.)) * (.7 + .3 * sin(at.x * 60.));
   return lamp * light * (1. - .6 * shelf) * (1. - .88 * there) * (1. - .45 * curtain);
+}
+
+/** The light that a pool with a glass floor throws on what lies below it: still turquoise, and warm ripples that move. */
+vec3 throughPool(vec3 p, vec3 n, float wet) {
+  float under = uPoolGlass.x - p.y;
+  vec2 out_ = max(max(uPool.xy - p.xz, p.xz - uPool.zw), 0.);
+  float beside = max(out_.x, out_.y);
+  if (uPoolGlass.y <= 0. || beside > uPoolGlass.z || under < -7.) return vec3(0.);
+  // Light leaves the water in every direction. What reaches a wall comes in at a slant, so the ripples lie across it as streaks and keep their shape.
+  float up_ = max(n.y, 0.);
+  vec3 to = normalize(vec3(n.x * .55 + .1, 1., n.z * .55 + mix(.62, .16, up_)));
+  float facing = max(.22, dot(n, to)) * mix(1.7, 1., up_);
+  vec2 at = p.xz + to.xz / to.y * max(under, 0.);
+  vec2 edge = min(at - uPool.xy, uPool.zw - at);
+  float inside = smoothstep(-.3 - .22 * under, .3 + .1 * under, min(edge.x, edge.y)) * smoothstep(0., .3, under);
+  float ripple = mix(textureLod(uRipples, at / 8., 1.5 + under * .12).r, textureLod(uRipples, at / 8., 3.6).r, .3 * (1. - up_));
+  // The waves let the light through in patches that wander.
+  float gate = smoothstep(mix(.57, .47, up_), .72, noise(vec3(at * vec2(.42, .30), uTime * .10)) * .7 + noise(vec3(at * 1.1, uTime * .16 + 4.)) * .3);
+  vec3 light = (mix(vec3(.05, .13, .12), vec3(.10, .80, .68), up_ * wet * mix(.35, 1., gate)) + mix(vec3(1., .60, .22), vec3(.80, .86, .48), up_) * pow(ripple, 2.) * mix(.03, mix(2.9, 2.2, up_), gate)) * inside;
+  // Beside the pool only stray glints get through.
+  vec2 far = p.xz + to.xz / to.y * (under + 9.);
+  float stray = smoothstep(uPoolGlass.z, uPoolGlass.z * .4, beside) * (1. - inside) * smoothstep(-7., -4., under);
+  if (stray > .01) light += vec3(1., .72, .38) * (.35 + pow(textureLod(uRipples, far / 13., 3.6).r, 1.8)) * smoothstep(.52, .74, noise(vec3(far * .55, uTime * .07)) * .7 + noise(vec3(far * 1.7, uTime * .1)) * .3) * stray * .9;
+  return light * facing * uPoolGlass.y;
 }
 `;
 
@@ -95,7 +120,7 @@ vec3 bumpN = flatN;
   }
 #endif
 float roughHere = roughness + roughTone, metalHere = metalness;
-vec3 glowColor = diffuse;
+vec3 glowColor = diffuse; float wetness = max(uWet, uSoaked);
 
 // Age: broad patches, streaks that run down from ledges, and rust where paint has let go.
 #ifndef HELD
@@ -205,6 +230,26 @@ vec3 glowColor = diffuse;
 #elif KIND == 12
   float tint12 = fract(vOne * 7.) * 5.;
   diffuseColor.rgb *= tint12 < 1.5 ? vec3(1.08, 1.03, .95) : tint12 < 2.5 ? vec3(1.18, .92, .62) : tint12 < 3.3 ? vec3(1.10, .74, .62) : tint12 < 4. ? vec3(.74, .92, .84) : vec3(.8);
+#elif KIND == 13 // dressed stone in courses, or flags on the ground. Each block has a tone of its own, and damp climbs up from the street.
+  vec2 at13 = abs(flatN.y) > .6 ? vSpot.zx : vec2(along, vSpot.y), size13 = abs(flatN.y) > .6 ? vec2(1.5, 1.05) : vec2(1.06, .5);
+  float soft13 = max(fwidth(at13.x) + fwidth(at13.y), .004), row13 = floor(at13.y / size13.y);
+  at13.x += size13.x * (.5 * mod(row13, 2.) + .22 * hash(vec3(row13, 2., 7.)));
+  vec2 block13 = vec2(floor(at13.x / size13.x), row13), in13 = (fract(at13 / size13) - .5) * size13;
+  float tone13 = hash(vec3(block13, 5.)), worn13 = noise(vSpot * 9.) * .5 + noise(vSpot * 27.) * .5;
+  float gap13 = min(size13.x * .5 - abs(in13.x), size13.y * .5 - abs(in13.y)) - .012 * worn13;
+  float seam13 = abs(flatN.y) > .6 ? .013 : .005, joint13 = smoothstep(seam13 + soft13, seam13, gap13) * min(1., 3.2 * seam13 / soft13), rim13 = smoothstep(.05, .01, gap13) * (1. - joint13);
+  diffuseColor.rgb *= (.87 + .26 * tone13) * mix(vec3(.97, 1., 1.02), vec3(1.05, 1., .93), fract(tone13 * 13.)) * (.80 + .40 * worn13);
+  diffuseColor.rgb *= mix(1., abs(flatN.y) > .6 ? .38 : .52, joint13) * (1. + .16 * rim13 * worn13);
+  diffuseColor.rgb *= 1. - .35 * smoothstep(.66, .78, noise(vSpot * 5.) * .6 + worn13 * .4);
+  bumpN = normalize(bumpN + (worn13 - .5) * .1);
+  // No two flags lie quite level, so each gives back its own piece of a reflection.
+  vec3 lean13 = abs(flatN.y) > .6 ? vec3(fract(tone13 * 7.) - .5, 0., fract(tone13 * 31.) - .5) * .045 + vec3(noise(vSpot * 3.1) - .5, 0., noise(vSpot * 3.1 + 9.) - .5) * .018 : vec3(0.);
+  bumpN = normalize(bumpN + lean13);
+  float foot13 = upright * smoothstep(2.1, .1, vWorld.y - STREET + 1.7 * (fbm(vSpot * .9) - .5));
+  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * mix(vec3(.50, .50, .46), vec3(.46, .56, .26), smoothstep(.4, .62, fbm(vSpot * 2.2 + 4.))), foot13 * .7);
+  roughHere = mix(roughHere, roughHere * (.8 + .4 * tone13), .7);
+#elif KIND == 14 // the back wall of a lit room, brightest by its lamp
+  glowing *= (.28 + 1.25 * exp(-3.2 * length((vCloth - vec2(.5, .72)) * vec2(1., .8)))) * (.75 + .5 * noise(vSpot * vec3(5., 1.3, 5.)));
 #endif
 
 #ifdef CATCH // the rail Pom looks at catches the light
@@ -215,20 +260,26 @@ vec3 glowColor = diffuse;
 #if KIND != 5 && KIND != 8
   float level = smoothstep(.75, .97, flatN.y);
   #ifdef HELD
-    diffuseColor.rgb *= mix(1., .78, uWet); roughHere = mix(roughHere, roughHere * .55, uWet);
+    diffuseColor.rgb *= mix(1., .78, wetness); roughHere = mix(roughHere, roughHere * .55, wetness);
   #else
-    float puddle = level * smoothstep(.50, .62, fbm(vec3(vWorld.xz * .21, 2.)) + (uWet - .5) * .1);
-    float damp = uWet * mix(.55, 1., level);
+    float puddle = level * smoothstep(.50, .62, fbm(vec3(vWorld.xz * .21, 2.)) + (wetness - .5) * .1);
+    float damp = wetness * mix(.55, 1., level);
     diffuseColor.rgb *= mix(1., .55, damp * (1. - metalHere) * step(glowing, .01));
     roughHere = mix(roughHere, roughHere * .6, damp);
-    standing = KIND == 4 || KIND == 7 ? 0. : puddle * smoothstep(.05, .6, uWet);
+    standing = KIND == 4 || KIND == 7 ? 0. : puddle * smoothstep(.05, .6, wetness);
+    #if KIND == 13
+      standing *= .5 * (1. - joint13) * (1. - .5 * rim13);
+    #endif
     roughHere = mix(roughHere, .05, standing);
     bumpN = normalize(mix(bumpN, flatN, standing * .92));
     // Drops ring out where water stands.
     vec2 cell_ = vWorld.xz * 3.1; vec2 id_ = floor(cell_); float h_ = hash(vec3(id_, 4.)), age_ = fract(uTime * 1.3 + h_ * 7.);
     float ring_ = length(fract(cell_) - .5) - age_ * .45;
     bumpN = normalize(bumpN + vec3(1., 0., 1.) * sin(ring_ * 60.) * smoothstep(.06, .0, abs(ring_)) * (1. - age_) * .12 * uRain * level * step(.4, h_));
-    wetHere = KIND == 4 || KIND == 7 ? 0. : level * uWet * mix(.12, 1., standing);
+    wetHere = KIND == 4 || KIND == 7 ? 0. : level * wetness * mix(.12, 1., standing);
+    #if KIND == 13
+      wetHere = level * wetness * (.45 + .55 * tone13) * (1. - .8 * joint13); bumpN = normalize(bumpN + lean13);
+    #endif
   #endif
 #endif
 `;
@@ -258,9 +309,15 @@ ${THREE.ShaderChunk.envmap_physical_pars_fragment.replaceAll("textureLod( envMap
 const SKY_SHARE = /* glsl */ `
 float open_ = skyOpen(vWorld.y);
 #ifndef HELD
+  if (uPoolGlass.y > 0. && vWorld.y < uPoolGlass.x) { vec2 in_ = min(vWorld.xz - uPool.xy, uPool.zw - vWorld.xz); open_ *= 1. - .42 * smoothstep(-2., 5., min(in_.x + 3., in_.y)); }
+#endif
+#ifndef HELD
   open_ *= mix(.55, 1., smoothstep(-1., .6, worldFlat.y)); // undersides see little of the sky
 #endif
 irradiance *= open_; radiance *= open_ * open_;
+#ifndef HELD
+  reflectedLight.directDiffuse += diffuseColor.rgb * throughPool(vWorld, worldFlat, wetHere);
+#endif
 #if KIND == 3
   // The sun comes through the glass as color.
   float through = pow(max(0., dot(normalize(vWorld - cameraPosition), uSun)), 3.) * .8 + .2;
@@ -296,6 +353,10 @@ export const shared = {
   uCatch: { value: new THREE.Vector2() },
   uLure: { value: 0 },
   uArmsLens: { value: new THREE.Matrix4() },
+  /** A pool with a glass floor: where it lies on the map (x and z from, then to), and then how high its glass is, how bright its light, and how far stray glints go. */
+  uPool: { value: new THREE.Vector4() },
+  uPoolGlass: { value: new THREE.Vector3() },
+  uRipples: { value: null as THREE.Texture | null },
 };
 
 const loader = new THREE.TextureLoader();
@@ -318,7 +379,7 @@ export function texture(name: string, colors: boolean) {
 }
 export const texturesLoaded = () => Promise.all(loading);
 
-const KINDS = { room: 1, facade: 2, petal: 3, pitch: 4, water: 5, harlequin: 6, leaf: 7, pool: 8, hall: 9, net: 10, mark: 11, stucco: 12 };
+const KINDS = { room: 1, facade: 2, petal: 3, pitch: 4, water: 5, harlequin: 6, leaf: 7, pool: 8, hall: 9, net: 10, mark: 11, stucco: 12, blocks: 13, parlor: 14 };
 /** Pom's face is glazed, though the model calls it cream like cloth. */
 const HELD_NAMES: Record<string, string> = { cream: "mask", ceramic: "mask" };
 
@@ -326,14 +387,14 @@ type Options = { held?: boolean; line?: boolean; grain?: number; flaps?: boolean
 export function paint(name: string, options: Options = {}) {
   const surface = SURFACES[(options.held && HELD_NAMES[name]) || name];
   if (!surface) throw new Error(`No surface called ${name}`);
-  const { color, map, tile = 1, rough = 0.8, metal = 0, bump = 1, rust = 0, stain = 0, glow = 0, kind } = surface;
+  const { color, map, tile = 1, rough = 0.8, metal = 0, bump = 1, rust = 0, stain = 0, glow = 0, soaked = 0, kind } = surface;
   const material = new THREE.MeshStandardMaterial({ name, color, roughness: rough, metalness: metal, side: THREE.DoubleSide });
   Object.assign(material.defines!, {
     KIND: kind ? KINDS[kind] : 0,
     THING: options.held ? 4 : options.line ? 3 : options.rides ? 2 : 1,
     ...(map && kind !== "mark" && { MAPPED: "" }),
     ...(rust && { RUSTS: "" }),
-    ...((kind === "harlequin" || kind === "petal" || kind === "leaf" || kind === "hall" || kind === "mark") && { USE_UV_: "" }),
+    ...((kind === "harlequin" || kind === "petal" || kind === "leaf" || kind === "hall" || kind === "mark" || kind === "parlor") && { USE_UV_: "" }),
     ...((options.held || options.rides || options.runs || options.flaps || options.own) && { OWN_SPACE: "" }),
     ...(options.held && { HELD: "" }),
     ...(options.flaps && { FLAPS: "" }),
@@ -348,6 +409,7 @@ export function paint(name: string, options: Options = {}) {
     uBump: { value: bump },
     uRust: { value: rust },
     uStain: { value: stain },
+    uSoaked: { value: soaked },
     // Lamps in a train are seen from close by, so they burn lower.
     uGlow: { value: options.rides ? glow * 0.3 : glow },
     uLayer: { value: 0 },
