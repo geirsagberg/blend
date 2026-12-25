@@ -1,7 +1,7 @@
 // Pim's body as Pim sees it, posed in camera space (x right, y up, -z ahead) from the state of the movement.
 import * as THREE from "three";
 import type { Head } from "../movement/camera";
-import { type Player, castTime, lookDirection } from "../movement/player";
+import { type Player, lookDirection } from "../movement/player";
 import { obstacleAhead } from "../movement/solid";
 import { paint, repaint, shared } from "../look/paint";
 import { load } from "../world/models";
@@ -58,7 +58,7 @@ export async function createBody() {
   cable.frustumCulled = false;
   for (const part of [cable, hook]) part.traverse((node) => node.layers.set(1));
 
-  let line: { point: THREE.Vector3; age: number; taut: number; gone: number } | null = null;
+  let line: { point: THREE.Vector3; arrives: number; age: number; taut: number; gone: number } | null = null;
   let sinceLanding = 9;
   let impact = 0;
   let still = 0;
@@ -71,7 +71,7 @@ export async function createBody() {
     const falling = p.velocity.y;
     for (const event of events) {
       if (event.kind === "land") [sinceLanding, impact] = [0, event.impact];
-      if (event.kind === "hook") line = { point: event.point, age: 0, taut: 0, gone: 0 };
+      if (event.kind === "hook") line = { point: event.point, arrives: event.arrives, age: 0, taut: 0, gone: 0 };
       if (event.kind === "respawn") line = null;
     }
     sinceLanding += dt;
@@ -115,7 +115,7 @@ export async function createBody() {
       const high = v.rise > 1.4;
       both = high;
       const across = v3(-v.direction.z, 0, v.direction.x);
-      const edge = v.from.clone().addScaledVector(v.direction, v.edge + (high ? 0.12 : 0.25));
+      const edge = v.from.clone().addScaledVector(v.direction, v.edge + (high ? 0.12 : 0.1));
       edge.y = v.from.y + v.rise - 0.02;
       const plant = (side: number): Pose => {
         const point = v.direction.clone().addScaledVector(across, -side * 0.25).normalize().transformDirection(eye.matrixWorldInverse);
@@ -125,10 +125,10 @@ export async function createBody() {
       l = plant(-1);
       r = high ? plant(1) : posed(RIGHT.air);
       // The hands hold the ledge for as long as the arms reach it.
-      const shoulder = eye.localToWorld(v3(0, shoulders.left.y, 0));
-      const away = shoulder.distanceTo(edge);
+      const shoulder = eye.localToWorld(shoulders.left.clone());
+      const away = shoulder.distanceTo(edge.clone().addScaledVector(across, -0.24));
       const passed = shoulder.sub(edge).dot(v.direction);
-      const hold = (1 - smoothstep(away, 0.62, 0.8)) * (1 - smoothstep(passed, 0.1, 0.35));
+      const hold = (1 - smoothstep(away, 0.62, high ? 0.95 : 0.8)) * (1 - smoothstep(passed, 0.1, 0.35));
       pinned = hold;
       haste = 26;
       if (hold < 0.01) {
@@ -206,9 +206,9 @@ export async function createBody() {
       const joy = smoothstep(speed, 18, 34);
       look = line && line.age < 0.35 ? glance(p.rope.point) : Math.sin(time * 1.9) > 0.1 ? { x: 0.1, y: 0.1 } : glance(below, 0.8);
       mood = { raise: 0.4 + joy * 0.4, angry: line && line.age < 0.3 ? 1 : 0, grin: 0.35 + joy * 0.65, smirk: 0, whoa: 0 };
-    } else if (!p.grounded && opening && !p.target) {
+    } else if (!p.grounded && opening) {
       // Pom sees the way through first.
-      look = glance(opening);
+      look = glance(opening, 1.5);
       mood = { raise: 1, angry: 0, grin: 0.5, smirk: 0, whoa: 0.35 };
     } else if (!p.grounded && p.target) {
       look = glance(p.target.point);
@@ -296,8 +296,7 @@ export async function createBody() {
     }
     const throat = right.rig.find("hand").localToWorld(v3(0, 0.13, -0.031));
     const start = eye.localToWorld(v3(throat.x / lens, throat.y / lens, throat.z));
-    const distance = line.point.distanceTo(start);
-    const out = smoothstep(line.age, 0, castTime(distance)) * (1 - smoothstep(line.gone, 0, 0.18));
+    const out = smoothstep(line.age, 0, line.arrives) * (1 - smoothstep(line.gone, 0, 0.18));
     const loose = (1 - smoothstep(line.taut, 0, 0.1)) * (p.rope ? 1 : 0.6);
     const tip = start.clone().lerp(line.point, out);
     const along = tip.clone().sub(start);

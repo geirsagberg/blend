@@ -301,10 +301,12 @@ async function flock() {
   };
 }
 
-/** People stand and talk, or play football. Those nearby turn to watch Pim go by, and hop when it was close. */
+/** People stand and talk, or play football. Those nearby turn to watch Pim go by, and some hop when it was close. */
 function crowd(roll: () => number) {
   const KINDS = 6;
-  type Person = { x: number; y: number; z: number; turn: number; now: number; cheer: number; laps?: { x: number; z: number; pace: number; start: number } };
+  /** Matches the stride drawn for runners, so their feet hold the ground. */
+  const RUN = 3.2;
+  type Person = { x: number; y: number; z: number; turn: number; now: number; cheer: number; laps?: { radius: number; way: number; start: number } };
   const standing: Person[][] = Array.from({ length: KINDS }, () => []);
   const running: Person[][] = Array.from({ length: KINDS }, () => []);
   const crews: { person: Person; index: number; move: (i: number, place: THREE.Matrix4) => void }[] = [];
@@ -322,8 +324,8 @@ function crowd(roll: () => number) {
     match(x: number, y: number, z: number) {
       for (let i = 0; i < 8; i++) {
         const side = i % 2 ? 1 : -1;
-        const laps = { x: 1.6 + roll() * 1.6, z: 3 + roll() * 4, pace: (0.7 + roll() * 0.4) * (roll() < 0.5 ? -1 : 1), start: roll() * 6 };
-        running[i % KINDS].push({ x: x + side * (5.2 + roll() * 3), y, z: z + (i - 3.5) * 3.4, turn: 0, now: 0, cheer: 0, laps });
+        const laps = { radius: 2.2 + roll() * 1.6, way: roll() < 0.5 ? -1 : 1, start: roll() * 6 };
+        running[i % KINDS].push({ x: x + side * (5.2 + roll() * 3), y, z: z + (i - 3.5) * 3.2, turn: 0, now: 0, cheer: 0, laps });
       }
     },
     async arrive() {
@@ -344,16 +346,18 @@ function crowd(roll: () => number) {
         const distance = Math.hypot(p.x - eye.x, p.y + 1.6 - eye.y, p.z - eye.z);
         if (distance > 90) continue;
         if (p.laps) {
-          const a = p.laps.start + time * p.laps.pace;
-          const [dx, dz] = [Math.cos(a) * p.laps.x * p.laps.pace, -Math.sin(a) * p.laps.z * p.laps.pace];
-          move(index, matrixAt({ x: p.x + Math.sin(a) * p.laps.x, y: p.y, z: p.z + Math.cos(a) * p.laps.z, turn: Math.atan2(-dx, -dz) }));
+          const { radius, way, start } = p.laps;
+          const a = start + (time * way * RUN) / radius;
+          move(index, matrixAt({ x: p.x + Math.sin(a) * radius, y: p.y, z: p.z + Math.cos(a) * radius, turn: Math.atan2(-Math.cos(a) * way, Math.sin(a) * way) }));
           continue;
         }
         const near = distance < 16;
         const wanted = near ? Math.atan2(p.x - eye.x, p.z - eye.z) : p.turn;
         p.now += Math.atan2(Math.sin(wanted - p.now), Math.cos(wanted - p.now)) * Math.min(1, passed * (near ? 7 : 1.5));
-        p.cheer = distance < 7 && speed > 7 ? 1 : Math.max(0, p.cheer - passed * 0.8);
-        move(index, matrixAt({ x: p.x, y: p.y + Math.abs(Math.sin(time * 9 + p.x * 5)) * 0.22 * p.cheer, z: p.z, turn: p.now }));
+        // One in three hops, once for every close pass.
+        if (distance > 10) p.cheer = 0;
+        else if (p.cheer || (distance < 6 && speed > 7 && index % 3 === 0)) p.cheer = Math.min(1, p.cheer + passed * 2.4);
+        move(index, matrixAt({ x: p.x, y: p.y + Math.sin(p.cheer * Math.PI) * 0.14, z: p.z, turn: p.now }));
       }
     },
   };

@@ -1,5 +1,5 @@
 // Films the bot playing the game.
-//   bun run capture                          the whole route to concepts/gameplay.mp4
+//   bun run capture                          the whole route to concepts/prototype.mp4
 //   bun run capture --from 10 --to 20 --out clip.mp4
 //   bun run capture --to 20 --out sound.wav   only the sound
 //   bun run capture --still 1.2,3.5 --out folder [--yaw 0 --pitch -1]
@@ -57,7 +57,7 @@ if (values.speed) {
   }
 } else {
   const [from, to] = [Number(values.from ?? 0), Number(values.to ?? 45)];
-  const out = values.out ?? join(import.meta.dir, "../../concepts/gameplay.mp4");
+  const out = values.out ?? join(import.meta.dir, "../../concepts/prototype.mp4");
   await page.goto(`${server.url}capture`);
   await page.evaluate(async ([a, b]) => (await window.ready).sound(a, b), [from, to] as const);
   if (out.endsWith(".wav")) await Bun.write(out, Bun.file(sound));

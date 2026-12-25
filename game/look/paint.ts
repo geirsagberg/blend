@@ -23,10 +23,12 @@ void main() {
     vInstance = fract(dot(instanceMatrix[3].xyz, vec3(.317, .731, .173)));
   #endif
   #ifdef RUNS // legs and arms swing from the hips and shoulders
-    float stride = sin(uTime * 10.5 + float(gl_InstanceID) * 1.9) * sign(transformed.x);
+    float beat = uTime * 10.5 + float(gl_InstanceID) * 1.9, stride = sin(beat) * sign(transformed.x);
+    float back = max(0., -cos(beat) * sign(transformed.x)) * smoothstep(.55, .1, transformed.y); // the leg on its way forward bends
     float arm = step(.16, abs(transformed.x)) * smoothstep(1.45, 1., transformed.y) * step(.85, transformed.y);
     transformed.z += stride * (arm > 0. ? -.26 * arm : .46 * smoothstep(.95, .1, transformed.y));
-    transformed.y += .07 * abs(cos(uTime * 10.5 + float(gl_InstanceID) * 1.9)) + .16 * max(0., stride) * smoothstep(.5, 0., transformed.y);
+    transformed.z += .3 * back;
+    transformed.y += .035 * abs(cos(beat)) + .22 * back;
   #endif
   vec4 w = m * vec4(transformed, 1.);
   #ifdef FLAPS // washing on a line: free at the bottom, pinned at the top

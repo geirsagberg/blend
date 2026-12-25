@@ -1,6 +1,6 @@
 // Everything Pim hears, made from the state and events of the movement.
 import { MathUtils } from "three";
-import { EYE, type Event, type Player, castTime } from "../movement/player";
+import { EYE, type Event, type Player } from "../movement/player";
 import { FIRST_CAR, STEAM, solids } from "../world/level";
 import { createMusic } from "./music";
 import { type Context, Synth, wav } from "./synth";
@@ -85,7 +85,7 @@ export function createSound<C extends Context>(context: C) {
       cloth(at + 0.08, 0.17, event.high ? 0.42 : 0.28);
     }
     if (event.kind === "hook") {
-      const flight = castTime(event.point.distanceTo(p.position));
+      const flight = event.arrives;
       const side = pan(p, event.point);
       synth.burst({ at, type: "lowpass", from: 5200, to: 300, length: 0.09, gain: 0.5, pan: 0.2, out: near });
       synth.tone({ at, from: 420, to: 90, bend: 0.06, length: 0.1, gain: 0.34, pan: 0.2, out: near });
@@ -142,9 +142,9 @@ export function createSound<C extends Context>(context: C) {
     ease(score.gain, open, 0.05);
     const breeze = riding ? 13 : speed;
     const gust = 0.85 + 0.15 * Math.sin(at * 2.3) * Math.sin(at * 0.9 + 1);
-    ease(wind.level, 0.02 + smoothstep(breeze, 3, 38) * 0.32 * gust * open);
+    ease(wind.level, 0.02 + smoothstep(breeze, 3, 38) * 0.25 * gust * open);
     ease(wind.frequency, 260 + breeze * 21);
-    ease(rush.level, smoothstep(breeze, 16, 40) * 0.09 * gust * open);
+    ease(rush.level, smoothstep(breeze, 16, 40) * 0.07 * gust * open);
     ease(rush.frequency, 1100 + breeze * 42);
     ease(sea.level, deep ? 0.02 : 0.05 + 0.1 * smoothstep(eye - STEAM, 30, 0), 0.3);
     ease(city.level, deep ? 0.4 : 0.03, 0.3);

@@ -173,8 +173,9 @@ void main() {
       }
       col += air * (.85 + .3 * noise(vec3(gl_FragCoord.xy * .012, uTime * .4)));
     }
-    // Passing through, everything goes white for a moment.
-    float veil = exp(-abs(uEye.y - STEAM) / 1.5);
+    // Passing through, everything goes white for a moment. An opening keeps the view clear.
+    float clear_ = uPierce.z * smoothstep(uPierce.w + 2.5, uPierce.w - 2.5, distance(uEye.xz, uPierce.xy));
+    float veil = exp(-abs(uEye.y - STEAM) / 1.5) * (1. - .8 * clear_);
     float curl = noise(vec3(dir.xz * 3. + uTime, dir.y * 5. + uTime * 3.));
     col = mix(col, mix(vec3(.96, .90, .90), vec3(1., .74, .66), smoothstep(.5, .53, curl) * .6), smoothstep(.12, .75, veil + (curl - .5) * .25) * smoothstep(.0, 5., dist));
   }

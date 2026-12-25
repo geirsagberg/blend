@@ -12,7 +12,9 @@ import { buildWorld, random } from "./world/scene";
 const { smoothstep } = THREE.MathUtils;
 
 /** Seconds ahead that the steam feels Pim coming. */
-const FORESIGHT = 1.5;
+const FORESIGHT = 1.7;
+/** Pom looks for this long before the steam moves. */
+const HUNCH = 0.2;
 /** Seconds until a falling Pim meets the steam. */
 function timeToSteam(p: Player, height: number) {
   if (p.grounded || p.rope || p.vault) return 99;
@@ -41,6 +43,7 @@ export async function createGame(canvas: HTMLCanvasElement) {
   let spare = 0;
   let ring = 0;
   let pierced = 99;
+  let noticed = 0;
   /** Where the steam opens for Pim. */
   const opening = new THREE.Vector3(0, STEAM, 0);
   let wasAbove = true;
@@ -106,10 +109,11 @@ export async function createGame(canvas: HTMLCanvasElement) {
       // On the way down the steam draws aside where Pim will fall through. Behind them it closes.
       const falls = above ? timeToSteam(player, eye.position.y - STEAM) : 99;
       const ahead = falls < FORESIGHT;
+      noticed = ahead ? noticed + elapsed : 0;
       const hole = painter.pierce;
       if (ahead) {
         opening.copy(eye.position).addScaledVector(player.velocity, falls).setY(STEAM);
-        hole.z = Math.min(1, hole.z + elapsed * 2.5);
+        if (noticed > HUNCH) hole.z = Math.min(1, hole.z + elapsed * 2.5);
         hole.w += (4 + 11 * (1 - falls / FORESIGHT) - hole.w) * Math.min(1, elapsed * 6);
       } else {
         hole.z = above ? Math.max(0, hole.z - elapsed) : 1 - smoothstep(pierced, 0.8, 3.5);
@@ -123,7 +127,7 @@ export async function createGame(canvas: HTMLCanvasElement) {
       city.update(player.time + t * STEP - STEP, eye.position, player.velocity.length(), hole.z > 0);
       shared.uShaft.value[SHAFTS - 1].set(hole.x, hole.y, Math.max(1, hole.w * 0.8), hole.z);
       air.update(player.velocity, eye.position);
-      pim.update(player, head, events, eye, armsEye, Math.max(elapsed, 1e-4), ahead ? opening : null);
+      pim.update(player, head, events, eye, armsEye, Math.max(elapsed, 1e-4), ahead && noticed < 0.9 ? opening : null);
       carVelocity(nearestCar(eye.position), eye.position, painter.carried).multiplyScalar(elapsed);
       painter.render(city.world, eye, pim.body, pim.arms, armsEye, elapsed);
       return events;

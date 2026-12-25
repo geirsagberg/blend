@@ -49,7 +49,7 @@ export type Event =
   | { kind: "jump" }
   | { kind: "land"; impact: number; speed: number; surface: string }
   | { kind: "vault"; high: boolean; hand: Vector3 }
-  | { kind: "hook"; point: Vector3; beam: number }
+  | { kind: "hook"; point: Vector3; beam: number; arrives: number }
   | { kind: "taut" }
   | { kind: "release"; speed: number }
   | { kind: "respawn" };
@@ -57,7 +57,7 @@ export type Event =
 type Vault = { time: number; length: number; from: Vector3; direction: Vector3; distance: number; edge: number; rise: number; over: boolean; speed: number; car: number };
 /** `arrives` is when the hook, thrown at age 0, bites the beam. */
 type Rope = { point: Vector3; beam: number; length: number; target: number; taut: boolean; age: number; arrives: number };
-export const castTime = (distance: number) => 0.05 + distance / 330;
+const castTime = (distance: number) => 0.05 + distance / 330;
 export type Target = { point: Vector3; beam: number };
 
 export type Player = {
@@ -313,7 +313,7 @@ function catchBeam(p: Player, target: Target) {
   }
   p.sinceGround = 9;
   p.reaching = false;
-  p.events.push({ kind: "hook", point: target.point.clone(), beam: target.beam });
+  p.events.push({ kind: "hook", point: target.point.clone(), beam: target.beam, arrives: p.rope.arrives });
 }
 
 function swing(p: Player, reel: boolean) {
@@ -464,7 +464,7 @@ function startVault(p: Player) {
   const car = hit.box >= FIRST_CAR ? hit.box : -1;
   const hand = p.position.clone().addScaledVector(heading, edge + 0.14);
   hand.y += height;
-  p.vault = { time: 0, length: Math.max(distance / pace, high ? 0.5 : 0.2), from: p.position.clone(), direction: heading, distance, edge, rise: height + 0.03, over, speed: pace, car };
+  p.vault = { time: 0, length: Math.max(distance / pace, high ? 0.6 : 0.2), from: p.position.clone(), direction: heading, distance, edge, rise: height + 0.03, over, speed: pace, car };
   p.grounded = false;
   groundVelocity(hit.box, p, p.ground);
   p.events.push({ kind: "vault", high, hand });
@@ -497,10 +497,10 @@ function stepVault(p: Player, jumpPressed: boolean) {
   let lift = ease(Math.min(1, s / Math.max(0.16, Math.min(0.75, (v.edge / v.distance) * 0.95))));
   if (climbing) {
     // The climb leaps to the wall until the hands reach the ledge, pulls up, then steps in.
-    const leap = 1 - (1 - Math.min(1, s / 0.28)) ** 2;
+    const leap = 1 - (1 - Math.min(1, s / 0.38)) ** 2;
     const near = Math.max(0, v.edge - 0.4) / v.distance;
     forward = near * leap + (1 - near) * ease(Math.max(0, (s - 0.18) / 0.82));
-    lift = 0.2 * leap + 0.8 * ease(Math.max(0, Math.min(1, (s - 0.12) / 0.7)));
+    lift = 0.2 * leap + 0.8 * ease(Math.max(0, Math.min(1, (s - 0.16) / 0.72)));
   }
   p.position.copy(v.from).addScaledVector(v.direction, v.distance * forward);
   p.position.y += v.rise * lift + (v.over ? Math.sin(s * Math.PI) * 0.1 : 0);
