@@ -1,6 +1,6 @@
 // Everything Pim hears, made from the state and events of the movement.
 import { MathUtils } from "three";
-import { EYE, type Event, type Player } from "../movement/player";
+import { EYE, type Event, type Player, castTime } from "../movement/player";
 import { FIRST_CAR, STEAM, solids } from "../world/level";
 import { createMusic } from "./music";
 import { type Context, Synth, wav } from "./synth";
@@ -24,7 +24,8 @@ export function createSound<C extends Context>(context: C) {
   const stone = synth.gain(0, rooms.below);
   const echo = synth.gain(1, air, stone);
   const near = synth.gain(1, master, synth.gain(0.22, echo));
-  const music = createMusic(synth, synth.gain(0.95, master), synth.gain(0.6, echo));
+  const score = synth.gain(1, synth.gain(1.05, master));
+  const music = createMusic(synth, score, synth.gain(0.6, echo));
 
   const wind = synth.stream("bandpass", 400, 0.5, master);
   const rush = synth.stream("bandpass", 1600, 1.4, master);
@@ -43,11 +44,14 @@ export function createSound<C extends Context>(context: C) {
   let clack = 0;
   let nextHiss = 1.5;
 
-  const foot = (p: Player, at: number, weight: number, pan: number) => {
-    if (p.car >= 0) {
+  const foot = (surface: string, at: number, weight: number, pan: number) => {
+    if (surface === "train") {
       synth.strike({ at, note: 45, ratio: 2.37, edge: 2, length: 0.13, gain: 0.07 * weight, pan, out: near });
       synth.burst({ at, type: "bandpass", from: 900, q: 1, length: 0.06, gain: 0.16 * weight, pan, out: near });
-    } else if (p.position.y < STEAM) {
+    } else if (surface === "pitch") {
+      synth.burst({ at, type: "lowpass", from: 900, to: 260, length: 0.09, gain: 0.34 * weight, pan, out: near });
+      synth.burst({ at: at + 0.012, type: "highpass", from: 4200, length: 0.05, attack: 0.015, gain: 0.035 * weight, pan, out: near });
+    } else if (["street", "stop", "stall"].includes(surface)) {
       synth.burst({ at, type: "bandpass", from: 1500, to: 3400, q: 0.8, length: 0.14, gain: 0.14 * weight, pan, out: near });
       synth.tone({ at, from: 105, to: 60, length: 0.08, gain: 0.2 * weight, pan, out: near });
     } else {
@@ -59,17 +63,17 @@ export function createSound<C extends Context>(context: C) {
 
   function hear(p: Player, event: Event, at: number) {
     if (event.kind === "step") {
-      foot(p, at, 0.45 + event.speed * 0.045, event.foot ? 0.16 : -0.16);
+      foot(event.surface, at, 0.45 + event.speed * 0.045, event.foot ? 0.16 : -0.16);
       music.step(at, event.speed);
     }
     if (event.kind === "jump") {
-      foot(p, at, 0.9, 0);
+      foot(p.surface, at, 0.9, 0);
       cloth(at, 0.1, 0.24);
     }
     if (event.kind === "land") {
       const weight = clamp(event.impact / 14, 0.25, 1.5);
-      foot(p, at, weight * 1.4, -0.12);
-      foot(p, at + 0.035, weight * 1.1, 0.12);
+      foot(event.surface, at, weight * 1.4, -0.12);
+      foot(event.surface, at + 0.035, weight * 1.1, 0.12);
       synth.tone({ at, from: 95, to: 38, bend: 0.12, length: 0.28, gain: 0.42 * weight, out: near });
       cloth(at + 0.02, 0.08 * weight, 0.2);
       music.land(at, event.impact);
@@ -81,7 +85,7 @@ export function createSound<C extends Context>(context: C) {
       cloth(at + 0.08, 0.17, event.high ? 0.42 : 0.28);
     }
     if (event.kind === "hook") {
-      const flight = 0.05 + event.point.distanceTo(p.position) / 330;
+      const flight = castTime(event.point.distanceTo(p.position));
       const side = pan(p, event.point);
       synth.burst({ at, type: "lowpass", from: 5200, to: 300, length: 0.09, gain: 0.5, pan: 0.2, out: near });
       synth.tone({ at, from: 420, to: 90, bend: 0.06, length: 0.1, gain: 0.34, pan: 0.2, out: near });
@@ -92,6 +96,7 @@ export function createSound<C extends Context>(context: C) {
       music.bite(at + flight, event.beam);
     }
     if (event.kind === "taut") {
+      synth.strike({ at, note: 53, ratio: 1.41, edge: 3.5, length: 0.11, gain: 0.26, pan: 0.2, out: near });
       synth.tone({ at, type: "sawtooth", from: 196, to: 98, bend: 0.08, length: 0.42, gain: 0.07, out: near });
       synth.tone({ at, from: 72, to: 40, bend: 0.2, length: 0.5, gain: 0.4, out: near });
       synth.burst({ at, type: "bandpass", from: 480, to: 260, q: 5, length: 0.2, gain: 0.35, pan: 0.2, out: near });
@@ -117,7 +122,7 @@ export function createSound<C extends Context>(context: C) {
     const own = Math.hypot(p.velocity.x - p.ground.x, p.velocity.z - p.ground.z);
     const riding = p.car >= 0;
     if (below !== null && below !== deep) {
-      synth.burst({ at, type: "lowpass", from: 300, to: 3800, length: 0.95, attack: 0.12, gain: 0.55, out: near });
+      synth.burst({ at, type: "lowpass", from: 300, to: 3800, length: 0.95, attack: 0.2, gain: 0.32, out: near });
       synth.burst({ at: at + 0.05, type: "highpass", from: 5200, length: 0.8, attack: 0.1, gain: 0.1, out: near });
     }
     if (below !== deep) {
@@ -132,11 +137,14 @@ export function createSound<C extends Context>(context: C) {
     const line = p.rope ? smoothstep(p.velocity.y, -20, 20) * 0.4 + 0.6 * smoothstep(p.position.y - p.rope.point.y, -p.rope.length - 1, -p.rope.length * 0.55) : smoothstep(p.velocity.y, -26, 9);
     music.update(at, { deep, energy, flying: !p.grounded && !p.vault && p.sinceGround > 0.3, swinging: !!p.rope?.taut, height: line });
 
+    // Falling through the steam, the world holds its breath.
+    const open = riding || p.velocity.y > -8 ? 1 : 0.15 + 0.85 * smoothstep(Math.abs(eye - STEAM), 1, 7);
+    ease(score.gain, open, 0.05);
     const breeze = riding ? 13 : speed;
     const gust = 0.85 + 0.15 * Math.sin(at * 2.3) * Math.sin(at * 0.9 + 1);
-    ease(wind.level, 0.02 + smoothstep(breeze, 3, 38) * 0.5 * gust);
+    ease(wind.level, 0.02 + smoothstep(breeze, 3, 38) * 0.32 * gust * open);
     ease(wind.frequency, 260 + breeze * 21);
-    ease(rush.level, smoothstep(breeze, 16, 40) * 0.15 * gust);
+    ease(rush.level, smoothstep(breeze, 16, 40) * 0.09 * gust * open);
     ease(rush.frequency, 1100 + breeze * 42);
     ease(sea.level, deep ? 0.02 : 0.05 + 0.1 * smoothstep(eye - STEAM, 30, 0), 0.3);
     ease(city.level, deep ? 0.4 : 0.03, 0.3);
@@ -160,8 +168,8 @@ export function createSound<C extends Context>(context: C) {
     if (close > 0.06 && at > clack) {
       clack = Math.max(clack, at - 0.1) + 0.73;
       for (const [late, loud] of [[0, 1], [0.095, 0.8]]) {
-        synth.burst({ at: at + late, type: "bandpass", from: 340, q: 3, length: 0.07, gain: 0.42 * close * loud, pan: side, out: near });
-        synth.tone({ at: at + late, from: 88, to: 55, length: 0.08, gain: 0.24 * close * loud, pan: side, out: near });
+        synth.burst({ at: at + late, type: "bandpass", from: 340, q: 3, length: 0.07, gain: 0.75 * close * loud, pan: side, out: near });
+        synth.tone({ at: at + late, from: 88, to: 55, length: 0.08, gain: 0.4 * close * loud, pan: side, out: near });
       }
     }
 

@@ -83,6 +83,9 @@ vec4 sea(vec3 p, float dist, float depth, bool above) {
   // Foam gathers where walls and trains come through.
   float shore = smoothstep(2.6 + rough, .0, depth);
   col = mix(col, above ? vec3(1.) : vec3(1., .80, .62), smoothstep(.35, .4, shore) * .75);
+  // The torn edge of an opening glows with the light that pours through it.
+  float torn = pierce * (1. - pierce) * 4.;
+  col = mix(col, above ? vec3(1., .97, .86) : vec3(1., .84, .58), torn * .9);
   float cover = smoothstep(0., 1.4 + rough, depth) * (above ? .97 : .90);
   return vec4(col, cover * (1. - pierce));
 }
@@ -136,7 +139,7 @@ void main() {
     vec3 lit = trade < .45 ? vec3(1., .56, .27) : trade < .75 ? vec3(.30, .86, .84) : vec3(1., .33, .47);
     float reach = held ? .5 : exp(-dist / 62.);
     vec3 glow = col + lit * (.12 + .95 * reach) + ring.rgb * 1.6;
-    col = mix(col, mix(drawn, held ? drawn * .35 + lit * .12 : glow, deep), ink * (held ? 1. : mix(.9, .85, deep)));
+    col = mix(col, mix(drawn, held ? drawn * .35 + lit * .12 : glow, deep), ink * (held ? 1. : mix(.9, .85, deep) * mix(1., .4, deep * smoothstep(60., 190., dist))));
     // A ring that passes leaves colour in the white city and light in the dark one.
     if (ring.a > .001) col = mix(mix(col, col * (ring.rgb / max(ring.a, .001)) * 1.15 + .05, min(1., ring.a) * .9), col + ring.rgb * .16, deep);
   }
@@ -245,7 +248,7 @@ export class Painter {
   private previous: THREE.Matrix4 | null = null;
   /** A hole in the steam that closes behind whoever went through: x, z, strength and radius. */
   readonly pierce = new THREE.Vector4();
-  /** How far the train under Pim moved since the last frame. */
+  /** How far the nearest train moved since the last frame. */
   readonly carried = new THREE.Vector3();
 
   constructor(canvas: HTMLCanvasElement) {

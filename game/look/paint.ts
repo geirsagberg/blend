@@ -22,6 +22,12 @@ void main() {
     m = modelMatrix * instanceMatrix;
     vInstance = fract(dot(instanceMatrix[3].xyz, vec3(.317, .731, .173)));
   #endif
+  #ifdef RUNS // legs and arms swing from the hips and shoulders
+    float stride = sin(uTime * 10.5 + float(gl_InstanceID) * 1.9) * sign(transformed.x);
+    float arm = step(.16, abs(transformed.x)) * smoothstep(1.45, 1., transformed.y) * step(.85, transformed.y);
+    transformed.z += stride * (arm > 0. ? -.26 * arm : .46 * smoothstep(.95, .1, transformed.y));
+    transformed.y += .07 * abs(cos(uTime * 10.5 + float(gl_InstanceID) * 1.9)) + .16 * max(0., stride) * smoothstep(.5, 0., transformed.y);
+  #endif
   vec4 w = m * vec4(transformed, 1.);
   #ifdef FLAPS // washing on a line: free at the bottom, pinned at the top
     w.xz += vec2(.35, .75) * (1. - uv.y) * (sin(uTime * 4.2 + w.x * 1.3 + w.z * .9) + .6 * sin(uTime * 7.1 + w.x * 2.9)) * .28;
@@ -159,7 +165,7 @@ void main() {
       vec3 room = h > .955 ? vec3(1., .34, .46) : h > .91 ? vec3(.46, .92, .82) : vec3(1., .63, .30);
       // Someone is home: a lamp, a shelf and a shape by the window.
       float lampPool = smoothstep(1.9, .2, length(w - vec2(fract(h * 31.) - .5, .5)));
-      float shape_ = step(length((w - vec2(fract(h * 17.) * 1.1 - .55, -.75)) * vec2(1.5, 1.)), .48);
+      float shape_ = step(length((w - vec2(fract(h * 17.) * 1.1 - .55 + .3 * sin(uTime * (.5 + h) + h * 60.), -.75 + .04 * sin(uTime * 5. + h * 90.))) * vec2(1.5, 1.)), .48);
       room *= (.55 + .6 * lampPool) * (1. - .72 * shape_ * step(.8, h));
       room *= 1. - .5 * (step(abs(w.x), .05) + step(abs(w.y - .2), .05));
       base = mix(base, mix(vec3(.07, .11, .22), room, on), pane);
@@ -315,7 +321,7 @@ export const shared = {
 const KINDS: Record<string, number> = { harlequin: 1, window: 2, lamp: 2, solar: 3, steam: 6, wind: 8, teal: 9, cable: 10, street: 11, stop: 11, tower: 12, terrace: 13, pitch: 14, shell: 15 };
 let nextId = 1;
 
-type Options = { color?: THREE.Color; held?: boolean; grain?: number; flaps?: boolean; catch?: boolean; rides?: boolean };
+type Options = { color?: THREE.Color; held?: boolean; grain?: number; flaps?: boolean; catch?: boolean; rides?: boolean; runs?: boolean };
 export function paint(name: string, options: Options = {}) {
   const color = (options.color ?? new THREE.Color(1, 1, 1)).clone().convertLinearToSRGB();
   return new THREE.ShaderMaterial({
@@ -324,7 +330,7 @@ export function paint(name: string, options: Options = {}) {
     side: THREE.DoubleSide,
     vertexShader: VERTEX,
     fragmentShader: FRAGMENT,
-    defines: { KIND: KINDS[name] ?? 0, ...(options.held && { HELD: "" }), ...(options.flaps && { FLAPS: "" }), ...(options.catch && { CATCH: "" }), ...(options.rides && { RIDES: "" }) },
+    defines: { KIND: KINDS[name] ?? 0, ...(options.held && { HELD: "" }), ...(options.flaps && { FLAPS: "" }), ...(options.catch && { CATCH: "" }), ...(options.rides && { RIDES: "" }), ...(options.runs && { RUNS: "" }) },
     uniforms: { ...shared, uColor: { value: new THREE.Vector3(color.r, color.g, color.b) }, uId: { value: nextId++ }, uGrain: { value: options.grain ?? 0.9 } },
   });
 }

@@ -6,6 +6,7 @@
 
 import os
 import sys
+from functools import partial
 from pathlib import Path
 
 import bpy
@@ -35,17 +36,13 @@ MODELS = {
     "bath": city.bath,
     "washing": city.washing,
     "goal": city.goal,
-    "players": city.players,
     "train-car": lambda: city.train_car(False),
     "train-nose": lambda: city.train_car(True),
     "steam-mains": city.pipes,
     "stall-red": lambda: city.market_stall(1, "awning"),
     "stall-gold": lambda: city.market_stall(2, "awning_gold"),
     "stall-purple": lambda: city.market_stall(3, "purple"),
-    "people-a": lambda: city.people_group("people_a", 20, 3),
-    "people-b": lambda: city.people_group("people_b", 40, 4),
-    "people-c": lambda: city.people_group("people_c", 65, 3),
-    "people-d": lambda: city.people_group("people_d", 81, 4),
+    **{f"person-{i}": partial(city.someone, seed) for i, seed in enumerate((20, 41, 42, 65, 81, 83))},
     "bird": city.bird,
     "grapple": city.grapple,
 }

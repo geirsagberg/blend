@@ -1,7 +1,7 @@
 // Pim's body as Pim sees it, posed in camera space (x right, y up, -z ahead) from the state of the movement.
 import * as THREE from "three";
 import type { Head } from "../movement/camera";
-import { type Player, lookDirection } from "../movement/player";
+import { type Player, castTime, lookDirection } from "../movement/player";
 import { obstacleAhead } from "../movement/solid";
 import { paint, repaint, shared } from "../look/paint";
 import { load } from "../world/models";
@@ -64,7 +64,7 @@ export async function createBody() {
   let still = 0;
   const lag = { yaw: 0, pitch: 0, lastYaw: 0, lastPitch: 0 };
 
-  function update(p: Player, head: Head, events: Player["events"], eye: THREE.PerspectiveCamera, armsEye: THREE.PerspectiveCamera, dt: number) {
+  function update(p: Player, head: Head, events: Player["events"], eye: THREE.PerspectiveCamera, armsEye: THREE.PerspectiveCamera, dt: number, opening: THREE.Vector3 | null) {
     const { time } = p;
     const pace = Math.hypot(p.velocity.x - p.ground.x, p.velocity.z - p.ground.z);
     const speed = p.velocity.length();
@@ -143,9 +143,11 @@ export async function createBody() {
       const shoulder = shoulders.right;
       const cast: Pose = { wrist: shoulder.clone().addScaledVector(to.clone().add(v3(-0.1, 0, -0.12)).normalize(), 0.5), point: to, back: v3(0.25, 0.85, 0.5).normalize(), curl: 0.12 };
       // Hanging, the arm follows the line but stays where Pim can see Pom.
-      const pull = to.clone().add(v3(-0.12, 0, -0.75)).normalize();
+      const pull = to.clone().add(v3(0.12, -0.22, -1.25)).normalize();
       const load_ = p.rope.taut ? 0.5 : 0.42;
       const grip = shoulder.clone().addScaledVector(pull, load_);
+      // The load snaps the wrist forward for a moment.
+      if (line.taut > 0) grip.addScaledVector(to, 0.09 * Math.exp(-line.taut * 13));
       grip.y = Math.min(grip.y, 0.045);
       const hang: Pose = { wrist: grip, point: to.clone().add(v3(0, 0.3, -0.35)).normalize(), back: v3(0.18, 0.12, 1).normalize(), curl: 1 };
       r = mix(hang, cast, casting);
@@ -157,7 +159,8 @@ export async function createBody() {
     } else if (!p.grounded) {
       const drop = smoothstep(-falling, 2, 22);
       const near = smoothstep(-falling, 9, 16);
-      r = posed(mix(RIGHT.air, RIGHT.ready, p.target ? 1 : 0.25));
+      r = posed(mix(RIGHT.air, RIGHT.ready, p.target || opening ? 1 : 0.25));
+      if (opening) r.curl = 0.4 + 0.4 * Math.sin(time * 9) ** 8;
       l = posed(mix(mix(LEFT.air, LEFT.trail, 0.4 * (1 - drop)), LEFT.reach, near * 0.45));
       l.wrist.y += drop * 0.05;
       shake = smoothstep(speed, 14, 40);
@@ -203,6 +206,10 @@ export async function createBody() {
       const joy = smoothstep(speed, 18, 34);
       look = line && line.age < 0.35 ? glance(p.rope.point) : Math.sin(time * 1.9) > 0.1 ? { x: 0.1, y: 0.1 } : glance(below, 0.8);
       mood = { raise: 0.4 + joy * 0.4, angry: line && line.age < 0.3 ? 1 : 0, grin: 0.35 + joy * 0.65, smirk: 0, whoa: 0 };
+    } else if (!p.grounded && opening && !p.target) {
+      // Pom sees the way through first.
+      look = glance(opening);
+      mood = { raise: 1, angry: 0, grin: 0.5, smirk: 0, whoa: 0.35 };
     } else if (!p.grounded && p.target) {
       look = glance(p.target.point);
       mood = { raise: 0, angry: 0.9, grin: 0.1, smirk: 0.7, whoa: 0 };
@@ -290,7 +297,7 @@ export async function createBody() {
     const throat = right.rig.find("hand").localToWorld(v3(0, 0.13, -0.031));
     const start = eye.localToWorld(v3(throat.x / lens, throat.y / lens, throat.z));
     const distance = line.point.distanceTo(start);
-    const out = smoothstep(line.age, 0, 0.05 + distance / 330) * (1 - smoothstep(line.gone, 0, 0.18));
+    const out = smoothstep(line.age, 0, castTime(distance)) * (1 - smoothstep(line.gone, 0, 0.18));
     const loose = (1 - smoothstep(line.taut, 0, 0.1)) * (p.rope ? 1 : 0.6);
     const tip = start.clone().lerp(line.point, out);
     const along = tip.clone().sub(start);

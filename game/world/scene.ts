@@ -64,9 +64,9 @@ export async function buildWorld() {
     const y = box.center.y + box.half.y;
     put(above, "garden-tree", { x, y, z: z + 0.8, turn: z, scale: 0.62 + 0.2 * roll() });
   }
-  const people = ["people-a", "people-b", "people-c", "people-d"];
-  for (const [x, y, z, turn] of [[5.8, 40, 7, 2.4], [-5, 40, -13, 0.6], [11, 40, -12, 4.4], [-6.8, 39, -44, 1.2], [5.5, 41, -56, 3.0]]) put(above, people[Math.floor(roll() * 4)], { x, y, z, turn });
-  put(above, "players", { x: 0, y: 38, z: -84, scale: 1 });
+  const people = crowd(roll);
+  for (const [x, y, z] of [[5.8, 40, 7], [-5, 40, -13], [11, 40, -12], [-6.8, 39, -44], [5.5, 41, -56]]) people.gather(x, y, z);
+  people.match(0, 38, -84);
   put(above, "goal", { x: 11.4, y: 38, z: -84, turn: Math.PI / 2 });
   put(above, "goal", { x: -11.4, y: 38, z: -84, turn: -Math.PI / 2 });
   for (const [x, y, z, turn] of [[0, 45.2, -17.5, 0.12], [1, 44.6, -40, -0.2], [-1, 46.4, -60.5, 0.1]]) put(above, "washing", { x, y, z, turn, scale: 1.45 });
@@ -133,9 +133,9 @@ export async function buildWorld() {
     const inward = x < -5 ? Math.PI / 2 : -Math.PI / 2;
     put(below, stalls[i % 3], { x, y: STREET, z, turn: inward + Math.PI });
     light(x + (x < -5 ? 2.4 : -2.4), STREET + 2.3, z, 13, [AMBER, AMBER, ROSE][i % 3], 0.95);
-    put(below, people[i % 4], { x: x + (x < -5 ? 5.4 : -5.2), y: STREET, z: z + 3 + roll() * 5, turn: roll() * 6 });
+    people.gather(x + (x < -5 ? 5.4 : -5.2), STREET, z + 3 + roll() * 5);
   }
-  for (let i = 0; i < 16; i++) put(below, people[i % 4], { x: -6 + roll() * 13, y: STREET, z: -152 - i * 14, turn: roll() * 6 });
+  for (let i = 0; i < 16; i++) people.gather(-6 + roll() * 13, STREET, -152 - i * 14);
   for (const [x, y, z, scale] of [[-19.5, -9, -186, 1], [-20, -13.5, -199, 0.8], [-19.5, -7, -262, 1.1], [-20, -13, -276, 0.85], [33.5, -4, -222, 0.9]]) {
     put(below, "bath", { x, y, z, scale });
     light(x + (x < 0 ? 2 : -2), y + 1.5, z, 17, AQUA, 0.85);
@@ -191,6 +191,7 @@ export async function buildWorld() {
   both.add(noses.group, bodies.group);
   const birds = await flock();
   above.add(birds.mesh);
+  both.add(await people.arrive());
 
   const position = new THREE.Vector3();
   const turn = new THREE.Quaternion();
@@ -203,9 +204,10 @@ export async function buildWorld() {
   return {
     world,
     lamps: all,
-    update(time: number, eye: THREE.Vector3) {
+    update(time: number, eye: THREE.Vector3, speed: number, open: boolean) {
+      people.update(time, eye, speed);
       above.visible = eye.y > STEAM - 3;
-      below.visible = eye.y < STEAM + 14;
+      below.visible = open || eye.y < STEAM + 14;
       for (let train = 0; train < TRAINS; train++)
         for (let car = 0; car < CARS; car++) {
           placeCar(train, car, time, position, turn);
@@ -224,8 +226,8 @@ export async function buildWorld() {
       shafts
         .map((shaft) => ({ shaft, d: Math.hypot(shaft.x - eye.x, shaft.y - eye.z) }))
         .sort((a, b) => a.d - b.d)
-        .slice(0, SHAFTS + 1)
-        .forEach(({ shaft, d }, i, near) => i < SHAFTS && shared.uShaft.value[i].copy(shaft).setW(THREE.MathUtils.smoothstep(near[SHAFTS].d - d, 0, 20)));
+        .slice(0, SHAFTS)
+        .forEach(({ shaft, d }, i, near) => i < SHAFTS - 1 && shared.uShaft.value[i].copy(shaft).setW(THREE.MathUtils.smoothstep(near[SHAFTS - 1].d - d, 0, 20)));
     },
   };
 }
@@ -295,6 +297,64 @@ async function flock() {
         mesh.setMatrixAt(i, spin.clone().multiply(matrixAt({ x: b.x, y: b.y + flap * 0.12, z: b.z, scale: 1.7 })).multiply(new THREE.Matrix4().makeScale(1, 1 + flap * 2.6, 1)));
       });
       mesh.instanceMatrix.needsUpdate = true;
+    },
+  };
+}
+
+/** People stand and talk, or play football. Those nearby turn to watch Pim go by, and hop when it was close. */
+function crowd(roll: () => number) {
+  const KINDS = 6;
+  type Person = { x: number; y: number; z: number; turn: number; now: number; cheer: number; laps?: { x: number; z: number; pace: number; start: number } };
+  const standing: Person[][] = Array.from({ length: KINDS }, () => []);
+  const running: Person[][] = Array.from({ length: KINDS }, () => []);
+  const crews: { person: Person; index: number; move: (i: number, place: THREE.Matrix4) => void }[] = [];
+  let last = 0;
+  return {
+    gather(x: number, y: number, z: number) {
+      const count = 3 + Math.floor(roll() * 2);
+      for (let i = 0; i < count; i++) {
+        const a = (i / count) * Math.PI * 2 + roll() * 0.6;
+        const r = 0.55 + roll() * 0.5;
+        const turn = a + (roll() - 0.5);
+        standing[Math.floor(roll() * KINDS)].push({ x: x + Math.sin(a) * r, y, z: z + Math.cos(a) * r, turn, now: turn, cheer: 0 });
+      }
+    },
+    match(x: number, y: number, z: number) {
+      for (let i = 0; i < 8; i++) {
+        const side = i % 2 ? 1 : -1;
+        const laps = { x: 1.6 + roll() * 1.6, z: 3 + roll() * 4, pace: (0.7 + roll() * 0.4) * (roll() < 0.5 ? -1 : 1), start: roll() * 6 };
+        running[i % KINDS].push({ x: x + side * (5.2 + roll() * 3), y, z: z + (i - 3.5) * 3.4, turn: 0, now: 0, cheer: 0, laps });
+      }
+    },
+    async arrive() {
+      const group = new THREE.Group();
+      for (const [set, runs] of [[standing, false], [running, true]] as const)
+        for (const [kind, people] of set.entries()) {
+          if (!people.length) continue;
+          const model = await scatter(`person-${kind}`, people.map((p) => matrixAt(p)), runs);
+          group.add(model.group);
+          people.forEach((person, index) => crews.push({ person, index, move: model.move }));
+        }
+      return group;
+    },
+    update(time: number, eye: THREE.Vector3, speed: number) {
+      const passed = Math.max(0, Math.min(0.1, time - last));
+      last = time;
+      for (const { person: p, index, move } of crews) {
+        const distance = Math.hypot(p.x - eye.x, p.y + 1.6 - eye.y, p.z - eye.z);
+        if (distance > 90) continue;
+        if (p.laps) {
+          const a = p.laps.start + time * p.laps.pace;
+          const [dx, dz] = [Math.cos(a) * p.laps.x * p.laps.pace, -Math.sin(a) * p.laps.z * p.laps.pace];
+          move(index, matrixAt({ x: p.x + Math.sin(a) * p.laps.x, y: p.y, z: p.z + Math.cos(a) * p.laps.z, turn: Math.atan2(-dx, -dz) }));
+          continue;
+        }
+        const near = distance < 16;
+        const wanted = near ? Math.atan2(p.x - eye.x, p.z - eye.z) : p.turn;
+        p.now += Math.atan2(Math.sin(wanted - p.now), Math.cos(wanted - p.now)) * Math.min(1, passed * (near ? 7 : 1.5));
+        p.cheer = distance < 7 && speed > 7 ? 1 : Math.max(0, p.cheer - passed * 0.8);
+        move(index, matrixAt({ x: p.x, y: p.y + Math.abs(Math.sin(time * 9 + p.x * 5)) * 0.22 * p.cheer, z: p.z, turn: p.now }));
+      }
     },
   };
 }

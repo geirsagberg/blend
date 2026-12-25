@@ -7,7 +7,8 @@ const vec = (v: Vector3) => `vec3(${v.toArray().map((n) => n.toFixed(5))})`;
 
 export const LAMPS = 14;
 export const PULSES = 6;
-export const SHAFTS = 5;
+/** The last one is the light through the hole Pim makes. */
+export const SHAFTS = 6;
 
 export const LIGHT = /* glsl */ `
 const vec3 SUN = ${vec(SUN)};

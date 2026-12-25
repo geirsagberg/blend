@@ -207,13 +207,9 @@ def market_stall(seed, awning):
     return part.build()
 
 
-def people_group(name, seed, count, running=False):
-    rng = random.Random(seed)
-    part = Part(name)
-    for i in range(count):
-        a = TAU * i / count
-        r = rng.uniform(0.5, 1.1)
-        person(part, r * math.cos(a), r * math.sin(a), 0, rz=a + math.pi / 2 + rng.uniform(-0.5, 0.5), seed=seed + i, running=running)
+def someone(seed):
+    part = Part(f"person_{seed}")
+    person(part, 0, 0, 0, seed=seed)
     return part.build()
 
 
@@ -486,15 +482,6 @@ def goal():
     for i in range(1, 6):
         t = i / 6
         part.beam((-2.2, -1.2 * t, 2.1 * (1 - t)), (2.2, -1.2 * t, 2.1 * (1 - t)), 0.02, "cream")
-    return part.build()
-
-
-def players():
-    """Six people mid-match, scattered over 16 by 20 m."""
-    part = Part("players")
-    for i, (x, y, rz) in enumerate(((-6, 7, 0.5), (4, 5, 2.4), (-2, 0, 3.6), (6, -3, 1.2), (-5, -7, 5.2), (2, -8, 0.2))):
-        person(part, x, y, 0, rz, seed=i + 30, running=True)
-    part.blob((-1, 1.4, 0.12), (0.12, 0.12, 0.12), "coral")
     return part.build()
 
 

@@ -18,7 +18,7 @@ function block(surface: Surface, x: number, top: number, z: number, width: numbe
 }
 
 // Solar terraces: run, vault, jump, climb, then over the last rail and into the open.
-block("terrace", 0, 40, -6, 18, 3, 40);
+block("terrace", 0, 40, 4, 18, 3, 60);
 block("terrace", 11, 40, -8, 5, 3, 26);
 block("wall", 0, 41.05, -9, 9, 1.05, 0.5);
 block("terrace", -1, 39, -45, 17, 3, 28);
@@ -49,9 +49,7 @@ const beam = (z: number, y: number, x0: number, x1: number, skew = 0): Beam => (
 export const beams: Beam[] = [
   beam(-46, 58, -16, 16, 2),
   beam(-131, 37, -24, 24, 3),
-  beam(-162, 27, -26, 28, -4),
   beam(-190, 17, -20, 34, 3),
-  beam(-218, 11, -20, 34, -3),
   beam(-246, 10, -20, 34, 2),
   beam(-274, 9, -20, 34, -4),
   beam(-302, 11, -20, 34, 3),

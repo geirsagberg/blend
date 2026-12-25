@@ -93,6 +93,22 @@ test("the line turns a fall into forward speed and never stretches", () => {
   expect(longest).toBeLessThan(0.05);
 });
 
+test("holding the hook early waits for the beam that gives a real arc", () => {
+  for (const early of [0, 0.4, 0.8]) {
+    const p = airborne(10, 18, -200 + early * 24, new Vector3(0, -14 + early * 18, -24));
+    play(p, 1.5, press({ hook: true, move: forward }), (p) => !!p.rope);
+    expect(p.rope!.point.z).toBeLessThan(p.position.z - 20);
+  }
+});
+
+test("pulling back lets go of a ledge halfway through a climb", () => {
+  const p = createPlayer();
+  play(p, 8, createBot(), (p) => !!p.vault && !p.vault.over && p.vault.time > 0.1);
+  play(p, 0.1, press({ move: { x: 0, y: -1 } }));
+  expect(p.vault).toBeNull();
+  expect(p.position.y).toBeLessThan(40.5);
+});
+
 test("letting go on the way up throws Pim onward without losing speed", () => {
   const p = airborne(0, 30, -109, new Vector3(0, -14, -10));
   play(p, 3, press({ hook: true, move: forward }), (p) => p.velocity.y > 8);

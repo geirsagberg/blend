@@ -42,6 +42,7 @@ export function createMusic(synth: Synth, dry: AudioNode, wet: AudioNode) {
   let chord = SOLAR[0];
   let pluck = 0;
   let sung = 0;
+  let sungAt = 0;
 
   const note = (i: number) => chord.notes[((i % 5) + 5) % 5] + 12 * Math.floor(i / 5);
   const glass = (at: number, n: number, gain: number, pan = 0, length = 0.9) =>
@@ -87,7 +88,7 @@ export function createMusic(synth: Synth, dry: AudioNode, wet: AudioNode) {
       }
     }
     // On the line, the arc of the swing plays the notes: low at the bottom, high at the top.
-    if (swinging) for (const half of [0, 1]) glass(at + (half * EIGHTH) / 2, note(Math.round(height * 7) + CLIMB[(beat * 2 + half) % 16] % 4), 0.028 + 0.035 * energy, half ? 0.45 : -0.45, 0.6);
+    if (swinging) for (const half of [0, 1]) glass(at + (half * EIGHTH) / 2, note(Math.round(height * 7) + CLIMB[(beat * 2 + half) % 16] % 4), 0.05 + 0.045 * energy, half ? 0.45 : -0.45, 0.6);
     // Standing still, the city hums to itself.
     else if (energy < 0.3 && [0, 3, 6, 11].includes(place)) glass(at, note(CLIMB[place] + 2), 0.04, place % 2 ? 0.4 : -0.4, 1.8);
   }
@@ -118,10 +119,15 @@ export function createMusic(synth: Synth, dry: AudioNode, wet: AudioNode) {
       // Flight has a voice of its own that rises and falls with Pim.
       const singing = moment.flying && moment.energy > 0.4;
       const line = note(5 + Math.round(moment.height * 5));
-      if (singing && line !== sung) voice.forEach((v) => v.frequency.setTargetAtTime(pitch(line), at, 0.045));
+      if (singing && line !== sung) {
+        voice.forEach((v) => v.frequency.setTargetAtTime(pitch(line), at, 0.02));
+        sungAt = at;
+      }
       sung = line;
-      voice[0].level.setTargetAtTime(singing ? 0.075 : 0, at, singing ? 0.16 : 0.3);
-      voice[1].level.setTargetAtTime(singing ? 0.016 : 0, at, singing ? 0.3 : 0.2);
+      // Each new note swells and fades, which leaves room between them.
+      const fresh = singing ? Math.exp(-(at - sungAt) * 3.2) : 0;
+      voice[0].level.setTargetAtTime(fresh * 0.055, at, 0.07);
+      voice[1].level.setTargetAtTime(fresh * 0.006, at, 0.12);
     },
     step(at: number, speed: number) {
       glass(at, note(CLIMB[pluck++ % 16]), 0.035 + Math.min(1, speed / 11) * 0.06, pluck % 2 ? 0.25 : -0.25);

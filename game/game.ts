@@ -1,15 +1,28 @@
 // One running game: movement at a fixed step, and the picture and sound that follow it.
 import * as THREE from "three";
 import { createBody } from "./body/body";
-import { PULSES } from "./look/light";
+import { PULSES, SHAFTS } from "./look/light";
 import { paint, shared } from "./look/paint";
 import { Painter } from "./look/painter";
 import { Head } from "./movement/camera";
-import { type Event, type Input, type Player, STEP, createPlayer, step } from "./movement/player";
-import { STEAM } from "./world/level";
+import { type Event, FEEL, type Input, type Player, STEP, createPlayer, step } from "./movement/player";
+import { FIRST_CAR, STEAM, carVelocity, solids } from "./world/level";
 import { buildWorld, random } from "./world/scene";
 
 const { smoothstep } = THREE.MathUtils;
+
+/** Seconds ahead that the steam feels Pim coming. */
+const FORESIGHT = 1.5;
+/** Seconds until a falling Pim meets the steam. */
+function timeToSteam(p: Player, height: number) {
+  if (p.grounded || p.rope || p.vault) return 99;
+  return (p.velocity.y + Math.sqrt(p.velocity.y ** 2 + 2 * FEEL.gravity * height)) / FEEL.gravity;
+}
+function nearestCar(point: THREE.Vector3) {
+  let best = FIRST_CAR;
+  for (let i = FIRST_CAR; i < solids.length; i++) if (solids[i].center.distanceToSquared(point) < solids[best].center.distanceToSquared(point)) best = i;
+  return best;
+}
 
 export async function createGame(canvas: HTMLCanvasElement) {
   const painter = new Painter(canvas);
@@ -28,6 +41,8 @@ export async function createGame(canvas: HTMLCanvasElement) {
   let spare = 0;
   let ring = 0;
   let pierced = 99;
+  /** Where the steam opens for Pim. */
+  const opening = new THREE.Vector3(0, STEAM, 0);
   let wasAbove = true;
 
   const pulse = (at: THREE.Vector3, power: number, hue: number) => {
@@ -80,20 +95,36 @@ export async function createGame(canvas: HTMLCanvasElement) {
       const above = eye.position.y > STEAM;
       if (above !== wasAbove) {
         pierced = 0;
-        painter.pierce.set(eye.position.x, eye.position.z, 1, 3);
+        if (painter.pierce.z < 0.2) {
+          opening.set(eye.position.x, STEAM, eye.position.z);
+          painter.pierce.w = 3;
+        }
         pulse(new THREE.Vector3(eye.position.x, STEAM, eye.position.z), 1, 4.5);
       }
       wasAbove = above;
       pierced += elapsed;
-      painter.pierce.z = 1 - smoothstep(pierced, 0.8, 3.5);
-      painter.pierce.w = 3 + Math.sqrt(pierced) * 5;
+      // On the way down the steam draws aside where Pim will fall through. Behind them it closes.
+      const falls = above ? timeToSteam(player, eye.position.y - STEAM) : 99;
+      const ahead = falls < FORESIGHT;
+      const hole = painter.pierce;
+      if (ahead) {
+        opening.copy(eye.position).addScaledVector(player.velocity, falls).setY(STEAM);
+        hole.z = Math.min(1, hole.z + elapsed * 2.5);
+        hole.w += (4 + 11 * (1 - falls / FORESIGHT) - hole.w) * Math.min(1, elapsed * 6);
+      } else {
+        hole.z = above ? Math.max(0, hole.z - elapsed) : 1 - smoothstep(pierced, 0.8, 3.5);
+        hole.w += elapsed * 2;
+      }
+      hole.x = opening.x;
+      hole.y = opening.z;
 
       shared.uTime.value = player.time + spare;
       shared.uDeep.value = smoothstep(STEAM + 0.8 - eye.position.y, 0, 1.6);
-      city.update(player.time + t * STEP - STEP, eye.position);
+      city.update(player.time + t * STEP - STEP, eye.position, player.velocity.length(), hole.z > 0);
+      shared.uShaft.value[SHAFTS - 1].set(hole.x, hole.y, Math.max(1, hole.w * 0.8), hole.z);
       air.update(player.velocity, eye.position);
-      pim.update(player, head, events, eye, armsEye, Math.max(elapsed, 1e-4));
-      painter.carried.copy(player.ground).multiplyScalar(player.car < 0 ? 0 : elapsed);
+      pim.update(player, head, events, eye, armsEye, Math.max(elapsed, 1e-4), ahead ? opening : null);
+      carVelocity(nearestCar(eye.position), eye.position, painter.carried).multiplyScalar(elapsed);
       painter.render(city.world, eye, pim.body, pim.arms, armsEye, elapsed);
       return events;
     },

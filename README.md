@@ -13,7 +13,7 @@ A first-person parkour game about Pim, a puppeteer, and Pom, the grappling hook 
 | Mouse | Look |
 | W A S D | Run |
 | Space | Jump. Vaults and climbs happen on their own. On the line, it reels in. |
-| Hold a mouse button | Pom catches the beam ahead. Let go to fly. |
+| Hold a mouse button | Pom catches the next beam that gives a good arc. Let go to fly. |
 
 The route starts on a terrace above the steam. Leap off, swing down through it, land on the train below and ride back up.
 
@@ -28,7 +28,9 @@ The route starts on a terrace above the steam. Leap off, swing down through it, 
 
 ![Pom catches a beam above the marbled steam, among white towers with colored shadows](concepts/prototype-above.jpg)
 
-**Below it**, the city is dark and drawn in lines of light. The steam is a pearl sea from above and a glowing ceiling from below. Swinging down through it is how Pim changes worlds.
+**Below it**, the city is dark and drawn in lines of light. The steam is a pearl sea from above and a glowing ceiling from below. When Pim falls towards it, Pom looks to the spot and the steam draws aside, so the other city shows before they reach it.
+
+![The pearl steam opens below Pim's hands onto a dark street and a train](concepts/prototype-opening.jpg)
 
 ![Pim swings low over wet streets beside a train, under a ceiling of steam](concepts/prototype-below.jpg)
 
