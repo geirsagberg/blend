@@ -23,7 +23,7 @@ precision highp float; in vec2 vUv; in float vDeep, vOne; in vec3 vAt; out vec4 
 uniform highp sampler2D uDepth; uniform sampler2D uData; uniform vec2 uPixel; uniform vec3 uAirLight, uSunColor, uSun, uEye; uniform float uShow;
 ${AIR}
 /** Distance to the world behind, less the distance to this. */
-float gap() { vec2 uv = gl_FragCoord.xy * uPixel; if (texture(uData, uv).w > 2.5) return -1.; float z = texture(uDepth, uv).r * 2. - 1.; return 2. * .12 * 3000. / (3000.12 - z * 2999.88) - vDeep; }
+float gap() { vec2 uv = gl_FragCoord.xy * uPixel; if (texture(uData, uv).w > 3.5) return -1.; float z = texture(uDepth, uv).r * 2. - 1.; return 2. * .12 * 3000. / (3000.12 - z * 2999.88) - vDeep; }
 `;
 const PUFF = /* glsl */ `${HEAD}
 void main() {

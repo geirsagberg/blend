@@ -63,8 +63,8 @@ export async function createBody() {
   const trunk = new Body(new Rig(bodyModel));
   const pom = new Pom(right.rig);
 
-  const cable = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 6), paint("cable"), PIECES);
-  const hook = repaint(await load("grapple"));
+  const cable = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 6), paint("cable", { line: true }), PIECES);
+  const hook = repaint(await load("grapple"), { line: true });
   cable.frustumCulled = false;
   for (const part of [cable, hook]) part.traverse((node) => node.layers.set(1));
 

@@ -44,7 +44,7 @@ vWorld = (modelMatrix * spot_).xyz;
 `;
 
 const FRAGMENT_HEAD = /* glsl */ `
-layout(location = 1) out highp vec4 outData; // normal in the world (octahedral), how wet, and what it is: 1 world, 2 train, 3 Pim
+layout(location = 1) out highp vec4 outData; // normal in the world (octahedral), how wet, and what it is: 1 world, 2 train, 3 the line, 4 Pim
 in vec3 vWorld; in vec3 vSpot; in vec3 vSpotNormal; in vec2 vCloth; flat in float vOne;
 uniform sampler2D uMap, uRelief, uRustMap;
 uniform float uTile, uBump, uRust, uStain, uGlow, uWet, uRain, uLampPower, uLure; uniform vec2 uCatch; uniform vec3 uSun;
@@ -269,7 +269,7 @@ const KINDS = { room: 1, facade: 2, petal: 3, pitch: 4, water: 5, harlequin: 6, 
 /** Pom's face is glazed, though the model calls it cream like cloth. */
 const HELD_NAMES: Record<string, string> = { cream: "mask", ceramic: "mask" };
 
-type Options = { held?: boolean; grain?: number; flaps?: boolean; catch?: boolean; rides?: boolean; runs?: boolean; own?: boolean };
+type Options = { held?: boolean; line?: boolean; grain?: number; flaps?: boolean; catch?: boolean; rides?: boolean; runs?: boolean; own?: boolean };
 export function paint(name: string, options: Options = {}) {
   const surface = SURFACES[(options.held && HELD_NAMES[name]) || name];
   if (!surface) throw new Error(`No surface called ${name}`);
@@ -277,7 +277,7 @@ export function paint(name: string, options: Options = {}) {
   const material = new THREE.MeshStandardMaterial({ name, color, roughness: rough, metalness: metal, side: THREE.DoubleSide });
   Object.assign(material.defines!, {
     KIND: kind ? KINDS[kind] : 0,
-    THING: options.held ? 3 : options.rides ? 2 : 1,
+    THING: options.held ? 4 : options.line ? 3 : options.rides ? 2 : 1,
     ...(map && { MAPPED: "" }),
     ...(rust && { RUSTS: "" }),
     ...((kind === "harlequin" || kind === "petal" || kind === "leaf") && { USE_UV_: "" }),

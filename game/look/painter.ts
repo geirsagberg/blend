@@ -48,7 +48,7 @@ uniform vec4 uLamp[${LAMPS}]; uniform vec3 uLampColor[${LAMPS}]; uniform float u
 void main() {
   vec3 dir = look(vUv); float cosine = max(.05, dot(dir, uAhead));
   vec4 data = texture(uData, vUv);
-  bool held = data.w > 2.5, open_ = data.w < .5;
+  bool held = data.w > 3.5, open_ = data.w < .5;
   float dist = held ? .4 : open_ ? 2600. : metres(vUv) / cosine;
   vec3 p = uEye + dir * dist;
   float jitter = grain(gl_FragCoord.xy);
@@ -116,7 +116,7 @@ vec4 mirrored(vec3 p, vec3 r, float jitter) {
     vec2 uv = q.xy / q.w * .5 + .5;
     if (q.w < .1 || any(greaterThan(abs(uv - .5), vec2(.5)))) return vec4(0.);
     vec4 data = texture(uData, uv);
-    if (data.w > .5 && data.w < 2.5) {
+    if (data.w > .5 && data.w < 3.5) {
       float d = metres(uv);
       if (d < q.w && q.w - d < 1.2 + t * .2) { vec2 edge = smoothstep(vec2(.5), vec2(.36), abs(uv - .5)); return vec4(min(texture(uColor, uv).rgb, vec3(12.)), edge.x * edge.y); }
     }
@@ -127,17 +127,19 @@ vec4 mirrored(vec3 p, vec3 r, float jitter) {
 void main() {
   vec4 data = texture(uData, vUv); vec3 dir = look(vUv);
   float cosine = max(.05, dot(dir, uAhead));
-  bool held = data.w > 2.5, open_ = data.w < .5;
+  bool held = data.w > 3.5, open_ = data.w < .5;
   vec3 col = texture(uColor, vUv).rgb;
   float jitter = grain(gl_FragCoord.xy);
   // The half-size pictures are read from the neighbors at the same depth.
-  float mine = metres(vUv); vec4 steam = vec4(0.); float shade = 0., total = 0.;
+  float mine = metres(vUv); vec4 steam = vec4(0.); float shade = 0., total = 0., depth = 0.;
   for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) {
     vec2 uv = vUv + vec2(x, y) * uPixel * 2.;
-    float w = 1. / (.02 + abs(metres(uv) - mine) / mine);
-    steam += texture(uSteamed, uv) * w; shade += texture(uShade, uv).r * w; total += w;
+    float there = metres(uv), w = 1. / (.02 + abs(there - mine) / mine);
+    steam += texture(uSteamed, uv) * w; shade += texture(uShade, uv).r * w; depth += there * w; total += w;
   }
   steam /= total; shade /= total;
+  // Something too thin for the half-size picture only gets the steam in front of it.
+  steam = mix(vec4(0., 0., 0., 1.), steam, min(1., mine * total / depth));
   if (held) { c = vec4(col, 1.); return; }
 
   float dist = open_ ? 2600. : mine / cosine;
@@ -187,12 +189,12 @@ precision highp float; in vec2 vAt; in float vDeep, vShow; out vec4 c; uniform h
 void main() {
   vec2 uv = gl_FragCoord.xy * uPixel;
   float z = texture(uDepth, uv).r * 2. - 1., d = 2. * .12 * 3000. / (3000.12 - z * 2999.88);
-  if (d < vDeep || texture(uData, uv).w > 2.5) discard;
+  if (d < vDeep || texture(uData, uv).w > 3.5) discard;
   float a = (1. - vAt.x * vAt.x) * (1. - vAt.y * vAt.y) * vShow * .3;
   c = vec4(uTint * a, a * .4);
 }`;
 
-/** Camera motion blur. Pim's arms stay sharp and never smear into the world. */
+/** Camera motion blur. Pim's arms and the line move with the camera, so they stay sharp and never smear into the world. */
 const MOTION = /* glsl */ `
 precision highp float; in vec2 vUv; out vec4 c;
 uniform sampler2D uColor; uniform mat4 uPrevious; uniform vec3 uCarried; uniform float uShutter;
@@ -235,7 +237,7 @@ uniform sampler2D uColor, uSteamed; uniform vec2 uBrush; uniform float uInk, uHa
 ${VIEW}
 vec3 at(vec2 o) { return texture(uColor, vUv + o * uPixel).rgb; }
 void main() {
-  vec4 data = texture(uData, vUv); bool held = data.w > 2.5, open_ = data.w < .5;
+  vec4 data = texture(uData, vUv); bool held = data.w > 3.5, open_ = data.w < .5;
   float dist = held ? .5 : open_ ? 1000. : metres(vUv), scale = 1. / (900. * uPixel.y);
   float size = mix(uBrush.x, uBrush.y, smoothstep(6., 120., dist)) * scale * (held ? .8 : 1.);
   vec3 col = at(vec2(0.));
@@ -265,7 +267,7 @@ void main() {
     for (int i = 0; i < 4; i++) {
       vec2 o = i == 0 ? vec2(1, 0) : i == 1 ? vec2(-1, 0) : i == 2 ? vec2(0, 1) : vec2(0, -1);
       vec4 s = texture(uData, vUv + o * uPixel * w);
-      if ((s.w > 2.5) != held) { ink = max(ink, held ? 1. : 0.); continue; }
+      if ((s.w > 3.5) != held) { ink = max(ink, held ? 1. : 0.); continue; }
       if (s.w < .5) { ink = max(ink, smoothstep(400., 60., dist)); continue; }
       if (!held) ink = max(ink, smoothstep(.06, .16, abs(metres(vUv + o * uPixel * w) - dist) / dist) * smoothstep(260., 40., dist));
       ink = max(ink, smoothstep(.35, .9, 1. - dot(n, unoct(s.xy))) * (held ? .5 : .8 * smoothstep(90., 10., dist)));
