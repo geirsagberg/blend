@@ -20,6 +20,11 @@ const arch = Array.from({ length: 8 }, (_, i) => {
   return part("steel", 0, (ya + yb) / 2, (a + b) / 2, 2.7, 1.1, Math.hypot(3.6, yb - ya), -Math.atan2(yb - ya, 3.6));
 });
 
+const parapet = [-1, 1].flatMap((s) => [part("slab", s * 8.85, 0.49, 0, 0.42, 0.98, 21), part("slab", 0, 0.49, s * 10.35, 18, 0.98, 0.42)]);
+const chimneys = (high: number) => [part("brick", 3.2, high / 2, -6.2, 1.1, high, 1.1), part("brick", 5.4, high / 2, -6.8, 1.1, high, 1.1)];
+/** A sloping roof from `rise` high down to nothing over `run` meters. */
+const slope = (surface: string, wide: number, z: number, run: number, rise: number, way: number) => part(surface, 0, rise / 2, z, wide, 0.2, Math.hypot(run, rise), way * Math.atan2(rise, run));
+
 export const SHAPES: Record<string, Shape[]> = {
   tree: [part("wood", 0, 1.2, 0, 0.4, 2.4, 0.4)],
   "solar-fan": [part("steel", 0, 7, -1.5, 1.2, 14, 1.2)],
@@ -33,8 +38,28 @@ export const SHAPES: Record<string, Shape[]> = {
     part("wood", 4, 3, 4, 2.9, 6, 2.9),
     part("brick", 3.2, 1.3, -6.2, 1.1, 2.6, 1.1),
     part("brick", 5.4, 1.3, -6.8, 1.1, 2.6, 1.1),
-    ...[-1, 1].flatMap((s) => [part("slab", s * 8.85, 0.49, 0, 0.42, 0.98, 21), part("slab", 0, 0.49, s * 10.35, 18, 0.98, 0.42)]),
+    ...parapet,
   ],
+  "roof-saw": [
+    ...parapet,
+    ...chimneys(4.2),
+    ...[0, 1, 2].flatMap((k) => [slope("zinc", 16.6, 6.5 - k * 6.5, 6.4, 3.4, -1), part("steel", 0, 1.7, 9.67 - k * 6.5, 16.4, 3.4, 0.2)]),
+  ],
+  "roof-gable": [
+    ...chimneys(6),
+    ...[-5.25, 5.25].flatMap((z) => [-1, 1].flatMap((s) => [slope("zinc", 17.6, z + (s * 5.25) / 2, 5.25, 4.6, s), part("brick", s * 8.8, 2.6, z, 0.4, 5.2, 3), part("brick", s * 8.8, 1.2, z, 0.4, 2.4, 8), part("steel", s * 9.5, 3.7, z, 1.5, 0.24, 0.16)])),
+  ],
+  // The drum is round, and three boxes turned over each other come close enough.
+  "roof-works": [
+    ...parapet,
+    ...chimneys(3.4),
+    part("steel", -1.5, 2.95, 3.2, 9.2, 5.9, 4),
+    part("steel", -1.5, 2.95, 3.2, 4, 5.9, 9.2),
+    part("steel", -1.5, 2.95, 3.2, 7, 5.9, 7),
+    part("brick", -6.4, 1.3, -7.6, 3, 2.6, 3.4),
+    part("ceramic", -1.5, 3.6, -6.5, 0.8, 7.2, 0.8),
+  ],
+  "oriel-bay": [part("steel", 0, 1.6, 0.42, 2.3, 3.2, 0.86)],
   "main-run": [part("ceramic", 0, 6, 0, 1.7, 1.8, 12), ...[-1, 1].flatMap((x) => [-4, 4].map((z) => part("steel", x * 1.15, 3, z, 0.24, 6, 0.24)))],
   "main-end": [part("ceramic", 0, 6, 0.4, 1.7, 1.8, 3.2), part("ceramic", 0, 3, -1.2, 1.7, 6, 1.7)],
   "beam-bay": [part("steel", 0, 1.1, 0, 4, 1.4, 1.2)],
@@ -44,6 +69,7 @@ export const SHAPES: Record<string, Shape[]> = {
   "hung-main": [part("ceramic", 0, 2.4, 0, 4, 1.3, 1.15)],
   "jib-crane": [part("steel", 3.75, 0.25, 0, 7.5, 0.5, 0.3), part("steel", 0.18, 1.4, 0, 0.36, 4.4, 0.4)],
   "pier-walk": [part("steel", 0, -0.08, 0.5, 3.4, 0.16, 1), part("steel", 0, 0.55, 0.97, 3.4, 1.1, 0.06)],
+  "service-bay": [part("steel", -0.68, -0.12, 0.62, 4.85, 0.24, 1.24), part("steel", -0.68, 0.55, 1.2, 4.85, 1.1, 0.06), part("steel", 1.75, 0.55, 0.6, 0.06, 1.1, 1.2)],
   "line-pylon": [part("steel", 0, 0.45, 0, 4.4, 0.4, 0.4)],
   "line-wheel": [part("steel", 0, 0.45, 0, 4.4, 0.6, 0.6)],
   "fruit-crates": [part("wood", 0, 0.5, 0, 1.3, 1, 0.9)],

@@ -17,7 +17,10 @@ const VERTEX_MOVE = /* glsl */ `
   transformed.y += .035 * abs(cos(beat)) + .22 * back;
 #endif
 #ifdef FLAPS // washing on a line: free at the bottom, pinned at the top
-  transformed.z += (1. - uv.y) * (sin(uTime * 4.2 + position.x * 1.3) + .6 * sin(uTime * 7.1 + position.x * 2.9)) * .24;
+  // The wind leans on it, and waves run down through the cloth towards the hem.
+  float free = 1. - uv.y;
+  transformed.z += free * free * (.22 + .16 * sin(uTime * 1.1 + position.x * .5)) + free * (sin(uTime * 3.4 + position.x * 1.3 - free * 3.) + .5 * sin(uTime * 6.3 + position.x * 2.9 - free * 5.)) * .11;
+  transformed.y += free * free * .05 * sin(uTime * 3.4 + position.x * 1.3);
 #endif
 `;
 const VERTEX_TAIL = /* glsl */ `
@@ -117,16 +120,19 @@ vec3 glowColor = diffuse;
   diffuseColor.rgb = vec3(.015, .018, .02);
 #elif KIND == 2 // a wall of windows for buildings far away, drawn at the right size for its floors
   if (abs(flatN.y) < .5) {
-    vec2 f = vec2(along, vSpot.y), cell = vec2(3., 3.2), k = floor(f / cell), r = (fract(f / cell) - .5) * cell;
+    // Some houses have single windows, some have narrow ones close together, and workshops have wide ones.
+    float kind2 = fract(vOne * 17.);
+    vec2 cell = vec2(kind2 < .4 ? 3. : kind2 < .7 ? 1.5 : 6., 3.2), pane2 = kind2 < .4 ? vec2(.62, .85) : kind2 < .7 ? vec2(.38, 1.05) : vec2(2.3, .9);
+    vec2 f = vec2(along, vSpot.y), k = floor(f / cell), r = (fract(f / cell) - .5) * cell;
     float h2 = hash(vec3(k, floor(dot(vSpot, abs(flatN)) * .2)));
-    float hole = max(abs(r.x) - .62, abs(r.y - .1) - .85), ledge = smoothstep(.12, .08, abs(r.y + 1.02)) * step(abs(r.x), .85);
+    float hole = max(abs(r.x) - pane2.x, abs(r.y - .1) - pane2.y), ledge = smoothstep(.12, .08, abs(r.y + .17 + pane2.y)) * step(abs(r.x), pane2.x + .23);
     float inside = smoothstep(.02, -.02, hole), rim = smoothstep(.16, .10, hole) - inside;
     diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.35, max(rim, ledge));
     diffuseColor.rgb *= 1. - .35 * smoothstep(.0, -.5, r.y + .9) * (1. - inside);
-    vec2 bars = smoothstep(vec2(.03), vec2(.05), abs(vec2(r.x, r.y - .35)));
+    vec2 bars = smoothstep(vec2(.03), vec2(.05), abs(vec2(kind2 < .7 ? r.x : (fract(r.x / .66 + .5) - .5) * .66, r.y - .35)));
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.018, .022, .026), inside); roughHere = mix(roughHere, .12, inside);
     float on = step(.66, h2) * inside * bars.x * bars.y;
-    glowColor = room(vec2(r.x, r.y - .1), normalize(cameraPosition - vWorld), h2); glowing = on * 1.9;
+    glowColor = room(vec2(kind2 < .7 ? r.x : (fract(r.x / 2. + .5) - .5) * 2., r.y - .1), normalize(cameraPosition - vWorld), h2); glowing = on * 1.9;
     bumpN = normalize(mix(bumpN, flatN, inside));
   }
 #elif KIND == 3 // thin amber glass on a lattice, lit through from behind
@@ -259,6 +265,11 @@ irradiance *= open_; radiance *= open_ * open_;
   // The sun comes through the glass as color.
   float through = pow(max(0., dot(normalize(vWorld - cameraPosition), uSun)), 3.) * .8 + .2;
   reflectedLight.directDiffuse += diffuseColor.rgb * (1. - bar) * through * 2.2 * sunThrough(vWorld, uSun) * uSunColor;
+#endif
+#ifdef FLAPS
+  // Sun on the far side shines through the cloth, less where a fold lies double.
+  float thin = .55 + .45 * abs(normal.z);
+  reflectedLight.directDiffuse += pow(diffuseColor.rgb, vec3(.8)) * thin * uSunColor * sunThrough(vWorld, uSun) * max(0., -dot(inverseTransformDirection(normal, viewMatrix), uSun)) * .42;
 #endif
 `;
 

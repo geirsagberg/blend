@@ -214,22 +214,37 @@ def washing():
     part.tube([(-6, 0, 0), (0, 0, -0.25), (6, 0, 0)], 0.035, "ink", 5)
     rng = random.Random(21)
     x = -5.4
-    colors = ["awning", "awning_gold", "indigo", "coral", "teal_cloth", "purple", "cream"]
+    colors = ["awning", "awning_gold", "indigo", "coral", "teal_cloth", "purple", "cream", "cream"]
+    color = None
+    line = lambda at: -0.25 * (1 - (at / 6) ** 2) - 0.02
     while x < 5:
-        w, h = rng.uniform(0.7, 1.6), rng.uniform(0.9, 1.9)
-        sag = -0.25 * (1 - (x / 6) ** 2) - 0.04
-        rows, cols = 6, 4
+        w, h = rng.choice([(1.7, 1.9), (1.2, 1.5), (0.75, 1.0), (0.6, 0.75), (1.0, 1.25)])
+        w, h = w * rng.uniform(0.9, 1.1), h * rng.uniform(0.9, 1.1)
+        # Pegs hold the cloth, and between them its edge droops and gathers into folds that open towards the hem.
+        spans = max(1, round(w / 0.55))
+        rows, cols = 9, spans * 6
+        slant, turn = rng.uniform(-0.05, 0.05), rng.uniform(0, 6)
         verts, uvs, faces = [], [], []
         for r in range(rows + 1):
+            v = r / rows
             for c in range(cols + 1):
-                verts.append((x + w * c / cols, 0, sag - h * r / rows))
-                uvs.append((c / cols, 1 - r / rows))
+                u = c / cols
+                between = math.sin(math.pi * u * spans) ** 2
+                fold = math.sin(TAU * u * spans + turn) * 0.045 + math.sin(TAU * u * spans * 0.5 + turn * 2) * 0.05 * v
+                at = x + w * (0.5 + (u - 0.5) * (1 - 0.07 * math.sin(math.pi * v)))
+                drop = 0.085 * between * (1 - 0.6 * v) + slant * u * v + 0.03 * math.sin(TAU * u * spans + turn) * v
+                verts.append((at, fold * min(1, 0.25 + v * 1.6), line(at) - h * v - drop))
+                uvs.append((u, 1 - v))
         for r in range(rows):
             for c in range(cols):
                 a = r * (cols + 1) + c
                 faces.append((a, a + 1, a + cols + 2, a + cols + 1))
-        part.add(verts, faces, rng.choice(colors), True, uvs)
-        x += w + rng.uniform(0.1, 0.5)
+        color = rng.choice([c for c in colors if c != color])
+        part.add(verts, faces, color, True, uvs)
+        for k in range(spans + 1):
+            at = x + w * k / spans
+            part.box((at, 0, line(at) - 0.01), (0.025, 0.05, 0.11), "wood")
+        x += w + rng.uniform(0.08, 0.4)
     return part.build()
 
 
@@ -425,11 +440,7 @@ def main_end():
 def roof_top():
     """What stands on a roof 18 m by 21 m: a parapet, a water tank, vents and a stair hut. The roof is at z = 0."""
     part = Part("roof_top")
-    for s in (-1, 1):
-        part.box((s * 8.85, 0, 0.45), (0.3, 21, 0.9), "brick_dark")
-        part.box((0, s * 10.35, 0.45), (18, 0.3, 0.9), "brick_dark")
-        part.box((s * 8.85, 0, 0.94), (0.42, 21.1, 0.08), "slab")
-        part.box((0, s * 10.35, 0.94), (18.1, 0.42, 0.08), "slab")
+    parapet(part)
     part.box((-4.6, 5.4, 1.3), (3.4, 4.4, 2.6), "brick")
     part.box((-4.6, 5.4, 2.66), (3.8, 4.8, 0.14), "roof")
     part.box((-4.6, 3.18, 1.05), (0.95, 0.06, 2.1), "steel")
@@ -804,4 +815,218 @@ def fruit_crates():
     part.at(1.35, 0.1, 0, rz=-0.3)
     crate(part, 0, 0, 0, 7)
     part.at()
+    return part.build()
+
+
+def service_bay():
+    """A walk 5 m wide on the face of a great pier, with a lit door, a valve, gauges and lamps. It faces -Y; the pier's face is at y = 0.
+    The walk reaches past the pier at -X, where a steam main comes down at x = -2.4, y = 1.7."""
+    part = Part("service_bay")
+    left, right = -3.1, 1.75
+    middle, wide = (left + right) / 2, right - left
+    part.box((middle, -0.62, -0.04), (wide, 1.24, 0.08), "grating")
+    for y in (-0.05, -1.22):
+        part.box((middle, y, -0.12), (wide, 0.09, 0.24), "girder")
+    for x in (-1.6, 0, 1.6):
+        part.box((x, -0.62, -0.14), (0.1, 1.2, 0.2), "girder")
+        part.box((x, -0.04, -0.75), (0.24, 0.08, 1.4), "girder")
+        part.beam((x, -0.06, -1.35), (x, -1.12, -0.24), 0.13, "girder")
+        rivets(part, [(x + s * 0.07, -0.09, z) for s in (-1, 1) for z in (-1.35, -1.1, -0.5, -0.3)])
+    # The rail bends around both ends.
+    for z in (0.12, 0.6, 1.1):
+        r = 0.03 if z > 0.2 else 0.045
+        part.tube(rounded_path([(right, -0.02, z), (right, -1.2, z), (left, -1.2, z), (left, 0.6, z)], 0.14, 4), r, "steel", 8)
+    for x in (left, -1.95, -0.75, 0.5, right):
+        part.box((x, -1.2, 0.55), (0.055, 0.055, 1.1), "steel")
+    # The door stands in a deep frame, with a lit pane in it and one above.
+    part.box((0.35, -0.05, 1.42), (1.5, 0.16, 2.84), "slab")
+    part.box((0.35, -0.12, 1.33), (1.16, 0.08, 2.66), "steel")
+    part.box((0.35, -0.15, 1.04), (1.0, 0.06, 2.06), "girder")
+    part.box((0.35, -0.17, 2.36), (0.96, 0.04, 0.4), "window")
+    part.box((0.35, -0.185, 1.55), (0.5, 0.02, 0.62), "window")
+    for x in (0.1, 0.35, 0.6):
+        part.box((x, -0.2, 1.55), (0.025, 0.02, 0.62), "steel")
+    part.box((0.35, -0.19, 0.3), (0.86, 0.02, 0.4), "brass")
+    part.box((0.74, -0.21, 1.02), (0.05, 0.08, 0.2), "brass")
+    rivets(part, [(0.35 + s * 0.46, -0.185, 0.12 + k * 0.23) for s in (-1, 1) for k in range(9)], size=0.035)
+    # A swan-neck lamp over the door.
+    part.tube(rounded_path([(1.35, -0.05, 1.3), (1.35, -0.05, 3.5), (1.35, -0.75, 3.5), (1.35, -0.75, 3.25)], 0.2, 6), 0.03, "steel", 8)
+    part.box((1.35, -0.07, 1.25), (0.3, 0.14, 0.46), "steel")
+    part.tube([(1.35, -0.75, 3.28), (1.35, -0.75, 3.2), (1.35, -0.75, 3.04)], [0.06, 0.12, 0.34], "steel", 16)
+    part.tube([(1.35, -0.75, 3.06), (1.35, -0.75, 3.0)], 0.17, "lamp", 14)
+    # A branch from the main feeds the gauges, through a valve with a red wheel.
+    part.tube(rounded_path([(-2.4, 1.2, 1.15), (-2.4, -0.35, 1.15), (-1.0, -0.35, 1.15), (-1.0, -0.35, 5.6)], 0.3, 6), 0.13, "ceramic", 14)
+    for a, b in (((-2.4, 0.55, 1.15), (-2.4, 0.43, 1.15)), ((-1.85, -0.35, 1.15), (-1.73, -0.35, 1.15)), ((-1.0, -0.35, 2.2), (-1.0, -0.35, 2.32)), ((-1.0, -0.35, 4.2), (-1.0, -0.35, 4.32))):
+        ring(part, a, b, 0.19)
+    for z in (2.26, 4.26):
+        part.box((-1.0, -0.12, z), (0.3, 0.24, 0.1), "steel")
+    part.tube([(-1.5, -0.35, 1.15), (-1.5, -0.78, 1.15)], 0.035, "brass", 8)
+    wheel = [(-1.5 + 0.24 * math.cos(TAU * i / 18), -0.78, 1.15 + 0.24 * math.sin(TAU * i / 18)) for i in range(19)]
+    part.tube(wheel, 0.028, "livery", 6, caps=False)
+    for i in range(3):
+        c, s = 0.24 * math.cos(math.pi * i / 3), 0.24 * math.sin(math.pi * i / 3)
+        part.beam((-1.5 - c, -0.78, 1.15 - s), (-1.5 + c, -0.78, 1.15 + s), 0.03, "livery")
+    for x, z in ((-0.62, 1.75), (-0.62, 2.1)):
+        part.tube([(x, -0.02, z), (x, -0.12, z)], 0.14, "brass", 16, smooth=False)
+        part.tube([(x, -0.12, z), (x, -0.13, z)], 0.115, "cream", 16, smooth=False)
+        part.beam((x, -0.135, z), (x + 0.06, -0.135, z + 0.07), 0.014, "ink")
+    # A second lamp under the walk lights the brackets and the pier below.
+    part.tube([(-0.8, -0.6, -0.16), (-0.8, -0.6, -0.36)], [0.06, 0.2], "steel", 14)
+    part.tube([(-0.8, -0.6, -0.35), (-0.8, -0.6, -0.4)], 0.13, "lamp", 12)
+    return part.build()
+
+
+def loft_bay():
+    """One floor of a warehouse, 5.25 m wide and 3.2 m tall, with a steel window from pier to pier. It faces -Y."""
+    part = Part("loft_bay")
+    wall_around(part, 5.25, 3.2, [(0, 1.72, 4.3, 2.1)], 0.3, "brick")
+    window(part, 0, 0.1, 1.72, 4.3, 2.1, bars=6)
+    for z in (1.25, 1.75):
+        part.box((0, 0.19, z), (4.3, 0.05, 0.03), "frame")
+    # The middle panes open for air.
+    part.box((0, 0.1, 2.0), (1.2, 0.05, 0.05), "frame")
+    part.box((0, -0.04, 0.6), (4.5, 0.26, 0.13), "slab")
+    part.box((0, -0.02, 2.95), (5.25, 0.12, 0.3), "girder")
+    rivets(part, [(-2.4 + i * 0.4, -0.09, z) for i in range(13) for z in (2.86, 3.04)], size=0.04)
+    part.box((-2.62, -0.08, 1.6), (0.7, 0.26, 3.2), "brick")
+    return part.build()
+
+
+def tall_bay():
+    """Two floors behind one tall window between slim piers, 2.625 m wide and 6.4 m tall. It faces -Y."""
+    part = Part("tall_bay")
+    wall_around(part, 2.625, 6.4, [(0, 3.2, 1.35, 5.0)], 0.3, "brick")
+    window(part, 0, 0.12, 4.45, 1.35, 2.5)
+    window(part, 0, 0.12, 1.7, 1.35, 2.0)
+    part.box((0, 0.16, 2.95), (1.35, 0.1, 0.52), "glaze")
+    part.box((0, -0.04, 0.63), (1.55, 0.26, 0.14), "slab")
+    part.box((0, -0.03, 5.82), (1.6, 0.16, 0.24), "slab")
+    part.box((-1.3125, -0.14, 3.2), (0.6, 0.36, 6.4), "brick")
+    part.box((-1.3125, -0.18, 6.22), (0.74, 0.46, 0.2), "slab")
+    part.box((0, -0.03, 6.25), (2.625, 0.14, 0.14), "brick_dark")
+    return part.build()
+
+
+def oriel_bay():
+    """The same bay as `street_bay` with a glazed room that stands out from the wall."""
+    part = Part("oriel_bay")
+    part.box((0, 0.12, 1.6), (3, 0.24, 3.2), "brick")
+    part.box((-1.5, -0.03, 1.6), (0.34, 0.12, 3.2), "brick")
+    part.box((0, -0.42, 0.42), (2.3, 0.86, 0.84), "girder")
+    part.box((0, -0.42, 3.02), (2.4, 0.92, 0.3), "girder")
+    part.box((0, -0.42, 0.9), (2.4, 0.94, 0.1), "slab")
+    part.box((0, -0.78, 1.9), (2.1, 0.02, 1.95), "pane")
+    for s in (-1, 1):
+        part.box((s * 1.08, -0.4, 1.9), (0.02, 0.76, 1.95), "pane")
+        part.box((s * 1.09, -0.8, 1.9), (0.12, 0.12, 1.95), "frame")
+    for x in (-0.36, 0.36):
+        part.box((x, -0.8, 1.9), (0.07, 0.07, 1.95), "frame")
+    part.box((0, -0.8, 2.3), (2.1, 0.06, 0.05), "frame")
+    return part.build()
+
+
+def parapet(part):
+    """The low wall around a roof 18 m by 21 m, under coping stones."""
+    for s in (-1, 1):
+        part.box((s * 8.85, 0, 0.45), (0.3, 21, 0.9), "brick_dark")
+        part.box((0, s * 10.35, 0.45), (18, 0.3, 0.9), "brick_dark")
+        part.box((s * 8.85, 0, 0.94), (0.42, 21.1, 0.08), "slab")
+        part.box((0, s * 10.35, 0.94), (18.1, 0.42, 0.08), "slab")
+
+
+def chimneys(part, height):
+    for x, y in ((3.2, 6.2), (5.4, 6.8)):
+        part.box((x, y, height / 2), (1.1, 1.1, height), "brick")
+        part.box((x, y, height), (1.3, 1.3, 0.16), "slab")
+        part.tube([(x, y, height), (x, y, height + 1.1)], [0.3, 0.26], "ceramic", 14)
+
+
+def sawtooth_roof():
+    """A workshop roof of three teeth, 18 m by 21 m. Their glass faces -Y."""
+    part = Part("sawtooth_roof")
+    parapet(part)
+    deep, high = 6.5, 3.4
+    for k in range(3):
+        y = -9.75 + k * deep
+        slope = math.atan2(high, deep - 0.1)
+        long = math.hypot(high, deep - 0.1)
+        part.at(0, y + deep / 2, high / 2, rx=-slope)
+        part.box((0, 0, 0), (16.6, long, 0.16), "corrugated")
+        part.at()
+        for s in (-1, 1):
+            x = s * 8.15
+            part.add([(x, y, 0), (x, y + deep - 0.1, 0), (x, y, high)], [(0, 1, 2)], "brick", False)
+        part.box((0, y + 0.06, 0.4), (16.4, 0.2, 0.8), "brick")
+        part.box((0, y + 0.08, 2.0), (16.3, 0.02, 2.5), "window")
+        for i in range(14):
+            part.box((-8.12 + i * 16.24 / 13, y + 0.03, 2.0), (0.09 if i % 3 else 0.2, 0.12, 2.5), "frame")
+        for z in (0.82, 1.65, 2.45, 3.25):
+            part.box((0, y + 0.03, z), (16.4, 0.12, 0.07), "frame")
+        part.box((0, y - 0.05, high), (16.8, 0.4, 0.12), "zinc")
+    chimneys(part, 4.2)
+    return part.build()
+
+
+def gable_roof():
+    """Two steep roofs side by side, 18 m by 21 m, whose gables face the street at both ends of X."""
+    part = Part("gable_roof")
+    high, run = 4.6, 5.25
+    slope, long = math.atan2(high, run), math.hypot(high, run)
+    for y in (-5.25, 5.25):
+        for s in (-1, 1):
+            part.at(0, y + s * run / 2, high / 2 + 0.1, rx=-s * slope)
+            part.box((0, 0, 0), (17.6, long + 0.1, 0.16), "roof")
+            for k in range(9):
+                part.box((-8.4 + k * 2.1, 0, 0.1), (0.05, long, 0.06), "zinc")
+            part.at()
+        part.box((0, y, high + 0.16), (17.7, 0.4, 0.14), "zinc")
+        for s in (-1, 1):
+            x = s * 8.8
+            # The gable stands a little higher than the roof behind it, under a stepped coping.
+            rim = 0.55
+            for face in (x - 0.17, x + 0.17):
+                part.add([(face, y - run, 0), (face, y + run, 0), (face, y + run, rim), (face, y + 0.5, high + rim), (face, y - 0.5, high + rim), (face, y - run, rim)], [(0, 1, 2, 3, 4, 5)], "brick", False)
+            for t in (-1, 1):
+                part.at(x, y + t * (run + 0.5) / 2, high / 2 + rim, rx=-t * math.atan2(high, run - 0.5))
+                part.box((0, 0, 0.04), (0.5, math.hypot(high, run - 0.5) + 0.1, 0.12), "slab")
+                part.at()
+            part.box((x, y, high + rim + 0.05), (0.5, 1.2, 0.14), "slab")
+            # A round window, and a beam to hoist goods by.
+            out = x + s * 0.2
+            part.tube([(out - s * 0.06, y, 2.2), (out + s * 0.02, y, 2.2)], 0.92, "slab", 24, smooth=False)
+            part.tube([(out, y, 2.2), (out + s * 0.04, y, 2.2)], 0.74, "window", 24, smooth=False)
+            part.box((out + s * 0.05, y, 2.2), (0.04, 0.06, 1.48), "frame")
+            part.box((out + s * 0.05, y, 2.2), (0.04, 1.48, 0.06), "frame")
+            part.box((x + s * 0.7, y, 3.7), (1.5, 0.16, 0.24), "girder")
+    chimneys(part, 6.0)
+    return part.build()
+
+
+def works_roof():
+    """A steam works on a roof 18 m by 21 m: a great riveted drum that stores pressure, with a gallery, a stack and pipes."""
+    part = Part("works_roof")
+    parapet(part)
+    c = (-1.5, -3.2)
+    part.tube([(*c, 0), (*c, 0.5)], 5.3, "concrete", 40, smooth=False)
+    part.tube([(*c, 0.5), (*c, 5.2)], 4.8, "livery", 40)
+    part.tube([(*c, 5.2), (*c, 5.9), (*c, 6.3)], [4.8, 3.4, 0.3], "livery", 40)
+    for z in (0.6, 2.1, 3.6, 5.1):
+        part.tube([(*c, z), (*c, z + 0.16)], 4.88, "brass" if z in (0.6, 5.1) else "steel", 40, smooth=False)
+    for z in (1.0, 2.5, 4.0):
+        for i in range(40):
+            a = TAU * i / 40
+            part.box((c[0] + 4.82 * math.cos(a), c[1] + 4.82 * math.sin(a), z), (0.09, 0.09, 0.09), "livery")
+    # A gallery runs around the top.
+    for z in (5.75, 6.25):
+        part.tube([(c[0] + 4.7 * math.cos(TAU * i / 40), c[1] + 4.7 * math.sin(TAU * i / 40), z) for i in range(41)], 0.035, "steel", 6, caps=False)
+    for i in range(20):
+        a = TAU * i / 20
+        part.box((c[0] + 4.7 * math.cos(a), c[1] + 4.7 * math.sin(a), 5.75), (0.05, 0.05, 1.0), "steel")
+    part.tube(rounded_path([(*c, 6.2), (*c, 7.4), (c[0], 6.5, 7.4), (c[0], 6.5, 0)], 0.9, 8), 0.42, "ceramic", 18, caps=False)
+    for a, b in (((c[0], 1.0, 7.4), (c[0], 1.2, 7.4)), ((c[0], 6.5, 3.4), (c[0], 6.5, 3.6)), ((c[0], 6.5, 0), (c[0], 6.5, 0.2))):
+        ring(part, a, b, 0.52)
+    part.box((-6.4, 7.6, 1.3), (3.0, 3.4, 2.6), "brick")
+    part.box((-6.4, 7.6, 2.66), (3.4, 3.8, 0.14), "roof")
+    part.box((-6.4, 5.88, 1.05), (0.95, 0.06, 2.1), "girder")
+    chimneys(part, 3.4)
     return part.build()

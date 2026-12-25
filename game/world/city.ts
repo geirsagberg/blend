@@ -28,6 +28,14 @@ const FLOOR = 3.2;
 /** What the houses are built of. Most are brick. */
 const WALLS = ["brick", "brick_ochre", "brick", "plaster"];
 const facadeOf = (wall: string) => wall.replace("brick", "facade").replace("plaster", "facade_plaster");
+/** The houses along the street, left and right by turns: how their windows are set, and what stands on top. Those that carry a
+ * pylon of the orchard line have a flat roof. Homes have small windows, some with glazed rooms that stand out from the wall. */
+const HOUSES = [
+  ["loft", "roof-saw"], ["oriel", "roof-gable"], ["home", "roof-top"], ["tall", "roof-works"], ["tall", "roof-gable"],
+  ["loft", "roof-saw"], ["loft", "roof-works"], ["oriel", "roof-top"], ["home", "roof-top"], ["oriel", "roof-gable"],
+  ["loft", "roof-saw"], ["tall", "roof-works"], ["oriel", "roof-top"], ["home", "roof-saw"], ["tall", "roof-gable"],
+  ["loft", "roof-gable"], ["home", "roof-top"], ["loft", "roof-saw"], ["oriel", "roof-top"], ["tall", "roof-top"],
+].map(([style, roof]) => ({ style, roof }));
 /** The pictures on the sheet of marks, row by row. */
 const [ESTUARY, CITRUS, TRAIN, , THREE, TWELVE, SEVEN, DANGER, RUNOFF, RUST, SALTS, MOSS, GRATE, COVER, PATCH] = Array.from({ length: 16 }, (_, i) => i);
 
@@ -109,9 +117,15 @@ function layOut() {
     const top = center.y + half.y;
     trim("brick_red", boxAt(center.x, top - 0.1, center.z, half.x * 2 - 0.04, half.y * 2 - 0.1, half.z * 2 - 0.05));
     coping(center.x, top, center.z, half.x * 2, half.z * 2);
-    for (const s of [-1, 1]) for (let x = 1 + wear() * 2 - half.x; x < half.x - 1; x += 3 + wear() * 5) {
-      const high = 0.2 + wear() * 0.25;
-      mark(wear() < 0.6 ? SALTS : MOSS, x, top - half.y * 2 + high / 2, center.z + s * (half.z - 0.025), 0.7 + wear(), high, s < 0 ? Math.PI : 0);
+    // Water finds the joints between the stones, runs down from there and feeds moss at the foot.
+    const stones = Math.round(half.x * 2);
+    for (const s of [-1, 1]) for (let i = 1 + Math.floor(wear() * 3); i < stones; i += 2 + Math.floor(wear() * 4)) {
+      const x = center.x + (i / stones - 0.5) * half.x * 2;
+      const [z, turn] = [center.z + s * (half.z - 0.025), s < 0 ? Math.PI : 0];
+      const down = (half.y * 2 - 0.1) * (0.45 + 0.5 * wear());
+      mark(RUNOFF, x, top - 0.06 - down / 2, z, 0.18 + wear() * 0.3, down, turn);
+      const high = 0.1 + wear() * 0.16;
+      if (wear() < 0.7) mark(MOSS, x + wear() * 0.3 - 0.15, top - half.y * 2 + high / 2, z, 0.3 + wear() * 0.8, high, turn);
     }
   }
   // Glazed troughs with a rim to sit on.
@@ -395,6 +409,23 @@ function layOut() {
     main("hung-main", a, b, wall);
     hold(...[a, b].map((end) => end.clone().setY(y + 1.5)));
   }
+  // Where a main comes down at the edge of a deck, a great pier holds a service bay. `side` is which side of the main the pier is on.
+  for (const [mainX, mainZ, under, walk, side, facing] of [[8.85, -99.5, 24.5, 17.6, 1, 1], [-4.85, -23.5, 26.5, 19.4, -1, -1]]) {
+    const wide = 3.54;
+    const x = mainX + side * (0.62 + wide / 2);
+    const z = mainZ + facing * 1.7;
+    const foot = pier("boards", x, under, z - (facing * wide) / 2, wide);
+    // Every pour of concrete left a joint.
+    for (let y = walk - 2.4; y > foot + 2; y -= 4.8) trim("concrete_dark", boxAt(x, y, z - (facing * wide) / 2, wide + 0.05, 0.07, wide + 0.05));
+    put("service-bay", { x, y: walk, z, turn: facing > 0 ? 0 : Math.PI });
+    light(x + facing * 1.35, walk + 2.7, z + facing * 1.1, 15, AMBER, 1.9);
+    light(x - facing * 0.8, walk - 0.9, z + facing * 0.9, 9, AMBER, 1);
+    // One more lights the vaults from below.
+    light(x - facing * 1.5, under - 2.6, z + facing * 2.4, 11, PALE, 0.9);
+    mark(side > 0 ? SEVEN : THREE, x + facing * 1.1, walk - 2.7, z, 1.2, 1.1, facing > 0 ? 0 : Math.PI);
+    mark(RUNOFF, x - facing * 0.9, walk - 1.8, z, 1.5, 3, facing > 0 ? 0 : Math.PI);
+    mark(DANGER, x - facing * 0.62, walk + 1.25, z, 0.26, 0.24, facing > 0 ? 0 : Math.PI);
+  }
   // Trusses take the power from the fans across to the next deck, from pier to pier.
   for (const [ax, az, y, bx, bz] of [[-30.6, -34, 27, -6.9, -33.5], [11, -18.5, 21.4, 42.6, -26], [-31.6, -103.5, 21.4, -10.4, -99.5], [10.4, -99.5, 19.4, 32.6, -117.5]]) {
     const [a, b] = [new Vector3(ax, y, az), new Vector3(bx, y, bz)];
@@ -467,17 +498,32 @@ function layOut() {
     const hall = i % 4 === 0 || i % 4 === 3;
     const wall = WALLS[(i + (i >> 2)) % 4];
     if (hall) for (const dz of [-7, 0, 7]) put(`hall-bay/${wall}`, { x: face - side * 0.45, y: STREET, z: center.z + dz, turn });
-    for (let floor = hall ? 3 : 0; floor < floors; floor++)
+    const front = (name: string, floor: number, count: number, width: number) => {
+      for (let b = 0; b < count; b++) place(`${name}/${wall}`, matrixAt({ x: face - side * 0.24, y: STREET + floor * FLOOR, z: center.z + ((b + 0.5) / count - 0.5) * 21, turn }).scale(new Vector3(21 / count / width, 1, 1)));
+    };
+    const { style, roof } = HOUSES[i];
+    for (let floor = hall ? 3 : 0; floor < floors; floor++) {
+      if (floor && style === "loft") {
+        front("loft-bay", floor, 4, 5.25);
+        continue;
+      }
+      if (floor && style === "tall" && floor + 1 < floors) {
+        front("tall-bay", floor++, 8, 2.625);
+        continue;
+      }
       for (let b = 0; b < 7; b++) {
         const z = center.z + (b - 3) * 3;
         const door = beams.some(({ a, b, bridge }) => bridge && Math.abs((side < 0 ? a : b).z - z) < 1 && Math.abs(a.y + 2.05 - STREET - floor * FLOOR) < 0.5);
         if (door) light(face - side * 1, STREET + floor * FLOOR + 2.6, z, 9, AMBER, 0.7);
-        const kind = door ? "door-bay" : floor === 0 ? "shop-bay" : (b * 3 + floor * 5 + i) % 7 === 0 && floor < floors - 1 ? "balcony-bay" : "street-bay";
+        const kind = door ? "door-bay" : floor === 0 ? "shop-bay" : style === "oriel" && b % 4 === 1 && floor < floors - 1 ? "oriel-bay" : (b * 3 + floor * 5 + i) % 7 === 0 && floor < floors - 1 ? "balcony-bay" : "street-bay";
         put(`${kind}/${wall}`, { x: face - side * 0.24, y: STREET + floor * FLOOR, z, turn });
       }
+    }
+    // Rain runs down from the gutter at each end of the front.
+    for (const s of [-1, 1]) trim("zinc", boxAt(face - side * 0.42, top - 0.4, center.z + s * 10.35, 0.15, top - 0.4 - STREET, 0.15));
     build("slab", boxAt(center.x, top + 0.02, center.z, half.x * 2 + 0.9, 0.5, half.z * 2 + 0.9));
-    put("roof-top", { x: center.x, y: top, z: center.z });
-    vents.push({ at: new Vector3(center.x + 4.3, top + 2.8, center.z - 6.5), size: 5, rise: 13 });
+    put(roof, { x: center.x, y: top, z: center.z });
+    vents.push({ at: new Vector3(center.x + 4.3, top + (roof === "roof-gable" ? 7 : roof === "roof-saw" ? 5.2 : roof === "roof-works" ? 4.4 : 2.8), center.z - 6.5), size: 5, rise: 13 });
     // Some workshops lift their goods with a crane on the wall.
     if ([2, 3, 4, 7, 10, 15, 18].includes(i)) {
       const [x, y, z] = [face - side * 0.3, STREET + FLOOR * Math.min(8, floors - 2), center.z + 4.5];
