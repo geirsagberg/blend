@@ -1,10 +1,12 @@
 import { createGame } from "./game";
 import type { Input } from "./movement/player";
+import { FINISHES, WEATHERS, styleFrom } from "./look/style";
 import { createSound } from "./sound/sound";
 
 const canvas = document.querySelector("canvas")!;
 const cover = document.querySelector("button")!;
-const game = await createGame(canvas);
+const style = styleFrom(location.search);
+const game = await createGame(canvas, style);
 
 const input: Input = { move: { x: 0, y: 0 }, yaw: 0, pitch: 0, jump: false, hook: false };
 const held = new Set<string>();
@@ -40,6 +42,11 @@ document.addEventListener("keydown", (event) => {
   if (!playing()) return;
   held.add(event.code);
   if (!event.repeat) tapped.add(event.code);
+  // 1-3 change the weather and 4-6 the finish, to compare them on the same spot.
+  const picked = Number(event.key) - 1;
+  const weather = Object.keys(WEATHERS)[picked] as keyof typeof WEATHERS | undefined;
+  const finish = Object.keys(FINISHES)[picked - 3] as keyof typeof FINISHES | undefined;
+  if (weather || finish) game.setStyle(Object.assign(style, weather && { weather }, finish && { finish }));
   event.preventDefault();
 });
 document.addEventListener("keyup", (event) => held.delete(event.code));

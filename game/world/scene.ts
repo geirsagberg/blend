@@ -1,9 +1,11 @@
-// Dresses the level: white Saltcourt in the sun above, the lamplit streets below, and the trains that join them.
+// Dresses the level: terraces in the sun on tall piers, stepped homes up the valley sides, brick streets and steam mains
+// below, and the trains that join them. Everything stands on something: `floorAt` finds what is under a pier.
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { LAMPS, SHAFTS } from "../look/light";
+import { LAMPS } from "../look/air";
+import { drifting } from "../look/drift";
 import { paint, shared } from "../look/paint";
-import { type Box, CARS, FIRST_CAR, STEAM, STREET, TRACK_LENGTH, TRAINS, alongTrack, beams, placeCar, solids } from "./level";
+import { type Box, CARS, FIRST_CAR, STREET, TRACK_LENGTH, TRAINS, alongTrack, beams, placeCar, solids } from "./level";
 import { type Spot, load, matrixAt, scatter } from "./models";
 
 export function random(seed: number) {
@@ -15,11 +17,22 @@ export function random(seed: number) {
   };
 }
 
-const AMBER = [1, 0.52, 0.2];
-const ROSE = [1, 0.22, 0.38];
-const AQUA = [0.16, 0.78, 0.76];
-export type Lamp = { at: THREE.Vector3; reach: number; color: THREE.Vector3 };
+const AMBER = [1, 0.55, 0.22];
+const PALE = [1, 0.74, 0.46];
+type Lamp = { at: THREE.Vector3; reach: number; color: THREE.Vector3 };
 
+/** The lower city lies on this, and the estuary laps at its quay. */
+const GROUND = STREET - 2;
+const WATER = GROUND - 3;
+const QUAY = -470;
+/** The valley sides start here and climb 0.8 m for every meter. */
+const FOOT = 114;
+const SLOPE = 0.8;
+const FLOOR = 3.2;
+
+const boxAt = (x: number, top: number, z: number, width: number, height: number, depth: number): Box => ({
+  center: new THREE.Vector3(x, top - height / 2, z), half: new THREE.Vector3(width / 2, height / 2, depth / 2), turn: new THREE.Quaternion(), surface: "wall",
+});
 const boxGeometry = ({ center, half }: Box) => new THREE.BoxGeometry(half.x * 2, half.y * 2, half.z * 2).translate(center.x, center.y, center.z);
 
 const track = Array.from({ length: Math.round(TRACK_LENGTH / 6) }, (_, i) => {
@@ -30,184 +43,267 @@ const clearOfTrack = (x: number, z: number, gap: number) => track.every(({ at })
 
 export async function buildWorld() {
   const world = new THREE.Scene();
-  const above = new THREE.Group();
-  const below = new THREE.Group();
-  const both = new THREE.Group();
-  world.add(above, below, both);
+  const air = new THREE.Scene();
   const roll = random(5);
   const lamps: Lamp[] = [];
   const light = (x: number, y: number, z: number, reach: number, color: number[], power = 1) =>
     lamps.push({ at: new THREE.Vector3(x, y, z), reach, color: new THREE.Vector3(...color).multiplyScalar(power) });
 
-  const spots = new Map<THREE.Group, Map<string, THREE.Matrix4[]>>([above, below, both].map((g) => [g, new Map()]));
-  const place = (group: THREE.Group, name: string, matrix: THREE.Matrix4) => {
-    const names = spots.get(group)!;
-    names.set(name, [...(names.get(name) ?? []), matrix]);
-  };
-  const put = (group: THREE.Group, name: string, spot: Spot) => place(group, name, matrixAt(spot));
+  const spots = new Map<string, THREE.Matrix4[]>();
+  const place = (name: string, matrix: THREE.Matrix4) => spots.set(name, [...(spots.get(name) ?? []), matrix]);
+  const put = (name: string, spot: Spot) => place(name, matrixAt(spot));
 
+  // Boxes are gathered by what they are made of and drawn together.
+  const built = new Map<string, Box[]>();
+  const build = (surface: string, ...boxes: Box[]) => {
+    built.set(surface, [...(built.get(surface) ?? []), ...boxes]);
+  };
   // What Pim can touch is drawn from the same boxes that stop them.
   const fixed = solids.slice(0, FIRST_CAR);
-  const draw = (group: THREE.Group, name: string, boxes: Box[], color: string) => {
-    const mesh = new THREE.Mesh(mergeGeometries(boxes.map(boxGeometry)), paint(name, { color: new THREE.Color(color), grain: 0.35 }));
-    group.add(mesh);
-  };
   const of = (...surfaces: string[]) => fixed.filter((b) => surfaces.includes(b.surface));
-  draw(above, "terrace", of("terrace", "wall", "planter"), "#fbf5e9");
-  draw(above, "pitch", of("pitch"), "#fbf5e9");
-  draw(below, "street", of("street", "stop"), "#4b5470");
-  draw(both, "tower", of("tower"), "#ffffff");
+  build("terrace", ...of("terrace"));
+  build("wall", ...of("wall", "planter"));
+  for (const { center, half } of of("pitch")) {
+    const top = center.y + half.y;
+    build("pitch", boxAt(center.x, top, center.z, half.x * 2 - 0.5, 0.3, half.z * 2 - 0.5));
+    build("wall", boxAt(center.x, top - 0.02, center.z, half.x * 2, half.y * 2 - 0.02, half.z * 2));
+  }
+  build("street", ...of("street"));
+  // The tram stop climbs in brick steps with worn stone on top.
+  for (const { center, half } of of("stop")) {
+    const top = center.y + half.y;
+    build("slab", boxAt(center.x, top, center.z, half.x * 2, 0.35, half.z * 2));
+    build("brick", boxAt(center.x, top - 0.35, center.z, half.x * 2 - 0.3, half.y * 2 - 0.35, half.z * 2 - (half.z > 5 ? 0.3 : 0)));
+  }
+  build("facade", ...of("tower"));
 
-  // ---------------------------------------------------------------- above
+  // ---------------------------------------------------------------- the lower city
+  build("ground", boxAt(0, GROUND, (170 + QUAY) / 2, 2 * FOOT + 30, 8, 170 - QUAY));
+  const blocks: Box[] = [];
+  const free = (x: number, z: number, wide: number, deep: number) => [...blocks, ...of("tower", "street")].every((b) => Math.abs(b.center.x - x) > b.half.x + wide / 2 + 5 || Math.abs(b.center.z - z) > b.half.z + deep / 2 + 5);
+  for (let i = 0; i < 2400; i++) {
+    const x = (roll() - 0.5) * 2 * (FOOT - 12);
+    const z = 120 - roll() * (105 - QUAY);
+    // Large blocks first, then small ones in the gaps between them.
+    const large = i < 700;
+    const wide = large ? 12 + Math.floor(roll() * 5) * 3 : 9;
+    const deep = large ? 12 + Math.floor(roll() * 6) * 3 : 9 + Math.floor(roll() * 3) * 3;
+    if (Math.abs(x) + wide / 2 > FOOT - 4 || z - deep / 2 < QUAY + 8 || !clearOfTrack(x, z, 9 + Math.max(wide, deep) * 0.6) || !free(x, z, wide, deep)) continue;
+    blocks.push(boxAt(x, GROUND + FLOOR * (3 + Math.floor(roll() * (Math.abs(x) < 50 ? 4 : 8))) + 0.8, z, wide, 60, deep));
+  }
+  build("facade", ...blocks);
+  for (const { center, half } of [...blocks]) {
+    const top = center.y + half.y;
+    build("roof", boxAt(center.x, top + 0.1, center.z, half.x * 2 - 0.8, 0.3, half.z * 2 - 0.8));
+    for (const s of [-1, 1]) build("brick_dark", boxAt(center.x + s * (half.x - 0.2), top + 0.9, center.z, 0.4, 1, half.z * 2), boxAt(center.x, top + 0.9, center.z + s * (half.z - 0.2), half.x * 2, 1, 0.4));
+    if (roll() < 0.6) build("brick", boxAt(center.x + (roll() - 0.5) * half.x, top + 2.6, center.z + (roll() - 0.5) * half.z, 3, 2.6, 3.6));
+  }
+
+  /** The highest thing under a point, to stand a pier on. */
+  const floorAt = (x: number, z: number, under: number) =>
+    [...fixed, ...blocks].reduce((best, { center, half }) => {
+      const top = center.y + half.y;
+      return Math.abs(center.x - x) < half.x && Math.abs(center.z - z) < half.z && top < under - 1 ? Math.max(best, top) : best;
+    }, GROUND);
+  const pier = (surface: string, x: number, top: number, z: number, width: number) => {
+    const foot = floorAt(x, z, top);
+    build(surface, boxAt(x, top, z, width, top - foot, width), boxAt(x, foot + 0.5, z, width + 0.9, 0.5, width + 0.9));
+  };
+  /** A slab on piers, with a beam across each pair. */
+  const carry = ({ center, half }: Box) => {
+    const under = center.y - half.y;
+    const rows = Math.max(2, Math.ceil((half.z * 2 - 5) / 13) + 1);
+    for (let i = 0; i < rows; i++) {
+      const z = center.z + (half.z - 2.5) * ((i / (rows - 1)) * 2 - 1);
+      build("concrete", boxAt(center.x, under, z, half.x * 2 - 1.2, 1.5, 1.7));
+      for (const s of half.x > 5 ? [-1, 1] : [0]) if (clearOfTrack(center.x + s * (half.x - 2.6), z, 3)) pier("concrete", center.x + s * (half.x - 2.6), under - 1, z, 1.8);
+    }
+  };
+
+  // ---------------------------------------------------------------- terraces
+  for (const slab of of("terrace", "pitch")) if (slab.half.y > 1.2) carry(slab);
+  for (const slab of of("stop")) if (slab.half.z > 5) carry(slab);
   for (const box of of("planter")) {
     const { x, z } = box.center;
     const y = box.center.y + box.half.y;
-    put(above, "garden-tree", { x, y, z: z + 0.8, turn: z, scale: 0.62 + 0.2 * roll() });
+    put("tree", { x, y, z: z + 0.8, turn: z, scale: 0.8 + 0.2 * roll() });
+    for (const at of [-1.7, 0.2, 1.8]) put("bush", { x, y, z: z + at, turn: Math.PI / 2, scale: 0.8 });
   }
   const people = crowd(roll);
   for (const [x, y, z] of [[5.8, 40, 7], [-5, 40, -13], [11, 40, -12], [-6.8, 39, -44], [5.5, 41, -56]]) people.gather(x, y, z);
   people.match(0, 38, -84);
-  put(above, "goal", { x: 11.4, y: 38, z: -84, turn: Math.PI / 2 });
-  put(above, "goal", { x: -11.4, y: 38, z: -84, turn: -Math.PI / 2 });
-  for (const [x, y, z, turn] of [[0, 45.2, -17.5, 0.12], [1, 44.6, -40, -0.2], [-1, 46.4, -60.5, 0.1]]) put(above, "washing", { x, y, z, turn, scale: 1.45 });
-  for (const [x, y, z] of [[-8.8, 45.2, -16.5], [8.6, 45.2, -18.6], [-7.6, 44.6, -41.8], [9.6, 44.6, -38.2]]) {
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 6, 8).translate(x, y - 3, z), paint("post", { color: new THREE.Color("#f3ece0") }));
-    above.add(post);
+  put("goal", { x: 11.4, y: 38, z: -84, turn: Math.PI / 2 });
+  put("goal", { x: -11.4, y: 38, z: -84, turn: -Math.PI / 2 });
+  for (const [x, y, z, turn] of [[0, 45.2, -17.5, 0.12], [1, 44.6, -40, -0.2]]) {
+    put("washing", { x, y, z, turn, scale: 1.45 });
+    // The posts stand where the line ends.
+    for (const s of [-1, 1]) {
+      const [px, pz] = [x + s * 8.7 * Math.cos(turn), z - s * 8.7 * Math.sin(turn)];
+      const foot = floorAt(px, pz, y);
+      build("steel", boxAt(px, y + 0.1, pz, 0.12, y + 0.1 - foot, 0.12));
+    }
+  }
+  put("solar-fan", { x: 12, y: 40, z: -16, turn: 0.35, scale: 0.72 });
+  // More of the upper city, each deck with a garden and a fan.
+  for (const [x, top, z, wide, deep, fan] of [[-40, 33, -34, 24, 30, 1.1], [52, 27, -26, 24, 26, 1], [-40, 27, -118, 22, 34, 1.05], [40, 25, -128, 20, 26, 0.95], [-58, 24, -200, 24, 40, 1.2], [58, 31, 40, 26, 34, 1.1], [-58, 38, 60, 0, 0, 0]]) {
+    if (!wide) continue;
+    const slab = boxAt(x, top, z, wide, 2.6, deep);
+    build("terrace", slab);
+    for (const s of [-1, 1]) build("wall", boxAt(x + s * (wide / 2 - 0.2), top + 1.05, z, 0.4, 1.05, deep), boxAt(x, top + 1.05, z + s * (deep / 2 - 0.2), wide, 1.05, 0.4));
+    carry(slab);
+    put("solar-fan", { x: x * 1.04, y: top, z: z + deep * 0.22, turn: Math.atan2(-x, 120) * 0.6, scale: fan });
+    for (let i = 0; i < 9; i++) put("tree", { x: x + (roll() - 0.5) * (wide - 5), y: top, z: z + (roll() - 0.5) * (deep - 5), turn: roll() * 6, scale: 0.8 + roll() * 0.5 });
+    for (let i = 0; i < deep / 2 - 1; i++) for (const s of [-1, 1]) put("bush", { x: x + s * (wide / 2 - 0.3), y: top + 1, z: z - deep / 2 + 1.5 + i * 2, turn: (s * Math.PI) / 2, scale: 0.9 + roll() * 0.4 });
   }
 
-  // The solar city stands in the steam like an archipelago.
-  const near: [string, number, number, number, number, number][] = [
-    ["tower-funnel", -34, 33, -22, 0.4, 1], ["tower-discs", 42, 26, -8, 1, 1], ["tower-loop", -44, 18, -78, 0.5, 1.15],
-    ["tower-funnel", 34, 26, -98, 2, 0.8], ["tower-discs", -34, 24, -132, 2.2, 0.95], ["tower-funnel", 48, 44, -176, 1, 1.15],
-    ["tower-loop", 34, 16, -232, -0.5, 1.2], ["tower-discs", -46, 20, -214, 0, 1.1], ["tower-funnel", -26, 38, 40, 0, 0.9], ["tower-loop", 6, 16, -330, 0.15, 1.7],
-  ];
-  for (const [name, x, y, z, turn, scale] of near) put(above, name, { x, y, z, turn, scale });
-  put(above, "solar-fan", { x: -34, y: 33.5, z: -22, turn: -0.5, scale: 1.25 });
-  put(above, "solar-fan", { x: 48, y: 44, z: -176, turn: 0.4, scale: 1.8 });
-  put(above, "solar-fan", { x: 34, y: 26.5, z: -98, turn: 0.5, scale: 1.1 });
-  put(above, "solar-fan", { x: -26, y: 38, z: 40, turn: -2.4, scale: 1.2 });
-  put(above, "solar-fan", { x: 13, y: 40, z: -19, turn: 0.35, scale: 0.72 });
-  put(above, "solar-fan", { x: -31, y: 22, z: -66, turn: -0.5, scale: 1.3 });
-  const kinds = ["tower-funnel", "tower-discs", "tower-funnel", "tower-loop"];
-  for (let i = 0; i < 90; i++) {
-    const angle = roll() * Math.PI * 2;
-    const far = 150 + roll() ** 0.8 * 620;
-    const x = Math.sin(angle) * far;
-    const z = -120 - Math.cos(angle) * far;
-    if ((Math.abs(x) < 34 + (-z - 300) * 0.06 && z < 60 && z > -900) || !clearOfTrack(x, z, 34)) continue;
-    const name = kinds[i % 4];
-    const scale = 1 + roll() * 1.5;
-    const y = name === "tower-funnel" ? 24 + roll() * 46 * scale : name === "tower-loop" ? 14 : 16 + roll() * 20;
-    put(above, name, { x, y, z, turn: roll() * 6, scale });
-    if (name === "tower-funnel" && roll() < 0.75) put(above, "solar-fan", { x, y, z, turn: Math.atan2(x, -z) * -0.4, scale: scale * (1.1 + roll() * 0.7) });
+  // ---------------------------------------------------------------- homes on the valley sides
+  for (const side of [-1, 1]) {
+    const turn = (-side * Math.PI) / 2;
+    let z = 150;
+    while (z > QUAY - 150) {
+      const bays = 4 + Math.floor(roll() * 5);
+      const back = roll() * 14;
+      const rows = 13 + Math.floor(roll() * 13);
+      const foot = GROUND + 3 + back * SLOPE;
+      for (let r = 0; r < rows; r++) {
+        const shift = roll() * 5;
+        for (let b = 0; b < bays; b++) {
+          // The top floors thin out, so no two roofs end alike.
+          if (r > rows - 4 && (b * 7 + r * 3) % 5 < r - rows + 4) continue;
+          const at = z - 3 - b * 6 + shift;
+          if (roll() < 0.12) {
+            put("far-tree", { x: side * (FOOT + 6 + back + (r * FLOOR) / SLOPE), y: foot + r * FLOOR, z: at, turn: roll() * 6, scale: 0.7 });
+            continue;
+          }
+          const x = side * (FOOT + 4 + back + (r * FLOOR) / SLOPE);
+          put("home-bay", { x, y: foot + r * FLOOR, z: at, turn });
+          if (roll() < 0.7) put("bush", { x: x + side * 0.45, y: foot + r * FLOOR + 0.42, z: at + (roll() - 0.5) * 3, turn, scale: 0.9 + roll() * 0.7 });
+          if (r > rows - 5 && roll() < 0.3) put("far-tree", { x: x + side * 4, y: foot + (r + 1) * FLOOR - 0.36, z: at, turn: roll() * 6, scale: 0.7 });
+        }
+      }
+      build("wall", boxAt(side * (FOOT + 7.5 + back), foot - 0.3, z - bays * 3, 7, 14, bays * 6));
+      z -= bays * 6;
+      for (let i = 0; i < 16; i++) {
+        const up = 4 + roll() * 120;
+        put("far-tree", { x: side * (FOOT + up), y: GROUND + up * SLOPE - 1.2, z: z - 1 - roll() * 7, turn: roll() * 6, scale: 0.9 + roll() * 0.7 });
+      }
+      z -= 9;
+      // Woods grow over the crest, above the last homes.
+      for (let i = 0; i < 44; i++) {
+        const up = Math.max((rows + 1) * 4 + back, 134 - roll() ** 2 * 80);
+        put("far-tree", { x: side * (FOOT + up), y: GROUND + up * SLOPE - 2.6, z: z + roll() * (bays * 6 + 9), turn: roll() * 6, scale: 1.2 + roll() * 1.3 });
+      }
+    }
   }
 
   // ---------------------------------------------------------------- beams and rails
   beams.forEach(({ a, b }) => {
-    const group = a.y > STEAM + 2 ? above : below;
     const along = b.clone().sub(a);
     const length = along.length();
     const bays = Math.round(length / 4);
     const turn = Math.atan2(-along.z, along.x);
     for (let i = 0; i < bays; i++) {
       const at = a.clone().addScaledVector(along, (i + 0.5) / bays);
-      place(group, "beam-bay", matrixAt({ x: at.x, y: at.y, z: at.z, turn }).scale(new THREE.Vector3(length / bays / 4, 1, 1)));
+      place("beam-bay", matrixAt({ x: at.x, y: at.y, z: at.z, turn }).scale(new THREE.Vector3(length / bays / 4, 1, 1)));
     }
-    for (const end of [a, b]) {
-      if (group === above) put(above, "pier", { x: end.x, y: end.y + 1, z: end.z, turn });
-      else for (const k of [0.2, 0.5, 0.8]) light(THREE.MathUtils.lerp(a.x, b.x, k), a.y - 0.6, THREE.MathUtils.lerp(a.z, b.z, k), 15, AMBER, 0.5);
-    }
+    const low = a.y < 25;
+    for (const end of [a, b]) pier(low ? "steel" : "concrete", end.x, end.y + 1.9, end.z, low ? 0.9 : 1.7);
+    if (low) for (const k of [0.25, 0.75]) light(THREE.MathUtils.lerp(a.x, b.x, k), a.y - 0.6, THREE.MathUtils.lerp(a.z, b.z, k), 15, AMBER, 0.4);
   });
   track.forEach(({ at, next }, i) => {
     const m = new THREE.Matrix4().lookAt(next, at, new THREE.Vector3(0, 1, 0)).multiply(new THREE.Matrix4().makeRotationY(Math.PI));
-    const middle = at.clone().add(next).multiplyScalar(0.5);
-    const group = Math.abs(middle.y - STEAM) < 3 ? both : middle.y > STEAM ? above : below;
-    place(group, "rail-bay", m.setPosition(middle));
-    if (i % 7 === 0 && at.y > STREET + 4) put(group, "pier", { x: at.x, y: at.y - 1.9, z: at.z, turn: Math.atan2(next.x - at.x, next.z - at.z) });
+    place("rail-bay", m.setPosition(at.clone().add(next).multiplyScalar(0.5)));
+    if (i % 5) return;
+    build("concrete", boxAt(at.x, at.y - 1.75, at.z, 3.6, 0.9, 3.6));
+    pier("concrete", at.x, at.y - 2.5, at.z, 1.7);
   });
 
-  // ---------------------------------------------------------------- below
+  // ---------------------------------------------------------------- the street
+  const vents: { at: THREE.Vector3; size: number; rise: number }[] = [];
+  for (const [i, { center, half }] of of("tower").entries()) {
+    const side = Math.sign(center.x - 6);
+    const face = center.x - side * half.x;
+    const top = center.y + half.y;
+    const turn = (-side * Math.PI) / 2;
+    const floors = Math.floor((top - STREET) / FLOOR);
+    for (let floor = 0; floor < floors; floor++)
+      for (let b = 0; b < 7; b++) {
+        const z = center.z + (b - 3) * 3;
+        const kind = floor === 0 ? "shop-bay" : (b * 3 + floor * 5 + i) % 7 === 0 && floor < floors - 1 ? "balcony-bay" : "street-bay";
+        put(kind, { x: face - side * 0.24, y: STREET + floor * FLOOR, z, turn });
+      }
+    build("slab", boxAt(center.x, top + 0.02, center.z, half.x * 2 + 0.9, 0.5, half.z * 2 + 0.9));
+    put("roof-top", { x: center.x, y: top, z: center.z });
+    vents.push({ at: new THREE.Vector3(center.x + 4.3, top + 2.8, center.z - 6.5), size: 5, rise: 13 });
+    for (const dz of [-6, 6]) light(face - side * 1.6, STREET + 2.4, center.z + dz, 13, PALE, 0.7);
+  }
+  // A main runs the length of the street beside the stalls, and dives under it at both ends.
+  for (let z = -166; z > -380; z -= 12) put("main-run", { x: -15.6, y: STREET, z });
+  put("main-end", { x: -15.6, y: STREET, z: -160, turn: Math.PI });
+  put("main-end", { x: -15.6, y: STREET, z: -376 });
+  vents.push({ at: new THREE.Vector3(-15.6, STREET + 0.6, -159), size: 4, rise: 8 }, { at: new THREE.Vector3(-15.6, STREET + 0.6, -377), size: 4, rise: 8 });
+
   const stalls = ["stall-red", "stall-gold", "stall-purple"];
   for (const [i, box] of of("stall").entries()) {
     const { x, z } = box.center;
     const inward = x < -5 ? Math.PI / 2 : -Math.PI / 2;
-    put(below, stalls[i % 3], { x, y: STREET, z, turn: inward + Math.PI });
-    light(x + (x < -5 ? 2.4 : -2.4), STREET + 2.3, z, 13, [AMBER, AMBER, ROSE][i % 3], 0.95);
+    put(stalls[i % 3], { x, y: STREET, z, turn: inward + Math.PI });
+    light(x + (x < -5 ? 2.4 : -2.4), STREET + 2.3, z, 13, AMBER, 0.95);
     people.gather(x + (x < -5 ? 5.4 : -5.2), STREET, z + 3 + roll() * 5);
+    vents.push({ at: new THREE.Vector3(x, STREET + 3.4, z), size: 2.6, rise: 6 });
   }
   for (let i = 0; i < 16; i++) people.gather(-6 + roll() * 13, STREET, -152 - i * 14);
-  for (const [x, y, z, scale] of [[-19.5, -9, -186, 1], [-20, -13.5, -199, 0.8], [-19.5, -7, -262, 1.1], [-20, -13, -276, 0.85], [33.5, -4, -222, 0.9]]) {
-    put(below, "bath", { x, y, z, scale });
-    light(x + (x < 0 ? 2 : -2), y + 1.5, z, 17, AQUA, 0.85);
-  }
-  const rotors: { at: THREE.Vector3; turn: number; scale: number }[] = [];
-  for (const [x, y, z, turn, scale] of [[-8, -7, -402, 0, 1.7], [-19.6, -5, -226, Math.PI / 2, 0.75], [33.4, -6, -262, -Math.PI / 2, 0.85], [-19.6, -4, -318, Math.PI / 2, 0.95], [40, -8, -140, -0.7, 1.2]]) {
-    put(below, "turbine", { x, y, z, turn, scale });
-    rotors.push({ at: new THREE.Vector3(x, y, z), turn, scale });
-    light(x + Math.sin(turn) * 4 * scale, y, z + Math.cos(turn) * 4 * scale, 30 * scale, [1, 0.42, 0.13], 1.15);
-  }
-  for (const [x, z, turn] of [[-19, -166, Math.PI / 2], [-19, -300, Math.PI / 2], [33, -186, -Math.PI / 2], [33, -302, -Math.PI / 2]]) put(below, "steam-mains", { x, y: STREET, z, turn });
   for (let z = -148; z > -384; z -= 22) {
-    const x = z % 4 ? -4.6 : 6.6;
-    light(x, STREET + 5.2, z, 16, z % 3 ? AQUA : ROSE, 0.7);
-    below.add(new THREE.Mesh(mergeGeometries([new THREE.CylinderGeometry(0.06, 0.1, 5, 8).translate(x, STREET + 2.5, z), new THREE.TorusGeometry(0.55, 0.05, 6, 24).translate(x, STREET + 5.4, z)]), paint("post", { color: new THREE.Color("#2f2a3d") })));
-    below.add(new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.09, 8, 24).translate(x, STREET + 5.4, z), paint("lamp", { color: new THREE.Color("#ffe2ae") })));
-  }
-  // More of the district behind the street, and the streets that hang from the solar deck.
-  const blocks: Box[] = [];
-  for (let i = 0; i < 120; i++) {
-    const x = (roll() < 0.5 ? -1 : 1) * (58 + roll() * 210);
-    const z = 60 - roll() * 660;
-    const wide = 14 + roll() * 16;
-    if (!clearOfTrack(x, z, 26)) continue;
-    const top = -20 + roll() * 28;
-    blocks.push({ center: new THREE.Vector3(x, top - 40, z), half: new THREE.Vector3(wide / 2, 40, wide / 2), turn: new THREE.Quaternion(), surface: "tower" });
-  }
-  for (let i = 0; i < 9; i++) blocks.push({ center: new THREE.Vector3(-70 + i * 21, -46 + (i % 3) * 7, -432 - (i % 2) * 14), half: new THREE.Vector3(9.5, 48, 9), turn: new THREE.Quaternion(), surface: "tower" });
-  for (let i = 0; i < 14; i++) blocks.push({ center: new THREE.Vector3(-44 + i * 6.4, -78 + ((i * 7) % 5) * 5, -100 - (i % 3) * 8), half: new THREE.Vector3(4, 40, 5), turn: new THREE.Quaternion(), surface: "tower" });
-  draw(below, "tower", blocks, "#ffffff");
-  for (const [x, z, scale] of [[-15, -181, 0.5], [30, -204, 0.55], [-15, -247, 0.55], [29, -288, 0.6], [-14, -334, 0.7], [6, -404, 1], [40, -440, 1.1], [-34, -402, 1.05], [-70, -330, 1.2], [-60, -90, 1.2], [70, -90, 1.1], [10, -470, 1.3], [-90, -210, 1.4], [110, -240, 1.3]]) {
-    put(below, "spire-below", { x, y: STEAM + 1.5, z, turn: x * 0.2, scale });
-    light(x, STEAM + 1.5 - 35 * scale, z, 18 * scale, AMBER, 0.9);
+    const left = z % 4 !== 0;
+    const x = left ? -5.6 : 8;
+    put("street-lamp", { x, y: STREET, z, turn: left ? 0 : Math.PI });
+    light(x + (left ? 0.9 : -0.9), STREET + 4.8, z, 17, PALE, 1);
   }
 
-  const vents = [
-    ...of("stall").map(({ center }) => ({ at: center.clone().setY(STREET + 3.4), size: 3.4, rise: 7 })),
-    ...rotors.flatMap(({ at, turn, scale }) => [-1, 1].map((s) => ({ at: at.clone().add(new THREE.Vector3(Math.cos(turn) * s * 9 * scale, 4 * scale, -Math.sin(turn) * s * 9 * scale)), size: 7 * scale, rise: 14 }))),
-    ...[[-19.5, -9, -186], [-19.5, -7, -262], [33.5, -4, -222], [-14, 9, -245], [30, 6, -205], [-16, 5, -300]].map(([x, y, z]) => ({ at: new THREE.Vector3(x, y, z), size: 6, rise: 10 })),
-  ];
+  // ---------------------------------------------------------------- the land around
+  for (const side of [-1, 1]) {
+    // The hill the homes are cut into, just under their floors.
+    const long = 170 - QUAY + 190;
+    const hill = new THREE.Mesh(new THREE.BoxGeometry(172, 40, long).translate(86, -20, 0), paint("hillside"));
+    if (side < 0) hill.scale.x = -1;
+    hill.rotation.z = side * Math.atan(SLOPE);
+    hill.position.set(side * (FOOT + 2), GROUND - 1.5, 170 - long / 2);
+    hill.receiveShadow = true;
+    world.add(hill);
+  }
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(5200, 2600).rotateX(-Math.PI / 2).translate(0, WATER, QUAY - 1290), paint("water"));
+  world.add(water, ridge(1500, 70, 1), ridge(2100, 190, 2));
+
+  for (const [surface, boxes] of built) {
+    const mesh = new THREE.Mesh(mergeGeometries(boxes.map(boxGeometry)), paint(surface));
+    mesh.castShadow = mesh.receiveShadow = surface !== "ground";
+    mesh.receiveShadow = true;
+    world.add(mesh);
+  }
+  world.add(...(await Promise.all([...spots].map(([name, places]) => scatter(name, places)))).map((made) => made.group));
+
   const plumes = steam(vents);
-  below.add(plumes.mesh);
-  // The deck has openings, and the sun comes through them.
-  const shafts = [[2, -206, 7], [-9, -262, 4.5], [22, -240, 5], [4, -330, 8], [-30, -390, 9], [48, -300, 9], [-52, -180, 8], [60, -160, 8], [10, -420, 7]].map(([x, z, r]) => new THREE.Vector4(x, z, r, 1));
-
-  for (const [group, names] of spots) for (const [name, places] of names) group.add((await scatter(name, places)).group);
-  const spinning = await scatter("turbine-rotor", rotors.map(() => new THREE.Matrix4()));
-  below.add(spinning.group);
+  air.add(plumes.mesh);
 
   // ---------------------------------------------------------------- things that move
-  const noses = await scatter("train-nose", Array.from({ length: TRAINS }, () => new THREE.Matrix4()));
-  const bodies = await scatter("train-car", Array.from({ length: TRAINS * (CARS - 1) }, () => new THREE.Matrix4()));
-  both.add(noses.group, bodies.group);
+  const noses = await scatter("train-nose", Array.from({ length: TRAINS }, () => new THREE.Matrix4()), "moves");
+  const bodies = await scatter("train-car", Array.from({ length: TRAINS * (CARS - 1) }, () => new THREE.Matrix4()), "moves");
   const birds = await flock();
-  above.add(birds.mesh);
-  both.add(await people.arrive());
+  world.add(noses.group, bodies.group, birds.mesh, await people.arrive());
 
   const position = new THREE.Vector3();
   const turn = new THREE.Quaternion();
   const one = new THREE.Vector3(1, 1, 1);
   const matrix = new THREE.Matrix4();
-  const headlights = Array.from({ length: TRAINS }, (): Lamp => ({ at: new THREE.Vector3(), reach: 22, color: new THREE.Vector3(1, 0.8, 0.5) }));
-  const interiors = Array.from({ length: TRAINS * CARS }, (): Lamp => ({ at: new THREE.Vector3(), reach: 13, color: new THREE.Vector3(1, 0.6, 0.28).multiplyScalar(0.6) }));
+  const headlights = Array.from({ length: TRAINS }, (): Lamp => ({ at: new THREE.Vector3(), reach: 24, color: new THREE.Vector3(1, 0.85, 0.62) }));
+  const interiors = Array.from({ length: TRAINS * CARS }, (): Lamp => ({ at: new THREE.Vector3(), reach: 11, color: new THREE.Vector3(1, 0.66, 0.34).multiplyScalar(0.45) }));
   const all = [...lamps, ...headlights, ...interiors];
 
   return {
     world,
-    lamps: all,
-    update(time: number, eye: THREE.Vector3, speed: number, open: boolean) {
+    air,
+    update(time: number, eye: THREE.Vector3, speed: number) {
       people.update(time, eye, speed);
-      above.visible = eye.y > STEAM - 3;
-      below.visible = open || eye.y < STEAM + 14;
       for (let train = 0; train < TRAINS; train++)
         for (let car = 0; car < CARS; car++) {
           placeCar(train, car, time, position, turn);
@@ -219,22 +315,35 @@ export async function buildWorld() {
             headlights[train].at.set(0, 1.6, -12).applyMatrix4(matrix);
           }
         }
-      if (below.visible) rotors.forEach((r, i) => spinning.move(i, matrixAt({ x: r.at.x, y: r.at.y, z: r.at.z, turn: r.turn, scale: r.scale }).multiply(new THREE.Matrix4().makeRotationZ(time * (i ? 1.7 : -0.9)))));
-      if (above.visible) birds.update(time);
-      if (below.visible) plumes.update(time, eye);
+      birds.update(time);
+      plumes.update(time, eye);
       chooseLamps(all, eye);
-      shafts
-        .map((shaft) => ({ shaft, d: Math.hypot(shaft.x - eye.x, shaft.y - eye.z) }))
-        .sort((a, b) => a.d - b.d)
-        .slice(0, SHAFTS)
-        .forEach(({ shaft, d }, i, near) => i < SHAFTS - 1 && shared.uShaft.value[i].copy(shaft).setW(THREE.MathUtils.smoothstep(near[SHAFTS - 1].d - d, 0, 20)));
     },
   };
 }
 
+/** A line of hills around the estuary. */
+function ridge(radius: number, height: number, seed: number) {
+  const steps = 260;
+  const rise = (a: number) => {
+    let h = 0;
+    for (let k = 1; k < 7; k++) h += Math.sin(a * (2 ** k + seed) + seed * k * 1.7) / 1.7 ** k;
+    return height * Math.max(0.06, 0.45 + 0.55 * h);
+  };
+  const vertices: number[] = [];
+  const index: number[] = [];
+  for (let i = 0; i <= steps; i++) {
+    const a = (i / steps) * Math.PI * 2;
+    for (const [out, up] of [[0, 0], [0.12, 0.55], [0.3, 1]]) vertices.push(Math.sin(a) * radius * (1 + out), WATER - 4 + rise(a) * up, -200 - Math.cos(a) * radius * (1 + out));
+    if (i < steps) for (const k of [0, 1]) index.push(i * 3 + k, i * 3 + 3 + k, i * 3 + 1 + k, i * 3 + 3 + k, i * 3 + 4 + k, i * 3 + 1 + k);
+  }
+  const geometry = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(vertices, 3)).setIndex(index);
+  geometry.computeVertexNormals();
+  return new THREE.Mesh(geometry, paint("rock"));
+}
+
 /** The nearest lamps light the scene. Each fades in with distance, so none of them pops. */
 function chooseLamps(lamps: Lamp[], eye: THREE.Vector3) {
-  if (eye.y > STEAM + 14) return;
   const near = lamps
     .map((lamp) => ({ lamp, d: lamp.at.distanceTo(eye) - lamp.reach }))
     .sort((a, b) => a.d - b.d)
@@ -243,16 +352,14 @@ function chooseLamps(lamps: Lamp[], eye: THREE.Vector3) {
   for (let i = 0; i < LAMPS; i++) {
     const { lamp, d } = near[i];
     shared.uLamp.value[i].set(lamp.at.x, lamp.at.y, lamp.at.z, lamp.reach);
-    shared.uGlow.value[i].copy(lamp.color).multiplyScalar(THREE.MathUtils.smoothstep(edge - d, 0, 14));
+    shared.uLampColor.value[i].copy(lamp.color).multiplyScalar(THREE.MathUtils.smoothstep(edge - d, 0, 14));
   }
 }
 
-/** Plumes that swell as they rise, and always face Pim. */
+/** Puffs that swell as they rise, and always face Pim. */
 function steam(vents: { at: THREE.Vector3; size: number; rise: number }[]) {
-  const each = 3;
-  const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), paint("steam", { color: new THREE.Color(0, 0, 0) }), vents.length * each);
-  mesh.frustumCulled = false;
-  mesh.layers.set(1);
+  const each = 4;
+  const { mesh } = drifting("puff", vents.length * each);
   const matrix = new THREE.Matrix4();
   const at = new THREE.Vector3();
   const up = new THREE.Vector3(0, 1, 0);
@@ -261,11 +368,11 @@ function steam(vents: { at: THREE.Vector3; size: number; rise: number }[]) {
     update(time: number, eye: THREE.Vector3) {
       vents.forEach((vent, v) => {
         for (let i = 0; i < each; i++) {
-          const life = (time * 0.16 + v * 0.37 + i / each) % 1;
+          const life = (time * 0.11 + v * 0.37 + i / each) % 1;
           at.copy(vent.at);
           at.y += life * vent.rise;
-          at.x += Math.sin(life * 4 + v) * life * 1.6;
-          const size = vent.size * Math.sin(Math.min(1, life * 1.15) * Math.PI) ** 0.7 * (0.5 + life * 0.7);
+          at.x += life * (1.2 + Math.sin(life * 4 + v) * 1.6);
+          const size = vent.size * Math.sin(Math.min(1, life * 1.1) * Math.PI) ** 0.6 * (0.4 + life * 1.1);
           matrix.lookAt(eye, at, up).scale(new THREE.Vector3(size, size, size)).setPosition(at);
           mesh.setMatrixAt(v * each + i, matrix);
         }
@@ -284,7 +391,7 @@ async function flock() {
   model.traverse((node) => {
     if (node instanceof THREE.Mesh) geometry = node.geometry;
   });
-  const mesh = new THREE.InstancedMesh(geometry!, paint("ink", { color: new THREE.Color("#4a3fb0") }), count);
+  const mesh = new THREE.InstancedMesh(geometry!, paint("ink", { own: true }), count);
   mesh.frustumCulled = false;
   return {
     mesh,
@@ -333,7 +440,7 @@ function crowd(roll: () => number) {
       for (const [set, runs] of [[standing, false], [running, true]] as const)
         for (const [kind, people] of set.entries()) {
           if (!people.length) continue;
-          const model = await scatter(`person-${kind}`, people.map((p) => matrixAt(p)), runs);
+          const model = await scatter(`person-${kind}`, people.map((p) => matrixAt(p)), runs ? "runs" : "moves");
           group.add(model.group);
           people.forEach((person, index) => crews.push({ person, index, move: model.move }));
         }

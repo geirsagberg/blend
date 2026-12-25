@@ -41,23 +41,12 @@ def solar_fan():
                 faces.append((a, a + 1, a + cols + 2, a + cols + 1))
         part.add(verts, faces, "solar", True, uvs)
         rib = [verts[r * (cols + 1)] for r in range(rows + 1)]
-        part.tube([Vector(v) + Vector((0, 0.12, 0)) for v in rib], [0.22 - 0.13 * i / rows for i in range(rows + 1)], "ceramic", 6)
+        part.tube([Vector(v) + Vector((0, 0.12, 0)) for v in rib], [0.22 - 0.13 * i / rows for i in range(rows + 1)], "steel", 6)
         if p == petals - 1:
-            part.tube([Vector(verts[r * (cols + 1) + cols]) + Vector((0, 0.12, 0)) for r in range(rows + 1)], 0.12, "ceramic", 6)
-    part.tube(bezier((0, 1.5, 0), (0, 2.0, 6), (0, 1.2, 10), (0, 0, 14.5), 12), [0.95 - 0.045 * i for i in range(13)], "ceramic", 10)
+            part.tube([Vector(verts[r * (cols + 1) + cols]) + Vector((0, 0.12, 0)) for r in range(rows + 1)], 0.12, "steel", 6)
+    part.tube(bezier((0, 1.5, 0), (0, 2.0, 6), (0, 1.2, 10), (0, 0, 14.5), 12), [0.95 - 0.045 * i for i in range(13)], "steel", 10)
     for s in (-1, 1):
-        part.tube(bezier((0, 1.3, 7), (s * 1.5, 1.0, 10), (s * 5, -0.4, 14), (s * 8, -1.3, 18), 10), [0.5 - 0.035 * i for i in range(11)], "ceramic", 8)
-    return part.build()
-
-
-def pier():
-    """A flared viaduct pier. Its top is at z = 0 and it is 60 m tall."""
-    part = Part("pier")
-    part.box((0, 0, -0.6), (5.4, 2.8, 1.2), "slab")
-    part.box((0, 0, -4.2), (1.9, 1.8, 6.0), "concrete", taper=1.7)
-    part.box((0, 0, -33), (3.2, 2.9, 54), "concrete", taper=0.62)
-    for z in (-12, -26, -40):
-        part.box((0, 0, z), (3.1, 2.8, 0.5), "concrete_dark")
+        part.tube(bezier((0, 1.3, 7), (s * 1.5, 1.0, 10), (s * 5, -0.4, 14), (s * 8, -1.3, 18), 10), [0.5 - 0.035 * i for i in range(11)], "steel", 8)
     return part.build()
 
 
@@ -77,8 +66,8 @@ def train_car(nose):
                 quad = [(s * xa, y0, za), (s * xa, y1, za), (s * xb, y1, zb), (s * xb, y0, zb)]
                 part.add(quad, [(0, 1, 2, 3)[::s]], mat, False)
 
-    shell(section, ["steel", "ceramic", "ceramic"])
-    shell(crown, ["ceramic", "purple", "ceramic", "ceramic"])
+    shell(section, ["steel", "livery_dark", "livery"])
+    shell(crown, ["livery", "livery", "roof", "roof"])
     bays = 6 if not nose else 5
     bay = (y1 - y0) / bays
     for s in (-1, 1):
@@ -87,20 +76,11 @@ def train_car(nose):
             part.box((s * (half - 0.04), max(y0 + 0.16, min(y1 - 0.16, y)), (low + high) / 2), (0.1, 0.32, high - low), "steel")
         part.box((s * (half + 0.012), (y0 + y1) / 2, low), (0.05, y1 - y0, 0.07), "steel")
         part.box((s * (half + 0.012), (y0 + y1) / 2, high), (0.05, y1 - y0, 0.07), "steel")
-        # The painted livery: a purple sweep with a coral edge.
-        n = 24
-        for lo, hi, mat, off in ((0.0, 1.0, "purple", 0.012), (1.0, 1.28, "coral", 0.014)):
-            verts, faces = [], []
-            for i in range(n + 1):
-                t = i / n
-                y = y0 + (y1 - y0) * t
-                wave = 0.10 + 0.42 * (0.5 + 0.5 * math.sin(t * TAU - 0.9))
-                for k in (lo, hi):
-                    verts.append((s * (half + off), y, min(low - 0.05, 1.0 + wave * k)))
-            for i in range(n):
-                a = i * 2
-                faces.append((a, a + 2, a + 3, a + 1)[::s])
-            part.add(verts, faces, mat)
+        # One pale line runs under the windows.
+        part.box((s * (half + 0.004), (y0 + y1) / 2, 1.36), (0.02, y1 - y0, 0.07), "livery_line")
+        for y in (y0 + bay * 1.5, y1 - bay * 1.5):
+            for edge in (-0.75, 0.75):
+                part.box((s * (half + 0.004), y + edge, 1.95), (0.03, 0.05, 1.9), "livery_dark")
     part.box((0, (y0 + y1) / 2, 0.98), (2.8, y1 - y0, 0.08), "wood")
     # Folded bellows close the gap to the next car, high enough to walk over.
     for end, out in ((y0, -1),) if nose else ((y0, -1), (y1, 1)):
@@ -110,8 +90,8 @@ def train_car(nose):
     for x in (-0.6, 0.6):
         part.box((x, (y0 + y1) / 2, 2.94), (0.22, y1 - y0 - 0.6, 0.08), "lamp")
     for y in (y0, y1):
-        part.box((0, y, 2.0), (2.94, 0.12, 2.3), "awning_gold")
-    part.box((0, (y0 + y1) / 2, 3.72), (1.0, (y1 - y0) * 0.6, 0.22), "concrete_dark")
+        part.box((0, y, 2.0), (2.94, 0.12, 2.3), "livery")
+    part.box((0, (y0 + y1) / 2, 3.72), (1.0, (y1 - y0) * 0.6, 0.22), "roof")
     for y in (y0 + 1.4, y1 - 1.4):
         part.box((0, y, 0.45), (2.0, 2.0, 0.5), "steel")
     if nose:
@@ -130,13 +110,13 @@ def train_car(nose):
             for i in range(steps):
                 for j in range(cols - 1):
                     a = i * cols + j
-                    mat = "ink" if j == 2 and i > 1 else ("purple" if j == 1 else "ceramic")
+                    mat = "glass" if j == 2 and i > 1 else "livery"
                     side = [(s * x, y, z) for x, y, z in verts]
                     part.add(side, [(a, a + cols, a + cols + 1, a + 1)[::s]], mat, False)
             roof = [(s * verts[i * cols + cols - 1][0], *verts[i * cols + cols - 1][1:]) for i in range(steps + 1)]
             mid = [(0, y, z) for _, y, z in roof]
             for i in range(steps):
-                part.add([roof[i], roof[i + 1], mid[i + 1], mid[i]], [(0, 1, 2, 3)[::s]], "ceramic")
+                part.add([roof[i], roof[i + 1], mid[i + 1], mid[i]], [(0, 1, 2, 3)[::s]], "roof")
         part.box((0, y1 + 3.2, 1.0), (1.5, 0.3, 0.14), "lamp")
     rng = random.Random(4 if nose else 11)
     for i in range(9 if nose else 12):
@@ -144,29 +124,6 @@ def train_car(nose):
         y = y0 + 1 + (y1 - y0 - 2) * (i + rng.random() * 0.6) / 12
         sitting = rng.random() < 0.4
         person(part, side * (0.95 if sitting else rng.uniform(0.3, 0.9)), y, 1.02, rz=-side * math.pi / 2 + rng.uniform(-0.5, 0.5), sitting=sitting, seed=i + (50 if nose else 0))
-    return part.build()
-
-
-def pipes():
-    """Ceramic steam mains climbing a wall, with a turbine dome. The wall is at y = 0; the front is -Y."""
-    part = Part("steam_mains")
-    for x, r in ((-2.4, 1.0), (0.4, 0.85)):
-        path = rounded_path([(x, -2, 0), (x, -2, 9), (x + 6, -2.6, 9), (x + 6, -2.6, 20), (x + 6, 2, 20)], 2.3, 8)
-        part.tube(path, r, "ceramic", 18)
-        for z in (2, 5.6):
-            part.tube([(x, -2, z), (x, -2, z + 0.4)], r * 1.14, "brass", 18, smooth=False)
-        for z in (12.5, 16.5):
-            part.tube([(x + 6, -2.6, z), (x + 6, -2.6, z + 0.4)], r * 1.14, "brass", 18, smooth=False)
-    part.tube([(-9, 0, 3.5), (-9, -4.5, 3.5)], 4.2, "ceramic", 32)
-    part.tube([(-9, -4.5, 3.5), (-9, -4.9, 3.5)], [3.7, 3.4], "concrete_dark", 32, smooth=False)
-    part.tube([(-9, -4.9, 3.5), (-9, -5.0, 3.5)], 2.9, "window", 32, smooth=False)
-    for i in range(12):
-        a = TAU * i / 12
-        part.beam((-9 + 0.6 * math.cos(a), -5.1, 3.5 + 0.6 * math.sin(a)), (-9 + 3.1 * math.cos(a + 0.35), -5.1, 3.5 + 3.1 * math.sin(a + 0.35)), 0.26, "steel")
-    part.tube([(-9, -4.9, 3.5), (-9, -5.4, 3.5)], 0.8, "brass", 16, smooth=False)
-    for y in (-1.0, -3.4):
-        part.tube([(-9, y, 3.5), (-9, y - 0.5, 3.5)], 4.4, "brass", 32, smooth=False)
-    part.box((-3, -1.5, -0.3), (20, 7, 0.6), "concrete")
     return part.build()
 
 
@@ -234,145 +191,6 @@ def bird():
     return part.build()
 
 
-def shell(part, profile, mat, lobes=0, depth=0.0, twist=0.0, sides=56, center=(0, 0), openings=None):
-    """Sweep a (height, radius) profile into a shell. `openings(angle, z)` names a different material per face."""
-    verts, faces, mats = [], [], []
-    for z, r in profile:
-        for j in range(sides):
-            a = TAU * j / sides
-            k = 1 + depth * math.cos(lobes * (a + twist * z)) if lobes else 1
-            verts.append((center[0] + math.cos(a) * r * k, center[1] + math.sin(a) * r * k, z))
-    for i in range(len(profile) - 1):
-        z = (profile[i][0] + profile[i + 1][0]) / 2
-        for j in range(sides):
-            k = (j + 1) % sides
-            faces.append((i * sides + j, i * sides + k, (i + 1) * sides + k, (i + 1) * sides + j))
-            mats.append((openings and openings(TAU * (j + 0.5) / sides, z)) or mat)
-    part.add(verts, faces, mats, True)
-
-
-def curve(points, steps=60):
-    """Smooth (height, radius) pairs through a few control points."""
-    out = []
-    for (z0, r0), (z1, r1) in zip(points, points[1:]):
-        n = max(2, round(steps * abs(z1 - z0) / (points[-1][0] - points[0][0])))
-        for i in range(n):
-            t = i / n
-            out.append((z0 + (z1 - z0) * t, r0 + (r1 - r0) * (t * t * (3 - 2 * t))))
-    return [*out, points[-1]]
-
-
-def garden(part, x, y, z, radius, seed, count=9):
-    """Planting around a round deck, spilling over its edge."""
-    rng = random.Random(seed)
-    for i in range(count):
-        a = TAU * (i + rng.random() * 0.7) / count
-        leaf = rng.choice(("pine", "pine", "blossom", "leaf"))
-        size = rng.uniform(0.5, 1.0) * min(1.6, radius * 0.22)
-        shrub(part, x + math.cos(a) * radius, y + math.sin(a) * radius, z, size, leaf, seed + i)
-        if i % 3 == 0:
-            part.tube([(x + math.cos(a) * radius * k, y + math.sin(a) * radius * k, z + dz) for k, dz in ((1.0, 0.2), (1.09, -0.4), (1.1, -2.2 - 2 * rng.random()))], [0.3, 0.42, 0.06], leaf, 6)
-
-
-def tower_funnel():
-    """A fluted stem that opens like a trumpet and carries a garden, 74 m from its base. The rim is at z = 0."""
-    part = Part("tower_funnel")
-    shell(part, curve([(-74, 9), (-52, 6.2), (-26, 5.2), (-9, 7.5), (-1.6, 14.5), (0, 15)]), "shell", 9, 0.07, 0.012, 72)
-    shell(part, [(0, 15), (0.5, 14.6), (0.5, 0.01)], "slab", sides=72)
-    garden(part, 0, 0, 0.5, 12.6, 5, 16)
-    shell(part, curve([(0.5, 5.2), (5, 6.4), (8.5, 5.0), (10, 0.01)], 18), "ceramic", 5, 0.05, 0.1, 60)
-    return part.build()
-
-
-def tower_discs():
-    """Homes as a leaning stack of lenses with gardens between them. The base is at z = -60."""
-    part = Part("tower_discs")
-    rng = random.Random(11)
-    shell(part, curve([(-60, 4.2), (-20, 2.6), (40, 1.6), (52, 0.2)]), "concrete", 3, 0.1, 0.05, 30)
-    z = -22
-    for i in range(7):
-        r = 10.5 - i * 0.75 + rng.uniform(-1.4, 1.4)
-        a = i * 1.9
-        x, y = math.cos(a) * 3.2, math.sin(a) * 3.2
-        h = 4.4
-        shell(part, curve([(z, 0.6), (z + 0.7, r * 0.72), (z + 1.7, r)], 8), "ceramic", center=(x, y))
-        shell(part, [(z + 1.7, r), (z + 1.9, r * 0.9), (z + h, r * 0.84)], "concrete", center=(x, y), sides=64, openings=lambda a, zz, k=i: "window" if int(a / TAU * 64 / 3 + k) % 3 and (int(a / TAU * 21) * 7 + k * 5) % 3 else "glass")
-        shell(part, [(z + h, r * 0.84), (z + h, r * 0.95), (z + h + 0.4, r * 0.95), (z + h + 0.4, 0.01)], "slab", center=(x, y))
-        garden(part, x, y, z + h + 0.4, r * 0.84, i * 7, 9)
-        z += h + 4.2
-    return part.build()
-
-
-def tower_loop():
-    """An apartment building bent into a loop, with the sky in the middle. It stands on z = 0 and is 58 m tall."""
-    part = Part("tower_loop")
-    n, sides = 72, 22
-    verts = []
-    for i in range(n):
-        a = TAU * i / n
-        thick = 5.2 + 2.4 * math.cos(a + 2.2)
-        c = Vector((math.sin(a) * 15 * (1 + 0.12 * math.cos(a)), 0, 27 - math.cos(a) * 24))
-        out = Vector((math.sin(a) * 24, 0, -math.cos(a) * 15)).normalized()
-        for j in range(sides):
-            b = TAU * j / sides
-            square = 1 / max(abs(math.cos(b)), abs(math.sin(b))) ** 0.55
-            verts.append(c + out * math.cos(b) * thick * 0.72 * square + Vector((0, 1, 0)) * math.sin(b) * 5.2 * square)
-    for i in range(n):
-        for j in range(sides):
-            k, m = (i + 1) % n, (j + 1) % sides
-            face = [verts[i * sides + j], verts[i * sides + m], verts[k * sides + m], verts[k * sides + j]]
-            side_wall = j in (4, 5, 6, 15, 16, 17)
-            mat = ("window" if (i * 7 + j * 3) % 5 < 2 else "glass") if side_wall and i % 3 else "concrete"
-            part.add(face, [(0, 1, 2, 3)], mat, False)
-    for i, a in enumerate((0.9, 1.6, 2.4, 3.6, 4.4, 5.3)):
-        c = Vector((math.sin(a) * 15, 0, 27 - math.cos(a) * 24))
-        shrub(part, c.x * 1.0, -4.8, c.z + 1, 1.5, ("pine", "blossom", "leaf")[i % 3], i)
-    part.box((0, 0, -20), (9, 9, 44), "concrete", taper=0.8)
-    return part.build()
-
-
-def spire_below():
-    """A street of homes that hangs from the solar deck, roof down. The top is at z = 0 and the tip at z = -34."""
-    part = Part("spire_below")
-    rng = random.Random(4)
-    z, w = 0.0, 15.0
-    for i in range(8):
-        h = rng.choice((3.4, 3.4, 6.8))
-        d = w * rng.uniform(0.75, 1.0)
-        x, y = rng.uniform(-0.8, 0.8), rng.uniform(-0.8, 0.8)
-        part.box((x, y, z - h / 2), (w, d, h), "concrete_dark")
-        part.box((x, y, z - h), (w + 0.8, d + 0.8, 0.3), "steel")
-        for side in (-1, 1):
-            for b in range(int(w / 2.6)):
-                for f in range(round(h / 3.4)):
-                    if rng.random() < 0.55:
-                        bx, bz = x - w / 2 + 1.5 + b * 2.6, z - 1.7 - f * 3.4
-                        part.box((bx, y + side * (d / 2 + 0.03), bz), (1.7, 0.1, 1.7), "window" if rng.random() < 0.6 else "glass")
-                        if rng.random() < 0.6:
-                            part.box((x + side * (w / 2 + 0.03), y - d / 2 + 1.5 + b * d / w * 2.6, bz), (0.1, 1.7, 1.7), "window")
-        z -= h
-        w *= 0.8
-    part.tube([(0, 0, z), (0, 0, z - 4)], [0.5, 0.06], "brass", 10)
-    part.blob((0, 0, z - 0.6), (0.9, 0.9, 0.9), "lamp")
-    return part.build()
-
-
-def garden_tree():
-    """A broad tree with a few flat clouds of leaves, about 7 m tall."""
-    part = Part("garden_tree")
-    rng = random.Random(8)
-    trunk = bezier((0, 0, 0), (0.5, 0.1, 1.6), (-0.5, 0.2, 2.8), (0.2, 0, 4.6), 9)
-    part.tube(trunk, [0.32 - 0.022 * i for i in range(10)], "trunk", 8)
-    for i in range(7):
-        a = TAU * i / 7 + rng.uniform(-0.3, 0.3)
-        r = rng.uniform(1.5, 2.7) if i else 0
-        c = Vector((r * math.cos(a), r * math.sin(a), 4.6 + rng.uniform(-0.7, 1.4)))
-        part.tube([trunk[6 + i % 3], c], 0.09, "trunk", 5)
-        k = rng.uniform(1.2, 1.8)
-        part.blob(c, (k, k, k * 0.5), ("pine", "leaf", "pine", "blossom")[i % 4], 0.45, 2.2, i, 8, 12, smooth=False)
-    return part.build()
-
-
 def beam_bay():
     """4 m of the truss that Pom can catch, along +X, with a rail to bite on at z = 0."""
     part = Part("beam_bay")
@@ -387,60 +205,6 @@ def beam_bay():
     part.tube([(-2, 0, 0.05), (2, 0, 0.05)], 0.13, "rail", 10)
     part.beam((-1, 0, 0.05), (-1, 0, 0.5), 0.1, "brass")
     part.beam((1, 0, 0.05), (1, 0, 0.5), 0.1, "brass")
-    return part.build()
-
-
-def turbine():
-    """The housing of a street-side turbine, 17 m across. It faces -Y; the rotor is a model of its own."""
-    part = Part("turbine")
-    part.tube([(0, 3.4, 0), (0, 1.5, 0), (0, -0.6, 0), (0, -1.6, 0)], [7.6, 8.5, 8.5, 8.0], "ceramic", 48, caps=False)
-    part.tube([(0, -1.6, 0), (0, -1.4, 0), (0, 1.6, 0)], [8.0, 7.2, 6.6], "brass", 48, caps=False, smooth=False)
-    part.tube([(0, 1.7, 0), (0, 1.9, 0)], 6.7, "lamp", 48)
-    for i in range(24):
-        a = TAU * i / 24
-        part.box((math.cos(a) * 8.05, -1.62, math.sin(a) * 8.05), (0.3, 0.2, 0.3), "steel")
-    for s in (-1, 1):
-        part.tube(rounded_path([(s * 8.0, 0.6, -2), (s * 11, 0.6, -2), (s * 11, 0.6, -16)], 2.4, 8), 1.3, "ceramic", 20)
-        for z in (-6, -11):
-            part.tube([(s * 11, 0.6, z), (s * 11, 0.6, z - 0.5)], 1.5, "brass", 20, smooth=False)
-    return part.build()
-
-
-def turbine_rotor():
-    """Curved blades that turn about Y."""
-    part = Part("turbine_rotor")
-    for i in range(11):
-        a = TAU * i / 11
-        verts, faces = [], []
-        for r in range(8):
-            t = r / 7
-            rad = 1.1 + 5.3 * t
-            sweep = a + 0.55 * t * t
-            for k in (-1, 1):
-                b = sweep + k * (0.20 - 0.06 * t)
-                verts.append((math.cos(b) * rad, k * 0.42 * (1 - t * 0.5), math.sin(b) * rad))
-        for r in range(7):
-            faces.append((r * 2, r * 2 + 1, r * 2 + 3, r * 2 + 2))
-        part.add(verts, faces, "steel", True)
-    part.blob((0, -0.3, 0), (1.5, 1.1, 1.5), "brass", rings=12, sides=24)
-    return part.build()
-
-
-def bath():
-    """A tiled bowl of warm water with bathers. The water is at z = 0."""
-    part = Part("bath")
-    shell(part, curve([(-4.2, 0.8), (-3.4, 3.2), (-1.2, 6.2), (0.35, 7.0)], 14), "tile", sides=48)
-    shell(part, [(0.35, 7.0), (0.42, 6.8), (0.35, 6.55), (-0.6, 6.4)], "brass", sides=48)
-    shell(part, [(0, 6.6), (0.0, 0.01)], "teal", sides=48)
-    part.tube([(0, 0, -4), (0, 0, -18)], [1.2, 0.8], "ceramic", 16)
-    rng = random.Random(3)
-    for i in range(7):
-        a = TAU * i / 7 + rng.uniform(-0.3, 0.3)
-        x, y = math.cos(a) * 5.4, math.sin(a) * 5.4
-        skin = rng.choice(("skin", "skin_dark"))
-        part.blob((x, y, 0.02), (0.26, 0.2, 0.34), skin, rings=8, sides=10)
-        part.blob((x * 0.99, y * 0.99, 0.52), (0.12, 0.13, 0.16), skin, rings=8, sides=10)
-        part.blob((x, y, 0.58), (0.14, 0.14, 0.14), "ink", 0.3, 2, i, 7, 9)
     return part.build()
 
 
@@ -498,4 +262,191 @@ def rail_bay():
         part.beam((x, -3, -1.7), (x, 0, -0.55), 0.16, "steel")
         part.beam((x, 0, -0.55), (x, 3, -1.7), 0.16, "steel")
     part.beam((-1.1, -3, -1.7), (1.1, -3, -1.7), 0.16, "steel")
+    return part.build()
+
+
+def leaves(part, center, size, count, mat, rng, leaf=0.5):
+    """A crown of leaf cards. The game cuts the shape of the leaves out of each card."""
+    for _ in range(count):
+        d = Vector((rng.gauss(0, 1), rng.gauss(0, 1), rng.gauss(0, 1))).normalized()
+        c = Vector(center) + Vector(d[i] * size[i] * rng.uniform(0.55, 1.0) for i in range(3))
+        u = (d.cross(Vector((rng.gauss(0, 1), rng.gauss(0, 1), rng.gauss(0, 1))))).normalized()
+        v = (d + Vector((rng.gauss(0, 0.5), rng.gauss(0, 0.5), rng.gauss(0, 0.5)))).cross(u).normalized()
+        s = leaf * rng.uniform(0.7, 1.2)
+        quad = [c - u * s - v * s, c + u * s - v * s, c + u * s + v * s, c - u * s + v * s]
+        part.add(quad, [(0, 1, 2, 3)], mat, False, [(0, 0), (1, 0), (1, 1), (0, 1)])
+
+
+def tree():
+    """A broad citrus tree, about 5 m tall."""
+    part = Part("tree")
+    rng = random.Random(8)
+    trunk = bezier((0, 0, -0.1), (0.2, 0.05, 0.9), (-0.2, 0.1, 1.6), (0.05, 0, 2.4), 8)
+    part.tube(trunk, [0.17 - 0.009 * i for i in range(9)], "trunk", 9)
+    for i in range(7):
+        a = TAU * i / 7 + rng.uniform(-0.3, 0.3)
+        r = rng.uniform(0.9, 1.6) if i else 0.1
+        c = Vector((r * math.cos(a), r * math.sin(a), rng.uniform(2.9, 4.0) if i else 4.3))
+        part.tube(bezier(trunk[5 + i % 3], trunk[8], (c.x * 0.6, c.y * 0.6, c.z - 0.6), c, 5), [0.08, 0.07, 0.06, 0.05, 0.035, 0.02], "trunk", 6)
+        leaves(part, c, (1.05, 1.05, 0.8), 46, "leaf" if i % 3 else "pine", rng, 0.34)
+    return part.build()
+
+
+def far_tree():
+    """The same tree for hillsides, with fewer and larger leaves."""
+    part = Part("far-tree")
+    rng = random.Random(8)
+    part.tube(bezier((0, 0, -0.1), (0.2, 0.05, 0.9), (-0.2, 0.1, 1.6), (0.05, 0, 2.9), 2), [0.17, 0.14, 0.09], "trunk", 4)
+    for center, mat in (((0.9, 0.3, 3.3), "leaf"), ((-0.7, 0.8, 3.6), "pine"), ((-0.2, -0.9, 3.4), "leaf"), ((0.1, 0, 4.2), "pine")):
+        leaves(part, center, (1.15, 1.15, 0.85), 19, mat, rng, 0.62)
+    return part.build()
+
+
+def bush():
+    """A clump of planting 2 m wide that spills over whatever it stands on."""
+    part = Part("bush")
+    rng = random.Random(3)
+    leaves(part, (0, 0, 0.25), (1.0, 0.42, 0.42), 52, "pine", rng, 0.24)
+    leaves(part, (0.3, -0.35, -0.15), (0.6, 0.2, 0.5), 22, "leaf", rng, 0.2)
+    return part.build()
+
+
+def window(part, x, y, z, w, h, pane="pane", bars=1, frame="frame"):
+    """A recessed window whose glass is 12 cm behind y."""
+    part.box((x, y + 0.12, z), (w, 0.02, h), pane)
+    for s in (-1, 1):
+        part.box((x + s * (w / 2 - 0.03), y + 0.08, z), (0.06, 0.09, h), frame)
+        part.box((x, y + 0.08, z + s * (h / 2 - 0.03)), (w, 0.09, 0.06), frame)
+    for i in range(bars):
+        part.box((x + w * ((i + 1) / (bars + 1) - 0.5), y + 0.09, z), (0.035, 0.05, h), frame)
+    part.box((x, y + 0.09, z + h * 0.18), (w, 0.05, 0.035), frame)
+
+
+def wall_around(part, w, h, holes, depth, mat):
+    """A wall in the plane y = 0, w wide from the middle and h tall from z = 0, with rectangular holes in one row."""
+    x = -w / 2
+    for hx, hz, hw, hh in holes:
+        part.box(((x + hx - hw / 2) / 2, depth / 2, h / 2), (hx - hw / 2 - x, depth, h), mat)
+        part.box((hx, depth / 2, (hz - hh / 2) / 2), (hw, depth, hz - hh / 2), mat)
+        part.box((hx, depth / 2, (hz + hh / 2 + h) / 2), (hw, depth, h - hz - hh / 2), mat)
+        x = hx + hw / 2
+    part.box(((x + w / 2) / 2, depth / 2, h / 2), (w / 2 - x, depth, h), mat)
+
+
+def street_bay():
+    """One window and one floor of a brick building, 3 m wide and 3.2 m tall. It faces -Y."""
+    part = Part("street_bay")
+    wall_around(part, 3, 3.2, [(0, 1.85, 1.3, 1.9)], 0.24, "brick")
+    window(part, 0, 0.06, 1.85, 1.3, 1.9)
+    part.box((0, -0.05, 0.84), (1.6, 0.3, 0.12), "slab")
+    part.box((0, -0.01, 2.92), (1.7, 0.08, 0.26), "slab")
+    part.box((-1.5, -0.03, 1.6), (0.34, 0.12, 3.2), "brick")
+    part.box((0, -0.05, 0.06), (3, 0.12, 0.12), "brick_dark")
+    return part.build()
+
+
+def balcony_bay():
+    """The same bay with an iron balcony."""
+    part = Part("balcony_bay")
+    wall_around(part, 3, 3.2, [(0, 1.3, 1.5, 2.5)], 0.24, "brick")
+    window(part, 0, 0.06, 1.3, 1.5, 2.5)
+    part.box((0, -0.01, 2.72), (1.8, 0.08, 0.26), "slab")
+    part.box((-1.5, -0.03, 1.6), (0.34, 0.12, 3.2), "brick")
+    part.box((0, -0.55, 0.0), (2.5, 1.1, 0.1), "steel")
+    for x in (-1.0, 1.0):
+        part.beam((x, -0.02, -0.75), (x, -0.95, -0.06), 0.07, "steel")
+    part.box((0, -1.07, 1.02), (2.5, 0.05, 0.05), "steel")
+    for x in (-1.23, 1.23):
+        part.box((x, -0.55, 1.02), (0.05, 1.08, 0.05), "steel")
+        part.box((x, -1.07, 0.52), (0.05, 0.05, 1.0), "steel")
+    for i in range(13):
+        part.box((-1.1 + i * 2.2 / 12, -1.07, 0.52), (0.022, 0.022, 0.96), "steel")
+    return part.build()
+
+
+def shop_bay():
+    """A shop front at street level, 3 m wide and 3.2 m tall. It faces -Y."""
+    part = Part("shop_bay")
+    wall_around(part, 3, 3.2, [(0, 1.35, 2.4, 2.1)], 0.24, "render")
+    window(part, 0, 0.06, 1.35, 2.4, 2.1, pane="window", bars=2)
+    part.box((0, -0.08, 2.72), (2.8, 0.2, 0.42), "steel")
+    part.box((0, -0.02, 3.1), (3, 0.16, 0.16), "slab")
+    part.box((-1.5, -0.03, 1.5), (0.3, 0.12, 3.0), "slab")
+    return part.build()
+
+
+def home_bay():
+    """One terraced home, 6 m wide, 3.2 m to the next floor and 7 m deep. It looks out over -Y; its front edge is at y = 0."""
+    part = Part("home_bay")
+    part.box((0, 3.5, -0.18), (6, 7, 0.36), "concrete")
+    part.box((0, 0.09, 0.42), (6, 0.18, 0.86), "concrete")
+    part.box((0, 0.42, 0.2), (6, 0.5, 0.42), "concrete_dark")
+    for s in (-1, 1):
+        part.box((s * 2.92, 4.0, 1.42), (0.16, 5.6, 2.84), "concrete")
+    part.box((-2.1, 2.4, 1.42), (1.6, 0.3, 2.84), "render")
+    part.box((0.75, 2.4, 2.72), (4.2, 0.3, 0.24), "render")
+    for x in (-0.55, 0.85, 2.2):
+        window(part, x, 2.3, 1.3, 1.34, 2.56, bars=0)
+    part.box((0, 7, 1.42), (6, 0.2, 2.84), "render")
+    return part.build()
+
+
+def main_run():
+    """12 m of ceramic steam main along +Y on two trestles. The ground is at z = 0 and the pipe's middle at z = 6."""
+    part = Part("main_run")
+    part.tube([(0, -6, 6), (0, 6, 6)], 0.95, "ceramic", 28, caps=False)
+    for y in (-6, -2, 2):
+        part.tube([(0, y - 0.02, 6), (0, y + 0.02, 6)], 0.965, "concrete_dark", 28, smooth=False)
+    for y in (-4, 4):
+        part.tube([(0, y - 0.2, 6), (0, y + 0.2, 6)], 1.06, "brass", 28, smooth=False)
+        for s in (-1, 1):
+            part.beam((s * 1.15, y, 0), (s * 1.15, y, 6.0), 0.2, "steel")
+            part.box((s * 1.15, y, 0.04), (0.5, 0.5, 0.08), "steel")
+        for z in (0.6, 4.75):
+            part.beam((-1.15, y, z), (1.15, y, z), 0.16, "steel")
+        part.beam((-1.15, y, 0.6), (1.15, y, 4.75), 0.08, "steel")
+        part.beam((1.15, y, 0.6), (-1.15, y, 4.75), 0.08, "steel")
+    return part.build()
+
+
+def main_end():
+    """The main comes along +Y at z = 6, bends at the origin and goes down into the street."""
+    part = Part("main_end")
+    part.tube(rounded_path([(0, -2, 6), (0, 1.2, 6), (0, 1.2, 0)], 1.9, 9), 0.95, "ceramic", 28)
+    part.tube([(0, 1.2, 0), (0, 1.2, 0.5)], 1.35, "concrete_dark", 28, smooth=False)
+    part.tube([(0, 1.2, 1.3), (0, 1.2, 1.7)], 1.06, "brass", 28, smooth=False)
+    return part.build()
+
+
+def roof_top():
+    """What stands on a roof 18 m by 21 m: a parapet, a water tank, vents and a stair hut. The roof is at z = 0."""
+    part = Part("roof_top")
+    for s in (-1, 1):
+        part.box((s * 8.85, 0, 0.45), (0.3, 21, 0.9), "brick_dark")
+        part.box((0, s * 10.35, 0.45), (18, 0.3, 0.9), "brick_dark")
+        part.box((s * 8.85, 0, 0.94), (0.42, 21.1, 0.08), "slab")
+        part.box((0, s * 10.35, 0.94), (18.1, 0.42, 0.08), "slab")
+    part.box((-4.6, 5.4, 1.3), (3.4, 4.4, 2.6), "brick")
+    part.box((-4.6, 5.4, 2.66), (3.8, 4.8, 0.14), "roof")
+    part.box((-4.6, 3.18, 1.05), (0.95, 0.06, 2.1), "steel")
+    for x, y in ((-1.4, -1.4), (1.4, -1.4), (-1.4, 1.4), (1.4, 1.4)):
+        part.beam((4 + x, -4 + y, 0), (4 + x, -4 + y, 2.4), 0.16, "steel")
+    part.box((4, -4, 2.45), (3.6, 3.6, 0.14), "steel")
+    part.tube([(4, -4, 2.5), (4, -4, 5.2)], 1.65, "wood", 24, smooth=False)
+    part.tube([(4, -4, 5.2), (4, -4, 6.1)], [1.8, 0.1], "roof", 24, smooth=False)
+    for z in (3.0, 3.9, 4.8):
+        part.tube([(4, -4, z), (4, -4, z + 0.06)], 1.68, "steel", 24, smooth=False)
+    for x, y in ((3.2, 6.2), (5.4, 6.8)):
+        part.box((x, y, 0.75), (1.1, 1.1, 1.5), "brick")
+        part.tube([(x, y, 1.5), (x, y, 2.6)], [0.3, 0.26], "ceramic", 14)
+    return part.build()
+
+
+def street_lamp():
+    """A lamp post 5 m tall that leans its light over the street along +X."""
+    part = Part("street_lamp")
+    part.tube([(0, 0, 0), (0, 0, 0.5), (0, 0, 0.55), (0, 0, 4.9)], [0.13, 0.12, 0.07, 0.05], "steel", 10)
+    part.tube(bezier((0, 0, 4.5), (0, 0, 5.2), (0.4, 0, 5.3), (0.9, 0, 5.2), 8), 0.035, "steel", 8)
+    part.tube([(0.9, 0, 5.22), (0.9, 0, 5.02)], [0.08, 0.3], "steel", 16, smooth=False)
+    part.tube([(0.9, 0, 5.02), (0.9, 0, 4.98)], 0.24, "lamp", 16)
     return part.build()

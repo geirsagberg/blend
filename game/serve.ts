@@ -3,6 +3,8 @@ import { join } from "node:path";
 import capture from "./capture/capture.html";
 import index from "./index.html";
 
+const asset = (folder: string, name: string) => new Response(Bun.file(join(import.meta.dir, "..", folder, name.replace(/[^\w.-]/g, ""))));
+
 export const serve = (port: number, more: Record<string, (request: Request) => Promise<Response>> = {}) =>
   Bun.serve({
     port,
@@ -10,7 +12,8 @@ export const serve = (port: number, more: Record<string, (request: Request) => P
     routes: {
       "/": index,
       "/capture": capture,
-      "/models/:name": (request) => new Response(Bun.file(join(import.meta.dir, "../models", request.params.name.replace(/[^\w.-]/g, "")))),
+      "/models/:name": (request) => asset("models", request.params.name),
+      "/textures/:name": (request) => asset("textures", request.params.name),
       ...more,
     },
   });

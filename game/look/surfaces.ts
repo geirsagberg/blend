@@ -1,0 +1,93 @@
+// What everything is made of. The names are the material names in the models and the surfaces in the level.
+export type Surface = {
+  /** Average color, as seen in daylight. */
+  color: string;
+  /** A material from `textures/pack.py`, and how many meters one tile covers. */
+  map?: string;
+  tile?: number;
+  rough?: number;
+  metal?: number;
+  /** Strength of the relief. */
+  bump?: number;
+  /** Rust that breaks through the paint. */
+  rust?: number;
+  /** Streaks and grime left by rain. */
+  stain?: number;
+  /** Light of its own. */
+  glow?: number;
+  /** A surface with a pattern of its own, drawn in `paint.ts`. */
+  kind?: "room" | "facade" | "petal" | "pitch" | "water" | "harlequin" | "leaf" | "pool";
+};
+
+const concrete = { map: "concrete", tile: 2.6, rough: 0.86, stain: 0.7 };
+const painted = { map: "paint", tile: 1.4, rough: 0.42, rust: 0.3, stain: 0.35 };
+const cloth = { map: "render", tile: 1.1, rough: 0.95, bump: 0.4 };
+const woven = { map: "cloth", tile: 0.16, rough: 0.92, bump: 0.7 };
+const leaf = { kind: "leaf", rough: 0.75 } as const;
+
+export const SURFACES: Record<string, Surface> = {
+  // stone, concrete and brick
+  terrace: { map: "paving", tile: 3, color: "#8f877b", rough: 0.8, stain: 0.5 },
+  wall: { ...concrete, color: "#8d877d" },
+  concrete: { ...concrete, color: "#8b857b" },
+  concrete_dark: { ...concrete, color: "#5f5c59" },
+  slab: { ...concrete, color: "#9a9286" },
+  street: { map: "slabs", tile: 3.4, color: "#5d5f61", rough: 0.6, stain: 0.3 },
+  ground: { ...concrete, tile: 7, color: "#3c3e40" },
+  brick: { map: "brick", tile: 1.6, color: "#7d5445", rough: 0.82, stain: 0.6 },
+  brick_dark: { map: "brick", tile: 1.6, color: "#40383a", rough: 0.78, stain: 0.6 },
+  render: { map: "render", tile: 3.2, color: "#9b9184", rough: 0.9, stain: 0.8 },
+  facade: { map: "brick", tile: 1.6, color: "#6b5047", rough: 0.85, stain: 0.6, kind: "facade" },
+  estate: { ...concrete, color: "#7d766c", kind: "facade" },
+  /** Scrub and thin soil on the valley sides. */
+  hillside: { map: "render", tile: 5, color: "#4b4a35", rough: 0.95, bump: 2, stain: 0.6 },
+  rock: { ...concrete, tile: 9, color: "#5a5752", bump: 1.6 },
+  // metal
+  steel: { map: "paint", tile: 1.1, color: "#34393d", rough: 0.5, metal: 0.35, rust: 0.5, stain: 0.3 },
+  frame: { map: "paint", tile: 1.1, color: "#2b2f33", rough: 0.5, metal: 0.3, rust: 0.2 },
+  rail: { map: "rust", tile: 0.8, color: "#a8793f", rough: 0.36, metal: 0.8 },
+  brass: { map: "paint", tile: 0.7, color: "#9a7136", rough: 0.32, metal: 0.9 },
+  livery: { ...painted, tile: 3, color: "#8f1d1c", rough: 0.28, rust: 0.12 },
+  livery_dark: { ...painted, tile: 3, color: "#3b1213", rough: 0.35, rust: 0.2 },
+  livery_line: { ...painted, tile: 3, color: "#cbb994", rough: 0.35, rust: 0.1 },
+  roof: { ...painted, tile: 2, color: "#5a5d5e", rough: 0.5, rust: 0.2, stain: 0.7 },
+  ceramic: { map: "render", tile: 2.4, color: "#c3beb2", rough: 0.16, bump: 0.25, stain: 0.55 },
+  tile: { map: "render", tile: 1.2, color: "#4d8583", rough: 0.2, bump: 0.3, stain: 0.3 },
+  // light and glass
+  /** For windows, `glow` is the share of rooms with a light on. */
+  window: { color: "#ffb566", rough: 0.12, kind: "room", glow: 1 },
+  pane: { color: "#1c2529", rough: 0.1, kind: "room", glow: 0.36 },
+  lamp: { color: "#ffd9a0", glow: 9 },
+  glass: { color: "#1c2529", rough: 0.08, metal: 0.2 },
+  solar: { color: "#bd9a68", rough: 0.2, kind: "petal" },
+  // wood, cloth and leaves
+  wood: { map: "wood", tile: 1.6, color: "#5b4636", rough: 0.75 },
+  trunk: { map: "wood", tile: 0.9, color: "#4a4038", rough: 0.92 },
+  pine: { ...leaf, color: "#43552f" },
+  leaf: { ...leaf, color: "#66773a" },
+  blossom: { ...leaf, color: "#8a5560" },
+  awning: { ...cloth, color: "#8e2f2c" },
+  awning_gold: { ...cloth, color: "#b0823f" },
+  coral: { ...cloth, color: "#a65a42" },
+  purple: { ...cloth, color: "#4a3a56" },
+  teal_cloth: { ...cloth, color: "#3f6d6b" },
+  cream: { ...cloth, color: "#b9ae98" },
+  // Pim and Pom
+  skin: { color: "#b27a58", rough: 0.55 },
+  skin_dark: { color: "#7a4d3a", rough: 0.55 },
+  jacket: { ...woven, color: "#33313a" },
+  indigo: { ...woven, color: "#2c3057" },
+  harlequin: { ...woven, color: "#ffffff", kind: "harlequin" },
+  glove: { map: "leather", tile: 0.16, color: "#26242a", rough: 0.58 },
+  glove_light: { map: "leather", tile: 0.16, color: "#4a444c", rough: 0.55 },
+  ink: { color: "#17151b", rough: 0.6 },
+  mask: { map: "render", tile: 0.2, color: "#ddd3c0", rough: 0.35, bump: 0.2 },
+  brow: { color: "#2a3fae", rough: 0.45 },
+  iris: { color: "#8a5426", rough: 0.1 },
+  mouth: { color: "#6b1c2a", rough: 0.35 },
+  cable: { map: "cloth", tile: 0.08, color: "#2b2b2e", rough: 0.5, metal: 0.4 },
+  // places
+  pitch: { color: "#4a5b3a", rough: 0.95, kind: "pitch" },
+  teal: { color: "#1f6f70", rough: 0.06, kind: "pool" },
+  water: { color: "#1b2c30", rough: 0.08, kind: "water" },
+};

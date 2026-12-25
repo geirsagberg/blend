@@ -7,6 +7,14 @@ import bpy
 from mathutils import Matrix, Vector, noise
 
 PALETTE = {
+    "livery": "#8f1d1c",
+    "livery_dark": "#3b1213",
+    "livery_line": "#cbb994",
+    "roof": "#55585a",
+    "brick": "#6b4a3e",
+    "brick_dark": "#40383a",
+    "render": "#9b9184",
+    "pane": "#1c2529",
     "concrete": "#f3ece0",
     "concrete_dark": "#c9c3d2",
     "shell": "#f3ece0",
@@ -221,7 +229,7 @@ def rounded_path(points, radius, steps=6):
 def person(part, x, y, z, rz=0, sitting=False, seed=0, scale=1.0, running=False):
     """A simple painted figure, about 1.75 m tall."""
     rng = random.Random(seed)
-    top = rng.choice(["cream", "indigo", "awning", "jacket", "teal", "awning_gold", "purple", "ceramic"])
+    top = rng.choice(["cream", "indigo", "awning", "jacket", "teal_cloth", "awning_gold", "purple", "cream"])
     legs = rng.choice(["indigo", "glove", "jacket", "steel"])
     skin = rng.choice(["skin", "skin_dark", "skin"])
     part.at(x, y, z, rz=rz, scale=scale)

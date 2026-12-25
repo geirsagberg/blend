@@ -12,21 +12,35 @@ export const matrixAt = ({ x, y, z, turn = 0, scale = 1 }: Spot) =>
 
 const CLOTH = new Set(["awning", "awning_gold", "indigo", "coral", "teal_cloth", "purple", "cream"]);
 
-/** Many copies of one model, drawn as instances. `move` places a copy again later. */
-export async function scatter(name: string, places: THREE.Matrix4[], runs = false) {
+/** Copies further apart than this are drawn separately, so that those out of view cost nothing. */
+const CELL = 130;
+
+/** Many copies of one model, drawn as instances. Those that move or run can be placed again later with `move`. */
+export async function scatter(name: string, places: THREE.Matrix4[], life?: "moves" | "runs") {
   const group = new THREE.Group();
   const model = await load(name);
   model.updateMatrixWorld(true);
+  const cells = new Map<string, THREE.Matrix4[]>();
+  // Shadows on the hillsides are too far away to see.
+  const nearRoute = (key: string) => key === "" || key.startsWith("0,");
+  for (const place of places) {
+    const key = life ? "" : `${Math.round(place.elements[12] / CELL)},${Math.round(place.elements[14] / CELL)}`;
+    cells.set(key, [...(cells.get(key) ?? []), place]);
+  }
   const parts: { mesh: THREE.InstancedMesh; local: THREE.Matrix4 }[] = [];
   model.traverse((node) => {
     if (!(node instanceof THREE.Mesh)) return;
-    const source = node.material as THREE.MeshStandardMaterial;
-    const material = paint(source.name, { color: source.color, flaps: name === "washing" && CLOTH.has(source.name), catch: source.name === "rail", rides: name.startsWith("train"), runs });
-    const mesh = new THREE.InstancedMesh(node.geometry, material, places.length);
-    places.forEach((place, i) => mesh.setMatrixAt(i, place.clone().multiply(node.matrixWorld)));
-    mesh.computeBoundingSphere();
-    parts.push({ mesh, local: node.matrixWorld.clone() });
-    group.add(mesh);
+    const { name: surface } = node.material as THREE.Material;
+    const material = paint(surface, { flaps: name === "washing" && CLOTH.has(surface), catch: surface === "rail", rides: name.startsWith("train"), runs: life === "runs", own: !!life || surface === "pane" || surface === "window" });
+    for (const [cell, spots] of cells) {
+      const mesh = new THREE.InstancedMesh(node.geometry, material, spots.length);
+      spots.forEach((place, i) => mesh.setMatrixAt(i, place.clone().multiply(node.matrixWorld)));
+      mesh.computeBoundingSphere();
+      mesh.castShadow = nearRoute(cell);
+      mesh.receiveShadow = true;
+      parts.push({ mesh, local: node.matrixWorld.clone() });
+      group.add(mesh);
+    }
   });
   const scratch = new THREE.Matrix4();
   const move = (i: number, place: THREE.Matrix4) => {

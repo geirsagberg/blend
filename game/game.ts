@@ -1,9 +1,10 @@
 // One running game: movement at a fixed step, and the picture and sound that follow it.
 import * as THREE from "three";
 import { createBody } from "./body/body";
-import { PULSES, SHAFTS } from "./look/light";
-import { paint, shared } from "./look/paint";
+import { drifting } from "./look/drift";
+import { shared, texturesLoaded } from "./look/paint";
 import { Painter } from "./look/painter";
+import type { Style } from "./look/style";
 import { Head } from "./movement/camera";
 import { type Event, FEEL, type Input, type Player, STEP, createPlayer, step } from "./movement/player";
 import { FIRST_CAR, STEAM, carVelocity, solids } from "./world/level";
@@ -26,13 +27,21 @@ function nearestCar(point: THREE.Vector3) {
   return best;
 }
 
-export async function createGame(canvas: HTMLCanvasElement) {
-  const painter = new Painter(canvas);
+export async function createGame(canvas: HTMLCanvasElement, style: Style) {
   const [city, pim] = await Promise.all([buildWorld(), createBody()]);
   const air = wind();
-  city.world.add(...pim.line, air.mesh);
+  city.world.add(...pim.line, pim.arms, pim.body);
+  city.air.add(air.mesh);
+  // The arms are drawn in front of the body, and the body in front of the world.
+  [pim.arms, pim.body].forEach((part, layer) => {
+    part.matrixAutoUpdate = false;
+    part.traverse((node) => {
+      if (node instanceof THREE.Mesh) node.material.userData.uLayer.value = layer;
+    });
+  });
+  for (const part of pim.line) part.traverse((node) => node.layers.set(0));
+  const painter = new Painter(canvas, city.world, city.air);
   const eye = new THREE.PerspectiveCamera(70, 1, 0.12, 3000);
-  eye.layers.enable(1);
   eye.rotation.order = "YXZ";
   const armsEye = new THREE.PerspectiveCamera(58, 1, 0.02, 10);
   const player = createPlayer();
@@ -41,29 +50,19 @@ export async function createGame(canvas: HTMLCanvasElement) {
   const before = { position: head.position.clone(), roll: 0, fov: 70 };
   let input: Input = { move: { x: 0, y: 0 }, yaw: 0, pitch: 0, jump: false, hook: false };
   let spare = 0;
-  let ring = 0;
   let pierced = 99;
   let noticed = 0;
   /** Where the steam opens for Pim. */
   const opening = new THREE.Vector3(0, STEAM, 0);
   let wasAbove = true;
 
-  const pulse = (at: THREE.Vector3, power: number, hue: number) => {
-    shared.uPulse.value[ring].set(at.x, at.y, at.z, 0);
-    shared.uRing.value[ring].set(power, hue);
-    ring = (ring + 1) % PULSES;
-  };
-  /** Pim's moves run out through the city as rings of colour. */
-  const echo = (event: Event) => {
-    if (event.kind === "step" && event.speed > 7) pulse(player.position, 0.16, 1.2);
-    if (event.kind === "land") pulse(player.position, Math.min(1, 0.25 + event.impact * 0.035), 2.6);
-    if (event.kind === "hook") pulse(event.point, 1, 3.4);
-    if (event.kind === "vault") pulse(event.hand, 0.4, 0.8);
-  };
+  await texturesLoaded();
+  painter.setStyle(style);
 
   return {
     player,
     head,
+    setStyle: (next: Style) => painter.setStyle(next),
     resize(width: number, height: number) {
       painter.resize(width, height);
       eye.aspect = armsEye.aspect = width / height;
@@ -84,9 +83,7 @@ export async function createGame(canvas: HTMLCanvasElement) {
         events.push(...player.events);
         if (player.events.some((e) => e.kind === "respawn")) before.position.copy(head.position);
       }
-      events.forEach(echo);
       if (!draw) return events;
-      for (const p of shared.uPulse.value) p.w += elapsed;
 
       const t = spare / STEP;
       eye.position.lerpVectors(before.position, head.position, t);
@@ -98,11 +95,10 @@ export async function createGame(canvas: HTMLCanvasElement) {
       const above = eye.position.y > STEAM;
       if (above !== wasAbove) {
         pierced = 0;
-        if (painter.pierce.z < 0.2) {
+        if (shared.uRift.value.z < 0.2) {
           opening.set(eye.position.x, STEAM, eye.position.z);
-          painter.pierce.w = 3;
+          shared.uRift.value.w = 3;
         }
-        pulse(new THREE.Vector3(eye.position.x, STEAM, eye.position.z), 1, 4.5);
       }
       wasAbove = above;
       pierced += elapsed;
@@ -110,7 +106,7 @@ export async function createGame(canvas: HTMLCanvasElement) {
       const falls = above ? timeToSteam(player, eye.position.y - STEAM) : 99;
       const ahead = falls < FORESIGHT;
       noticed = ahead ? noticed + elapsed : 0;
-      const hole = painter.pierce;
+      const hole = shared.uRift.value;
       if (ahead) {
         opening.copy(eye.position).addScaledVector(player.velocity, falls).setY(STEAM);
         if (noticed > HUNCH) hole.z = Math.min(1, hole.z + elapsed * 2.5);
@@ -123,13 +119,17 @@ export async function createGame(canvas: HTMLCanvasElement) {
       hole.y = opening.z;
 
       shared.uTime.value = player.time + spare;
-      shared.uDeep.value = smoothstep(STEAM + 0.8 - eye.position.y, 0, 1.6);
-      city.update(player.time + t * STEP - STEP, eye.position, player.velocity.length(), hole.z > 0);
-      shared.uShaft.value[SHAFTS - 1].set(hole.x, hole.y, Math.max(1, hole.w * 0.8), hole.z);
+      city.update(player.time + t * STEP - STEP, eye.position, player.velocity.length());
       air.update(player.velocity, eye.position);
+      // Pim is posed in front of still eyes, and then moved to where the eyes are.
+      for (const part of [pim.arms, pim.body]) part.matrix.identity();
       pim.update(player, head, events, eye, armsEye, Math.max(elapsed, 1e-4), ahead && noticed < 0.9 ? opening : null);
       carVelocity(nearestCar(eye.position), eye.position, painter.carried).multiplyScalar(elapsed);
-      painter.render(city.world, eye, pim.body, pim.arms, armsEye, elapsed);
+      for (const part of [pim.arms, pim.body]) {
+        part.matrix.copy(eye.matrixWorld);
+        part.matrixWorldNeedsUpdate = true;
+      }
+      painter.render(eye, armsEye, player.velocity, elapsed);
       return events;
     },
   };
@@ -140,9 +140,7 @@ function wind() {
   const count = 70;
   const size = 34;
   const roll = random(77);
-  const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), paint("wind"), count);
-  mesh.frustumCulled = false;
-  mesh.layers.set(1);
+  const { mesh, show: strength } = drifting("streak", count);
   const seeds = Array.from({ length: count }, () => new THREE.Vector3(roll(), roll(), roll()).multiplyScalar(size));
   const matrix = new THREE.Matrix4();
   const wrap = (x: number) => ((x % size) + size) % size - size / 2;
@@ -151,6 +149,7 @@ function wind() {
     update(velocity: THREE.Vector3, eye: THREE.Vector3) {
       const speed = velocity.length();
       const show = smoothstep(speed, 13, 32);
+      strength.value = show;
       mesh.visible = show > 0.01;
       if (!mesh.visible) return;
       const along = velocity.clone().divideScalar(speed);

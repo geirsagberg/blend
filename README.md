@@ -20,27 +20,32 @@ To play locally, run `bun install`, then `bun run play` and open the address it 
 The route starts on a terrace above the steam. Leap off, swing down through it, land on the train below and ride back up.
 
 - [`game/movement`](game/movement) holds the movement. `FEEL` in [`player.ts`](game/movement/player.ts) has every number that shapes it, and a bot plays the route for tests and captures. Check it with `bun test`.
-- [`game/world`](game/world) holds the route and the city, [`game/body`](game/body) Pim and Pom, [`game/look`](game/look) the painting and [`game/sound`](game/sound) the sound.
+- [`game/world`](game/world) holds the route and the city, [`game/body`](game/body) Pim and Pom, [`game/look`](game/look) the picture and [`game/sound`](game/sound) the sound.
 - [`models`](models) holds the models as `.glb` files. They are built in Blender by [`build.py`](models/build.py), so edit the scripts rather than the files. Rebuild all with `bun run models`, or name the ones you want.
 - `bun run capture` films the bot. [`capture.ts`](game/capture/capture.ts) lists the options. It needs `ffmpeg` and Playwright's Chromium (`bunx playwright-core install chromium`).
 
-## Look and sound of the prototype
+## Look and sound
 
-**Above the steam**, the city is white and all its color lives in the shadows. A shadow's hue tells how far away the thing that casts it is: ink blue where they touch, then violet, magenta, coral and gold, and mint for the farthest. A beam overhead can be read from the color it lays on the ground.
+One sky, one light and one set of materials cover the whole city. Sun and gardens above, brick, rain and lit windows below. The steam between them is weather: it drifts in banks, dims the light on the way down and thins where Pim is about to fall.
 
-![Pom catches a beam above the marbled steam, among white towers with colored shadows](concepts/prototype-above.jpg)
+![Pim leaps from the gardens above the steam towards the lit streets below](concepts/prototype-between.webp)
 
-**Below it**, the city is dark and drawn in lines of light. The steam is a pearl sea from above and a glowing ceiling from below. When Pim falls towards it, Pom looks to the spot and the steam draws aside, so the other city shows before they reach it.
+![Pim swings over a wet brick street beside a red train](concepts/prototype-below.webp)
 
-![The pearl steam opens below Pim's hands onto a dark street and a train](concepts/prototype-opening.jpg)
+**A style is a weather and a finish.** The weather sets the sky, the light and the air. The finish decides whether the picture is left as it is, painted or drawn. Both are plain values in [`style.ts`](game/look/style.ts), and [`surfaces.ts`](game/look/surfaces.ts) says what everything is made of.
 
-![Pim swings low over wet streets beside a train, under a ceiling of steam](concepts/prototype-below.jpg)
+- In the game, keys 1–3 change the weather and 4–6 the finish. `?weather=dusk&finish=drawn` in the address picks a pair from the start.
+- `bun run capture --compare terrace,leap,street,train --out folder` renders every pair from the same spots.
 
-**Movement plays the city.** Every step, catch and landing sends a ring of color through the streets and a note into the music. An eighth note lasts one stride at a sprint, so the feet fall on the beat. In flight a voice rises and falls with Pim.
+![The same swing in three weathers and three finishes](concepts/prototype-styles.webp)
+
+**Movement plays the music.** Every step, catch and landing is a note. An eighth note lasts one stride at a sprint, so the feet fall on the beat. In flight a voice rises and falls with Pim.
+
+The materials and skies come from [Poly Haven](https://polyhaven.com) under CC0. [`pack.py`](textures/pack.py) fetches and packs them, with `bun run textures`.
 
 ## Direction
 
-The [art bible](concepts/art-bible.md) says how Blend should look and which paintings to follow. Read it before making art, models or shaders. The look of the prototype above does not follow it.
+The [art bible](concepts/art-bible.md) says how Blend should look and which paintings to follow. Read it before making art, models or shaders.
 
 ## The swing
 

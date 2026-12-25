@@ -4,6 +4,8 @@
 //   bun run capture --to 20 --out sound.wav   only the sound
 //   bun run capture --still 1.2,3.5 --out folder [--yaw 0 --pitch -1]
 //   bun run capture --speed 2,12,18          frame times
+//   bun run capture --compare leap,street --out folder   every weather and finish on one sheet per view
+//   Add --weather and --finish to any of these to pick a style. They are listed in look/style.ts.
 import { appendFile, mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -13,8 +15,11 @@ import { chromium } from "playwright-core";
 import { serve } from "../serve";
 
 const text = { type: "string" } as const;
-const { values } = parseArgs({ options: { from: text, to: text, out: text, still: text, speed: text, yaw: text, pitch: text, size: text } });
-const [width, height] = (values.size ?? (values.still || values.speed ? "1600x900" : "1920x1080")).split("x").map(Number);
+const { values } = parseArgs({ options: { from: text, to: text, out: text, still: text, speed: text, compare: text, weather: text, finish: text, yaw: text, pitch: text, size: text } });
+const [width, height] = (values.size ?? (values.still || values.speed || values.compare ? "1600x900" : "1920x1080")).split("x").map(Number);
+const address = () => `${server.url}capture?${new URLSearchParams({ ...(values.weather && { weather: values.weather }), ...(values.finish && { finish: values.finish }) })}`;
+/** Moments on the route that show what a style has to handle. */
+const VIEWS: Record<string, number> = { terrace: 0.6, leap: 14, street: 16.6, train: 21 };
 const scratch = await mkdtemp(join(tmpdir(), "blend-"));
 const sound = join(scratch, "sound.wav");
 
@@ -43,22 +48,31 @@ page.on("console", (message) => {
 page.on("pageerror", (error) => console.error(error));
 
 if (values.speed) {
-  await page.goto(`${server.url}capture`);
+  await page.goto(address());
   const lines = await page.evaluate(async ([at, w, h]) => (await window.ready).speed(at, w, h), [values.speed.split(",").map(Number), width, height] as const);
   console.log(lines.join("\n"));
+} else if (values.compare) {
+  const out = values.out ?? scratch;
+  await mkdir(out, { recursive: true });
+  for (const view of values.compare.split(",")) {
+    still = join(out, `${view}.png`);
+    await page.goto(address());
+    await page.evaluate(async ([at, w, h]) => (await window.ready).compare(at, w, h), [VIEWS[view] ?? Number(view), width, height] as const);
+    console.log(still);
+  }
 } else if (values.still) {
   const out = values.out ?? scratch;
   await mkdir(out, { recursive: true });
   const look = values.yaw || values.pitch ? { yaw: Number(values.yaw ?? 0), pitch: Number(values.pitch ?? 0) } : undefined;
   for (const at of values.still.split(",").map(Number)) {
     still = join(out, `${at.toFixed(2)}.png`);
-    await page.goto(`${server.url}capture`);
+    await page.goto(address());
     await page.evaluate(async (r) => (await window.ready).still(r), { at, look, width, height });
   }
 } else {
   const [from, to] = [Number(values.from ?? 0), Number(values.to ?? 45)];
   const out = values.out ?? join(import.meta.dir, "../../concepts/prototype.mp4");
-  await page.goto(`${server.url}capture`);
+  await page.goto(address());
   await page.evaluate(async ([a, b]) => (await window.ready).sound(a, b), [from, to] as const);
   if (out.endsWith(".wav")) await Bun.write(out, Bun.file(sound));
   else {
