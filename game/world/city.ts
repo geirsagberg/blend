@@ -638,11 +638,17 @@ function layOut() {
   }
   // ---------------------------------------------------------------- the land
   for (const side of [-1, 1]) {
-    // The hill the homes are cut into, just under their floors.
-    const long = 170 - QUAY + 190;
+    // The hill the homes are cut into, just under their floors. A place on the hill brings its own land.
     const turn = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), side * Math.atan(SLOPE));
-    const center = new Vector3(side * 86, -20, 0).applyQuaternion(turn).add(new Vector3(side * (FOOT + 2), GROUND - 1.5, 170 - long / 2));
-    build("hillside", { center, half: new Vector3(86, 20, long / 2), turn, surface: "hillside" });
+    const end = QUAY - 190;
+    const isOpen = (z: number) => !placeAt(side * (FOOT + 40), z, 0, 5);
+    for (let from = 170; from > end; ) {
+      let to = from - 10;
+      while (to > end && isOpen(to - 5) === isOpen(from - 5)) to -= 10;
+      const center = new Vector3(side * 86, -20, 0).applyQuaternion(turn).add(new Vector3(side * (FOOT + 2), GROUND - 1.5, (from + to) / 2));
+      if (isOpen(from - 5)) build("hillside", { center, half: new Vector3(86, 20, (from - to) / 2), turn, surface: "hillside" });
+      from = to;
+    }
   }
   for (const place of PLACES) place.layOut(tools);
   return tools;

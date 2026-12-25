@@ -8,7 +8,7 @@ Coordinates are meters in the game. The route runs from the gardens at z 40 down
 | --- | --- | --- | --- | --- |
 | [Harbor](#harbor) | −75 to 75, −410 to −600 | A rusty ship standing on timber stilts | Low sun over wet sand, one lamp | [The salt road](../core/painted/salt-road.webp), [Last ferry](../core/painted/last-ferry.webp) |
 | [Weir](#weir) | 80 to 220, −480 to −640 | A wall of green water falling into the sea | Clear sun, spray | [Spillway](../core/painted/spillway.webp) |
-| [Fan works](#fan-works) | −112 to −58, −225 to −330 | A fan 24 m across, turning slowly against the light | Dark, with one yellow light behind the blades | [Pressure](../core/painted/pressure.webp) |
+| [Fan works](#fan-works) | −250 to −80, −490 to −610 | A duct 60 m across that swallows the sea, and one blade as large as a ship | Dark, with one yellow light behind the blades | [The older Pressure](../studies/pressure.webp) for scale, [Pressure](../core/painted/pressure.webp) for how it is built |
 | [Baths](#baths) | 56 to 112, −225 to −345 | A swimming pool with a glass floor, seen from the street below | Turquoise ripples over stone | [The deep end](../core/painted/deep-end.webp) |
 | [Hillside homes](#hillside-homes) | 104 to 200, −20 to −170 | Concrete homes stacked like stairs, with washing between them | Late sun from the side | [Rainbow estate](../rainbow-estate.webp) |
 | [Orchards](#orchards) | −112 to −64, 90 to −30 | A packing house where the fruit cable starts, under a huge solar fan | Open sky, leaf shadows | [The orchard line](../core/painted/orchard-line.webp), [Solar](../core/painted/solar.webp) |
@@ -24,7 +24,7 @@ The sea fills a basin at high tide, and the water that spills over the curved wa
 
 ## Fan works
 
-The lower city breathes through this duct. The fan sits in a riveted steel ring, and a truss bridge crosses in front of it. Small lamps and a door on the bridge show how big it is.
+The lower city breathes through this duct. It opens in the headland across from the harbor and runs into the hill, and waves roll in along its floor. The fan is so large that a person sees one blade at a time. Lamps along a catwalk shrink into the distance, and the catwalk has a gap that Pim can leap with the light behind them. The catwalks hang from the wall of the duct, never from a blade.
 
 ## Baths
 
