@@ -1,0 +1,43 @@
+# Places
+
+Saltcourt is made of places, not of streets that repeat. Each has one big thing you remember, a purpose and a light of its own. The [art bible](../art-bible.md) holds for all of them.
+
+Coordinates are meters in the game. The route runs from the gardens at z 40 down the valley to the sea at z −470. The street lies at y −22, the sea at y −27 and the terraces at about y 40. The valley sides start at x ±114.
+
+| Place | Where (x, z) | The thing you remember | Light | Follow |
+| --- | --- | --- | --- | --- |
+| [Harbor](#harbor) | −75 to 75, −410 to −600 | A rusty ship standing on timber stilts | Low sun over wet sand, one lamp | [The salt road](../core/painted/salt-road.webp), [Last ferry](../core/painted/last-ferry.webp) |
+| [Weir](#weir) | 80 to 220, −480 to −640 | A wall of green water falling into the sea | Clear sun, spray | [Spillway](../core/painted/spillway.webp) |
+| [Fan works](#fan-works) | −112 to −58, −225 to −330 | A fan 24 m across, turning slowly against the light | Dark, with one yellow light behind the blades | [Pressure](../core/painted/pressure.webp) |
+| [Baths](#baths) | 56 to 112, −225 to −345 | A swimming pool with a glass floor, seen from the street below | Turquoise ripples over stone | [The deep end](../core/painted/deep-end.webp) |
+| [Hillside homes](#hillside-homes) | 104 to 200, −20 to −170 | Concrete homes stacked like stairs, with washing between them | Late sun from the side | [Rainbow estate](../rainbow-estate.webp) |
+| [Orchards](#orchards) | −112 to −64, 90 to −30 | A packing house where the fruit cable starts, under a huge solar fan | Open sky, leaf shadows | [The orchard line](../core/painted/orchard-line.webp), [Solar](../core/painted/solar.webp) |
+| [Market street](#market-street) | −20 to 34, −140 to −400 | A shaft of pale light at the end of a dark, wet street | Rain, amber windows | [Steam](../core/painted/steam.webp) |
+
+## Harbor
+
+The orchard line lands here. Ships are repaired on stands that keep them dry at low tide. Worn stone steps lead from the quay down to wet cobbles and tidal sand. A small ferry quay with a green tin roof keeps one lamp lit. Pim can climb the ship, run its deck and swing from its crane.
+
+## Weir
+
+The sea fills a basin at high tide, and the water that spills over the curved wall drives the city. A broad concrete path follows the curve under a railway arch. It is large enough to close off the view from the harbor.
+
+## Fan works
+
+The lower city breathes through this duct. The fan sits in a riveted steel ring, and a truss bridge crosses in front of it. Small lamps and a door on the bridge show how big it is.
+
+## Baths
+
+Heat from the turbines warms the pool above the street. Stone bathhouses hold it up on both sides, with steel arches under the glass. Pim swings from the arches while the ripples move over the street.
+
+## Hillside homes
+
+People live here. Every balcony shows who: tomatoes, a bicycle, a chair in the sun. Stairs and low walls between the levels make a fast line downhill. Water runs off the ledges and leaves streaks.
+
+## Orchards
+
+Citrus grows in deep planters on concrete decks. Crates go from the packing house onto the cable. It is quiet here, with wind, leaves and a long view to the sea.
+
+## Market street
+
+The street is narrow enough to feel deep, with a railway bridge across it. A white main with brass collars runs along one wall. The awnings differ, and people work behind the windows. A well far down the street lets the daylight in.
