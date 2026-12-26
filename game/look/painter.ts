@@ -98,7 +98,11 @@ void main() {
       // Steps grow with distance.
       float f = (float(i) + 1.) / float(STEPS), next = t0 + (t1 - t0) * f * f, step_ = next - before;
       vec3 q = uEye + dir * (before + step_ * jitter); before = next;
-      float body_ = bank(q.xz), height = (q.y - STEAM - swell(q.xz)) / HALF;
+      // Most steps end above, below or between the banks, and need no more noise.
+      float height = (q.y - STEAM - swell(q.xz)) / HALF;
+      if (abs(height) >= 1.) continue;
+      float body_ = bank(q.xz);
+      if (body_ <= 0.) continue;
       float rough = noise(q * vec3(.11, .16, .11) + vec3(0., -uTime * .12, uTime * .05)) * .7 + noise(q * .37 + vec3(0., -uTime * .3, 0.)) * .3;
       float d = max(0., (1. - height * height) * body_ - (1. - rough) * 1.05) * 1.5 * uSteam * .13;
       if (d <= 0.) continue;
