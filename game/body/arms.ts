@@ -7,6 +7,7 @@ export const FOREARM = 0.25;
 export const REACH = (UPPER + FOREARM) * 0.985;
 const { clamp, degToRad } = THREE.MathUtils;
 const X = new THREE.Vector3(1, 0, 0);
+const Y = new THREE.Vector3(0, 1, 0);
 const Z = new THREE.Vector3(0, 0, 1);
 
 /** Rotation that points -z along `forward` with +y as close to `up` as it can be. */
@@ -126,7 +127,11 @@ export class Arm {
     const target = now.turn;
     const point = new THREE.Vector3(0, 0, -1).applyQuaternion(target);
     const angle = point.angleTo(forearm);
-    const bent = angle > 1.2 ? pointAt(target, point.lerp(forearm, 1 - 1.2 / angle)) : target;
+    const bent = angle > 1.2 ? pointAt(target, point.lerp(forearm, 1 - 1.2 / angle)) : target.clone();
+    // A wrist hardly bends sideways: 20 degrees towards the thumb and 30 towards the little finger.
+    const across = forearm.clone().applyQuaternion(bent.clone().invert());
+    const sideways = side * Math.atan2(across.x, -across.z);
+    bent.multiply(new THREE.Quaternion().setFromAxisAngle(Y, side * (clamp(sideways, degToRad(-30), degToRad(20)) - sideways)));
     // Limit the solved hand, since even a fixed palm changes angle as the elbow passes over it.
     const turn = this.hand.rotateTowards(bent, 11.5 * dt);
     const back = new THREE.Vector3(0, 1, 0).applyQuaternion(turn);

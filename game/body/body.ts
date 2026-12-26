@@ -28,15 +28,15 @@ const RIGHT = {
 };
 const LEFT = {
   low: pose([-0.225, -0.72, -0.07], [-0.02, -0.92, -0.4], [-0.85, 0.2, -0.45], 0.26),
-  air: pose([-0.35, -0.17, -0.41], [-0.42, 0.34, -0.85], [-0.25, 0.9, 0.3], 0.1),
-  trail: pose([-0.36, -0.25, -0.36], [-0.5, 0.1, -0.8], [-0.3, 0.9, 0.25], 0.2),
+  air: pose([-0.35, -0.17, -0.41], [-0.28, 0.34, -0.9], [-0.25, 0.9, 0.3], 0.1),
+  trail: pose([-0.36, -0.25, -0.36], [-0.26, 0.1, -0.95], [-0.3, 0.9, 0.25], 0.2),
   reach: pose([-0.22, -0.16, -0.45], [-0.12, 0.25, -0.95], [-0.2, 0.95, 0.25], 0.08),
   balance: pose([-0.45, -0.46, -0.12], [-0.6, -0.4, -0.7], [-0.5, 0.85, 0.1], 0.15),
   brace: pose([-0.23, -0.27, -0.4], [0.1, -0.05, -1], [-0.1, 0.95, 0.3], 0.1),
 };
 
 /** How the arm holds a taut line, and how it throws one. Both turn with the line. */
-const HANG = aim(v3(-0.86, 0.28, -0.48), v3(-0.14, 0.71, 0.85));
+const HANG = aim(v3(0, 0.42, -0.8), v3(0.1, 0.8, 0.6));
 const CAST = aim(v3(0, 0.5, -0.85), v3(0.25, 0.85, 0.5));
 
 /** A running fist in the middle of its swing. It pitches with the swing, and never rolls. */
@@ -175,14 +175,13 @@ export async function createBody() {
         turn: pointAt(chest.clone().multiply(CAST), to),
         curl: 0.09,
       };
-      // The wrist takes the load. As the anchor passes overhead the elbow gives,
-      // leaving the fingers free to trail to the inside of the line.
+      // Pom takes the load, so the hand stays in line with the arm. The elbow gives as the anchor passes overhead.
       const grip = v3(0.085, 0.114, -0.46).addScaledVector(pull, 0.064);
       if (line.taut > 0) grip.addScaledVector(pull, 0.05 * Math.exp(-line.taut * 13));
       if (p.rope.run) grip.addScaledVector(v3(0.35, -1, 0.7), 0.05 * Math.exp(-knock * 7) * Math.sin(Math.min(knock, 0.6) * 24));
       const hang: Pose = {
         wrist: grip.applyQuaternion(chest).add(shoulder),
-        turn: chest.clone().multiply(pointAt(HANG, v3(-0.84, 0.045, -0.46).addScaledVector(pull, 0.22))),
+        turn: chest.clone().multiply(pointAt(HANG, v3(0, 0.3, -0.75).addScaledVector(pull, 0.22))),
         curl: 0.14 - 0.06 * smoothstep(speed, 14, 40),
       };
       r = mix(hang, cast, casting);

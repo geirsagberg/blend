@@ -273,3 +273,48 @@ test("Pim climbs with hands in front of the wall, and Pom turns smoothly to the 
   }
   expect(climbing).toBeGreaterThan(30);
 });
+
+/** How many degrees the hand bends sideways from the forearm. */
+function towardsThumb(arm: THREE.Object3D) {
+  const at = (name: string) => arm.getObjectByName(name)!.getWorldPosition(new THREE.Vector3());
+  const forearm = at("hand").sub(at("forearm"));
+  const fingers = v3(0, 1, 0).applyQuaternion(arm.getObjectByName("hand")!.getWorldQuaternion(new THREE.Quaternion()));
+  const thumb = at("index_1").sub(at("pinky_1")).projectOnPlane(fingers).normalize();
+  return THREE.MathUtils.radToDeg(Math.atan2(-forearm.dot(thumb), forearm.dot(fingers)));
+}
+
+test.each([["right", 1], ["left", -1]] as const)("the %s wrist stops bending sideways where a real wrist does", async (_, side) => {
+  const bend = async (across: number) => {
+    const model = (await playerModel()).arms.children[side > 0 ? 0 : 1];
+    const arm = new Arm(new Rig(model), side, pose([0, 0, -0.45], [side * across, 0, -1], [0, 1, 0], 0));
+    for (let i = 0; i < 60; i++) arm.solve(v3(0, 0, 0), new THREE.Quaternion(), 0, 1 / 60);
+    return towardsThumb(model);
+  };
+  // The knuckles do not lie quite level across the hand.
+  expect(Math.abs((await bend(-2)) - 20)).toBeLessThan(3);
+  expect(Math.abs((await bend(2)) + 30)).toBeLessThan(3);
+});
+
+test("Pim’s wrists hardly bend sideways in a swing", async () => {
+  const model = await playerModel();
+  const eye = new THREE.PerspectiveCamera();
+  const head = new Head();
+  const play = createBot();
+  const p = createPlayer();
+  let swinging = 0;
+  while (p.time < 14) {
+    step(p, play(p));
+    head.step(p, STEP);
+    eye.position.copy(head.position);
+    eye.rotation.set(p.pitch, p.yaw, head.roll, "YXZ");
+    eye.updateMatrixWorld();
+    model.update(p, head, p.events, eye, new THREE.PerspectiveCamera(), STEP, null);
+    if (!p.rope?.taut) continue;
+    swinging++;
+    for (const arm of model.arms.children) {
+      expect(towardsThumb(arm)).toBeLessThan(22);
+      expect(towardsThumb(arm)).toBeGreaterThan(-32);
+    }
+  }
+  expect(swinging).toBeGreaterThan(30);
+});
