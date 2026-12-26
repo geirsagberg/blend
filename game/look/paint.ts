@@ -62,7 +62,7 @@ float waves(vec2 p, float fine) {
   float turn, rate = .36, speed = 1., weight = 1., sum = 0., total = 0.;
   p += (vec2(noise(vec3(p * .12, 2.)), noise(vec3(p * .12, 9.))) - .5) * 4.; // no wave runs straight for long
   for (int i = 0; i < 15; i++) {
-    turn = 2.25 + (.55 + .16 * float(i)) * sin(float(i) * 2.4);
+    turn = 2.25 + (.25 + .15 * float(i)) * sin(float(i) * 2.4);
     vec2 way = vec2(sin(turn), cos(turn)); float x = dot(way, p) * rate + uTime * speed, crest = exp(sin(x) - 1.);
     p -= way * crest * cos(x) * weight * .9 / rate * .35;
     sum += crest * weight; total += weight;
@@ -241,7 +241,7 @@ vec3 glowColor = diffuse;
   // Foam is drawn out into thin, broken lines, and gathers under the falls.
   vec2 drift17 = vWorld.xz + (vec2(noise(vec3(vWorld.xz * .11, uTime * .05)), noise(vec3(vWorld.zx * .11, 7. + uTime * .05))) - .5) * 16.;
   float web17 = min(abs(noise(vec3(drift17 * .085, uTime * .03)) - .5), .02 + .7 * abs(noise(vec3(drift17 * .19, 5. + uTime * .04)) - .5)), lace17 = noise(vec3(vWorld.xz * 1.7, uTime * .3)) * .6 + noise(vec3(vWorld.xz * 5., uTime * .5)) * .4;
-  float foam17 = smoothstep(.045, .0, web17 - (lace17 - .5) * .1) * smoothstep(.3, .5, lace17 + (noise(vec3(vWorld.xz * .05, 3.)) - .5) * .7 + (high17 - .4) * .4) * open17;
+  float foam17 = smoothstep(.045, .0, web17 - (lace17 - .5) * .1) * smoothstep(.24, .44, lace17 + (noise(vec3(vWorld.xz * .05, 3.)) - .5) * .7 + (high17 - .4) * .4) * open17;
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.85, .95, 1.), foam17 * .9);
   roughHere = mix(mix(.12, .3, smoothstep(50., 600., away17)), .8, foam17); wetHere = .3 * (1. - open17);
 #elif KIND == 18 // concrete that the spray keeps wet. vCloth.x is how far along the path a spot is, and vCloth.y how far across.
@@ -350,10 +350,10 @@ float open_ = skyOpen(vWorld.y);
 irradiance *= open_; radiance *= open_ * open_;
 #if KIND == 17
   // The backs of the waves hide most of the pale sky near the horizon, and each glint of the sun stays small.
-  radiance = mix(radiance, vec3(dot(radiance, vec3(.33))) * vec3(.66, .95, 1.1), .6) * .72;
+  radiance = mix(radiance, vec3(dot(radiance, vec3(.33))) * vec3(.68, .98, 1.), .6) * .72;
   // The gold lies in a path below the sun.
-  float under17 = pow(max(0., dot(normalize(vWorld.xz - cameraPosition.xz), normalize(uSun.xz))), 26.);
-  reflectedLight.directSpecular *= mix(.35, 1.6, under17) * vec3(4.4, 2.7, .85) / (1. + 2.6 * dot(reflectedLight.directSpecular, vec3(.33)));
+  float under17 = pow(max(0., dot(normalize(vWorld.xz - cameraPosition.xz), normalize(uSun.xz))), 70.);
+  reflectedLight.directSpecular *= mix(.12, 1.8, under17) * vec3(4.4, 2.7, .85) / (1. + 2.6 * dot(reflectedLight.directSpecular, vec3(.33)));
 #elif KIND == 18
   reflectedLight.directSpecular /= 1. + 1.4 * dot(reflectedLight.directSpecular, vec3(.33));
 #endif

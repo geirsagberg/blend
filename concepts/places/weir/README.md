@@ -15,6 +15,7 @@ Late sun from the sea picks out the lip and shines through the spray. Keep the a
 - Crest at y −11. Round the concrete nose to a 2 m radius. Flow scours it smooth.
 - End walls, 3 m thick, keyed into dark rock. Leave green tide marks on the lower 2 m.
 - Basin path, 5 m clear. Cast in 6 m bays. Feet dull the wet finish down the middle.
+- The path rounds the basin under two arches and ends at a lookout above the far end of the falls, at (88, −10, −613).
 - Rock curb, 0.55 m high and 0.45 m deep. Chip the outer corners. Leave a flat ledge behind it.
 - Water rail, 1.1 m high. Bolt dark steel posts down every 2 m. Polish the top tube.
 - Drains, 0.6 × 0.3 m. Rust the iron grates. Cut scuppers through the wall below them.

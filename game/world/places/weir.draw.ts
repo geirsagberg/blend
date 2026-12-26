@@ -150,8 +150,8 @@ function spray() {
         seed = fract(sin(float(gl_InstanceID) * 16.87) * 2468.);
         age = fract(seed * 17. + uTime * (.31 + seed * .27));
         vec4 p = viewMatrix * instanceMatrix * vec4(0.,0.,0.,1.);
-        p.y += age * (1.4 + 6. * seed);
-        p.xy += position.xy * (1.4 + 4. * age + seed * 2.);
+        p.y += age * (1.6 + 7.5 * seed);
+        p.xy += position.xy * (1.6 + 4.4 * age + seed * 2.);
         depth = -p.z;
         gl_Position = projectionMatrix * p;
         vUv = uv;
@@ -172,7 +172,7 @@ function spray() {
         float edge = length(vUv - .5) + .45 * (.5 - fleck);
         float mist = 1. - smoothstep(.07,.44,edge);
         float fade = smoothstep(0.,.17,age) * (1. - smoothstep(.24,1.,age));
-        color = vec4(vec3(.85,1.05,1.15) * uAirLight * 2.2 + uSunColor * .09, .34 * mist * fade * smoothstep(0.,.8,gap));
+        color = vec4(vec3(.85,1.05,1.15) * uAirLight * 2.2 + uSunColor * .09, .46 * mist * fade * smoothstep(0.,.8,gap));
       }`,
   });
   const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(), material, count);
