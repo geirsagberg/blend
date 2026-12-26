@@ -68,8 +68,9 @@ export const WEATHERS = {
   /** Low tide in the evening, after the rain. The air over the harbor is clear. */
   ebb: {
     sky: "ebb", turn: 0.0, skyColor: [1.0, 1.0, 1.0], skyPower: 0.21, drama: 1.1,
-    sun: { around: 28, up: 9, color: [1.0, 0.42, 0.14], power: 3.4 },
-    haze: 0.08, steam: 0.06, rain: 0, wet: 0.12, lamps: 1.1, exposure: 1.0, open: 1,
+    sun: { around: 28, up: 9, color: [1.0, 0.58, 0.28], power: 3.2 },
+    haze: 0.18, steam: 0.02, rain: 0, wet: 0.12, lamps: 1.1, exposure: 1.0, fill: 1.6, open: 1,
+    veil: { from: 320, color: [0.9, 0.95, 1.25] },
   },
   /** The last sun under broken lilac cloud, straight down the estuary. */
   sunset: {

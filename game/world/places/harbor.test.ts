@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { Vector3 } from "three";
 import { type Player, createPlayer, step } from "../../movement/player";
+import { raycast } from "../../movement/solid";
 import { WATER } from "../level";
 import { sandAt } from "./harbor";
 
@@ -40,5 +41,13 @@ test("Pim wades out from the ship, falls into the deep sea and comes back to fir
     expect(run(p, [x, -900], 20, (p) => p.events.some(({ kind }) => kind === "respawn"))).toContain("respawn");
     expect(p.position.z).toBeGreaterThan(-565);
     expect(p.position.y).toBeGreaterThan(WATER - 1.4);
+  }
+});
+
+test("The jib of the crane is solid all the way to its tip", () => {
+  const [heel, tip] = [new Vector3(-23.17, 0.47, -472.2), new Vector3(-12.9, 9.8, -471)];
+  for (let t = 0.05; t < 1; t += 0.05) {
+    const above = heel.clone().lerp(tip, t).add(new Vector3(0, 4, 0));
+    expect(raycast(above, new Vector3(0, -1, 0), 10)).toBeLessThan(4);
   }
 });

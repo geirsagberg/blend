@@ -83,7 +83,7 @@ def pack_material(name, source):
 
 
 def ebb(high, wide):
-    """The evening of the harbor paintings: a few broad, calm bands of violet cloud, with light between them that burns orange near the horizon."""
+    """The evening of the harbor paintings: rows of small blue-violet clouds with thin orange edges, and a glow along the horizon."""
     # The clouds lie on a ceiling 1 m up. Those overhead are seen large, and those far out as thin bands.
     around, up = np.meshgrid(((np.arange(wide) + 0.5) / wide * 2 - 1) * np.pi, np.radians((90 - 180 * (np.arange(high) + 0.5) / (2 * high - 16)).clip(0)))
     away = 1 / (np.tan(up) ** 0.85 + 0.11)
@@ -96,28 +96,32 @@ def ebb(high, wide):
         grid = cv2.GaussianBlur(np.pad(roll.standard_normal((size, size)), 32, "wrap").astype(np.float32), (0, 0), 6)[32:-32, 32:-32]
         return cv2.remap(grid / grid.std(), (u * lump % size).astype(np.float32), (v * lump % size).astype(np.float32), cv2.INTER_CUBIC, borderMode=cv2.BORDER_WRAP)
 
-    # Bands run across the view and lean a little.
+    # Rows of small lumps run across the view and lean a little.
     turn = 0.16
     x, z = x * np.cos(turn) - z * np.sin(turn) + 40, x * np.sin(turn) + z * np.cos(turn) + 40
-    x, z = x + 0.12 * cloud(x * 1.5, z * 1.5), z + 0.07 * cloud(x * 1.3 + 9, z * 1.6 + 3)
+    x, z = x + 0.06 * cloud(x * 2.5, z * 2.5), z + 0.04 * cloud(x * 2.3 + 9, z * 2.6 + 3)
     calm = np.degrees(up)
     fine = (calm / 9).clip(0, 1)
-    body = cloud(x * 0.7, z * 2.3) + 0.75 * cloud(x * 1.9, z * 5.4) * fine**0.4 + 0.5 * cloud(x * 5, z * 11) * fine + 0.3 * cloud(x * 13, z * 24) * fine**2
+    body = 0.4 * cloud(x * 0.9, z * 1.9) + 0.7 * cloud(x * 4, z * 7) + 0.65 * cloud(x * 9, z * 15) * fine**0.4 + 0.45 * cloud(x * 20, z * 32) * fine + 0.3 * cloud(x * 42, z * 64) * fine**2
     off = (np.degrees(around) - 28 + 180) % 360 - 180
-    near = np.exp(-((off / 38) ** 2)) * np.exp(-calm / 22)
-    low = np.exp(-calm / 6.5)
-    edge = body - 1.5 + 0.45 * near + 0.5 * low + 0.62 * (calm / 26).clip(0, 1)
-    gap = (edge / 0.9).clip(0, 1) * (0.5 + 0.5 * np.exp(-calm / 40))
-    # Right above the sea the bands are too thin to tell apart, and what is left is a glow.
-    haze = np.exp(-((calm / 2.6) ** 2))
+    near = np.exp(-((off / 32) ** 2)) * np.exp(-calm / 16)
+    low = np.exp(-calm / 5)
+    edge = body - 1.45 + 0.4 * near + 0.75 * low
+    gap = 1 - np.exp(-(edge.clip(0) / 0.9) ** 1.4)
+    # A cloud glows where it thins out, and the sky behind it is pale.
+    rim = np.exp(-(((edge - 0.5) / 0.45) ** 2))
+    # Right above the sea the bands are too thin to tell apart, and what is left is a glow. The game looks up nothing lower than this.
+    haze = np.exp(-(((calm - 1.4).clip(0) / 1.2) ** 2))
     # The sun itself stands before a cloud.
-    gap *= 1 - 0.85 * np.exp(-((off / 5.5) ** 2) - ((calm - 9.5) / 2.6) ** 2)
-    gap = gap * (1 - haze) + (0.25 + 0.55 * near) * haze
-    body, gap, near, low = (part[..., None] for part in (body, gap, near, low))
-    violet = np.array([0.100, 0.122, 0.290]) * np.exp(0.26 * body.clip(-2, 1.6)) * (1 + low * [1.3, 0.55, 0.05]) * (1 + near * [0.55, 0.12, -0.2]) * (1 + (calm / 40).clip(0, 1)[..., None] * [0.1, 0.3, 0.3])
-    light = np.array([1.05, 0.42, 0.19]) * (0.62 + near * [1.5, 0.8, 0.2]) * (1 + low * [0.5, 0.05, -0.25])
-    halo = np.exp(-((off / 7) ** 2) - ((calm - 9) / 5) ** 2)[..., None]
-    return violet * (1 - gap) + light * gap + halo * [0.5, 0.14, 0.015]
+    behind = 1 - 0.85 * np.exp(-((off / 4) ** 2) - ((calm - 9) / 2) ** 2)
+    gap, rim = gap * behind * (1 - haze) + (0.2 + 0.4 * near) * haze, rim * behind * (1 - haze)
+    body = body * (1 - haze)
+    body, gap, rim, near, low = (part[..., None] for part in (body, gap, rim, near, low))
+    violet = np.array([0.115, 0.126, 0.275]) * np.exp(0.36 * body.clip(-2, 1.6)) * (1 + low * [0.9, 0.5, 0.15]) * (1 + near * [0.45, 0.12, -0.1])
+    pale = np.array([0.52, 0.25, 0.17]) * np.exp(0.22 * (body - 1.8)) * (1 + low * [0.7, 0.25, -0.1]) * (1 + near * [1.3, 0.7, 0.1])
+    ember = np.array([0.55, 0.18, 0.03]) * (0.6 + 0.8 * low + near * [2.2, 1.7, 0.9])
+    halo = np.exp(-((off / 5) ** 2) - ((calm - 9) / 4) ** 2)[..., None]
+    return violet * (1 - gap) + pale * gap + ember * rim + halo * [0.35, 0.13, 0.02]
 
 
 def pack_ebb():

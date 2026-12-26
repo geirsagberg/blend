@@ -90,6 +90,21 @@ const gangway = () => {
   return [...walk("stair", GANGWAY[0], GANGWAY[1], 1.3), ...trestles];
 };
 
+/** The crane in the frame of the ship: how high its head turns, the drum behind it, and the jib from its heel over its middle to the wheel at its tip. */
+const HEAD = DECK + 5.17;
+const DRUM: Point = [8.25, DECK + 8.27, 4.9];
+const HEEL: Point = [10.38, DECK + 5.27, 4.05];
+const BEND: Point = [15.37, (DECK + 15.07) / 2, 2.7];
+const TIP: Point = [20.35, 9.8, 1.34];
+const crane = [
+  part("soot", 9.5, DECK + 2.6, 4.4, 3, 5.2, 3),
+  part("harbor_iron", DRUM[0], DRUM[1], DRUM[2], 1.3, 1.2, 1.8),
+  beam("soot", [8.65, HEAD, 4.74], DRUM, 1.4, 0.2, 0.1),
+  beam("soot", [10.05, HEAD, 4.18], DRUM, 1.4, 0.2, 0.1),
+  beam("harbor_iron", HEEL, BEND, 1, 1, 0.5),
+  beam("harbor_iron", BEND, TIP, 0.7, 0.7, 0.35),
+];
+
 const hull = [
   // The deck in stretches that follow the plating: from, to, half as wide.
   ...[[-34.4, -31, 3.6], [-31, -27, 6.2], [-27, 23.4, 7.45]].map(([a, b, half]) => part("plank", (a + b) / 2, DECK - 3.8, 0, b - a, 7.6, half * 2)),
@@ -105,12 +120,12 @@ const hull = [
   part("cream_paint", -22.4, DECK + 1.3, 0, 9.4, 2.6, 8.6),
   part("cream_paint", -20.7, DECK + 3.9, 0, 5, 2.6, 7),
   part("buff", -25.4, DECK + 5.6, 0, 2.4, 6.2, 2.4),
-  // The mast, the hatch, the winch and the crane on its foot.
+  // The mast, the hatch and the winches.
   part("harbor_iron", -9.6, DECK + 8.6, 0, 0.5, 17.2, 0.5),
   part("harbor_timber", -3.2, DECK + 0.47, 0, 7.6, 0.95, 5.1),
   part("soot", -12.6, DECK + 0.6, 0, 1.3, 1.2, 1.9),
-  part("soot", 9.5, DECK + 2.6, 4.4, 3, 5.2, 3),
   part("harbor_iron", 27.6, FORE + 0.6, 0, 1.4, 1.2, 3),
+  ...crane,
 ];
 function angled(surface: string, x: number, y: number, z: number, wide: number, high: number, deep: number, turn: number): Shape {
   const own = part(surface, x, y, z, wide, high, deep);
@@ -136,7 +151,7 @@ const house = [
   fixed("wet_flag", (x0 + x1) / 2, ROOF, (z1 + RAMP.from) / 2, x1 - x0, 25.2, z1 - RAMP.from),
   fixed("wet_flag", (x0 + slot[0]) / 2, ROOF, (z0 + RAMP.from) / 2, slot[0] - x0, 25.2, RAMP.from - z0),
   fixed("wet_flag", (slot[1] + x1) / 2, ROOF, (z0 + RAMP.from) / 2, x1 - slot[1], 25.2, RAMP.from - z0),
-  fixed("brick_red", RAMP.x, ROOF - 2.2, (z0 + RAMP.from) / 2, 3.7, 23.6, RAMP.from - z0),
+  fixed("harbor_brick", RAMP.x, ROOF - 2.2, (z0 + RAMP.from) / 2, 3.7, 23.6, RAMP.from - z0),
   // Parapets.
   fixed("granite", (x0 + gap[0]) / 2, ROOF + 0.72, z0 + 0.2, gap[0] - x0, 0.72, 0.5),
   fixed("granite", (gap[1] + x1) / 2, ROOF + 0.72, z0 + 0.2, x1 - gap[1], 0.72, 0.5),
@@ -150,8 +165,8 @@ const house = [
   fixed("harbor_green", -19.5, -4.7, z1 + 0.12, 7.6, 6.5, 0.24),
   fixed("ceramic", -11.4, -5.9, z1 + 0.62, 6.2, 0.8, 0.8),
   fixed("ceramic", -8.4, -5.9, z1 + 0.62, 0.8, 18.1, 0.8),
-  fixed("brick_red", -8.59, -13.24, -435.35, 9.1, 9.6, 17.8),
-  fixed("brick_red", 2.72, -17.84, -440.4, 3.4, 5, 7.7),
+  fixed("harbor_brick", -8.59, -13.24, -435.35, 9.1, 9.6, 17.8),
+  fixed("harbor_brick", 2.72, -17.84, -440.4, 3.4, 5, 7.7),
 ];
 
 const [near, far] = [-453.8, -459];
@@ -205,16 +220,16 @@ const ferry = [
   part("pine_board", 2.05, 0.24, -2, 1.6, 0.48, 0.5),
 ];
 const shore = [
-  fixed("brick_red", -96.5, -14.2, -440, 13, 8, 13),
-  fixed("brick_red", -96.5, -12.7, -440, 6, 2, 13),
+  fixed("harbor_brick", -96.5, -14.2, -440, 13, 8, 13),
+  fixed("harbor_brick", -96.5, -12.7, -440, 6, 2, 13),
   ...[-1, 1].map((s) => beam("harbor_slate", [-96.5 + s * 6.9, -14.2, -440], [-96.5, -10.8, -440], 13.9, 0.3)),
   fixed("ceramic", -105, -16.6, -429.9, 18, 2, 2),
   fixed("ceramic", -96.4, -16.6, -429.9, 2, 7.4, 2),
   ...gangway(),
 ];
 
-/** The jib of the crane, from its heel to the wheel at its tip. */
-const JIB = [new Vector3(-23.2, 1.9, -472.5), new Vector3(-12.9, 9.8, -471)];
+/** The worn rail under the outer half of the jib. */
+const JIB_RAIL = [new Vector3(-18, 4.3, -471.6), new Vector3(-12.9, 9.2, -471)];
 
 export const harbor: Place = {
   name: "harbor",
@@ -226,6 +241,7 @@ export const harbor: Place = {
     quay: { stand: [-1.5, QUAY_TOP, -442], yaw: 0, pitch: 0.093, weather: "ebb" },
     "from-the-line": { stand: [-23, 24, -350], yaw: 0, pitch: -0.3, weather: "ebb" },
   },
+  shore: { laps: [[12, -457], [30, -457], [48, -457], [66, -457], [-8, -480], [-40, -500], [-76, -468]], creaks: new Vector3(SHIP.x, -20, SHIP.z) },
   floors: [boxAt((x0 + x1) / 2, ROOF, (z0 + z1) / 2, x1 - x0, 25, z1 - z0)],
   shapes: {
     "harbor-ship": hull, "harbor-cradles": cradles, "harbor-ramp": ramp, "harbor-house": [...house, ...quay], "harbor-ferry": ferry, "harbor-shore": shore,
@@ -256,7 +272,7 @@ export const harbor: Place = {
       }
     };
     for (let x = BASIN[0]; x < BASIN[1]; x += 4) for (let z = BASIN[2]; z < BASIN[3]; z += 4) patch(x + 2, z + 2, 4);
-    hold(JIB[0].clone().lerp(JIB[1], 0.45), JIB[1]);
+    hold(JIB_RAIL[0], JIB_RAIL[1]);
     vents.push({ at: new Vector3(-53.2, 5, -489), size: 5, rise: 14 });
     light(8.4, QUAY_TOP + 1.9, -452.6, 11, AMBER, 0.6);
     light(-95.3, -18, -432, 12, AMBER, 1);
@@ -330,8 +346,8 @@ function layStones(tools: Tools) {
     }
     const [corner, face] = [s > 0 ? b : a, new Vector3(s, 0, 0)];
     for (let y = QUAY_TOP + 1.22, row = 0; y < -17.2; y += 0.078, row++) {
-      for (let k = 0; k < 10; k++) stone("sett", "brick_red", new Vector3(corner - s * 0.03, y, c + 0.235 * (k + (row % 2 ? 1 : 0.5))), face, along, [0.223, 0.066, 0.1]);
-      for (let k = 0; k < 2; k++) stone("sett", "brick_red", new Vector3(corner - s * (0.11 + 0.235 * k), y, c + 0.03), new Vector3(0, 0, -1), new Vector3(1, 0, 0), [0.222, 0.066, 0.1]);
+      for (let k = 0; k < 10; k++) stone("sett", "harbor_brick", new Vector3(corner - s * 0.03, y, c + 0.235 * (k + (row % 2 ? 1 : 0.5))), face, along, [0.223, 0.066, 0.1]);
+      for (let k = 0; k < 2; k++) stone("sett", "harbor_brick", new Vector3(corner - s * (0.11 + 0.235 * k), y, c + 0.03), new Vector3(0, 0, -1), new Vector3(1, 0, 0), [0.222, 0.066, 0.1]);
     }
   }
 }

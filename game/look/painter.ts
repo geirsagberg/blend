@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { SunLight } from "three/addons/lights/SunLight.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { FXAAShader } from "three/addons/shaders/FXAAShader.js";
-import { STEAM } from "../world/level";
+import { STEAM, WATER } from "../world/level";
 import { AIR, LAMPS, direction } from "./air";
 import { RAIN_LAYER, view } from "./drift";
 import { shared, texture } from "./paint";
@@ -156,8 +156,8 @@ void main() {
   if (open_) {
     float near = dot(dir, uSun), disc = smoothstep(.99955, .9998, near);
     // Low over an open sea, the sun is a gold disc with an orange rim, and it reddens the clouds around it.
-    vec3 low = sky(dir, 0.) + uSunColor * vec3(1., .5, .1) * .4 * exp((near - .9996) * 900.);
-    col = mix(sky(dir, 0.) + uSunColor * uDisc * disc * 14., mix(low, uSunColor * mix(vec3(1., .5, .06), vec3(1.2, 1.35, .6), smoothstep(.9997, .99995, near)), disc), uOpen);
+    vec3 low = sky(dir, 0.) + uSunColor * vec3(1., .4, .05) * .5 * exp((near - .9996) * 900.);
+    col = mix(sky(dir, 0.) + uSunColor * uDisc * disc * 14., mix(low, uSunColor * mix(vec3(1.3, .5, .05), vec3(1.6, 1.4, .5), smoothstep(.9997, .99995, near)), disc), uOpen);
   }
   else {
     col *= shade;
@@ -168,10 +168,14 @@ void main() {
       // The sky was already reflected, so what stands in its way takes its place.
       col = mix(col, m.rgb, m.a * data.z * clamp(fresnel * 1.6 + .05 + .28 * uOpen, 0., .85));
       if (uOpen > 0.) {
-        // Under an open sky the whole of it lies in the puddles, with a broken path of light towards the sun.
-        float path = pow(max(0., dot(normalize(r.xz), normalize(uSun.xz))), 260.) * smoothstep(.45, .75, noise(p * vec3(2.3, 1., 2.3)) * .7 + noise(p * 9.) * .4);
-        float seen = (1. - m.a) * uOpen * smoothstep(400., 150., dist) * (fresnel + .2);
-        col = mix(col, sky(r, 3.), data.z * seen) + uSunColor * vec3(1., .62, .3) * path * mix(4.5, 1.3, fresnel) * min(1., data.z * mix(3., 1., smoothstep(30., 90., dist))) * seen;
+        // Under an open sky the whole of it lies on wet stone in long, broken patches, with a path of light towards the sun.
+        float film = smoothstep(.40, .60, noise(p * vec3(1.7, 1., .8)) * .5 + noise(p * vec3(7., 1., 4.)) * .3 + noise(p * vec3(26., 1., 13.)) * .2);
+        vec3 calm = reflect(dir, normalize(mix(n, vec3(0., 1., 0.), .75 * smoothstep(.8, .95, n.y)))); calm.y = abs(calm.y);
+        float seen = (1. - m.a) * uOpen * smoothstep(400., 150., dist);
+        float path = pow(max(0., dot(normalize(calm.xz), normalize(uSun.xz))), mix(60., 900., max(smoothstep(.06, .3, fresnel), smoothstep(30., 90., dist))));
+        // Water has the sky in it already.
+        col = mix(col, sky(calm, 1.) * vec3(1.2, 1.08, .88), step(${(WATER + 0.1).toFixed(1)}, p.y) * min(1., data.z * 4.) * film * (fresnel + .5) * seen);
+        col += uSunColor * vec3(1.3, .66, .16) * path * film * mix(1.8, .7, smoothstep(.05, .15, fresnel)) * min(1., data.z * mix(3., 1., smoothstep(30., 90., dist))) * seen;
       }
     }
     // Haze is thicker low down.

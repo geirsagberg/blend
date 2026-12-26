@@ -2,7 +2,8 @@
 import { MathUtils, Vector3 } from "three";
 import { EYE, type Event, type Player } from "../movement/player";
 import { overlap, raycast } from "../movement/solid";
-import { STEAM } from "../world/level";
+import { STEAM, WATER } from "../world/level";
+import { PLACES } from "../world/places";
 import { FIRST_CAR, near as around, solids } from "../world/solids";
 import { createMusic } from "./music";
 import { type Context, Synth, wav } from "./synth";
@@ -12,9 +13,12 @@ const SAMPLE_RATE = 48000;
 /** What rings when rain hits it, and how far off that is heard. */
 const METAL = new Set(["train", "steel", "zinc"]);
 const RINGS = 9;
+const WOOD = new Set(["plank", "pine_board", "harbor_timber"]);
 const UP = new Vector3(0, 1, 0);
 const ear = new Vector3();
 const aside = new Vector3();
+const laps = PLACES.flatMap(({ shore }) => shore?.laps.map(([x, z]) => new Vector3(x, WATER, z)) ?? []);
+const creaks = PLACES.flatMap(({ shore }) => shore?.creaks ?? []);
 const market = solids.filter((s) => s.surface === "stall").map((s) => s.center);
 
 export function createSound<C extends Context>(context: C) {
@@ -61,6 +65,8 @@ export function createSound<C extends Context>(context: C) {
   let nextDrop = 0;
   let nextRing = 0;
   let nextHiss = 1.5;
+  let nextLap = 0;
+  let nextCreak = 1.5;
 
   const foot = (surface: string, at: number, weight: number, pan: number) => {
     if (METAL.has(surface)) {
@@ -69,6 +75,15 @@ export function createSound<C extends Context>(context: C) {
     } else if (surface === "pitch") {
       synth.burst({ at, type: "lowpass", from: 900, to: 260, length: 0.09, gain: 0.34 * weight, pan, out: near });
       synth.burst({ at: at + 0.012, type: "highpass", from: 4200, length: 0.05, attack: 0.015, gain: 0.035 * weight, pan, out: near });
+    } else if (WOOD.has(surface)) {
+      // A board knocks, with the hollow under it.
+      synth.burst({ at, type: "bandpass", from: 800, q: 1.8, length: 0.045, gain: 0.26 * weight, pan, out: near });
+      synth.tone({ at, from: 215, to: 125, length: 0.12, gain: 0.26 * weight, pan, out: near });
+      synth.tone({ at, type: "triangle", from: 410, to: 330, length: 0.05, gain: 0.06 * weight, pan, out: near });
+    } else if (surface === "sand") {
+      // Wet sand gives way, then sucks at the sole.
+      synth.burst({ at, type: "lowpass", from: 1300, to: 320, length: 0.16, attack: 0.02, gain: 0.34 * weight, pan, out: near });
+      synth.burst({ at: at + 0.09, type: "bandpass", from: 900, to: 2300, q: 2, length: 0.09, attack: 0.03, gain: 0.07 * weight, pan, out: near });
     } else if (["street", "stop", "stair", "bridge", "stall"].includes(surface)) {
       synth.burst({ at, type: "bandpass", from: 1500, to: 3400, q: 0.8, length: 0.14, gain: 0.14 * weight, pan, out: near });
       synth.tone({ at, from: 105, to: 60, length: 0.08, gain: 0.2 * weight, pan, out: near });
@@ -170,7 +185,10 @@ export function createSound<C extends Context>(context: C) {
     ease(wind.frequency, 260 + breeze * 21);
     ease(rush.level, smoothstep(breeze, 16, 40) * 0.07 * gust * open);
     ease(rush.frequency, 1100 + breeze * 42);
-    ease(sea.level, 0.02 * depth + (0.05 + 0.1 * smoothstep(eye - STEAM, 30, 0)) * (1 - depth), 0.3);
+    // By the shore the swell breathes in and out.
+    const [lap, lapped] = nearestOf(laps, p.position, 20);
+    const breath = 0.5 + 0.5 * Math.sin(at * 0.8 + Math.sin(at * 0.31));
+    ease(sea.level, 0.02 * depth + (0.05 + 0.1 * smoothstep(eye - STEAM, 30, 0)) * (1 - depth) + 0.75 * lapped * (0.3 + 0.7 * breath * breath), 0.3);
     ease(city.level, 0.03 + 0.37 * depth, 0.3);
 
     const stalls = Math.min(...market.map((m) => m.distanceTo(p.position)));
@@ -241,6 +259,30 @@ export function createSound<C extends Context>(context: C) {
       }
     } else length = reeled = 0;
 
+    // Waves lap against the stone, and old wood creaks under its load.
+    if (lapped > 0.05 && at > nextLap) {
+      nextLap = at + 0.8 + synth.random() * 1.7;
+      const side = pan(p, lap) * 0.7 + synth.random() * 0.4 - 0.2;
+      const loud = lapped * (0.6 + 0.4 * synth.random());
+      synth.burst({ at, type: "bandpass", from: 340, to: 950, q: 1.1, length: 0.6, attack: 0.13, gain: 1.1 * loud, pan: side, out: near });
+      synth.burst({ at: at + 0.2, type: "bandpass", from: 1900, to: 800, q: 1.4, length: 0.32, attack: 0.05, gain: 0.34 * loud, pan: side, out: near });
+      synth.tone({ at: at + 0.24, from: 260, to: 480, length: 0.08, attack: 0.02, gain: 0.1 * loud, pan: side, out: near });
+    }
+    const [wood, creaky] = nearestOf(creaks, p.position, 24);
+    if (creaky > 0.05 && at > nextCreak) {
+      nextCreak = at + 2.5 + synth.random() * 5;
+      const side = pan(p, wood);
+      const low = 230 + synth.random() * 160;
+      // It sticks and slips, faster towards the end.
+      let late = 0;
+      for (let i = 0; i < 12; i++) {
+        const loud = creaky * (0.5 + 0.5 * synth.random());
+        synth.tone({ at: at + late, type: "sawtooth", from: low * (1 + i * 0.025), to: low * 0.8, length: 0.05, gain: 0.5 * loud, pan: side, out: near });
+        synth.burst({ at: at + late, type: "bandpass", from: low * 2.7, q: 4, length: 0.04, gain: 2.4 * loud, pan: side, out: near });
+        late += 0.075 - i * 0.004 + synth.random() * 0.012;
+      }
+    }
+
     // Valves let go of steam somewhere down the street.
     if (deep && at > nextHiss) {
       nextHiss = at + 1.4 + synth.random() * 2.6;
@@ -249,6 +291,12 @@ export function createSound<C extends Context>(context: C) {
   }
 
   return { context, update };
+}
+
+/** The nearest of some points, and how loud it is from 0 to 1. It is half as loud from `half` meters away. */
+function nearestOf(points: Vector3[], from: Vector3, half: number): [Vector3, number] {
+  const point = points.reduce((a, b) => (a.distanceToSquared(from) < b.distanceToSquared(from) ? a : b));
+  return [point, 1 / (1 + (point.distanceTo(from) / half) ** 2)];
 }
 
 /** Where a point lies between the left ear (-1) and the right (1). */
