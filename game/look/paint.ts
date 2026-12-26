@@ -63,7 +63,7 @@ const FRAGMENT_HEAD = /* glsl */ `
 layout(location = 1) out highp vec4 outData; // normal in the world (octahedral), how wet, and what it is: 1 world, 2 train, 3 the line, 4 Pim
 in vec3 vWorld; in vec3 vSpot; in vec3 vSpotNormal; in vec2 vCloth; flat in float vOne;
 uniform sampler2D uMap, uRelief, uRustMap;
-uniform float uTile, uBump, uRust, uStain, uGlow, uWet, uRain, uLampPower, uLure, uFill; uniform vec3 uWindows; uniform vec2 uCatch; uniform vec3 uSun;
+uniform float uTile, uBump, uRust, uStain, uGlow, uWet, uRain, uLampPower, uLure, uFill; uniform vec3 uWindows; uniform float uAwake; uniform vec2 uCatch; uniform vec3 uSun;
 uniform vec4 uLamp[${LAMPS}]; uniform vec3 uLampColor[${LAMPS}];
 uniform float uSoaked; uniform sampler2D uRipples; uniform vec4 uPool; uniform vec3 uPoolGlass;
 ${AIR}
@@ -529,6 +529,7 @@ export const shared = {
   uRift: { value: new THREE.Vector4(0, 0, 0, 1) },
   uWet: { value: 0 },
   uFill: { value: 1 },
+  uAwake: { value: 1 },
   uWindows: { value: new THREE.Vector3(1, 1, 1) },
   uRain: { value: 0 },
   uLamp: { value: vec4s() },

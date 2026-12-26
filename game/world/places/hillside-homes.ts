@@ -737,8 +737,8 @@ function layOut(tools: Tools) {
       build("brick", boxAt(cx, top + h, cz, w, h, w * 0.8));
       trim("concrete_dark", boxAt(cx, top + h + 0.12, cz, w + 0.2, 0.14, w * 0.8 + 0.2));
       if (h > 2) trim("terracotta", boxAt(cx - 0.3, top + h + 0.6, cz, 0.3, 0.5, 0.3), boxAt(cx + 0.3, top + h + 0.6, cz, 0.3, 0.5, 0.3));
-      // Several plumes in one make smoke you can see from the homes.
-      if (smokes && h > 2) for (let i = 0; i < 5; i++) vents.push({ at: at(cx, top + h + 0.9, cz), size: 3 + i * 0.3, rise: 9 + i });
+      // Several plumes in one make smoke you can see from the homes. It stays below the viaduct.
+      if (smokes && h > 2) for (let i = 0; i < 6; i++) vents.push({ at: at(cx, top + h + 0.8, cz), size: 1.7 + i * 0.2, rise: 5 + i * 0.6 });
     }
   };
   brick(127.6, -50, 13, 13, 5.6, "facade", true);
