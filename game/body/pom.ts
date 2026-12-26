@@ -1,7 +1,7 @@
 // Pom's face. Pom watches what matters, so the player reads the next move from a glance.
 import * as THREE from "three";
 import { Spring } from "../movement/camera";
-import type { Rig } from "./arms";
+import { aim, type Rig } from "./arms";
 
 const { clamp, degToRad, lerp, smoothstep } = THREE.MathUtils;
 
@@ -19,8 +19,30 @@ export class Pom {
   wink = 0;
 
   constructor(private rig: Rig) {
-    this.head = rig.find("pom");
-    this.rest = this.head.quaternion.clone();
+    this.head = rig.find("pom_face");
+    this.rest = rig.find("pom_neck").quaternion.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), degToRad(-40)));
+  }
+
+  /** The hood leans into the pull. The brass socket can swivel the rest of the way. */
+  guide(target: THREE.Vector3 | null, dt: number) {
+    const neck = this.rig.find("pom_neck");
+    const guide = this.rig.find("guide");
+    if (!target) {
+      neck.quaternion.slerp(this.rest, 1 - Math.exp(-dt * 18));
+      guide.quaternion.slerp(new THREE.Quaternion(), 1 - Math.exp(-dt * 18));
+      return;
+    }
+    const at = neck.getWorldPosition(new THREE.Vector3());
+    const viewer = at.clone().normalize().negate();
+    const pull = target.clone().sub(at).normalize();
+    const crown = new THREE.Vector3(-0.45, 1, 0).projectOnPlane(viewer).normalize();
+    crown.addScaledVector(pull, Math.max(0.28, 0.45 - crown.dot(pull)));
+    const turn = aim(crown, viewer);
+    // In the bone frame +Y runs up the hood, +Z out of the mask.
+    turn.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2));
+    neck.quaternion.slerp(neck.parent!.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(turn), 1 - Math.exp(-dt * 18));
+    const local = guide.parent!.worldToLocal(target.clone()).sub(guide.position).normalize();
+    guide.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), local);
   }
 
   private morph(name: string, weights: Partial<Mood>) {
@@ -34,10 +56,10 @@ export class Pom {
   update(look: { x: number; y: number }, mood: Mood, time: number, dt: number) {
     const x = this.gaze[0].step(clamp(look.x, -1, 1), dt);
     const y = this.gaze[1].step(clamp(look.y, -1, 1), dt);
-    const yaw = this.turn[0].step(look.x * 24, dt);
-    const nod = this.turn[1].step(-look.y * 14 + Math.sin(time * 7.3) * 1.3, dt);
-    const tilt = this.turn[2].step(look.x * -9 + Math.sin(time * 1.1) * 4, dt);
-    this.head.quaternion.copy(this.rest).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(degToRad(nod), degToRad(tilt), degToRad(44 - yaw), "ZXY")));
+    const yaw = this.turn[0].step(look.x * 7, dt);
+    const nod = this.turn[1].step(-look.y * 4 + Math.sin(time * 7.3) * 1.3, dt);
+    const tilt = this.turn[2].step(look.x * -4 + Math.sin(time * 1.1) * 4, dt);
+    this.head.rotation.set(degToRad(nod), degToRad(tilt), degToRad(-yaw), "ZXY");
     for (const key of Object.keys(mood) as (keyof Mood)[]) this.mood[key] += (mood[key] - this.mood[key]) * Math.min(1, dt * 11);
     if (time > this.blinkAt + 0.16) this.blinkAt = time + 1.6 + ((time * 7.77) % 1) * 3;
     const blink = smoothstep(time, this.blinkAt, this.blinkAt + 0.05) * (1 - smoothstep(time, this.blinkAt + 0.08, this.blinkAt + 0.16));

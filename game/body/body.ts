@@ -36,7 +36,7 @@ const LEFT = {
 };
 
 /** How the arm holds a taut line, and how it throws one. Both turn with the line. */
-const HANG = aim(v3(0, 0.76, -0.65), v3(0.18, 0.12, 1));
+const HANG = aim(v3(-0.86, 0.28, -0.48), v3(-0.14, 0.71, 0.85));
 const CAST = aim(v3(0, 0.5, -0.85), v3(0.25, 0.85, 0.5));
 
 /** A running fist in the middle of its swing. It pitches with the swing, and never rolls. */
@@ -85,7 +85,7 @@ export async function createBody() {
     const falling = p.velocity.y;
     for (const event of events) {
       if (event.kind === "land") [sinceLanding, impact] = [0, event.impact];
-      if (event.kind === "hook") line = { point: event.point, arrives: event.arrives, age: 0, taut: 0, gone: 0 };
+      if (event.kind === "hook") line = { point: event.point.clone(), arrives: event.arrives, age: 0, taut: 0, gone: 0 };
       if (event.kind === "pylon") knock = 0;
       if (event.kind === "respawn") line = null;
     }
@@ -134,13 +134,18 @@ export async function createBody() {
       const across = v3(-v.direction.z, 0, v.direction.x);
       const edge = v.from.clone().addScaledVector(v.direction, v.edge + 0.1);
       edge.y = v.from.y + v.rise - 0.03;
-      const plant = (side: number): Pose => {
-        const point = v.direction.clone().addScaledVector(across, -side * 0.25).normalize().transformDirection(eye.matrixWorldInverse);
-        const wrist = toArms(edge.clone().addScaledVector(across, side * 0.2)).addScaledVector(viewUp, 0.026).addScaledVector(point, -0.075);
-        return { wrist, turn: aim(point, viewUp), curl: 0 };
+      // `upright` hands point up the wall. They fold flat over the edge.
+      const plant = (side: number, upright: number): Pose => {
+        const point = v.direction.clone().addScaledVector(across, -side * 0.25).transformDirection(eye.matrixWorldInverse);
+        point.multiply(v3(lens, lens, 1)).normalize();
+        // The heel of the palm is thicker than the fingertips.
+        const wrist = toArms(edge.clone().addScaledVector(across, side * 0.2).addScaledVector(v.direction, -0.09 * upright)).addScaledVector(viewUp, 0.035).addScaledVector(point, -0.075);
+        const flat = aim(point.addScaledVector(viewUp, -0.11), viewUp);
+        return { wrist, turn: flat.multiply(new THREE.Quaternion().setFromAxisAngle(v3(1, 0, 0), 1.3 * upright)), curl: 0 };
       };
-      l = plant(-1);
-      r = high ? plant(1) : posed(mix(RIGHT.air, RIGHT.balance, down));
+      const upright = high ? 1 - smoothstep(v.time / v.length, 0.2, 0.42) : 0;
+      l = plant(-1, upright);
+      r = high ? plant(1, upright) : posed(mix(RIGHT.air, RIGHT.balance, down));
       // The free hand makes room for the legs.
       if (!high) r.wrist.x += 0.08 * down;
       // The hands hold the ledge for as long as the arms reach it.
@@ -162,38 +167,42 @@ export async function createBody() {
       shared.uPalm.value.set(contact.x, contact.y, contact.z, hold);
     } else if (p.rope && line) {
       const to = eye.worldToLocal(p.rope.point.clone()).normalize();
-      const casting = 1 - smoothstep(line.age, 0.14, 0.34);
+      const pull = to.clone().applyQuaternion(chest.clone().invert());
+      const casting = 1 - smoothstep(line.age, 0.08, 0.41);
       const shoulder = shoulders.right;
-      const cast: Pose = { wrist: shoulder.clone().addScaledVector(to.clone().add(v3(-0.1, 0, -0.12)).normalize(), 0.5), turn: pointAt(chest.clone().multiply(CAST), to), curl: 0.12 };
-      // Hanging, the arm follows the line but stays where Pim can see Pom when looking ahead.
-      const line_ = to.clone().applyQuaternion(chest.clone().invert());
-      const grip = line_.clone().add(v3(0.12, -0.22, -1.25)).setLength(p.rope.taut ? 0.5 : 0.42);
-      // The load snaps the wrist forward for a moment.
-      if (line.taut > 0) grip.addScaledVector(line_, 0.09 * Math.exp(-line.taut * 13));
-      // Every pylon knocks the wrist, which gives and settles.
-      if (p.rope.run) grip.add(v3(0.35, -1, 0.7).multiplyScalar(0.05 * Math.exp(-knock * 7) * Math.sin(Math.min(knock, 0.6) * 24)));
-      grip.y = Math.min(grip.y, 0.29);
-      const hang: Pose = { wrist: grip.applyQuaternion(chest).add(shoulder), turn: chest.clone().multiply(pointAt(HANG, line_.add(v3(0, 0.3, -0.35)))), curl: 1 };
+      const cast: Pose = {
+        wrist: shoulder.clone().addScaledVector(to.clone().add(v3(0.12, -0.045, -0.4)).normalize(), 0.52),
+        turn: pointAt(chest.clone().multiply(CAST), to),
+        curl: 0.09,
+      };
+      // The wrist takes the load. As the anchor passes overhead the elbow gives,
+      // leaving the fingers free to trail to the inside of the line.
+      const grip = v3(0.085, 0.114, -0.46).addScaledVector(pull, 0.064);
+      if (line.taut > 0) grip.addScaledVector(pull, 0.05 * Math.exp(-line.taut * 13));
+      if (p.rope.run) grip.addScaledVector(v3(0.35, -1, 0.7), 0.05 * Math.exp(-knock * 7) * Math.sin(Math.min(knock, 0.6) * 24));
+      const hang: Pose = {
+        wrist: grip.applyQuaternion(chest).add(shoulder),
+        turn: chest.clone().multiply(pointAt(HANG, v3(-0.84, 0.045, -0.46).addScaledVector(pull, 0.22))),
+        curl: 0.14 - 0.06 * smoothstep(speed, 14, 40),
+      };
       r = mix(hang, cast, casting);
-      // Carry the load outside the shoulder when looking down the length of the body.
-      r.wrist.lerp(shoulder.clone().add(v3(0.37, 0.19, 0.32)), down);
+      r.wrist.lerp(shoulder.clone().add(v3(0.37, 0.19, 0.32)), smoothstep(down, 0.32, 1));
       const side = clamp(v3(1, 0, 0).applyQuaternion(eye.quaternion).dot(p.velocity) / 14, -1, 1);
       l = posed(mix(mix(LEFT.trail, LEFT.air, smoothstep(falling, -12, 14)), LEFT.balance, down));
       l.wrist.x -= side * 0.07;
-      haste = casting > 0.5 ? 34 : 18;
+      haste = 18 + 16 * casting ** 3;
       shake = smoothstep(speed, 18, 42);
     } else if (!p.grounded) {
       const drop = smoothstep(-falling, 2, 22);
       const near = smoothstep(-falling, 9, 16);
       r = posed(mix(mix(RIGHT.air, RIGHT.ready, p.target || opening ? 1 : 0.25), RIGHT.balance, down));
-      if (opening) r.curl = 0.4 + 0.4 * Math.sin(time * 9) ** 8;
       l = posed(mix(mix(mix(LEFT.air, LEFT.trail, 0.4 * (1 - drop)), LEFT.reach, near * 0.45), LEFT.balance, down));
       l.wrist.y += drop * 0.05;
       // Nothing holds still in the air.
       l.wrist.add(v3(0.02 * Math.sin(time * 3.1), 0.03 * Math.sin(time * 3.7), 0.025 * Math.sin(time * 2.6)));
       r.wrist.add(v3(0.01 * Math.sin(time * 2.9 + 2), 0.02 * Math.sin(time * 3.3 + 2), 0.015 * Math.sin(time * 2.3)));
       shake = smoothstep(speed, 14, 40);
-      haste = 13;
+      haste = line ? 9 : 13;
     } else {
       // The arms counter the knees. Shorten the pump in a shuffle and reverse it in a backpedal.
       const swing = p.stride * Math.PI;
@@ -220,10 +229,12 @@ export async function createBody() {
 
     right.chase(r, haste, both ? pinned : 0, dt);
     left.chase(l, haste, pinned, dt);
-    right.solve(shoulders.right, chest, time, shake * (1 - right.now.curl), dt);
-    left.solve(shoulders.left, chest, time + 3, shake, dt);
+    right.solve(shoulders.right, chest, shake, dt);
+    left.solve(shoulders.left, chest, shake, dt);
 
     // ---------------------------------------------------------------- Pom
+    if (line && p.rope?.run) line.point.copy(p.rope.point);
+    pom.guide(line ? toArms(line.point) : null, dt);
     arms.updateMatrixWorld(true);
     const at = right.rig.find("pom").getWorldPosition(new THREE.Vector3());
     shared.uPom.value.copy(at);
@@ -262,19 +273,19 @@ export async function createBody() {
     poseLine(p, eye, lens, time, dt);
   }
 
-  /** The line leaves the reel, flies out with a wobble, snaps straight, and whips back when Pim lets go. */
+  /** The line leaves the guide, flies out with a wobble, snaps straight, and whips back when Pim lets go. */
   function poseLine(p: Player, eye: THREE.PerspectiveCamera, lens: number, time: number, dt: number) {
     cable.visible = hook.visible = !!line;
     if (!line) return;
     line.age += dt;
     if (p.rope?.taut) line.taut += dt;
     if (!p.rope) line.gone += dt;
-    if (line.gone > 0.2) {
+    if (line.gone >= 0.18) {
       line = null;
       cable.visible = hook.visible = false;
       return;
     }
-    const throat = right.rig.find("hand").localToWorld(v3(0, 0.13, -0.031));
+    const throat = right.rig.find("mouth").getWorldPosition(new THREE.Vector3());
     const start = eye.localToWorld(v3(throat.x / lens, throat.y / lens, throat.z));
     const out = smoothstep(line.age, 0, line.arrives) * (1 - smoothstep(line.gone, 0, 0.18));
     const loose = (1 - smoothstep(line.taut, 0, 0.1)) * (p.rope ? 1 : 0.6);
@@ -285,8 +296,9 @@ export async function createBody() {
     const across = along.clone().cross(v3(0.13, 1, 0.31)).normalize();
     const lift = across.clone().cross(along).normalize();
     const piece = (s: number) => {
-      const swell = Math.sin(s * Math.PI) * (1 - s * 0.6) * loose * span * 0.035;
-      const thrum = Math.sin(s * Math.PI) * Math.exp(-line!.taut * 7) * (line!.taut > 0 ? 0.12 : 0) * Math.sin(time * 130);
+      const wave = Math.sin(s * Math.PI) * smoothstep(span * s, 0.04, 0.45);
+      const swell = wave * (1 - s * 0.6) * loose * span * 0.035;
+      const thrum = wave * Math.exp(-line!.taut * 7) * (line!.taut > 0 ? 0.12 : 0) * Math.sin(time * 130);
       return start.clone().lerp(tip, s).addScaledVector(across, Math.sin(s * 9 - time * 60) * swell + thrum).addScaledVector(lift, Math.cos(s * 7 - time * 55) * swell);
     };
     for (let i = 0; i < PIECES; i++) {

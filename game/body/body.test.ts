@@ -1,5 +1,9 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, spyOn, test } from "bun:test";
 import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { createBot } from "../movement/bot";
+import { orchardLine } from "../world/level";
+import { createBody } from "./body";
 import { Arm, FOREARM, Rig, UPPER, aim, bendLimb, pointAt, pose } from "./arms";
 import { Head } from "../movement/camera";
 import { EYE, STEP, createPlayer, step } from "../movement/player";
@@ -164,4 +168,108 @@ describe("turning on the spot", () => {
   test.each([1, 4, 10])("feet never cross at %d radians per second", (speed) => {
     for (const { across } of turning((time) => speed * time)) expect(across).toBeGreaterThan(0.08);
   });
+});
+
+/** Load the actual armatures without a browser or textures. */
+async function playerModel() {
+  const models = spyOn(GLTFLoader.prototype, "loadAsync").mockImplementation(async (url) => new GLTFLoader().parseAsync(await Bun.file(url).arrayBuffer(), ""));
+  const textures = spyOn(THREE.TextureLoader.prototype, "load").mockImplementation((_, ready) => {
+    const texture = new THREE.Texture<HTMLImageElement>();
+    ready?.(texture);
+    return texture;
+  });
+  try {
+    return await createBody();
+  } finally {
+    models.mockRestore();
+    textures.mockRestore();
+  }
+}
+
+test.each(["swing", "orchard line"])("the line leaves Pom’s guide clear of the face and within arm’s reach on the %s", async (route) => {
+  const model = await playerModel();
+  const cable = model.line[0] as THREE.InstancedMesh;
+  const eye = new THREE.PerspectiveCamera();
+  const armsEye = new THREE.PerspectiveCamera();
+  const head = new Head();
+  const run = route === "orchard line";
+  const play = createBot();
+  const p = createPlayer(run ? orchardLine.ride.at(30, new THREE.Vector3()).add(v3(0, -9, 0)) : undefined);
+  p.grounded = !run;
+  const at = (name: string) => model.arms.getObjectByName(name)!.getWorldPosition(new THREE.Vector3());
+  let taut = 0;
+  let returning = 0;
+  while (p.time < (run ? 3 : 14)) {
+    const input = run ? { move: { x: 0, y: 1 }, yaw: 0, pitch: 0, jump: false, hook: true } : play(p);
+    if (p.rope?.taut && !run) input.jump = true;
+    step(p, input);
+    head.step(p, STEP);
+    if (!run && p.time < 12) continue;
+    eye.position.copy(head.position);
+    eye.rotation.set(p.pitch, p.yaw, head.roll, "YXZ");
+    eye.fov = head.fov;
+    eye.updateMatrixWorld();
+    model.update(p, head, p.events, eye, armsEye, STEP, null);
+    if (!cable.visible) continue;
+    if (p.rope?.taut) taut++;
+    if (!p.rope) returning++;
+    expect(at("hand").distanceTo(at("upper"))).toBeLessThan(0.55);
+    const lens = Math.tan(armsEye.fov * Math.PI / 360) / Math.tan(eye.fov * Math.PI / 360);
+    const segment = new THREE.Matrix4();
+    const end = (y: number) => v3(0, y, 0).applyMatrix4(segment);
+    const inArms = (y: number) => eye.worldToLocal(end(y)).multiply(v3(lens, lens, 1));
+    cable.getMatrixAt(0, segment);
+    const mouth = at("mouth");
+    expect(inArms(-0.5).distanceTo(mouth)).toBeLessThan(0.0001);
+    const bore = mouth.clone().sub(at("guide"));
+    expect(inArms(0.5).sub(inArms(-0.5)).angleTo(bore)).toBeLessThan(0.03);
+    const face = at("pom_face");
+    let clearance = Infinity;
+    const closest = new THREE.Vector3();
+    for (let i = 0; i < cable.count; i++) {
+      cable.getMatrixAt(i, segment);
+      new THREE.Line3(inArms(-0.5), inArms(0.5)).closestPointToPoint(face, true, closest);
+      clearance = Math.min(clearance, closest.distanceTo(face));
+    }
+    expect(clearance).toBeGreaterThan(0.055);
+    if (p.rope?.taut) expect(end(0.5).distanceTo(p.rope.point)).toBeLessThan(0.001);
+  }
+  expect(taut).toBeGreaterThan(30);
+  if (!run) expect(returning).toBeGreaterThan(10);
+});
+
+test("Pim climbs with hands in front of the wall, and Pom turns smoothly to the throw", async () => {
+  const model = await playerModel();
+  const eye = new THREE.PerspectiveCamera();
+  const armsEye = new THREE.PerspectiveCamera();
+  const head = new Head();
+  const play = createBot();
+  const p = createPlayer();
+  const hood = model.arms.getObjectByName("pom_neck")!;
+  const before = new THREE.Quaternion();
+  let climbing = 0;
+  while (p.time < 13) {
+    step(p, play(p));
+    head.step(p, STEP);
+    eye.position.copy(head.position);
+    eye.rotation.set(p.pitch, p.yaw, head.roll, "YXZ");
+    eye.fov = head.fov;
+    eye.updateMatrixWorld();
+    model.update(p, head, p.events, eye, armsEye, STEP, null);
+    const now = hood.getWorldQuaternion(new THREE.Quaternion());
+    if (p.time > 12) expect(now.angleTo(before)).toBeLessThan(0.2);
+    before.copy(now);
+    const v = p.vault;
+    if (!v || v.rise < 1.4) continue;
+    climbing++;
+    const lens = Math.tan((armsEye.fov * Math.PI) / 360) / Math.tan((eye.fov * Math.PI) / 360);
+    for (const tip of ["index_3", "middle_3", "ring_3", "pinky_3"]) {
+      model.arms.traverse((bone) => {
+        if (!bone.name.startsWith(tip)) return;
+        const at = eye.localToWorld(bone.getWorldPosition(new THREE.Vector3()).divide(v3(lens, lens, 1)));
+        if (at.clone().sub(v.from).dot(v.direction) > v.edge) expect(at.y).toBeGreaterThan(v.from.y + v.rise - 0.04);
+      });
+    }
+  }
+  expect(climbing).toBeGreaterThan(30);
 });

@@ -4,221 +4,122 @@ Each arm has the wrist at the origin, fingers along +Y and the back of the hand 
 """
 
 import math
+from pathlib import Path
 
 import bmesh
 import bpy
+import numpy as np
 from kit import Part, material
 from mathutils import Matrix, Vector, noise
 
-# Knuckle position, segment lengths, base radius, splay (radians). Right hand; the left is mirrored.
-FINGERS = {
-    "index": ((-0.029, 0.092, 0.003), (0.042, 0.025, 0.019), 0.0105, 0.11),
-    "middle": ((-0.008, 0.096, 0.004), (0.045, 0.028, 0.020), 0.0108, 0.025),
-    "ring": ((0.012, 0.092, 0.002), (0.042, 0.026, 0.019), 0.0101, -0.045),
-    "pinky": ((0.030, 0.083, -0.002), (0.034, 0.020, 0.016), 0.009, -0.16),
-}
 # Shoulder to elbow and elbow to wrist. Together they are Pim's whole reach.
 UPPER, FOREARM = 0.29, 0.25
-THUMB = ((-0.022, 0.023, -0.009), (0.043, 0.032, 0.024), 0.014)
+FINGERS = ("index", "middle", "ring", "pinky", "thumb")
 
 
-def finger_chains(mirror):
-    chains = {}
-    for name, (base, lengths, radius, splay) in FINGERS.items():
-        direction = Vector((-math.sin(splay), math.cos(splay), -0.025)).normalized()
-        points = [Vector(base)]
-        for length in lengths:
-            points.append(points[-1] + direction * length)
-            direction = (direction + Vector((0, 0, -0.045))).normalized()
-        chains[name] = (points, radius)
-    points = [Vector(THUMB[0])]
-    direction = Vector((-0.74, 0.65, -0.16)).normalized()
-    for length in THUMB[1]:
-        points.append(points[-1] + direction * length)
-        direction = (direction + Vector((0.12, 0.12, 0))).normalized()
-    chains["thumb"] = (points, THUMB[2])
-    if mirror:
-        for points, _ in chains.values():
-            for p in points:
-                p.x = -p.x
-    return chains
+def glove(side):
+    """The cut wrist and hand from Blender Studio's realistic female mesh, in metres.
 
-
-def segment_distance(p, a, b):
-    ab = b - a
-    t = max(0, min(1, (p - a).dot(ab) / ab.length_squared))
-    return (p - a - ab * t).length, t
-
-
-def glove(name, mat, mirror):
-    """A single leather skin over the palm, the ball of the thumb and the fingers."""
-    m = -1 if mirror else 1
-    part = Part(name)
-    chains = finger_chains(mirror)
-    # Distance from wrist, half width, thickness above and below the bones.
-    palm = [
-        (-0.045, 0.029, 0.024, 0.024), (-0.012, 0.029, 0.022, 0.022), (0.012, 0.029, 0.017, 0.019),
-        (0.048, 0.037, 0.014, 0.017), (0.072, 0.041, 0.014, 0.015), (0.091, 0.039, 0.013, 0.012), (0.106, 0.032, 0.009, 0.007),
-    ]
-    rows = []
-    for i in range(40):
-        y = palm[0][0] + (palm[-1][0] - palm[0][0]) * i / 39
-        row = []
-        section = sample(palm, y)
-        for j in range(48):
-            x, z = oval(-2 * math.pi * j / 48, *section, 2.8)
-            # The little finger sits further back, on the folded edge of the palm.
-            edge = smoothstep(m * x, 0.001, 0.038) * smoothstep(y, 0.04, 0.1)
-            row.append((x, y - 0.013 * edge, z - 0.005 * edge))
-        rows.append(row)
-    loft(part, rows, mat)
-    part.blob((-0.022 * m, 0.041, -0.011), (0.021, 0.036, 0.014), mat, rings=16, sides=24)
-    for finger, (points, radius) in chains.items():
-        dense, radii = [], []
-        for i, (a, b) in enumerate(zip(points, points[1:])):
-            for k in range(8):
-                t = k / 8
-                dense.append(a.lerp(b, t))
-                # Narrow between joints, with a soft pad under the fingertip.
-                size = 1 - 0.12 * (i + t) - 0.075 * math.sin(math.pi * t)
-                if i == 2:
-                    size += 0.075 * math.sin(math.pi * t)
-                if finger == "thumb" and i == 0:
-                    size += 0.28 * (1 - t)
-                radii.append(radius * size)
-        dense.append(points[-1])
-        radii.append(radius * 0.64)
-        part.tube(dense, radii, mat, sides=16)
-        part.blob(points[-1], (radius * 0.64,) * 3, mat)
-    obj = part.build()
-    face_outwards(obj)
-    fuse(obj, 0.00145, 5, 0.25)
+    The quads carry their original nail beds. The hem and ring loops follow the same
+    vertices on both hands. Weight columns are palm, forearm, then three per finger.
+    """
+    left = side == "left"
+    sign = -1 if left else 1
+    with np.load(Path(__file__).with_name("hand.npz")) as hand:
+        points = hand["vertices"]
+        joints = hand["joints"]
+        points[:, 0] *= sign
+        joints[:, :, 0] *= sign
+        weights = hand["weights"]
+        hems, rings = hand["hems"], hand["rings"]
+        faces = [list(dict.fromkeys(q)) for q in hand["faces"]]
+        surfaces = [("glove", "skin", "nail")[k] for k in hand["surface"]]
+    if left:
+        for q in faces:
+            q.reverse()
+    rig = armature(f"pim_{side}", dict(zip(FINGERS, joints)), not left)
+    obj = Part(f"glove_{side}").add(points, faces, surfaces, True).build()
     mesh = obj.data
-    # The leather stretches over the knuckle ridge and falls away between tendons.
+    leather = {i for q, mat in zip(faces, surfaces) if mat == "glove" for i in q}
     normals = [v.normal.copy() for v in mesh.vertices]
-    for v, normal in zip(mesh.vertices, normals):
+    for i in leather:
+        v = mesh.vertices[i]
         x, y, z = v.co
-        dorsal = smoothstep(z, 0, 0.011)
-        for (cx, cy, _), _, _, _ in FINGERS.values():
-            ridge = bump(m * x, y, cx, cy, 0.009, 0.014)
-            tendon = bump(m * x, y, cx * (0.45 + 6 * y), 0.062, 0.004, 0.031)
-            v.co.z += dorsal * (0.0026 * ridge + 0.0015 * tendon)
-        v.co += normal * 0.0011 * wrinkle(v.co, 96, 180, 4) * (1 - smoothstep(y, 0.115, 0.14))
-    mesh.materials.clear()
-    for name in (mat, "skin"):
-        mesh.materials.append(material(name))
-    for polygon in mesh.polygons:
-        _, t, i, finger = min((*segment_distance(polygon.center, points[i], points[i + 1]), i, name) for name, (points, _) in chains.items() for i in range(3))
-        # The glove is cut off above the middle knuckle.
-        polygon.material_index = 1 if (i, t) > glove_end(finger) else 0
-    return obj, chains
+        fold = wrinkle(Vector((x * sign, z, y + 0.22 * x * sign)), 64, 175, 4)
+        v.co += normals[i] * (0.00085 + 0.00085 * fold)
+    mesh.update()
 
+    names = ["hand", "forearm", *(f"{name}_{i}" for name in FINGERS for i in (1, 2, 3))]
 
-# Where the glove ends on each finger: the segment, and how far along it.
-def glove_end(finger):
-    return (1, 0.24 if finger == "thumb" else 0.34)
+    def attach(part, indices):
+        groups = [part.vertex_groups.new(name=name) for name in names]
+        for i, source in enumerate(indices):
+            row = weights[source]
+            for j in np.flatnonzero(row):
+                groups[j].add([i], row[j] / row.sum(), "REPLACE")
+        parent_to_rig(part, rig)
 
+    attach(obj, range(len(points)))
+    trim = Part("trim")
+    indices = []
 
-def finish_glove(rig, chains, glove):
-    """Felled seams down the sides of the hand, rolled finger hems and nails."""
-    seam = Part("seams")
-    for side in (-1, 1):
+    def band(loop, joint, width, mat):
+        along = Vector(joint[1]) - Vector(joint[0])
+        along.normalize()
+        rows = []
+        for t, lift in ((-1, -0.001), (-0.85, 0.00055), (-0.55, 0.001), (0.6, 0.001), (0.9, 0.0006), (1, -0.0018)):
+            rows.append([mesh.vertices[i].co + along * (width * t) + normals[i] * lift for i in loop])
+            indices.extend(loop)
+        loft(trim, rows, mat, len(loop), caps=False)
+
+    for loop, finger in zip(hems, joints):
+        band(loop, finger[1:], 0.0019, "glove_light")
+    if left:
+        for loop, finger in zip(rings, joints[[0, 2]]):
+            band(loop, finger, 0.0022, "brass")
+
+    # The seams follow the two outside edges of the back, down to the cuff.
+    bpy.context.view_layer.update()
+    for edge in (-1, 1):
         path = []
         for i in range(29):
-            t = i / 28
-            y = 0.002 + 0.074 * t
-            x = side * (0.020 + 0.014 * math.sin(t * 1.8))
-            hit, at, normal, _ = glove.ray_cast((x, y, 0.05), (0, 0, -1))
+            y = -0.008 + 0.0032 * i
+            x = sign * edge * (0.018 + 0.014 * math.sin(i * 0.052))
+            hit, at, normal, face = obj.ray_cast((x, y, 0.05), (0, 0, -1))
             if hit:
-                path.append(at + normal * 0.0001)
-        seam.tube(path, 0.00075, "glove_light", sides=6)
-    skin_glove(seam.build(), rig, chains)
-
-    for finger, (points, radius) in chains.items():
-        i, t = glove_end(finger)
-        a, b = points[i], points[i + 1]
-        along = (b - a).normalized()
-        end = a.lerp(b, t)
-        size = radius * (1 - 0.12 * (i + t))
-        hem = Part(f"hem_{finger}")
-        hem.tube([end - along * 0.003, end - along * 0.0015, end + along * 0.001, end + along * 0.0025], [size * 0.94, size + 0.0005, size + 0.0005, size * 0.87], "glove_light", sides=20)
-        skin_glove(hem.build(), rig, chains)
-        a, b = points[2], points[3]
-        along = (b - a).normalized()
-        up = (Vector((0, 0, 1)) if finger != "thumb" else Vector((-0.35 if b.x < 0 else 0.35, -0.2, 0.9))).normalized()
-        up = (up - along * up.dot(along)).normalized()
-        across = along.cross(up)
-        size = radius * 0.69
-        verts = []
-        for u in range(7):
-            for k in range(7):
-                x, y = k / 3 - 1, u / 6
-                round_ = 1 - 0.4 * (2 * y - 1) ** 4
-                angle = x * 0.84 * round_
-                verts.append(a.lerp(b, 0.54) + along * (y * radius * 1.15) + (across * math.sin(angle) + up * math.cos(angle)) * (size * (1.10 - 0.16 * y)))
-        nail = Part(f"nail_{finger}")
-        nail.add(verts, [(u * 7 + k, u * 7 + k + 1, u * 7 + k + 8, u * 7 + k + 7) for u in range(6) for k in range(6)], "nail", True)
-        bind(nail.build(), rig, f"{finger}_3")
+                path.append(at + normal * 0.00015)
+                nearest = min(faces[face], key=lambda j: (mesh.vertices[j].co - at).length)
+                indices.extend([nearest] * 7)
+        trim.tube(path, 0.00065, "glove_light", sides=6, caps=False)
+    attach(trim.build(), indices)
+    return rig
 
 
-def armature(name, chains, extra=()):
+def armature(name, chains, with_pom):
     data = bpy.data.armatures.new(name)
     rig = bpy.data.objects.new(name, data)
     bpy.context.scene.collection.objects.link(rig)
     bpy.context.view_layer.objects.active = rig
     bpy.ops.object.mode_set(mode="EDIT")
 
-    def bone(label, head, tail, parent=None, roll_to=(0, 0, 1)):
+    def bone(label, head, tail, parent=None):
         b = data.edit_bones.new(label)
         b.head, b.tail = head, tail
-        b.align_roll(Vector(roll_to))
+        b.align_roll(Vector((0, 0, 1)))
         b.parent = data.edit_bones[parent] if parent else None
 
     bone("upper", (0, -FOREARM - UPPER, 0), (0, -FOREARM, 0))
     bone("elbow", (0, -FOREARM, 0), (0, -FOREARM + 0.05, 0), "upper")
     bone("forearm", (0, -FOREARM, 0), (0, 0, 0), "upper")
     bone("hand", (0, 0, 0), (0, 0.09, 0), "forearm")
-    for finger, (points, _) in chains.items():
+    for finger, points in chains.items():
         for i in range(3):
             parent = f"{finger}_{i}" if i else "hand"
             bone(f"{finger}_{i + 1}", points[i], points[i + 1], parent)
-    for args in extra:
-        bone(*args)
+    if with_pom:
+        bone("pom_neck", MOUNT.translation, MOUNT @ Vector((0, 0.03, 0)), "hand")
     bpy.ops.object.mode_set(mode="OBJECT")
     return rig
-
-
-def skin_glove(obj, rig, chains):
-    """Weight each vertex to its nearest finger, blending only along that finger."""
-    groups = {b.name: obj.vertex_groups.new(name=b.name) for b in rig.data.bones}
-    for v in obj.data.vertices:
-        best = min(
-            ((segment_distance(v.co, points[i], points[i + 1])[0] - radius * 0.9, name, i)
-             for name, (points, radius) in chains.items() for i in range(3)),
-        )
-        _, name, i = best
-        points = chains[name][0]
-        _, t = segment_distance(v.co, points[i], points[i + 1])
-        weights = {}
-        knuckle = (v.co - points[0]).dot((points[1] - points[0]).normalized())
-        reach = 0.018 if name == "thumb" else 0.013
-        into = max(0.0, min(1.0, (knuckle + reach) / (2 * reach)))
-        into = smoothstep(into, 0, 1) * (1 - smoothstep(best[0], 0.001, 0.013))
-        weights["hand"] = 1 - into
-        weights[f"{name}_{i + 1}"] = into
-        for joint, other in ((t < 0.25 and i > 0, i - 1), (t > 0.75 and i < 2, i + 1)):
-            if joint:
-                edge = 0.5 - 2 * (t if other < i else 1 - t)
-                weights[f"{name}_{other + 1}"] = into * edge
-                weights[f"{name}_{i + 1}"] = into * (1 - edge)
-        if v.co.y < 0.005:
-            k = max(0.0, min(1.0, (0.005 - v.co.y) / 0.03))
-            weights = {key: w * (1 - k) for key, w in weights.items()}
-            weights["forearm"] = k
-        for key, w in weights.items():
-            if w > 0.001:
-                groups[key].add([v.index], w, "REPLACE")
-    parent_to_rig(obj, rig)
 
 
 def parent_to_rig(obj, rig):
@@ -604,70 +505,76 @@ def pom():
     rim = [(*(mask_outline(2 * math.pi * j / 64) * 1.07), 0.0025) for j in range(65)]
     hood.tube(rim, 0.0062, "glove_light", sides=10, caps=False)
     for side in (-1, 1):
-        hood.at(side * 0.048, 0.002, -0.010, ry=side * math.pi / 2)
+        hood.at(side * 0.047, 0.002, -0.004, ry=side * 1.13)
         for r, h, mat in ((0.0125, 0.006, "glove_light"), (0.0085, 0.0095, "brass"), (0.0035, 0.0115, "ink")):
             hood.tube([(0, 0, 0), (0, 0, h)], r, mat, sides=20, smooth=False)
     hood.at()
-    pieces.append(hood.build())
+    face = bpy.data.objects.new("pom_face", None)
+    bpy.context.scene.collection.objects.link(face)
+    face.parent = root
     for piece in pieces:
-        piece.parent = root
+        piece.parent = face
+    hood.build().parent = root
+
+    # The flared lip swivels on its seat. The mouth is the attachment point for the line.
+    guide = Part("guide")
+    guide.tube([(0, y, 0) for y in (-0.004, 0, 0.002, 0.004, 0.011, 0.013, 0.015, 0.0155, 0.015)],
+               [0.012, 0.014, 0.014, 0.010, 0.007, 0.008, 0.008, 0.006, 0.005], "brass", sides=28, caps=False)
+    guide.tube([(0, 0.012, 0), (0, 0.015, 0)], 0.005, "ink", sides=24)
+    swivel = guide.build()
+    swivel.parent = root
+    swivel.location = (0, 0.054, 0.001)
+    mouth = bpy.data.objects.new("mouth", None)
+    bpy.context.scene.collection.objects.link(mouth)
+    mouth.parent = swivel
+    mouth.location.y = 0.0155
     return root
 
 
-def palm_reel(rig):
-    """The cable leaves the reel through the brass throat in front of the palm."""
-    reel = Part("reel")
-    reel.tube([(-0.026, 0.066, -0.034), (0.026, 0.066, -0.034)], 0.019, "steel", sides=24, smooth=False)
-    for x in (-0.028, 0.026):
-        reel.tube([(x, 0.066, -0.034), (x + 0.003, 0.066, -0.034)], 0.0225, "brass", sides=24, smooth=False)
-    reel.tube([(0, 0.075, -0.034), (0, 0.118, -0.032), (0, 0.130, -0.031)], [0.012, 0.010, 0.013], "brass", sides=16, smooth=False)
-    bind(reel.build(), rig, "hand")
+MOUNT = Matrix.Translation((0, 0.036, 0.069)) @ Matrix.Rotation(math.radians(37), 4, "X")
 
 
 def build_right():
-    obj, chains = glove("glove_right", "glove", mirror=False)
-    rig = armature("pim_right", chains, extra=[("pom_neck", (0, 0.03, 0.018), (0, 0.03, 0.05), "hand", (0, -1, 0))])
-    skin_glove(obj, rig, chains)
-
-    palm_reel(rig)
-
+    rig = glove("right")
     wrist = Part("wrist_right")
-    cuff(wrist, -0.030, 0.0315, 0.046, "glove")
-    cuff(wrist, -0.030, 0.0335, 0.014, "glove_light")
-    wrist.at(-0.034, -0.030, 0.006, ry=-math.pi / 2)
-    wrist.tube([(0, 0, 0), (0, 0, 0.008)], 0.013, "glove_light", sides=20, smooth=False)
-    wrist.tube([(0, 0, 0.007), (0, 0, 0.011)], 0.008, "brass", sides=20, smooth=False)
-    wrist.at()
+    cuff(wrist, -0.031, 0.033, 0.061, "glove")
+    for y in (-0.055, -0.009):
+        cuff(wrist, y, 0.035, 0.008, "glove_light", 0.0025)
+    straps = Part("straps")
+    profile = [(-0.007, 0), (-0.006, 0.002), (0.006, 0.002), (0.007, 0), (0.006, -0.002), (-0.006, -0.002)]
+    for side in (-1, 1):
+        foot = Vector((side * 0.032, -0.043, 0.017))
+        wrist.at(*foot, ry=side)
+        wrist.tube([(0, 0, -0.005), (0, 0, 0.004)], 0.009, "glove_light", sides=20)
+        wrist.tube([(0, 0, 0.004), (0, 0, 0.006)], 0.005, "brass", sides=20)
+        # The strap follows the edge of the mask, then runs over the rim of the cuff to its bolt.
+        rows = []
+        for x, y, z in ((0.051, 0.002, -0.002), (0.051, -0.012, 0), (0.046, -0.029, 0.002), (0.036, -0.046, 0.002)):
+            rows.append([MOUNT @ Vector((side * (x + dx), y, z + dz)) for dx, dz in profile])
+        rows.append([Vector((side * (0.036 + dx), -0.009, 0.031 + dz)) for dx, dz in profile])
+        rows.append([wrist.matrix @ Vector((side * dx, 0, dz)) for dx, dz in profile])
+        loft(straps, rows, "glove", 6)
+        for edge in (0.14, 0.86):
+            path = [row[1].lerp(row[2], edge) for row in rows]
+            straps.tube(path, 0.00055, "glove_light", sides=5)
     bind(wrist.build(), rig, "forearm")
-    finish_glove(rig, chains, obj)
+    skin_to(straps.build(), rig, lambda p: {"forearm": 1} if p.y < -0.006 else {"forearm": 0.5, "pom_neck": 0.5} if p.y < 0.004 else {"pom_neck": 1})
     dress(rig, "right", 2)
-
     head = pom()
-    mount = Matrix.Translation((0, 0.036, 0.062)) @ Matrix.Rotation(math.radians(38), 4, "X")
     head.parent = rig
     head.parent_type = "BONE"
     head.parent_bone = "pom_neck"
     bpy.context.view_layer.update()
-    head.matrix_world = mount
+    head.matrix_world = MOUNT
     return rig
 
 
 def build_left():
-    obj, chains = glove("glove_left", "glove", mirror=True)
-    rig = armature("pim_left", chains)
-    skin_glove(obj, rig, chains)
+    rig = glove("left")
     wrist = Part("wrist_left")
     cuff(wrist, -0.026, 0.0315, 0.038, "glove")
     cuff(wrist, -0.026, 0.0335, 0.010, "brass", 0.0025)
     bind(wrist.build(), rig, "forearm")
-    for name, seg, t in (("index", 0, 0.62), ("ring", 0, 0.6)):
-        points, radius = chains[name]
-        c = points[seg].lerp(points[seg + 1], t)
-        d = (points[seg + 1] - points[seg]).normalized()
-        one = Part(f"ring_{name}")
-        one.tube([c - d * 0.002, c + d * 0.002], radius * 0.925, "brass", sides=20)
-        bind(one.build(), rig, f"{name}_1")
-    finish_glove(rig, chains, obj)
     dress(rig, "left", 7)
     return rig
 

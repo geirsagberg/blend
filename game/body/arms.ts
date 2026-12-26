@@ -78,6 +78,14 @@ export function pointAt(turn: THREE.Quaternion, direction: THREE.Vector3) {
   return new THREE.Quaternion().setFromUnitVectors(now, direction.clone().normalize()).multiply(turn);
 }
 
+// Degrees to bring each finger alongside its neighbours and fold its first two joints.
+const FINGERS = [
+  ["index", -16, 78, 102],
+  ["middle", -5, 75, 102],
+  ["ring", 3, 78, 96],
+  ["pinky", 20, 89, 105],
+] as const;
+
 export class Arm {
   /** The pose on screen, which chases the wanted pose with a little weight. */
   now: Pose;
@@ -106,7 +114,7 @@ export class Arm {
   }
 
   /** `chest` is the rotation of the chest that the arm hangs from. */
-  solve(shoulder: THREE.Vector3, chest: THREE.Quaternion, time: number, flutter: number, dt: number) {
+  solve(shoulder: THREE.Vector3, chest: THREE.Quaternion, wind: number, dt: number) {
     const { rig, side, now } = this;
     const wrist = now.wrist.clone();
     // The elbow hangs down and out. It swings outwards as the hand rises, and back past the ribs as the hand comes down to the hip.
@@ -120,7 +128,7 @@ export class Arm {
     const angle = point.angleTo(forearm);
     const bent = angle > 1.2 ? pointAt(target, point.lerp(forearm, 1 - 1.2 / angle)) : target;
     // Limit the solved hand, since even a fixed palm changes angle as the elbow passes over it.
-    const turn = this.hand.rotateTowards(bent, 12 * dt);
+    const turn = this.hand.rotateTowards(bent, 11.5 * dt);
     const back = new THREE.Vector3(0, 1, 0).applyQuaternion(turn);
     const outside = elbow.clone().sub(shoulder.clone().lerp(wrist, 0.5)).normalize();
     // The forearm shares the hand's twist with the elbow, like the two bones inside it.
@@ -135,18 +143,21 @@ export class Arm {
     rig.place("forearm", elbow, lower);
     rig.place("hand", wrist, turn);
 
-    const flex = THREE.MathUtils.smoothstep(now.curl, 0, 0.14);
-    ["index", "middle", "ring", "pinky"].forEach((finger, i) => {
-      // The little finger closes first. The index stays loose, even in a fist.
-      const loose = Math.sin(time * (3.7 + i * 0.32) + i * 1.8) * (0.026 + 0.04 * flutter);
-      const c = clamp(now.curl + flex * (loose + (i - 1.5) * 0.046), -0.06, 1);
-      rig.bend(`${finger}_1`, [X, degToRad(-(72 + 3 * i) * c)]);
-      rig.bend(`${finger}_2`, [X, degToRad(-95 * c - 4 * flex)]);
-      rig.bend(`${finger}_3`, [X, degToRad(-58 * c - 4 * flex)]);
+    // Close the fan before the fingers fold. The little finger leads in a loose hand.
+    const c = clamp(now.curl / 0.9, 0, 1);
+    const flex = c * (1 - c);
+    const spread = (1 - c) * (0.74 + wind * 0.26);
+    FINGERS.forEach(([finger, splay, base, middle], i) => {
+      const curl = c + flex * (i - 1.5) * 0.18;
+      const gather = splay * (1 - spread);
+      rig.bend(`${finger}_1`, [Z, degToRad(side * gather)], [X, degToRad(-base * curl)]);
+      rig.bend(`${finger}_2`, [X, degToRad(-middle * curl)]);
+      rig.bend(`${finger}_3`, [X, degToRad(-52 * curl)]);
     });
-    const c = Math.max(0, now.curl);
-    rig.bend("thumb_1", [Z, degToRad(-side * 29 * c)], [X, degToRad(9 - 49 * c)]);
-    rig.bend("thumb_2", [Z, degToRad(-side * 26 * c)]);
-    rig.bend("thumb_3", [Z, degToRad(-side * 52 * c)]);
+    // Swing the thumb clear of the curling fingertips before closing it across them.
+    const opposition = c ** 3;
+    rig.bend("thumb_1", [Z, degToRad(-side * 32 * opposition)], [X, degToRad(12 - 43 * c - 84 * flex)]);
+    rig.bend("thumb_2", [Z, degToRad(-side * 26 * opposition)]);
+    rig.bend("thumb_3", [Z, degToRad(-side * 35 * opposition)]);
   }
 }
