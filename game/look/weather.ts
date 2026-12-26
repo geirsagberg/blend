@@ -32,6 +32,10 @@ export type Weather = {
   veil?: { from: number; color: [number, number, number] };
   /** The color and strength of the lit windows of the city. */
   windows?: [number, number, number];
+  /** How many more rooms than usual have a light on, as a factor. */
+  awake?: number;
+  /** How thick the mist lies in the streets of the lower city. Roofs and towers stand up out of it. */
+  mist?: number;
   /** How bright the sun's disc is. Without it the disc fades with the sun, as behind clouds. */
   disc?: number;
 };
@@ -68,15 +72,16 @@ export const WEATHERS = {
   /** Low tide in the evening, after the rain. The air over the harbor is clear. */
   ebb: {
     sky: "ebb", turn: 0.0, skyColor: [1.0, 1.0, 1.0], skyPower: 0.21, drama: 1.1,
-    sun: { around: 28, up: 9, color: [1.0, 0.42, 0.14], power: 3.4 },
-    haze: 0.08, steam: 0.06, rain: 0, wet: 0.12, lamps: 1.1, exposure: 1.0, open: 1,
+    sun: { around: 28, up: 9, color: [1.0, 0.58, 0.28], power: 3.2 },
+    haze: 0.18, steam: 0.02, rain: 0, wet: 0.12, lamps: 1.1, exposure: 1.0, fill: 1.6, open: 1,
+    veil: { from: 320, color: [0.9, 0.95, 1.25] },
   },
   /** The last sun under broken lilac cloud, straight down the estuary. */
   sunset: {
-    sky: "lilac", turn: 0, skyColor: [1.05, 1.0, 1.06], skyPower: 0.29, drama: 1,
+    sky: "lilac", turn: 0, skyColor: [1.05, 1.0, 1.06], skyPower: 0.26, drama: 1,
     sun: { around: -12, up: 10, color: [1.0, 0.46, 0.13], power: 4.5 },
-    haze: 2.4, steam: 0.08, rain: 0, wet: 0.45, lamps: 1.2, exposure: 0.95, fill: 2.6,
-    veil: { from: 85, color: [0.44, 0.4, 0.68] }, windows: [1.5, 0.88, 0.32], disc: 0,
+    haze: 0.6, steam: 0, rain: 0, wet: 0.35, lamps: 1.2, exposure: 0.85, open: 0.12, fill: 2.6,
+    veil: { from: 85, color: [0.27, 0.33, 0.75] }, windows: [5, 2.6, 0.75], awake: 3.5, mist: 0.05, disc: 0,
   },
   spray,
   /** The same evening as the harbor sees it, with the sun out over the sea. */
@@ -127,6 +132,8 @@ export function between(a: Weather, b: Weather, t: number) {
     fill: mix(a.fill ?? 1, b.fill ?? 1, t),
     veil: { from: mix(a.veil?.from ?? 0, b.veil?.from ?? 0, t), color: (b.veil ?? a.veil)?.color ?? [1, 1, 1], much: mix(a.veil ? 0.8 : 0, b.veil ? 0.8 : 0, t) },
     windows: mixed(a.windows ?? [1, 1, 1], b.windows ?? [1, 1, 1], t),
+    awake: mix(a.awake ?? 1, b.awake ?? 1, t),
+    mist: mix(a.mist ?? 0, b.mist ?? 0, t),
     disc: mix(discOf(a), discOf(b), t),
   };
 }
