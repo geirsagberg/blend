@@ -228,7 +228,7 @@ vec3 glowColor = diffuse; float wetness = max(uWet, uSoaked);
     roll = mix(roll, roll * vec2(.1, .35) + vec2((noise(vWorld * vec3(.5, 0., .7) + uTime * .3) - .5) * .2, ripple5 * 1.5) * .55, uOpen);
   #endif
   #if KIND == 5
-    glowColor = vec3(.02, .045, .1); glowing = uOpen; // deep water keeps some blue of its own
+    glowColor = vec3(.02, .045, .08); glowing = uOpen; // deep water keeps some blue of its own
   #endif
   roughHere = KIND == 5 ? mix(.06 + .03 * uOpen, .3 - .2 * uOpen, smoothstep(60., 700., length(vViewPosition))) : .05; wetHere = KIND == 5 ? .8 : .5;
   #if KIND == 8
@@ -486,11 +486,16 @@ irradiance *= open_ * uFill; radiance *= open_ * open_;
 #ifndef HELD
   reflectedLight.directDiffuse += diffuseColor.rgb * throughPool(vWorld, worldFlat, wetHere);
 #endif
-// Under an open sky, wet sand and stone send light back up, warmer than it came. The sun's own glints stay as soft as in a haze.
-irradiance = mix(irradiance, (irradiance + dot(irradiance, vec3(.33)) * vec3(1.12, 1.3, 1.05)) * 1.5, uOpen);
-reflectedLight.directSpecular *= mix(vec3(1.), vec3(1., .62, .34), uOpen) / (1. + uOpen * dot(reflectedLight.directSpecular, vec3(.33)) * .9);
+// Under an open sky, wet sand and stone send light back up. Little of it gets into the crowns of trees. The sun's own glints stay as soft as in a haze.
+irradiance = mix(irradiance, (irradiance + dot(irradiance, vec3(.33)) * vec3(1.14, 1.22, .86)) * (KIND == 21 ? .8 : 1.5), uOpen);
+reflectedLight.directSpecular *= mix(vec3(1.), vec3(1., .82, .5), uOpen) / (1. + uOpen * dot(reflectedLight.directSpecular, vec3(.33)) * .9);
 #if KIND == 5
-  radiance *= mix(vec3(1.), vec3(.6, .78, 1.), uOpen);
+  radiance *= mix(vec3(1.), vec3(.38, .58, .88), uOpen);
+#endif
+#if !defined(HELD) && KIND != 17 && KIND != 18
+  // A low sun lays one narrow column of gold on the open sea and the wet ground.
+  float below_ = pow(max(0., dot(normalize(vWorld.xz - cameraPosition.xz), normalize(uSun.xz))), KIND == 5 ? 900. : 200.);
+  reflectedLight.directSpecular *= mix(vec3(1.), KIND == 5 ? mix(vec3(.05), vec3(3., 1.9, .6), below_) : vec3(mix(.05, .15, below_)), uOpen * smoothstep(.6, .9, worldFlat.y));
 #endif
 #if KIND == 3
   // The sun comes through the glass as color.

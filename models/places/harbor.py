@@ -17,7 +17,7 @@ PALETTE |= {
     "sett": "#6d6865", "setts_far": "#66615e", "granite": "#8b8173", "harbor_seam": "#3a3a20", "weed": "#5c5c22", "citrus_leaf": "#6f7a2c",
     "blossom_white": "#cfd0cc", "milk_glass": "#c98a4a", "dark_stone": "#4b4742",
 }
-PALETTE |= {"granite_dark": "#645c4e", "granite_moss": "#6b6a3c", "sett_dark": "#605950", "wet_flag_dark": "#6a6258"}
+PALETTE |= {"harbor_brick": "#765545", "granite_dark": "#645c4e", "granite_moss": "#6b6a3c", "sett_dark": "#605950", "wet_flag_dark": "#6a6258"}
 # From the game's axes to Blender's.
 SWAP = Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))
 
@@ -771,7 +771,7 @@ def house():
     for a, b in ((x0 + 0.25, SLOT[0]), (SLOT[1], x1 - 0.25)):
         part.box(((a + b) / 2, ROOF - 0.05, (z0 + RAMP[1]) / 2), (b - a, 0.05, RAMP[1] - z0), "harbor_seam")
     for x, s in ((x0, 1), (x1, -1)):
-        part.box((x + s * 0.12, ROOF + 0.26, (z0 + z1) / 2), (0.24, 0.72, z1 - z0), "brick_red")
+        part.box((x + s * 0.12, ROOF + 0.26, (z0 + z1) / 2), (0.24, 0.72, z1 - z0), "harbor_brick")
     # Stone cheeks beside the ramp, under a sloping edge.
     for s, x in ((1, SLOT[0]), (-1, SLOT[1])):
         for i in range(4):
@@ -786,14 +786,14 @@ def house():
 
     # ---------------- the walls
     foot = -24.0
-    part.box((mid, (ROOF - 0.3 + foot) / 2, z1 - 0.25), (wide, ROOF - 0.3 - foot, 0.5), "brick_red")
-    part.box((mid, (ROOF - 1.4 + foot) / 2, z0 + 0.25), (wide, ROOF - 1.4 - foot, 0.5), "brick_red")
+    part.box((mid, (ROOF - 0.3 + foot) / 2, z1 - 0.25), (wide, ROOF - 0.3 - foot, 0.5), "harbor_brick")
+    part.box((mid, (ROOF - 1.4 + foot) / 2, z0 + 0.25), (wide, ROOF - 1.4 - foot, 0.5), "harbor_brick")
     for a, b in ((x0, SLOT[0]), (SLOT[1], x1)):
-        part.box(((a + b) / 2, ROOF - 0.9, z0 + 0.25), (b - a, 1.3, 0.5), "brick_red")
+        part.box(((a + b) / 2, ROOF - 0.9, z0 + 0.25), (b - a, 1.3, 0.5), "harbor_brick")
     for x, s in ((x0, 1), (x1, -1)):
-        part.box((x + s * 0.25, (ROOF - 0.3 + foot) / 2, (z0 + z1) / 2), (0.5, ROOF - 0.3 - foot, z1 - z0 - 0.02), "brick_red")
+        part.box((x + s * 0.25, (ROOF - 0.3 + foot) / 2, (z0 + z1) / 2), (0.5, ROOF - 0.3 - foot, z1 - z0 - 0.02), "harbor_brick")
         for z in (z0 + 0.45, z0 + 7, z1 - 7, z1 - 0.45):
-            part.box((x - s * 0.1, (ROOF - 2 + foot) / 2, z), (0.3, ROOF - 2 - foot, 0.9), "brick_red")
+            part.box((x - s * 0.1, (ROOF - 2 + foot) / 2, z), (0.3, ROOF - 2 - foot, 0.9), "harbor_brick")
     for y, high in ((-22.9, 1.1), (-11.6, 0.35), (-4.3, 0.3)):
         part.box((mid, y, (z0 + z1) / 2), (wide + 0.3, high, z1 - z0 + 0.3), "granite")
     # A long steel window under the roof, on the side that faces the city, and a loading door on a rail.
@@ -910,7 +910,7 @@ def store(part, area, top, side):
     x0, x1, z0, z1 = area
     foot = QUAY
     mid, wide, deep = (x0 + x1) / 2, x1 - x0, z1 - z0
-    part.box((mid, (top + foot) / 2, (z0 + z1) / 2), (wide, top - foot, deep), "brick_red")
+    part.box((mid, (top + foot) / 2, (z0 + z1) / 2), (wide, top - foot, deep), "harbor_brick")
     part.box((mid, top - 0.02, (z0 + z1) / 2), (wide - 0.3, 0.12, deep - 0.3), "harbor_slate")
     if side == "left":
         arched(part, mid, foot + 1.6, z0 - 0.02, -1, 1.7, 2.7, "window")
@@ -1094,10 +1094,10 @@ def shore():
     x0, x1, z0, z1 = -103.0, -90.0, -446.5, -433.5
     eave, ridge = -14.2, -11.0
     mid, cz = (x0 + x1) / 2, (z0 + z1) / 2
-    part.box((mid, (eave + floor) / 2, cz), (x1 - x0, eave - floor, z1 - z0), "brick_red")
+    part.box((mid, (eave + floor) / 2, cz), (x1 - x0, eave - floor, z1 - z0), "harbor_brick")
     part.box((mid, floor + 0.7, cz), (x1 - x0 + 0.3, 1.4, z1 - z0 + 0.3), "granite")
     for z in (z0, z1):
-        part.add([(x0, eave, z), (x1, eave, z), (mid, ridge, z)], [(0, 1, 2)], "brick_red")
+        part.add([(x0, eave, z), (x1, eave, z), (mid, ridge, z)], [(0, 1, 2)], "harbor_brick")
     slope = math.atan2(ridge - eave, (x1 - x0) / 2)
     long = math.hypot(ridge - eave, (x1 - x0) / 2) + 0.7
     for s in (-1, 1):
@@ -1108,8 +1108,8 @@ def shore():
         part.at()
     part.box((mid, ridge + 0.26, cz), (0.5, 0.14, z1 - z0 + 1), "zinc")
     for x in (x0 + 0.5, x1 - 0.5):
-        part.box((x, (eave + floor) / 2, z1 + 0.1), (1.0, eave - floor, 0.3), "brick_red")
-        part.box((x, (eave + floor) / 2, z0 - 0.1), (1.0, eave - floor, 0.3), "brick_red")
+        part.box((x, (eave + floor) / 2, z1 + 0.1), (1.0, eave - floor, 0.3), "harbor_brick")
+        part.box((x, (eave + floor) / 2, z0 - 0.1), (1.0, eave - floor, 0.3), "harbor_brick")
     arched(part, mid + 1.2, floor + 2.2, z1 + 0.02, 1, 2.6, 4.6, "window")
     part.box((x0 + 2.4, floor + 1.6, z1 + 0.1), (1.6, 3.2, 0.14), "harbor_green")
     # The main comes out of the hill, along the wall and down into the engine house.
@@ -1150,7 +1150,7 @@ GANGWAY = ((-86.6, QUAY, -441.0), (-54.6, -4.75, -481.4))
 
 MODELS = {
     "harbor-ship": ship, "harbor-weed": weed, "harbor-cradles": cradles, "harbor-ramp": ramp, "harbor-house": house, "harbor-ferry": ferry, "harbor-shore": shore,
-    **{f"harbor-sett-{k}": lambda k=k: worn(f"harbor_sett_{k}", k, 0.12, 0.05, 0.05, 0.05) for k in (1, 2, 3)},
+    **{f"harbor-sett-{k}": lambda k=k: worn(f"harbor_sett_{k}", k, 0.07, 0.03, 0.05, 0.03) for k in (1, 2, 3)},
     **{f"harbor-flag-{k}": lambda k=k: worn(f"harbor_flag_{k}", 10 + k, 0.035, 0.014, 0.02, 0.012) for k in (1, 2, 3)},
     "harbor-tuft": tuft, "harbor-bollard": bollard,
     "harbor-crate-1": lambda: fruit_crate("harbor_crate_1", 2, (1.35, 0.72, 0.85), 0.11),

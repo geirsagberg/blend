@@ -136,7 +136,7 @@ const house = [
   fixed("wet_flag", (x0 + x1) / 2, ROOF, (z1 + RAMP.from) / 2, x1 - x0, 25.2, z1 - RAMP.from),
   fixed("wet_flag", (x0 + slot[0]) / 2, ROOF, (z0 + RAMP.from) / 2, slot[0] - x0, 25.2, RAMP.from - z0),
   fixed("wet_flag", (slot[1] + x1) / 2, ROOF, (z0 + RAMP.from) / 2, x1 - slot[1], 25.2, RAMP.from - z0),
-  fixed("brick_red", RAMP.x, ROOF - 2.2, (z0 + RAMP.from) / 2, 3.7, 23.6, RAMP.from - z0),
+  fixed("harbor_brick", RAMP.x, ROOF - 2.2, (z0 + RAMP.from) / 2, 3.7, 23.6, RAMP.from - z0),
   // Parapets.
   fixed("granite", (x0 + gap[0]) / 2, ROOF + 0.72, z0 + 0.2, gap[0] - x0, 0.72, 0.5),
   fixed("granite", (gap[1] + x1) / 2, ROOF + 0.72, z0 + 0.2, x1 - gap[1], 0.72, 0.5),
@@ -150,8 +150,8 @@ const house = [
   fixed("harbor_green", -19.5, -4.7, z1 + 0.12, 7.6, 6.5, 0.24),
   fixed("ceramic", -11.4, -5.9, z1 + 0.62, 6.2, 0.8, 0.8),
   fixed("ceramic", -8.4, -5.9, z1 + 0.62, 0.8, 18.1, 0.8),
-  fixed("brick_red", -8.59, -13.24, -435.35, 9.1, 9.6, 17.8),
-  fixed("brick_red", 2.72, -17.84, -440.4, 3.4, 5, 7.7),
+  fixed("harbor_brick", -8.59, -13.24, -435.35, 9.1, 9.6, 17.8),
+  fixed("harbor_brick", 2.72, -17.84, -440.4, 3.4, 5, 7.7),
 ];
 
 const [near, far] = [-453.8, -459];
@@ -205,8 +205,8 @@ const ferry = [
   part("pine_board", 2.05, 0.24, -2, 1.6, 0.48, 0.5),
 ];
 const shore = [
-  fixed("brick_red", -96.5, -14.2, -440, 13, 8, 13),
-  fixed("brick_red", -96.5, -12.7, -440, 6, 2, 13),
+  fixed("harbor_brick", -96.5, -14.2, -440, 13, 8, 13),
+  fixed("harbor_brick", -96.5, -12.7, -440, 6, 2, 13),
   ...[-1, 1].map((s) => beam("harbor_slate", [-96.5 + s * 6.9, -14.2, -440], [-96.5, -10.8, -440], 13.9, 0.3)),
   fixed("ceramic", -105, -16.6, -429.9, 18, 2, 2),
   fixed("ceramic", -96.4, -16.6, -429.9, 2, 7.4, 2),
@@ -330,8 +330,8 @@ function layStones(tools: Tools) {
     }
     const [corner, face] = [s > 0 ? b : a, new Vector3(s, 0, 0)];
     for (let y = QUAY_TOP + 1.22, row = 0; y < -17.2; y += 0.078, row++) {
-      for (let k = 0; k < 10; k++) stone("sett", "brick_red", new Vector3(corner - s * 0.03, y, c + 0.235 * (k + (row % 2 ? 1 : 0.5))), face, along, [0.223, 0.066, 0.1]);
-      for (let k = 0; k < 2; k++) stone("sett", "brick_red", new Vector3(corner - s * (0.11 + 0.235 * k), y, c + 0.03), new Vector3(0, 0, -1), new Vector3(1, 0, 0), [0.222, 0.066, 0.1]);
+      for (let k = 0; k < 10; k++) stone("sett", "harbor_brick", new Vector3(corner - s * 0.03, y, c + 0.235 * (k + (row % 2 ? 1 : 0.5))), face, along, [0.223, 0.066, 0.1]);
+      for (let k = 0; k < 2; k++) stone("sett", "harbor_brick", new Vector3(corner - s * (0.11 + 0.235 * k), y, c + 0.03), new Vector3(0, 0, -1), new Vector3(1, 0, 0), [0.222, 0.066, 0.1]);
     }
   }
 }
