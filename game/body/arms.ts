@@ -82,9 +82,11 @@ export class Arm {
   /** The pose on screen, which chases the wanted pose with a little weight. */
   now: Pose;
   private speed = new THREE.Vector3();
+  private hand: THREE.Quaternion;
 
   constructor(readonly rig: Rig, readonly side: 1 | -1, start: Pose) {
     this.now = mix(start, start, 0);
+    this.hand = start.turn.clone();
   }
 
   /** `haste` is how eagerly the arm follows, and `pinned` holds it fast to something solid. */
@@ -104,7 +106,7 @@ export class Arm {
   }
 
   /** `chest` is the rotation of the chest that the arm hangs from. */
-  solve(shoulder: THREE.Vector3, chest: THREE.Quaternion, time: number, flutter: number) {
+  solve(shoulder: THREE.Vector3, chest: THREE.Quaternion, time: number, flutter: number, dt: number) {
     const { rig, side, now } = this;
     const wrist = now.wrist.clone();
     // The elbow hangs down and out. It swings outwards as the hand rises, and back past the ribs as the hand comes down to the hip.
@@ -112,11 +114,13 @@ export class Arm {
     const pole = new THREE.Vector3(side * (0.62 + lift * 0.35), -0.9 + lift * 0.25, 0.28 + 1.6 * Math.max(0, -lift)).applyQuaternion(chest);
     const elbow = bendLimb(shoulder, wrist, pole, UPPER, FOREARM, REACH);
     const forearm = wrist.clone().sub(elbow).normalize();
-    // A wrist bends about 70 degrees at most.
-    let turn = now.turn;
-    const point = new THREE.Vector3(0, 0, -1).applyQuaternion(turn);
+    // Aim for at most 70 degrees of wrist bend.
+    const target = now.turn;
+    const point = new THREE.Vector3(0, 0, -1).applyQuaternion(target);
     const angle = point.angleTo(forearm);
-    if (angle > 1.2) turn = pointAt(turn, point.lerp(forearm, 1 - 1.2 / angle));
+    const bent = angle > 1.2 ? pointAt(target, point.lerp(forearm, 1 - 1.2 / angle)) : target;
+    // Limit the solved hand, since even a fixed palm changes angle as the elbow passes over it.
+    const turn = this.hand.rotateTowards(bent, 12 * dt);
     const back = new THREE.Vector3(0, 1, 0).applyQuaternion(turn);
     const outside = elbow.clone().sub(shoulder.clone().lerp(wrist, 0.5)).normalize();
     // The forearm shares the hand's twist with the elbow, like the two bones inside it.
@@ -131,15 +135,18 @@ export class Arm {
     rig.place("forearm", elbow, lower);
     rig.place("hand", wrist, turn);
 
+    const flex = THREE.MathUtils.smoothstep(now.curl, 0, 0.14);
     ["index", "middle", "ring", "pinky"].forEach((finger, i) => {
-      const c = clamp(now.curl + flutter * 0.09 * Math.sin(time * 19 + i * 1.7) + (i - 1.5) * 0.06 * (1 - now.curl), -0.12, 1);
-      rig.bend(`${finger}_1`, [X, degToRad(-80 * c)]);
-      rig.bend(`${finger}_2`, [X, degToRad(-96 * c - 7)]);
-      rig.bend(`${finger}_3`, [X, degToRad(-62 * c - 5)]);
+      // The little finger closes first. The index stays loose, even in a fist.
+      const loose = Math.sin(time * (3.7 + i * 0.32) + i * 1.8) * (0.026 + 0.04 * flutter);
+      const c = clamp(now.curl + flex * (loose + (i - 1.5) * 0.046), -0.06, 1);
+      rig.bend(`${finger}_1`, [X, degToRad(-(72 + 3 * i) * c)]);
+      rig.bend(`${finger}_2`, [X, degToRad(-95 * c - 4 * flex)]);
+      rig.bend(`${finger}_3`, [X, degToRad(-58 * c - 4 * flex)]);
     });
     const c = Math.max(0, now.curl);
-    rig.bend("thumb_1", [Z, degToRad(-side * 34 * c)], [X, degToRad(-46 * c)]);
-    rig.bend("thumb_2", [Z, degToRad(-side * 34 * c)]);
-    rig.bend("thumb_3", [Z, degToRad(-side * 48 * c)]);
+    rig.bend("thumb_1", [Z, degToRad(-side * 29 * c)], [X, degToRad(9 - 49 * c)]);
+    rig.bend("thumb_2", [Z, degToRad(-side * 26 * c)]);
+    rig.bend("thumb_3", [Z, degToRad(-side * 52 * c)]);
   }
 }

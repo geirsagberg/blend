@@ -43,14 +43,14 @@ const CAST = aim(v3(0, 0.5, -0.85), v3(0.25, 0.85, 0.5));
 const FIST = { right: aim(v3(-0.12, 0.62, -0.7), v3(0.62, 0.3, 0.7)), left: aim(v3(0.12, 0.62, -0.7), v3(-0.85, 0.25, 0.45)) };
 
 /** Fists drive back and forth from the shoulder, up in front of the chest and back past the hip. Each comes into view only at the front of its swing. They stay lower when Pim looks down. */
-function pump(side: 1 | -1, stride: number, effort: number, down: number): Pose {
-  const s = Math.sin(stride * Math.PI + (side > 0 ? 0 : Math.PI));
+function pump(side: 1 | -1, drive: number, effort: number, down: number): Pose {
+  const s = side * drive;
   const front = Math.max(0, s);
   const back = Math.max(0, -s) * effort;
   return {
     wrist: v3(side * (0.22 + 0.04 * down - 0.07 * front), -0.38 - 0.15 * down + (s > 0 ? 0.2 : 0.17) * s * effort + 0.04 * down * back, -0.2 + 0.03 * down - (s > 0 ? 0.24 : 0.27) * s * effort),
     turn: pointAt(side > 0 ? FIST.right : FIST.left, v3(side * (-0.12 - 0.2 * front), 0.62 * (1 - back) + 0.25 * s, -0.7)),
-    curl: 0.85,
+    curl: 0.86 + 0.06 * front,
   };
 }
 
@@ -133,11 +133,11 @@ export async function createBody() {
       both = high;
       const across = v3(-v.direction.z, 0, v.direction.x);
       const edge = v.from.clone().addScaledVector(v.direction, v.edge + 0.1);
-      edge.y = v.from.y + v.rise - 0.02;
+      edge.y = v.from.y + v.rise - 0.03;
       const plant = (side: number): Pose => {
         const point = v.direction.clone().addScaledVector(across, -side * 0.25).normalize().transformDirection(eye.matrixWorldInverse);
-        const wrist = toArms(edge.clone().addScaledVector(across, side * 0.2)).addScaledVector(viewUp, 0.022).addScaledVector(point, -0.075);
-        return { wrist, turn: aim(point, viewUp), curl: 0.02 };
+        const wrist = toArms(edge.clone().addScaledVector(across, side * 0.2)).addScaledVector(viewUp, 0.026).addScaledVector(point, -0.075);
+        return { wrist, turn: aim(point, viewUp), curl: 0 };
       };
       l = plant(-1);
       r = high ? plant(1) : posed(mix(RIGHT.air, RIGHT.balance, down));
@@ -145,13 +145,11 @@ export async function createBody() {
       if (!high) r.wrist.x += 0.08 * down;
       // The hands hold the ledge for as long as the arms reach it.
       const shoulder = eye.localToWorld(shoulders.left.clone());
-      const away = shoulder.distanceTo(edge.clone().addScaledVector(across, -0.2));
+      const away = shoulders.left.distanceTo(l.wrist);
       const passed = shoulder.sub(edge).dot(v.direction);
-      const hold = (1 - smoothstep(away, high ? 0.54 : 0.62, high ? 0.7 : 0.8)) * (1 - smoothstep(passed, high ? 0.25 : 0.1, high ? 0.6 : 0.35));
+      const hold = (1 - smoothstep(away, REACH, REACH + 0.22)) * (1 - smoothstep(passed, 0.075, 0.22));
       pinned = hold;
       haste = high ? 46 : 26;
-      // The fingers stay open until the palm is down, and then they close over the edge.
-      if (high) l.curl = r.curl = 0.3 * hold;
       if (passed < 0) {
         // Until they get there, the hands reach for the spot where they will land.
         l.wrist.sub(shoulders.left).clampLength(0, REACH).add(shoulders.left);
@@ -177,6 +175,8 @@ export async function createBody() {
       grip.y = Math.min(grip.y, 0.29);
       const hang: Pose = { wrist: grip.applyQuaternion(chest).add(shoulder), turn: chest.clone().multiply(pointAt(HANG, line_.add(v3(0, 0.3, -0.35)))), curl: 1 };
       r = mix(hang, cast, casting);
+      // Carry the load outside the shoulder when looking down the length of the body.
+      r.wrist.lerp(shoulder.clone().add(v3(0.37, 0.19, 0.32)), down);
       const side = clamp(v3(1, 0, 0).applyQuaternion(eye.quaternion).dot(p.velocity) / 14, -1, 1);
       l = posed(mix(mix(LEFT.trail, LEFT.air, smoothstep(falling, -12, 14)), LEFT.balance, down));
       l.wrist.x -= side * 0.07;
@@ -195,12 +195,15 @@ export async function createBody() {
       shake = smoothstep(speed, 14, 40);
       haste = 13;
     } else {
+      // The arms counter the knees. Shorten the pump in a shuffle and reverse it in a backpedal.
+      const swing = p.stride * Math.PI;
+      const drive = Math.sin(swing) * shoulders.ahead + Math.cos(swing) * 0.55 * shoulders.lateral;
       const effort = smoothstep(pace, 2, 9);
       const braced = smoothstep(impact, 7, 13) * (1 - smoothstep(sinceLanding, 0.1, 0.42));
       // On the train Pom comes up for a grin, goes down again, and later comes back to look at what lies ahead.
       const show = p.car >= 0 ? smoothstep(calm, 0.7, 1.1) * (1 - smoothstep(calm, 3.4, 4)) : 0;
-      r = posed(mix(mix(mix(RIGHT.low, pump(1, p.stride, effort, down), smoothstep(pace, 1, 4)), RIGHT.show, show), RIGHT.brace, braced));
-      l = posed(mix(mix(LEFT.low, pump(-1, p.stride, effort, down), smoothstep(pace, 1, 4)), LEFT.brace, braced));
+      r = posed(mix(mix(mix(RIGHT.low, pump(1, drive, effort, down), smoothstep(pace, 1, 4)), RIGHT.show, show), RIGHT.brace, braced));
+      l = posed(mix(mix(LEFT.low, pump(-1, drive, effort, down), smoothstep(pace, 1, 4)), LEFT.brace, braced));
       haste = braced > 0.1 ? 26 : show > 0 ? 9 : 24;
       // The hands go out before the obstacle arrives.
       const height = pace > 4 ? obstacleAhead(p.position, v3(p.velocity.x, 0, p.velocity.z).normalize(), 0.6 + pace * 0.34) : 0;
@@ -217,8 +220,8 @@ export async function createBody() {
 
     right.chase(r, haste, both ? pinned : 0, dt);
     left.chase(l, haste, pinned, dt);
-    right.solve(shoulders.right, chest, time, shake * (1 - right.now.curl));
-    left.solve(shoulders.left, chest, time + 3, shake);
+    right.solve(shoulders.right, chest, time, shake * (1 - right.now.curl), dt);
+    left.solve(shoulders.left, chest, time + 3, shake, dt);
 
     // ---------------------------------------------------------------- Pom
     arms.updateMatrixWorld(true);

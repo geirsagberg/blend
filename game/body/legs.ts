@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import type { Head } from "../movement/camera";
 import { EYE, type Player, lookDirection } from "../movement/player";
-import { Rig, aim, bendLimb } from "./arms";
+import { Rig, bendLimb } from "./arms";
 
 const { clamp, lerp, smoothstep } = THREE.MathUtils;
 const v3 = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -18,8 +18,8 @@ const SHOULDER = 1.385;
 const SHOULDER_X = 0.155;
 /** From the ankle forward to the ball of the foot. */
 const BALL = 0.112;
-/** How far standing feet stay turned away from the view, in radians. */
-const TWIST = 0.7;
+/** How far planted feet can turn away from the view, in radians. */
+const TWIST = 0.48;
 const THIGH = HIP - KNEE;
 const SHIN = KNEE - ANKLE;
 
@@ -28,34 +28,38 @@ export type Foot = { x: number; y: number; z: number; tip: number };
 
 /** How long one step is. `run` in the movement counts strides by the same measure. */
 const stepLength = (pace: number) => 1.05 + pace * 0.145;
-const LANDS = 0.24;
-const LEAVES = -0.5;
-// The way forward through the air: share of the time, z, height, heel.
-const SWING = [
-  [0, LEAVES, 0, 0.95],
-  [0.24, -0.64, 0.34, 1.5],
-  [0.55, -0.12, 0.36, 0.75],
-  [0.8, 0.3, 0.2, 0.1],
-  [1, LANDS, 0, 0],
-];
 
-/** Where a running foot is. `phase` goes from 0, as it lands, to 1, as it lands again. On the ground it moves back exactly as fast as Pim moves forward. */
-export function gait(phase: number, pace: number): Omit<Foot, "x"> & { down: boolean } {
+/** One cycle starts when the ball lands on the beat. Short steps spend less of the cycle on the ground. */
+export function gait(phase: number, pace: number, side = 1, across = 0, ahead = 1): Foot & { down: boolean } {
+  const effort = smoothstep(pace, 1, 8);
+  const sprint = Math.max(0, ahead) ** 2;
+  const back = Math.max(0, -ahead);
+  const lateral = Math.abs(across);
   const cycle = 2 * stepLength(pace);
-  const effort = smoothstep(pace, 0, 7);
-  const reach = lerp(0.45, 1, effort);
-  const [lands, leaves] = [LANDS * reach, LEAVES * reach];
-  const held = (lands - leaves) / cycle;
-  if (phase < held) return { z: lands - phase * cycle, y: 0, tip: 0.95 * smoothstep(phase / held, 0.45, 1), down: true };
-  const s = (phase - held) / (1 - held);
-  const i = SWING.findIndex(([at]) => s < at) - 1;
-  const at = (k: number, c: number) => SWING[clamp(k, 0, SWING.length - 1)][c];
-  const t = (s - at(i, 0)) / (at(i + 1, 0) - at(i, 0));
-  const curve = (c: number) => {
-    const [p, q, r, u] = [at(i - 1, c), at(i, c), at(i + 1, c), at(i + 2, c)];
-    return q + 0.5 * t * (r - p + t * (2 * p - 5 * q + 4 * r - u + t * (3 * (q - r) + u - p)));
-  };
-  return { z: curve(1) * reach, y: Math.max(0, curve(2)) * lerp(0.3, 1, effort), tip: curve(3), down: false };
+  const span = lerp(0.45 + 0.29 * sprint, 0.255, lateral) * lerp(0.78, 1, effort);
+  const held = span / cycle;
+  const down = phase < held;
+  const stance = Math.min(1, phase / held);
+  const swing = Math.max(0, (phase - held) / (1 - held));
+  const lift = Math.sin(Math.PI * swing);
+
+  // In a shuffle the leading leg opens early. The trailing foot pushes off, then gathers underneath.
+  const lead = side * across;
+  const gather = smoothstep(swing + 0.18 * lead * lift, 0, 1);
+  // Sweep back at ground speed on either side of contact, then brake in the air.
+  const edge = swing < 0.5 ? -swing : 1 - swing;
+  const sweep = edge * (cycle - span) * (1 - smoothstep(Math.abs(edge), 0, 0.045));
+  const travel = span * (0.5 - stance + gather) + sweep;
+  const wide = 0.09 + lateral * span * 0.5;
+  const x = side * wide + across * travel;
+  // The toe reaches back first. The heel settles under load, then the knee carries the shoe low.
+  const roll = back * 0.48 * (1 - smoothstep(stance, 0, 0.65) + smoothstep(swing, 0.35, 0.92));
+  const push = smoothstep(stance, 0.45, 1) * (1 - smoothstep(swing, 0.2, 0.86));
+  const kick = Math.sin(Math.PI * smoothstep(swing, 0, 0.55));
+  const z = -0.075 + ahead * travel - sprint * (0.135 + 0.22 * kick - 0.13 * lift) * effort - 0.045 * lead + back * (0.035 + kick * 0.085);
+  const y = lift * lerp(0.42, 1, effort) * (0.105 + 0.23 * sprint + 0.09 * sprint * kick + 0.02 * lead);
+  const tip = roll + push * (0.24 * lateral + 0.94 * sprint) + 0.52 * sprint * kick + 0.18 * lift;
+  return { x, y, z, tip, down };
 }
 
 type Mode = "stand" | "run" | "air" | "line" | "vault" | "climb";
@@ -67,7 +71,33 @@ class Leg {
   /** Where a standing foot is planted: how far it is turned about Pim, how far it is off its place, and how far through a small step it is. */
   readonly plant = { turn: 0, x: 0, z: 0, step: 1, from: { turn: 0, x: 0, z: 0 } };
 
+  private planted = false;
+  turn = 0;
+
   constructor(readonly side: 1 | -1) {}
+
+  /** A planted shoe stays on its spot even while Pim accelerates or turns. The offset unwinds in flight. */
+  run(want: Foot & { down: boolean }, moved: THREE.Vector3, turned: number, twist: number, changed: boolean, dt: number) {
+    const { foot, side } = this;
+    const [c, s] = [Math.cos(turned), Math.sin(turned)];
+    const x = foot.x * c + foot.z * s - moved.x;
+    const z = foot.z * c - foot.x * s - moved.z;
+    const loaded = !changed && this.planted && want.down;
+    // Lift early on a hard cut instead of pulling the supporting leg across the other.
+    const hold = loaded && side * x > 0.055;
+    if (loaded && !hold) this.rest.y = 0.045;
+    this.follow(want, changed, dt);
+    if (hold) {
+      foot.x = x;
+      foot.z = z;
+      this.rest.x = x - want.x;
+      this.rest.z = z - want.z;
+    }
+    foot.x = side * Math.max(0.055, side * foot.x);
+    foot.y = Math.max(0, foot.y);
+    this.turn = hold ? clamp(this.turn - turned, -TWIST, TWIST) : lerp(this.turn, twist, 1 - Math.exp(-dt * 18));
+    this.planted = want.down;
+  }
 
   follow(want: Foot, changed: boolean, dt: number) {
     const fade = Math.exp(-dt * 13);
@@ -90,13 +120,13 @@ export class Body {
   private legs = [new Leg(1), new Leg(-1)];
   private mode: Mode = "stand";
   private lastYaw = 0;
-  /** The way Pim runs, against where Pim looks: 0 is ahead. */
-  private heading = 0;
+  private previous = new THREE.Vector3();
+  private direction = new THREE.Vector2();
   private lean = v3(0, 0, 0);
   private drop = 0;
   /** How fast the view turns, in radians per second. */
   private spin = 0;
-  /** How far standing hips stay behind with the feet when the view turns. */
+  /** The pelvis turns partway into a side step and lags the feet in a standing turn. */
   private twist = 0;
   private aloft = 0;
 
@@ -119,29 +149,41 @@ export class Body {
     this.lastYaw = p.yaw;
     this.spin += (turned / dt - this.spin) * (1 - Math.exp(-dt * 30));
     this.aloft = mode === "air" ? this.aloft + dt : 0;
+    const moved = feet.clone().sub(this.previous).addScaledVector(p.ground, -dt);
+    this.previous.copy(feet);
     if (mode === "run") {
-      const heading = Math.atan2(drift.dot(across), drift.dot(forward));
-      const gap = Math.atan2(Math.sin(heading - this.heading), Math.cos(heading - this.heading));
-      this.heading += gap * (changed ? 1 : 1 - Math.exp(-dt * 16));
+      // Blend components so a reversal goes through neutral, never around the long way.
+      this.direction.lerp(new THREE.Vector2(drift.dot(across), drift.dot(forward)).divideScalar(pace), changed ? 1 : 1 - Math.exp(-dt * 14));
+      const travel = v3(moved.dot(across), 0, moved.dot(forward));
+      for (const leg of this.legs) {
+        const phase = ((p.stride + (leg.side > 0 ? 0 : 1)) % 2) / 2;
+        const { x, y } = this.direction;
+        leg.run(gait(phase, pace, leg.side, x, y), travel, turned, -0.4 * x, changed, dt);
+      }
+    } else {
+      const wants = this.legs.map((leg) => this.want(leg, mode, p, forward, across, drift, turned, changed, dt));
+      this.legs.forEach((leg, i) => {
+        leg.follow(wants[i], changed, dt);
+        leg.turn = mode === "stand" ? leg.plant.turn : leg.turn * (1 - settle);
+      });
     }
-    const wants = this.legs.map((leg) => this.want(leg, mode, p, pace, forward, across, drift, turned, changed, dt));
-    this.legs.forEach((leg, i) => leg.follow(wants[i], changed, dt));
     this.mode = mode;
 
     // ---------------------------------------------------------------- trunk
     const low = clamp(p.position.y + EYE - head.position.y, 0, 1.1);
     const down = smoothstep(-p.pitch, 0.4, 1.4);
     const effort = mode === "run" ? smoothstep(pace, 1, 9) : 0;
-    const along = v3(0, 0, 0).addScaledVector(forward, Math.cos(this.heading)).addScaledVector(across, Math.sin(this.heading));
-    this.lean.lerp(along.multiplyScalar(0.16 * effort), settle);
-    this.drop += ((mode === "run" ? 0.05 + 0.02 * effort : 0.022) - this.drop) * settle;
+    const { x: lateral, y: ahead } = this.direction;
+    const lean = forward.clone().multiplyScalar(ahead * (ahead > 0 ? 0.16 : 0.08)).addScaledVector(across, lateral * 0.09);
+    this.lean.lerp(lean.multiplyScalar(effort), settle);
+    this.drop += ((mode === "run" ? 0.056 + 0.025 * effort + 0.013 * Math.abs(lateral) : 0.022) - this.drop) * settle;
     const over = p.vault ? Math.sin(Math.PI * clamp(p.vault.time / p.vault.length, 0, 1)) : 0;
     const spine = UP.clone().add(this.lean).addScaledVector(forward, low * (mode === "vault" ? 2 : 0.75));
     // Vaulting, Pim drops the left shoulder over the planted hand. Climbing, the hips stay clear of the wall so the knees have room.
     if (mode === "vault") spine.addScaledVector(across, -0.75 * over);
     if (mode === "climb") spine.addScaledVector(forward, 0.35 * over);
     spine.normalize();
-    const drop = this.drop + (mode === "vault" ? 0.06 * over : 0);
+    const drop = this.drop + (mode === "vault" ? 0.082 * over : 0);
     // Looking down bends the neck, which carries the eyes ahead of the chest. The collar stays behind the eyes when Pim leans.
     const chestAt = eye.position.clone().addScaledVector(forward, -lerp(0.1, 0.24, down)).addScaledVector(UP, SHOULDER - EYE - drop).addScaledVector(v3(spine.x, 0, spine.z), -0.13);
     const sway = mode === "run" ? Math.sin(p.stride * Math.PI) * effort : 0;
@@ -154,7 +196,8 @@ export class Body {
       return hang(spine.clone().addScaledVector(ahead, tilt).negate(), side);
     };
     const chest = upright(0.1 + 0.16 * down, sway * 0.09);
-    this.twist += ((mode === "stand" ? (this.legs[0].plant.turn + this.legs[1].plant.turn) * 0.25 : 0) - this.twist) * settle;
+    const hipTurn = mode === "stand" ? (this.legs[0].plant.turn + this.legs[1].plant.turn) * 0.25 : mode === "run" ? -0.52 * lateral : 0;
+    this.twist += (hipTurn - this.twist) * settle;
     const pelvis = upright(-0.05 - lifted * 0.7, this.twist - sway * 0.12);
 
     const toView = eye.quaternion.clone().invert();
@@ -164,27 +207,23 @@ export class Body {
     put("hips", hips, pelvis);
 
     // ---------------------------------------------------------------- legs
-    for (const { side, foot, plant } of this.legs) {
+    for (const { side, foot, turn } of this.legs) {
       const tag = side > 0 ? "r" : "l";
-      const turn = mode === "stand" ? plant.turn : 0;
-      const toe = forward.clone().applyAxisAngle(UP, turn - side * 0.16);
-      const beside = across.clone().applyAxisAngle(UP, turn - side * 0.16);
+      const toe = forward.clone().applyAxisAngle(UP, turn - side * 0.105);
+      const beside = across.clone().applyAxisAngle(UP, turn - side * 0.105);
       const ball = feet.clone().addScaledVector(across, foot.x).addScaledVector(forward, foot.z).addScaledVector(UP, foot.y);
       const sole = hang(UP.clone().negate(), beside).premultiply(new THREE.Quaternion().setFromAxisAngle(beside, -foot.tip));
       const ankle = ball.clone().add(v3(0, ANKLE, BALL).applyQuaternion(sole));
       const hip = v3(side * HIP_X, 0, 0).applyQuaternion(pelvis).add(hips);
-      const asked = ankle.clone();
       const pole = toe.clone().addScaledVector(across, side * 0.07).addScaledVector(UP, mode === "climb" ? 0.9 : 0.12);
       if (mode === "vault") {
         // Trailing knees point the way the belly does. Over the obstacle they pass Pim on the right, and they end up in front.
         const through = smoothstep(p.vault!.time / p.vault!.length, side > 0 ? 0.35 : 0.6, side > 0 ? 0.85 : 0.98);
         const belly = v3(0, 0, -1).applyQuaternion(pelvis);
         pole.addScaledVector(UP, 0.5).lerp(belly, 1 - through).addScaledVector(across, 1.6 * Math.max(Math.sin(Math.PI * through), over));
-        pole.y = Math.max(pole.y, (2 * p.vault!.time) / p.vault!.length - 1);
+        pole.y = Math.max(pole.y, (2 * p.vault!.time) / p.vault!.length - 1) + 0.55 * over;
       }
       const knee = bendLimb(hip, ankle, pole, THIGH, SHIN, (THIGH + SHIN) * 0.998);
-      // A leg that cannot reach takes the foot with it.
-      ball.add(ankle).sub(asked);
       const hinge = pelvisSide(pelvis, beside);
       const upper = hang(knee.clone().sub(hip), hinge);
       const lower = hang(ankle.clone().sub(knee), hinge.clone().lerp(beside, 0.6).normalize());
@@ -197,19 +236,24 @@ export class Body {
       put(`knee_${tag}`, knee.clone().addScaledVector(cap, 0.012 * smoothstep(bent, 0.3, 2)), upper.clone().slerp(lower, 0.5));
       put(`foot_${tag}`, ankle, sole);
       // Toes stay flat while they push, and hang a little in the air.
-      const flat = foot.tip * (1 - smoothstep(foot.y, 0.02, 0.12)) * 0.8;
-      const bend = new THREE.Quaternion().setFromAxisAngle(beside, -flat).multiply(hang(UP.clone().negate(), beside));
-      put(`toe_${tag}`, ankle.clone().add(v3(0, 0.012 - ANKLE, -BALL).applyQuaternion(sole)), bend);
+      const tip = foot.tip * smoothstep(foot.y, 0.01, 0.1);
+      const bend = new THREE.Quaternion().setFromAxisAngle(beside, -tip).multiply(hang(UP.clone().negate(), beside));
+      put(`toe_${tag}`, ankle.clone().add(v3(0, -ANKLE, -BALL).applyQuaternion(sole)).addScaledVector(UP, 0.012), bend);
     }
-    const shoulder = (side: number) => eye.worldToLocal(v3(side * SHOULDER_X, 0, 0).applyQuaternion(chest).add(chestAt));
-    return { right: shoulder(1), left: shoulder(-1), down, drop };
+    const shoulder = (side: number) => {
+      const joint = v3(side * SHOULDER_X, 0, 0).applyQuaternion(chest).add(chestAt);
+      // Reach down from the shoulder blade without taking the collar past the eyes.
+      if (mode === "vault" && side < 0) joint.addScaledVector(UP, -0.065 * over).addScaledVector(forward, 0.07 * over);
+      return eye.worldToLocal(joint);
+    };
+    return { right: shoulder(1), left: shoulder(-1), down, drop, ahead, lateral };
   }
 
-  private want(leg: Leg, mode: Mode, p: Player, pace: number, forward: THREE.Vector3, across: THREE.Vector3, drift: THREE.Vector3, turned: number, changed: boolean, dt: number): Foot {
+  private want(leg: Leg, mode: Exclude<Mode, "run">, p: Player, forward: THREE.Vector3, across: THREE.Vector3, drift: THREE.Vector3, turned: number, changed: boolean, dt: number): Foot {
     const { side, plant, foot } = leg;
     if (mode === "stand") {
       const home = { x: side * 0.125, z: -0.02 + side * 0.035 };
-      if (changed) Object.assign(plant, { turn: 0, x: foot.x - home.x, z: foot.z - home.z, step: 1 });
+      if (changed) Object.assign(plant, { turn: leg.turn, x: foot.x - home.x, z: foot.z - home.z, step: 1 });
       // The view turns above feet that stay where they are, until the hips can twist no further and the feet pivot along.
       const [c, s] = [Math.cos(turned), Math.sin(turned)];
       for (const at of [plant, plant.from]) {
@@ -236,14 +280,6 @@ export class Body {
       const lift = Math.sin(plant.step * Math.PI);
       return { x: home.x * tc - home.z * ts + plant.x, z: home.z * tc + home.x * ts + plant.z, y: 0.04 * lift, tip: 0.3 * lift };
     }
-    if (mode === "run") {
-      const phase = (((p.stride / 2 + (side > 0 ? 0 : 0.5)) % 1) + 1) % 1;
-      const { z, y, tip } = gait(phase, pace);
-      const [c, s] = [Math.cos(this.heading), Math.sin(this.heading)];
-      // Feet fall close to one line at speed, and apart when Pim runs sideways.
-      const wide = side * lerp(0.09, 0.055, smoothstep(pace, 2, 9) * Math.abs(c));
-      return { x: wide + z * s, z: z * c - 0.06, y, tip: tip * lerp(0.6, 1, Math.max(0, c)) };
-    }
     if (mode === "line") {
       const rise = smoothstep(p.velocity.y, -16, 16);
       return { x: side * 0.075, y: 0.1 + 0.05 * side, z: lerp(0.3, -0.42, rise) + side * 0.08, tip: lerp(0.45, 1.1, rise) };
@@ -253,7 +289,7 @@ export class Body {
       // The legs trail to the right of the planted hand. The right one swings through first, the left one tucks in after it, and both reach for the ground.
       const over = Math.sin(Math.PI * s);
       const lead = side > 0 ? smoothstep(s, 0.4, 1) : smoothstep(s, 0.55, 1.1);
-      return { x: side * 0.09 + (side > 0 ? 0.3 : 0.26) * over * (1 - 0.6 * lead), y: (side > 0 ? 0.3 : 0.26) * over, z: lerp(-1.25, side > 0 ? 0.3 : 0.1, lead), tip: lerp(1.35, 0.1, lead) };
+      return { x: side * 0.09 + (side > 0 ? 0.3 : 0.26) * over * (1 - 0.6 * lead), y: (side > 0 ? 0.43 : 0.39) * over, z: lerp(-1.25, side > 0 ? 0.3 : 0.1, lead), tip: lerp(1.35, 0.1, lead) };
     }
     if (mode === "climb") {
       const v = p.vault!;
