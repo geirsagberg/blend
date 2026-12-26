@@ -333,9 +333,10 @@ void main() {
   // Seen from the harbor, the damp air on the way turns the glow amber and fills the whole ring with it.
   float outside = smoothstep(34., 62., eye.z);
   float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));
-  const int STEPS = 30;
-  float step_ = (t1 - t0) / float(STEPS), clear_ = 1.; vec3 light = vec3(0.);
-  for (int i = 0; i < STEPS; i++) {
+  // Steps of about two meters, and never more than thirty.
+  int steps = clamp(int((t1 - t0) / 1.9), 6, 30);
+  float step_ = (t1 - t0) / float(steps), clear_ = 1.; vec3 light = vec3(0.);
+  for (int i = 0; i < steps; i++) {
     vec3 q = eye + dir * (t0 + (float(i) + jitter) * step_);
     float spray, smoke, d = body(q, spray, smoke);
     if (d + spray + smoke < .0004) continue;
@@ -344,7 +345,7 @@ void main() {
     vec3 e = q - SOURCE; float heart = exp(-dot(e, e) / 190.);
     // Billows shade themselves: it is darker where there is more mist on the way to the light.
     vec3 on = q + normalize(SOURCE - q) * 2.6, s_ = on * vec3(.10, .085, .10) + vec3(.05, -.07, .10) * uTime;
-    float veil = exp(-3. * smoothstep(.42, .70, cloud(s_ * 2.2).r));
+    float veil = d > .004 ? exp(-3. * smoothstep(.42, .70, cloud(s_ * 2.2).r)) : .6;
     vec3 f_ = q - vec3(-4., 6., -13.); heart = max(heart, .8 * exp(-dot(f_, f_) / 190.));
     float hot = (glow * 1.2 + heart * 4.4) * (.16 + 1.1 * veil);
     vec3 lit = mix(mix(vec3(.74, .48, .22), vec3(1., .36, -.04), outside), gold, smoothstep(.1, 1.9, hot)) * hot + vec3(.02, .017, .013) + uAirLight * .12 * smoothstep(0., 34., q.z);

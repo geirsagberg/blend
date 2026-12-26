@@ -33,8 +33,8 @@ const LEGS: Leg[] = [
   { to: at(24.6, -17.8, 31.7), look: at(50, -5, 32), near: 0.6, pace: 0.6 },
   { to: at(47.6, -7, 31.5), look: at(56, -4, 27), near: 0.8 },
   { to: at(49, -7, 29.9), look: at(38, -5, 38), near: 0.8, pace: 0.6 },
-  { to: at(37, -7, 29.9), look: at(20, -6, 36), near: 1.6 },
-  { to: at(30, -7, 29.9), look: at(14, -5.6, 22), near: 1.6 },
+  { to: at(34, -7, 29.9), look: at(18, -6, 35), near: 1.6 },
+  { to: at(28.4, -7, 30.1), look: at(12, -5.6, 28), near: 0.8, pace: 0.44 },
   { to: at(28.2, -7, 27), look: at(20, -5.4, 0), near: 1.4 },
   { to: at(28.2, -7, 20.4), look: at(22, -5.6, 0), near: 0.6 },
   { to: at(28.2, -7, 13), look: at(20, -6, 0), jump: () => true, near: 1 },
@@ -62,7 +62,9 @@ export const fanTour: Tour = {
       const go = to.clone().sub(p.position).setY(0);
       // In the air Pim leans back in time to come down on the spot.
       if (!p.grounded && !p.rope) go.addScaledVector(p.velocity, -0.4).setY(0);
-      go.normalize().multiplyScalar(p.time < 0.6 ? 0 : pace * MathUtils.clamp(flat(p.position, to) / 1.2, 0, 1));
+      // At the end Pim comes to rest.
+      const rest = leg + 1 < LEGS.length ? 0 : 0.6;
+      go.normalize().multiplyScalar(p.time < 0.6 ? 0 : pace * MathUtils.clamp((flat(p.position, to) - rest) / 1.2, 0, 1));
       return {
         yaw, pitch,
         move: { x: go.x * Math.cos(yaw) - go.z * Math.sin(yaw), y: -go.x * Math.sin(yaw) - go.z * Math.cos(yaw) },
