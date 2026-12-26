@@ -42,7 +42,8 @@ export async function buildWorld() {
   const marks = new THREE.Mesh(mergeGeometries(city.marks.map(markGeometry)), paint("mark"));
   marks.receiveShadow = true;
   world.add(marks);
-  world.add(await stand(city.spots));
+  const still = await stand(city.spots);
+  world.add(still.group);
 
   const houses = await drawHouses();
   world.add(...houses.world);
@@ -109,6 +110,7 @@ export async function buildWorld() {
       }
       birds.update(time);
       houses.update(eye);
+      still.update(eye);
       for (const place of places) place.update?.(time, eye);
       plumes.update(time, eye);
       chooseLamps(all, eye);

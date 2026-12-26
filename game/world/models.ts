@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { paint } from "../look/paint";
+import { type Piece, detailed, merge } from "./detail";
 import type { Box } from "./level";
 import { PLACES } from "./places";
 
@@ -69,11 +70,11 @@ export function shadowOf(mesh: THREE.Mesh) {
   return mesh;
 }
 
-/** Everything that stands still, in as few draws as possible. */
+/** Everything that stands still, in as few draws as possible. `update` suits the detail to where the eye is. */
 export async function stand(spots: Map<string, THREE.Matrix4[]>) {
   const group = new THREE.Group();
-  const merged = new Map<string, { surface: string; catch: boolean; pieces: THREE.BufferGeometry[] }>();
-  const shadows = new Map<string, THREE.BufferGeometry[]>();
+  const merged = new Map<string, { surface: string; catch: boolean; pieces: Piece[] }>();
+  const shadows = new Map<string, Piece[]>();
   const models = await Promise.all([...spots].map(async ([variant, places]) => ({ places, ...(await partsOf(variant)) })));
   for (const { name, parts, places } of models) {
     const cells = Map.groupBy(places, ({ elements }) => `${Math.round(elements[12] / CELL)},${Math.round(elements[14] / CELL)}`);
@@ -97,21 +98,21 @@ export async function stand(spots: Map<string, THREE.Matrix4[]>) {
           const [x, y, z] = matrix.elements.slice(12);
           const one = x * 0.317 + y * 0.731 + z * 0.173;
           piece.setAttribute("aOne", new THREE.Float32BufferAttribute(new Float32Array(piece.getAttribute("position").count).fill(one - Math.floor(one)), 1));
-          pieces.push(piece);
+          pieces.push({ source: geometry, scale: matrix.getMaxScaleOnAxis(), moved: piece });
         }
       }
       if (shadowless || !(ofPlace || (!name.startsWith("hill-") && cell.startsWith("0,")))) continue;
       if (triangles(whole) * here.length > FEW) group.add(shadowOf(instances(whole, unseen, here, new THREE.Matrix4())));
-      else shadows.set(cell, [...(shadows.get(cell) ?? []), ...here.map((place) => whole.clone().applyMatrix4(place))]);
+      else shadows.set(cell, [...(shadows.get(cell) ?? []), ...here.map((place) => ({ source: whole, scale: place.getMaxScaleOnAxis(), moved: whole.clone().applyMatrix4(place) }))]);
     }
   }
   for (const { surface, catch: lures, pieces } of merged.values()) {
-    const mesh = new THREE.Mesh(mergeGeometries(pieces), shade(surface, { catch: lures, merged: true }));
+    const mesh = new THREE.Mesh(merge(pieces), shade(surface, { catch: lures, merged: true }));
     mesh.receiveShadow = true;
     group.add(mesh);
   }
-  for (const pieces of shadows.values()) group.add(shadowOf(new THREE.Mesh(mergeGeometries(pieces))));
-  return group;
+  for (const pieces of shadows.values()) group.add(shadowOf(new THREE.Mesh(merge(pieces))));
+  return { group, update: detailed(group.children as THREE.Mesh[]) };
 }
 
 /** Copies of one model that move or run. They are placed again with `move`. */
