@@ -1,6 +1,7 @@
 // Things in the air that you see through: puffs of steam and streaks of wind. They are drawn over the finished world.
 import * as THREE from "three";
 import { AIR } from "./air";
+import { ROOFS } from "./roofs";
 import { shared } from "./paint";
 
 /** What the painter knows about the current view. */
@@ -58,3 +59,39 @@ export function drifting(kind: "puff" | "streak", count: number) {
   mesh.frustumCulled = false;
   return { mesh, show };
 }
+
+const PANE_VERTEX = /* glsl */ `
+out vec3 vAt, vOut, vSpot; out float vDeep;
+void main() {
+  vec4 w = instanceMatrix * vec4(position, 1.); vAt = w.xyz; vSpot = position; vOut = mat3(instanceMatrix) * normal;
+  vec4 v = viewMatrix * w; vDeep = -v.z; gl_Position = projectionMatrix * v;
+}`;
+/** Glass: the sky it mirrors, a film of dirt that is thickest along the edges, and drops when it rains. */
+const PANE = /* glsl */ `
+precision highp float; in vec3 vAt, vOut, vSpot; in float vDeep; out vec4 c;
+uniform highp sampler2D uDepth; uniform sampler2D uData; uniform vec2 uPixel; uniform vec3 uAirLight, uSunColor, uSun, uEye; uniform float uRain, uBlend; uniform samplerCube uLight, uNextLight;
+${AIR}${ROOFS}
+void main() {
+  vec2 uv = gl_FragCoord.xy * uPixel; float z = texture(uDepth, uv).r * 2. - 1.;
+  if (2. * .12 * 3000. / (3000.12 - z * 2999.88) < vDeep - .01 || texture(uData, uv).w > 3.5) discard;
+  vec3 look = normalize(vAt - uEye), n = normalize(vOut); if (dot(n, look) > 0.) n = -n;
+  float open_ = 1. - roofed(vAt + n * .5), wet = uRain * open_ * smoothstep(40., 8., vDeep);
+  if (wet > 0.) {
+    // Drops hang on the glass, and some have run together into trails.
+    vec2 at = vec2(vSpot.z, vSpot.y) * 38.; vec2 id = floor(at); float h = hash(vec3(id, 2.));
+    vec2 off = fract(at) - .5 - (vec2(fract(h * 17.), fract(h * 41.)) - .5) * .5; float size = .1 + .3 * fract(h * 7.);
+    float bead = step(.62, h) * smoothstep(size, size * .6, length(off)), trail = smoothstep(.60, .68, noise(vec3(vSpot.z * 11., vSpot.y * .9 + uTime * .12, 4.)));
+    n = normalize(n + vec3(0., 1., 0.) * (off.y * bead * 4. + (trail - .5) * .1) * wet + cross(n, vec3(0., 1., 0.)) * off.x * bead * 4. * wet);
+  }
+  vec3 r = reflect(look, n);
+  vec3 sky = mix(textureLod(uLight, r, 1.).rgb, textureLod(uNextLight, r, 1.).rgb, uBlend) * pow(skyOpen(vAt.y), 2.) * (1. - .9 * sheltered(vAt + n));
+  float bare = .04 + .7 * pow(1. - max(0., -dot(look, n)), 5.);
+  float film = .02 + .07 * smoothstep(.45, .8, noise(vSpot * vec3(2., 3., 2.)) * .6 + noise(vSpot * 9.) * .4);
+  c = vec4(sky * bare + uAirLight * film * .2 * mix(.2, 1., open_), film + bare * .8);
+}`;
+/** The material for instanced glass. It belongs in the air, over the finished world. */
+export const glass = () =>
+  new THREE.ShaderMaterial({
+    glslVersion: THREE.GLSL3, vertexShader: PANE_VERTEX, fragmentShader: PANE, uniforms: { ...shared, ...view },
+    depthTest: false, depthWrite: false, transparent: true, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+  });

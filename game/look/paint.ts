@@ -513,6 +513,19 @@ vec3 glowColor = diffuse; float roof = roofed(vWorld + worldFlat * .4), falling 
 ${HOUSE_WALL}
 #elif KIND == 26
 ${SLATES}
+#elif KIND == 32 // the skin of a train: dust from below, soot from above, and a film that rain has drawn into lines
+  float high32 = vSpot.y, dust32 = fbm(vSpot * vec3(2.6, 1.1, .55)), film32 = noise(vec3(along * 9., vSpot.y * .5, 3.)) * .6 + noise(vec3(along * 31., vSpot.y * 1.3, 8.)) * .4;
+  float low32 = smoothstep(1.75, .7, high32 + (dust32 - .5) * 1.3) * upright, top32 = smoothstep(.55, .95, flatN.y) * smoothstep(3., 3.4, high32);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.052, .040, .032), low32 * .72);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.030, .029, .028), top32 * smoothstep(.35, .7, dust32) * .6);
+  diffuseColor.rgb *= 1. - .22 * smoothstep(.45, .75, film32) * upright;
+  roughHere = mix(roughHere + .16 * smoothstep(.4, .7, dust32), .82, max(low32 * .8, top32 * .4)); metalHere *= 1. - .8 * low32;
+#elif KIND == 33 // cells under glass, with the leads between them
+  vec2 at33 = vec2(vSpot.z, vSpot.x) / .152, cell33 = abs(fract(at33) - .5); float soft33 = fwidth(at33.x) + fwidth(at33.y);
+  float gap33 = smoothstep(.47 - soft33, .47 + soft33, max(cell33.x, cell33.y)) + smoothstep(.86, .9, cell33.x + cell33.y), lead33 = smoothstep(.035 + soft33, .02, abs(cell33.y - .22)) * smoothstep(.5, .1, soft33);
+  diffuseColor.rgb *= .75 + .5 * hash(vec3(floor(at33), 4.));
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.33, .33, .30), clamp(gap33 * .2 + lead33 * .22, 0., 1.));
+  roughHere += .25 * smoothstep(.45, .75, fbm(vSpot * vec3(3., 3., 1.2)));
 #endif
 
 #ifdef CATCH // the rail Pom looks at catches the light
@@ -585,7 +598,7 @@ float open_ = skyOpen(vWorld.y);
   open_ *= mix(.55, 1., smoothstep(-1., .6, worldFlat.y)); // undersides see little of the sky
 #endif
 irradiance *= open_ * uFill; radiance *= open_ * open_;
-float shut_ = sheltered(vWorld + worldFlat * .6); shut_ *= shut_;
+float shut_ = sheltered(vWorld + worldFlat * .6); shut_ *= shut_ * (1. - smoothstep(0., 3., insideHall(vWorld)));
 irradiance *= 1. - .8 * shut_; radiance *= 1. - .92 * shut_;
 #ifndef HELD
   // Inside a hall only what faces the opening mirrors the sky, and the city outside hides most of that.
@@ -662,6 +675,7 @@ export const shared = {
   /** How far the weather has come on its way to the next, and the light of that next sky. */
   uBlend: { value: 0 },
   uNextLight: { value: null as THREE.Texture | null },
+  uLight: { value: null as THREE.Texture | null },
   uHaze: { value: 0 },
   uOpen: { value: 0 },
   uRift: { value: new THREE.Vector4(0, 0, 0, 1) },
@@ -724,7 +738,7 @@ export function texture(name: string, colors: boolean) {
 }
 export const texturesLoaded = () => Promise.all(loading);
 
-const KINDS = { room: 1, facade: 2, petal: 3, pitch: 4, harlequin: 6, leaf: 7, pool: 8, hall: 9, net: 10, mark: 11, stucco: 12, blocks: 13, parlor: 14, sand: 15, lamplit: 16, swell: 17, wet: 18, citrusLeaf: 19, amberGlass: 19, slope: 20, canopy: 21, house: 25, slates: 26, paved: 27, formed: 28, wires: 29, sea: 30, baked: 31 };
+const KINDS = { room: 1, facade: 2, petal: 3, pitch: 4, harlequin: 6, leaf: 7, pool: 8, hall: 9, net: 10, mark: 11, stucco: 12, blocks: 13, parlor: 14, sand: 15, lamplit: 16, swell: 17, wet: 18, citrusLeaf: 19, amberGlass: 19, slope: 20, canopy: 21, house: 25, slates: 26, paved: 27, formed: 28, wires: 29, sea: 30, baked: 31, coach: 32, cells: 33 };
 /** Kinds that are drawn after the rest: those with holes, and the hillsides, which the city and the woods hide most of. */
 const LATE = new Set(["leaf", "net", "wires", "mark", "swell", "sea", "canopy", "slope"]);
 /** Pom's face is glazed, though the model calls it cream like cloth. */

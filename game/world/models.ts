@@ -20,7 +20,7 @@ const FEW = 4000;
 /** What only the sun sees. */
 export const SHADOW_LAYER = 3;
 
-type Paint = { flaps: boolean; catch: boolean; rides: boolean; own: boolean };
+export type Paint = { flaps: boolean; catch: boolean; rides: boolean; own: boolean };
 const paints = new Map<string, THREE.Material>();
 /** Meshes with the same paint share it, which saves the graphics card from setting it up again for each. */
 function shade(surface: string, options: Partial<Paint> & { merged?: boolean }) {
@@ -31,7 +31,7 @@ function shade(surface: string, options: Partial<Paint> & { merged?: boolean }) 
 
 const loaded = new Map<string, Promise<THREE.Group>>();
 /** The parts of a model, each with its surface. A name such as `street-bay/plaster` swaps the brick for something else. */
-async function partsOf(variant: string, moves = false) {
+export async function partsOf(variant: string, moves = false) {
   const [name, wall] = variant.split("/");
   const model = await (loaded.get(name) ?? loaded.set(name, load(name)).get(name)!);
   model.updateMatrixWorld(true);
@@ -46,7 +46,7 @@ async function partsOf(variant: string, moves = false) {
   return { name, parts };
 }
 
-const instances = (geometry: THREE.BufferGeometry, material: THREE.Material, places: THREE.Matrix4[], local: THREE.Matrix4) => {
+export const instances = (geometry: THREE.BufferGeometry, material: THREE.Material, places: THREE.Matrix4[], local: THREE.Matrix4) => {
   const mesh = new THREE.InstancedMesh(geometry, material, places.length);
   places.forEach((place, i) => mesh.setMatrixAt(i, place.clone().multiply(local)));
   mesh.computeBoundingSphere();
@@ -54,14 +54,14 @@ const instances = (geometry: THREE.BufferGeometry, material: THREE.Material, pla
 };
 const triangles = (geometry: THREE.BufferGeometry) => (geometry.index ?? geometry.getAttribute("position")).count / 3;
 /** A copy of only the attributes in `keep`, moved into place. */
-function moved(geometry: THREE.BufferGeometry, matrix: THREE.Matrix4, keep: string[]) {
+export function moved(geometry: THREE.BufferGeometry, matrix: THREE.Matrix4, keep: string[]) {
   const out = new THREE.BufferGeometry().setIndex(geometry.index ?? Array.from({ length: geometry.getAttribute("position").count }, (_, i) => i));
   for (const name of keep) out.setAttribute(name, geometry.getAttribute(name)?.clone() ?? new THREE.Float32BufferAttribute(geometry.getAttribute("position").count * 2, 2));
   return out.applyMatrix4(matrix);
 }
 
 /** Thin things throw a shadow from both sides. */
-const unseen = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+export const unseen = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
 /** A mesh that throws a shadow and is never seen itself. One can stand in for many surfaces. */
 export function shadowOf(mesh: THREE.Mesh) {
   mesh.material = unseen;

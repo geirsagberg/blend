@@ -447,6 +447,7 @@ export class Painter {
     this.scene.environment = this.environments.get(from) ?? null;
     this.scene.environmentIntensity = mood?.bounce ?? 1;
     shared.uNextLight.value = this.environments.get(to) ?? null;
+    shared.uLight.value = this.scene.environment;
   }
 
   /** Eyes start out used to the light, as after a cut. */

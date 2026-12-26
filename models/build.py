@@ -20,6 +20,7 @@ import floats  # noqa: E402
 import hills  # noqa: E402
 import houses  # noqa: E402
 import pim  # noqa: E402
+import train  # noqa: E402
 import yards  # noqa: E402
 
 MODELS = {
@@ -71,8 +72,6 @@ MODELS = {
     "fruit-crates": city.fruit_crates,
     "washing": city.washing,
     "goal": city.goal,
-    "train-car": lambda: city.train_car(False),
-    "train-nose": lambda: city.train_car(True),
     "stall-red": lambda: city.market_stall(1, "awning"),
     "stall-gold": lambda: city.market_stall(2, "awning_gold"),
     "stall-purple": lambda: city.market_stall(3, "purple"),
@@ -81,6 +80,7 @@ MODELS = {
     **floats.MODELS,
     **hills.MODELS,
     **houses.MODELS,
+    **train.MODELS,
     **yards.MODELS,
 }
 

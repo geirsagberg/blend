@@ -9,13 +9,14 @@ import { type Lamp, type Mark, type Vent, city } from "./city";
 import { drawFloats } from "./floats.draw";
 import { drawFarShores, drawHills } from "./hills.draw";
 import { drawHouses } from "./houses.draw";
-import { type Box, CARS, TRAINS, orchardLine, placeCar } from "./level";
+import { orchardLine } from "./level";
 import { REACHES } from "./detail";
 import { boxGeometry, load, scatter, shadowOf, stand } from "./models";
 import { drawPeople } from "./people.draw";
 import { matrixAt, random } from "./place";
 import { drawPlaces } from "../places/draw";
 import { drawSea } from "./sea";
+import { drawTrains } from "./trains.draw";
 
 /** One of the 4 by 4 pictures on the sheet of marks, a finger's breadth off the surface. */
 const markGeometry = ({ cell, place }: Mark) => {
@@ -47,7 +48,8 @@ export async function buildWorld() {
   const marks = new THREE.Mesh(mergeGeometries(city.marks.map(markGeometry)), paint("mark"));
   marks.receiveShadow = true;
   world.add(marks);
-  const still = await stand(city.spots);
+  const isTrain = ([name]: [string, unknown]) => name.startsWith("train-");
+  const still = await stand(new Map([...city.spots].filter((entry) => !isTrain(entry))));
   world.add(still.group);
 
   const houses = await drawHouses();
@@ -57,8 +59,9 @@ export async function buildWorld() {
   air.add(plumes.mesh);
 
   // ---------------------------------------------------------------- things that move
-  const noses = await scatter("train-nose", Array.from({ length: TRAINS }, () => new THREE.Matrix4()));
-  const bodies = await scatter("train-car", Array.from({ length: TRAINS * (CARS - 1) }, () => new THREE.Matrix4()));
+  const trains = await drawTrains(new Map([...city.spots].filter(isTrain)));
+  world.add(...trains.world);
+  air.add(...trains.air);
   const birds = await flock();
   // The orchard line: a bright cable for Pom, and crates that travel slowly along the other.
   const cable = (at: (distance: number, out: THREE.Vector3) => THREE.Vector3, length: number, radius: number, surface: string) => {
@@ -71,7 +74,7 @@ export async function buildWorld() {
   const count = Math.floor(crates.length / 34);
   const carriers = await scatter("fruit-carrier", Array.from({ length: count }, () => new THREE.Matrix4()));
   world.add(cable(ride.at, ride.length, 0.07, "rail"), cable(crates.at, crates.length, 0.045, "ink"), carriers.group);
-  world.add(noses.group, bodies.group, birds.mesh, people.group);
+  world.add(birds.mesh, people.group);
 
   const floating = await drawFloats();
   world.add(...floating.world);
@@ -86,14 +89,9 @@ export async function buildWorld() {
   const roofs = [hills, ...built, still.group, ...houses.world, ...places.flatMap((place) => place.world ?? [])];
 
   const position = new THREE.Vector3();
-  const turn = new THREE.Quaternion();
-  const one = new THREE.Vector3(1, 1, 1);
-  const matrix = new THREE.Matrix4();
   const ahead = new THREE.Vector3();
   const sway = new THREE.Matrix4();
-  const headlights = Array.from({ length: TRAINS }, (): Lamp => ({ at: new THREE.Vector3(), reach: 24, color: new THREE.Vector3(1, 0.85, 0.62) }));
-  const interiors = Array.from({ length: TRAINS * CARS }, (): Lamp => ({ at: new THREE.Vector3(), reach: 11, color: new THREE.Vector3(1, 0.66, 0.34).multiplyScalar(0.45) }));
-  const all = [...city.lamps, ...headlights, ...interiors];
+  const all = [...city.lamps, ...trains.lamps];
 
   return {
     world,
@@ -111,17 +109,7 @@ export async function buildWorld() {
       sea.update(eye);
       people.update(time, eye, player.velocity.length());
       floating.update(time, eye, player);
-      for (let train = 0; train < TRAINS; train++)
-        for (let car = 0; car < CARS; car++) {
-          placeCar(train, car, time, position, turn);
-          matrix.compose(position, turn, one);
-          interiors[train * CARS + car].at.set(0, 2.2, 0).applyMatrix4(matrix);
-          if (car) bodies.move(train * (CARS - 1) + car - 1, matrix);
-          else {
-            noses.move(train, matrix);
-            headlights[train].at.set(0, 1.6, -12).applyMatrix4(matrix);
-          }
-        }
+      trains.update(time, eye);
       for (let i = 0; i < count; i++) {
         const along = (((i / count) * crates.length + time * 6) % (crates.length - 2)) + 1;
         crates.at(along - 1, position);

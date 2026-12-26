@@ -71,6 +71,33 @@ export const COMMON: Record<string, Surface> = {
   lamp: { color: "#ffb868", glow: 3.2 },
   glass: { color: "#1c2529", rough: 0.08, metal: 0.2 },
   solar: { color: "#bd9a68", rough: 0.2, kind: "petal" },
+  // the trains
+  /** Many coats of varnished red, with dust from the brakes thrown up from below. */
+  coach: { map: "paint", tile: 1.9, color: "#76110f", rough: 0.3, bump: 0.45, stain: 0.35, kind: "coach" },
+  coach_dark: { map: "paint", tile: 1.9, color: "#2b0b0c", rough: 0.34, bump: 0.5, stain: 0.3, kind: "coach" },
+  coach_line: { map: "paint", tile: 1.9, color: "#c9b286", rough: 0.34, bump: 0.4, stain: 0.35, kind: "coach" },
+  coach_roof: { map: "paint", tile: 1.6, color: "#4c5052", rough: 0.46, metal: 0.25, bump: 0.8, stain: 0.5, kind: "coach" },
+  coach_mask: { map: "paint", tile: 1.9, color: "#0d0e10", rough: 0.24, bump: 0.3, kind: "coach" },
+  coach_metal: { map: "paint", tile: 0.9, color: "#8c9091", rough: 0.36, metal: 0.75, bump: 0.6, stain: 0.35, kind: "coach" },
+  coach_trim: { map: "paint", tile: 0.8, color: "#a3a7a6", rough: 0.3, metal: 0.8, bump: 0.4 },
+  coach_seal: { map: "rubber", tile: 0.6, color: "#141516", rough: 0.72 },
+  coach_under: { map: "paint", tile: 0.9, color: "#1f2022", rough: 0.68, metal: 0.25, bump: 1.4, rust: 0.12, kind: "coach" },
+  /** Running steel, polished by the rails. */
+  coach_tire: { map: "paint", tile: 0.5, color: "#8b8984", rough: 0.32, metal: 0.85, bump: 0.6 },
+  coach_walk: { map: "wood", tile: 0.9, color: "#4c4339", rough: 0.8, bump: 1.6, stain: 0.4 },
+  /** What stands inside glows with the light of the ceiling. */
+  coach_wall: { map: "render", tile: 1.4, color: "#c59a63", rough: 0.5, bump: 0.2, glow: 0.42 },
+  coach_panel: { map: "wood", tile: 0.8, color: "#6e4426", rough: 0.32, bump: 0.6, glow: 0.2 },
+  coach_floor: { map: "wood", tile: 1.1, color: "#4b382a", rough: 0.5, glow: 0.12 },
+  coach_seat: { map: "leather", tile: 0.3, color: "#4a2517", rough: 0.42, bump: 1.2, glow: 0.12 },
+  coach_rider: { color: "#1a1417", rough: 0.9 },
+  coach_cab: { map: "paint", tile: 1.2, color: "#2a2622", rough: 0.6 },
+  coach_wind: { color: "#0b0e10", rough: 0.1 },
+  coach_mirror: { color: "#e6e2d6", rough: 0.12, metal: 1 },
+  cells: { color: "#0c1428", rough: 0.1, metal: 0.1, kind: "cells" },
+  headlamp: { color: "#fff0cf", glow: 26 },
+  tail_lamp: { color: "#ff1c0c", glow: 12 },
+  sign: { color: "#ffbf62", glow: 5 },
   // wood, cloth and leaves
   wood: { map: "wood", tile: 1.6, color: "#5b4636", rough: 0.75 },
   trunk: { map: "wood", tile: 0.9, color: "#4a4038", rough: 0.92 },

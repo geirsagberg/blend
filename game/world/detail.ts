@@ -47,6 +47,13 @@ function triangles(geometry: THREE.BufferGeometry, off: number) {
   return lists.get(wanted)!;
 }
 
+/** A shape that is only seen from afar, where it may be off by `off` meters. What is smaller than that is gone. */
+export function thinned(geometry: THREE.BufferGeometry, off: number) {
+  const { array, itemSize } = geometry.getAttribute("position");
+  const [list] = MeshoptSimplifier.simplify(Uint32Array.from(geometry.index?.array ?? array.keys()), array as Float32Array, itemSize, 0, off, ["ErrorAbsolute", "Prune"]);
+  return Object.assign(new THREE.BufferGeometry(), { attributes: geometry.attributes }).setIndex(new THREE.BufferAttribute(list, 1));
+}
+
 /** A copy of a shape, moved into place by a matrix. */
 export type Piece = { source: THREE.BufferGeometry; scale: number; moved: THREE.BufferGeometry };
 const merged = new WeakMap<THREE.BufferGeometry, Piece[]>();
