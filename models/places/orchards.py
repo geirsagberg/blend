@@ -107,7 +107,7 @@ def tree(seed):
         lobes.append((Vector((r * math.cos(a), r * math.sin(a), rand(1.4, 1.85))), rand(.56, .7)))
     for c, _ in lobes:
         p.tube(bezier(fork - Vector((0, 0, .1)), fork + Vector((c.x * .5, c.y * .5, .1)), fork.lerp(c, .6), c, 3), [.085, .065, .045, .02], "orchards_bark", 6, caps=False)
-    crown(p, rng, lobes, 2900, 22)
+    crown(p, rng, lobes, 2600, 22)
     return p.build()
 
 
@@ -127,7 +127,8 @@ def shed():
         for i in range(48):
             x = (i - 23.5) * .25
             if y > 0 or abs(x - 2) > 1.5:
-                p.box((x, y, 1.58), (.244, .16, 3.16), "orchards_timber")
+                p.box((x, y, 1.58), (.25, .16, 3.16), "orchards_timber")
+                p.box((x + .125, y, 1.58), (.05, .22, 3.16), "orchards_timber")
         for i in range(8):
             window(p, -5.25 + 1.5 * i, y - .1, 3.59, 1.5, .83, "orchards_window", 3, "orchards_timber")
         for z in (3.15, 4):
@@ -150,8 +151,10 @@ def shed():
         for i in range(36):
             y = (i - 17.5) * .25
             h = 5.5 - 1.5 * abs(y + 2) / (2.5 if y < -2 else 6.5)
-            p.box((x, y, .62), (.16, .244, 1.24), "orchards_timber")
-            p.box((x, y, (h + 2.9) / 2), (.16, .244, h - 2.9), "orchards_timber")
+            p.box((x, y, .62), (.16, .25, 1.24), "orchards_timber")
+            p.box((x, y, (h + 2.9) / 2), (.16, .25, h - 2.9), "orchards_timber")
+            p.box((x, y + .125, .62), (.22, .05, 1.24), "orchards_timber")
+            p.box((x, y + .125, (h + 2.85) / 2), (.22, .05, h - 2.95), "orchards_timber")
         for y in range(-3, 4, 3):
             p.at(x, y, rz=s * math.pi / 2)
             window(p, 0, -.13, 2.07, 3, 1.7, "orchards_window", 5, "orchards_timber")

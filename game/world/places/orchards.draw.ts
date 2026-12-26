@@ -4,7 +4,7 @@ import { WEATHERS } from "../../look/weather";
 import { paint } from "../../look/paint";
 import { city } from "../city";
 import { load, scatter } from "../models";
-import { matrixAt } from "../place";
+import { matrixAt, random } from "../place";
 import type { Drawing } from "./draw";
 import { feeder, heading, hedges, pots, trees } from "./orchards";
 
@@ -14,7 +14,7 @@ const SHEET = 2048;
 const DECK = [-110, -22, 42, 46] as const;
 
 /** Where more leafy shadows start, in whole meters. */
-const LOADING = [[-65, 1], [-66, 5], [-65, 8], [-67, 11], [-65, 14], [-66, 17], [-70, 19]];
+const LOADING = [[-65, 1], [-66, 5], [-65, 8], [-67, 11], [-65, 14], [-66, 17], [-70, 19], [-69, 9], [-70, 13]];
 
 /** The city shadow map is coarser than a leaf, and takes the glass of the next fan for a wall. So the shadows on the paving
  * are drawn once, by the afternoon sun, from the models themselves. One tree of each kind is a stamp for the others. */
@@ -51,6 +51,33 @@ async function shadows(groves: Grove[]) {
   sheet.fillRect(0, 0, SHEET, SHEET);
   sheet.setTransform(1, 0, 0, DECK[2] / DECK[3], 0, 0);
   sheet.fillStyle = "#000";
+  const middle = SHEET / 2 / scale;
+  const stamps: HTMLCanvasElement[] = [];
+  for (const { spots, grove } of groves) {
+    const stamp = picture();
+    stamps.push(stamp.canvas);
+    for (const mesh of grove.group.children) {
+      if (mesh instanceof Mesh && /_(citrus|shoot|bark|fruit)$/.test(mesh.material.name)) cast(stamp, mesh.geometry, new Matrix4(), -.67, -middle, -middle);
+    }
+    for (const { elements: e } of spots) sheet.drawImage(stamp.canvas, (e[12] - DECK[0] - middle) * scale, (e[14] - DECK[1] - middle) * scale);
+  }
+  // The loading bay lies in the broken light of the leaves around it: shade, with round flecks where the sun gets through.
+  sheet.globalAlpha = .75;
+  for (const [x, z] of LOADING) sheet.drawImage(stamps[(x + z) & 1], (x - DECK[0] - middle) * scale, (z - DECK[1] - middle) * scale);
+  sheet.globalAlpha = 1;
+  sheet.fillStyle = "#fff";
+  const roll = random(12);
+  const slant = Math.atan2(sun.z, sun.x);
+  for (let i = 0; i < 9000; i++) {
+    const [x, z] = [-77 + 9 * roll(), 5.5 + 18 * roll()];
+    // Flecks gather in drifts, as leaves do.
+    if (Math.sin(x * 2.3 + 2 * Math.sin(z * 1.9)) + Math.sin(z * 3.1 - x * 1.7) < roll() * 2.2 - .75) continue;
+    const size = .02 + .06 * roll() ** 2;
+    sheet.beginPath();
+    sheet.ellipse((x - DECK[0]) * scale, (z - DECK[1]) * scale, size * 2.4 * scale, size * scale, slant + 1.1 * (roll() - .5), 0, 7);
+    sheet.fill();
+  }
+  sheet.fillStyle = "#000";
   const here = ({ x, y, z }: Vector3) => x > -111 && x < -66 && z > -23 && z < 25 && y > 39.5 && y < 48;
   for (const [, boxes] of city.built) for (const { center, half, turn } of boxes) {
     if (here(center) && center.y + half.y > 40.1) cast(sheet, new BoxGeometry(half.x * 2, half.y * 2, half.z * 2), new Matrix4().compose(center, turn, new Vector3(1, 1, 1)), 40, DECK[0], DECK[1]);
@@ -63,22 +90,6 @@ async function shadows(groves: Grove[]) {
       if (!(node instanceof Mesh) || node.material.name === "orchards_amber") return;
       for (const place of places) if (here(new Vector3().setFromMatrixPosition(place))) cast(sheet, node.geometry, place.clone().multiply(node.matrixWorld), 40, DECK[0], DECK[1]);
     });
-  }
-  const middle = SHEET / 2 / scale;
-  const stamps: HTMLCanvasElement[] = [];
-  for (const { spots, grove } of groves) {
-    const stamp = picture();
-    stamps.push(stamp.canvas);
-    for (const mesh of grove.group.children) {
-      if (mesh instanceof Mesh && /_(citrus|shoot|bark|fruit)$/.test(mesh.material.name)) cast(stamp, mesh.geometry, new Matrix4(), -.67, -middle, -middle);
-    }
-    for (const { elements: e } of spots) sheet.drawImage(stamp.canvas, (e[12] - DECK[0] - middle) * scale, (e[14] - DECK[1] - middle) * scale);
-  }
-  // The hedge outside the railing breaks the light over the loading bay a little further than its height would.
-  sheet.globalAlpha = .82;
-  for (const [x, z] of LOADING) {
-    const stamp = stamps[(x + z) & 1];
-    sheet.drawImage(stamp, (x - DECK[0] - middle) * scale, (z - DECK[1] - middle) * scale);
   }
   const map = new CanvasTexture(sheet.canvas);
   map.flipY = false;

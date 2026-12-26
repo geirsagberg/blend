@@ -152,10 +152,10 @@ vec3 glowColor = diffuse;
   roughHere = mix(.18, .6, bar);
 #elif KIND == 19 // the orchards: leaves and thin amber glass, both lit through from behind
   #ifdef GLASS
-    vec2 pane = vec2(vCloth.x * 45., vCloth.y * 13.), line = fwidth(pane);
+    vec2 pane = vec2(vCloth.x * 45., vCloth.y * 13.) + .5, line = fwidth(pane);
     vec2 cut = smoothstep(line * 1.4 + .02, line * .4, .5 - abs(fract(pane) - .5)) * min(vec2(1.), .16 / line);
     float seam = max(cut.x * smoothstep(.08, .3, vCloth.y), cut.y);
-    float tint = hash(vec3(floor(pane * vec2(2., 3.)), 3.)) * .45 + fbm(vec3(vCloth * vec2(60., 14.), 2.)) * .8;
+    float tint = hash(vec3(floor(pane * vec2(2., 3.)), 3.)) * .45 + fbm(vWorld * 1.1) * .8;
     diffuseColor.rgb *= mix(vec3(.92, .72, .5), vec3(1.12, 1.16, 1.3), smoothstep(.2, .95, tint)) * (1. - .5 * seam);
     glowColor = diffuseColor.rgb * uSunColor * (.55 + .5 * tint);
   #else
@@ -167,7 +167,7 @@ vec3 glowColor = diffuse;
     #endif
     diffuseColor.rgb *= ((.76 + .48 * grain) + .5 * smoothstep(.05, .0, rib) * smoothstep(14., 5., length(vViewPosition))) * mix(.26, 1.08, depth);
     glowColor = diffuseColor.rgb * uSunColor * vec3(1.05, 1., .5);
-    glowing = (.05 + .42 * abs(dot(worldFlat, uSun))) * depth;
+    glowing = (.05 + .58 * abs(dot(worldFlat, uSun))) * depth;
     roughHere += .2 * (grain - .5);
   #endif
 #elif KIND == 4 // a football pitch: mown bands and painted lines
