@@ -543,22 +543,23 @@ def build_right():
     straps = Part("straps")
     profile = [(-0.007, 0), (-0.006, 0.002), (0.006, 0.002), (0.007, 0), (0.006, -0.002), (-0.006, -0.002)]
     for side in (-1, 1):
-        foot = Vector((side * 0.032, -0.043, 0.017))
-        wrist.at(*foot, ry=side)
+        wrist.at(side * 0.036, -0.043, 0.009, ry=side * 1.3)
         wrist.tube([(0, 0, -0.005), (0, 0, 0.004)], 0.009, "glove_light", sides=20)
         wrist.tube([(0, 0, 0.004), (0, 0, 0.006)], 0.005, "brass", sides=20)
-        # The strap follows the edge of the mask, then runs over the rim of the cuff to its bolt.
+        # From the bolt over the rim of the cuff to the seat under the hood, which swivels free of the straps.
+        path = [(-0.043, 0.036, 0.009, 1.3), (-0.026, 0.0365, 0.010, 1.3), (-0.004, 0.0355, 0.011, 1.25), (0.006, 0.031, 0.012, 1.0), (0.020, 0.020, 0.0145, 0.5), (0.05, 0, 0.015, 0)]
         rows = []
-        for x, y, z in ((0.051, 0.002, -0.002), (0.051, -0.012, 0), (0.046, -0.029, 0.002), (0.036, -0.046, 0.002)):
-            rows.append([MOUNT @ Vector((side * (x + dx), y, z + dz)) for dx, dz in profile])
-        rows.append([Vector((side * (0.036 + dx), -0.009, 0.031 + dz)) for dx, dz in profile])
-        rows.append([wrist.matrix @ Vector((side * dx, 0, dz)) for dx, dz in profile])
-        loft(straps, rows, "glove", 6)
+        for i in range(33):
+            y = -0.043 + 0.093 * i / 32
+            x, z, turn = sample(path, y)
+            across, out = Vector((math.cos(turn), 0, -math.sin(turn))), Vector((math.sin(turn), 0, math.cos(turn)))
+            ring = [Vector((x, y, z)) + across * u + out * v for u, v in profile]
+            rows.append([Vector((side * p.x, p.y, p.z)) for p in ring])
+        loft(straps, [row[::side] for row in rows], "glove", 6)
         for edge in (0.14, 0.86):
-            path = [row[1].lerp(row[2], edge) for row in rows]
-            straps.tube(path, 0.00055, "glove_light", sides=5)
+            straps.tube([row[1].lerp(row[2], edge) for row in rows], 0.00055, "glove_light", sides=5)
     bind(wrist.build(), rig, "forearm")
-    skin_to(straps.build(), rig, lambda p: {"forearm": 1} if p.y < -0.006 else {"forearm": 0.5, "pom_neck": 0.5} if p.y < 0.004 else {"pom_neck": 1})
+    skin_to(straps.build(), rig, lambda p: {"forearm": 1 - smoothstep(p.y, -0.004, 0.024), "hand": smoothstep(p.y, -0.004, 0.024)})
     dress(rig, "right", 2)
     head = pom()
     head.parent = rig
