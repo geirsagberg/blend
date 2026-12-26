@@ -47,6 +47,7 @@ SKIES = {
     "storm": "overcast_soil_puresky",
     "afternoon": "table_mountain_2_puresky",
     "dusk": "belfast_sunset_puresky",
+    "lilac": "evening_road_01_puresky",
 }
 # The brightest light a sky can hold. The sun itself is a lamp in the game.
 SKY_RANGE = 8.0
@@ -80,13 +81,40 @@ def pack_material(name, source):
     return f"{name}: {kb} kB, one tile is {size:g} m, average color {[round(float(c), 3) for c in linear.mean(axis=(0, 1))]}, roughness {rough.mean() / 255:.2f}"
 
 
+def lilac(light):
+    """The evening over the hillside homes: broken lilac cloud, lit peach from below by a sun that is about to touch the sea."""
+    high, wide = light.shape[:2]
+    rows = high // 2 + 8
+    level = np.log(light[:rows].mean(axis=2).clip(1e-3)).astype(np.float32)
+    detail = level - cv2.GaussianBlur(level, (0, 0), 70)
+    detail /= np.sqrt(cv2.GaussianBlur(detail * detail, (0, 0), 120)) + 0.02
+    around, up = np.meshgrid((np.arange(wide) + 0.5) / wide * 360 - 180, (90 - 180 * (np.arange(rows) + 0.5) / high).clip(0, 90))
+    # The best clouds of the picture are turned to face down the estuary, and mirrored behind.
+    fold = np.abs((around / 1.15 + 90) % 360 - 180) - 90
+    look = lambda p, u, v: cv2.remap(p, u.astype(np.float32), v.astype(np.float32), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+    cloud = look(detail, ((fold * 0.72 - 32) / 360 + 0.5) * wide, (0.5 - (up * 0.92 + 5) / 180) * high)[..., None]
+    cloud = 0.62 * cloud + 0.62 * look(detail, ((fold * 1.15 + 60) / 360 + 0.5) * wide, (0.5 - (up * 1.5 % 90 * 0.7 + 12) / 180) * high)[..., None]
+    off = (around + 12 + 180) % 360 - 180
+    glow = lambda across, middle, tall: np.exp(-((off / across) ** 2) - ((up - middle) / tall) ** 2)[..., None]
+    lit = 1 / (1 + np.exp(-(cloud - 1.2 + 0.9 * glow(60, 4, 22)) * 3))
+    low = np.exp(-up / 7)[..., None]
+    shade = np.array([0.148, 0.120, 0.248]) * np.exp(0.30 * cloud.clip(-2, 1.6)) * (1 + low * [0.5, 0.25, 0.15])
+    peach = np.array([0.66, 0.245, 0.17]) * (1 + glow(38, 6, 16) * [1.1, 0.75, 0.15])
+    gold = np.array([1.15, 0.36, 0.12]) * glow(40, 2.4, 1.7) + np.array([1.9, 0.62, 0.10]) * glow(8, 3.4, 1.7)
+    return shade * (1 - lit) + peach * lit + gold
+
+
+# A sky with colors of its own, made from the clouds of the one it comes from.
+RECOLORED = {"lilac": lilac}
+
+
 def pack_sky(name, source):
     files = json.loads(get(f"https://api.polyhaven.com/files/{source}"))
     light = picture(get(files["hdri"]["4k"]["hdr"]["url"]), cv2.IMREAD_UNCHANGED).astype(float)
     high, wide = light.shape[:2]
     level = light.mean(axis=2)
     y, x = np.unravel_index(cv2.GaussianBlur(level, (0, 0), 6).argmax(), level.shape)
-    half = light[: high // 2 + 8]
+    half = RECOLORED[name](light) if name in RECOLORED else light[: high // 2 + 8]
     average = float(half.mean())
     kb = save(f"sky-{name}", 255 * np.sqrt(np.clip(half / average / SKY_RANGE, 0, 1)), 70)
     return f"sky-{name}: {kb} kB, brightest at {(x + 0.5) / wide:.3f} around and {90 - 180 * (y + 0.5) / high:.0f} degrees up"

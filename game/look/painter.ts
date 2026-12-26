@@ -341,6 +341,7 @@ export class Painter {
     this.sun.intensity = sun.power;
     shared.uSteam.value = weather.steam;
     shared.uHaze.value = weather.haze;
+    this.scene.environmentIntensity = weather.fill;
     shared.uWet.value = weather.wet;
     shared.uRain.value = weather.rain;
     shared.uLampPower.value = weather.lamps;

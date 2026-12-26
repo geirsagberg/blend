@@ -24,6 +24,8 @@ export type Weather = {
   wet: number;
   lamps: number;
   exposure: number;
+  /** How much more light the sky gives than its picture shows. */
+  fill?: number;
 };
 
 export const WEATHERS = {
@@ -42,6 +44,12 @@ export const WEATHERS = {
     sun: { around: 28, up: 9, color: [1.0, 0.5, 0.25], power: 3.3 },
     haze: 0.65, steam: 0.6, rain: 0, wet: 0.2, lamps: 1.1, exposure: 1.0,
   },
+  /** The last sun under broken lilac cloud, straight down the estuary. */
+  sunset: {
+    sky: "lilac", turn: 0, skyColor: [0.98, 1.02, 1.12], skyPower: 0.29, drama: 1,
+    sun: { around: -12, up: 4.5, color: [1.0, 0.44, 0.12], power: 1.15 },
+    haze: 0.05, steam: 0.04, rain: 0, wet: 0.45, lamps: 1.2, exposure: 0.9, fill: 2.5,
+  },
 } satisfies Record<string, Weather>;
 
 export type WeatherName = keyof typeof WEATHERS;
@@ -58,7 +66,7 @@ const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 export const rainIn = ({ from, to, blend }: Forecast) => mix(WEATHERS[from].rain, WEATHERS[to].rain, blend);
 const mixed = (a: number[], b: number[], t: number) => a.map((v, i) => mix(v, b[i], t)) as [number, number, number];
 /** Everything between two weathers but their skies, which are blended as pictures. */
-export function between(a: Weather, b: Weather, t: number): Omit<Weather, "sky" | "turn" | "skyColor" | "skyPower" | "drama"> {
+export function between(a: Weather, b: Weather, t: number): Required<Omit<Weather, "sky" | "turn" | "skyColor" | "skyPower" | "drama">> {
   return {
     sun: { around: mix(a.sun.around, b.sun.around, t), up: mix(a.sun.up, b.sun.up, t), color: mixed(a.sun.color, b.sun.color, t), power: mix(a.sun.power, b.sun.power, t) },
     haze: mix(a.haze, b.haze, t),
@@ -67,6 +75,7 @@ export function between(a: Weather, b: Weather, t: number): Omit<Weather, "sky" 
     wet: mix(a.wet, b.wet, t),
     lamps: mix(a.lamps, b.lamps, t),
     exposure: mix(a.exposure, b.exposure, t),
+    fill: mix(a.fill ?? 1, b.fill ?? 1, t),
   };
 }
 
