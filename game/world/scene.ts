@@ -33,13 +33,15 @@ export async function buildWorld() {
   const people = await drawPeople();
 
   const sea = drawSea();
-  world.add(sea.mesh, drawHills(), drawFarShores());
+  const hills = drawHills();
+  world.add(sea.mesh, hills, drawFarShores());
 
-  for (const [surface, boxes] of city.built) {
+  const built = [...city.built].map(([surface, boxes]) => {
     const mesh = new THREE.Mesh(mergeGeometries(boxes.map(boxGeometry)), paint(surface));
     mesh.receiveShadow = true;
-    world.add(mesh);
-  }
+    return mesh;
+  });
+  world.add(...built);
   const casting = [...city.built].flatMap(([surface, boxes]) => (SHADOWLESS.has(surface) ? [] : boxes));
   world.add(shadowOf(new THREE.Mesh(mergeGeometries(casting.map(boxGeometry)))));
   const marks = new THREE.Mesh(mergeGeometries(city.marks.map(markGeometry)), paint("mark"));
@@ -81,6 +83,8 @@ export async function buildWorld() {
     if (place.air) air.add(place.air);
   }
 
+  const roofs = [hills, ...built, still.group, ...houses.world, ...places.flatMap((place) => place.world ?? [])];
+
   const position = new THREE.Vector3();
   const turn = new THREE.Quaternion();
   const one = new THREE.Vector3(1, 1, 1);
@@ -94,6 +98,8 @@ export async function buildWorld() {
   return {
     world,
     air,
+    /** What never moves, and keeps out the rain. */
+    still: roofs,
     /** Shows every version of the city, one after the other. */
     *versions() {
       for (const away of REACHES) yield still.update(away);

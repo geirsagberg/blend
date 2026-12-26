@@ -2,6 +2,7 @@
 // weathering, and the light of the steam city.
 import * as THREE from "three";
 import { AIR, LAMPS, noiseGrid } from "./air";
+import { ROOFS } from "./roofs";
 import { SEA } from "./sea";
 import { HOUSE_HEAD, HOUSE_VERTEX, HOUSE_WALL, SLATES } from "./houses";
 import { SURFACES } from "./surfaces";
@@ -141,7 +142,7 @@ float insideHall(vec3 spot) {
   vec3 q = spot - uHall.xyz; float deep = -dot(q.xz, uHallOut.xy);
   return deep < uHallOut.w && q.y < uHall.w && abs(dot(q.xz, vec2(-uHallOut.y, uHallOut.x))) < uHallOut.z ? max(0., deep) : 0.;
 }
-${AIR}
+${AIR}${ROOFS}
 vec2 oct(vec3 n) { n /= abs(n.x) + abs(n.y) + abs(n.z); return n.z >= 0. ? n.xy : (1. - abs(n.yx)) * vec2(n.x >= 0. ? 1. : -1., n.y >= 0. ? 1. : -1.); }
 vec3 sides(vec3 n) { vec3 w = pow(abs(n), vec3(6.)); return w / (w.x + w.y + w.z); }
 vec3 threeSides(sampler2D t, vec3 p, vec3 w) { return texture(t, p.zy).rgb * w.x + texture(t, p.xz).rgb * w.y + texture(t, p.xy).rgb * w.z; }
@@ -240,7 +241,7 @@ vec3 bumpN = flatN;
   }
 #endif
 float roughHere = roughness + roughTone, metalHere = metalness;
-vec3 glowColor = diffuse; float wetness = max(uWet, uSoaked);
+vec3 glowColor = diffuse; float roof = roofed(vWorld + worldFlat * .4), falling = uRain * (1. - roof), wetness = max(uWet * (1. - .85 * roof), uSoaked);
 
 // Age: broad patches, streaks that run down from ledges, and rust where paint has let go.
 #ifndef HELD
@@ -540,10 +541,10 @@ ${SLATES}
     roughHere = mix(roughHere, mix(.05, .36, uOpen), standing);
     bumpN = normalize(mix(bumpN, flatN, standing * .92));
     // Drops ring out where water stands.
-    if (uRain * level > 0. && KIND != 31) {
+    if (falling * level > 0. && KIND != 31) {
       vec2 cell_ = vWorld.xz * 3.1; vec2 id_ = floor(cell_); float h_ = hash(vec3(id_, 4.)), age_ = fract(uTime * 1.3 + h_ * 7.);
       float ring_ = length(fract(cell_) - .5) - age_ * .45;
-      bumpN = normalize(bumpN + vec3(1., 0., 1.) * sin(ring_ * 60.) * smoothstep(.06, .0, abs(ring_)) * (1. - age_) * .12 * uRain * level * step(.4, h_));
+      bumpN = normalize(bumpN + vec3(1., 0., 1.) * sin(ring_ * 60.) * smoothstep(.06, .0, abs(ring_)) * (1. - age_) * .12 * falling * level * step(.4, h_));
     }
     wetHere = KIND == 4 || KIND == 7 || KIND == 20 || KIND == 21 || KIND == 31 ? 0. : level * max(pooled * .8, min(1., wetness) * mix(mix(.12, .25, uOpen), 1., standing));
     #if KIND == 13
@@ -584,6 +585,8 @@ float open_ = skyOpen(vWorld.y);
   open_ *= mix(.55, 1., smoothstep(-1., .6, worldFlat.y)); // undersides see little of the sky
 #endif
 irradiance *= open_ * uFill; radiance *= open_ * open_;
+float shut_ = sheltered(vWorld + worldFlat * .6); shut_ *= shut_;
+irradiance *= 1. - .8 * shut_; radiance *= 1. - .92 * shut_;
 #ifndef HELD
   // Inside a hall only what faces the opening mirrors the sky, and the city outside hides most of that.
   float in_ = insideHall(vWorld);
@@ -689,6 +692,8 @@ export const shared = {
   uClouds: { value: null as THREE.Texture | null },
   uChart: { value: null as THREE.Texture | null },
   uSea: { value: 0 },
+  /** How high the topmost solid thing is, all over the city. See `roofs.ts`. */
+  uRoofs: { value: null as THREE.Texture | null },
 };
 
 /** Unpacks pictures beside the game, so that the graphics card takes them as they are. It reads them from the bottom up. */
@@ -759,7 +764,7 @@ export function paint(name: string, options: Options = {}) {
     uGlow: { value: options.rides ? glow * 0.3 : glow },
     uLayer: { value: 0 },
   };
-  material.userData = { uLayer: own.uLayer, late: Number(!!kind && LATE.has(kind)) };
+  material.userData = { uLayer: own.uLayer, late: Number(!!kind && LATE.has(kind)), kind };
   // Marks lie flat on what they are painted on.
   if (kind === "mark") Object.assign(material, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   material.onBeforeCompile = (shader) => {

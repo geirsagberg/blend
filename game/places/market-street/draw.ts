@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { AIR, LAMPS } from "../../look/air";
 import { RAIN_LAYER, view } from "../../look/drift";
+import { ROOFS } from "../../look/roofs";
 import { shared } from "../../look/paint";
 import { GROUND, STREET } from "../../world/level";
 import { random } from "../../world/place";
@@ -110,12 +111,13 @@ void main() {
 /** Longer and closer drops than the open sky has, because the houses keep the wind out. */
 const RAIN_VERTEX = /* glsl */ `
 in vec4 seed; uniform float uTime, uRain, uDeep; uniform vec3 uEye, uFlow; out vec2 vAt; out float vDeep, vShow, vOne;
+${ROOFS}
 void main() {
   vec3 fall = vec3(.9, -17., .5), box = vec3(32., 20., 32.);
   vec3 at = mod(seed.xyz * box + fall * uTime * (.8 + .4 * seed.w) - uEye, box) - box * .5 + uEye;
   vec3 along = normalize(fall - uFlow), side = normalize(cross(along, normalize(uEye - at)));
   float near = distance(at, uEye);
-  vShow = uRain * uDeep * smoothstep(1.2, 3.5, near) * smoothstep(16., 10., near); vOne = seed.w;
+  vShow = uRain * uDeep * smoothstep(1.2, 3.5, near) * smoothstep(16., 10., near) * (1. - roofed(at)); vOne = seed.w;
   at += along * position.y * (.2 + .22 * seed.w) + side * position.x * (.0008 + .0016 * near);
   vec4 v = viewMatrix * vec4(at, 1.); vDeep = -v.z; vAt = position.xy * 2.; gl_Position = projectionMatrix * v;
 }`;
@@ -130,13 +132,14 @@ void main() {
 /** Rain that breaks on an edge, and drops that fall from a hem. `aFall` is how far a drop has to fall. */
 const SPLASH_VERTEX = /* glsl */ `
 in vec3 aSpot; in vec2 aFall; uniform float uTime, uRain, uDeep; uniform vec3 uEye; out vec2 vAt; out float vDeep, vShow;
+${ROOFS}
 void main() {
   bool drip = aFall.x > 0.; float near = distance(aSpot, uEye), beat = fract(uTime * (drip ? .9 : 2.2 + aFall.y) + aFall.y * 61.);
   vec3 at = aSpot, side = normalize(cross(vec3(0., 1., 0.), uEye - at));
   float fall = 4.9 * beat * beat / .81, tall = drip ? .03 + .08 * beat : .015 + .035 * aFall.y;
   if (drip) at.y -= fall; else at.y += .02 + .05 * beat;
   tall *= smoothstep(-1., 7., near);
-  vShow = uRain * uDeep * smoothstep(60., 20., near) * (drip ? step(fall, aFall.x) * .4 : (1. - beat) * step(.35, fract(sin(aFall.y * 97. + floor(uTime * (2.2 + aFall.y) + aFall.y * 61.) * 7.3) * 437.5)));
+  vShow = uRain * uDeep * smoothstep(60., 20., near) * (drip ? 1. : 1. - roofed(aSpot + vec3(0., .2, 0.))) * (drip ? step(fall, aFall.x) * .4 : (1. - beat) * step(.35, fract(sin(aFall.y * 97. + floor(uTime * (2.2 + aFall.y) + aFall.y * 61.) * 7.3) * 437.5)));
   at += side * position.x * (.001 + .0016 * near) + vec3(0., position.y * (tall + .0008 * near), 0.);
   vec4 v = viewMatrix * vec4(at, 1.); vDeep = -v.z; vAt = position.xy * 2.; gl_Position = projectionMatrix * v;
 }`;
@@ -166,9 +169,10 @@ void main() {
   c = vec4(vec3(.92, .95, .95) * uAirLight * 4. * (1. - vAt.x * vAt.x) * (1. - vAt.y * vAt.y) * vShow, 0.);
 }`;
 
-/** Drops that break on the paving around the eye, each with a small crown. They land on the street or on the lower ground around it, whichever is seen there. */
+/** Drops that break on the paving around the eye, each with a small crown. They land on whatever is on top there. */
 const HIT_VERTEX = /* glsl */ `
 in vec3 seed; uniform highp sampler2D uDepth; uniform float uTime, uRain, uDeep; uniform vec3 uEye; out vec2 vAt; out float vDeep, vShow;
+${ROOFS}
 bool lands(vec3 at) {
   vec4 v = viewMatrix * vec4(at, 1.), p = projectionMatrix * v;
   if (p.w <= 0. || max(abs(p.x), abs(p.y)) > p.w) return false;
@@ -179,9 +183,8 @@ bool lands(vec3 at) {
 void main() {
   float beat = uTime * (2.4 + seed.z) + seed.z * 61., age = fract(beat), turn = floor(beat);
   vec2 box = vec2(26.), at2 = mod(fract(seed.xy + vec2(.37, .71) * turn) * box - uEye.xz, box) - box * .5 + uEye.xz;
-  vec3 at = vec3(at2.x, ${(STREET + 0.05).toFixed(2)}, at2.y);
+  vec3 at = vec3(at2.x, topAt(at2) + .05, at2.y);
   bool lies = lands(at);
-  if (!lies) { at.y += ${(GROUND - STREET).toFixed(1)}; lies = lands(at); }
   vec3 side = normalize(cross(vec3(0., 1., 0.), uEye - at));
   float near = distance(at, uEye);
   vShow = (lies ? 1. : 0.) * uRain * uDeep * (1. - age) * smoothstep(1., 2.5, near) * smoothstep(13., 6., near);

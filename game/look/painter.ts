@@ -9,6 +9,7 @@ import { AIR, LAMPS, direction } from "./air";
 import { createCosts } from "./costs";
 import { RAIN_LAYER, THICK_LAYER, view } from "./drift";
 import { shared, texture } from "./paint";
+import { ROOFS, mapRoofs } from "./roofs";
 import { type Mood, WEATHERS, type Weather, type WeatherName, between } from "./weather";
 
 const FULLSCREEN = /* glsl */ `out vec2 vUv; void main() { vUv = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }`;
@@ -122,7 +123,7 @@ void main() {
 const COMPOSE = /* glsl */ `
 precision highp float; in vec2 vUv; out vec4 c;
 uniform sampler2D uColor, uSteamed, uShade; uniform vec4 uLamp[${LAMPS}]; uniform vec3 uLampColor[${LAMPS}]; uniform float uLampPower, uWet, uDisc, uMist;
-${AIR}${SKY}${VIEW}
+${AIR}${ROOFS}${SKY}${VIEW}
 /** What a wet surface shows: the scene upside down, found by walking along the reflected ray. */
 vec4 mirrored(vec3 p, vec3 r, float jitter) {
   float t = .5 + jitter * .6;
@@ -188,7 +189,7 @@ void main() {
     // Haze is thicker low down.
     float low = exp(-max(0., min(p.y, uEye.y) - STREET) / 60.);
     float far = 1. - exp(-pow(max(0., dist - uVeil.w) * uHaze * mix(.0011, .0024, low), 1.15));
-    vec3 haze = hazeColor(dir) * mix(1., skyOpen(mix(p.y, uEye.y, .5)), .75);
+    vec3 haze = hazeColor(dir) * mix(1., skyOpen(mix(p.y, uEye.y, .5)), .75) * (1. - .9 * roofed(uEye) * roofed(p));
     col = mix(col, haze, far);
     if (uMist > 0.) {
       // It thins out over a few meters of height, and ends where the city meets the sea.
@@ -212,13 +213,14 @@ void main() {
 /** Rain and streaks of wind, drawn over the composed picture. */
 const FALLING_VERTEX = /* glsl */ `
 out vec2 vAt; out float vDeep, vShow; attribute vec4 seed; uniform float uTime, uRain, uRush; uniform vec3 uEye, uFlow;
+${ROOFS}
 void main() {
   // Every drop wraps around in a box that follows the eye.
   vec3 fall = vec3(1.6, -15., 2.2), box = vec3(26., 18., 26.);
   vec3 at = mod(seed.xyz * box + fall * uTime * (.8 + .4 * seed.w) - uEye, box) - box * .5 + uEye;
   vec3 along = normalize(fall - uFlow), toEye = normalize(uEye - at), side = normalize(cross(along, toEye));
   float near = distance(at, uEye), long_ = .09 + .007 * length(fall - uFlow);
-  vShow = uRain * smoothstep(.7, 2.2, near) * smoothstep(13., 7., near);
+  vShow = uRain * smoothstep(.7, 2.2, near) * smoothstep(13., 7., near) * (1. - roofed(at));
   at += along * position.y * long_ + side * position.x * (.0008 + .0014 * near);
   vec4 v = viewMatrix * vec4(at, 1.); vDeep = -v.z; vAt = position.xy * 2.; gl_Position = projectionMatrix * v;
 }`;
@@ -368,6 +370,11 @@ export class Painter {
     this.falling.frustumCulled = false;
     this.falling.layers.set(RAIN_LAYER);
     air.add(this.falling);
+  }
+
+  /** Looks down on the still parts of the city once, to know what is under a roof. */
+  mapRoofs(still: THREE.Object3D[]) {
+    shared.uRoofs.value = mapRoofs(this.renderer, still);
   }
 
   /** Starts on the shaders. The browser works on many of them at once, while the rest loads. */
