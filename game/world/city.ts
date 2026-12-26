@@ -288,7 +288,7 @@ function layOut() {
     // Chimneys and flues of every height stand along the parapets, so no two roofs end in the same line.
     for (let n = Math.floor(stacks() * 4); n > 0; n--) {
       const [side, along, high, thick] = [stacks() < 0.5 ? -1 : 1, stacks() * 1.6 - 0.8, 1.6 + 4 * stacks() ** 2, stacks() < 0.6 ? 0.8 : 0.3];
-      trim(thick > 0.5 ? "brick_dark" : "steel", boxAt(center.x + side * (half.x - 0.3), top + 1 + high, center.z + along * half.z, thick, high, thick * 1.5));
+      build(thick > 0.5 ? "brick_dark" : "steel", boxAt(center.x + side * (half.x - 0.3), top + 1 + high, center.z + along * half.z, thick, high, thick * 1.5));
       trim("concrete_dark", boxAt(center.x + side * (half.x - 0.3), top + 1.15 + high, center.z + along * half.z, thick + 0.25, 0.16, thick * 1.5 + 0.25));
     }
   }
