@@ -59,7 +59,7 @@ Four scenes define the look. Each has a fixed place, time and view, so different
 | **[Steam](core/painted/steam.webp)** | A street in the lower city at night, in the rain, from a walkway 6 m up. Brick and steel buildings with lit windows on both sides and a main running along one of them. Covered stalls below, the viaduct overhead and wet paving. A well far down the street lets in a shaft of pale light. |
 | **[Swing](core/painted/swing.webp)** | First person, in the storm of [Crosswind](studies/crosswind.webp). Pom holds the line, low on the right, and leaves the landing in clear view. The red train passes on the left, close enough to see silhouettes in the windows. The line meets a girder that belongs to a crane or a bridge. |
 
-The [core paintings](core/README.md) show these four and six more scenes with structures that hold up. Where one of them repeats a study below, build from the core painting.
+The [core paintings](core/README.md) show these four and six more scenes with structures that hold up. Where one of them repeats a study below, build from the core painting. The [older Pressure](studies/pressure.webp) is the exception: the fan works keep its grand scale.
 
 ## Places
 
