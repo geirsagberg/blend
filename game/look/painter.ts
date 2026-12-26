@@ -302,6 +302,8 @@ export class Painter {
     this.renderer.autoClear = false;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.autoUpdate = false;
+    // The graphics card can only skip what is hidden behind something solid once that is drawn, so whatever has holes comes last.
+    this.renderer.setOpaqueSort((a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || (a.material.userData.holed ?? 0) - (b.material.userData.holed ?? 0) || a.material.id - b.material.id || a.z - b.z || a.id - b.id);
     const target = (more = {}) => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false, ...more });
     this.world = target({ count: 2, depthBuffer: true, depthTexture: new THREE.DepthTexture(1, 1, THREE.FloatType) });
     this.world.textures[1].minFilter = this.world.textures[1].magFilter = THREE.NearestFilter;

@@ -582,6 +582,8 @@ export function texture(name: string, colors: boolean) {
 export const texturesLoaded = () => Promise.all(loading);
 
 const KINDS = { room: 1, facade: 2, petal: 3, pitch: 4, water: 5, harlequin: 6, leaf: 7, pool: 8, hall: 9, net: 10, mark: 11, stucco: 12, blocks: 13, parlor: 14, sand: 15, lamplit: 16, swell: 17, wet: 18, slope: 20, canopy: 21, house: 25, slates: 26, paved: 27, formed: 28 };
+/** Kinds that leave out some of their pixels. */
+const HOLED = new Set(["leaf", "net", "mark", "swell", "canopy"]);
 /** Pom's face is glazed, though the model calls it cream like cloth. */
 const HELD_NAMES: Record<string, string> = { cream: "mask", ceramic: "mask" };
 
@@ -617,7 +619,7 @@ export function paint(name: string, options: Options = {}) {
     uGlow: { value: options.rides ? glow * 0.3 : glow },
     uLayer: { value: 0 },
   };
-  material.userData.uLayer = own.uLayer;
+  material.userData = { uLayer: own.uLayer, holed: Number(!!kind && HOLED.has(kind)) };
   // Marks lie flat on what they are painted on.
   if (kind === "mark") Object.assign(material, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   material.onBeforeCompile = (shader) => {
