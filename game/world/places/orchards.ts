@@ -1,4 +1,4 @@
-import { Vector3 } from "three";
+import { Quaternion, Vector3 } from "three";
 import type { Place } from ".";
 import { GROUND } from "../level";
 import { AMBER, CITRUS, GRATE, MOSS, RUNOFF, RUST, boxAt, matrixAt, random } from "../place";
@@ -11,7 +11,7 @@ export const feeder = (t: number, side = 0) =>
   start.clone().lerp(end, t).add(new Vector3(side * Math.cos(heading), -4 * t * (1 - t), -side * Math.sin(heading)));
 
 const beds = [
-  [-76.7, 14.5, 8], [-69.54, 10.1, 3],
+  [-74.94, 13.54, 7.9], [-69.4, 7.95, 2.5],
   [-81.4, 12.9, 10], [-86, 12.9, 10], [-91, 15, 8], [-96, 15, 8], [-101, 15, 8],
   [-106, 6, 24], [-87, -12, 13], [-82, -12, 13], [-77, -12, 13],
   [-92, -13, 12], [-97, -13, 12], [-106, -10, 8],
@@ -41,8 +41,8 @@ export const orchards: Place = {
   area: [-112, -64, -30, 90],
   weather: "afternoon",
   views: {
-    eye: { stand: [-73, 40, 17], yaw: .2, pitch: .04, weather: "afternoon" },
-    wide: { stand: [-65, 52, 53], yaw: .28, pitch: -.22, weather: "afternoon" },
+    eye: { stand: [-71.38, 40, 12.2], yaw: .305, pitch: .04, weather: "afternoon" },
+    wide: { stand: [-55, 48, 43], yaw: .275, pitch: -.21, weather: "afternoon" },
   },
   shapes: {
     "orchards-shed": shed,
@@ -50,8 +50,7 @@ export const orchards: Place = {
     "orchards-fan": [part("steel", 0, 5, 0, 1.25, 10, 1.25)],
     "orchards-frame": [
       part("girder", 0, 4.85, 0, 1.65, .34, .35),
-      ...[-1, 1].flatMap(s => Array.from({ length: 6 }, (_, i) =>
-        part("girder", s * (1.875 - i * .25), 1.2 + .83 * i, 0, .54, .84, .5))),
+      part("steel", 0, 5.67, 0, 1.45, .73, .64),
     ],
     "orchards-receiver": [part("girder", 0, 2, -.6, .68, 3.5, .7), part("steel", 0, 3.7, -.35, 1.4, .5, 1.06)],
   },
@@ -125,6 +124,9 @@ export const orchards: Place = {
       }
       mark(MOSS, x + .55, 40.47, z + length / 2, 1.1, .62);
     }
+    for (const [x, z, length] of beds) {
+      for (let at = 1.2; at < length - 1; at += 3.7) put("orchards-rim", { x: x + 1.2, y: 40.8, z: z - length / 2 + at, turn: Math.PI / 2 });
+    }
     for (const tree of trees) solid.push(part("wood", 0, .75, 0, .24, 1.5, .24)(matrixAt(tree)));
 
     put("orchards-shed", { x: -79, y: 40, z: .5 });
@@ -133,12 +135,18 @@ export const orchards: Place = {
     for (const x of [-80.2, -75.8]) for (const z of [-1, 0]) build("wood", boxAt(x, 40.86, z, .13, .86, .13));
     for (const [x, y, z, turn] of [
       [-79, 41, -.5, 0], [-77.65, 41, -.5, .04], [-83.8, 40, 2, 1.5], [-76, 40, -2.9, 0],
-      [-76, 40, 4.15, -.08], [-71.6, 40, 5.4, -.2], [-70.18, 40, 4.45, -.67], [-48.4, 33, -22.4, .25],
+      [-76, 40, 4.15, -.08], [-71.26, 40, 5.4, -.2], [-69.87, 40, 5.22, -.3], [-48.4, 33, -22.4, .25],
     ]) put("orchards-bin", { x, y, z, turn });
 
-    put("orchards-frame", { x: start.x, y: 40, z: start.z, turn: heading });
-    for (const s of [-2, 2]) {
-      const { x, z } = feeder(0, s);
+    put("orchards-frame", { x: start.x, y: 40, z: start.z });
+    for (const s of [-1, 1]) {
+      const foot = new Vector3(start.x + s * 1.6, 40.8, start.z - s * 1.2 + .7);
+      const { x, z } = foot;
+      const leg = feeder(0, s * .5).setY(45.54).sub(foot);
+      solid.push({
+        center: foot.clone().addScaledVector(leg, .5), half: new Vector3(.33, leg.length() / 2, .33),
+        turn: new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), leg.normalize()), surface: "girder",
+      });
       build("concrete", boxAt(x, 40.8, z, 1.2, .8, 1.2));
       mark(RUST, x, 40.44, z + .6, .4, .67);
     }

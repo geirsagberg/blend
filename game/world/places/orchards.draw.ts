@@ -23,7 +23,7 @@ function paving(groves: { spots: Matrix4[]; grove: Awaited<ReturnType<typeof sca
   const sun = direction(around, up);
   const point = new Vector3();
   for (const { spots, grove } of groves) for (const mesh of grove.group.children) {
-    if (!(mesh instanceof Mesh) || !mesh.material.name.startsWith("orchard_")) continue;
+    if (!(mesh instanceof Mesh) || !mesh.material.name.startsWith("orchards_")) continue;
     const positions = mesh.geometry.getAttribute("position");
     const index = mesh.geometry.index;
     for (const spot of spots) {
@@ -36,7 +36,7 @@ function paving(groves: { spots: Matrix4[]; grove: Awaited<ReturnType<typeof sca
       }
     }
   }
-  const stone = paint("orchard_stone");
+  const stone = paint("orchards_stone");
   stone.lightMap = new CanvasTexture(canvas);
   const path = new Mesh(new PlaneGeometry(42, 46).rotateX(-Math.PI / 2).translate(-89, 40, 1), stone);
   path.receiveShadow = true;
@@ -51,7 +51,7 @@ export async function drawOrchards(): Promise<Drawing> {
     world.add(mesh);
   };
   for (const side of [-.5, .5]) tube(Array.from({ length: 17 }, (_, i) => feeder(i / 16, side)), .036, "cable");
-  const rail = new CatmullRomCurve3([[-104, 21], [-84, 21], [-77, 20], [-74, 16], [-73.8, 11], [-77, 6], [-77, 1]].map(([x, z]) => new Vector3(x, 40, z)));
+  const rail = new CatmullRomCurve3([[-104, 21], [-84, 21], [-76, 20], [-72.96, 16], [-72.58, 10], [-77, 6], [-77, 1]].map(([x, z]) => new Vector3(x, 40, z)));
   for (const side of [-.3, .3]) {
     const points = rail.getPoints(64).map((point, i) => point.addScaledVector(rail.getTangent(i / 64).cross(new Vector3(0, 1, 0)), side));
     tube(points.map(p => p.setY(39.962)), .068, "steel");
@@ -62,6 +62,7 @@ export async function drawOrchards(): Promise<Drawing> {
   const groves = await Promise.all([0, 1, 2].map(async kind => {
     const spots = trees.filter(tree => tree.kind === kind).map(matrixAt);
     const grove = await scatter(`orchards-tree-${kind}`, spots, "moves");
+    for (const mesh of grove.group.children) mesh.castShadow = false;
     world.add(grove.group);
     return { spots, grove };
   }));
@@ -69,13 +70,13 @@ export async function drawOrchards(): Promise<Drawing> {
   world.add(path);
   const sway = new Matrix4(), bend = new Matrix4();
   return { world, update(time) {
-    path.material.lightMapIntensity = shared.uSunColor.value.x * .9;
+    path.material.lightMapIntensity = shared.uSunColor.value.x * 1.35;
     path.material.lightMap!.offset.set(.001 * Math.sin(time * 1.7), .0005 * Math.sin(time * 2.8));
     for (const { grove, spots } of groves) spots.forEach((spot, i) => {
       const phase = time * 1.7 + spot.elements[12] + spot.elements[14] * .6;
       grove.move(i, sway.copy(spot).multiply(bend.makeRotationZ(.018 * Math.sin(phase))));
     });
-    const t = .5 - .46 * Math.cos(time * .28 + .59);
+    const t = .5 - .46 * Math.cos(time * .28 + .36);
     carrier.move(0, new Matrix4().makeRotationY(heading).setPosition(feeder(t)));
   } };
 }
