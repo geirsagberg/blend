@@ -3,12 +3,15 @@ import { join } from "node:path";
 import capture from "./capture/capture.html";
 import index from "./index.html";
 import map from "./map/index.html";
+import { keepReport } from "./reports";
 
 const asset = (folder: string, name: string) => new Response(Bun.file(join(import.meta.dir, "..", folder, name.replace(/[^\w.-]/g, ""))));
 
-export const serve = (port: number, more: Record<string, (request: Request) => Promise<Response>> = {}) =>
+export const serve = (port: number, more: Record<string, (request: Request, server: Bun.Server<unknown>) => Promise<Response>> = {}) =>
   Bun.serve({
     port,
+    // A reload shows what changed. The page never reloads by itself in the middle of a run, and it also opens through a proxy.
+    development: { hmr: false },
     maxRequestBodySize: 256 * 1024 * 1024,
     routes: {
       "/": index,
@@ -24,4 +27,4 @@ export const serve = (port: number, more: Record<string, (request: Request) => P
     },
   });
 
-if (import.meta.main) console.log(`Play at ${serve(Number(process.env.PORT ?? 3000)).url}`);
+if (import.meta.main) console.log(`Play at ${serve(Number(process.env.PORT ?? 3000), { "/reports": keepReport }).url}`);
