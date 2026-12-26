@@ -2,12 +2,14 @@
 
 The homes stand in the hill from x 111, between z −18 and −172, with the stair and the washing line around (154, 17, −38).
 The hill keeps the slope of the ordinary one. Its ridge dips behind the homes, so the woods show over the roofs as in the painting.
+A gully runs up between the homes at z −61: a court with a pool, terraces with a channel of water and a stair beside it, and a lookout on the ridge at (196, 35.5, −61).
 The homes by the stair are built one by one. Those further along are put together from nine fronts, each with its own width, turn, roof and garden.
 
 ## Ways in and out
 
-- Swing in from the railway on the old goods cable. It also lifts Pim from the brick roofs back up to the homes.
+- Swing in from the railway on the old goods cable. It also lifts Pim from the brick roofs up through the gully to the lookout.
 - Walk up the public stair from the street at (112, −24, −58).
+- Take the stair from the lane at (139, 8, −54) down to the court, and climb the gully to the woods.
 - Run down over the roofs, from the top one at (168, 27, −31) across the stair and the gangway to the brick house.
 
 ## Views at sunset

@@ -209,8 +209,8 @@ vec3 glowColor = diffuse;
   glowColor = diffuseColor.rgb * vec3(1., .67, .28); glowing = vCloth.x;
 #elif KIND == 17 // stone floors, where a low sun falls in long streaks between the shadows of leaves and rails
   vec2 to17 = normalize(uSun.xz + 1e-4), run17 = vec2(dot(vWorld.xz, vec2(-to17.y, to17.x)), dot(vWorld.xz, to17));
-  float gap17 = smoothstep(.42, .62, noise(vec3(run17 * vec2(2.3, .2), 3.)) * .65 + noise(vec3(run17 * vec2(5., .3), 6.)) * .35);
-  sunHere = mix(1., gap17 * mix(1., 15., smoothstep(.5, .1, uSun.y)), smoothstep(.7, .95, flatN.y));
+  float gap17 = smoothstep(.48, .6, noise(vec3(run17 * vec2(2.3, .2), 3.)) * .65 + noise(vec3(run17 * vec2(5., .3), 6.)) * .35);
+  sunHere = mix(1., gap17 * mix(1., 18., smoothstep(.5, .1, uSun.y)), smoothstep(.7, .95, flatN.y));
 #elif KIND == 18 // concrete cast in panels: joints, tie holes, and damp that has run down from them
   if (abs(flatN.y) < .5) {
     vec2 size18 = vec2(2.4, 1.2), at18 = vec2(along, vSpot.y) / size18, id18 = floor(at18), in18 = (fract(at18) - .5) * size18;

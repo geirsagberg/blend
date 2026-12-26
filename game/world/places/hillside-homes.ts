@@ -49,6 +49,7 @@ type Home = {
   /** How far the wall goes down under the lowest floor. Without it, down into the hill. */
   base?: number;
   roof?: "wall" | "rail" | "garden" | "bare";
+  walls?: string;
   /** Shutters beside the loggias. */
   shutters?: boolean;
 };
@@ -162,9 +163,9 @@ function createMason({ build, trim, put, solid, mark, light }: Tools, roll: () =
   };
 
   /** One home: walls with holes, rooms behind them, and something on the roof. `near` decides how much is made of it. */
-  const home = ({ x, y, z, wide, deep = 7, turn = 0, floors, high = 3.2, base, roof = "wall", shutters }: Home, near = true) => {
+  const home = ({ x, y, z, wide, deep = 7, turn = 0, floors, high = 3.2, base, roof = "wall", walls = "cast", shutters }: Home, near = true) => {
     const c = corner(x, y, z, VALLEY + turn);
-    const wall = (...boxes: Box[]) => build("cast", ...boxes);
+    const wall = (...boxes: Box[]) => build(walls, ...boxes);
     const down = base ?? Math.max(1, y - hillAt(x) + 2);
     wall(c.box(0, -0.25, -deep / 2, wide - 0.06, down - 0.25, deep - 0.06));
     if (near) weather(c, 0, -0.25, -0.03, wide, Math.min(4, down - 0.3));
@@ -262,13 +263,13 @@ function createMason({ build, trim, put, solid, mark, light }: Tools, roll: () =
     trim("lamp", c.box(u, v + 0.075, w + 0.035, 0.17, 0.16, 0.05));
     c.light(u, v, w + 0.4, 5, AMBER, power);
   };
-  return { corner, barOf, rail, weather, plant, home, flight, stepLamp, pane, flank };
+  return { corner, barOf, rail, weather, plant, home, flight, stepLamp, flank };
 }
 
 function layOut(tools: Tools) {
   const { build, trim, put, light, vents, hold, solid } = tools;
   const roll = random(41);
-  const { corner, barOf, rail, weather, plant, home, flight, stepLamp, pane, flank } = createMason(tools, roll);
+  const { corner, barOf, rail, weather, plant, home, flight, stepLamp, flank } = createMason(tools, roll);
   const mine = (name: string, x: number, y: number, z: number, turn = 0, scale = 1) => put(`${NAME}-${name}`, { x, y, z, turn, scale });
   const at = (x: number, y: number, z: number) => new Vector3(x, y, z);
   /** A block of concrete between two corners on the map, from the hill up to `top`. */
@@ -321,14 +322,14 @@ function layOut(tools: Tools) {
   // ---------------------------------------------------------------- the top landing and its door
   const DOOR = 17.4;
   const LIP = -37.3;
-  const teal = home({ x: 155.9, y: DOOR, z: -34.79, wide: 8.4, turn: -0.3, floors: [[["door-teal", -2.35], ["kitchen", 0], ["tall", 2.75]]], roof: "rail", base: 1.2 });
+  const teal = home({ x: 155.9, y: DOOR, z: -34.79, wide: 8.4, turn: -0.3, floors: [[["door-teal", -2.35], ["kitchen", 0], ["tall", 2.75]]], roof: "rail", walls: "cast_damp", base: 1.2 });
   block(156.4, 163, -39, -28, DOOR - 0.3);
   plant(teal, -2, 4.1, 3.25, 0.1, true, 0.7);
   teal.put("spill", -4.0, 3.24, 0.06, 0, 0.8);
   teal.put("wall-lamp", -3.5, 2.12, 0, 0, 1.2);
   teal.light(-3.5, 2.05, 0.56, 7, AMBER, 0.95);
-  weather(teal, 1.4, 3.2, 0.014, 5.4, 2.6, 0, 1.6, [["kitchen", 0], ["tall", 2.75]]);
-  weather(teal, -3.6, 3.2, 0.014, 1.2, 2.6, 0, 2);
+  weather(teal, 1.4, 3.2, 0.014, 5.4, 2.6, 0, 2.2, [["kitchen", 0], ["tall", 2.75]]);
+  weather(teal, -3.4, 3.2, 0.014, 1.6, 2.6, 0, 3);
   teal.put("climber", -1.3, 0.02, 0.02);
   // The steps begin in front of the washing, so the landing goes further out on both sides of them.
   block(153, 157, LIP, -28.4, DOOR, DOOR - 1.4);
@@ -602,8 +603,14 @@ function layOut(tools: Tools) {
   for (let z = -48; z > -171; z -= 1.3 + roll()) if (z < GULLY.from - 0.5 || z > GULLY.to + 0.5) put("bush", { x: ridgeAt(z) - roll() * 1.5, y: hillAt(ridgeAt(z)) - 0.9, z, turn: roll() * 6, scale: 0.9 + roll() * 0.6 });
   // Scrub on the open slopes on both sides of the gully.
   for (let i = 0; i < 110; i++) {
-    const [x, z] = [168 + roll() * 28, i % 3 ? -57 + roll() * 17 : -66 - roll() * 10];
+    const [x, z] = i % 3 ? [168 + roll() * 20, -57 + roll() * 17] : [168 + roll() * 28, -66 - roll() * 10];
     put("bush", { x, y: hillAt(x) - 0.3, z, turn: roll() * 6, scale: 1.4 + roll() * 1.6 });
+  }
+  // Woods behind the lookout, with a way through.
+  for (let i = 0; i < 70; i++) {
+    const [z, back] = [-50 - roll() * 24, 5 + roll() * 16];
+    const wayOut = z > GULLY.from + 1 && z < GULLY.to - 1;
+    if (!wayOut) put(i % 4 ? "bush" : "far-tree", { x: ridgeAt(z) + back, y: hillAt(ridgeAt(z) - back) - 1, z, turn: roll() * 6, scale: 1.2 + roll() });
   }
   for (let i = 0; i < 22; i++) {
     const [x, z] = [125 + roll() * 58, -62 - roll() * 106];
