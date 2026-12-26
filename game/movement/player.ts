@@ -1,7 +1,7 @@
 // Pim's movement at a fixed step. Everything the picture and the sound need is in the state and its events.
 import { Quaternion, Vector3 } from "three";
 import { type Hold, city } from "../world/city";
-import { START_POSITION, orchardLine, route } from "../world/level";
+import { type Box, START_POSITION, orchardLine, route } from "../world/level";
 import { FIRST_CAR, carVelocity, moveTrains, near, solids } from "../world/solids";
 import { overlap, raycast } from "./solid";
 
@@ -92,6 +92,8 @@ export type Player = {
   surface: string;
   /** Velocity of the ground underfoot. */
   ground: Vector3;
+  /** Which way the wall that Pim touches faces, or zero. */
+  wall: Vector3;
   vault: Vault | null;
   rope: Rope | null;
   /** The beam Pom would catch right now. */
@@ -118,6 +120,7 @@ export const createPlayer = (start = START_POSITION): Player => ({
   car: -1,
   surface: "terrace",
   ground: new Vector3(),
+  wall: new Vector3(),
   vault: null,
   rope: null,
   target: null,
@@ -132,6 +135,7 @@ export const createPlayer = (start = START_POSITION): Player => ({
 
 const UP = new Vector3(0, 1, 0);
 const wish = new Vector3();
+const push = new Vector3();
 const flat = new Vector3();
 const normal = new Vector3();
 const probe = new Vector3();
@@ -201,15 +205,19 @@ function run(p: Player) {
   p.sinceGround = 0;
   flat.copy(p.velocity).sub(p.ground).setY(0);
   let speed = flat.length();
-  if (wish.lengthSq() > 0.01) {
-    if (speed < 0.5) flat.copy(wish).multiplyScalar(Math.max(speed, 0.01));
-    const turn = signedAngle(flat, wish);
+  // Leaning on a wall only carries Pim along it by the share of the push that points that way.
+  const into = Math.min(0, wish.dot(p.wall));
+  push.copy(wish).addScaledVector(p.wall, -into);
+  if (into < 0) speed = Math.max(Math.min(speed, FEEL.runSpeed * push.length()), speed - FEEL.brake * STEP);
+  if (push.lengthSq() > 0.01) {
+    if (speed < 0.5) flat.copy(push).multiplyScalar(Math.max(speed, 0.01));
+    const turn = signedAngle(flat, push);
     if (Math.abs(turn) > 2.1 && speed > 3) speed = Math.max(0, speed - FEEL.brake * 1.5 * STEP);
     else {
       // Feet steer the momentum instead of replacing it.
       const rate = Math.max(4.5, 16 - speed * 0.75) * STEP;
       flat.applyAxisAngle(UP, Math.max(-rate, Math.min(rate, turn)));
-      const top = FEEL.runSpeed * wish.length();
+      const top = FEEL.runSpeed * push.length();
       if (speed < top) {
         const eager = speed < 6.5 ? FEEL.launch : FEEL.build * (1 - (speed - 6.5) / (FEEL.runSpeed - 6.5)) + 1.2;
         speed = Math.min(top, speed + eager * STEP);
@@ -452,6 +460,7 @@ function collide(p: Player) {
   const wasGrounded = p.grounded;
   const falling = p.velocity.y - p.ground.y;
   let floor = -1;
+  p.wall.set(0, 0, 0);
   for (let pass = 0; pass < 3; pass++) {
     let touched = false;
     const { x, z } = p.position;
@@ -471,6 +480,9 @@ function collide(p: Player) {
         } else {
           p.position.addScaledVector(normal, depth);
           if (into < 0) p.velocity.addScaledVector(normal, -into);
+          // What only the feet touch is a step.
+          if (height === RADIUS) continue;
+          meetWall(p, solids[index], normal);
         }
       }
     }
@@ -507,8 +519,32 @@ function collide(p: Player) {
   p.sinceGround = 0;
 }
 
+const side = new Vector3();
+const inverse = new Quaternion();
+/** A wall stops Pim. A pole or the end of a rail does not: Pim slips past it on the nearer side. */
+function meetWall(p: Player, { center, half, turn }: Box, facing: Vector3) {
+  side.copy(facing).applyQuaternion(inverse.copy(turn).invert());
+  const across = Math.abs(side.x) > Math.abs(side.z) ? "z" : "x";
+  if (half[across] > RADIUS) return p.wall.copy(facing).setY(0).normalize();
+  side.set(0, 0, 0)[across] = 1;
+  side.applyQuaternion(turn);
+  p.position.addScaledVector(side, (scratch.subVectors(p.position, center).dot(side) < 0 ? -2 : 2) * STEP);
+}
+
 /** Velocity of the solid where Pim touches it. Only the train moves. */
 const groundVelocity = (index: number, p: Player, out: Vector3) => (index < FIRST_CAR ? out.set(0, 0, 0) : carVelocity(index, p.position, out));
+
+/** Whether the ground rises at once somewhere on the way to a spot `reach` ahead. A slope does not. */
+function ledgeAhead(p: Player, heading: Vector3, reach: number, height: number) {
+  let last = p.position.y;
+  for (let along = 0.2; along < reach + 0.2; along += 0.2) {
+    side.copy(p.position).addScaledVector(heading, Math.min(along, reach)).y += height + 0.1;
+    const ground = side.y - raycast(side, scratch.set(0, -1, 0), height + 0.5);
+    if (ground - last > 0.32) return true;
+    last = Math.max(ground, last - 0.4);
+  }
+  return false;
+}
 
 /** Finds a ledge just ahead that Pim can vault over or climb onto. */
 function startVault(p: Player) {
@@ -530,7 +566,7 @@ function startVault(p: Player) {
     height = 0;
   }
   // A stair and the landing at its top are for running up, not for climbing over.
-  if (!height || solids[hit.box].surface === "stair" || (p.grounded && p.surface === "stair")) return;
+  if (!height || solids[hit.box].surface === "stair" || (p.grounded && p.surface === "stair") || !ledgeAhead(p, heading, ahead, height)) return;
   if (p.velocity.y - p.ground.y > 5.5 && height < 0.9) return;
   // The space above the ledge has to be free.
   if (raycast(probe, UP, 1.2) < 1.2) return;

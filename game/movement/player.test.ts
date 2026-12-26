@@ -215,3 +215,11 @@ test("the net keeps Pim on the pitch, except where it opens for the leap", () =>
   expect(p.position.x).toBeLessThan(12.8);
   expect(p.position.y).toBeCloseTo(38, 1);
 });
+
+test("Pim climbs a wall they already stand against", () => {
+  const wall = solids.findIndex(({ surface, center, half }) => surface === "wall" && center.y + half.y - 40 > 0.9 && center.y + half.y - 40 < 2.4);
+  const { center, half } = solids[wall];
+  const p = createPlayer(new Vector3(center.x, 40, center.z + half.z + 0.3));
+  play(p, 0.5, still);
+  expect(play(p, 2, press({ move: forward })).some(({ kind }) => kind === "vault")).toBe(true);
+});
