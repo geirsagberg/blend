@@ -15,10 +15,10 @@ export type Surface = {
   stain?: number;
   /** Light of its own. */
   glow?: number;
-  /** How wet it stays when the weather is dry, from 0 to 1. */
+  /** How wet it stays when the weather is dry. Above 1, water stands on more of it. */
   soaked?: number;
   /** A surface with a pattern of its own, drawn in `paint.ts`. */
-  kind?: "room" | "facade" | "petal" | "pitch" | "water" | "harlequin" | "leaf" | "pool" | "hall" | "net" | "mark" | "stucco" | "slope" | "canopy" | "blocks" | "parlor";
+  kind?: "room" | "facade" | "petal" | "pitch" | "water" | "harlequin" | "leaf" | "pool" | "hall" | "net" | "mark" | "stucco" | "slope" | "canopy" | "blocks" | "parlor" | "sand";
 };
 
 const concrete = { map: "concrete", tile: 2.6, rough: 0.86, stain: 0.7 };
@@ -196,4 +196,33 @@ export const SURFACES: Record<string, Surface> = {
   pitch: { color: "#4a5b3a", rough: 0.95, kind: "pitch" },
   teal: { color: "#1f6f70", rough: 0.06, kind: "pool" },
   water: { color: "#1b2c30", rough: 0.08, kind: "water" },
+  // the harbor
+  hull: { map: "paint", tile: 2.6, color: "#b36d52", rough: 0.52, metal: 0.1, bump: 1.4, rust: 0.42, stain: 0.75 },
+  belly: { map: "concrete", tile: 2.2, color: "#6b665a", rough: 0.66, bump: 1.6, stain: 0.5 },
+  cream_paint: { ...painted, tile: 1.8, color: "#c9b893", rough: 0.5, rust: 0.42, stain: 0.9 },
+  buff: { ...painted, tile: 1.8, color: "#c08a3a", rough: 0.5, rust: 0.4, stain: 0.9 },
+  soot: { map: "paint", tile: 1.4, color: "#26231f", rough: 0.6, metal: 0.2, rust: 0.35, stain: 0.6 },
+  harbor_iron: { map: "paint", tile: 1.1, color: "#5f4d40", rough: 0.46, metal: 0.35, bump: 1.3, rust: 0.7, stain: 0.3 },
+  harbor_green: { map: "paint", tile: 1.1, color: "#64705a", rough: 0.34, metal: 0.25, rust: 0.75, stain: 0.5 },
+  harbor_timber: { map: "wood", tile: 1.5, color: "#8a6a50", rough: 0.68, bump: 2.2, stain: 0.7 },
+  plank: { map: "wood", tile: 1.2, color: "#735641", rough: 0.5, bump: 1.2, soaked: 0.5 },
+  pine_board: { map: "wood", tile: 0.9, color: "#7a573c", rough: 0.62, bump: 1.8 },
+  harbor_slate: { map: "concrete", tile: 1.7, color: "#4c505a", rough: 0.42, bump: 1.4, stain: 0.3, soaked: 0.7 },
+  /** Stone that the tide and the rain keep soaked: flags, setts and quay walls. */
+  wet_flag: { map: "peeling", tile: 2.3, color: "#5a4f45", rough: 0.44, bump: 4.5, soaked: 0.55 },
+  sett: { map: "concrete", tile: 1.1, color: "#68655f", rough: 0.36, bump: 1.8, soaked: 1.5 },
+  setts_far: { map: "setts", tile: 3, color: "#5e5b55", rough: 0.42, bump: 1.8, soaked: 1 },
+  granite: { map: "concrete", tile: 1.6, color: "#6f6757", rough: 0.66, bump: 2, stain: 0.75, soaked: 0.6 },
+  dark_stone: { map: "concrete", tile: 1.3, color: "#4b4742", rough: 0.6, bump: 2, soaked: 0.5 },
+  granite_dark: { map: "concrete", tile: 1.3, color: "#4d483d", rough: 0.6, bump: 2.2, stain: 0.8, soaked: 0.7 },
+  granite_moss: { map: "render", tile: 0.9, color: "#5a5538", rough: 0.75, bump: 2.6, stain: 0.6, soaked: 0.5 },
+  sett_dark: { map: "concrete", tile: 0.9, color: "#464440", rough: 0.4, bump: 2, soaked: 1.5 },
+  wet_flag_dark: { map: "peeling", tile: 1.5, color: "#463d34", rough: 0.4, bump: 4.5, soaked: 0.55 },
+  harbor_seam: { map: "render", tile: 0.7, color: "#3a3a20", rough: 0.9, bump: 2.4 },
+  sand: { map: "render", tile: 2.4, color: "#625648", rough: 0.5, bump: 1.6, soaked: 0.75, kind: "sand" },
+  weed: { ...leaf, color: "#505322", rough: 0.42 },
+  citrus_leaf: { map: "render", tile: 0.6, color: "#6c7030", rough: 0.4 },
+  /** The old panes of the ferry shelter, with a lamp behind them. */
+  milk_glass: { color: "#1c1a15", rough: 0.2, glow: 0.5 },
+  blossom_white: { color: "#cfd0cc", rough: 0.7 },
 };

@@ -81,6 +81,49 @@ def pack_material(name, source):
     return f"{name}: {kb} kB, one tile is {size:g} m, average color {[round(float(c), 3) for c in linear.mean(axis=(0, 1))]}, roughness {rough.mean() / 255:.2f}"
 
 
+def ebb(high, wide):
+    """The evening of the harbor paintings: a few broad, calm bands of violet cloud, with light between them that burns orange near the horizon."""
+    # The clouds lie on a ceiling 1 m up. Those overhead are seen large, and those far out as thin bands.
+    around, up = np.meshgrid(((np.arange(wide) + 0.5) / wide * 2 - 1) * np.pi, np.radians((90 - 180 * (np.arange(high) + 0.5) / (2 * high - 16)).clip(0)))
+    away = 1 / (np.tan(up) ** 0.85 + 0.11)
+    x, z = np.sin(around) * away, -np.cos(around) * away
+    roll = np.random.default_rng(41)
+
+    def cloud(u, v):
+        """Smooth noise from about -2 to 2, one lump for every unit."""
+        size, lump = 1024, 16
+        grid = cv2.GaussianBlur(np.pad(roll.standard_normal((size, size)), 32, "wrap").astype(np.float32), (0, 0), 6)[32:-32, 32:-32]
+        return cv2.remap(grid / grid.std(), (u * lump % size).astype(np.float32), (v * lump % size).astype(np.float32), cv2.INTER_CUBIC, borderMode=cv2.BORDER_WRAP)
+
+    # Bands run across the view and lean a little.
+    turn = 0.16
+    x, z = x * np.cos(turn) - z * np.sin(turn) + 40, x * np.sin(turn) + z * np.cos(turn) + 40
+    x, z = x + 0.12 * cloud(x * 1.5, z * 1.5), z + 0.07 * cloud(x * 1.3 + 9, z * 1.6 + 3)
+    calm = np.degrees(up)
+    fine = (calm / 9).clip(0, 1)
+    body = cloud(x * 0.7, z * 2.3) + 0.75 * cloud(x * 1.9, z * 5.4) * fine**0.4 + 0.5 * cloud(x * 5, z * 11) * fine + 0.3 * cloud(x * 13, z * 24) * fine**2
+    off = (np.degrees(around) - 28 + 180) % 360 - 180
+    near = np.exp(-((off / 38) ** 2)) * np.exp(-calm / 22)
+    low = np.exp(-calm / 6.5)
+    edge = body - 1.5 + 0.45 * near + 0.5 * low + 0.62 * (calm / 26).clip(0, 1)
+    gap = (edge / 0.9).clip(0, 1) * (0.5 + 0.5 * np.exp(-calm / 40))
+    # Right above the sea the bands are too thin to tell apart, and what is left is a glow.
+    haze = np.exp(-((calm / 2.6) ** 2))
+    # The sun itself stands before a cloud.
+    gap *= 1 - 0.85 * np.exp(-((off / 5.5) ** 2) - ((calm - 9.5) / 2.6) ** 2)
+    gap = gap * (1 - haze) + (0.25 + 0.55 * near) * haze
+    body, gap, near, low = (part[..., None] for part in (body, gap, near, low))
+    violet = np.array([0.100, 0.122, 0.290]) * np.exp(0.26 * body.clip(-2, 1.6)) * (1 + low * [1.3, 0.55, 0.05]) * (1 + near * [0.55, 0.12, -0.2]) * (1 + (calm / 40).clip(0, 1)[..., None] * [0.1, 0.3, 0.3])
+    light = np.array([1.05, 0.42, 0.19]) * (0.62 + near * [1.5, 0.8, 0.2]) * (1 + low * [0.5, 0.05, -0.25])
+    halo = np.exp(-((off / 7) ** 2) - ((calm - 9) / 5) ** 2)[..., None]
+    return violet * (1 - gap) + light * gap + halo * [0.5, 0.14, 0.015]
+
+
+def pack_ebb():
+    half = ebb(1032, 4096)
+    return f"sky-ebb: {save('sky-ebb', 255 * np.sqrt(np.clip(half / half.mean() / SKY_RANGE, 0, 1)), 70)} kB"
+
+
 def pack_sky(name, source):
     files = json.loads(get(f"https://api.polyhaven.com/files/{source}"))
     light = picture(get(files["hdri"]["4k"]["hdr"]["url"]), cv2.IMREAD_UNCHANGED).astype(float)
@@ -170,11 +213,13 @@ def pack_made(name, make):
 def pack(name):
     if name in MADE:
         return pack_made(name, MADE[name])
+    if name == "ebb":
+        return pack_ebb()
     return pack_material(name, MATERIALS[name]) if name in MATERIALS else pack_sky(name, SKIES[name])
 
 
 if __name__ == "__main__":
-    wanted = sys.argv[1:] or [*MATERIALS, *MADE, *SKIES]
+    wanted = sys.argv[1:] or [*MATERIALS, *MADE, *SKIES, "ebb"]
     with ThreadPoolExecutor(6) as pool:
         for line in pool.map(pack, wanted):
             print(line, flush=True)

@@ -69,6 +69,8 @@ async function start() {
       game.resize(width, height);
       game.keepWeather(weather);
       if (at !== undefined) game.player.time = at - 61 / FPS;
+      // Some views hang in the air, where the arms would reach out in front of the place.
+      game.arms.visible = false;
       const play = (p: Player): Input => {
         p.position.fromArray(stand);
         p.velocity.set(0, 0, 0);

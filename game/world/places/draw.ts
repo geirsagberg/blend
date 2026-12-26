@@ -1,4 +1,5 @@
 // What places draw in their own way: things that move, and shapes that are not models or boxes.
+import { drawHarbor } from "./harbor.draw";
 import type { Object3D, Vector3 } from "three";
 import { drawMarketStreet } from "./market-street.draw";
 import { drawBaths } from "./baths.draw";
@@ -9,5 +10,6 @@ export type Drawing = { world?: Object3D; air?: Object3D; update?(time: number, 
 const DRAWINGS: (() => Promise<Drawing>)[] = [
   drawMarketStreet,
   drawBaths,
+  drawHarbor,
 ];
 export const drawPlaces = () => Promise.all(DRAWINGS.map((draw) => draw()));

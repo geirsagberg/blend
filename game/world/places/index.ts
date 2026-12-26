@@ -1,6 +1,7 @@
 // The places of Saltcourt, mapped in `concepts/places`. Each has a file here that lays it out, and may have one in `draw.ts` for what moves.
 import type { Mood, WeatherName } from "../../look/weather";
 import type { Vector3 } from "three";
+import { harbor } from "./harbor";
 import type { Tools } from "../city";
 import type { Box } from "../level";
 import type { Shape } from "../shapes";
@@ -24,6 +25,8 @@ export type Place = {
   route?: Box[];
   /** Whether it holds up the railway at a spot, instead of the ordinary piers. */
   carries?(at: Vector3): boolean;
+  /** Where the city leaves out its ground, because the place digs deeper: x from and to, then z from and to. */
+  dug?: [number, number, number, number];
   /** Boxes that piers of the rest of the city may stand on here. */
   floors?: Box[];
   /** The solid parts of its own models. */
@@ -34,6 +37,7 @@ export type Place = {
 export const PLACES: Place[] = [
   marketStreet,
   baths,
+  harbor,
 ];
 
 /** The place at a spot on the map, or one within `wide` and `deep` of it. */

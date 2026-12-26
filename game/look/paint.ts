@@ -198,7 +198,15 @@ vec3 glowColor = diffuse; float wetness = max(uWet, uSoaked);
   vec2 roll = vec2(0.);
   for (int i = 0; i < 3; i++) { float s = KIND == 5 ? .12 * exp2(float(i) * 1.6) : .9 * exp2(float(i)); vec3 q = vec3(vWorld.xz * s, uTime * (.35 + .2 * float(i))); roll += (vec2(noise(q), noise(q + 31.)) - .5) / (1. + float(i)); }
   bumpN = normalize(vec3(roll.x, KIND == 5 ? 4.5 : 6., roll.y));
-  roughHere = KIND == 5 ? mix(.06, .3, smoothstep(60., 700., length(vViewPosition))) : .05; wetHere = KIND == 5 ? .8 : .5;
+  #if KIND == 5
+    // Seen from low down under an open sky, the sea is rows of small waves.
+    float ripple5 = noise(vec3(vWorld.x * .16, vWorld.z * .9 + uTime * .5, uTime * .2)) + .6 * noise(vec3(vWorld.x * .5, vWorld.z * 2.3 + uTime * .9, uTime * .3)) - .8;
+    roll = mix(roll, roll * vec2(.1, .35) + vec2((noise(vWorld * vec3(.5, 0., .7) + uTime * .3) - .5) * .2, ripple5 * 1.5) * .55, uOpen);
+  #endif
+  #if KIND == 5
+    glowColor = vec3(.02, .045, .1); glowing = uOpen; // deep water keeps some blue of its own
+  #endif
+  roughHere = KIND == 5 ? mix(.06 + .03 * uOpen, .3 - .2 * uOpen, smoothstep(60., 700., length(vViewPosition))) : .05; wetHere = KIND == 5 ? .8 : .5;
   #if KIND == 8
     float caustic = abs(noise(vWorld * 1.6 + vec3(uTime * .6, 0., uTime * .4)) - .5);
     glowColor = vec3(.05, .42, .42) * (1. + 2.5 * smoothstep(.07, .0, caustic)); glowing = .8;
@@ -293,6 +301,11 @@ vec3 glowColor = diffuse; float wetness = max(uWet, uSoaked);
   roughHere = mix(roughHere, roughHere * (.8 + .4 * tone13), .7);
 #elif KIND == 14 // the back wall of a lit room, brightest by its lamp
   glowing *= (.28 + 1.25 * exp(-3.2 * length((vCloth - vec2(.5, .72)) * vec2(1., .8)))) * (.75 + .5 * noise(vSpot * vec3(5., 1.3, 5.)));
+#elif KIND == 15 // sand that the tide has left in ripples
+  float bend15 = fbm(vWorld * .35) * 9. + noise(vWorld * 1.7) * 1.6, wave15 = vWorld.z * 13. + vWorld.x * 3.5 + bend15 * 2.;
+  float fade15 = smoothstep(55., 12., length(vViewPosition)) * smoothstep(.25, .6, noise(vWorld * .22 + 9.));
+  bumpN = normalize(bumpN + vec3(.26, 0., .97) * cos(wave15) * .3 * fade15);
+  diffuseColor.rgb *= 1. + .16 * sin(wave15) * fade15;
 #endif
 
 #ifdef CATCH // the rail Pom looks at catches the light
@@ -305,23 +318,24 @@ vec3 glowColor = diffuse; float wetness = max(uWet, uSoaked);
   #ifdef HELD
     diffuseColor.rgb *= mix(1., .78, wetness); roughHere = mix(roughHere, roughHere * .55, wetness);
   #else
-    float puddle = level * smoothstep(.50, .62, fbm(vec3(vWorld.xz * .21, 2.)) + (wetness - .5) * .1);
-    float damp = wetness * mix(.55, 1., level);
+    float puddle = level * smoothstep(.50, .62, fbm(vec3(vWorld.xz * mix(.21, .8, uOpen), 2.)) + (wetness - .5) * .1 - .085 * uOpen);
+    float damp = min(1., wetness) * mix(max(.55, min(1., uSoaked)), 1., level);
     diffuseColor.rgb *= mix(1., .55, damp * (1. - metalHere) * step(glowing, .01));
     roughHere = mix(roughHere, roughHere * .6, damp);
-    standing = KIND == 4 || KIND == 7 || KIND >= 20 ? 0. : puddle * smoothstep(.05, .6, wetness);
+    standing = KIND == 4 || KIND == 7 || KIND >= 20 ? 0. : puddle * smoothstep(.05, .6, wetness) * (1. - uOpen * smoothstep(300., 700., length(vViewPosition)));
     #if KIND == 13
       standing *= .5 * (1. - joint13) * (1. - .5 * rim13);
     #endif
-    roughHere = mix(roughHere, .05, standing);
+    // A low sun over open ground draws long glints in standing water.
+    roughHere = mix(roughHere, mix(.05, .36, uOpen), standing);
     bumpN = normalize(mix(bumpN, flatN, standing * .92));
     // Drops ring out where water stands.
     vec2 cell_ = vWorld.xz * 3.1; vec2 id_ = floor(cell_); float h_ = hash(vec3(id_, 4.)), age_ = fract(uTime * 1.3 + h_ * 7.);
     float ring_ = length(fract(cell_) - .5) - age_ * .45;
     bumpN = normalize(bumpN + vec3(1., 0., 1.) * sin(ring_ * 60.) * smoothstep(.06, .0, abs(ring_)) * (1. - age_) * .12 * uRain * level * step(.4, h_));
-    wetHere = KIND == 4 || KIND == 7 || KIND >= 20 ? 0. : level * wetness * mix(.12, 1., standing);
+    wetHere = KIND == 4 || KIND == 7 || KIND >= 20 ? 0. : level * min(1., wetness) * mix(mix(.12, .25, uOpen), 1., standing);
     #if KIND == 13
-      wetHere = level * wetness * (.45 + .55 * tone13) * (1. - .8 * joint13); bumpN = normalize(bumpN + lean13);
+      wetHere = level * min(1., wetness) * (.45 + .55 * tone13) * (1. - .8 * joint13); bumpN = normalize(bumpN + lean13);
     #endif
   #endif
 #endif
@@ -378,6 +392,12 @@ irradiance *= open_; radiance *= open_ * open_;
 #ifndef HELD
   reflectedLight.directDiffuse += diffuseColor.rgb * throughPool(vWorld, worldFlat, wetHere);
 #endif
+// Under an open sky, wet sand and stone send light back up, warmer than it came. The sun's own glints stay as soft as in a haze.
+irradiance = mix(irradiance, (irradiance + dot(irradiance, vec3(.33)) * vec3(1.12, 1.3, 1.05)) * 1.5, uOpen);
+reflectedLight.directSpecular *= mix(vec3(1.), vec3(1., .62, .34), uOpen) / (1. + uOpen * dot(reflectedLight.directSpecular, vec3(.33)) * .9);
+#if KIND == 5
+  radiance *= mix(vec3(1.), vec3(.6, .78, 1.), uOpen);
+#endif
 #if KIND == 3
   // The sun comes through the glass as color.
   float through = pow(max(0., dot(normalize(vWorld - cameraPosition), uSun)), 3.) * .8 + .2;
@@ -400,6 +420,7 @@ export const shared = {
   uBlend: { value: 0 },
   uNextLight: { value: null as THREE.Texture | null },
   uHaze: { value: 0 },
+  uOpen: { value: 0 },
   uRift: { value: new THREE.Vector4(0, 0, 0, 1) },
   uWet: { value: 0 },
   uRain: { value: 0 },
@@ -439,7 +460,7 @@ export function texture(name: string, colors: boolean) {
 }
 export const texturesLoaded = () => Promise.all(loading);
 
-const KINDS = { room: 1, facade: 2, petal: 3, pitch: 4, water: 5, harlequin: 6, leaf: 7, pool: 8, hall: 9, net: 10, mark: 11, stucco: 12, blocks: 13, parlor: 14, slope: 20, canopy: 21 };
+const KINDS = { room: 1, facade: 2, petal: 3, pitch: 4, water: 5, harlequin: 6, leaf: 7, pool: 8, hall: 9, net: 10, mark: 11, stucco: 12, blocks: 13, parlor: 14, sand: 15, slope: 20, canopy: 21 };
 /** Pom's face is glazed, though the model calls it cream like cloth. */
 const HELD_NAMES: Record<string, string> = { cream: "mask", ceramic: "mask" };
 
