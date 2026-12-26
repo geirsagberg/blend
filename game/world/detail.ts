@@ -39,8 +39,8 @@ function triangles(geometry: THREE.BufferGeometry, off: number) {
     const normal = geometry.getAttribute("normal");
     const [short] = normal
       ? // A turn of the surface by a fifth of a radian counts as much as the whole of `off`, so that what shines keeps its shine.
-        MeshoptSimplifier.simplifyWithAttributes(from, array as Float32Array, itemSize, normal.array as Float32Array, 3, [wanted * 5, wanted * 5, wanted * 5], null, 0, wanted, ["ErrorAbsolute"])
-      : MeshoptSimplifier.simplify(from, array as Float32Array, itemSize, 0, wanted, ["ErrorAbsolute"]);
+        MeshoptSimplifier.simplifyWithAttributes(from, array as Float32Array, itemSize, normal.array as Float32Array, 3, [wanted * 5, wanted * 5, wanted * 5], null, 0, wanted, ["ErrorAbsolute", "Prune"])
+      : MeshoptSimplifier.simplify(from, array as Float32Array, itemSize, 0, wanted, ["ErrorAbsolute", "Prune"]);
     // Loose leaves are thinner than what a shape may be off by, and would vanish from the tree.
     lists.set(wanted, area(array, short) > area(array, from) * 0.8 ? short : from);
   }

@@ -105,11 +105,12 @@ export async function buildWorld() {
     ahead(renderer: THREE.WebGLRenderer) {
       for (const place of places) place.ahead?.(renderer);
     },
-    update(time: number, eye: THREE.Vector3, player: Player) {
+    update(time: number, camera: THREE.Camera, player: Player) {
+      const eye = camera.position;
       sea.update(eye);
       people.update(time, eye, player.velocity.length());
       floating.update(time, eye, player);
-      trains.update(time, eye);
+      trains.update(time, camera);
       for (let i = 0; i < count; i++) {
         const along = (((i / count) * crates.length + time * 6) % (crates.length - 2)) + 1;
         crates.at(along - 1, position);

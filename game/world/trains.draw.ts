@@ -39,9 +39,10 @@ async function fleet(kind: string, most: number, runs: boolean) {
     begin() {
       for (const mesh of all) mesh.count = 0;
     },
-    add(place: THREE.Matrix4, away: number) {
-      add(away < PLAIN ? lots.near : lots.far, place);
+    add(place: THREE.Matrix4, away: number, inView: boolean) {
       if (away < DIM) add(lots.shadow, place);
+      if (!inView) return;
+      add(away < PLAIN ? lots.near : lots.far, place);
       if (away < DIM) add(lots.glass, place);
     },
     end() {
@@ -65,15 +66,20 @@ export async function drawTrains(parked: Map<string, THREE.Matrix4[]>) {
     tail: Array.from({ length: TRAINS }, (): Lamp => ({ at: new THREE.Vector3(), reach: 9, color: new THREE.Vector3(1, 0.07, 0.03).multiplyScalar(0.8) })),
     inside: Array.from({ length: TRAINS * CARS }, (): Lamp => ({ at: new THREE.Vector3(), reach: 11, color: new THREE.Vector3(1, 0.66, 0.34).multiplyScalar(0.45) })),
   };
-  const [position, turn, one, matrix, middle] = [new THREE.Vector3(), new THREE.Quaternion(), new THREE.Vector3(1, 1, 1), new THREE.Matrix4(), new THREE.Vector3()];
+  const [position, turn, one, matrix] = [new THREE.Vector3(), new THREE.Quaternion(), new THREE.Vector3(1, 1, 1), new THREE.Matrix4()];
   const around = new THREE.Matrix4().makeRotationY(Math.PI);
+  const [lens, frustum, room] = [new THREE.Matrix4(), new THREE.Frustum(), new THREE.Sphere(undefined, 11)];
   return {
     world: fleets.flatMap(({ world }) => world),
     air: fleets.flatMap(({ air }) => air),
     lamps: Object.values(lamps).flat(),
-    update(time: number, eye: THREE.Vector3) {
+    update(time: number, eye: THREE.Camera) {
+      frustum.setFromProjectionMatrix(lens.multiplyMatrices(eye.projectionMatrix, eye.matrixWorldInverse));
       for (const cars of fleets) cars.begin();
-      const away = () => Math.max(0, middle.setFromMatrixPosition(matrix).distanceTo(eye) - 9);
+      const add = (cars: (typeof fleets)[number]) => {
+        room.center.setFromMatrixPosition(matrix);
+        cars.add(matrix, Math.max(0, room.center.distanceTo(eye.position) - 9), frustum.intersectsSphere(room));
+      };
       for (let train = 0; train < TRAINS; train++)
         for (let car = 0; car < CARS; car++) {
           placeCar(train, car, time, position, turn);
@@ -85,9 +91,12 @@ export async function drawTrains(parked: Map<string, THREE.Matrix4[]>) {
             lamps.tail[train].at.set(0, 1.4, 10).applyMatrix4(matrix);
             matrix.multiply(around);
           }
-          running[KINDS.indexOf(kindOf(car))].add(matrix, away());
+          add(running[KINDS.indexOf(kindOf(car))]);
         }
-      for (const { places, cars } of standing) for (const place of places) cars.add(matrix.copy(place), away());
+      for (const { places, cars } of standing) for (const place of places) {
+        matrix.copy(place);
+        add(cars);
+      }
       for (const cars of fleets) cars.end();
     },
   };

@@ -162,7 +162,7 @@ export async function createGame(canvas: HTMLCanvasElement, keep?: WeatherName, 
       hole.y = opening.z;
 
       shared.uTime.value = player.time + spare;
-      city.update(player.time + t * STEP - STEP, eye.position, player);
+      city.update(player.time + t * STEP - STEP, eye, player);
       air.update(player.velocity, eye.position);
       // Pim is posed in front of still eyes, and then moved to where the eyes are.
       for (const part of [pim.arms, pim.body]) part.matrix.identity();

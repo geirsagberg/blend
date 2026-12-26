@@ -620,7 +620,11 @@ float open_ = skyOpen(vWorld.y);
   open_ *= mix(.55, 1., smoothstep(-1., .6, worldFlat.y)); // undersides see little of the sky
 #endif
 irradiance *= open_ * uFill; radiance *= open_ * open_;
-float shut_ = sheltered(vWorld + worldFlat * .6); shut_ *= shut_ * (1. - smoothstep(0., 3., insideHall(vWorld)));
+float shut_ = 0.;
+#if KIND != 7 && KIND != 19 && KIND != 20 && KIND != 21 && KIND != 30 // what grows, and the sea, lie open
+  float near_ = smoothstep(170., 110., length(vViewPosition));
+  if (near_ > 0.) { shut_ = sheltered(vWorld + worldFlat * .6); shut_ *= shut_ * near_ * (1. - smoothstep(0., 3., insideHall(vWorld))); }
+#endif
 irradiance *= 1. - .8 * shut_; radiance *= 1. - .92 * shut_;
 #ifndef HELD
   // Inside a hall only what faces the opening mirrors the sky, and the city outside hides most of that.
