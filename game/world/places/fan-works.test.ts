@@ -1,7 +1,9 @@
 import { expect, test } from "bun:test";
 import { Vector3 } from "three";
+import { STEP, createPlayer, step } from "../../movement/player";
 import { raycast } from "../../movement/solid";
 import { FACE, HEADLAND, SEA, fanWorks, headland } from "./fan-works";
+import { sandAt } from "./harbor";
 
 test("The top of the headland is solid where it is drawn", () => {
   const [x0, x1, z0, z1] = fanWorks.area;
@@ -16,4 +18,27 @@ test("The top of the headland is solid where it is drawn", () => {
   expect(off[off.length - 1]).toBeLessThan(1);
   // Only a few ledges stand out over the rock.
   expect(off[Math.floor(off.length / 10)]).toBeGreaterThan(-0.8);
+});
+
+test("Pim runs from the sand up onto the mole without a vault on the way", () => {
+  const player = createPlayer(new Vector3(-85.4, sandAt(-85.4, -456) + 0.1, -456));
+  for (let i = 0; i < 3 / STEP; i++) {
+    step(player, { move: { x: 0, y: 1 }, yaw: 0, pitch: 0, jump: false, hook: false });
+    expect(player.vault === null).toBe(true);
+  }
+  expect(player.position.z).toBeLessThan(-477);
+  expect(player.position.y).toBeCloseTo(-21.5, 1);
+});
+
+test("Pim stops when they run straight at a railing, and keeps their speed along it at a slant", () => {
+  const pace = (degrees: number) => {
+    const player = createPlayer(new Vector3(-95, -21.4, -500.9));
+    // The gangway runs this way from the mole to the cliff.
+    const along = Math.atan2(8.8, -3.5);
+    for (let i = 0; i < 1.5 / STEP; i++) step(player, { move: { x: 0, y: 1 }, yaw: along - (degrees * Math.PI) / 180, pitch: 0, jump: false, hook: false });
+    return Math.hypot(player.velocity.x, player.velocity.z);
+  };
+  expect(pace(90)).toBeLessThan(0.5);
+  expect(pace(80)).toBeLessThan(2.5);
+  expect(pace(20)).toBeGreaterThan(9);
 });
