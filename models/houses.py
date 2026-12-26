@@ -110,17 +110,21 @@ def flue():
 
 
 def skylight():
-    """A ridge of glass on a low curb, 2 m by 3.2 m. Half of it is lit."""
+    """A ridge of glass on a low curb, 2 m by 3.2 m. A pane or two on each side is lit."""
     part = Part("house_skylight")
     part.box((0, 0, 0.2), (2.0, 3.2, 0.44), "lead")
     for s in (-1, 1):
         for k in range(4):
             y0, y1 = -1.55 + k * 0.775, -1.55 + (k + 1) * 0.775
             corners = [(s * 0.95, y0, 0.42), (s * 0.95, y1, 0.42), (0, y1, 1.0), (0, y0, 1.0)]
-            part.add(corners, [(0, 1, 2, 3) if s > 0 else (3, 2, 1, 0)], "skylight" if (k + (s > 0)) % 3 == 0 else "night")
+            part.add(corners, [(0, 1, 2, 3) if s > 0 else (3, 2, 1, 0)], "skylight" if k == (1 if s > 0 else 2) else "night")
         for k in range(5):
             y = -1.55 + k * 0.775
             part.beam((s * 0.97, y, 0.44), (0, y, 1.03), 0.06, "lead")
+        for k in range(8):
+            y = -1.356 + k * 0.3875
+            part.beam((s * 0.96, y, 0.43), (0, y, 1.02), 0.03, "lead")
+        part.beam((s * 0.48, -1.55, 0.725), (s * 0.48, 1.55, 0.725), 0.035, "lead")
     for y in (-1.56, 1.56):
         part.add([(-0.95, y, 0.42), (0.95, y, 0.42), (0, y, 1.0)], [(0, 1, 2)], "lead")
     part.box((0, 0, 1.03), (0.16, 3.24, 0.08), "lead")

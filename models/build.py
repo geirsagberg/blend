@@ -19,6 +19,7 @@ import city  # noqa: E402
 import hills  # noqa: E402
 import houses  # noqa: E402
 import pim  # noqa: E402
+import yards  # noqa: E402
 
 MODELS = {
     "pim-right-with-pom": pim.build_right,
@@ -76,6 +77,7 @@ MODELS = {
     "grapple": city.grapple,
     **hills.MODELS,
     **houses.MODELS,
+    **yards.MODELS,
 }
 
 # Each place has its models in a file of its own, listed there in `MODELS`.

@@ -1,0 +1,188 @@
+"""What stands on the ground between the ordinary houses, and the arch that carries a house over a lane. The solid parts are
+repeated in `game/world/yards.ts` and have to match.
+
+Everything stands at z = 0 with its back to a wall at y = 0, and faces -y."""
+
+import math
+import random
+
+from houses import PALETTE, TAU, hoop
+from kit import Part, rounded_path
+from places.market_street import barrel
+
+PALETTE |= {
+    "soot": "#26231f",
+    "canvas_moss": "#434831",
+    "canvas_red": "#5a1c20",
+}
+
+
+def crate(part, x, y, z, size, turn=0.0):
+    """A crate of slats with a frame around it."""
+    w, d, h = size
+    part.at(x, y, z, rz=turn)
+    part.box((0, 0, h / 2), (w - 0.06, d - 0.06, h - 0.04), "wood")
+    for s in (-1, 1):
+        for t in (-1, 1):
+            part.box((s * (w / 2 - 0.04), t * (d / 2 - 0.04), h / 2), (0.09, 0.09, h), "wood")
+        for k in (0.07, 0.93):
+            part.box((0, s * (d / 2 - 0.02), h * k), (w, 0.05, 0.1), "wood")
+            part.box((s * (w / 2 - 0.02), 0, h * k), (0.05, d, 0.1), "wood")
+        part.beam((-w / 2 + 0.08, s * (d / 2 - 0.02), 0.1), (w / 2 - 0.08, s * (d / 2 - 0.02), h - 0.1), 0.07, "wood")
+    part.at()
+
+
+def crates():
+    part = Part("yard_crates")
+    crate(part, -0.65, -0.65, 0, (1.2, 0.9, 0.85))
+    crate(part, 0.7, -0.6, 0, (1.1, 0.9, 0.85), 0.06)
+    crate(part, -0.5, -0.62, 0.85, (1.0, 0.8, 0.7), -0.1)
+    crate(part, 1.75, -0.7, 0, (0.8, 0.8, 0.6), 0.3)
+    return part.build()
+
+
+def barrels():
+    part = Part("yard_barrels")
+    for x, y in ((-0.8, -0.45), (-0.08, -0.42), (0.62, -0.5), (-0.4, -1.1)):
+        barrel(part, x, y, r=0.34, h=0.95)
+    return part.build()
+
+
+def coal():
+    """A bin of planks against the wall, heaped with coal, and a shovel."""
+    part = Part("yard_coal")
+    rng = random.Random(3)
+    for s in (-1, 1):
+        for k in range(4):
+            part.box((s * 1.5, -0.95, 0.16 + k * 0.28), (0.08, 1.9, 0.26), "wood")
+        part.box((s * 1.5, -1.86, 0.6), (0.14, 0.14, 1.3), "wood")
+    for k in range(2):
+        part.box((0, -1.88, 0.16 + k * 0.28), (2.95, 0.08, 0.26), "wood")
+    part.blob((0, -0.75, 0.25), (1.42, 1.15, 0.95), "soot", bumps=0.25, freq=2.5, seed=4, rings=8, sides=14, smooth=False)
+    for _ in range(16):
+        x, r = rng.uniform(-1.6, 1.6), rng.uniform(0.05, 0.12)
+        part.blob((x, rng.uniform(-2.5, -1.95), r * 0.6), (r, r, r), "soot", rings=3, sides=5, smooth=False)
+    part.beam((0.9, -1.0, 0.95), (1.15, -1.75, 1.6), 0.045, "wood")
+    part.box((0.87, -0.9, 0.88), (0.28, 0.34, 0.03), "iron")
+    return part.build()
+
+
+def wheel(part, x, y, r):
+    """A cart wheel in the plane x."""
+    rim = [(x, y + r * math.cos(TAU * i / 16), r + r * math.sin(TAU * i / 16)) for i in range(17)]
+    part.tube(rim, 0.05, "wood", 5, caps=False, smooth=False)
+    part.tube([(x - 0.12, y, r), (x + 0.12, y, r)], 0.1, "iron", 8)
+    for i in range(8):
+        a = TAU * i / 8
+        part.beam((x, y, r), (x, y + r * math.cos(a), r + r * math.sin(a)), 0.045, "wood")
+
+
+def cart():
+    """A handcart that rests on its shafts, with sacks and a crate under a sheet of canvas."""
+    part = Part("yard_cart")
+    for s in (-1, 1):
+        wheel(part, s * 0.72, -1.0, 0.52)
+        part.beam((s * 0.42, 0.1, 0.78), (s * 0.36, -3.2, 0.1), 0.09, "wood")
+        part.box((s * 0.6, -0.95, 0.98), (0.05, 2.0, 0.3), "wood")
+    part.beam((-0.4, -3.1, 0.12), (0.4, -3.1, 0.12), 0.06, "wood")
+    part.box((0, -1.0, 0.52), (1.4, 0.09, 0.09), "iron")
+    for k in range(5):
+        part.box((-0.48 + k * 0.24, -0.95, 0.8), (0.22, 2.0, 0.05), "wood")
+    for x, y, z, r in ((-0.25, -0.5, 1.02, 0.36), (0.28, -0.7, 1.0, 0.34), (0.0, -0.6, 1.32, 0.33), (-0.1, -1.4, 0.98, 0.32)):
+        part.blob((x, y, z), (r, r * 1.25, r * 0.6), "canvas_moss", bumps=0.08, freq=3, seed=int(r * 100), rings=6, sides=10)
+    return part.build()
+
+
+def spares():
+    """Lengths of main, stacked on timber until someone needs them."""
+    part = Part("yard_spares")
+    for x in (-1.1, 1.1):
+        part.box((x, -0.85, 0.06), (0.16, 1.7, 0.12), "wood")
+        part.box((x, -1.68, 0.2), (0.12, 0.12, 0.24), "wood")
+    for y, z in ((-0.35, 0.37), (-0.87, 0.37), (-1.39, 0.37), (-0.61, 0.82), (-1.13, 0.82)):
+        part.tube([(-1.75, y, z), (1.75, y, z)], 0.25, "glazed", 12, caps=False)
+        part.tube([(-1.7, y, z), (1.7, y, z)], 0.2, "soot", 10)
+        part.tube([(1.55, y, z), (1.78, y, z)], 0.285, "collar", 12, caps=False, smooth=False)
+    return part.build()
+
+
+def run():
+    """A steam main along a wall, 4 m of it on an iron saddle."""
+    part = Part("yard_run")
+    part.tube([(-2, -0.55, 0.75), (2, -0.55, 0.75)], 0.3, "glazed", 12, caps=False)
+    part.tube([(-0.1, -0.55, 0.75), (0.1, -0.55, 0.75)], 0.36, "collar", 12, caps=False, smooth=False)
+    part.tube([(-2, -0.16, 1.3), (2, -0.16, 1.3)], 0.07, "iron", 6, caps=False)
+    part.box((0, -0.5, 0.24), (0.16, 0.5, 0.48), "iron")
+    part.box((0, -0.5, 0.05), (0.4, 0.8, 0.1), "house_coping")
+    return part.build()
+
+
+def run_end(s):
+    """Where the main dives into the ground, with a valve on it. The main ends at x = 0 and goes down at x = 0.9 to the side `s`."""
+    part = Part("yard_run_end")
+    part.tube(rounded_path([(0, -0.55, 0.75), (s * 0.9, -0.55, 0.75), (s * 0.9, -0.55, -0.1)], 0.4, 4), 0.3, "glazed", 12, caps=False)
+    part.tube([(s * 0.9, -0.55, 0), (s * 0.9, -0.55, 0.14)], 0.4, "collar", 12, smooth=False)
+    part.tube([(s * 0.35, -0.55, 0.9), (s * 0.35, -0.55, 1.35)], 0.06, "iron", 8)
+    ring = [(s * 0.35 + 0.24 * math.cos(TAU * i / 14), -0.55 + 0.24 * math.sin(TAU * i / 14), 1.35) for i in range(15)]
+    part.tube(ring, 0.03, "canvas_red", 5, caps=False)
+    for a in (0, math.pi / 2):
+        x, y = 0.24 * math.cos(a), 0.24 * math.sin(a)
+        part.beam((s * 0.35 - x, -0.55 - y, 1.35), (s * 0.35 + x, -0.55 + y, 1.35), 0.04, "canvas_red")
+    return part.build()
+
+
+SPAN, SPRING, CROWN, TOP, DEEP = 3.5, 2.6, 5.3, 8.4, 16.0
+
+
+def arch():
+    """A house stands over a lane on this: a brick vault 7 m wide and 5.3 m high, 16 m from end to end. Its middle is at y = 0 and
+    its feet reach 2 m below the lane."""
+    part = Part("yard_arch")
+    half, steps = 4.2, 12
+    curve = [(-SPAN * math.cos(math.pi * i / steps), SPRING + (CROWN - SPRING) * math.sin(math.pi * i / steps)) for i in range(steps + 1)]
+    line = [(-SPAN, -2.0), *curve, (SPAN, -2.0)]
+    for y, s in ((-DEEP / 2, 1), (DEEP / 2, -1)):
+        for sx in (-1, 1):
+            quad = [(sx * half, y, -2), (sx * SPAN, y, -2), (sx * SPAN, y, SPRING), (sx * half, y, SPRING)]
+            part.add(quad, [(0, 1, 2, 3) if sx * s < 0 else (3, 2, 1, 0)], "brick")
+        for (ax, az), (bx, bz) in zip(curve, curve[1:]):
+            # The bricks over the arch, in strips up to the top.
+            left, right = (-half if ax == curve[0][0] else ax), (half if bx == curve[-1][0] else bx)
+            quad = [(ax, y, az), (bx, y, bz), (right, y, TOP), (left, y, TOP)]
+            part.add(quad, [(0, 1, 2, 3) if s > 0 else (3, 2, 1, 0)], "brick")
+        for sx in (-1, 1):
+            tri = [(sx * SPAN, y, SPRING), (sx * half, y, SPRING), (sx * half, y, TOP)]
+            part.add(tri, [(0, 1, 2) if sx * s > 0 else (2, 1, 0)], "brick")
+        # Dressed stones around it, the one in the middle larger.
+        for i in range(13):
+            a = math.pi * (i + 0.5) / 13
+            x, z = -(SPAN + 0.22) * math.cos(a), SPRING + (CROWN - SPRING + 0.22) * math.sin(a)
+            tilt = math.atan2((CROWN - SPRING) * math.cos(a), SPAN * math.sin(a))
+            part.at(x, y - s * 0.05, z, ry=-tilt)
+            part.box((0, 0, 0), (0.78, 0.22, 0.75 if i == 6 else 0.5), "house_coping")
+            part.at()
+        for sx in (-1, 1):
+            for k in range(9):
+                part.box((sx * (SPAN + 0.24), y - s * 0.05, -1.75 + k * 0.51), (0.62 if k % 2 else 0.44, 0.22, 0.49), "house_coping")
+    for (ax, az), (bx, bz) in zip(line, line[1:]):
+        part.add([(ax, -DEEP / 2, az), (bx, -DEEP / 2, bz), (bx, DEEP / 2, bz), (ax, DEEP / 2, az)], [(0, 3, 2, 1)], "brick")
+    # Ribs and a lamp under the vault.
+    for y in (-4, 4):
+        part.tube([(x * 0.985, y, z - 0.05) for x, z in curve], 0.13, "iron", 4, caps=False, smooth=False)
+    part.beam((0, 0, CROWN), (0, 0, CROWN - 0.9), 0.04, "iron")
+    part.tube([(0, 0, CROWN - 0.85), (0, 0, CROWN - 1.05)], [0.07, 0.34], "iron", 12, smooth=False)
+    part.tube([(0, 0, CROWN - 1.02), (0, 0, CROWN - 1.16)], [0.15, 0.1], "lamp", 10)
+    return part.build()
+
+
+MODELS = {
+    "yard-crates": crates,
+    "yard-barrels": barrels,
+    "yard-coal": coal,
+    "yard-cart": cart,
+    "yard-spares": spares,
+    "yard-run": run,
+    "yard-run-end": lambda: run_end(1),
+    "yard-run-start": lambda: run_end(-1),
+    "yard-arch": arch,
+}

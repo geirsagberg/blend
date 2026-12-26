@@ -8,6 +8,7 @@ import { type Box, GROUND, PYLONS, QUAY, STAIR, STREET, TRACK_LENGTH, alongTrack
 import { AMBER, CITRUS, COVER, DANGER, ESTUARY, GRATE, MOSS, PALE, PATCH, RUNOFF, RUST, SALTS, SEVEN, THREE, TRAIN, TWELVE, type Spot, boxAt, matrixAt, random } from "./place";
 import { PLACES, placeAt } from "./places";
 import { SHAPES as COMMON, type Shape } from "./shapes";
+import { layYards } from "./yards";
 
 /** The ordinary street stands here until a place takes its ground. */
 const ordinary = !placeAt(-5, -240);
@@ -604,6 +605,7 @@ function layOut() {
   for (const place of PLACES) place.layOut(tools);
   // The houses come last, because they make room for everything that stands on them.
   buildHouses(tools, blocks);
+  layYards(tools, blocks);
   return tools;
 }
 

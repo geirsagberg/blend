@@ -39,7 +39,7 @@ export const SURFACES: Record<string, Surface> = {
   street: { map: "setts", tile: 2.6, color: "#55544f", rough: 0.62, bump: 1.2 },
   /** Smooth flagstones where people walk the most. */
   flags: { map: "slabs", tile: 3.4, color: "#6b6a66", rough: 0.55, stain: 0.3 },
-  ground: { map: "setts", tile: 4, color: "#3c3e40", rough: 0.75 },
+  ground: { map: "setts", tile: 4, color: "#3c3e40", rough: 0.75, soaked: 0.5 },
   ashlar: { map: "ashlar", tile: 2.2, color: "#8f8371", rough: 0.85, stain: 0.8 },
   /** Pale stone for copings and rims, worn smooth. */
   limestone: { map: "render", tile: 1.3, color: "#b3a68c", rough: 0.6, bump: 1.4, stain: 0.35 },
@@ -172,6 +172,8 @@ export const SURFACES: Record<string, Surface> = {
   // the houses of the lower city, painted in `houses.ts`
   house: { map: "brick", tile: 1.6, color: "#ffffff", rough: 0.8, stain: 0.3, kind: "house" },
   slates: { map: "concrete", tile: 1.9, color: "#ffffff", rough: 0.45, bump: 0.7, kind: "slates" },
+  pavement: { map: "slabs", tile: 3.4, color: "#4b4b49", rough: 0.5, bump: 1.3, stain: 0.3, soaked: 0.45 },
+  kerb: { map: "concrete", tile: 1.7, color: "#5f5c54", rough: 0.55, bump: 1.6, soaked: 0.45 },
   brick_house: { map: "brick", tile: 1.6, color: "#563b33", rough: 0.75, bump: 1.2, stain: 0.8 },
   brick_blue: { map: "brick", tile: 1.6, color: "#3c3d3f", rough: 0.7, bump: 1.2, stain: 0.8 },
   brick_tan: { map: "brick", tile: 1.6, color: "#574938", rough: 0.78, bump: 1.2, stain: 0.9 },
