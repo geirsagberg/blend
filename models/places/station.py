@@ -125,7 +125,8 @@ def hall():
     rim = [(x, max(z, -.9)) for x, z in BORE]
     n = len(rim)
     outline = [(LEFT, -.9), (LEFT, 4), (LEFT, SPRING)]
-    curve = arch(0, 60)
+    # It runs on behind the vault, which has more corners.
+    curve = arch(.35, 60)
     outline += [curve[round(60 * (i + 1) / (n - 5))] for i in range(n - 6)]
     outline += [(RIGHT, SPRING), (RIGHT, 4), (RIGHT, -.9)]
     face(p, rim, outline, BACK + .02, "station_brick")

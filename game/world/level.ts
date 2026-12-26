@@ -161,8 +161,11 @@ export const tunnelUnder = (x: number, z: number, reach: number) =>
 /** The land closes over a tunnel, and makes way where the branch comes out of it. */
 export function shapedLand(x: number, z: number, y: number) {
   const spots = branchBy(x, z);
-  for (const { at, inside } of spots) if (inside) y = Math.max(y, at.y + TUNNEL_TOP + 3 - Math.max(0, Math.hypot(at.x - x, at.z - z) - 4) * 1.3);
-  for (const { at, inside } of spots) if (!inside) y = Math.min(y, at.y - 2.2 + Math.max(0, Math.hypot(at.x - x, at.z - z) - 4) * 1.1);
+  const away = (at: Vector3) => Math.hypot(at.x - x, at.z - z);
+  // In front of a mouth it falls off steeply, so that it stays out of what is built there.
+  const covered = spots.length && spots.reduce((best, spot) => (away(spot.at) < away(best.at) ? spot : best)).inside;
+  for (const { at, inside } of spots) if (inside) y = Math.max(y, at.y + TUNNEL_TOP + 3 - Math.max(0, away(at) - 4) * (covered ? 1.3 : 3));
+  for (const { at, inside } of spots) if (!inside) y = Math.min(y, at.y - 2.2 + Math.max(0, away(at) - 4) * 1.1);
   return y;
 }
 
