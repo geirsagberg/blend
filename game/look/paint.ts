@@ -150,6 +150,7 @@ vec3 glowColor = diffuse;
   float pane3 = hash(vec3(floor(vec2(vCloth.x * 45., vCloth.y * 9.)), vOne * 50.));
   diffuseColor.rgb = mix(diffuseColor.rgb * (.30 + .30 * pane3) * mix(.7, 1.15, fbm(vWorld * .4)), vec3(.05), bar);
   roughHere = mix(.18, .6, bar);
+  glowColor = diffuseColor.rgb * (1. - bar) * 3.4 * uSunColor / 3.6;
 #elif KIND == 4 // a football pitch: mown bands and painted lines
   if (flatN.y > .5) {
     float blade = noise(vSpot * vec3(38., 1., 38.)) * .5 + noise(vSpot * vec3(9., 1., 9.)) * .5;

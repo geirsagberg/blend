@@ -5,6 +5,7 @@ import type { Tools } from "../city";
 import type { Box } from "../level";
 import type { Shape } from "../shapes";
 import { marketStreet } from "./market-street";
+import { orchards } from "./orchards";
 
 /** A spot to look from. `stand` is where the feet are, and the angles are in radians.
  * `at` is the moment of its picture in seconds, which decides where the trains are. */
@@ -30,7 +31,7 @@ export type Place = {
   layOut(tools: Tools): void;
 };
 
-export const PLACES: Place[] = [marketStreet];
+export const PLACES: Place[] = [marketStreet, orchards];
 
 /** The place at a spot on the map, or one within `wide` and `deep` of it. */
 export const placeAt = (x: number, z: number, wide = 0, deep = 0) =>
