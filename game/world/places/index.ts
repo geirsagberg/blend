@@ -35,6 +35,8 @@ export type Place = {
   floors?: Box[];
   /** The solid parts of its own models. */
   shapes?: Record<string, Shape[]>;
+  /** What its shore sounds like: spots on the map where waves lap against stone, and the old wood there that creaks. */
+  shore?: { laps: [x: number, z: number][]; creaks?: Vector3 };
   /** Models of its own whose shadows nobody would miss, such as creepers and distant trees. */
   shadowless?: string[];
   layOut(tools: Tools): void;

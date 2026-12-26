@@ -241,6 +241,7 @@ export const harbor: Place = {
     quay: { stand: [-1.5, QUAY_TOP, -442], yaw: 0, pitch: 0.093, weather: "ebb" },
     "from-the-line": { stand: [-23, 24, -350], yaw: 0, pitch: -0.3, weather: "ebb" },
   },
+  shore: { laps: [[12, -457], [30, -457], [48, -457], [66, -457], [-8, -480], [-40, -500], [-76, -468]], creaks: new Vector3(SHIP.x, -20, SHIP.z) },
   floors: [boxAt((x0 + x1) / 2, ROOF, (z0 + z1) / 2, x1 - x0, 25, z1 - z0)],
   shapes: {
     "harbor-ship": hull, "harbor-cradles": cradles, "harbor-ramp": ramp, "harbor-house": [...house, ...quay], "harbor-ferry": ferry, "harbor-shore": shore,
