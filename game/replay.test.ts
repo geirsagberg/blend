@@ -17,6 +17,6 @@ test("the last seconds play again exactly as they were, also on the line and the
     const again = replay(JSON.parse(JSON.stringify(recorder.recording())), () => steps++);
     expect(again.position).toEqual(player.position);
     expect(again.velocity).toEqual(player.velocity);
-    expect(steps * STEP).toBeGreaterThanOrEqual(Math.min(10, i * STEP) - 1e-6);
+    expect(steps * STEP).toBeGreaterThanOrEqual(Math.min(30, i * STEP) - 1e-6);
   }
 });

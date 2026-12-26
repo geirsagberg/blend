@@ -34,7 +34,7 @@ Pause with P, circle what is wrong, press R and type a line. `bun run play` keep
 
 - `picture.png` is the picture with the drawing on it.
 - `report.json` says where Pim is, and which material, solid box and models are behind each stroke. `again` is the command that takes the picture again.
-- `replay.json` holds the last ten seconds of input. `bun run replay reports/<report>` plays them again step for step, and `replay` in [`replay.ts`](game/replay.ts) does the same in a test.
+- `replay.json` holds the last thirty seconds of input. `bun run replay reports/<report>` plays them again step for step, and `replay` in [`replay.ts`](game/replay.ts) does the same in a test.
 
 ## Look and sound
 

@@ -8,7 +8,7 @@ import { placeAt } from "./world/places";
 export type Recording = { start: Player; inputs: [steps: number, x: number, y: number, yaw: number, pitch: number, jump: boolean, hook: boolean][] };
 
 /** Seconds that a recorder remembers, and steps between the moments a recording can start at. */
-const [MEMORY, PART] = [10, 120];
+const [MEMORY, PART] = [30, 120];
 
 /** Remembers the last seconds of play. */
 export function createRecorder() {
@@ -26,7 +26,7 @@ export function createRecorder() {
     },
     /** Call it for every picture, with the seconds since the one before. */
     picture(elapsed: number) {
-      pictures = [...pictures, elapsed * 1000].slice(-60 * MEMORY);
+      pictures = [...pictures, elapsed * 1000].slice(-120 * MEMORY);
     },
     recording: (): Recording | null => (parts.length ? { start: JSON.parse(parts[0].start), inputs: parts.flatMap(({ inputs }) => inputs) } : null),
     /** Milliseconds between pictures. */
