@@ -6,13 +6,15 @@
 
 ## Workflow
 
-- Commit to `main` and push. Use a branch only when asked for one.
-- Agents may publish Blend to GitHub Pages.
-- Astra 6.3 reviews movement, picture and sound before they are called done. Give it a captured clip with audio, not only stills.
+- Commit to `main` and push. Every push publishes the game to GitHub Pages, and agents may do that.
+- Astra 6.3 reviews changes to movement, picture and sound before that push. Give it a captured clip with audio, not only stills. Other changes go straight out.
+- Build a new place on its own branch and merge it with `--no-ff`, so one revert takes it out again.
+- Run captures through `lockf -k /tmp/blend-capture.lock`. Agents share one graphics card, and frame times are wrong when two run at once.
 - Rendered video stays out of Git.
 
 ## What good means here
 
+- **It stays quick.** Every view draws in under 16 ms on the Mac mini.
 - **Movement comes first.** Carry momentum between running, swinging and landing. Player input always wins over an animation, and the camera never turns on its own.
 - **Arms obey anatomy.** Shoulder to wrist never exceeds 55 cm, the elbow bends, and hands touch what they appear to touch. The arms leave the view when nothing needs them.
 - **Solar above, steam below.** Every scene shows which of the two it belongs to.
