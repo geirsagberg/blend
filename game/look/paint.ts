@@ -287,7 +287,9 @@ vec3 glowColor = diffuse; float wetness = max(uWet, uSoaked);
   for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) {
     vec2 c7 = floor(q7) + vec2(x, y); if (any(lessThan(c7, vec2(0.))) || any(greaterThan(c7, vec2(2.)))) continue;
     float h7 = hash(vec3(c7, floor(vSpot.x * .3) + vOne * 9.)), a7 = h7 * 6.28318;
-    vec2 d7 = mat2(cos(a7), sin(a7), -sin(a7), cos(a7)) * (q7 - c7 - .5 - (vec2(fract(h7 * 13.), fract(h7 * 29.)) - .5) * .5);
+    vec2 off7 = q7 - c7 - .5 - (vec2(fract(h7 * 13.), fract(h7 * 29.)) - .5) * .5;
+    if (dot(off7, off7) > .4356) continue; // no leaf reaches further than .66
+    vec2 d7 = mat2(cos(a7), sin(a7), -sin(a7), cos(a7)) * off7;
     float in7 = 1. - length(vec2(d7.x / .66, d7.y / (.30 * (1. - .5 * d7.x))));
     if (in7 > 0.) { leafed = 1.; rib = vec2(d7.y, h7); }
   }
