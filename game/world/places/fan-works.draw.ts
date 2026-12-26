@@ -354,7 +354,7 @@ void main() {
     clear_ *= through;
     if (clear_ < .02) break;
   }
-  light *= mix(vec3(1.), vec3(1.1, .86, 1.5), outside);
+  light *= mix(vec3(1.), vec3(1.1, .86, light.b < 0. ? 1.5 : .85), outside);
   // Bright yellow stays yellow instead of bleaching.
   light /= 1. + .6 * max(0., light.r - .9);
   c = vec4(light, 1. - clear_);

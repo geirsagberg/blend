@@ -104,7 +104,7 @@ export const fanWorks: Place = {
       if (center.y < -28) continue;
       // The turn into the side bore is open.
       const bored = i === 28 || i === 29;
-      const spans = bored ? [[-0.5, 6.3], [9.7, 28.5]] : [[-0.5, 28.5]];
+      const spans = bored ? [[-0.5, 6.3], [9.7, 29.3]] : [[-0.5, 29.3]];
       for (const [a, b] of spans) {
         // Beside the passage around the rotor the lining is thin.
         const thick = bored && a < 0 ? 0.6 : 2;
@@ -140,6 +140,10 @@ export const fanWorks: Place = {
     }
     solid.push(
       steel(29.85, 1, 19, 1.4, 12, 19),
+      // The wall over, under and behind the way into the side bore.
+      steel(29.85, 1, 7, 1.4, 4.6, 5),
+      steel(29.85, -7.1, 7, 1.4, 4.3, 5),
+      steel(29.85, -3.6, 5.5, 1.4, 3.6, 2),
       steel(28.15, -3.75, 5, 2.7, 3.25, 1.4),
       steel(32.23, -7, 8, 6.36, 0.25, 3),
       steel(32.23, -3.6, 8, 6.36, 0.4, 3),
@@ -252,12 +256,13 @@ export const WALKS: { from: Spot; to: Spot; wide: number; guards: number[] }[] =
   { from: [-14.2, -23.46, 70.2], to: [-34.5, -23.5, 51.98], wide: 2, guards: [1, -1] },
   { from: [-34.5, -23.5, 51.98], to: [-35.1, -23.5, 51.44], wide: 2, guards: [1] },
   { from: [-35, -23.5, 52], to: [-34.65, -23.48, 51], wide: 1.8, guards: [1] },
-  { from: [-34.65, -23.48, 51], to: [-28, -23.2, 32.4], wide: 1.8, guards: [1, -1] },
-  { from: [-28.6, -23.2, 33.2], to: [-27.3, -23.09, 32.5], wide: 1.8, guards: [1] },
-  { from: [-27.3, -23.09, 32.5], to: [-19.4, -22.4, 28.25], wide: 1.8, guards: [1, -1] },
-  { from: [-19.4, -22.4, 28.25], to: [-18.2, -22.3, 27.6], wide: 1.8, guards: [-1] },
-  { from: [-18.2, -22.3, 28.4], to: [-18.2, -22.3, 27.4], wide: 1.8, guards: [-1] },
-  { from: [-18.2, -22.3, 27.4], to: [-18.2, -22.3, 20], wide: 1.8, guards: [1, -1] },
+  { from: [-34.65, -23.48, 51], to: [-28.43, -23.22, 33.6], wide: 1.8, guards: [1, -1] },
+  { from: [-28.43, -23.22, 33.6], to: [-28.1, -23.2, 32.7], wide: 1.8, guards: [1] },
+  { from: [-28.6, -23.2, 33.2], to: [-27.3, -23.09, 32.91], wide: 1.8, guards: [1] },
+  { from: [-27.3, -23.09, 32.91], to: [-19.4, -22.4, 31.17], wide: 1.8, guards: [1, -1] },
+  { from: [-19.4, -22.4, 31.17], to: [-18.2, -22.3, 30.9], wide: 1.8, guards: [-1] },
+  { from: [-18.2, -22.3, 31.8], to: [-18.2, -22.3, 30.3], wide: 1.8, guards: [-1] },
+  { from: [-18.2, -22.3, 30.3], to: [-18.2, -22.3, 20], wide: 1.8, guards: [1, -1] },
   { from: [-18.2, -22.3, 20], to: [-18.2, -22.3, 18.2], wide: 1.8, guards: [1] },
   { from: [-19.1, -22.3, 19], to: [-17.3, -22.3, 19], wide: 1.6, guards: [1] },
   { from: [-17.3, -22.3, 19], to: [-10, -22.3, 19], wide: 1.6, guards: [1, -1] },
