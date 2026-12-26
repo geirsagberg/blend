@@ -89,7 +89,7 @@ vec3 flatN = normalize(vSpotNormal), tone = vec3(1.);
 vec3 worldFlat = normalize(inverseTransformDirection(normalize(vNormal) * (gl_FrontFacing ? 1. : -1.), viewMatrix));
 vec3 w3 = sides(flatN), spot = vSpot / uTile;
 vec4 relief = vec4(.5, .5, .5, 1.);
-float lift = 0., glowing = uGlow, wetHere = 0., standing = 0.;
+float lift = 0., glowing = uGlow, wetHere = 0., standing = 0., pooled = 0.;
 #ifdef MAPPED
   tone = threeSides(uMap, spot, w3) * 4.;
 #endif
@@ -242,14 +242,14 @@ ${SLATES}
     float damp = uWet * mix(.55, 1., level);
     diffuseColor.rgb *= mix(1., .55, damp * (1. - metalHere) * step(glowing, .01));
     roughHere = mix(roughHere, roughHere * .6, damp);
-    standing = KIND == 4 || KIND == 7 ? 0. : puddle * smoothstep(.05, .6, uWet);
+    standing = KIND == 4 || KIND == 7 ? 0. : max(pooled, puddle * smoothstep(.05, .6, uWet));
     roughHere = mix(roughHere, .05, standing);
     bumpN = normalize(mix(bumpN, flatN, standing * .92));
     // Drops ring out where water stands.
     vec2 cell_ = vWorld.xz * 3.1; vec2 id_ = floor(cell_); float h_ = hash(vec3(id_, 4.)), age_ = fract(uTime * 1.3 + h_ * 7.);
     float ring_ = length(fract(cell_) - .5) - age_ * .45;
     bumpN = normalize(bumpN + vec3(1., 0., 1.) * sin(ring_ * 60.) * smoothstep(.06, .0, abs(ring_)) * (1. - age_) * .12 * uRain * level * step(.4, h_));
-    wetHere = KIND == 4 || KIND == 7 ? 0. : level * uWet * mix(.12, 1., standing);
+    wetHere = KIND == 4 || KIND == 7 ? 0. : level * max(pooled * .8, uWet * mix(.12, 1., standing));
   #endif
 #endif
 `;

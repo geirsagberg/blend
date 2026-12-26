@@ -155,7 +155,7 @@ export const SURFACES: Record<string, Surface> = {
   // the houses of the lower city, painted in `houses.ts`
   house: { map: "brick", tile: 1.6, color: "#ffffff", rough: 0.8, stain: 0.3, kind: "house" },
   slates: { map: "concrete", tile: 1.9, color: "#ffffff", rough: 0.45, bump: 0.7, kind: "slates" },
-  brick_house: { map: "brick", tile: 1.6, color: "#5e3a31", rough: 0.75, bump: 1.2, stain: 0.8 },
+  brick_house: { map: "brick", tile: 1.6, color: "#563b33", rough: 0.75, bump: 1.2, stain: 0.8 },
   brick_blue: { map: "brick", tile: 1.6, color: "#3c3d3f", rough: 0.7, bump: 1.2, stain: 0.8 },
   brick_tan: { map: "brick", tile: 1.6, color: "#574938", rough: 0.78, bump: 1.2, stain: 0.9 },
   stone_house: { map: "ashlar", tile: 2.2, color: "#5a5850", rough: 0.6, stain: 0.8 },

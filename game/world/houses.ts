@@ -99,7 +99,7 @@ function house({ build, trim, solid, vents, light }: Tools, block: Box, roll: ()
   const brick = kind === "homes" ? pick(0, 1, 1, 2, 4) : kind === "workshop" ? pick(0, 0, 1) : pick(0, 1, 2, 3);
   const bricks = ["brick_soot", "brick_house", "brick_dark", "brick_blue", "brick_tan"][brick];
   /** Few are awake, and some of them are busy. */
-  const awake = roll() < 0.3 ? 0.03 : 0.08 + 0.2 * roll() ** 2;
+  const awake = roll() < 0.25 ? 0.04 : 0.12 + 0.2 * roll();
 
   // ---------------------------------------------------------------- walls
   const wall = (corners: Vector3[], at: [number, number][], size: [number, number], front: number) => fronts.push({ corners, at, size, front, seed: (seed + fronts.length * 0.137) % 1, brick, awake });

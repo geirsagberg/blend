@@ -31,7 +31,7 @@ float opening(vec2 p, vec4 o) {
   return p.y > o.z ? (o.w > 50. ? p.y - o.z : length(p - vec2(0., middle)) - length(vec2(o.x, o.w))) : max(abs(p.x) - o.x, o.y - p.y);
 }
 vec3 bricks(float t) {
-  return t < .5 ? vec3(.040, .026, .022) : t < 1.5 ? vec3(.108, .040, .029) : t < 2.5 ? vec3(.051, .039, .042) : t < 3.5 ? vec3(.045, .047, .050) : vec3(.095, .066, .040);
+  return t < .5 ? vec3(.040, .026, .022) : t < 1.5 ? vec3(.092, .041, .031) : t < 2.5 ? vec3(.051, .039, .042) : t < 3.5 ? vec3(.045, .047, .050) : vec3(.095, .066, .040);
 }
 /** Lamps, columns and machines in warm haze, a few meters behind the glass. */
 float workshopGlow(vec2 at, vec2 slant, float seed) {
@@ -138,7 +138,7 @@ export const HOUSE_WALL = /* glsl */ `
     if (style == 0) behind = brick * .7 * shade_;
     else if (planks) {
       float plank = smoothstep(.015 + soft, 0., abs(fract(q.x / .24 + .5) - .5) * .24);
-      vec3 dye = fract(seed * 29.) < .5 ? vec3(.030, .060, .050) : vec3(.062, .034, .024);
+      vec3 dye = fract(seed * 29.) < .65 ? vec3(.040, .092, .076) : vec3(.098, .062, .038);
       behind = dye * tone * (1. - .6 * plank) * shade_;
       behind = mix(behind, dye * 2.2, smoothstep(.07, .05, abs(q.y - 1.1)));
     } else {
@@ -168,12 +168,15 @@ export const SLATES = /* glsl */ `
   vec2 k = floor(s / size), r = fract(s / size) * size;
   float h = hash(vec3(k, 7.)), h2 = fract(h * 57.);
   float gap = smoothstep(.02 + soft, .004, min(r.x, size.x - r.x)), lip = smoothstep(.03 + soft, .005, r.y), lit_ = smoothstep(.10 + soft, .04, r.y) - lip;
-  vec3 slate = mix(vec3(.026, .031, .038), vec3(.052, .057, .064), h) * mix(1., .8 + .5 * h2, .6);
+  vec3 slate = mix(vec3(.024, .030, .040), vec3(.054, .061, .072), h) * mix(1., .8 + .5 * h2, .6);
   // Broad stains, and moss where the water lingers.
   slate *= mix(.65, 1.35, patches);
   slate = mix(slate, vec3(.040, .044, .018), smoothstep(.56, .70, 1. - patches) * .55);
   diffuseColor.rgb = slate * mix(1., tone.g, .7) * (1. - show * .7 * max(gap, lip)) * (1. + show * 1.5 * lit_);
   bumpN = normalize(bumpN + show * (across * (h - .5) * .16 + up_ * ((h2 - .5) * .16 - lit_ * .5)));
-  roughHere = mix(.34, .56, fract(h * 13.)) + roughTone * .5;
+  roughHere = mix(.26, .5, fract(h * 13.)) + roughTone * .5;
+  // It rains so often here that water always lies on the level roofs.
+  pooled = level_ ? smoothstep(.49, .55, patches + (h - .5) * .10) * (1. - show * .7 * lip) : 0.;
+  diffuseColor.rgb *= 1. - .45 * pooled;
 }
 `;
