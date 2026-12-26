@@ -57,6 +57,19 @@ vec2 oct(vec3 n) { n /= abs(n.x) + abs(n.y) + abs(n.z); return n.z >= 0. ? n.xy 
 vec3 sides(vec3 n) { vec3 w = pow(abs(n), vec3(6.)); return w / (w.x + w.y + w.z); }
 vec3 threeSides(sampler2D t, vec3 p, vec3 w) { return texture(t, p.zy).rgb * w.x + texture(t, p.xz).rgb * w.y + texture(t, p.xy).rgb * w.z; }
 
+/** How high the sea stands at a spot, from 0 to 1. Every wave drags the next ones along, which sharpens the crests. */
+float waves(vec2 p, float fine) {
+  float turn, rate = .36, speed = 1., weight = 1., sum = 0., total = 0.;
+  for (int i = 0; i < 15; i++) {
+    turn = 2.25 + 1.05 * sin(float(i) * 2.4);
+    vec2 way = vec2(sin(turn), cos(turn)); float x = dot(way, p) * rate + uTime * speed, crest = exp(sin(x) - 1.);
+    p -= way * crest * cos(x) * weight * .9 / rate * .35;
+    sum += crest * weight; total += weight;
+    weight *= mix(.62, .84, fine); rate *= 1.29; speed *= 1.09;
+  }
+  return sum / total;
+}
+
 /** A lit room behind a window, seen at the right depth. Some have a curtain, some have someone in them. */
 vec3 room(vec2 at, vec3 view, float h) {
   vec2 deep = at + view.xy / max(.35, abs(view.z)) * .5;
@@ -214,6 +227,42 @@ vec3 glowColor = diffuse;
 #elif KIND == 12
   float tint12 = fract(vOne * 7.) * 5.;
   diffuseColor.rgb *= tint12 < 1.5 ? vec3(1.08, 1.03, .95) : tint12 < 2.5 ? vec3(1.18, .92, .62) : tint12 < 3.3 ? vec3(1.10, .74, .62) : tint12 < 4. ? vec3(.74, .92, .84) : vec3(.8);
+#elif KIND == 17 // the open sea in the evening: long swells with thin lines of foam. In a basin, where the tile is small, only ripples.
+  float away17 = length(vViewPosition), fine17 = smoothstep(260., 20., away17), step17 = .06 + away17 * .0025, open17 = step(.9, uTile);
+  vec2 at17 = vWorld.xz / uTile;
+  // It comes on near the weir, and leaves the rest of the estuary its plain water.
+  float near17 = smoothstep(4., 20., cameraPosition.x) * smoothstep(-425., -440., cameraPosition.z);
+  if (open17 * (1. - near17) > fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))))) discard;
+  float high17 = waves(at17, fine17), rise17 = 7. * uTile;
+  vec2 slant17 = (vec2(waves(at17 + vec2(step17, 0.), fine17), waves(at17 + vec2(0., step17), fine17)) - high17) * rise17 / (step17 * uTile);
+  bumpN = normalize(vec3(-slant17.x, 1.7 + 2. * smoothstep(60., 600., away17) + 3. * (1. - open17), -slant17.y));
+  diffuseColor.rgb = mix(vec3(.040, .14, .165), vec3(.07, .27, .28), smoothstep(.2, .66, high17)) * mix(.75, 1., open17);
+  // Foam is drawn out into thin, broken lines, and gathers under the falls.
+  vec2 drift17 = vWorld.xz + (vec2(noise(vec3(vWorld.xz * .11, uTime * .05)), noise(vec3(vWorld.zx * .11, 7. + uTime * .05))) - .5) * 16.;
+  float web17 = abs(noise(vec3(drift17 * .085, uTime * .03)) - .5), lace17 = noise(vec3(vWorld.xz * 1.7, uTime * .3)) * .6 + noise(vec3(vWorld.xz * 5., uTime * .5)) * .4;
+  float foam17 = smoothstep(.045, .0, web17 - (lace17 - .5) * .1) * smoothstep(.3, .5, lace17 + (noise(vec3(vWorld.xz * .05, 3.)) - .5) * .7 + (high17 - .4) * .4) * open17;
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.85, .95, 1.), foam17 * .9);
+  roughHere = mix(mix(.12, .3, smoothstep(50., 600., away17)), .8, foam17); wetHere = .3 * (1. - open17);
+#elif KIND == 18 // concrete that the spray keeps wet. vCloth.x is how far along the path a spot is, and vCloth.y how far across.
+  float level18 = smoothstep(.6, .9, flatN.y);
+  float film18 = fbm(vec3(vCloth.x * .42, vCloth.y * 1.1, 1.)) + .22 * (noise(vec3(vCloth * 4.3, 6.)) - .5) - .05 * smoothstep(1.4, .2, abs(vCloth.y));
+  film18 = smoothstep(.43, .52, film18);
+  float bay18 = abs(fract(vCloth.x / 6.) - .5) * 6., seam18 = smoothstep(2.955, 2.975, bay18), form18 = abs(fract(vCloth.x / 1.5) - .5) * 1.5;
+  vec3 dry18 = diffuseColor.rgb;
+  diffuseColor.rgb *= mix(1.15, .42, film18 * level18) * (1. - .8 * seam18 * level18) * (1. - .35 * smoothstep(.72, .745, form18) * (1. - level18));
+  // A few yellow leaves have stuck to the wet floor along its edges.
+  vec2 cell18 = vCloth * 4.2; float leaf18 = hash(vec3(floor(cell18), 5.)), spin18 = leaf18 * 700.;
+  vec2 at18 = mat2(cos(spin18), sin(spin18), -sin(spin18), cos(spin18)) * (fract(cell18) - .5);
+  float fallen18 = level18 * step(mix(.985, .84, smoothstep(1.5, 2.4, abs(vCloth.y))), leaf18) * smoothstep(.02, -.02, length(at18 * vec2(1., 2.1 + 2. * abs(at18.x))) - .27);
+  diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.42, .22, .03), vec3(.2, .11, .03), fract(leaf18 * 91.)), fallen18); film18 *= 1. - fallen18;
+  // Algae follow the water down the wall, and the tide leaves a green band at its foot.
+  float weed18 = (1. - level18) * smoothstep(-18.5, -23.5, vWorld.y + 6. * (noise(vec3(vCloth.x * .5, 3., vWorld.y * .12)) - .5) + 3. * (noise(vec3(vCloth.x * 2.6, vWorld.y * .3, 1.)) - .5));
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.035, .05, .012) * (.6 + dry18 * 3.), weed18 * .85);
+  roughHere = mix(roughHere, mix(.6, .13, film18), level18);
+  // The low sun lies in the film of water.
+  vec3 ray18 = normalize(vWorld - cameraPosition);
+  float grazing18 = pow(1. - max(0., -dot(ray18, flatN)), 4.), towards18 = max(0., dot(normalize(ray18.xz), normalize(uSun.xz)));
+  glowColor = uSunColor; glowing = level18 * film18 * grazing18 * towards18 * towards18 * 1.5 * min(1.6, tone.g * tone.g) * smoothstep(.4, .62, noise(vec3(vCloth.x * .8, vCloth.y * 1.7, 4.)) * .7 + noise(vec3(vCloth * 6., 2.)) * .3) * sunThrough(vWorld, uSun);
 #elif KIND == 20 // a hillside. vCloth.x says how open the spot is to the sky, and vCloth.y is half the woods on it, or 1 on a far shore.
   float far20 = step(.75, vCloth.y), steep20 = 1. - flatN.y, broad20 = fbm(vSpot * .031 + 4.), tuft20 = noise(vSpot * vec3(.9, .5, .9)) * .6 + noise(vSpot * vec3(2.7, 1.2, 2.7)) * .4;
   float shore20 = smoothstep(-19., -25., vSpot.y + 5. * broad20) * step(vSpot.z, -470.);
@@ -245,14 +294,18 @@ vec3 glowColor = diffuse;
 #endif
 
 // Rain darkens, smooths, and stands in the low spots.
-#if KIND != 5 && KIND != 8
+#if KIND != 5 && KIND != 8 && KIND != 17
   float level = smoothstep(.75, .97, flatN.y);
   #ifdef HELD
     diffuseColor.rgb *= mix(1., .78, uWet); roughHere = mix(roughHere, roughHere * .55, uWet);
   #else
+  #if KIND == 18
+    float puddle = level * film18 * .8;
+  #else
     float puddle = level * smoothstep(.50, .62, fbm(vec3(vWorld.xz * .21, 2.)) + (uWet - .5) * .1);
+  #endif
     float damp = uWet * mix(.55, 1., level);
-    diffuseColor.rgb *= mix(1., .55, damp * (1. - metalHere) * step(glowing, .01));
+    diffuseColor.rgb *= mix(1., .55, damp * (1. - metalHere) * step(KIND == 18 ? 0. : glowing, .01));
     roughHere = mix(roughHere, roughHere * .6, damp);
     standing = KIND == 4 || KIND == 7 || KIND >= 20 ? 0. : puddle * smoothstep(.05, .6, uWet);
     roughHere = mix(roughHere, .05, standing);
@@ -294,6 +347,13 @@ float open_ = skyOpen(vWorld.y);
   open_ *= mix(.55, 1., smoothstep(-1., .6, worldFlat.y)); // undersides see little of the sky
 #endif
 irradiance *= open_; radiance *= open_ * open_;
+#if KIND == 17
+  // The backs of the waves hide most of the pale sky near the horizon, and each glint of the sun stays small.
+  radiance *= vec3(.62, .70, .62);
+  reflectedLight.directSpecular *= vec3(9., 5.6, 2.2) / (1. + 2.6 * dot(reflectedLight.directSpecular, vec3(.33)));
+#elif KIND == 18
+  reflectedLight.directSpecular /= 1. + 1.4 * dot(reflectedLight.directSpecular, vec3(.33));
+#endif
 #if KIND == 21
   // Leaves at the edge of a crown glow when the sun stands behind them.
   reflectedLight.directDiffuse += diffuseColor.rgb * uSunColor * sunThrough(vWorld, uSun) * pow(max(0., dot(normalize(vWorld - cameraPosition), uSun)), 4.) * smoothstep(-.3, .8, worldFlat.y) * .3;
@@ -355,7 +415,7 @@ export function texture(name: string, colors: boolean) {
 }
 export const texturesLoaded = () => Promise.all(loading);
 
-const KINDS = { room: 1, facade: 2, petal: 3, pitch: 4, water: 5, harlequin: 6, leaf: 7, pool: 8, hall: 9, net: 10, mark: 11, stucco: 12, slope: 20, canopy: 21 };
+const KINDS = { room: 1, facade: 2, petal: 3, pitch: 4, water: 5, harlequin: 6, leaf: 7, pool: 8, hall: 9, net: 10, mark: 11, stucco: 12, swell: 17, wet: 18, slope: 20, canopy: 21 };
 /** Pom's face is glazed, though the model calls it cream like cloth. */
 const HELD_NAMES: Record<string, string> = { cream: "mask", ceramic: "mask" };
 
@@ -370,7 +430,7 @@ export function paint(name: string, options: Options = {}) {
     THING: options.held ? 4 : options.line ? 3 : options.rides ? 2 : 1,
     ...(map && kind !== "mark" && { MAPPED: "" }),
     ...(rust && { RUSTS: "" }),
-    ...((kind === "harlequin" || kind === "petal" || kind === "leaf" || kind === "hall" || kind === "mark" || kind === "slope") && { USE_UV_: "" }),
+    ...((kind === "harlequin" || kind === "petal" || kind === "leaf" || kind === "hall" || kind === "mark" || kind === "slope" || kind === "wet") && { USE_UV_: "" }),
     ...((options.held || options.rides || options.runs || options.flaps || options.own) && { OWN_SPACE: "" }),
     ...(options.held && { HELD: "" }),
     ...(options.flaps && { FLAPS: "" }),

@@ -4,9 +4,11 @@ import math
 import random
 
 from city import leaves
-from kit import PALETTE, Part
+from hills import crown
+from kit import PALETTE, Part, bezier
+from mathutils import Vector, noise
 
-PALETTE.update(weir_foliage="#253f31", weir_lime="#b6aca0", weir_stone="#454748", weir_deep="#222a2b")
+PALETTE.update(weir_lime="#b6aca0", weir_rail="#2b2c2e", weir_flower="#cfcdbd", slope="#5f5e5b", weir_soffit="#a89070", weir_leaf="#8f9438", weir_leaf_dark="#5c6f2f")
 
 
 def arch():
@@ -19,7 +21,7 @@ def arch():
     for i in range(48):
         x, z = rim(i)
         u, v = rim(i + 1)
-        part.add([(x, -3.2, z), (u, -3.2, v), (u, 3.2, v), (x, 3.2, z)], [(0, 1, 2, 3)], "concrete_dark", True)
+        part.add([(x, -3.2, z), (u, -3.2, v), (u, 3.2, v), (x, 3.2, z)], [(0, 1, 2, 3)], "weir_soffit", True)
         for side in (-1, 1):
             y = side * 3.2
             part.add([(x, y, z), (x, y, 4.4), (u, y, 4.4), (u, y, v)], [(0, 1, 2, 3)[::side]], "weir_lime")
@@ -45,47 +47,77 @@ def arch():
 
 
 def post():
+    """A flat post on a bolted foot, 1.1 m high from the path to the top of the rail."""
     part = Part("weir_post")
-    part.box((0, 0, 0.02), (0.24, 0.22, 0.04), "steel")
-    for x in (-0.085, 0.085):
-        for y in (-0.075, 0.075):
-            part.tube([(x, y, 0.04), (x, y, 0.066)], 0.021, "zinc", 6, smooth=False)
-    part.box((0, 0, 0.428), (0.103, 0.105, 0.78), "steel", 0.82)
-    for z, r in ((0.35, 0.044), (0.815, 0.074)):
-        part.tube([(0, -0.074, z), (0, 0.074, z)], r, "steel", 12)
+    part.box((0, 0, 0.015), (0.27, 0.25, 0.03), "weir_rail")
+    for x in (-0.095, 0.095):
+        for y in (-0.085, 0.085):
+            part.tube([(x, y, 0.03), (x, y, 0.055)], 0.02, "zinc", 6, smooth=False)
+    part.box((0, 0, 0.42), (0.075, 0.095, 0.78), "weir_rail", 0.9)
+    for z, r in ((0.35, 0.034), (0.815, 0.053)):
+        part.tube([(0, -0.06, z), (0, 0.06, z)], r, "weir_rail", 12)
     return part.build()
 
 
-def rock():
-    """Fractured bedrock with a flat crown, one metre across and one metre high."""
-    part = Part("weir_rock")
-    rng = random.Random(432)
-    corners = [(-0.5, -0.29), (-0.36, -0.5), (0.27, -0.5), (0.5, -0.38),
-               (0.5, 0.35), (0.32, 0.5), (-0.37, 0.5), (-0.5, 0.21)]
-    verts = []
-    for z, k in ((-1, 1), (-0.37, 1), (-0.07, 0.93), (0, 0.81)):
-        for x, y in corners:
-            verts.append((x * k + rng.uniform(-0.06, 0.06), y * k + rng.uniform(-0.05, 0.05), z * rng.uniform(0.65, 1.25)))
-    faces = []
-    for i in range(24):
-        j = i + 1 if i % 8 != 7 else i - 7
-        faces += [(i, j, j + 8), (j + 8, i + 8, i)]
-    part.add(verts, faces + [tuple(range(24, 32))], "weir_stone")
+def rock(name, seed):
+    """A few leaning slabs of split bedrock, one metre across and one metre high. The game paints it like the hills."""
+    part = Part(name)
+    rng = random.Random(seed)
+    slabs = [(0, 0, 1.0, 0.36, 0.3)] + [(rng.uniform(-0.3, 0.3), rng.uniform(-0.3, 0.3), rng.uniform(0.45, 0.85), rng.uniform(0.2, 0.32), rng.uniform(0.18, 0.28)) for _ in range(4)]
+    for k, (x, y, high, wide, deep) in enumerate(slabs):
+        turn, lean = rng.uniform(-0.35, 0.35) + (k % 2) * 1.3, rng.uniform(0.05, 0.16)
+        verts, uvs, faces = [], [], []
+        sides, rings = 9, 7
+        for i in range(rings + 1):
+            t = i / rings
+            z = -1 + high * t if i < rings else -1 + high * 1.02
+            # Upright walls that break off to a sloping top.
+            round_ = 1 - 0.22 * t - 0.5 * max(0, t - 0.72) ** 1.3 * 2.6
+            for j in range(sides):
+                a = 2 * math.pi * j / sides
+                square = 1 / max(abs(math.cos(a)), abs(math.sin(a))) ** 0.55
+                n = noise.noise(Vector((math.cos(a) * 1.7, math.sin(a) * 1.7, t * 1.3 + seed + k * 7)))
+                r = square * round_ * (1 + 0.42 * n)
+                u, v = math.cos(a) * wide * r, math.sin(a) * deep * r
+                verts.append((x + u * math.cos(turn) - v * math.sin(turn) + lean * t * 0.6, y + u * math.sin(turn) + v * math.cos(turn), z + 0.1 * n * t))
+                uvs.append((0.45 + 0.5 * t + 0.3 * n, 1))  # exported as open to the sky, and no woods
+        for i in range(rings):
+            for j in range(sides):
+                p, q = i * sides + j, i * sides + (j + 1) % sides
+                faces += [(p, q, q + sides), (p, q + sides, p + sides)]
+        faces.append(tuple(range(rings * sides, (rings + 1) * sides)))
+        part.add(verts, faces, "slope", True, uvs)
     return part.build()
 
 
 def oak():
-    """Compact masses of leaves in shadow, sprays of small leaves on the outside."""
+    """An old oak 7 m tall that has grown in the wind. Its leaves can be seen one by one from the path."""
     part = Part("weir_oak")
     rng = random.Random(63)
-    part.tube([(0, 0, -0.6), (0.23, 0, 1.6), (0, 0, 3.7)], [0.31, 0.24, 0.14], "trunk", 6)
-    for i in range(8):
+    trunk = bezier((0, 0, -1), (0.1, 0, 0.9), (0.9, 0.1, 1.6), (0.7, 0, 3.2), 7)
+    part.tube(trunk, [0.46, 0.36, 0.3, 0.27, 0.25, 0.22, 0.19, 0.15], "trunk", 8)
+    for i in range(7):
         a = 2.4 * i
-        reach = 1.9 - i * 0.2
-        x, y, z = math.cos(a) * reach, math.sin(a) * reach, 3.4 + i * 0.32
-        part.tube([(0.18, 0, 1.35 + i * 0.24), (x * 0.7, y * 0.7, z - 1), (x, y, z)], [0.14, 0.08, 0.04], "trunk", 5)
-        part.blob((x, y, z), (1.72, 1.6, 1.36), "weir_foliage", bumps=0.4, freq=3, seed=i, rings=5, sides=7)
-        leaves(part, (x, y, z + 0.3), (1.82, 1.73, 1.34), 28, "pine" if i % 3 else "leaf", rng, 0.5)
+        reach = 2.9 - i * 0.24
+        tip = Vector((0.7 + math.cos(a) * reach, math.sin(a) * reach, 3.5 + i * 0.36))
+        start = Vector(trunk[3 + i % 5])
+        part.tube(bezier(start, start + Vector((math.cos(a) * 0.7, math.sin(a) * 0.7, 0.1)), tip - Vector((0, 0, 0.9)), tip, 5), [0.15, 0.12, 0.1, 0.08, 0.06, 0.03], "trunk", 6)
+        size = (1.45, 1.4, 0.92)
+        crown(part, tip + Vector((0, 0, 0.15)), [s * 0.62 for s in size], 3, rng, "canopy", 4, 7, 0.6)
+        leaves(part, tip + Vector((0, 0, 0.25)), size, 38, "weir_leaf" if i % 3 else "weir_leaf_dark", rng, 0.34)
+    return part.build()
+
+
+def shrub():
+    """A low bush 2 m across, full of white flowers."""
+    part = Part("weir_shrub")
+    rng = random.Random(17)
+    for i in range(4):
+        a, r = 1.7 * i, 0.55 if i else 0
+        center = (math.cos(a) * r, math.sin(a) * r, 0.45 + 0.16 * (i == 0))
+        part.blob(center, (0.62, 0.6, 0.5), "canopy_dark", 0.4, 1.8, i, 5, 7)
+        leaves(part, center, (0.76, 0.74, 0.62), 34, "weir_leaf" if i % 2 else "weir_leaf_dark", rng, 0.24)
+        leaves(part, (center[0], center[1], center[2] + 0.12), (0.84, 0.82, 0.62), 16, "weir_flower", rng, 0.075)
     return part.build()
 
 
@@ -100,4 +132,11 @@ def socket():
     return part.build()
 
 
-MODELS = {"weir-arch": arch, "weir-rock": rock, "weir-post": post, "weir-oak": oak, "weir-socket": socket}
+MODELS = {
+    "weir-arch": arch,
+    "weir-post": post,
+    "weir-oak": oak,
+    "weir-shrub": shrub,
+    "weir-socket": socket,
+    **{f"weir-rock-{i}": lambda i=i: rock(f"weir_rock_{i}", 11 + 5 * i) for i in range(3)},
+}

@@ -1,23 +1,24 @@
 import { CatmullRomCurve3, MathUtils, Quaternion, Vector3 } from "three";
 import type { Tools } from "../city";
-import { GRATE, matrixAt, random } from "../place";
+import { GRATE, boxAt, matrixAt, noise, random } from "../place";
 import { part } from "../shapes";
 import type { Place } from ".";
 
-const { lerp } = MathUtils;
+const { clamp, lerp, smoothstep } = MathUtils;
 // The convex side faces the basin so the falling sheet is visible looking along the rail.
 // Follow the end wall as the water pours outward past the two-metre nose.
 export function crest(t: number, r = 110, y = -11) {
   const a = lerp(0.113, 1.34, t);
   const drop = Math.min(7, 110 - r);
-  const end = (2.12 * drop - 0.07 * drop * drop) * (1 - MathUtils.smoothstep(t, 0, 0.15));
+  const end = (2.12 * drop - 0.07 * drop * drop) * (1 - smoothstep(t, 0, 0.15));
   return new Vector3(65 + r * Math.cos(a), y, -503 - r * Math.sin(a) + end);
 }
 
-// Distances along the inspection path, starting at the quay. It rises to the crest, then turns under the last arch.
+// Distances along the inspection path, starting at the quay. It rises to the crest, runs around the basin under two arches
+// and ends at a lookout above the far end of the falling water.
 const line = new CatmullRomCurve3([
   [101, -470], [102, -480], [117, -490], [144, -492], [158, -495], [170.7, -503],
-  [180, -523], [181, -546], [174, -574], [158, -601], [141, -618],
+  [180, -523], [181, -546], [174, -574], [160, -597], [145, -609], [128, -613.2], [108, -613.2], [88, -613.2],
 ].map(([x, z]) => new Vector3(x, 0, z)));
 export const length = Math.round(line.getLength() / 6) * 6;
 export function path(d: number, side = 0, up = 0) {
@@ -33,30 +34,46 @@ export const bridgeTurn = -Math.atan2(101, 75);
 export const bridge = (along: number, y: number, side = 0) =>
   new Vector3(along, y, side).applyAxisAngle(new Vector3(0, 1, 0), bridgeTurn).add(new Vector3(156.5, 0, -579.5));
 
-function road({ solid, put, mark }: Tools) {
+/** The rail, and how far from the middle of the path it stands. */
+export const RAIL = -2.72;
+function road({ solid, put, mark, build, trim }: Tools) {
   for (let i = 0; i <= length; i += 2) {
     const a = path(i), b = path(Math.min(i + 2, length));
     const turn = Math.atan2(a.x - b.x, a.z - b.z);
-    const post = path(i, -2.72, 0.22);
-    put("weir-post", { ...post, turn });
+    put("weir-post", { ...path(i, RAIL, 0.22), turn: i === length ? Math.PI / 2 : turn });
     if (i === length) break;
     if (i >= 66 && i % 6 === 0) {
       const grate = path(i + 0.4, -2.09);
       mark(GRATE, grate.x, grate.y, grate.z, 0.54, 0.76, turn, true);
     }
-    // The top of each collision box follows the grade. Overlap on the inside of bends keeps the floor continuous.
+    // Rain and spray run out through the wall, and the algae follow.
+    if (i >= 48 && i < 80 && i % 6 === 0) {
+      const mouth = path(i + 0.4, -3, -2.2);
+      trim("ink", part("ink", 0, 0, 0, 0.06, 0.55, 0.5)(matrixAt({ ...mouth, turn })));
+    }
+  }
+  // The top of each box follows the grade. They are short and overlap, so that the floor has no gaps where the path bends.
+  for (let i = 0; i < length; i++) {
+    const a = path(i), b = path(i + 1);
+    const turn = Math.atan2(a.x - b.x, a.z - b.z);
     for (const [side, up, wide, high, surface] of [
-      [1.1, 0, 8.2, 19, i < 60 ? "stair" : "concrete"], [-2.72, 1.1, 0.13, 1.1, "steel"], [2.725, 0.55, 0.45, 0.55, "rock"],
+      [1.2, 0, 8.4, 19, i < 60 ? "stair" : "concrete"], [RAIL, 1.07, 0.13, 1.07, "steel"], [2.725, 0.55, 0.45, 0.55, "rock"],
     ] as const) {
-      const start = path(i, side, up), end = path(i + 2, side, up);
-      const mid = start.clone().lerp(end, 0.5);
-      const floor = matrixAt({ ...mid, turn });
-      const span = start.distanceTo(end);
-      const box = part(surface, 0, 0, 0, wide, high, span + 0.08, Math.asin((end.y - start.y) / span))(floor);
+      const start = path(i, side, up), end = path(i + 1, side, up);
+      const floor = matrixAt({ ...start.clone().lerp(end, 0.5), turn });
+      const box = part(surface, 0, 0, 0, wide, high, 1.7, Math.asin((end.y - start.y) / a.distanceTo(b)))(floor);
       box.center.add(new Vector3(0, -high / 2, 0).applyQuaternion(box.turn));
       solid.push(box);
     }
   }
+  // Where it starts on the quay, the kerb ends in a stone.
+  const first = path(0, 2.72), next = path(1, 2.72);
+  build("weir_kerb", part("weir_kerb", 0, -0.1, 0, 0.56, 1.36, 0.4)(matrixAt({ ...first, turn: Math.atan2(first.x - next.x, first.z - next.z) })));
+  // The rail turns across the end of the path, to the rock on the other side.
+  const end = path(length, 0.2);
+  solid.push(part("steel", 0, 0.54, 0, 0.13, 1.07, 5.9)(matrixAt(end)));
+  for (const side of [-0.9, 0.95]) put("weir-post", { ...path(length, side, 0), turn: 0 });
+  build("weir_kerb", part("weir_kerb", 0.1, -9.4, 0, 0.5, 19.2, 6)(matrixAt(path(length))));
 }
 
 function viaduct({ put, solid, hold, build }: Tools) {
@@ -77,8 +94,8 @@ function viaduct({ put, solid, hold, build }: Tools) {
   // A short covered cut carries each end into the hillside.
   for (const s of [-1, 1]) {
     const end = matrixAt({ ...bridge(s * 63, 0), turn: bridgeTurn });
-    build("boards", part("boards", s * 2, 1.5, 0, 6, 7, 7)(end), part("boards", s * 2, 10.2, 0, 6, 1.2, 7)(end));
-    for (const side of [-1, 1]) build("weir_lime", part("weir_lime", s * 2, 7.3, side * 2.9, 6, 4.6, 1.2)(end));
+    build("drystone", part("drystone", s * 2, 1.5, 0, 6, 7, 7)(end), part("drystone", s * 2, 10.2, 0, 6, 1.2, 7)(end));
+    for (const side of [-1, 1]) build("drystone", part("drystone", s * 2, 7.3, side * 2.9, 6, 4.6, 1.2)(end));
     build("ink", part("ink", s * 2.7, 7.3, 0, 0.2, 4.6, 4.8)(end));
   }
   for (const x of [-63, -21, 21, 63]) {
@@ -90,60 +107,139 @@ function viaduct({ put, solid, hold, build }: Tools) {
   }
 }
 
-// The plain valley slope continues along all three sides of the cut. Closer to the path it gives way to a rock shelf.
-const shore = [
-  [-480, 111], [-487, 156], [-495, 169], [-508, 180], [-525, 186], [-550, 186],
-  [-577, 179], [-601, 165], [-617, 152], [-630, 134], [-640, 116],
-];
-export function ground(x: number, z: number) {
-  const i = Math.max(1, shore.findIndex(([at]) => z >= at));
-  const a = shore[i - 1], b = shore[i];
-  const edge = lerp(a[1], b[1], (z - a[0]) / (b[0] - a[0]));
-  const slope = -25.5 + (x - 116) * 0.8;
-  const back = x - edge;
-  const hill = -10 + back * (back < 0 ? 3.2 : 0.98) + 1.6 * Math.sin(x / 4 + z / 8);
-  const cape = Math.min((x - 102) * 1.32, (-z - 624) * 1.8, (x - 153) * -2.6) + 0.9 * Math.sin(x * 1.2 + z);
-  const join = MathUtils.smoothstep(Math.min(-480 - z, z + 640, 220 - x), 0, 9);
-  return lerp(slope, Math.max(-34, hill, cape), join);
+const middle = Array.from({ length: length + 1 }, (_, d) => path(d));
+/** The nearest spot on the path: how far along it is, and how far away on the side of the hill. Negative is on the side of the water. */
+function fromPath(x: number, z: number) {
+  let [d, best] = [0, Infinity];
+  middle.forEach((p, i) => {
+    const away = (p.x - x) ** 2 + (p.z - z) ** 2;
+    if (away < best) [d, best] = [i, away];
+  });
+  const [a, b] = [middle[Math.max(0, d - 1)], middle[Math.min(length, d + 1)]];
+  return { d, side: Math.sign((x - middle[d].x) * (a.z - b.z) + (z - middle[d].z) * (b.x - a.x)) * Math.sqrt(best) };
 }
+/** Straight lines between points, given as x and y. */
+const profile = (points: number[][], x: number) => {
+  const i = clamp(points.findIndex(([at]) => at > x), 1, points.length - 1);
+  const [[ax, ay], [bx, by]] = [points[i - 1], points[i]];
+  return lerp(ay, by, clamp((x - ax) / (bx - ax), 0, 1));
+};
+/** The top of the headland that holds the far end of the weir. */
+const HEADLAND = [[62, -33], [72, -24], [84, -13], [92, -7], [104, -1], [119, 5], [135, 9], [150, 11]];
+const SEABED = -34;
+/** Broken rock: slabs that lean the same way, with cracks between them. */
+const rugged = (x: number, y: number, z: number) => 5 * (Math.abs(noise((x + z * 0.5) / 5.5, (z + y * 0.6) / 13) - 0.5) - 0.22) + 1.6 * (noise(x / 2.3, z / 2.3 + 9) - 0.5);
+
+/** How high the land lies. The path is cut into the foot of the hill, with a wall of rock behind it. */
+export function ground(x: number, z: number) {
+  const { d, side } = fromPath(x, z);
+  const level = middle[d].y - 0.35;
+  const back = side - 4.3;
+  let y = SEABED;
+  if (d < length || x > 88) {
+    if (back > 0) {
+      const hill = smoothstep(x, 98, 150);
+      y = level + (1.4 + 3.2 * hill * noise(d / 9, 3)) * smoothstep(back, 0, 2.4) + Math.max(0, back - 2) * (0.66 * hill - 0.4 * (1 - hill));
+      y += rugged(x, y, z) * smoothstep(back, 0.6, 5);
+      // The two ends of the railway run into the hill.
+      for (const s of [-1, 1]) {
+        const portal = bridge(s * 70, 0);
+        y = Math.max(y, 14.5 - 1.05 * Math.hypot(x - portal.x, z - portal.z));
+      }
+    } else if (back > -7) y = level;
+  }
+  const flank = Math.max(0, z + 619) * 1.15 + Math.max(0, -632 - z) * 0.85;
+  if (back > 0 || (x < 88 && z < -606)) {
+    const top = profile(HEADLAND, x) - flank;
+    const shelf = back > 0 ? smoothstep(back, 0, 3) : 1;
+    y = Math.max(y, lerp(level, top + rugged(x, top, z), shelf));
+  }
+  // Toward the quay the ordinary slope takes over.
+  const quay = smoothstep(-z, lerp(480, 455, smoothstep(x, 118, 135)), lerp(490, 494, smoothstep(x, 118, 135)));
+  return lerp(-25.5 + (x - 116) * 0.8, y, quay);
+}
+/** The land the place draws and makes solid. The headland reaches out of its area into the open sea, where there are no hills to meet. */
+export const LAND = { x: [62, 206], z: [-662, -478] } as const;
+export const isOurs = (x: number, z: number) => z > -644 || x < 113;
 
 function land({ place, put, solid }: Tools) {
   const roll = random(784);
   const up = new Vector3(0, 1, 0);
-  for (let z = -481; z > -640; z -= 2) for (let x = 81; x < 220; x += 2) {
-    const w = ground(x - 1, z), e = ground(x + 1, z), n = ground(x, z - 1), s = ground(x, z + 1);
-    const y = ground(x, z);
-    if (Math.max(w, e, n, s) < -26 || (y < -12 && z < -504 && z > -610)) continue;
-    const normal = new Vector3(w - e, 2, n - s).normalize();
+  const [x0, x1, z0, z1] = weir.area;
+  const SIZE = 1.5;
+  for (let z = LAND.z[0] + SIZE / 2; z < LAND.z[1]; z += SIZE) for (let x = LAND.x[0] + SIZE / 2; x < LAND.x[1]; x += SIZE) {
+    const [w, e, n, s] = [ground(x - SIZE / 2, z), ground(x + SIZE / 2, z), ground(x, z - SIZE / 2), ground(x, z + SIZE / 2)];
+    const y = (w + e + n + s) / 4;
+    if (Math.max(w, e, n, s) < -27.5 || !isOurs(x, z)) continue;
+    const { d, side } = fromPath(x, z);
+    if (side < 3.6 && side > -8 && (d < length || x > 88)) continue;
+    const normal = new Vector3((w - e) / SIZE, 1, (n - s) / SIZE).normalize();
     const turn = new Quaternion().setFromUnitVectors(up, normal);
-    const half = new Vector3(1.15 / Math.hypot(normal.y, normal.z), 1.2, 1.15 / Math.hypot(normal.y, normal.x));
+    const half = new Vector3(SIZE / 2 / Math.max(0.35, Math.hypot(normal.y, normal.z)) + 0.1, 1.5, SIZE / 2 / Math.max(0.35, Math.hypot(normal.y, normal.x)) + 0.1);
     solid.push({ center: new Vector3(x, y, z).addScaledVector(normal, -half.y), half, turn, surface: "rock" });
-    if (y > -4 && roll() < 0.29) put("weir-oak", { x, y: y - 0.4, z, turn: roll() * 6, scale: 0.7 + roll() * 1.1 });
+    // A steep slab is thin seen from above, so the rock behind it is filled in.
+    if (normal.y < 0.75) solid.push(boxAt(x, Math.min(w, e, n, s) - 0.05, z, SIZE, 30, SIZE, "rock"));
   }
-  const rock = (x: number, y: number, z: number, w: number, h: number, d: number, turn = roll() - 0.5) => {
-    const base = matrixAt({ x, y, z, turn }).scale(new Vector3(w, h, d));
-    place("weir-rock", base);
-    solid.push(part("rock", 0, -0.5, 0, 0.83, 1, 0.83)(base));
+  /** A slab of rock that stands `h` meters out of the ground. */
+  const rock = (x: number, y: number, z: number, w: number, h: number, d: number, turn = roll() * 6) => {
+    const base = matrixAt({ x, y: y + h, z, turn }).scale(new Vector3(w, h + 3, d));
+    place(`weir-rock-${Math.floor(roll() * 3)}`, base);
+    solid.push(part("rock", 0, -0.5, 0, 0.72, 0.96, 0.72)(base));
   };
-  for (let x = 82; x < 124; x += 2.4) for (let z = -610; z > -631; z -= 4) {
-    const y = Math.min(11, (x - 108) * 1.08, (-z - 615) * 1.5) + roll() * 5;
-    if (y < -27) continue;
-    rock(x, y, z, 4 + roll() * 3, y + 35, 6);
-    if (y > -8) put("weir-oak", { x, y: y - 0.5, z, scale: 0.75 + roll() * 0.8 });
+  /** Clear of the railway and its arches. */
+  const open = (x: number, z: number, room: number) => {
+    const from = new Vector3(x - 156.5, 0, z + 579.5).applyAxisAngle(up, -bridgeTurn);
+    return Math.abs(from.z) > room + 3 || Math.abs(from.x) > 72;
+  };
+  // Slabs stand along the foot of the hill, taller and shorter by turns, with flowers and scrub between them.
+  for (let d = 62; d < length - 8; d += 2.3 + roll() * 1.6) {
+    const r = path(d, 5.9 + roll() * 1.2);
+    if (!open(r.x, r.z, 0.5)) continue;
+    rock(r.x, r.y, r.z, 3 + roll() * 2, 1.4 + 3.4 * noise(d / 7, 8), 3 + roll() * 2);
+    const b = path(d + 1.2, 5.1 + roll() * 1.5);
+    if (roll() < 0.72) put("weir-shrub", { x: b.x, y: Math.max(b.y, ground(b.x, b.z)) - 0.2, z: b.z, turn: roll() * 6, scale: 0.7 + roll() * 0.6 });
   }
-  for (let d = 64; d < length - 4; d += 2) {
-    const r = path(d, 6.7 + roll() * 1.8);
-    const h = 1 + roll() * 5;
-    rock(r.x, r.y + h, r.z, 4, h + 14, 4 + roll() * 3);
-    if (roll() < 0.63) put("bush", { x: r.x, y: r.y + h, z: r.z, scale: 2 });
-    if (roll() < 0.3) put("weir-oak", { x: r.x, y: r.y + h - 0.3, z: r.z, scale: 1.2 });
+  // The bend at the crest is thick with flowers.
+  for (const [d, side, scale] of [[88, 5, 1.1], [91, 4.7, 1.3], [94, 5.3, 1.5], [97.5, 4.8, 1.2], [101, 5.4, 1.5], [105, 4.9, 1]]) put("weir-shrub", { ...path(d, side, -0.15), turn: d, scale });
+  // Bedrock closes around the mouths of the two cuts.
+  for (const s of [-1, 1]) for (const [along, y, side, w, h, deep] of [[65, 3, 5.6, 6, 5, 6], [65, 3, -5.6, 6, 6, 6], [68, 8, 0, 9, 4.5, 11], [71, 6, 6, 8, 5, 8], [71, 6, -6, 8, 5, 8]]) {
+    const p = bridge(s * along, y, side);
+    rock(p.x, y, p.z, w, h, deep, bridgeTurn + (roll() - 0.5) * 0.3);
+    if (y > 0 || side) put(roll() < 0.6 ? "weir-oak" : "hill-scrub", { x: p.x, y: y + h - 0.8, z: p.z, turn: roll() * 6, scale: 0.6 + roll() * 0.3 });
   }
-  for (const side of [-1, 1]) {
-    const p = bridge(66, 0, side * 5);
-    rock(p.x, 11, p.z, 8, 26, 4, bridgeTurn);
-    put("weir-oak", { x: p.x, y: 10.7, z: p.z });
+  // Rock breaks out of the water along the headland.
+  for (let x = 65; x < 90; x += 2.6) {
+    const z = -610.5 - (90 - x) * 0.13 + roll();
+    const y = ground(x, z);
+    rock(x, Math.max(-28, y), z, 3.4 + roll() * 2.4, 0.8 + roll() * 2.4, 3.2 + roll() * 2);
   }
-  for (let i = 0; i < 7; i++) rock(186 + i * 1.8, -8.4 + i * 1.5, -543, 3.8, 25, 5, 0);
+  // A buttress of rock closes the far end of the falling water.
+  for (const [x, z, h] of [[84, -607.5, 11], [80.5, -611, 9], [77.5, -608, 5]]) rock(x, -28, z, 7, h, 6);
+  // Boulders guard the foot of the wall below the quay.
+  for (let d = 16; d < 44; d += 2.2) {
+    const r = path(d, -4.6 - roll() * 3.4);
+    rock(r.x, -28, r.z, 6 + roll() * 4, 1.5 + 4.5 * roll() * smoothstep(44 - d, 0, 14), 6 + roll() * 4);
+  }
+  // Woods: thick on the hill, thinner on the headland, and open where the rock is steep.
+  for (let z = LAND.z[0] + 2; z < LAND.z[1] - 4; z += 4.2) for (let x = 76; x < x1; x += 4.2) {
+    const [tx, tz] = [x + roll() * 4, z + roll() * 4];
+    const y = ground(tx, tz);
+    const { side } = fromPath(tx, tz);
+    const [luck, size, turn] = [roll(), roll(), roll() * 6];
+    if (y < -20 || side < 7 || !isOurs(tx, tz) || tz > z1 - 2 || tx > x1 - 1) continue;
+    const steep = Math.hypot(ground(tx + 1.5, tz) - ground(tx - 1.5, tz), ground(tx, tz + 1.5) - ground(tx, tz - 1.5)) / 3;
+    const big = open(tx, tz, 6);
+    const thick = noise(tx / 14 + 3, tz / 14) + (tx < 118 ? -0.05 : 0.12);
+    if (big && steep < 1.7 && thick > 0.28 + luck * 0.25 && side > 9) put(side < 24 || luck > 0.92 ? "weir-oak" : luck < 0.38 ? "hill-wood-0" : luck < 0.76 ? "hill-wood-1" : "hill-oak-0", { x: tx, y: y - 1.2, z: tz, turn, scale: (tx < 118 ? 0.42 : 0.55) + size * 0.3 });
+    else if (open(tx, tz, 2) && luck < 0.75) put(luck < 0.3 || side < 16 ? "weir-shrub" : "hill-scrub", { x: tx, y: y - 0.4, z: tz, turn, scale: luck < 0.3 || side < 16 ? 1 + size : 0.45 + size * 0.4 });
+  }
+  // One oak leans out over the path, and one stands on the headland.
+  for (const [x, z, scale, turn] of [[181.5, -514.5, 0.95, 2.4], [193, -541, 1.1, 0.6], [101, -622, 0.8, 4]]) put("weir-oak", { x, y: ground(x, z) - 0.4, z, scale, turn });
+  // Stepped rock climbs from the ledge to the railway.
+  for (let i = 0; i < 8; i++) {
+    const at = path(134 - i * 0.7, 5.4 + i * 1.35);
+    rock(at.x, -10 + i * 1.15, at.z, 3.4, 0.9, 3.4, i);
+  }
 }
 
 export const weir: Place = {
@@ -151,11 +247,12 @@ export const weir: Place = {
   shapes: {
     "weir-oak": [part("wood", 0.1, 1.6, 0, 0.44, 3.2, 0.44)],
   },
-  area: [80, 220, -640, -480],
+  area: [80, 204, -640, -480],
+  ground,
   weather: "spray",
   views: {
     crest: { stand: [170, -10, -503], yaw: 0.037, pitch: -0.139, weather: "spray", fov: 49 },
-    "from-the-pier": { stand: [24, -24, -484], yaw: -0.89, pitch: -0.041, weather: "spray", fov: 43 },
+    "from-the-pier": { stand: [24, -24, -484], yaw: -0.89, pitch: -0.041, weather: "swell", fov: 43 },
   },
   layOut(tools) {
     road(tools);

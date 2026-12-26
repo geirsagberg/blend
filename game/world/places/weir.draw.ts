@@ -3,9 +3,11 @@ import { view } from "../../look/drift";
 import { AIR } from "../../look/air";
 import { paint, shared } from "../../look/paint";
 import { scatter } from "../models";
+import { QUAY, WATER } from "../level";
 import { matrixAt } from "../place";
 import type { Drawing } from "./draw";
-import { ground, bridge, bridgeTurn, crest, length, path } from "./weir";
+import { woodsAt } from "../hills";
+import { LAND, RAIL, isOurs, ground, bridge, bridgeTurn, crest, length, path } from "./weir";
 
 const { Vector3 } = THREE;
 
@@ -28,25 +30,40 @@ function grid(n: number, m: number, point: (i: number, j: number) => THREE.Vecto
 }
 
 function walk(world: THREE.Group) {
-  const strip = (name: string, ...profile: number[][]) => {
-    const mesh = new THREE.Mesh(grid(length, profile.length - 1, (d, j) => path(d, profile[j][0], profile[j][1])), paint(name));
+  const add = (geometry: THREE.BufferGeometry, surface: string) => {
+    const mesh = new THREE.Mesh(geometry, paint(surface));
     mesh.castShadow = mesh.receiveShadow = true;
     world.add(mesh);
   };
-  strip("concrete", [-3, -19], [-3, -0.1], [-2.94, 0], [2.5, 0], [2.5, 0.5], [2.55, 0.55], [2.91, 0.55], [2.95, 0.49], [2.95, 0], [5.2, 0], [5.2, -19]);
-  strip("slab", [-2.94, 0], [-2.94, 0.19], [-2.91, 0.22], [-2.53, 0.22], [-2.5, 0.19], [-2.5, 0]);
-  for (const [up, radius] of [[0.57, 0.035], [1.035, 0.065]]) {
-    const tube = new THREE.CatmullRomCurve3(Array.from({ length: length + 1 }, (_, i) => path(i, -2.72, up)));
-    const mesh = new THREE.Mesh(new THREE.TubeGeometry(tube, length * 2, radius, 12), paint("steel"));
-    mesh.castShadow = mesh.receiveShadow = true;
-    world.add(mesh);
+  /** Sweeps a profile along the path. Its corners stay sharp, and the edges wander a little, as worn concrete does. */
+  const strip = (name: string, ...profile: number[][]) => profile.slice(1).forEach((to, j) => {
+    const from = profile[j];
+    const geometry = grid(length * 2, 1, (i, k) => {
+      const [side, up] = k ? to : from;
+      const worn = Math.abs(up) < 0.6 && up !== 0 ? 0.014 * Math.sin(i * 1.7 + side) * Math.sin(i * 0.37) : 0;
+      return path(i / 2, side + worn, up + worn);
+    });
+    const uv = geometry.getAttribute("uv");
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * length, uv.getY(i) ? to[0] : from[0]);
+    add(geometry, name);
+  });
+  strip("weir_path", [-3, -19], [-3, 0], [2.5, 0]);
+  strip("weir_path", [2.95, 0], [5.4, 0], [5.4, -19]);
+  strip("weir_kerb", [2.5, 0], [2.5, 0.48], [2.56, 0.55], [2.9, 0.55], [2.95, 0.48], [2.95, 0]);
+  strip("weir_kerb", [-3.04, -0.12], [-3.04, 0.18], [-3, 0.22], [-2.5, 0.22], [-2.44, 0.16], [-2.44, 0]);
+  for (const [up, radius] of [[0.57, 0.026], [1.035, 0.044]]) {
+    const along = Array.from({ length: length + 1 }, (_, i) => path(i, RAIL, up));
+    // Round the corner and across the end of the path.
+    along.push(...[-0.9, 0.95, 3.1].map((side) => path(length, side, up)));
+    const tube = new THREE.CatmullRomCurve3(along, false, "centripetal");
+    add(new THREE.TubeGeometry(tube, length * 2, radius, 12), "weir_rail");
   }
 }
 
 // Height follows the square of time in free fall. The same coordinates carry the streaks and the wind ripples.
 const sheet = /* glsl */ `
 in vec2 vAt;
-uniform vec3 uSunColor;
+uniform vec3 uSunColor, uAirLight;
 layout(location=0) out vec4 color;
 layout(location=1) out vec4 data;
 ${AIR}
@@ -59,12 +76,13 @@ void main() {
   float bead = noise(vec3(x * 27., t * 46., 17.));
   float white = smoothstep(.63, .91, .26 * rib + .31 * stream + .43 * thread + h * .12);
   float churn = smoothstep(.92, 1.12, h + (thread - .49) * .32 + (rib - .5) * .14);
-  vec3 water = mix(vec3(.009,.032,.048), vec3(.043,.177,.157), .56 * stream + .44 * rib);
-  vec3 light = vec3(.49,.68,.8) + .09 * uSunColor;
+  float bulk = smoothstep(.3, .7, noise(vec3(x * .16, t * .25, 3.)));
+  vec3 water = mix(vec3(.016,.085,.10), vec3(.065,.31,.25), pow(smoothstep(.28,.72,.45 * stream + .2 * rib + .2 * bulk + .15 * thread), 1.4)) * mix(1.1, .8, h) * uAirLight * 1.9;
+  vec3 light = vec3(.8,1.02,1.08) * uAirLight * 2.2 + .1 * uSunColor;
   float glitter = smoothstep(.53,.8,.44 * bead + .36 * thread + .2 * stream);
-  float band = exp(-abs(h - .09 + .06 * (stream - .5)) * 12.);
-  float sun = band * (.046 + glitter * 2.6) + glitter * .08 * (1. - h);
-  color = vec4(mix(water,light, mix(white,1.,churn)) + sun * uSunColor, 1.);
+  float band = exp(-abs(h - .07 + .07 * (stream - .5)) * 9.);
+  float sun = band * (.3 + glitter * 3.2) * mix(.35, 1.4, bulk) + glitter * .12 * (1. - h);
+  color = vec4(mix(water,light, mix(white,1.,churn)) + sun * uSunColor * vec3(1.7, 1.15, .4), 1.);
   data = vec4(-.7,.12,0.,1.);
 }`;
 
@@ -74,15 +92,17 @@ function water(world: THREE.Group) {
     if (j) p.x = 202;
     return p;
   });
-  const basin = new THREE.Mesh(pool, paint("water"));
-  basin.receiveShadow = true;
-  world.add(basin);
+  const basin = new THREE.Mesh(pool, paint("weir_basin"));
+  // The sea in front of the weir lies over the plain water of the estuary.
+  const sea = new THREE.Mesh(new THREE.PlaneGeometry(3600, 2400).rotateX(-Math.PI / 2).translate(0, WATER + 0.03, QUAY - 1200), paint("weir_sea"));
+  basin.receiveShadow = sea.receiveShadow = true;
+  world.add(basin, sea);
   const fall = grid(320, 48, (i, j) => {
     const h = j / 48;
     return crest(i / 320, 110 - 9 * h / (1 + h * 0.3), -11 - 16.4 * h * h);
   });
   world.add(new THREE.Mesh(fall, new THREE.ShaderMaterial({
-    glslVersion: THREE.GLSL3, side: THREE.DoubleSide, uniforms: shared, fragmentShader: sheet,
+    glslVersion: THREE.GLSL3, side: THREE.DoubleSide, uniforms: { ...shared, ...view }, fragmentShader: sheet,
     vertexShader: /* glsl */ `
       out vec2 vAt;
       ${AIR}
@@ -95,14 +115,15 @@ function water(world: THREE.Group) {
       }`,
   })));
   // Lacy wash spreading from the line of impact.
-  const wash = grid(180, 1, (i, j) => crest(i / 180, j ? 50 : 105, -26.96));
+  const wash = grid(180, 1, (i, j) => crest(i / 180, j ? 50 : 105, WATER + 0.07));
   world.add(new THREE.Mesh(wash, new THREE.ShaderMaterial({
-    glslVersion: THREE.GLSL3, side: THREE.DoubleSide, uniforms: shared, transparent: true, depthWrite: false,
+    glslVersion: THREE.GLSL3, side: THREE.DoubleSide, uniforms: { ...shared, ...view }, transparent: true, depthWrite: false,
     vertexShader: "out vec2 vAt; void main(){ vAt = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }",
     fragmentShader: /* glsl */ `
       in vec2 vAt;
       layout(location=0) out vec4 color;
       layout(location=1) out vec4 data;
+      uniform vec3 uAirLight;
       ${AIR}
       void main() {
         vec2 p = vec2(vAt.x * 135., vAt.y * 55.);
@@ -110,7 +131,7 @@ function water(world: THREE.Group) {
         float wave = fbm(vec3(p * vec2(.32,.85) - vec2(0.,uTime), uTime * .21));
         float foam = fbm(vec3(p * vec2(1.4,3.2) + wave * 3. - vec2(0.,uTime*2.), uTime * .53));
         float froth = smoothstep(.58, .78, wave * .56 + foam * .44 + .32 * exp(-.19 * p.y));
-        color = vec4(vec3(.46,.63,.78), mask * (.1 + .9 * froth));
+        color = vec4(vec3(.72,.92,1.) * uAirLight * 2.2, mask * (.1 + .9 * froth));
         data = vec4(0.);
       }`,
   })));
@@ -140,7 +161,7 @@ function spray() {
       in float age, seed, depth;
       uniform highp sampler2D uDepth;
       uniform vec2 uPixel;
-      uniform vec3 uSunColor;
+      uniform vec3 uSunColor, uAirLight;
       out vec4 color;
       ${AIR}
       void main() {
@@ -151,7 +172,7 @@ function spray() {
         float edge = length(vUv - .5) + .45 * (.5 - fleck);
         float mist = 1. - smoothstep(.07,.44,edge);
         float fade = smoothstep(0.,.17,age) * (1. - smoothstep(.24,1.,age));
-        color = vec4(vec3(.6,.8,1.) + uSunColor * .12, .34 * mist * fade * smoothstep(0.,.8,gap));
+        color = vec4(vec3(.85,1.05,1.15) * uAirLight * 2.2 + uSunColor * .09, .34 * mist * fade * smoothstep(0.,.8,gap));
       }`,
   });
   const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(), material, count);
@@ -163,11 +184,22 @@ export async function drawWeir(): Promise<Drawing> {
   const world = new THREE.Group();
   walk(world);
   water(world);
-  const hill = grid(80, 70, (i, j) => {
-    const z = -480 - i * 2, x = 80 + j * 2;
-    return new Vector3(x, ground(x, z), z);
+  const [wide, deep] = [LAND.x[1] - LAND.x[0], LAND.z[1] - LAND.z[0]];
+  // Three meters more than the place itself, so that no gap shows where the hills go on.
+  const hill = grid(deep, wide, (i, j) => {
+    const [x, z] = [LAND.x[0] + j, LAND.z[0] + i];
+    return new Vector3(x, isOurs(x, z) ? ground(x, z) : -60, z);
   });
-  world.add(new THREE.Mesh(hill, paint("hillside")));
+  const at = hill.getAttribute("position"), uv = hill.getAttribute("uv");
+  for (let i = 0; i < at.count; i++) {
+    const [x, y, z] = [at.getX(i), at.getY(i), at.getZ(i)];
+    // Gullies are closed in and spurs are open to the sky, as on the hills.
+    const around = [[-3, 0], [3, 0], [0, -3], [0, 3]].reduce((sum, [dx, dz]) => sum + ground(x + dx, z + dz) - y, 0) / 12;
+    uv.setXY(i, THREE.MathUtils.clamp(0.78 - around * 1.4, 0.2, 1), woodsAt(x, z) / 2);
+  }
+  const rock = new THREE.Mesh(hill, paint("slope"));
+  rock.receiveShadow = true;
+  world.add(rock);
   const train = new THREE.Group();
   for (const i of [-1, 0, 1]) {
     const car = await scatter(i ? "train-nose" : "train-car", [matrixAt({ x: i * 18, y: 0, z: 0, turn: i < 0 ? Math.PI / 2 : -Math.PI / 2 })]);
