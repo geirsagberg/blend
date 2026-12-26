@@ -42,6 +42,12 @@ export const WEATHERS = {
     sun: { around: 28, up: 9, color: [1.0, 0.5, 0.25], power: 3.3 },
     haze: 0.65, steam: 0.6, rain: 0, wet: 0.2, lamps: 1.1, exposure: 1.0,
   },
+  /** Early afternoon after a shower, with the sun high behind the towers to the south. */
+  clear: {
+    sky: "afternoon", turn: 0, skyColor: [0.82, 0.97, 1.2], skyPower: 1.5, drama: 1.4,
+    sun: { around: 200, up: 42, color: [1.0, 0.9, 0.75], power: 4.6 },
+    haze: 0.35, steam: 0.1, rain: 0, wet: 0.25, lamps: 0.9, exposure: 0.9,
+  },
 } satisfies Record<string, Weather>;
 
 export type WeatherName = keyof typeof WEATHERS;

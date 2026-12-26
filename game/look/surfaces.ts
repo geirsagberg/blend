@@ -15,8 +15,10 @@ export type Surface = {
   stain?: number;
   /** Light of its own. */
   glow?: number;
+  /** How wet it stays when the weather is dry, from 0 to 1. */
+  soaked?: number;
   /** A surface with a pattern of its own, drawn in `paint.ts`. */
-  kind?: "room" | "facade" | "petal" | "pitch" | "water" | "harlequin" | "leaf" | "pool" | "hall" | "net" | "mark" | "stucco" | "slope" | "canopy";
+  kind?: "room" | "facade" | "petal" | "pitch" | "water" | "harlequin" | "leaf" | "pool" | "hall" | "net" | "mark" | "stucco" | "slope" | "canopy" | "blocks" | "parlor";
 };
 
 const concrete = { map: "concrete", tile: 2.6, rough: 0.86, stain: 0.7 };
@@ -168,6 +170,28 @@ export const SURFACES: Record<string, Surface> = {
   greens: { color: "#4c6b2c", rough: 0.6 },
   apple: { color: "#9c2f1c", rough: 0.4 },
   // places
+  /** Large blocks of pale stone, and the flags that go with them. */
+  dressed: { map: "render", tile: 2.3, color: "#aaa396", rough: 0.82, bump: 1.8, stain: 0.6, kind: "blocks" },
+  /** The blocks that carry steel, each cut from one stone. */
+  capital: { map: "render", tile: 1.9, color: "#aaa396", rough: 0.8, bump: 2, stain: 0.8 },
+  flagged: { map: "concrete", tile: 3.1, color: "#585c60", rough: 0.4, bump: 0.8, soaked: 0.55, kind: "blocks" },
+  /** Steel under many coats of blue-gray paint, worn at the edges. */
+  riveted: { ...painted, tile: 1.6, color: "#3e464b", rough: 0.62, metal: 0.05, rust: 0.12, stain: 0.45 },
+  joinery: { map: "wood", tile: 1.2, color: "#36424a", rough: 0.55, stain: 0.3 },
+  /** Coping stones that everyone leans on: chipped, with lichen. */
+  coping: { map: "concrete", tile: 1.1, color: "#a19a8c", rough: 0.72, bump: 3, stain: 0.9 },
+  /** The heating main: curved plates under a silver glaze. */
+  baths_glaze: { map: "render", tile: 1.7, color: "#a9acab", rough: 0.2, metal: 0.35, bump: 0.4, stain: 0.5 },
+  seam: { color: "#4c4e4d", rough: 0.6 },
+  /** Red canvas that has faded in the sun. */
+  canvas: { ...cloth, color: "#6e2d2f" },
+  baths_lamp: { color: "#ffa048", glow: 5 },
+  copper: { ...painted, tile: 2.2, color: "#4d6661", rough: 0.55, rust: 0, stain: 0.8 },
+  stoneware: { map: "render", tile: 0.9, color: "#5d5449", rough: 0.3, bump: 1.2, stain: 0.6 },
+  bloom: { ...leaf, color: "#d9d4c0" },
+  pink: { ...leaf, color: "#cf8ea2" },
+  /** The lit wall at the back of a room. */
+  parlor: { color: "#f29a3e", glow: 1.5, kind: "parlor" },
   net: { color: "#2f3a36", rough: 0.8, kind: "net" },
   pitch: { color: "#4a5b3a", rough: 0.95, kind: "pitch" },
   teal: { color: "#1f6f70", rough: 0.06, kind: "pool" },
