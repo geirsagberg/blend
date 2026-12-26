@@ -194,6 +194,11 @@ export const fanWorks: Place = {
       const side = new Vector3(to[2] - from[2], 0, from[0] - to[0]).normalize().multiplyScalar(wide / 2 - 0.08);
       for (const s of guards) guard([from[0] + side.x * s, from[1], from[2] + side.z * s], [to[0] + side.x * s, to[1], to[2] + side.z * s]);
     }
+    // Under the gallery along the cliff and the stair up to it. The other gangways are too low for Pim to hang clear of the sea.
+    const under = ([x, y, z]: Spot) => at(x, y - 0.7, z);
+    hold(...CLIFF_WALK.map(under));
+    hold(under(CLIFF_STAIR.from), under(CLIFF_STAIR.to));
+
     // The stage in the middle of the channel stands on a block of concrete.
     const [x, y, z] = STAGE;
     solid.push(steel(x, y, z, 3.4, 9, 3), steel(x + 1.62, y + 1.1, z, 0.08, 1.1, 3), steel(x, y + 1.1, z + 1.42, 3.4, 1.1, 0.08));
@@ -256,8 +261,10 @@ export const fanWorks: Place = {
 };
 
 export const STAGE: Spot = [1, -22.3, 19];
+type Walk = { from: Spot; to: Spot; wide: number; guards: number[] };
+const CLIFF_STAIR: Walk = { from: [23, -18.6, 31.5], to: [46.8, -7, 31.5], wide: 1.4, guards: [1, -1] };
 /** Gangways and stairs between the galleries. `guards` says on which sides a rail stands: 1 is the left on the way there. */
-export const WALKS: { from: Spot; to: Spot; wide: number; guards: number[] }[] = [
+export const WALKS: Walk[] = [
   // From the mole to the cliff on the left, along it into the mouth, and out to the stage.
   { from: [-14.2, -23.46, 70.2], to: [-34.5, -23.5, 51.98], wide: 2, guards: [1, -1] },
   { from: [-34.5, -23.5, 51.98], to: [-35.1, -23.5, 51.44], wide: 2, guards: [1] },
@@ -276,7 +283,7 @@ export const WALKS: { from: Spot; to: Spot; wide: number; guards: number[] }[] =
   // Up the cliff on the right, from the lower gallery to the upper.
   { from: [20.4, -18.6, 31.2], to: [23.4, -18.6, 31.2], wide: 2, guards: [-1] },
   { from: [23, -18.62, 30], to: [23, -18.62, 30.9], wide: 0.8, guards: [1] },
-  { from: [23, -18.6, 31.5], to: [46.8, -7, 31.5], wide: 1.4, guards: [1, -1] },
+  CLIFF_STAIR,
   { from: [46.85, -7, 31.5], to: [49.4, -7, 31.5], wide: 1.4, guards: [-1] },
   { from: [49, -7, 31.5], to: [52.2, -7, 28.6], wide: 1.4, guards: [-1] },
 ];

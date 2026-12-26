@@ -343,7 +343,7 @@ function catchBeam(p: Player, target: Target) {
   const length = hand.distanceTo(target.point);
   // Take up enough line to clear whatever lies under the arc.
   const drop = raycast(target.point, new Vector3(0, -1, 0), 90);
-  const clear = Math.min(drop, 60) - 3.1;
+  const clear = Math.min(drop, target.point.y - WATER, 60) - 3.1;
   p.rope = { point: target.point.clone(), beam: target.beam, length, target: Math.max(FEEL.ropeMin, Math.min(length, clear)), taut: false, age: 0, arrives: castTime(length), run: null };
   if (target.along !== undefined) {
     const way = lineWay(target.along, scratch).dot(lookDirection(p.yaw, 0, look)) < 0 ? -1 : 1;

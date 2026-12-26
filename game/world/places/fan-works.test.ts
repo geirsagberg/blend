@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { Vector3 } from "three";
 import { STEP, createPlayer, step } from "../../movement/player";
 import { raycast } from "../../movement/solid";
-import { FACE, HEADLAND, SEA, fanWorks, headland } from "./fan-works";
+import { CLIFF_WALK, FACE, HEADLAND, SEA, at, fanWorks, headland } from "./fan-works";
 import { sandAt } from "./harbor";
 
 test("The top of the headland is solid where it is drawn", () => {
@@ -41,4 +41,18 @@ test("Pim stops when they run straight at a railing, and keeps their speed along
   expect(pace(90)).toBeLessThan(0.5);
   expect(pace(80)).toBeLessThan(2.5);
   expect(pace(20)).toBeGreaterThan(9);
+});
+
+test("Pim swings from underneath the gallery along the cliff and stays clear of the sea", () => {
+  // Out over the water, and in towards the cliff.
+  const [x, y, z] = CLIFF_WALK[CLIFF_WALK.length - 1];
+  const player = createPlayer(at(x, y - 8, z + 38));
+  const to = at(x, y, z).sub(player.position);
+  let hung = 0;
+  for (let i = 0; i < 3 / STEP; i++) {
+    step(player, { move: { x: 0, y: 0 }, yaw: Math.atan2(-to.x, -to.z), pitch: 0.4, jump: false, hook: true });
+    if (player.rope?.taut) hung++;
+    expect(player.events.some(({ kind }) => kind === "respawn")).toBe(false);
+  }
+  expect(hung).toBeGreaterThan(1 / STEP);
 });
