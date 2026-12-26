@@ -5,6 +5,7 @@ import { LAMPS } from "../look/air";
 import { drifting } from "../look/drift";
 import { paint, shared } from "../look/paint";
 import { type Lamp, type Mark, type Vent, city } from "./city";
+import { drawFarShores, drawHills } from "./hills.draw";
 import { type Box, CARS, QUAY, TRAINS, WATER, orchardLine, placeCar } from "./level";
 import { load, scatter } from "./models";
 import { matrixAt, random } from "./place";
@@ -19,7 +20,7 @@ const markGeometry = ({ cell, place }: Mark) => {
   return flat.applyMatrix4(place);
 };
 /** Wide ground and thin nets cast no shadow worth drawing. */
-const SHADOWLESS = new Set(["ground", "hillside", "net"]);
+const SHADOWLESS = new Set(["ground", "net"]);
 
 export async function buildWorld() {
   const world = new THREE.Scene();
@@ -29,7 +30,7 @@ export async function buildWorld() {
   people.match(0, 38, -84);
 
   const water = new THREE.Mesh(new THREE.PlaneGeometry(5200, 2600).rotateX(-Math.PI / 2).translate(0, WATER, QUAY - 1290), paint("water"));
-  world.add(water, ridge(1500, 70, 1), ridge(2100, 190, 2));
+  world.add(water, drawHills(), drawFarShores());
 
   for (const [surface, boxes] of city.built) {
     const mesh = new THREE.Mesh(mergeGeometries(boxes.map(boxGeometry)), paint(surface));
@@ -108,26 +109,6 @@ export async function buildWorld() {
       chooseLamps(all, eye);
     },
   };
-}
-
-/** A line of hills around the estuary. */
-function ridge(radius: number, height: number, seed: number) {
-  const steps = 260;
-  const rise = (a: number) => {
-    let h = 0;
-    for (let k = 1; k < 7; k++) h += Math.sin(a * (2 ** k + seed) + seed * k * 1.7) / 1.7 ** k;
-    return height * Math.max(0.06, 0.45 + 0.55 * h);
-  };
-  const vertices: number[] = [];
-  const index: number[] = [];
-  for (let i = 0; i <= steps; i++) {
-    const a = (i / steps) * Math.PI * 2;
-    for (const [out, up] of [[0, 0], [0.12, 0.55], [0.3, 1]]) vertices.push(Math.sin(a) * radius * (1 + out), WATER - 4 + rise(a) * up, -200 - Math.cos(a) * radius * (1 + out));
-    if (i < steps) for (const k of [0, 1]) index.push(i * 3 + k, i * 3 + 3 + k, i * 3 + 1 + k, i * 3 + 3 + k, i * 3 + 4 + k, i * 3 + 1 + k);
-  }
-  const geometry = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(vertices, 3)).setIndex(index);
-  geometry.computeVertexNormals();
-  return new THREE.Mesh(geometry, paint("rock"));
 }
 
 /** The nearest lamps light the scene. Each fades in with distance, so none of them pops. */

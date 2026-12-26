@@ -18,7 +18,7 @@ export async function scatter(variant: string, places: THREE.Matrix4[], life?: "
   model.updateMatrixWorld(true);
   const cells = new Map<string, THREE.Matrix4[]>();
   // Shadows on the hillsides are too far away to see.
-  const nearRoute = (key: string) => key === "" || key.startsWith("0,");
+  const nearRoute = (key: string) => !name.startsWith("hill-") && (key === "" || key.startsWith("0,"));
   for (const place of places) {
     const key = life ? "" : `${Math.round(place.elements[12] / CELL)},${Math.round(place.elements[14] / CELL)}`;
     cells.set(key, [...(cells.get(key) ?? []), place]);

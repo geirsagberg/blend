@@ -1,0 +1,305 @@
+// The hills on both sides of the valley, as plain data: the shape of the land, and the homes, walls, roads and woods on it. No rendering here.
+// Around a place the ground returns to a plain slope, so that a place can bring land of its own. `hills.draw.ts` draws the ground.
+import { MathUtils, Matrix4, Quaternion, Vector3 } from "three";
+import type { Tools } from "./city";
+import { type Box, GROUND, QUAY, WATER } from "./level";
+import { matrixAt, random } from "./place";
+import { PLACES, placeAt } from "./places";
+import { type Shape, part } from "./shapes";
+
+const { lerp, smoothstep } = MathUtils;
+/** The plain slope starts here, this far from the middle of the valley, and climbs 0.8 m for every meter. */
+const FOOT = 116;
+const SLOPE = 0.8;
+const plain = (out: number) => GROUND - 1.5 + (out - FOOT) * SLOPE;
+/** Within this distance of a place the ground is the plain slope. */
+const REACH = 12;
+/** Up the valley the two hills meet from here on. */
+export const HEAD = 168;
+/** Where the headlands sink into the sea, left and right. */
+const TIP = [-880, -830];
+/** The land that is drawn and solid: how far out it goes, and how far up and down the valley. */
+export const LAND = { out: 400, up: 400, down: -900 };
+
+/** Smooth noise over the map, from 0 to 1. */
+function noise(x: number, z: number) {
+  const [i, k] = [Math.floor(x), Math.floor(z)];
+  const [f, g] = [x - i, z - k].map((t) => t * t * (3 - 2 * t));
+  const at = (a: number, b: number) => {
+    let h = Math.imul(a, 374761393) + Math.imul(b, 668265263);
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  };
+  return lerp(lerp(at(i, k), at(i + 1, k), f), lerp(at(i, k + 1), at(i + 1, k + 1), f), g);
+}
+const rough = (x: number, z: number) => noise(x, z) * 0.55 + noise(x * 2.1 + 7, z * 2.1) * 0.29 + noise(x * 4.3 + 19, z * 4.3) * 0.16;
+/** The lower of two heights, rounded where they meet. */
+const lower = (a: number, b: number, round: number) => {
+  const t = Math.max(0, round - Math.abs(a - b)) / round;
+  return Math.min(a, b) - (t * t * round) / 4;
+};
+/** How far a spot is from the nearest place. */
+const fromPlaces = (x: number, z: number) =>
+  PLACES.reduce((best, { area: [x0, x1, z0, z1] }) => Math.min(best, Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1))), 1000);
+
+/** Where the hill breaks off into bare rock, from 0 to 1. */
+function bare(x: number, z: number) {
+  const out = Math.abs(x);
+  const low = 1 - smoothstep(plain(out), -20, 45);
+  const sea = smoothstep(-z, 400, 560);
+  return smoothstep(noise(z / 52 + (x < 0 ? 40 : 90), out / 40) + 0.16 * low + 0.2 * sea * low, 0.52, 0.7);
+}
+
+/** How high the land is at a spot on the map. In the valley between the hills it lies under the city. */
+export function groundAt(x: number, z: number) {
+  const side = x < 0 ? 0 : 1;
+  const out = Math.abs(x);
+  const seed = side * 50 + 11;
+  const sea = smoothstep(-z, 455, 500);
+  const u = out - FOOT - 7 * noise(z / 46, seed) * (1 + sea);
+  // Spurs run down towards the valley with gullies between them.
+  const along = z + 0.35 * out;
+  const fold = 1 - Math.abs(2 * noise(along / 74 + seed, out / 230) - 1);
+  let y = plain(out) + smoothstep(u, 0, 65) * (34 * (fold - 0.55) + 15 * (noise(along / 31 + seed, out / 70) - 0.5)) + sea * 8 * (1 - Math.exp(-Math.max(0, u) / 5));
+  // The crest dips and rises, and comes down to the water at the headland.
+  const fall = Math.max(0, (-430 - z) / (-430 - TIP[side]));
+  const crest = lerp(88 + 46 * (noise(z / 130 + seed, 3) - 0.5) + 22 * (noise(z / 47 + seed, 9) - 0.5), WATER - 12, fall);
+  y = lower(y, crest + 9 * (noise(x / 45, z / 45) - 0.5) - 0.1 * Math.max(0, out - 270), 26);
+  // Ledges: steps of rock with a shelf on each.
+  const step = 13;
+  const level = (y + 9 * noise(z / 33, out / 60 + seed)) / step;
+  const part = level - Math.floor(level);
+  const rock = bare(x, z);
+  y += rock * step * 0.95 * (smoothstep(part, 0.56, 0.86) - part) + rock * 4.5 * (Math.abs(noise(z / 7.5, out / 26 + seed) - 0.5) - 0.2);
+  y += smoothstep(u, 0, 20) * 3.4 * (rough(x / 13, z / 13) - 0.5);
+  if (u < 0) y = Math.max(-60, plain(out) + u * 2);
+  if (z > HEAD - 40) y = -lower(-y, -Math.min(75, GROUND - 1 + 0.55 * (z - HEAD) + 14 * (noise(x / 40, z / 40) - 0.5)), 14);
+  return lerp(plain(out), y, smoothstep(fromPlaces(x, z), REACH, REACH + 26));
+}
+
+/** How thick the woods stand, from 0 to 1. They fill the gullies and cover the crest. */
+export function woodsAt(x: number, z: number) {
+  const y = groundAt(x, z);
+  if (y < (z < QUAY ? WATER + 3 : GROUND + 1)) return 0;
+  return smoothstep(rough(z / 44 + 5, x / 44) + 0.26 * smoothstep(y, 30, 65) - 0.1 * bare(x, z), 0.27, 0.41);
+}
+
+/** The solid parts of the homes. The front is at z = 0 and the hill behind it. */
+const home = (wide: number, high: number, deep: number): Shape[] => [part("concrete", 0, high / 2, -deep / 2, wide, high, deep), part("concrete", 0, -4.5, -1, wide + 1.4, 9, 5)];
+export const HILL_SHAPES: Record<string, Shape[]> = {
+  "hill-villa": home(9, 7.4, 7),
+  "hill-cottage": home(7, 4.4, 6),
+  "hill-long": home(13, 7.2, 7),
+  "hill-steps": home(10, 6.4, 7),
+  "hill-tower": home(6.4, 10.6, 6.4),
+};
+const HOMES = Object.keys(HILL_SHAPES);
+
+/** Groups of homes: side, how far along the valley, how far out, and how many. */
+const HAMLETS = [
+  [-1, -414, 182, 5], [-1, 104, 182, 5], [-1, 22, 150, 6], [-1, -78, 196, 5], [-1, -170, 146, 5], [-1, -262, 188, 6], [-1, -362, 152, 5], [-1, -452, 196, 5], [-1, -520, 160, 3],
+  [-1, 262, 74, 5], [1, 246, 30, 4], [1, 128, 160, 5], [1, 46, 190, 6], [1, -62, 150, 5], [1, -150, 192, 4], [1, -236, 158, 6], [1, -300, 196, 5], [1, -388, 158, 5], [1, -468, 190, 3],
+];
+
+/** Lays out what is on the hills, and makes them solid. */
+export function layOutHills({ build, trim, put, solid }: Tools) {
+  const roll = random(1893);
+  /** Where something stands already: a spot and the room it needs. */
+  const taken: [number, number, number][] = [];
+  const isFree = (x: number, z: number, room: number) => taken.every(([tx, tz, r]) => Math.hypot(tx - x, tz - z) > r + room);
+  const wild = (x: number, z: number, room = 4) => !placeAt(x, z, room, room);
+
+  // What can be touched is made of slabs that follow the land, smaller where it bends, along the edge of a place, and where someone may come close.
+  const slab = (x: number, z: number, size: number) => {
+    const [w, e, n, s] = [groundAt(x - size / 2, z), groundAt(x + size / 2, z), groundAt(x, z - size / 2), groundAt(x, z + size / 2)];
+    const bend = Math.max(Math.abs(groundAt(x, z) - (w + e) / 2), Math.abs(groundAt(x, z) - (n + s) / 2));
+    if (placeAt(x, z, size / 2, size / 2) ? size > 2 : bend > 1.1 && size > (Math.abs(x) < FOOT + 70 ? 4 : 8)) {
+      for (const dx of [-1, 1]) for (const dz of [-1, 1]) slab(x + (dx * size) / 4, z + (dz * size) / 4, size / 2);
+      return;
+    }
+    if (placeAt(x, z)) return;
+    if (Math.max(w, e, n, s) < WATER - 1) return;
+    const up = new Vector3((w - e) / size, 1, (n - s) / size).normalize();
+    const turn = new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), up);
+    const half = new Vector3(size / 2 / Math.max(0.5, Math.hypot(up.y, up.z)) + 0.8, 5, size / 2 / Math.max(0.5, Math.hypot(up.y, up.x)) + 0.8);
+    solid.push({ center: new Vector3(x, (w + e + n + s) / 4, z).addScaledVector(up, -half.y), half, turn, surface: "hillside" });
+  };
+  for (const side of [-1, 1]) for (const [from, to, size] of [[FOOT - 4, FOOT + 60, 8], [FOOT + 60, LAND.out, 16]])
+    for (let out = from; out < to; out += size) for (let z = LAND.up; z > LAND.down; z -= size) slab(side * (out + size / 2), z - size / 2, size);
+  for (let x = 4 - FOOT; x < FOOT - 4; x += 16) for (let z = HEAD - 16; z < LAND.up; z += 16) slab(x + 8, z + 8, 16);
+
+  /** The line that keeps to one height along a hill, or climbs from `y0` to `y1`, evened out over the gullies. */
+  const trace = (side: number, z0: number, z1: number, y0: number, y1 = y0) => {
+    const count = Math.max(2, Math.round(Math.abs(z1 - z0) / 5));
+    const line = Array.from({ length: count + 1 }, (_, i) => {
+      const [z, y] = [lerp(z0, z1, i / count), lerp(y0, y1, i / count)];
+      let out = FOOT;
+      while (out < 300 && groundAt(side * out, z) < y) out += 1.5;
+      return new Vector3(side * out, y, z);
+    });
+    return line.map((point, i) => {
+      const near = line.slice(Math.max(0, i - 2), i + 3);
+      return point.clone().setX(near.reduce((sum, { x }) => sum + x, 0) / near.length);
+    });
+  };
+  /** A row of boxes along a line. `over` and `off` move them up and towards the valley. */
+  const along = (line: Vector3[], surface: string, wide: number, high: number, over = 0, off = 0, onlyDrawn = false) => {
+    line.slice(1).forEach((b, i) => {
+      const a = line[i];
+      const way = b.clone().sub(a);
+      const middle = a.clone().add(b).multiplyScalar(0.5);
+      if (!wild(middle.x, middle.z, 14) || way.length() > 14) return;
+      const turn = new Quaternion().setFromRotationMatrix(new Matrix4().lookAt(b, a, new Vector3(0, 1, 0)));
+      const box: Box = { center: middle.add(new Vector3(-Math.sign(a.x) * off, over - high / 2, 0)), half: new Vector3(wide / 2, high / 2, way.length() / 2 + 0.25), turn, surface };
+      (onlyDrawn ? trim : build)(surface, box);
+    });
+  };
+  const line = (points: Vector3[], room: number) => points.forEach(({ x, z }) => taken.push([x, z, room]));
+  /** A garden behind a wall, along the hill. */
+  const garden = (side: number, z0: number, z1: number, y: number, rows: number) => {
+    for (let row = 0; row < rows; row++) {
+      const cut = roll() * 7;
+      const wall = trace(side, z0 - cut * roll(), z1 + cut, y + row * 5.6);
+      const high = 1.1 + roll() * 0.7;
+      along(wall, "drystone", 5.4, 8, high, 1);
+      along(wall, "limestone", 0.5, 0.35, high + 0.3, 3.5, true);
+      line(wall, 3.4);
+      for (const { x, z } of wall) if (wild(x, z, 14)) {
+        if (roll() < 0.62) put("hill-scrub", { x: x - side * 1.4, y: y + row * 5.6 + high - 0.5, z: z + roll() * 2, turn: roll() * 6, scale: 0.42 + roll() * 0.25 });
+        if (roll() < 0.5) {
+          const foot = x - side * (4.6 + roll());
+          put("hill-scrub", { x: foot, y: groundAt(foot, z) - 0.3, z: z + roll() * 3, turn: roll() * 6, scale: 0.35 + roll() * 0.3 });
+        }
+        if (roll() < 0.34) put("hill-oak-1", { x: x + side * 0.6, y: y + row * 5.6 + high - 0.4, z, turn: roll() * 6, scale: 0.42 + roll() * 0.18 });
+      }
+    }
+  };
+
+  // A road climbs each hill from the city.
+  for (const [side, z0, z1, y1] of [[-1, 60, -430, 34], [1, -400, 120, 40]]) {
+    const road = trace(side, z0, z1, GROUND + 6, y1);
+    along(road, "drystone", 5.6, 9, 0.5, 0.9);
+    along(road, "gravel", 4.6, 0.3, 0.62, 0.8, true);
+    along(road, "drystone", 0.45, 1, 1.35, 3.5);
+    for (const { x, z } of road) if (wild(x, z, 14) && roll() < 0.95) put(roll() < 0.45 ? "hill-oak-0" : "hill-scrub", { x: x - side * (4.8 + roll() * 2), y: groundAt(x - side * 5.4, z) - 0.6, z: z + roll() * 4, turn: roll() * 6, scale: 0.5 + roll() * 0.4 });
+    line(road, 5);
+  }
+
+  // Homes stand in small groups where the hill leaves room, and look out over the valley.
+  /** The way down from a spot. */
+  const down = (x: number, z: number) => {
+    const way = new Vector3(groundAt(x - 6, z) - groundAt(x + 6, z), 0, groundAt(x, z - 6) - groundAt(x, z + 6)).normalize();
+    return way.add(new Vector3(z < HEAD ? -Math.sign(x) * 0.8 : 0, 0, z < HEAD ? 0 : -0.8)).normalize();
+  };
+  for (const [side, z, out, count] of HAMLETS) {
+    for (let placed = 0, tries = 0; placed < count && tries < 60; tries++) {
+      const spread = 9 + tries * 0.55;
+      // Of a few spots, the most level one is built on.
+      const [spot] = Array.from({ length: 4 }, () => {
+        const [x, at] = [side * (out + (roll() - 0.5) * 2 * spread), z + (roll() - 0.5) * 2.6 * spread];
+        const way = down(x, at);
+        const [front, back] = [groundAt(x + way.x * 1.5, at + way.z * 1.5), groundAt(x - way.x * 7, at - way.z * 7)];
+        return { x, at, way, front, back };
+      }).sort((a, b) => a.back - a.front - b.back + b.front);
+      const { x, at, way, front, back } = spot;
+      if (!isFree(x - way.x * 3, at - way.z * 3, 8) || !wild(x, at, 14) || back - front > 9.5 || front < -16) continue;
+      const y = Math.max(front + 0.8, back - 5.6);
+      const kind = back - y > 3 ? HOMES.filter((name) => name !== "hill-cottage") : HOMES;
+      put(kind[Math.floor(roll() * kind.length)], { x, y, z: at, turn: Math.atan2(way.x, way.z) + (roll() - 0.5) * 0.3, scale: 0.92 + roll() * 0.2 });
+      // Nothing tall grows in front of the windows.
+      taken.push([x - way.x * 2, at - way.z * 2, 7], [x + way.x * 9, at + way.z * 9, 6]);
+      placed++;
+      /** A spot beside the home: `along` the hill and `ahead` of the wall. */
+      const near = (along: number, ahead: number) => [x + way.x * ahead - way.z * along, at + way.z * ahead + way.x * along] as const;
+      // Gardens hide the foot of the wall.
+      for (let i = 0; i < 6; i++) {
+        const [bx, bz] = near((i / 5 - 0.5) * 17, 2.6 + roll() * 3);
+        put("hill-scrub", { x: bx, y: groundAt(bx, bz) - 0.4, z: bz, turn: roll() * 6, scale: 0.4 + roll() * 0.3 });
+      }
+      const beside = (roll() < 0.5 ? -1 : 1) * (8 + roll() * 2);
+      const luck = roll();
+      if (luck < 0.42) for (let i = 0; i < 1 + luck * 7; i++) {
+        const [tx, tz] = near(beside + i * 1.7, 1 - i * 2.6);
+        put("hill-cypress", { x: tx, y: groundAt(tx, tz) - 0.6, z: tz, turn: roll() * 6, scale: 0.75 + roll() * 0.45 });
+        taken.push([tx, tz, 2]);
+      } else if (luck < 0.54) {
+        const [tx, tz] = near(beside, 0);
+        put("hill-blossom", { x: tx, y: groundAt(tx, tz) - 0.5, z: tz, turn: roll() * 6, scale: 0.8 + roll() * 0.3 });
+        taken.push([tx, tz, 4]);
+      }
+    }
+    if (z > HEAD) continue;
+    const y = groundAt(side * (out - 26), z);
+    if (y > -14) garden(side, z + 14 + roll() * 12, z - 12 - roll() * 14, y, 1 + Math.floor(roll() * 3));
+    // A stair goes straight up to them where the hill is not too steep.
+    const at = z + (roll() - 0.5) * 8;
+    const steps = Array.from({ length: 24 }, (_, i) => new Vector3(side * (out - 44 + i * 2.2), groundAt(side * (out - 44 + i * 2.2), at), at));
+    const climb = steps.slice(0, 1);
+    for (const step of steps.slice(1)) {
+      if (Math.abs(step.y - climb[climb.length - 1].y) > 2.9 || !isFree(step.x, at, 1.5)) break;
+      climb.push(step);
+    }
+    if (climb.length > 6 && climb[0].y > GROUND + 1) {
+      along(climb, "drystone", 1.8, 1.4, 0.25);
+      line(climb, 1.8);
+    }
+  }
+  // Old terraces between the groups, where fruit grows.
+  for (const [side, z, y, long, rows] of [[-1, 62, 22, 40, 3], [-1, -122, 6, 46, 2], [-1, -215, 30, 38, 3], [-1, -316, 4, 36, 2], [-1, -410, 28, 34, 2], [1, 88, 8, 40, 3], [1, -8, 26, 44, 3], [1, -192, 10, 36, 3], [1, -268, 28, 34, 2], [1, -346, 12, 40, 3]])
+    garden(side, z + long / 2, z - long / 2, y, rows);
+
+  // Where the hill meets the city it is held back by a wall, with planting on top.
+  for (const side of [-1, 1]) for (let z = 160; z > QUAY + 14; ) {
+    const long = 12 + Math.floor(roll() * 4) * 7;
+    const top = GROUND + 4 + roll() * 2.6;
+    if (roll() < 0.8) for (let k = 0; k < long; k += 7) {
+      const at = z - k - 3.5;
+      if (!wild(side * 118, at, 5)) continue;
+      const box = (x: number, wide: number, y: number, high: number): Box => ({ center: new Vector3(side * x, y - high / 2, at), half: new Vector3(wide / 2, high / 2, 3.5), turn: new Quaternion(), surface: "wall" });
+      build("ashlar", box(118.4, 8.4, top, 9));
+      trim("limestone", box(114.4, 0.7, top + 0.3, 0.32));
+      for (let i = 0; i < 2; i++) put("hill-scrub", { x: side * (115.6 + roll() * 3), y: top - 0.4, z: at + (i - 0.5) * 3.4, turn: roll() * 6, scale: 0.36 + roll() * 0.34 });
+      if (roll() < 0.35) put("hill-oak-0", { x: side * 119, y: top - 0.3, z: at, turn: roll() * 6, scale: 0.55 + roll() * 0.3 });
+      taken.push([side * 118, at, 3]);
+    }
+    z -= long;
+  }
+
+  // Woods fill the gullies and stand along the crest. Scrub clings to the rock, and here and there a single tree stands over the rest.
+  const CELL = 6.4;
+  const steep = (x: number, z: number) => Math.hypot(groundAt(x + 2.5, z) - groundAt(x - 2.5, z), groundAt(x, z + 2.5) - groundAt(x, z - 2.5)) / 5;
+  /** What the crest hides from everyone in the valley is left out. */
+  const isHidden = (x: number, y: number, z: number) => [0.6, 0.7, 0.8, 0.88, 0.94].some((t) => groundAt(x * t, z) > lerp(75, y + 9, t));
+  const grow = (x: number, z: number, far: boolean) => {
+    if (!wild(x, z, 3)) return;
+    const y = groundAt(x, z);
+    if (far && isHidden(x, y, z)) return;
+    if (y < (z < QUAY ? WATER + 3 : GROUND + 1)) return;
+    const fall = steep(x, z);
+    const thick = woodsAt(x, z);
+    const turn = roll() * 6;
+    const luck = roll();
+    const size = roll();
+    if (fall > 1.35) {
+      if (luck < 0.75 && isFree(x, z, 2)) put("hill-scrub", { x, y: y - 0.5, z, turn, scale: 0.45 + size * 0.5 });
+      else if (luck < 0.85) put("hill-crag", { x, y: y - 1.5, z, turn, scale: 0.6 + size * 0.7 });
+    } else if (thick > 0.15 + luck * 0.7) {
+      if (!isFree(x, z, 2.6)) return;
+      const dense = far || (thick > 0.8 && size < 0.4);
+      put(dense ? (luck < 0.35 ? "hill-wood-0" : "hill-wood-1") : size > 0.985 ? "hill-pine" : size < 0.02 ? "hill-cypress" : luck < 0.55 ? "hill-oak-0" : "hill-oak-1", { x, y: y - 0.8, z, turn, scale: dense ? (far ? 1 : 0.72) + size * 0.5 : 0.72 + size ** 2 * 0.65 });
+    } else if (luck < (far ? 0.4 : 0.7) && isFree(x, z, 2)) put("hill-scrub", { x, y: y - 0.4, z, turn, scale: 0.45 + size * 0.75 });
+  };
+  for (const side of [-1, 1]) for (const [from, to, cell, far] of [[FOOT + 4, 196, CELL, false], [196, 300, CELL * 1.8, true]] as const)
+    for (let out = from; out < to; out += cell) for (let z = LAND.up - 20; z > TIP[0]; z -= cell) grow(side * (out + roll() * cell), z - roll() * cell, far);
+  for (let x = 8 - FOOT; x < FOOT - 4; x += CELL * 1.8) for (let z = HEAD + 14; z < LAND.up - 40; z += CELL * 1.8) grow(x + roll() * CELL, z + roll() * CELL, true);
+
+  // Rocks lie where the headlands meet the water.
+  for (const side of [-1, 1]) for (let z = QUAY - 6; z > TIP[0]; z -= 5) {
+    if (roll() < 0.3) continue;
+    let out = FOOT - 2;
+    while (out < 330 && groundAt(side * out, z) < WATER + 1) out += 2;
+    if (out > 325 || !wild(side * out, z, 6)) continue;
+    const scale = 0.5 + roll() ** 2 * 1.3;
+    put("hill-crag", { x: side * (out - roll() * 5), y: WATER - 1.2, z, turn: roll() * 6, scale });
+  }
+}

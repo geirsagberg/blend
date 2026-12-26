@@ -1,13 +1,14 @@
-// Lays out the city around the route as plain data: terraces on tall piers, stepped homes up the valley sides, brick streets
-// and steam mains below. Everything stands on something: `floorAt` finds what is under a pier. What is laid out here is both
+// Lays out the city around the route as plain data: terraces on tall piers, brick streets and steam mains
+// below. The hills on both sides are in `hills.ts`. Everything stands on something: `floorAt` finds what is under a pier. What is laid out here is both
 // drawn and solid, so nothing can look firm and give way. No rendering here.
 import { MathUtils, Matrix4, Quaternion, Vector3 } from "three";
+import { HILL_SHAPES, layOutHills } from "./hills";
 import { type Box, GROUND, PYLONS, QUAY, STAIR, STREET, TRACK_LENGTH, alongTrack, beams, besideLine, orchardLine, route } from "./level";
 import { AMBER, CITRUS, COVER, DANGER, ESTUARY, GRATE, MOSS, PALE, PATCH, RUNOFF, RUST, SALTS, SEVEN, THREE, TRAIN, TWELVE, type Spot, boxAt, matrixAt, random } from "./place";
 import { PLACES, placeAt } from "./places";
 import { SHAPES as COMMON, type Shape } from "./shapes";
 
-const SHAPES: Record<string, Shape[]> = Object.assign({}, COMMON, ...PLACES.map((place) => place.shapes));
+const SHAPES: Record<string, Shape[]> = Object.assign({}, COMMON, HILL_SHAPES, ...PLACES.map((place) => place.shapes));
 /** A place that Pom can hold on to. `beam` says which beam, pipe or stretch of railway it is on. Those in `beams` come first.
  * On the orchard line, `along` is how far along its cable the place is, and Pom runs on from there. */
 export type Hold = { point: Vector3; beam: number; along?: number };
@@ -17,9 +18,8 @@ export type Vent = { at: Vector3; size: number; rise: number };
 /** A light that shines on what is near it. */
 export type Lamp = { at: Vector3; reach: number; color: Vector3 };
 
-/** The valley sides start here and climb 0.8 m for every meter. */
+/** The valley sides start here. */
 const FOOT = 114;
-const SLOPE = 0.8;
 const FLOOR = 3.2;
 /** What the houses are built of. Most are brick. */
 const WALLS = ["brick", "brick_ochre", "brick", "plaster"];
@@ -338,49 +338,7 @@ function layOut() {
     for (let i = 0; i < deep / 2 - 1; i++) for (const s of [-1, 1]) put("bush", { x: x + s * (wide / 2 - 0.3), y: top + 1, z: z - deep / 2 + 1.5 + i * 2, turn: (s * Math.PI) / 2, scale: 0.9 + roll() * 0.4 });
   }
 
-  // ---------------------------------------------------------------- homes on the valley sides
-  const settle = (name: string, spot: Spot) => placeAt(spot.x, spot.z, 4, 4) || put(name, spot);
-  for (const side of [-1, 1]) {
-    const turn = (-side * Math.PI) / 2;
-    let z = 150;
-    while (z > QUAY - 150) {
-      const bays = 4 + Math.floor(roll() * 5);
-      const back = roll() * 14;
-      const rows = 13 + Math.floor(roll() * 13);
-      const foot = GROUND + 3 + back * SLOPE;
-      for (let r = 0; r < rows; r++) {
-        const shift = roll() * 5;
-        for (let b = 0; b < bays; b++) {
-          // The top floors thin out, so no two roofs end alike.
-          if (r > rows - 4 && (b * 7 + r * 3) % 5 < r - rows + 4) continue;
-          const at = z - 3 - b * 6 + shift;
-          if (roll() < 0.12) {
-            settle("far-tree", { x: side * (FOOT + 6 + back + (r * FLOOR) / SLOPE), y: foot + r * FLOOR, z: at, turn: roll() * 6, scale: 0.7 });
-            continue;
-          }
-          const x = side * (FOOT + 4 + back + (r * FLOOR) / SLOPE);
-          settle("home-bay", { x, y: foot + r * FLOOR, z: at, turn });
-          if (roll() < 0.7) settle("bush", { x: x + side * 0.45, y: foot + r * FLOOR + 0.42, z: at + (roll() - 0.5) * 3, turn, scale: 0.9 + roll() * 0.7 });
-          if (r > rows - 5 && roll() < 0.3) settle("far-tree", { x: x + side * 4, y: foot + (r + 1) * FLOOR - 0.36, z: at, turn: roll() * 6, scale: 0.7 });
-        }
-      }
-      for (let b = 0; b < bays; b++) {
-        const [x, at] = [side * (FOOT + 7.5 + back), z - b * 6 - 3];
-        if (!placeAt(x, at, 3.5, 3)) build("ashlar", boxAt(x, foot - 0.3, at, 7, 14, 6));
-      }
-      z -= bays * 6;
-      for (let i = 0; i < 16; i++) {
-        const up = 4 + roll() * 120;
-        settle("far-tree", { x: side * (FOOT + up), y: GROUND + up * SLOPE - 1.2, z: z - 1 - roll() * 7, turn: roll() * 6, scale: 0.9 + roll() * 0.7 });
-      }
-      z -= 9;
-      // Woods grow over the crest, above the last homes.
-      for (let i = 0; i < 44; i++) {
-        const up = Math.max((rows + 1) * 4 + back, 134 - roll() ** 2 * 80);
-        settle("far-tree", { x: side * (FOOT + up), y: GROUND + up * SLOPE - 2.6, z: z + roll() * (bays * 6 + 9), turn: roll() * 6, scale: 1.2 + roll() * 1.3 });
-      }
-    }
-  }
+  layOutHills(tools);
 
   // ---------------------------------------------------------------- beams and rails
   beams.forEach(({ a, b, bridge }) => {
@@ -565,6 +523,8 @@ function layOut() {
   put("main-end", { x: -15.6, y: STREET, z: -376 });
   vents.push({ at: new Vector3(-15.6, STREET + 0.6, -159), size: 4, rise: 8 }, { at: new Vector3(-15.6, STREET + 0.6, -377), size: 4, rise: 8 });
 
+  /** Chance of its own for who stands by the stalls, so that nothing before them moves anyone. */
+  const chat = random(535621116);
   const stalls = ["stall-red", "stall-gold", "stall-purple"];
   for (const [i, box] of of("stall").entries()) {
     const { x, z } = box.center;
@@ -573,7 +533,7 @@ function layOut() {
     put(stalls[i % 3], { x, y: STREET, z, turn: (way * Math.PI) / 2 });
     light(x + way * 2.4, STREET + 2.3, z, 13, AMBER, 0.7);
     if (i % 2) continue;
-    if (x < 3) gather(x + way * 4.5, STREET, z + roll() * 5);
+    if (x < 3) gather(x + way * 4.5, STREET, z + chat() * 5);
     vents.push({ at: new Vector3(x, STREET + 3.4, z), size: 2.6, rise: 6 });
   }
 
@@ -634,20 +594,6 @@ function layOut() {
     for (let k = 0; k < 4; k++) {
       const down = 1.7 + k * 3.1;
       for (let y = STREET + 0.3; y + 4 < top - (rise * (down + 1.5)) / Math.abs(run); y += 3.8) put("arch-bay", { x: x - wide / 2 - 0.19, y, z: head - Math.sign(run) * down, turn: -Math.PI / 2 });
-    }
-  }
-  // ---------------------------------------------------------------- the land
-  for (const side of [-1, 1]) {
-    // The hill the homes are cut into, just under their floors. A place on the hill brings its own land.
-    const turn = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), side * Math.atan(SLOPE));
-    const end = QUAY - 190;
-    const isOpen = (z: number) => !placeAt(side * (FOOT + 40), z, 0, 5);
-    for (let from = 170; from > end; ) {
-      let to = from - 10;
-      while (to > end && isOpen(to - 5) === isOpen(from - 5)) to -= 10;
-      const center = new Vector3(side * 86, -20, 0).applyQuaternion(turn).add(new Vector3(side * (FOOT + 2), GROUND - 1.5, (from + to) / 2));
-      if (isOpen(from - 5)) build("hillside", { center, half: new Vector3(86, 20, (from - to) / 2), turn, surface: "hillside" });
-      from = to;
     }
   }
   for (const place of PLACES) place.layOut(tools);
