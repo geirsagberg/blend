@@ -14,7 +14,7 @@ To play locally, run `bun install`, then `bun run play` and open the address it 
 | --- | --- |
 | Mouse | Look |
 | W A S D | Run |
-| Space | Jump. Vaults and climbs happen on their own. On the line, it reels in. |
+| Space | Jump, or vault and climb what is in reach. In the air Pim grabs ledges on their own. On the line, it reels in. |
 | Hold a mouse button | Pom catches whatever gives a good arc: beams, girders, pipes, cranes and the railway. A worn golden rail shows where. Let go to fly. On the orchard line Pom runs along the cable, the way you look. Hold W for full speed and S to slow down. |
 | 1–8 | Keep one weather, in the order of `WEATHERS` in [`weather.ts`](game/look/weather.ts) |
 | 0 | Let the weather change along the route |

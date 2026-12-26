@@ -9,7 +9,8 @@ type Leg = { look: [number, number, number]; run?: boolean; jump?: boolean; hook
 
 const LEGS: Leg[] = [
   { look: [96, -18.6, -235.5], until: (p) => p.position.x > 87 },
-  { look: [97.5, -20.5, -262], until: (p) => p.position.z < -251 },
+  { look: [97.5, -20.5, -262], until: (p) => p.position.z < -243.87 },
+  { look: [97.5, -20.5, -262], jump: true, until: (p) => p.position.z < -251 },
   { look: [101.5, -18, -290], until: (p) => p.position.z < -262 },
   { look: [101.5, -14.5, -285], jump: true, until: (_, since) => since > 0.2 },
   { look: [101.5, -14, -285], hook: true, until: (p) => !!p.rope && p.position.z < -281 && p.velocity.y > 5 },

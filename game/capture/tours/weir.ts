@@ -22,7 +22,7 @@ export const weirTour: Tour = {
       const pitch = -0.17 + 0.46 * look - 0.43 * smoothstep(d, 109, 127) + 0.05 * out - (p.position.y + 10) * 0.035;
       const angle = yaw - Math.atan2(-wish.x, -wish.z);
       const go = d > length - 3 ? 0 : 1;
-      return { move: { x: go * Math.sin(angle), y: go * Math.cos(angle) }, yaw, pitch, hook: d > 112 && d < 131, jump: d > 207 && d < 209 };
+      return { move: { x: go * Math.sin(angle), y: go * Math.cos(angle) }, yaw, pitch, hook: d > 112 && d < 131, jump: (d > 179.5 && d < 181) || (d > 207 && d < 209) };
     };
   },
 };

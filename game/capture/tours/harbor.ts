@@ -35,7 +35,8 @@ export const harborTour: Tour = {
         yaw,
         pitch,
         move: { x: -Math.sin(turned) * push, y: Math.cos(turned) * push },
-        jump: false,
+        // Over the wall of the fruit house.
+        jump: z < -424.1 && z > -426,
         hook: (line && time > 0.1) || (since >= 0 && since < CRANE.off),
       };
     };

@@ -170,13 +170,16 @@ export function step(p: Player, input: Input) {
     else if (p.grounded) run(p);
     else fly(p);
     if (!p.grounded && !p.rope?.run) drag(p);
-    if (!p.rope && p.sinceJumpPress < FEEL.buffer && p.sinceGround < FEEL.coyote) jump(p);
-    p.position.addScaledVector(p.velocity, STEP);
-    if (carried) p.position.addScaledVector(p.ground, -STEP);
-    if (p.rope?.run) runLine(p, p.rope, p.rope.run, input.move.y);
-    else if (p.rope) holdRope(p, p.rope);
-    collide(p);
-    if (!p.rope) startVault(p);
+    if (!p.rope && p.sinceJumpPress < FEEL.buffer && p.sinceGround < FEEL.coyote && !startVault(p)) jump(p);
+    if (!p.vault) {
+      p.position.addScaledVector(p.velocity, STEP);
+      if (carried) p.position.addScaledVector(p.ground, -STEP);
+      if (p.rope?.run) runLine(p, p.rope, p.rope.run, input.move.y);
+      else if (p.rope) holdRope(p, p.rope);
+      collide(p);
+      // On the ground a vault takes the jump key. In the air Pim grabs what they reach.
+      if (!p.rope && (input.jump || p.sinceGround > FEEL.coyote)) startVault(p);
+    }
   }
 
   // The sea closes over the eyes.
@@ -553,19 +556,22 @@ function ledgeAhead(p: Player, heading: Vector3, reach: number, height: number) 
   return false;
 }
 
-/** Finds a ledge just ahead that Pim can vault over or climb onto. */
+/** Finds a ledge just ahead that Pim can vault over or climb onto, and says whether there is one. */
 function startVault(p: Player) {
-  if (wish.lengthSq() < 0.2) return;
+  if (wish.lengthSq() < 0.2) return false;
   flat.copy(p.velocity).sub(p.ground).setY(0);
   const speed = flat.length();
   const heading = speed > 2 ? flat.normalize().clone() : wish.clone().normalize();
-  if (heading.dot(wish) < 0.35 * wish.length()) return;
+  if (heading.dot(wish) < 0.35 * wish.length()) return false;
   const hit = { box: -1 };
   // A vault takes off well before the obstacle. A climb needs the wall within reach of the hands.
   let ahead = 0;
   let height = 0;
   for (const [reach, top] of [[RADIUS + 0.3 + speed * 0.13, FEEL.vaultHeight], [RADIUS + 0.25 + speed * 0.05, FEEL.climbHeight]]) {
-    ahead = reach;
+    // The nearest face in the way, seen from the knees and from the chest.
+    const face = Math.min(...[0.4, 1].map((up) => raycast(probe.copy(p.position).addScaledVector(UP, up), heading, reach)));
+    if (face >= reach) continue;
+    ahead = face + 0.05;
     probe.copy(p.position).addScaledVector(heading, ahead);
     probe.y += top + 0.05;
     height = top + 0.05 - raycast(probe, scratch.set(0, -1, 0), top, hit);
@@ -573,10 +579,10 @@ function startVault(p: Player) {
     height = 0;
   }
   // A stair and the landing at its top are for running up, not for climbing over.
-  if (!height || solids[hit.box].surface === "stair" || (p.grounded && p.surface === "stair") || !ledgeAhead(p, heading, ahead, height)) return;
-  if (p.velocity.y - p.ground.y > 5.5 && height < 0.9) return;
+  if (!height || solids[hit.box].surface === "stair" || (p.grounded && p.surface === "stair") || !ledgeAhead(p, heading, ahead, height)) return false;
+  if (p.velocity.y - p.ground.y > 5.5 && height < 0.9) return false;
   // The space above the ledge has to be free.
-  if (raycast(probe, UP, 1.2) < 1.2) return;
+  if (raycast(probe, UP, 1.2) < 1.2) return false;
   const high = height > FEEL.vaultHeight;
   // How far away the edge is, and how deep the obstacle is beyond it.
   let edge = ahead;
@@ -597,6 +603,7 @@ function startVault(p: Player) {
   p.grounded = false;
   groundVelocity(hit.box, p, p.ground);
   p.events.push({ kind: "vault", high, hand });
+  return true;
 }
 
 const ease = (t: number) => t * t * (3 - 2 * t);

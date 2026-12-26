@@ -66,9 +66,23 @@ test("a vault keeps the speed of the run", () => {
   const p = createPlayer();
   play(p, 1.6, press({ move: forward }));
   const before = pace(p);
-  play(p, 2, press({ move: forward }), (p) => p.events.some((e) => e.kind === "land"));
+  play(p, 2, press({ move: forward, jump: true }), (p) => p.events.some((e) => e.kind === "land"));
   expect(p.position.z).toBeLessThan(-9.5);
   expect(pace(p)).toBeGreaterThan(before * 0.95);
+});
+
+test("a wall stops Pim unless the jump key is pressed", () => {
+  const p = createPlayer();
+  expect(play(p, 4, press({ move: forward })).some((e) => e.kind === "vault")).toBe(false);
+  expect(p.position.z).toBeGreaterThan(-8.5);
+});
+
+test("the jump key vaults a wall however late it is pressed", () => {
+  for (const z of [-7, -7.4, -7.8]) {
+    const p = createPlayer();
+    const events = play(p, 3, (p) => press({ move: forward, jump: p.position.z < z }), (p) => p.position.z < -10);
+    expect(events.map((e) => e.kind).filter((kind) => kind === "vault" || kind === "jump")).toEqual(["vault"]);
+  }
 });
 
 test("a jump pressed just before landing or just after an edge still counts", () => {
@@ -77,7 +91,7 @@ test("a jump pressed just before landing or just after an edge still counts", ()
   expect(play(early, 0.2, still).some((e) => e.kind === "jump")).toBe(true);
 
   const late = createPlayer();
-  play(late, 6, (p) => press({ move: forward, jump: false }), (p) => !p.grounded && !p.vault && p.position.z < -25);
+  play(late, 6, (p) => press({ move: forward, jump: p.position.z < -7 && p.position.z > -8 }), (p) => !p.grounded && !p.vault && p.position.z < -25);
   play(late, 0.08, press({ move: forward }));
   expect(play(late, STEP * 2, press({ move: forward, jump: true })).some((e) => e.kind === "jump")).toBe(true);
 });
@@ -221,7 +235,7 @@ test("Pim climbs a wall they already stand against", () => {
   const { center, half } = solids[wall];
   const p = createPlayer(new Vector3(center.x, 40, center.z + half.z + 0.3));
   play(p, 0.5, still);
-  expect(play(p, 2, press({ move: forward })).some(({ kind }) => kind === "vault")).toBe(true);
+  expect(play(p, 2, press({ move: forward, jump: true })).some(({ kind }) => kind === "vault")).toBe(true);
 });
 
 test("Pim does not vault again and again up the same steep hillside", () => {

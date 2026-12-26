@@ -35,6 +35,7 @@ export const marketStreet: Tour = {
         if (x < -13.4) goal.set(x + 8.5, WALK + 1.2, z - 5.3);
         else goal.set(-8, WALK - 1, -178);
         turn(p, x < -13.4 ? 6 : 9);
+        input.jump = p.grounded && x > -13.05;
         return input;
       }
       if (swung) {
