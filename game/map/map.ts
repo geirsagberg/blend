@@ -2,7 +2,7 @@
 import { Vector3 } from "three";
 import { SURFACES } from "../look/surfaces";
 import { city } from "../world/city";
-import { type Box, GROUND, STEAM, TRACK_LENGTH, alongTrack, orchardLine, route } from "../world/level";
+import { type Box, GROUND, STEAM, TRACK_LENGTH, alongTrack, branch, orchardLine, route } from "../world/level";
 import { PLACES } from "../world/places";
 import { type Entry, type Painting, places, spots } from "./places";
 
@@ -94,6 +94,7 @@ function draw() {
     }
   };
   line(TRACK_LENGTH - 0.01, alongTrack, "#c23a30", 2.6);
+  line(branch.length, branch.at, "#c23a30", 2.6);
   line(orchardLine.ride.length, orchardLine.ride.at, "#e2ab52", 1.8);
   for (const { node, entry } of buttons) {
     const [x0, x1, z0, z1] = entry.area.length === 4 ? entry.area : [entry.area[0], entry.area[0], entry.area[1], entry.area[1]];

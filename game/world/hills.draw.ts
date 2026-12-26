@@ -56,7 +56,7 @@ export function drawHills() {
       uv.push(open(i, k), woodsAt(x, z) / 2);
       if (k === to || i === i1) continue;
       const [cx, cz] = [(x + xs[i + 1]) / 2, (z + zs[k + 1]) / 2];
-      if (PLACES.some(({ area: [x0, x1, z0, z1] }) => cx > x0 && cx < x1 && cz > z0 && cz < z1)) continue;
+      if (PLACES.some(({ hilly, area: [x0, x1, z0, z1] }) => !hilly && cx > x0 && cx < x1 && cz > z0 && cz < z1)) continue;
       const floor = (cz < -470 ? WATER : GROUND) - 5;
       if (Math.max(height[k][i], height[k][i + 1], height[k + 1][i], height[k + 1][i + 1]) < floor) continue;
       const at = (k - from) * wide + i - i0;

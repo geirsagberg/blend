@@ -11,6 +11,7 @@ import { marketStreet } from "./market-street";
 import { baths } from "./baths";
 import { weir } from "./weir";
 import { orchards } from "./orchards";
+import { station } from "./station";
 
 /** A spot to look from. `stand` is where the feet are, and the angles are in radians.
  * `at` is the moment of its picture in seconds, which decides where the trains are. */
@@ -23,6 +24,8 @@ export type Place = {
   views: Record<string, View>;
   /** How high its land lies, also a little beyond its area, where the hills run on from it. Without this they meet it with a plain slope. */
   ground?(x: number, z: number): number;
+  /** Whether the hills run on through it, over the land that `ground` describes. */
+  hilly?: boolean;
   /** The weather that comes when Pim arrives on foot or by cable. */
   weather?: WeatherName;
   /** What its streets do to any weather. It gathers on the way down between the houses. */
@@ -33,6 +36,8 @@ export type Place = {
   route?: Box[];
   /** Whether it holds up the railway at a spot, instead of the ordinary piers. */
   carries?(at: Vector3): boolean;
+  /** Whether it lays the rails at a spot too, on a bed of its own. */
+  laysRails?(at: Vector3): boolean;
   /** Where the city leaves out its ground, because the place digs deeper: x from and to, then z from and to. */
   dug?: [number, number, number, number];
   /** Where it builds the ordinary houses itself: x from and to, then z from and to. */
@@ -54,6 +59,7 @@ export const PLACES: Place[] = [
   orchards,
   baths,
   weir,
+  station,
   fanWorks,
   harbor,
 ];

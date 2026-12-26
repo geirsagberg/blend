@@ -2,7 +2,7 @@
 // Around a place the ground returns to a plain slope, or runs on from the place's own land. `hills.draw.ts` draws the ground.
 import { MathUtils, Matrix4, Quaternion, Vector3 } from "three";
 import type { Tools } from "./city";
-import { type Box, GROUND, QUAY, WATER } from "./level";
+import { type Box, GROUND, QUAY, WATER, fromBranch, shapedLand, tunnelUnder } from "./level";
 import { matrixAt, noise, random } from "./place";
 import { PLACES, type Place, placeAt } from "./places";
 import { type Shape, part } from "./shapes";
@@ -72,7 +72,7 @@ export function groundAt(x: number, z: number) {
   if (z > HEAD - 40) y = -lower(-y, -Math.min(75, GROUND - 1 + 0.55 * (z - HEAD) + 14 * (noise(x / 40, z / 40) - 0.5)), 14);
   const { nearest, away } = nearestPlace(x, z);
   const wild = smoothstep(away, REACH, REACH + 26);
-  return wild < 1 ? lerp(nearest?.ground?.(x, z) ?? plain(out), y, wild) : y;
+  return shapedLand(x, z, wild < 1 ? lerp(nearest?.ground?.(x, z) ?? plain(out), y, wild) : y);
 }
 
 /** How thick the woods stand, from 0 to 1. They fill the gullies and cover the crest. */
@@ -105,7 +105,7 @@ export function layOutHills({ build, trim, put, solid }: Tools) {
   /** Where something stands already: a spot and the room it needs. */
   const taken: [number, number, number][] = [];
   const isFree = (x: number, z: number, room: number) => taken.every(([tx, tz, r]) => Math.hypot(tx - x, tz - z) > r + room);
-  const wild = (x: number, z: number, room = 4) => !placeAt(x, z, room, room);
+  const wild = (x: number, z: number, room = 4) => !placeAt(x, z, room, room) && fromBranch(x, z) > room + 7;
 
   // What can be touched is made of slabs that follow the land, smaller where it bends, along the edge of a place, and where someone may come close.
   const slab = (x: number, z: number, size: number) => {
@@ -115,11 +115,13 @@ export function layOutHills({ build, trim, put, solid }: Tools) {
       for (const dx of [-1, 1]) for (const dz of [-1, 1]) slab(x + (dx * size) / 4, z + (dz * size) / 4, size / 2);
       return;
     }
-    if (placeAt(x, z)) return;
+    if (placeAt(x, z) && !placeAt(x, z)?.hilly) return;
     if (Math.max(w, e, n, s) < WATER - 1) return;
     const up = new Vector3((w - e) / size, 1, (n - s) / size).normalize();
     const turn = new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), up);
-    const half = new Vector3(size / 2 / Math.max(0.5, Math.hypot(up.y, up.z)) + 0.8, 5, size / 2 / Math.max(0.5, Math.hypot(up.y, up.x)) + 0.8);
+    // Over a tunnel the ground is thinner.
+    const deep = Math.max(0.6, Math.min(10, Math.min(w, e, n, s) - tunnelUnder(x, z, size)));
+    const half = new Vector3(size / 2 / Math.max(0.5, Math.hypot(up.y, up.z)) + 0.8, deep / 2, size / 2 / Math.max(0.5, Math.hypot(up.y, up.x)) + 0.8);
     solid.push({ center: new Vector3(x, (w + e + n + s) / 4, z).addScaledVector(up, -half.y), half, turn, surface: "hillside" });
   };
   for (const side of [-1, 1]) for (const [from, to, size] of [[FOOT - 4, FOOT + 60, 8], [FOOT + 60, LAND.out, 16]])

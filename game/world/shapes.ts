@@ -13,6 +13,25 @@ export const part = (surface: string, x: number, y: number, z: number, wide: num
   };
 };
 
+/** A solid part of a model, given by where it begins and ends: x, then up, then forward. */
+export const solid = (surface: string, x0: number, x1: number, y0: number, y1: number, n0: number, n1: number): Shape =>
+  part(surface, (x0 + x1) / 2, (y0 + y1) / 2, -(n0 + n1) / 2, x1 - x0, y1 - y0, n1 - n0);
+
+/** A slab that leans from one edge up to another, each given by its two ends in x, up and n. It holds Pim on the side that faces up. */
+export function leaning(surface: string, [a, b]: number[][], [c, d]: number[][], thick = 1): Shape {
+  const at = ([x, y, n]: number[]) => new Vector3(x, y, -n);
+  const along = at(b).sub(at(a)).normalize();
+  const low = at(a).add(at(b)).divideScalar(2);
+  const high = at(c).add(at(d)).divideScalar(2);
+  const up = high.clone().sub(low);
+  up.addScaledVector(along, -up.dot(along));
+  const out = up.clone().cross(along).normalize();
+  if (out.y < 0) out.negate();
+  const own = new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(along, out, along.clone().cross(out)));
+  const wide = (at(a).distanceTo(at(b)) + at(c).distanceTo(at(d))) / 2;
+  const middle = low.add(high).divideScalar(2).addScaledVector(out, -thick / 2);
+  return (place) => ({ center: middle.clone().applyMatrix4(place), half: new Vector3(wide / 2, thick / 2, up.length() / 2), turn: new Quaternion().setFromRotationMatrix(place).multiply(own), surface });
+}
 /** The ribs of an arch, as a row of straight pieces. It has to match `viaduct_arch` in `models/city.py`. */
 const arch = Array.from({ length: 8 }, (_, i) => {
   const [a, b] = [i, i + 1].map((k) => -14.4 + 3.6 * k);
@@ -78,4 +97,13 @@ export const SHAPES: Record<string, Shape[]> = {
   "main-drop": [part("ceramic", 0, 2, 0, 1.15, 4, 1.15)],
   "rail-bay": [part("steel", 0, -1, 0, 2.5, 1.7, 6)],
   "viaduct-arch": arch,
+  // The arch of a tunnel is made of a flat middle and a slanting piece on each side. The top of a car has room under it.
+  "tunnel-ring": [
+    part("concrete", 0, -0.82, 0, 7, 1, 3),
+    part("concrete", 2.5, 0.1, 0, 1, 0.84, 3),
+    ...[-1, 1].map((s) => part("concrete", s * 3.25, 2.4, 0, 0.5, 5.8, 3)),
+    ...[-1, 1].map((s) => part("concrete", s * 2.9, 6.1, 0, 0.9, 1.8, 3)),
+    part("concrete", 0, 7.6, 0, 6, 0.9, 3),
+  ],
+  "tunnel-mouth": [...[-1, 1].map((s) => part("limestone", s * 4.4, 2.2, 1.4, 2.6, 10.4, 4)), part("limestone", 0, 8.5, 1.4, 11.2, 2.4, 4)],
 };

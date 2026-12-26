@@ -111,7 +111,7 @@ uniform float uSoaked;
 #if KIND == 30
 ${SEA}
 #endif
-uniform sampler2D uRipples; uniform vec4 uPool; uniform vec3 uPoolGlass;
+uniform sampler2D uRipples; uniform vec4 uPool; uniform vec3 uPoolGlass; uniform vec4 uHall, uHallOut;
 ${AIR}
 vec2 oct(vec3 n) { n /= abs(n.x) + abs(n.y) + abs(n.z); return n.z >= 0. ? n.xy : (1. - abs(n.yx)) * vec2(n.x >= 0. ? 1. : -1., n.y >= 0. ? 1. : -1.); }
 vec3 sides(vec3 n) { vec3 w = pow(abs(n), vec3(6.)); return w / (w.x + w.y + w.z); }
@@ -547,6 +547,19 @@ float open_ = skyOpen(vWorld.y);
   open_ *= mix(.55, 1., smoothstep(-1., .6, worldFlat.y)); // undersides see little of the sky
 #endif
 irradiance *= open_ * uFill; radiance *= open_ * open_;
+#ifndef HELD
+  // Inside a hall only what faces the opening mirrors the sky, and the city outside hides most of that.
+  vec3 hall_ = vWorld - uHall.xyz;
+  float in_ = -dot(hall_.xz, uHallOut.xy);
+  if (in_ > 0. && in_ < uHallOut.w && hall_.y < uHall.w && abs(dot(hall_.xz, vec2(-uHallOut.y, uHallOut.x))) < uHallOut.z) {
+    vec3 ray_ = reflect(normalize(vWorld - cameraPosition), worldFlat);
+    float leaves_ = dot(ray_.xz, uHallOut.xy);
+    float free_ = leaves_ <= 0. ? 0. : smoothstep(uHall.w, uHall.w - 4., hall_.y + ray_.y * in_ / leaves_);
+    float deep_ = smoothstep(0., 3., in_);
+    radiance *= mix(1., mix(.12, .4, free_), deep_);
+    wetHere *= mix(1., .6, deep_); // the painter lays the sky on what is wet
+  }
+#endif
 #if KIND == 17 || KIND == 30
   // The backs of the waves hide most of the pale sky near the horizon, and each glint of the sun stays small.
   radiance = mix(radiance, vec3(dot(radiance, vec3(.33))) * vec3(.68, .98, 1.), .6) * .72;
@@ -632,6 +645,9 @@ export const shared = {
   uPoolGlass: { value: new THREE.Vector3() },
   uRipples: { value: null as THREE.Texture | null },
   uNoise: { value: noiseGrid() },
+  /** A hall with one open end: the middle of the opening at the floor, and how high it is. Then the way out (x and z), half its width, and how deep it goes. */
+  uHall: { value: new THREE.Vector4() },
+  uHallOut: { value: new THREE.Vector4() },
   /** What `look/sea.ts` reads: its noise, the chart of the estuary, and how high the sea runs in this weather. */
   uClouds: { value: null as THREE.Texture | null },
   uChart: { value: null as THREE.Texture | null },

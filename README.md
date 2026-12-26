@@ -57,7 +57,7 @@ At `9d7bc7d`, Chromium with Metal averaged **8.1 ms per frame** at 1600×900 acr
 
 One run at 800×450 averaged 7.5 ms, within the 7.4–8.6 ms range at 1600×900. Cutting the pixel count by 75% gave no clear win. Profile draw calls before lowering resolution.
 
-The 16 ms target applies to the Mac mini. There the slowest of 2,070 views takes 14.7 ms. The two machines need a run on the same revision for a direct comparison.
+The 16 ms target applies to the Mac mini. There the slowest of 2,106 views takes 15.1 ms. The two machines need a run on the same revision for a direct comparison.
 
 ## Look and sound
 
@@ -73,7 +73,7 @@ One sky, one light and one set of materials cover the whole city. Sun and garden
 
 ![Broken galleries hang between the blades of a giant fan, above a rough sea](concepts/prototype-fan-works.webp)
 
-**The weather follows the route.** It is afternoon on the terraces, a storm rolls in for the leap, and the train climbs out of the steam into dusk. Some places have a light of their own. Add `?place=harbor` to the address to start in one; `market-street`, `baths`, `hillside-homes`, `weir`, `fan-works` and `orchards` work too. The next lap comes back up to an afternoon.
+**The weather follows the route.** It is afternoon on the terraces, a storm rolls in for the leap, and the train climbs out of the steam into dusk. Some places have a light of their own. Add `?place=harbor` to the address to start in one; `market-street`, `baths`, `hillside-homes`, `weir`, `station`, `fan-works` and `orchards` work too. The next lap comes back up to an afternoon.
 
 All of them share the same city and materials. Each weather sets its own sky, light and air as plain values in [`weather.ts`](game/look/weather.ts), and [`surfaces.ts`](game/look/surfaces.ts) says what everything is made of.
 
