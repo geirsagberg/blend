@@ -116,7 +116,7 @@ export const SURFACES: Record<string, Surface> = {
   teal_cloth: { ...cloth, color: "#3f6d6b" },
   cream: { ...cloth, color: "#b9ae98" },
   // Pim and Pom
-  skin: { color: "#b27a58", rough: 0.55 },
+  skin: { map: "leather", tile: 0.045, color: "#b27a58", rough: 0.6, bump: 0.32 },
   skin_dark: { color: "#7a4d3a", rough: 0.55 },
   nail: { color: "#c49273", rough: 0.35 },
   jacket: { ...woven, color: "#33313a" },
