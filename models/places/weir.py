@@ -8,7 +8,7 @@ from hills import crown
 from kit import PALETTE, Part, bezier
 from mathutils import Vector, noise
 
-PALETTE.update(weir_lime="#b6aca0", weir_rail="#2b2c2e", weir_flower="#cfcdbd", slope="#5f5e5b", weir_soffit="#a89070", weir_leaf="#8f9438", weir_leaf_dark="#5c6f2f")
+PALETTE.update(weir_lime="#b6aca0", weir_rail="#2b2c2e", weir_flower="#cfcdbd", weir_rock="#85888c", weir_soffit="#a89070", weir_leaf="#8f9438", weir_leaf_dark="#5c6f2f")
 
 
 def arch():
@@ -27,7 +27,10 @@ def arch():
             part.add([(x, y, z), (x, y, 4.4), (u, y, 4.4), (u, y, v)], [(0, 1, 2, 3)[::side]], "weir_lime")
             a, b = rim(i, 0.78)
             c, d = rim(i + 1, 0.78)
-            part.add([(x, y * 1.01, z), (a, y * 1.01, b), (c, y * 1.01, d), (u, y * 1.01, v)], [(0, 1, 2, 3)], "slab")
+            part.add([(x, y * 1.01, z), (a, y * 1.01, b), (c, y * 1.01, d), (u, y * 1.01, v)], [(0, 1, 2, 3)], "weir_lime")
+            e, f = rim(i, 0.88)
+            g, h = rim(i + 1, 0.88)
+            part.add([(a, y * 1.01, b), (e, y * 1.01, f), (g, y * 1.01, h), (c, y * 1.01, d)], [(0, 1, 2, 3)], "concrete_dark")
     part.box((0, 0, 4.62), (42, 7, 0.76), "slab")
     for s in (-1, 1):
         part.box((s * 19.5, 0, -1.8), (3, 6.4, 12.4), "weir_lime")
@@ -80,13 +83,13 @@ def rock(name, seed):
                 r = square * round_ * (1 + 0.42 * n)
                 u, v = math.cos(a) * wide * r, math.sin(a) * deep * r
                 verts.append((x + u * math.cos(turn) - v * math.sin(turn) + lean * t * 0.6, y + u * math.sin(turn) + v * math.cos(turn), z + 0.1 * n * t))
-                uvs.append((0.45 + 0.5 * t + 0.3 * n, 1))  # exported as open to the sky, and no woods
+                uvs.append((0.45 + 0.5 * t + 0.3 * n, 2))  # exported as open to the sky, and bare rock
         for i in range(rings):
             for j in range(sides):
                 p, q = i * sides + j, i * sides + (j + 1) % sides
                 faces += [(p, q, q + sides), (p, q + sides, p + sides)]
         faces.append(tuple(range(rings * sides, (rings + 1) * sides)))
-        part.add(verts, faces, "slope", True, uvs)
+        part.add(verts, faces, "weir_rock", True, uvs)
     return part.build()
 
 
@@ -115,9 +118,11 @@ def shrub():
     for i in range(4):
         a, r = 1.7 * i, 0.55 if i else 0
         center = (math.cos(a) * r, math.sin(a) * r, 0.45 + 0.16 * (i == 0))
-        part.blob(center, (0.62, 0.6, 0.5), "canopy_dark", 0.4, 1.8, i, 5, 7)
-        leaves(part, center, (0.76, 0.74, 0.62), 34, "weir_leaf" if i % 2 else "weir_leaf_dark", rng, 0.24)
-        leaves(part, (center[0], center[1], center[2] + 0.12), (0.84, 0.82, 0.62), 16, "weir_flower", rng, 0.075)
+        part.blob(center, (0.5, 0.48, 0.4), "canopy_dark", 0.4, 1.8, i, 5, 7)
+        leaves(part, center, (0.76, 0.74, 0.62), 62, "weir_leaf" if i % 2 else "weir_leaf_dark", rng, 0.19)
+        for _ in range(5):
+            b = rng.uniform(0, 6.3)
+            leaves(part, (center[0] + 0.55 * math.cos(b), center[1] + 0.55 * math.sin(b), center[2] + rng.uniform(0.15, 0.5)), (0.17, 0.17, 0.1), 7, "weir_flower", rng, 0.085)
     return part.build()
 
 

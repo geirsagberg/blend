@@ -144,7 +144,7 @@ export function ground(x: number, z: number) {
       // The two ends of the railway run into the hill.
       for (const s of [-1, 1]) {
         const portal = bridge(s * 70, 0);
-        y = Math.max(y, 14.5 - 1.05 * Math.hypot(x - portal.x, z - portal.z));
+        y = Math.max(y, lerp(level, 14.5 - 1.35 * Math.hypot(x - portal.x, z - portal.z), smoothstep(back, 0, 9)));
       }
     } else if (back > -7) y = level;
   }
@@ -178,7 +178,7 @@ function land({ place, put, solid }: Tools) {
     const half = new Vector3(SIZE / 2 / Math.max(0.35, Math.hypot(normal.y, normal.z)) + 0.1, 1.5, SIZE / 2 / Math.max(0.35, Math.hypot(normal.y, normal.x)) + 0.1);
     solid.push({ center: new Vector3(x, y, z).addScaledVector(normal, -half.y), half, turn, surface: "rock" });
     // A steep slab is thin seen from above, so the rock behind it is filled in.
-    if (normal.y < 0.75) solid.push(boxAt(x, Math.min(w, e, n, s) - 0.05, z, SIZE, 30, SIZE, "rock"));
+    if (normal.y < 0.85) solid.push(boxAt(x, Math.min(w, e, n, s) - 0.05, z, SIZE, 30, SIZE, "rock"));
   }
   /** A slab of rock that stands `h` meters out of the ground. */
   const rock = (x: number, y: number, z: number, w: number, h: number, d: number, turn = roll() * 6) => {
@@ -239,6 +239,14 @@ function land({ place, put, solid }: Tools) {
   for (let i = 0; i < 8; i++) {
     const at = path(134 - i * 0.7, 5.4 + i * 1.35);
     rock(at.x, -10 + i * 1.15, at.z, 3.4, 0.9, 3.4, i);
+  }
+  // Boulders and flowers cover the steep side of the first cut.
+  for (let d = 90; d < 126; d += 3.1) for (const side of [5.6, 8.4, 11.6]) {
+    const r = path(d + side * 0.2 + roll(), side + roll());
+    if (!open(r.x, r.z, 1)) continue;
+    const y = ground(r.x, r.z);
+    if (roll() < 0.7) rock(r.x, y - 0.8, r.z, 4 + roll() * 2, 1.6 + roll() * 1.6, 4 + roll() * 2);
+    else put("weir-shrub", { x: r.x, y, z: r.z, turn: roll() * 6, scale: 1.2 + roll() * 0.6 });
   }
 }
 

@@ -60,8 +60,9 @@ vec3 threeSides(sampler2D t, vec3 p, vec3 w) { return texture(t, p.zy).rgb * w.x
 /** How high the sea stands at a spot, from 0 to 1. Every wave drags the next ones along, which sharpens the crests. */
 float waves(vec2 p, float fine) {
   float turn, rate = .36, speed = 1., weight = 1., sum = 0., total = 0.;
+  p += (vec2(noise(vec3(p * .12, 2.)), noise(vec3(p * .12, 9.))) - .5) * 4.; // no wave runs straight for long
   for (int i = 0; i < 15; i++) {
-    turn = 2.25 + 1.05 * sin(float(i) * 2.4);
+    turn = 2.25 + (.55 + .16 * float(i)) * sin(float(i) * 2.4);
     vec2 way = vec2(sin(turn), cos(turn)); float x = dot(way, p) * rate + uTime * speed, crest = exp(sin(x) - 1.);
     p -= way * crest * cos(x) * weight * .9 / rate * .35;
     sum += crest * weight; total += weight;
@@ -236,20 +237,20 @@ vec3 glowColor = diffuse;
   float high17 = waves(at17, fine17), rise17 = 7. * uTile;
   vec2 slant17 = (vec2(waves(at17 + vec2(step17, 0.), fine17), waves(at17 + vec2(0., step17), fine17)) - high17) * rise17 / (step17 * uTile);
   bumpN = normalize(vec3(-slant17.x, 1.7 + 2. * smoothstep(60., 600., away17) + 3. * (1. - open17), -slant17.y));
-  diffuseColor.rgb = mix(vec3(.040, .14, .165), vec3(.07, .27, .28), smoothstep(.2, .66, high17)) * mix(.75, 1., open17);
+  diffuseColor.rgb = mix(vec3(.022, .10, .135), vec3(.035, .19, .225), smoothstep(.2, .66, high17)) * mix(.75, 1., open17);
   // Foam is drawn out into thin, broken lines, and gathers under the falls.
   vec2 drift17 = vWorld.xz + (vec2(noise(vec3(vWorld.xz * .11, uTime * .05)), noise(vec3(vWorld.zx * .11, 7. + uTime * .05))) - .5) * 16.;
-  float web17 = abs(noise(vec3(drift17 * .085, uTime * .03)) - .5), lace17 = noise(vec3(vWorld.xz * 1.7, uTime * .3)) * .6 + noise(vec3(vWorld.xz * 5., uTime * .5)) * .4;
+  float web17 = min(abs(noise(vec3(drift17 * .085, uTime * .03)) - .5), .02 + .7 * abs(noise(vec3(drift17 * .19, 5. + uTime * .04)) - .5)), lace17 = noise(vec3(vWorld.xz * 1.7, uTime * .3)) * .6 + noise(vec3(vWorld.xz * 5., uTime * .5)) * .4;
   float foam17 = smoothstep(.045, .0, web17 - (lace17 - .5) * .1) * smoothstep(.3, .5, lace17 + (noise(vec3(vWorld.xz * .05, 3.)) - .5) * .7 + (high17 - .4) * .4) * open17;
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.85, .95, 1.), foam17 * .9);
   roughHere = mix(mix(.12, .3, smoothstep(50., 600., away17)), .8, foam17); wetHere = .3 * (1. - open17);
 #elif KIND == 18 // concrete that the spray keeps wet. vCloth.x is how far along the path a spot is, and vCloth.y how far across.
   float level18 = smoothstep(.6, .9, flatN.y);
   float film18 = fbm(vec3(vCloth.x * .42, vCloth.y * 1.1, 1.)) + .22 * (noise(vec3(vCloth * 4.3, 6.)) - .5) - .05 * smoothstep(1.4, .2, abs(vCloth.y));
-  film18 = smoothstep(.43, .52, film18);
+  film18 = smoothstep(.38, .52, film18);
   float bay18 = abs(fract(vCloth.x / 6.) - .5) * 6., seam18 = smoothstep(2.955, 2.975, bay18), form18 = abs(fract(vCloth.x / 1.5) - .5) * 1.5;
   vec3 dry18 = diffuseColor.rgb;
-  diffuseColor.rgb *= mix(1.15, .42, film18 * level18) * (1. - .8 * seam18 * level18) * (1. - .35 * smoothstep(.72, .745, form18) * (1. - level18));
+  diffuseColor.rgb *= mix(mix(1.15, 1., level18), .5, film18 * level18) * (1. - .8 * seam18 * level18) * (1. - .35 * smoothstep(.72, .745, form18) * (1. - level18));
   // A few yellow leaves have stuck to the wet floor along its edges.
   vec2 cell18 = vCloth * 4.2; float leaf18 = hash(vec3(floor(cell18), 5.)), spin18 = leaf18 * 700.;
   vec2 at18 = mat2(cos(spin18), sin(spin18), -sin(spin18), cos(spin18)) * (fract(cell18) - .5);
@@ -262,9 +263,9 @@ vec3 glowColor = diffuse;
   // The low sun lies in the film of water.
   vec3 ray18 = normalize(vWorld - cameraPosition);
   float grazing18 = pow(1. - max(0., -dot(ray18, flatN)), 4.), towards18 = max(0., dot(normalize(ray18.xz), normalize(uSun.xz)));
-  glowColor = uSunColor; glowing = level18 * film18 * grazing18 * towards18 * towards18 * 1.5 * min(1.6, tone.g * tone.g) * smoothstep(.4, .62, noise(vec3(vCloth.x * .8, vCloth.y * 1.7, 4.)) * .7 + noise(vec3(vCloth * 6., 2.)) * .3) * sunThrough(vWorld, uSun);
-#elif KIND == 20 // a hillside. vCloth.x says how open the spot is to the sky, and vCloth.y is half the woods on it, or 1 on a far shore.
-  float far20 = step(.75, vCloth.y), steep20 = 1. - flatN.y, broad20 = fbm(vSpot * .031 + 4.), tuft20 = noise(vSpot * vec3(.9, .5, .9)) * .6 + noise(vSpot * vec3(2.7, 1.2, 2.7)) * .4;
+  glowColor = uSunColor; glowing = level18 * film18 * grazing18 * towards18 * towards18 * 3. * min(1.6, tone.g * tone.g) * smoothstep(.38, .8, noise(vec3(vCloth.x * .5, vCloth.y * 1.1, 4.)) * .3 + noise(vec3(vCloth.x * 1.6, vCloth.y * 7., 2.)) * .35 + noise(vec3(vCloth.x * 6., vCloth.y * 26., 8.)) * .35) * sunThrough(vWorld, uSun);
+#elif KIND == 20 // a hillside. vCloth.x says how open the spot is to the sky, and vCloth.y is half the woods on it, 1 on a far shore, or -1 on bare rock.
+  float far20 = step(.75, vCloth.y), steep20 = 1. - flatN.y + .28 * step(vCloth.y, -.5), broad20 = fbm(vSpot * .031 + 4.), tuft20 = noise(vSpot * vec3(.9, .5, .9)) * .6 + noise(vSpot * vec3(2.7, 1.2, 2.7)) * .4;
   float shore20 = smoothstep(-19., -25., vSpot.y + 5. * broad20) * step(vSpot.z, -470.);
   float rock20 = max(smoothstep(.30, .46, steep20 + (noise(vSpot * .2) - .5) * .4) * (1. - far20), shore20);
   vec3 stone20 = diffuseColor.rgb, green20 = vec3(0.);
@@ -349,8 +350,10 @@ float open_ = skyOpen(vWorld.y);
 irradiance *= open_; radiance *= open_ * open_;
 #if KIND == 17
   // The backs of the waves hide most of the pale sky near the horizon, and each glint of the sun stays small.
-  radiance *= vec3(.62, .70, .62);
-  reflectedLight.directSpecular *= vec3(9., 5.6, 2.2) / (1. + 2.6 * dot(reflectedLight.directSpecular, vec3(.33)));
+  radiance = mix(radiance, vec3(dot(radiance, vec3(.33))) * vec3(.66, .95, 1.1), .6) * .72;
+  // The gold lies in a path below the sun.
+  float under17 = pow(max(0., dot(normalize(vWorld.xz - cameraPosition.xz), normalize(uSun.xz))), 26.);
+  reflectedLight.directSpecular *= mix(.35, 1.6, under17) * vec3(4.4, 2.7, .85) / (1. + 2.6 * dot(reflectedLight.directSpecular, vec3(.33)));
 #elif KIND == 18
   reflectedLight.directSpecular /= 1. + 1.4 * dot(reflectedLight.directSpecular, vec3(.33));
 #endif

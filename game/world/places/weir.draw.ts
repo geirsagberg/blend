@@ -81,8 +81,8 @@ void main() {
   vec3 light = vec3(.8,1.02,1.08) * uAirLight * 2.2 + .1 * uSunColor;
   float glitter = smoothstep(.53,.8,.44 * bead + .36 * thread + .2 * stream);
   float band = exp(-abs(h - .07 + .07 * (stream - .5)) * 9.);
-  float sun = band * (.3 + glitter * 3.2) * mix(.35, 1.4, bulk) + glitter * .12 * (1. - h);
-  color = vec4(mix(water,light, mix(white,1.,churn)) + sun * uSunColor * vec3(1.7, 1.15, .4), 1.);
+  float sun = band * (.13 + glitter * 4.6) * mix(.35, 1.4, bulk) + glitter * .12 * (1. - h);
+  color = vec4(mix(water,light, mix(white,1.,churn)) + sun * uSunColor * vec3(1.8, 1.2, .42), 1.);
   data = vec4(-.7,.12,0.,1.);
 }`;
 
