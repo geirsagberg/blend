@@ -115,7 +115,7 @@ export function layOutHills({ build, trim, put, solid }: Tools) {
       for (const dx of [-1, 1]) for (const dz of [-1, 1]) slab(x + (dx * size) / 4, z + (dz * size) / 4, size / 2);
       return;
     }
-    if (placeAt(x, z)) return;
+    if (placeAt(x, z) && !placeAt(x, z)?.hilly) return;
     if (Math.max(w, e, n, s) < WATER - 1) return;
     const up = new Vector3((w - e) / size, 1, (n - s) / size).normalize();
     const turn = new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), up);

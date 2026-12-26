@@ -2,7 +2,7 @@
 import { Matrix4, Quaternion, Vector3 } from "three";
 import { AMBER, PALE, boxAt, random } from "../place";
 import { GROUND, STREET } from "../level";
-import { type Shape, part } from "../shapes";
+import { type Shape, leaning, part, solid } from "../shapes";
 import type { Place } from "./index";
 
 /** The models share one frame. Its origin lies on the street under the front of the pool, with the sea ahead. */
@@ -23,25 +23,6 @@ const SQUARE = -19.5;
 /** The upper walk that Pim comes in by, and the lane from the lower city that leads up to it. */
 const WALK = STREET + 1.36;
 
-/** A solid part of a model, given by where it begins and ends: x, then up, then towards the sea. */
-const solid = (surface: string, x0: number, x1: number, y0: number, y1: number, n0: number, n1: number): Shape =>
-  part(surface, (x0 + x1) / 2, (y0 + y1) / 2, -(n0 + n1) / 2, x1 - x0, y1 - y0, n1 - n0);
-
-/** A slab that leans from one edge up to another, each given by its two ends in x, up and n. It holds Pim on the side that faces up. */
-function leaning(surface: string, [a, b]: number[][], [c, d]: number[][], thick = 1): Shape {
-  const at = ([x, y, n]: number[]) => new Vector3(x, y, -n);
-  const along = at(b).sub(at(a)).normalize();
-  const low = at(a).add(at(b)).divideScalar(2);
-  const high = at(c).add(at(d)).divideScalar(2);
-  const up = high.clone().sub(low);
-  up.addScaledVector(along, -up.dot(along));
-  const out = up.clone().cross(along).normalize();
-  if (out.y < 0) out.negate();
-  const own = new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(along, out, along.clone().cross(out)));
-  const wide = (at(a).distanceTo(at(b)) + at(c).distanceTo(at(d))) / 2;
-  const middle = low.add(high).divideScalar(2).addScaledVector(out, -thick / 2);
-  return (place) => ({ center: middle.clone().applyMatrix4(place), half: new Vector3(wide / 2, thick / 2, up.length() / 2), turn: new Quaternion().setFromRotationMatrix(place).multiply(own), surface });
-}
 /** A roof that rises from its eaves to a smaller flat top. Both are given by their corners in x and n. Rows of slabs follow the hips. */
 function roof(eaves: number[][], low: number, top: number[][], high: number): Shape[] {
   const ROWS = 8;

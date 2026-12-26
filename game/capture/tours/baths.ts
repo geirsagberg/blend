@@ -1,11 +1,6 @@
 // In from the lower city, over the wall, under the pool on Pom's line, up to the balcony and across to the water.
-import { Vector3 } from "three";
-import { EYE, type Input, type Player, STEP } from "../../movement/player";
 import type { Tour } from "./index";
-
-const angle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
-/** One leg of the run: where to look, what to press, and when it is over. */
-type Leg = { look: [number, number, number]; run?: boolean; jump?: boolean; hook?: boolean; until(p: Player, since: number): boolean };
+import { type Leg, follow } from "./legs";
 
 const LEGS: Leg[] = [
   { look: [96, -18.6, -235.5], until: (p) => p.position.x > 87 },
@@ -34,29 +29,5 @@ const LEGS: Leg[] = [
 export const baths: Tour = {
   start: [46, -24, -239.5],
   length: 20,
-  createBot() {
-    const input: Input = { move: { x: 0, y: 1 }, yaw: -Math.PI / 2, pitch: 0.05, jump: false, hook: false };
-    let [leg, since, yawSpeed, pitchSpeed] = [0, 0, 0, 0];
-    const goal = new Vector3();
-    return (p) => {
-      while (leg < LEGS.length - 1 && LEGS[leg].until(p, since)) {
-        leg++;
-        since = 0;
-      }
-      since += STEP;
-      const { look, run = true, jump = false, hook = false } = LEGS[leg];
-      // The head turns like a hand on a mouse: quick, smooth and never instant.
-      goal.fromArray(look).sub(p.position);
-      const yaw = angle(Math.atan2(-goal.x, -goal.z) - input.yaw);
-      const pitch = Math.max(-0.9, Math.min(0.9, Math.atan2(goal.y - EYE, Math.hypot(goal.x, goal.z)))) - input.pitch;
-      yawSpeed += (yaw * 60 - yawSpeed * 15.5) * STEP;
-      pitchSpeed += (pitch * 60 - pitchSpeed * 15.5) * STEP;
-      input.yaw += yawSpeed * STEP;
-      input.pitch += pitchSpeed * STEP;
-      input.move.y = run ? 1 : 0;
-      input.jump = jump;
-      input.hook = hook;
-      return input;
-    };
-  },
+  createBot: () => follow(LEGS, -Math.PI / 2, 0.05),
 };

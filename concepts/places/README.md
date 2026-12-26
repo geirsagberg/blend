@@ -8,6 +8,7 @@ Coordinates are meters in the game. The route runs from the gardens at z 40 down
 | --- | --- | --- | --- | --- |
 | [Harbor](#harbor) | −75 to 75, −410 to −600 | A rusty ship standing on timber stilts | Low sun over wet sand, one lamp | [From the line](harbor/from-the-line.webp), [Landing](harbor/landing.webp), [Quay](harbor/quay.webp), [The salt road](../core/painted/salt-road.webp), [Last ferry](../core/painted/last-ferry.webp) |
 | [Weir](#weir) | 80 to 220, −480 to −640 | A wall of green water falling into the sea | Clear sun, spray | [From the pier](weir/from-the-pier.webp), [Crest](weir/crest.webp), [Spillway](../core/painted/spillway.webp) |
+| [Station](#station) | 116 to 190, −312 to −442 | A vaulted hall that opens onto sails of amber glass | Cool shade inside, warm light on the gardens beyond | [Platform](station/platform.webp) |
 | [Fan works](#fan-works) | −250 to −80, −490 to −610 | A duct 60 m across that swallows the sea, and one blade as large as a ship | Dark, with one yellow light behind the blades | [Mouth](fan-works/mouth.webp), [Catwalk](fan-works/catwalk.webp), [The older Pressure](../studies/pressure.webp) for scale, [Pressure](../core/painted/pressure.webp) for how it is built |
 | [Baths](#baths) | 56 to 112, −225 to −345 | A swimming pool with a glass floor, seen from the street below | Turquoise ripples over stone | [Under the pool](baths/eye.webp), [From afar](baths/wide.webp), [The deep end](../core/painted/deep-end.webp) |
 | [Hillside homes](#hillside-homes) | 104 to 200, −20 to −170 | Concrete homes stacked like stairs, with washing between them | Late sun from the side | [On the stairs](hillside-homes/eye.webp), [From afar](hillside-homes/wide.webp), [Rainbow estate](../rainbow-estate.webp) |
@@ -28,6 +29,12 @@ The orchard line lands here. Ships are repaired on stands that keep them dry at 
 ## Weir
 
 The sea fills a basin at high tide, and the water that spills over the curved wall drives the city. A broad concrete path follows the curve under a railway arch. It is large enough to close off the view from the harbor.
+
+## Station
+
+The trains stop here on their way from the sea to the upper city. The old steam hall lies half inside the hill, and it ends where the solar gardens begin, so one look holds both cities. A white main feeds a small boiler house on the wet platform. Pim can take the footbridge, drop onto the roof of a train and ride it out under the gardens.
+
+The railway is one line. Trains run down the market street, climb past the terraces and go around. Every fourth lap a train leaves the quay for a tunnel, follows the coast, crosses the weir and stops here before it joins the others.
 
 ## Fan works
 

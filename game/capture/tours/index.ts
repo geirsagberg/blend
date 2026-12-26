@@ -7,6 +7,7 @@ import { hillsideHomes } from "./hillside-homes";
 import { marketStreet } from "./market-street";
 import { orchards } from "./orchards";
 import { baths } from "./baths";
+import { station } from "./station";
 import { weirTour } from "./weir";
 
 /** Where a run starts, how long it is in seconds, and who plays it. */
@@ -17,6 +18,7 @@ export const TOURS: Record<string, Tour> = {
   orchards,
   baths,
   weir: weirTour,
+  station,
   "fan-works": fanTour,
   harbor: harborTour,
   combs,
