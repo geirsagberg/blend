@@ -169,19 +169,19 @@ def spray(high=1032, wide=4096):
     pictures = cloud(31, 2, 10, 1.2), cloud(32, 4, 60, 1.7), cloud(33, 10, 120, 1.5)
     far = np.exp(-6 * up)
     body = lambda on: 0.38 * layer(pictures[0], 0.07, 0.17, on) + (0.42 * layer(pictures[1], 0.12, 0.36, on) + 0.2 * layer(pictures[2], 0.2, 0.6, on)) * (1 - far * 0.7) + 0.31 * far * 0.95
-    here = body(0)
+    here = body(0) - 0.035 * np.exp((near - 1) * 12)  # they thin out around the sun
     cover = step(0.5, 0.63, here) * (1 - 0.45 * far)
     # The side that faces the sun is lit.
     thick = np.clip(step(0.56, 0.76, here) * 0.75 + (body(0.13) - here) * 6, 0, 1)
     height = np.sin(up)
     rgb = lambda *c: np.array(c)[None, None, :]
     fade = lambda v: np.broadcast_to(v, (high, wide))[..., None]
-    glow, wide_glow = fade(np.exp((near - 1) * 130)), fade(np.exp((near - 1) * 7))
-    blue = rgb(0.07, 0.22, 0.74) + (rgb(0.17, 0.38, 0.95) - rgb(0.07, 0.22, 0.74)) * fade(np.exp(-height * 3.2))
+    glow, mid_glow, wide_glow = [fade(np.exp((near - 1) * k)) for k in (300, 22, 7)]
+    blue = rgb(0.05, 0.17, 0.62) + (rgb(0.12, 0.29, 0.8) - rgb(0.05, 0.17, 0.62)) * fade(np.exp(-height * 3.2))
     low = fade(np.exp(-height * 15))
-    air = blue + (rgb(1.05, 0.66, 0.46) - blue) * low * (0.3 + 0.55 * wide_glow) + (rgb(1.5, 0.85, 0.32) - blue) * glow * 0.85
-    lit = rgb(1.25, 0.86, 0.56) * (0.8 + 0.25 * wide_glow) + rgb(1.5, 0.62, 0.08) * glow
-    shade = rgb(0.50, 0.46, 0.66) + rgb(0.9, 0.42, 0.16) * wide_glow * 0.5
+    air = blue + (rgb(1.05, 0.66, 0.46) - blue) * low * (0.3 + 0.3 * wide_glow) + (rgb(0.8, 0.42, 0.3) - blue) * mid_glow * 0.2 + (rgb(2.2, 0.95, 0.15) - blue) * glow * 0.7
+    lit = rgb(1.25, 0.86, 0.56) * (1 - mid_glow) + rgb(1.35, 0.56, 0.09) * mid_glow
+    shade = rgb(0.50, 0.46, 0.66) * (1 - 0.5 * mid_glow) + rgb(0.4, 0.16, 0.04) * mid_glow
     clouds = lit + (shade - lit) * fade(thick) * 0.8
     return air + (clouds - air) * fade(cover * 0.92)
 
