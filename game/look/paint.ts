@@ -321,6 +321,9 @@ vec3 glowColor = diffuse; float wetness = max(uWet, uSoaked);
   vec2 g10 = vec2(along + vSpot.y, along - vSpot.y) / .19, wide10 = max(fwidth(g10), vec2(1e-4)), cord10 = max(vec2(.08), wide10);
   vec2 on10 = smoothstep(cord10, cord10 * .5, abs(fract(g10) - .5)) * (.08 / cord10);
   if (max(on10.x, on10.y) < fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))))) discard;
+#elif KIND == 29 // upright wires 25 cm apart, which thin out like the cords of a net
+  float g29 = along / .25, cord29 = clamp(fwidth(g29), .13, .6);
+  if (smoothstep(cord29, cord29 * .5, abs(fract(g29) - .5)) * (.13 / cord29) < fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))))) discard;
 #elif KIND == 11 // painted, printed or stained onto something else. Soft edges thin out in a fine grain.
   vec4 mark11 = texture(uMap, vCloth);
   if (mark11.a < .12 + .76 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))))) discard;
@@ -635,9 +638,9 @@ export function texture(name: string, colors: boolean) {
 }
 export const texturesLoaded = () => Promise.all(loading);
 
-const KINDS = { room: 1, facade: 2, petal: 3, pitch: 4, harlequin: 6, leaf: 7, pool: 8, hall: 9, net: 10, mark: 11, stucco: 12, blocks: 13, parlor: 14, sand: 15, lamplit: 16, swell: 17, wet: 18, citrusLeaf: 19, amberGlass: 19, slope: 20, canopy: 21, house: 25, slates: 26, paved: 27, formed: 28, sea: 30 };
+const KINDS = { room: 1, facade: 2, petal: 3, pitch: 4, harlequin: 6, leaf: 7, pool: 8, hall: 9, net: 10, mark: 11, stucco: 12, blocks: 13, parlor: 14, sand: 15, lamplit: 16, swell: 17, wet: 18, citrusLeaf: 19, amberGlass: 19, slope: 20, canopy: 21, house: 25, slates: 26, paved: 27, formed: 28, wires: 29, sea: 30 };
 /** Kinds that are drawn after the rest: those with holes, and the hillsides, which the city and the woods hide most of. */
-const LATE = new Set(["leaf", "net", "mark", "swell", "sea", "canopy", "slope"]);
+const LATE = new Set(["leaf", "net", "wires", "mark", "swell", "sea", "canopy", "slope"]);
 /** Pom's face is glazed, though the model calls it cream like cloth. */
 const HELD_NAMES: Record<string, string> = { cream: "mask", ceramic: "mask" };
 

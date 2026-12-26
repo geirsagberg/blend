@@ -2,6 +2,7 @@
 // below. The hills on both sides are in `hills.ts`. Everything stands on something: `floorAt` finds what is under a pier. What is laid out here is both
 // drawn and solid, so nothing can look firm and give way. No rendering here.
 import { MathUtils, Matrix4, Quaternion, Vector3 } from "three";
+import { FLOAT_SHAPES, layOutFloats } from "./floats";
 import { HILL_SHAPES, layOutHills } from "./hills";
 import { HOUSE_SHAPES, buildHouses } from "./houses";
 import { type Box, GROUND, PYLONS, QUAY, STAIR, STREET, TRACK_LENGTH, alongTrack, beams, besideLine, oldStreet, orchardLine, route } from "./level";
@@ -14,10 +15,11 @@ import { layYards } from "./yards";
 const ordinary = !placeAt(-5, -240);
 route.push(...(ordinary ? oldStreet : []), ...PLACES.flatMap((place) => place.route ?? []));
 
-const SHAPES: Record<string, Shape[]> = Object.assign({}, COMMON, HILL_SHAPES, HOUSE_SHAPES, ...PLACES.map((place) => place.shapes));
+const SHAPES: Record<string, Shape[]> = Object.assign({}, COMMON, HILL_SHAPES, HOUSE_SHAPES, FLOAT_SHAPES, ...PLACES.map((place) => place.shapes));
 /** A place that Pom can hold on to. `beam` says which beam, pipe or stretch of railway it is on. Those in `beams` come first.
- * On the orchard line, `along` is how far along its cable the place is, and Pom runs on from there. */
-export type Hold = { point: Vector3; beam: number; along?: number };
+ * On the orchard line, `along` is how far along its cable the place is, and Pom runs on from there. `float` says which of the `floats` it is on,
+ * and `grip` how far it is from the middle of that, before it is turned. */
+export type Hold = { point: Vector3; beam: number; along?: number; float?: number; grip?: Vector3 };
 /** A picture from the sheet of marks, and where its square of 1 m by 1 m goes. */
 export type Mark = { cell: number; place: Matrix4 };
 export type Vent = { at: Vector3; size: number; rise: number };
@@ -603,6 +605,7 @@ function layOut() {
     }
   }
   for (const place of PLACES) place.layOut(tools);
+  layOutFloats(tools);
   // The houses come last, because they make room for everything that stands on them.
   buildHouses(tools, blocks);
   layYards(tools, blocks);

@@ -4,7 +4,9 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { LAMPS } from "../look/air";
 import { drifting } from "../look/drift";
 import { paint, shared } from "../look/paint";
+import type { Player } from "../movement/player";
 import { type Lamp, type Mark, type Vent, city } from "./city";
+import { drawFloats } from "./floats.draw";
 import { drawFarShores, drawHills } from "./hills.draw";
 import { drawHouses } from "./houses.draw";
 import { type Box, CARS, TRAINS, orchardLine, placeCar } from "./level";
@@ -70,6 +72,10 @@ export async function buildWorld() {
   world.add(cable(ride.at, ride.length, 0.07, "rail"), cable(crates.at, crates.length, 0.045, "ink"), carriers.group);
   world.add(noses.group, bodies.group, birds.mesh, await people.arrive());
 
+  const floating = await drawFloats();
+  world.add(...floating.world);
+  air.add(...floating.air);
+
   const places = await drawPlaces();
   for (const place of places) {
     if (place.world) world.add(place.world);
@@ -96,9 +102,10 @@ export async function buildWorld() {
     ahead(renderer: THREE.WebGLRenderer) {
       for (const place of places) place.ahead?.(renderer);
     },
-    update(time: number, eye: THREE.Vector3, speed: number) {
+    update(time: number, eye: THREE.Vector3, player: Player) {
       sea.update(eye);
-      people.update(time, eye, speed);
+      people.update(time, eye, player.velocity.length());
+      floating.update(time, eye, player);
       for (let train = 0; train < TRAINS; train++)
         for (let car = 0; car < CARS; car++) {
           placeCar(train, car, time, position, turn);

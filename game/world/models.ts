@@ -121,17 +121,28 @@ export async function scatter(variant: string, places: THREE.Matrix4[], life: "m
   const { parts } = await partsOf(variant, life);
   const meshes = parts.map(({ geometry, local, surface, options }) => {
     const mesh = instances(geometry, paint(surface, options), places, local);
-    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.castShadow = surface !== "comb_wire";
+    mesh.receiveShadow = true;
     group.add(mesh);
     return { mesh, local };
   });
   const scratch = new THREE.Matrix4();
+  let roams = true;
   const move = (i: number, place: THREE.Matrix4) => {
     for (const { mesh, local } of meshes) {
-      mesh.frustumCulled = false;
+      if (roams) mesh.frustumCulled = false;
       mesh.setMatrixAt(i, scratch.multiplyMatrices(place, local));
       mesh.instanceMatrix.needsUpdate = true;
     }
   };
-  return { group, move };
+  /** Promises that nothing moves further than `most` meters from where it is now, so that it costs nothing when it is out of view. */
+  const stay = (most: number) => {
+    roams = false;
+    for (const { mesh } of meshes) {
+      mesh.computeBoundingSphere();
+      mesh.boundingSphere!.radius += most;
+      mesh.frustumCulled = true;
+    }
+  };
+  return { group, move, stay };
 }

@@ -18,7 +18,7 @@ export type Surface = {
   /** How wet it stays when the weather is dry. Above 1, water stands on more of it. */
   soaked?: number;
   /** A surface with a pattern of its own, drawn in `paint.ts`. */
-  kind?: "room" | "facade" | "petal" | "pitch" | "harlequin" | "leaf" | "pool" | "hall" | "net" | "sea" | "mark" | "stucco" | "slope" | "canopy" | "blocks" | "parlor" | "sand" | "house" | "slates" | "lamplit" | "paved" | "formed" | "swell" | "wet" | "citrusLeaf" | "amberGlass";
+  kind?: "room" | "facade" | "petal" | "pitch" | "harlequin" | "leaf" | "pool" | "hall" | "net" | "sea" | "mark" | "stucco" | "slope" | "canopy" | "blocks" | "parlor" | "sand" | "house" | "slates" | "lamplit" | "paved" | "formed" | "swell" | "wet" | "citrusLeaf" | "amberGlass" | "wires";
 };
 
 const concrete = { map: "concrete", tile: 2.6, rough: 0.86, stain: 0.7 };
@@ -184,6 +184,19 @@ export const SURFACES: Record<string, Surface> = {
   skylight: { color: "#d07f28", rough: 0.15, glow: 0.7 },
   /** Chimney pots, black with soot at the top. */
   clay: { map: "render", tile: 0.9, color: "#6d4231", rough: 0.85, bump: 1.4, stain: 1 },
+  // what floats
+  /** The hollow of a lid, lit by the steam under it. */
+  lid_hollow: { ...painted, tile: 1.6, color: "#6a564a", rough: 0.6, metal: 0, rust: 0.4, stain: 0.6, glow: 0.12 },
+  /** Canvas under many coats of tar, each patch from its own barrel. */
+  tar: { map: "cloth", tile: 1.8, color: "#2b2521", rough: 0.62, bump: 0.7, stain: 0.7 },
+  tar_red: { map: "cloth", tile: 1.8, color: "#5a2a22", rough: 0.66, bump: 0.7, stain: 0.7 },
+  tar_pale: { map: "cloth", tile: 1.8, color: "#4c4036", rough: 0.7, bump: 0.7, stain: 0.7 },
+  /** Thin cloth in the sun, which glows through. */
+  sailcloth: { ...cloth, color: "#d8c7a0", stain: 0.25, glow: 0.3 },
+  sail_patch: { ...cloth, color: "#b98a46", stain: 0.25, glow: 0.3 },
+  verdigris: { ...painted, tile: 1.6, color: "#47594f", rough: 0.5, metal: 0.3, rust: 0.55, stain: 0.6 },
+  copper_worn: { map: "paint", tile: 1.2, color: "#8f5234", rough: 0.3, metal: 0.75, stain: 0.4 },
+  comb_wire: { color: "#a9b3ad", rough: 0.35, metal: 0.2, kind: "wires" },
   // places
   /** The headland of the fan works: dark basalt, wet from the spray. */
   fan_rock: { map: "cliff", tile: 17, color: "#171e27", rough: 0.6, bump: 3.4, kind: "slope" },
