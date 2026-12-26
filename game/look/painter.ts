@@ -235,8 +235,10 @@ const MOTION = /* glsl */ `
 precision highp float; in vec2 vUv; out vec4 c;
 uniform sampler2D uColor; uniform mat4 uPrevious; uniform vec3 uCarried; uniform float uShutter;
 ${VIEW}
+/** Film is white long before this. Without a limit, one glint of the sun lights up the glow of the whole picture and flickers when something passes in front of it. */
+vec4 light(vec2 uv) { return min(texture(uColor, uv), vec4(16.)); }
 void main() {
-  vec4 here = texture(uColor, vUv), data = texture(uData, vUv);
+  vec4 here = light(vUv), data = texture(uData, vUv);
   if (data.w > 2.5) { c = here; return; }
   vec3 dir = look(vUv);
   float d = data.w < .5 ? 2600. : metres(vUv) / max(.05, dot(dir, uAhead));
@@ -249,7 +251,7 @@ void main() {
   for (int i = 0; i < 9; i++) {
     vec2 uv = vUv + v * ((float(i) + start) / 9. - .5);
     if (texture(uData, uv).w > 2.5) continue;
-    sum += texture(uColor, uv).rgb; total += 1.;
+    sum += light(uv).rgb; total += 1.;
   }
   c = vec4(total > 0. ? sum / total : here.rgb, 1.);
 }`;
