@@ -15,6 +15,8 @@ export const view = {
 };
 /** The layer for falling rain. It is drawn after the motion blur, because drops do not move with what stands behind them. */
 export const RAIN_LAYER = 2;
+/** Thick air, which costs too much to work out for every pixel. It is drawn into the half-size picture of the steam. */
+export const THICK_LAYER = 4;
 
 const VERTEX = /* glsl */ `
 out vec2 vUv; out float vDeep, vOne; out vec3 vAt;

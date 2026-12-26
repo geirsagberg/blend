@@ -7,7 +7,7 @@ import { QUAY, STEAM, WATER } from "../world/level";
 import { SHADOW_LAYER } from "../world/models";
 import { AIR, LAMPS, direction } from "./air";
 import { createCosts } from "./costs";
-import { RAIN_LAYER, view } from "./drift";
+import { RAIN_LAYER, THICK_LAYER, view } from "./drift";
 import { shared, texture } from "./paint";
 import { type Mood, WEATHERS, type Weather, type WeatherName, between } from "./weather";
 
@@ -154,7 +154,7 @@ void main() {
   }
   steam /= total; shade /= total;
   // Something too thin for the half-size picture only gets the steam in front of it.
-  steam = mix(vec4(0., 0., 0., 1.), steam, min(1., mine * total / depth));
+  steam = mix(vec4(0., 0., 0., 1.), steam, pow(min(1., mine * total / depth), 4.));
   if (held) { c = vec4(col, 1.); return; }
 
   float dist = open_ ? 2600. : mine / cosine;
@@ -314,7 +314,8 @@ export class Painter {
     // The graphics card skips what is hidden behind something solid that is drawn already. So solid things come first, and then woods and hillsides, from near to far.
     this.renderer.setOpaqueSort((a, b) => {
       const late = a.material.userData.late ?? 0;
-      return a.renderOrder - b.renderOrder || late - (b.material.userData.late ?? 0) || (late && this.away(a.object) - this.away(b.object)) || a.material.id - b.material.id || a.id - b.id;
+      const program = ({ material }: { material: THREE.Material }) => (this.renderer.properties.get(material) as { currentProgram?: { id: number } }).currentProgram?.id ?? 0;
+      return a.renderOrder - b.renderOrder || late - (b.material.userData.late ?? 0) || (late && this.away(a.object) - this.away(b.object)) || program(a) - program(b) || a.material.id - b.material.id || a.id - b.id;
     });
     const target = (more = {}) => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false, ...more });
     this.world = target({ count: 2, depthBuffer: true, depthTexture: new THREE.DepthTexture(1, 1, THREE.FloatType) });
@@ -515,8 +516,12 @@ export class Painter {
     this.previous = viewProjection;
 
     const [first, second] = this.targets;
+    const { mask } = eye.layers;
     if (costs.pass("steam")) {
       this.draw(passes.steam, this.half);
+      eye.layers.set(THICK_LAYER);
+      renderer.render(this.air, eye);
+      eye.layers.mask = mask;
       this.draw(passes.compose, first);
     }
     this.falling.visible = shared.uRain.value > 0;
@@ -524,7 +529,6 @@ export class Painter {
     if (costs.pass("air")) renderer.render(this.air, eye);
     if (costs.pass("motion")) this.draw(passes.motion, second);
     renderer.setRenderTarget(second);
-    const { mask } = eye.layers;
     eye.layers.set(RAIN_LAYER);
     if (costs.pass("rain")) renderer.render(this.air, eye);
     eye.layers.mask = mask;
@@ -568,9 +572,14 @@ export class Painter {
     this.resize(Math.round(width / 20), Math.round(height / 20));
     const tiny = time();
     this.resize(width, height);
-    this.scene.overrideMaterial = new THREE.MeshBasicMaterial();
+    const plainMaterial = new THREE.MeshStandardMaterial();
+    plainMaterial.onBeforeCompile = (shader) => {
+      shader.fragmentShader = `layout(location = 1) out highp vec4 outData;\n${shader.fragmentShader.replace("#include <dithering_fragment>", "outData = vec4(0., 0., 0., 1.);")}`;
+    };
+    this.scene.overrideMaterial = plainMaterial;
     const plain = time();
     this.scene.overrideMaterial = null;
+    plainMaterial.dispose();
     for (let i = 0; i < 4; i++) draw();
     costs.on = true;
     for (let i = 0; i < 12; i++) draw();

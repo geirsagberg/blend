@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { AIR } from "../../look/air";
-import { view } from "../../look/drift";
+import { THICK_LAYER, view } from "../../look/drift";
 import { paint, shared, texture } from "../../look/paint";
 import { SEA as WAVES } from "../../look/sea";
 import { load } from "../models";
@@ -258,7 +258,7 @@ const MIST_VERTEX = /* glsl */ `
 out vec3 vAt; out float vDeep;
 void main() { vec4 w = modelMatrix * vec4(position, 1.); vAt = w.xyz; vec4 v = viewMatrix * w; vDeep = -v.z; gl_Position = projectionMatrix * v; }`;
 const MIST = /* glsl */ `
-precision highp float; in vec3 vAt; in float vDeep; out vec4 c;
+precision highp float; in vec3 vAt; in float vDeep; layout(location = 0) out vec4 c; layout(location = 1) out vec4 outShade;
 uniform highp sampler2D uDepth; uniform sampler2D uData; uniform vec2 uPixel; uniform vec3 uEye, uAirLight;
 ${AIR}
 ${CHAMBER}
@@ -286,7 +286,8 @@ float body(vec3 q, out float spray, out float smoke) {
   return d;
 }
 void main() {
-  vec2 uv = gl_FragCoord.xy * uPixel; vec4 data = texture(uData, uv);
+  outShade = vec4(0.); // the shade under the mist stays as it is
+  vec2 uv = gl_FragCoord.xy * uPixel * 2.; vec4 data = texture(uData, uv);
   if (data.w > 3.5) discard;
   float z = texture(uDepth, uv).r * 2. - 1.;
   float deep = data.w < .5 ? 3000. : 2. * .12 * 3000. / (3000.12 - z * 2999.88);
@@ -342,7 +343,7 @@ export async function drawFanWorks(): Promise<Drawing> {
   const angle = { value: 0 };
   const chamber = {
     basis: { value: new THREE.Matrix3().setFromMatrix4(new THREE.Matrix4().makeRotationY(-bearing)) },
-    shaft: { value: shaft }, angle, uClouds: shared.uClouds, uChart: shared.uChart, uSea: shared.uSea,
+    shaft: { value: shaft }, angle, uNoise: shared.uNoise, uClouds: shared.uClouds, uChart: shared.uChart, uSea: shared.uSea,
   };
   const material = (tone: string, polish: number, ...kinds: string[]) => new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3, vertexShader, fragmentShader, side: THREE.DoubleSide, defines: Object.fromEntries(kinds.map((kind) => [kind, 1])),
@@ -392,9 +393,12 @@ export async function drawFanWorks(): Promise<Drawing> {
     new THREE.CylinderGeometry(31.6, 31.6, 118, 48).rotateX(Math.PI / 2).translate(0, 0, -19),
     new THREE.ShaderMaterial({
       glslVersion: THREE.GLSL3, vertexShader: MIST_VERTEX, fragmentShader: MIST, uniforms: { ...shared, ...view, ...chamber },
-      side: THREE.BackSide, depthTest: false, depthWrite: false, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+      side: THREE.BackSide, depthTest: false, depthWrite: false, transparent: true,
+      // The picture of the steam holds how clear the air is, not how thick.
+      blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
     }),
   );
+  mist.layers.set(THICK_LAYER);
   mist.position.copy(shaft);
   mist.rotation.y = bearing;
   return {

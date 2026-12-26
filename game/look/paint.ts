@@ -1,7 +1,7 @@
 // Turns the table of surfaces into materials. They are three's standard material with textures laid on from three sides,
 // weathering, and the light of the steam city.
 import * as THREE from "three";
-import { AIR, LAMPS } from "./air";
+import { AIR, LAMPS, noiseGrid } from "./air";
 import { SEA } from "./sea";
 import { HOUSE_HEAD, HOUSE_VERTEX, HOUSE_WALL, SLATES } from "./houses";
 import { SURFACES } from "./surfaces";
@@ -10,7 +10,16 @@ const VERTEX_HEAD = /* glsl */ `
 #if KIND == 30
 ${SEA}
 #endif
-out vec3 vWorld; out vec3 vSpot; out vec3 vSpotNormal; out vec2 vCloth; flat out float vOne;
+out vec3 vWorld;
+#ifdef OWN_SPACE
+out vec3 vSpot; out vec3 vSpotNormal;
+#endif
+#ifdef USE_UV_
+out vec2 vCloth;
+#endif
+#if defined(MERGED) || defined(USE_INSTANCING)
+flat out float vOne;
+#endif
 #if KIND == 19
 out vec3 vCrown;
 #endif
@@ -43,7 +52,9 @@ const VERTEX_MOVE = /* glsl */ `
 `;
 const VERTEX_TAIL = /* glsl */ `
 vec4 spot_ = vec4(transformed, 1.); vec3 turned_ = objectNormal;
-vOne = 0.;
+#if defined(MERGED) || defined(USE_INSTANCING)
+  vOne = 0.;
+#endif
 #ifdef MERGED
   vOne = aOne;
 #endif
@@ -60,8 +71,6 @@ vWorld = (modelMatrix * spot_).xyz;
 #endif
 #ifdef OWN_SPACE // things that move carry their texture with them
   vSpot = position; vSpotNormal = normal;
-#else
-  vSpot = vWorld; vSpotNormal = mat3(modelMatrix) * turned_;
 #endif
 #ifdef USE_UV_
   vCloth = uv;
@@ -78,7 +87,20 @@ vWorld = (modelMatrix * spot_).xyz;
 
 const FRAGMENT_HEAD = /* glsl */ `
 layout(location = 1) out highp vec4 outData; // normal in the world (octahedral), how wet, and what it is: 1 world, 2 train, 3 the line, 4 Pim
-in vec3 vWorld; in vec3 vSpot; in vec3 vSpotNormal; in vec2 vCloth; flat in float vOne;
+in vec3 vWorld;
+#ifdef OWN_SPACE
+in vec3 vSpot; in vec3 vSpotNormal;
+#else
+#define vSpot vWorld
+#endif
+#ifdef USE_UV_
+in vec2 vCloth;
+#endif
+#if defined(MERGED) || defined(USE_INSTANCING)
+flat in float vOne;
+#else
+const float vOne = 0.;
+#endif
 #if KIND == 19
 in vec3 vCrown;
 #endif
@@ -161,11 +183,16 @@ ${HOUSE_HEAD}
 `;
 
 const COLOR = /* glsl */ `
-vec3 flatN = normalize(vSpotNormal), tone = vec3(1.);
-#ifndef FLAT_SHADED
-  if (!gl_FrontFacing) flatN = -flatN;
-#endif
 vec3 worldFlat = normalize(inverseTransformDirection(normalize(vNormal) * (gl_FrontFacing ? 1. : -1.), viewMatrix));
+#ifdef OWN_SPACE
+  vec3 flatN = normalize(vSpotNormal);
+  #ifndef FLAT_SHADED
+    if (!gl_FrontFacing) flatN = -flatN;
+  #endif
+#else
+  vec3 flatN = worldFlat;
+#endif
+vec3 tone = vec3(1.);
 vec3 w3 = sides(flatN), spot = vSpot / uTile;
 vec4 relief = vec4(.5, .5, .5, 1.);
 float lift = 0., sunHere = 1., glowing = uGlow, wetHere = 0., standing = 0., pooled = 0.;
@@ -604,6 +631,7 @@ export const shared = {
   uPool: { value: new THREE.Vector4() },
   uPoolGlass: { value: new THREE.Vector3() },
   uRipples: { value: null as THREE.Texture | null },
+  uNoise: { value: noiseGrid() },
   /** What `look/sea.ts` reads: its noise, the chart of the estuary, and how high the sea runs in this weather. */
   uClouds: { value: null as THREE.Texture | null },
   uChart: { value: null as THREE.Texture | null },

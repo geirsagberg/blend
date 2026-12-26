@@ -57,7 +57,7 @@ At `9d7bc7d`, Chromium with Metal averaged **8.1 ms per frame** at 1600×900 acr
 
 One run at 800×450 averaged 7.5 ms, within the 7.4–8.6 ms range at 1600×900. Cutting the pixel count by 75% gave no clear win. Profile draw calls before lowering resolution.
 
-The 16 ms target applies to the Mac mini. Separate tests there put the slowest views at 15–17 ms. The two machines need a run on the same revision for a direct comparison.
+The 16 ms target applies to the Mac mini. There the slowest of 2,070 views takes 14.7 ms. The two machines need a run on the same revision for a direct comparison.
 
 ## Look and sound
 

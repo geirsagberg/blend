@@ -1,8 +1,29 @@
 // The air both halves of the city share: noise, haze, and the steam that drifts between them.
-import { Vector3 } from "three";
+import { Data3DTexture, LinearFilter, RedFormat, RepeatWrapping, Vector3 } from "three";
 import { STEAM, STREET } from "../world/level";
 
 export const LAMPS = 14;
+
+/** The noise repeats after this many steps. */
+const GRID = 128;
+const fract = (x: number) => x - Math.floor(x);
+/** `hash` in `AIR`, so that banks of steam stay where the views were composed around them. */
+function hash(x: number, y: number, z: number) {
+  const [a, b, c] = [fract(x * 0.1031), fract(y * 0.103), fract(z * 0.0973)];
+  const d = a * (b + 33.33) + b * (a + 33.33) + c * (c + 33.33);
+  return fract((a + b + 2 * d) * (c + d));
+}
+/** The random values behind `noise`. One look at a picture is much quicker than working out the eight around a spot. */
+export function noiseGrid() {
+  const step = (i: number) => ((i + GRID / 2) % GRID) - GRID / 2;
+  const values = Uint8Array.from({ length: GRID ** 3 }, (_, i) => hash(step(i % GRID), step(Math.floor(i / GRID) % GRID), step(Math.floor(i / GRID ** 2))) * 255);
+  const grid = new Data3DTexture(values, GRID, GRID, GRID);
+  grid.format = RedFormat;
+  grid.minFilter = grid.magFilter = LinearFilter;
+  grid.wrapS = grid.wrapT = grid.wrapR = RepeatWrapping;
+  grid.needsUpdate = true;
+  return grid;
+}
 
 export const AIR = /* glsl */ `
 const float STEAM = ${STEAM.toFixed(1)}, STREET = ${STREET.toFixed(1)};
@@ -11,10 +32,11 @@ uniform float uTime, uSteam, uHaze, uOpen;
 uniform vec4 uRift;
 
 float hash(vec3 p) { p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
+uniform highp sampler3D uNoise;
+/** Random values on a grid, blended smoothly in between. */
 float noise(vec3 p) {
-  vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
-  return mix(mix(mix(hash(i), hash(i + vec3(1,0,0)), f.x), mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),
-             mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x), mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y), f.z);
+  vec3 i = floor(p), f = fract(p);
+  return textureLod(uNoise, (i + f * f * (3. - 2. * f) + .5) / ${GRID.toFixed(1)}, 0.).r;
 }
 float fbm(vec3 p) { return noise(p) * .55 + noise(p * 2.1 + 7.) * .29 + noise(p * 4.3 + 19.) * .16; }
 
