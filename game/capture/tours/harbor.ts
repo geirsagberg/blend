@@ -5,7 +5,7 @@ const { clamp } = MathUtils;
 /** Where Pim runs after the orchard line, as points on the map: over a crate, down the ramp and across to the ship. */
 const WAY = [[-15.5, -422.5], [-14.9, -427.2], [-14.1, -431.5], [-14, -450], [-14, -490]];
 /** Pim jumps for the crane here, swings out over the sea and back, and lets go for the quay. Times are in seconds from the jump. */
-const CRANE = { from: -459.95, out: [-0.27, -1.04], turn: 0.61, back: [1.89, 0.86], off: 2.81 };
+const CRANE = { from: -461.59, out: [-0.17, -0.78], turn: 0.79, back: [2.34, 0.74], off: 2.76 };
 /** Pim lands on the pier with the head already turned this way, and runs on. */
 const PIER = [60, -449.5];
 

@@ -90,6 +90,21 @@ const gangway = () => {
   return [...walk("stair", GANGWAY[0], GANGWAY[1], 1.3), ...trestles];
 };
 
+/** The crane in the frame of the ship: how high its head turns, the drum behind it, and the jib from its heel over its middle to the wheel at its tip. */
+const HEAD = DECK + 5.17;
+const DRUM: Point = [8.25, DECK + 8.27, 4.9];
+const HEEL: Point = [10.38, DECK + 5.27, 4.05];
+const BEND: Point = [15.37, (DECK + 15.07) / 2, 2.7];
+const TIP: Point = [20.35, 9.8, 1.34];
+const crane = [
+  part("soot", 9.5, DECK + 2.6, 4.4, 3, 5.2, 3),
+  part("harbor_iron", DRUM[0], DRUM[1], DRUM[2], 1.3, 1.2, 1.8),
+  beam("soot", [8.65, HEAD, 4.74], DRUM, 1.4, 0.2, 0.1),
+  beam("soot", [10.05, HEAD, 4.18], DRUM, 1.4, 0.2, 0.1),
+  beam("harbor_iron", HEEL, BEND, 1, 1, 0.5),
+  beam("harbor_iron", BEND, TIP, 0.7, 0.7, 0.35),
+];
+
 const hull = [
   // The deck in stretches that follow the plating: from, to, half as wide.
   ...[[-34.4, -31, 3.6], [-31, -27, 6.2], [-27, 23.4, 7.45]].map(([a, b, half]) => part("plank", (a + b) / 2, DECK - 3.8, 0, b - a, 7.6, half * 2)),
@@ -105,12 +120,12 @@ const hull = [
   part("cream_paint", -22.4, DECK + 1.3, 0, 9.4, 2.6, 8.6),
   part("cream_paint", -20.7, DECK + 3.9, 0, 5, 2.6, 7),
   part("buff", -25.4, DECK + 5.6, 0, 2.4, 6.2, 2.4),
-  // The mast, the hatch, the winch and the crane on its foot.
+  // The mast, the hatch and the winches.
   part("harbor_iron", -9.6, DECK + 8.6, 0, 0.5, 17.2, 0.5),
   part("harbor_timber", -3.2, DECK + 0.47, 0, 7.6, 0.95, 5.1),
   part("soot", -12.6, DECK + 0.6, 0, 1.3, 1.2, 1.9),
-  part("soot", 9.5, DECK + 2.6, 4.4, 3, 5.2, 3),
   part("harbor_iron", 27.6, FORE + 0.6, 0, 1.4, 1.2, 3),
+  ...crane,
 ];
 function angled(surface: string, x: number, y: number, z: number, wide: number, high: number, deep: number, turn: number): Shape {
   const own = part(surface, x, y, z, wide, high, deep);
@@ -213,8 +228,8 @@ const shore = [
   ...gangway(),
 ];
 
-/** The jib of the crane, from its heel to the wheel at its tip. */
-const JIB = [new Vector3(-23.2, 1.9, -472.5), new Vector3(-12.9, 9.8, -471)];
+/** The worn rail under the outer half of the jib. */
+const JIB_RAIL = [new Vector3(-18, 4.3, -471.6), new Vector3(-12.9, 9.2, -471)];
 
 export const harbor: Place = {
   name: "harbor",
@@ -256,7 +271,7 @@ export const harbor: Place = {
       }
     };
     for (let x = BASIN[0]; x < BASIN[1]; x += 4) for (let z = BASIN[2]; z < BASIN[3]; z += 4) patch(x + 2, z + 2, 4);
-    hold(JIB[0].clone().lerp(JIB[1], 0.45), JIB[1]);
+    hold(JIB_RAIL[0], JIB_RAIL[1]);
     vents.push({ at: new Vector3(-53.2, 5, -489), size: 5, rise: 14 });
     light(8.4, QUAY_TOP + 1.9, -452.6, 11, AMBER, 0.6);
     light(-95.3, -18, -432, 12, AMBER, 1);
