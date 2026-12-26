@@ -6,6 +6,8 @@
 
 [The art generation guide](concepts/art-generation.md) lists which Leonardo.Ai image and video models fit each job (style, local edits, layouts, turnarounds, textures, and animation/modeling reference clips), with prompt rules and open tests. Read it before generating concept art or reference video.
 
+Use Leonardo MCP for image generation when available. Otherwise, use the built-in image generator.
+
 ## Workflow
 
 - Commit to `main` and push. Every push publishes the game to GitHub Pages, and agents may do that.
