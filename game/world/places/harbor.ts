@@ -47,7 +47,7 @@ const offHard = (x: number, z: number) => {
   const outside = (a: number, b: number) => Math.hypot(Math.max(0, a), Math.max(0, b));
   return Math.min(outside(Math.abs(along + 2.5) - 30, Math.abs(across - 0.3) - 9.3), outside(Math.abs(x + 9.7) - 9.1, Math.abs(z + 456) - 10)) + 0.35 * swell(x * 6, z * 6);
 };
-/** How high the sand lies. It slopes down from the hard and dips under the water in the creeks and beyond the ship. There it is shallow at first, and then falls away. */
+/** How high the sand lies. It slopes down from the hard and dips under the water in the creeks and beyond the ship. There it is shallow at first, and then falls away. In front of the fan works the swell has washed it out. */
 export function sandAt(x: number, z: number) {
   // To the right the basin holds water, with banks near the houses.
   const pool = smoothstep(x, 8, 22) * smoothstep(-z, 434, 449);
@@ -58,7 +58,7 @@ export function sandAt(x: number, z: number) {
   y = MathUtils.lerp(HARD - 0.2, y, smoothstep(offHard(x, z), 0.2, 11));
   const creek = (1 - smoothstep(nearCreek(x, z), 0.2, 4.5)) * (1 - smoothstep(-z, 545, 585)) * smoothstep(offHard(x, z), 0.5, 3);
   y = MathUtils.lerp(y, Math.min(y, WATER - 0.35), creek);
-  return Math.max(y, WATER - 1.2) - 0.012 * Math.max(0, out - 22) ** 2 - 3 * smoothstep(x, 64, 75) * smoothstep(-z, 458, 470);
+  return Math.max(y, WATER - 1.2) - 0.012 * Math.max(0, out - 22) ** 2 - 3 * smoothstep(x, 64, 75) * smoothstep(-z, 458, 470) - 6 * smoothstep(0.6 * Math.max(0, -z - 500) - x, 70, 80) * smoothstep(-z, 480, 490);
 }
 
 /** A solid part of a model that stands where it belongs, written like `boxAt`. */

@@ -45,13 +45,13 @@ export function headland(x: number, row: number) {
   if (y > lerp(-31, -16, smoothstep(x, 46, 62)) && y < 2) z = Math.min(z, lerp(z, cliffAt(x) - 0.5, cut));
   if (row <= FACE) return settle(new Vector3(x, y, z), row / FACE);
   const deep = INLAND[row - FACE - 1];
-  return settle(new Vector3(x, top + deep * 0.16 + 1.5 * wave(x * 0.2, deep * 0.23), z - deep), 1);
+  return settle(new Vector3(x, top + deep * 0.16 + 1.5 * wave(x * 0.2, deep * 0.23), z - deep), 1, 26 + 0.6 * deep);
 }
-/** Lets the land come down to the plain slope along the edge of the place, where the hills take over. */
-function settle(point: Vector3, high: number) {
+/** Lets the land come down to the plain slope along the edge of the place, where the hills take over. Inland it takes a wider stretch, so the slope stays green. */
+function settle(point: Vector3, high: number, wide = 26) {
   const { x, y, z } = at(point.x, point.y, point.z);
   const room = inside(x, z);
-  const ours = smoothstep(room, 0, 26);
+  const ours = smoothstep(room, 0, wide);
   const hill = slope(x);
   const height = Math.max(lerp(hill, y, ours), high < 1 ? -60 : hill);
   return new Vector3(x, room < 0 ? height - 0.2 : height, z);

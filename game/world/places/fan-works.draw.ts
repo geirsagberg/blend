@@ -3,7 +3,9 @@ import { AIR } from "../../look/air";
 import { view } from "../../look/drift";
 import { paint, shared, texture } from "../../look/paint";
 import { load } from "../models";
+import { WATER } from "../level";
 import type { Drawing } from "./draw";
+import { BASIN, sandAt } from "./harbor";
 import { FACE, HEADLAND, LAMPS, SEA, bearing, headland, shaft } from "./fan-works";
 
 /** Noise in a box that repeats, in two channels. Reading it is much faster than working it out for every step through the mist. */
@@ -86,12 +88,15 @@ ${CHAMBER}
 uniform float uTime;
 ${WAVES}
 out vec3 p, n, local;
+#ifdef WATER
+in float deep;
+#endif
 void main() {
   vec4 world = modelMatrix * vec4(position, 1.);
   local = position;
   #ifdef WATER
     vec2 q = (basis * (world.xyz - shaft)).xz;
-    world.y += level_(q.y) + swell_(q, uTime, false);
+    world.y = mix(${(WATER - 0.3).toFixed(2)}, world.y + level_(q.y) + swell_(q, uTime, false), deep);
   #endif
   p = basis * (world.xyz - shaft);
   n = basis * mat3(modelMatrix) * normal;
@@ -133,11 +138,13 @@ void main() {
   N = normalize(mix(N, vec3(0., 1., 0.), smoothstep(18., 120., away) * .82));
   float inside = smoothstep(36., 24., p.z);
   vec3 R = reflect(-V, N); R.y = abs(R.y);
+  // Far away, glints and foam smaller than a pixel melt together.
+  float blur = smoothstep(60., 150., away);
   float fresnel = .03 + .97 * pow(1. - max(0., dot(N, V)), 5.);
   vec2 lace = cloud(vec3(p.xz * .55 + vec2(0., uTime * .25), uTime * .22)), fine = cloud(vec3(p.xz * 2.3 + vec2(0., uTime * .4), uTime * .4)), crumb = cloud(vec3(p.xz * 6.5 + vec2(0., uTime * .5), uTime * .7));
   // Water: nearly black, green where a crest is thin.
   c = vec3(.005, .008, .011) + vec3(.009, .015, .016) * smoothstep(.1, 1.3, h);
-  c += fresnel * mix(uAirLight * .36, vec3(.075, .066, .055), inside);
+  c += fresnel * mix(uAirLight * mix(.36, .9, blur), vec3(.075, .066, .055), inside);
   float glint = .36 * cloud(vec3(p.x * .7, p.z * 3.2 + uTime * .8, uTime * .5)).r + .34 * cloud(vec3(p.x * 2.6, p.z * 12. + uTime, uTime * .8)).g + .30 * cloud(vec3(p.x * 6., p.z * 27. + uTime, uTime)).r;
   // What the surface mirrors of the mist: gold where the ray finds it between the blades.
   if (R.z < -.02) {
@@ -146,7 +153,7 @@ void main() {
     float d = length((hit.xy - SOURCE.xy) * vec2(.8, .7));
     float past = p.z > 0. ? beam(p + R * (-p.z / R.z)) : 1.;
     float shown = exp(-d * d / mix(620., 170., inside)) * mix(1.9, smoothstep(-9., 6., p.x), inside) * past * step(length(hit.xy), 34.);
-    c += mix(vec3(1., .37, -.12), gold, inside) * shown * mix(.05 + fresnel, .008 + 1.3 * fresnel, inside) * mix(10., 6., inside) * smoothstep(mix(.42, .45, inside), mix(.60, .64, inside), glint) * mix(1., smoothstep(9., 26., away), inside);
+    c += mix(vec3(1., .37, -.12), gold, inside) * shown * mix(.05 + fresnel, .008 + 1.3 * fresnel, inside) * mix(10., 6., inside) * smoothstep(mix(.42, .45, inside) - .3 * blur, mix(.60, .64, inside) + .3 * blur, glint) * mix(1., smoothstep(9., 26., away), inside);
   }
   float lit = glowAt(p + vec3(0., 1., 0.));
   c += gold * lit * .16 * pow(max(0., dot(N, normalize(SOURCE - p))), 6.);
@@ -159,7 +166,7 @@ void main() {
   float foam = smoothstep(.0, .22, crest * .62 + torn - .80);
   // Thin threads trail behind the crests.
   foam = max(foam, .45 * smoothstep(.045, .0, abs(long_ * .5 + lace.g * .5 - .5)) * smoothstep(.15, .7, crest) * smoothstep(.35, .6, crumb.g));
-  c = mix(c, vec3(.52, .52, .50) * (.45 + .75 * fine.g) * (mix(vec3(dot(uAirLight, vec3(.33))), uAirLight, .5) * mix(1.9, .5, inside) + vec3(.34, .31, .26) * inside) + gold * lit * .45 * (.4 + fine.g), foam * .9);
+  c = mix(c, vec3(.52, .52, .50) * (.45 + .75 * fine.g) * (mix(vec3(dot(uAirLight, vec3(.33))), uAirLight, .5) * mix(1.9, .5, inside) + vec3(.34, .31, .26) * inside) + gold * lit * .45 * (.4 + fine.g), foam * .9 * (1. - .75 * blur));
   wet = (1. - inside) * .35 * (1. - foam);
 #else
   float r = length(p.xy);
@@ -400,6 +407,13 @@ export async function drawFanWorks(): Promise<Drawing> {
   const waves = new THREE.Mesh(sea, material("#000", 1, "WATER"));
   waves.position.set(60, SEA + 1, 15);
   waves.frustumCulled = false;
+  // Over the sand of the harbor the sea lies still, just under the water that is drawn there.
+  const spot = sea.getAttribute("position");
+  sea.setAttribute("deep", new THREE.Float32BufferAttribute(Array.from({ length: spot.count }, (_, i) => {
+    const { x, z } = new THREE.Vector3().fromBufferAttribute(spot, i).add(waves.position).applyAxisAngle(new THREE.Vector3(0, 1, 0), bearing).add(shaft);
+    const [x0, x1, z0, z1] = BASIN;
+    return x < x0 || x > x1 || z < z0 || z > z1 ? 1 : THREE.MathUtils.smoothstep(WATER - sandAt(x, z), 1.3, 4);
+  }), 1));
   world.add(waves);
   const gull = await load("bird");
   const birds = [[-7, -17, -2], [-9, -15, -5], [-12, -19, 2], [15, -9, 3], [17, -10, 4], [13, -6, 4]].map(([x, y, z]) => {
@@ -447,6 +461,7 @@ function drawHeadland() {
   const uv: number[] = [];
   const index: number[] = [];
   const radius: number[] = [];
+  let dry = 0;
   for (let i = 0; i < columns; i++) for (let row = 0; row < rows; row++) {
     const spot = headland(from + i * step, row);
     const here = spot.clone().sub(shaft).applyAxisAngle(new THREE.Vector3(0, 1, 0), -bearing);
@@ -455,17 +470,21 @@ function drawHeadland() {
     // Points around the hole are drawn in to its edge, under the ring.
     if (row <= FACE && r < 32.4 && r > 29.5) spot.add(new THREE.Vector3((here.x / r) * (32.4 - r), (here.y / r) * (32.4 - r), 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), bearing));
     position.push(spot.x, spot.y, spot.z);
-    uv.push(row <= FACE ? 0.32 : 0.7, 0.1);
+    uv.push(row > FACE || from + i * step < -38 ? 0.7 : 0.32, 0.1);
   }
   for (let i = 0; i + 1 < columns; i++) for (let row = 0; row + 1 < rows; row++) {
     const at = i * rows + row;
     const corners = [at, at + 1, at + rows, at + rows + 1];
     if (corners.some((corner) => radius[corner] <= 29.5)) continue;
     index.push(at, at + rows, at + 1, at + 1, at + rows, at + rows + 1);
+    // Where the cliff turns away from the mouth it stays dry, like the hill it meets.
+    if (from + i * step < -38) dry = index.length;
   }
   const land = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(position, 3)).setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)).setIndex(index);
   land.computeVertexNormals();
-  const mesh = new THREE.Mesh(land, paint("fan_rock"));
+  land.addGroup(0, dry, 0);
+  land.addGroup(dry, index.length - dry, 1);
+  const mesh = new THREE.Mesh(land, [paint("slope"), paint("fan_rock")]);
   mesh.receiveShadow = true;
   return mesh;
 }

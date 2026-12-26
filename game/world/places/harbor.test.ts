@@ -36,7 +36,7 @@ test("Pim runs up the ramp from the deck of the ship to the fruit house", () => 
 });
 
 test("Pim wades out from the ship, falls into the deep sea and comes back to firm ground", () => {
-  for (const [x, z] of [[-100, -500], [-70, -505], [-40, -500], [-10, -490], [20, -475], [60, -475]]) {
+  for (const [x, z] of [[-70, -505], [-40, -500], [-10, -490], [20, -475], [60, -475]]) {
     const p = createPlayer(new Vector3(x, sandAt(x, z) + 0.1, z));
     expect(run(p, [x, -900], 20, (p) => p.events.some(({ kind }) => kind === "respawn"))).toContain("respawn");
     expect(p.position.z).toBeGreaterThan(-565);
