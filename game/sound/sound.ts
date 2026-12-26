@@ -52,9 +52,6 @@ export function createSound<C extends Context>(context: C) {
   const weight = synth.hold("sine", 0, near);
   const rainfall = synth.stream("bandpass", 3200, 0.4, master);
   const drumming = synth.stream("bandpass", 780, 1.8, near);
-  // Heavy beams let through only the notes they ring with.
-  const timber = synth.filter("bandpass", 430, 1.6);
-  timber.connect(near);
   // Pom's wheel on the orchard line.
   const whirr = synth.stream("bandpass", 700, 5, near);
 
@@ -262,7 +259,7 @@ export function createSound<C extends Context>(context: C) {
       }
     } else length = reeled = 0;
 
-    // Waves lap against the stone, and old wood creaks under its load.
+    // Waves lap against the stone, and old wood ticks under its load.
     if (lapped > 0.05 && at > nextLap) {
       nextLap = at + 1.1 + synth.random() * 2.2;
       const side = pan(p, lap) * 0.7 + synth.random() * 0.4 - 0.2;
@@ -280,17 +277,11 @@ export function createSound<C extends Context>(context: C) {
     if (creaky > 0.05 && at > nextCreak) {
       nextCreak = at + 2.5 + synth.random() * 5;
       const side = pan(p, wood);
-      // It gives way in one long groan that slides up and down as the load shifts.
-      let low = 38 + synth.random() * 16;
+      // It gives way in a few soft ticks, never evenly.
       let late = 0;
-      for (let i = 0; i < 4; i++) {
-        const next = low * (0.82 + synth.random() * 0.5);
-        const long = 0.5 + synth.random() * 0.5;
-        synth.tone({ at: at + late, type: "sawtooth", from: low, to: next, length: long * 1.7, bend: long, attack: long * 0.5, gain: creaky * (0.5 + 0.5 * synth.random()), pan: side, out: timber });
-        [low, late] = [next, late + long * 0.6];
-      }
-      for (let i = Math.floor(synth.random() * 4); i > 0; i--) {
-        synth.burst({ at: at + synth.random() * late, type: "bandpass", from: 500 + synth.random() * 500, q: 5, length: 0.07, attack: 0.008, gain: 0.35 * creaky, pan: side, out: near });
+      for (let i = 2 + Math.floor(synth.random() * 4); i > 0; i--) {
+        synth.burst({ at: at + late, type: "bandpass", from: 500 + synth.random() * 500, q: 5, length: 0.07, attack: 0.008, gain: 0.35 * creaky, pan: side, out: near });
+        late += 0.12 + synth.random() * 0.5;
       }
     }
 
