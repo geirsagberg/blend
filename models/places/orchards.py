@@ -67,9 +67,10 @@ def leaf(p, at, out, rng, size, mat, fine=False):
 
 
 def crown(p, rng, lobes, leaves, fruit, size=.27, fine=False):
-    """Leaves in rosettes around dark cores, so that a crown is full without a leaf in every place. Fine leaves go around cores that are there already."""
-    for c, r in [] if fine else lobes:
-        p.blob(c, (r * .66, r * .66, r * .6), "orchards_shade", bumps=.35, freq=2, seed=int(c.x * 50), rings=6, sides=9)
+    """Leaves in rosettes around dark cores, so that a crown is full without a leaf in every place."""
+    for c, r in lobes:
+        core = r * (.5 if fine else .36)
+        p.blob(c, (core, core, core * .9), "orchards_shade", bumps=.35, freq=2, seed=int(c.x * 50), rings=6, sides=9)
     total = sum(r * r for _, r in lobes)
     for c, r in lobes:
         hidden = lambda q: any(o is not c and (q - o).length < k * .8 for o, k in lobes)
@@ -77,7 +78,7 @@ def crown(p, rng, lobes, leaves, fruit, size=.27, fine=False):
             z = 1 - 1.75 * rng.random()
             a = rng.uniform(0, math.tau)
             d = Vector((math.cos(a) * math.sqrt(1 - z * z), math.sin(a) * math.sqrt(1 - z * z), z))
-            tip = c + d * r * rng.uniform(.68, 1.06)
+            tip = c + d * r * rng.uniform(.74 if fine else .5, 1.06)
             if hidden(tip):
                 continue
             young = rng.random() < .24 + .3 * max(0, z)
@@ -97,7 +98,7 @@ def crown(p, rng, lobes, leaves, fruit, size=.27, fine=False):
 
 
 def tree(seed, fine=False):
-    """Pruned to a round head 3 m high, on a short scarred trunk. The fine leaves and fruit are a model of their own, for the trees nearby."""
+    """Pruned to a round head 3 m high, on a short scarred trunk. A fine one is seen from close by."""
     p = Part("orchards_tree")
     rng = random.Random(seed)
     rand = rng.uniform
@@ -108,13 +109,13 @@ def tree(seed, fine=False):
         a = i * math.tau / 5 + rand(-.25, .25)
         r = rand(.62, .82)
         lobes.append((Vector((r * math.cos(a), r * math.sin(a), rand(1.2, 1.65))), rand(.6, .74)))
-    if fine:
-        crown(p, rng, lobes, 3000, 24, .21, fine)
-        return p.build()
     p.tube(trunk, [.19, .14, .12, .12, .13], "orchards_bark", 8)
     for c, _ in lobes:
         p.tube(bezier(fork - Vector((0, 0, .1)), fork + Vector((c.x * .5, c.y * .5, .1)), fork.lerp(c, .6), c, 3), [.085, .065, .045, .02], "orchards_bark", 6, caps=False)
-    crown(p, rng, lobes, 460, 26, .36)
+    if fine:
+        crown(p, rng, lobes, 3600, 26, .25, fine)
+    else:
+        crown(p, rng, lobes, 1000, 26, .42)
     return p.build()
 
 
@@ -123,7 +124,7 @@ def hedge():
     p = Part("orchards_hedge")
     rng = random.Random(77)
     lobes = [(Vector((i * .62 - .93, rng.uniform(-.1, .1), rng.uniform(.42, .7))), rng.uniform(.4, .52)) for i in range(4)]
-    crown(p, rng, lobes, 900, 7, .24)
+    crown(p, rng, lobes, 1300, 7, .28)
     return p.build()
 
 
@@ -407,5 +408,5 @@ MODELS = {
     "orchards-rail": rail,
     "orchards-vine": vine,
     **{f"orchards-tree-{i}": partial(tree, i) for i in range(3)},
-    **{f"orchards-crown-{i}": partial(tree, i, True) for i in range(3)},
+    **{f"orchards-tree-near-{i}": partial(tree, i, True) for i in range(3)},
 }

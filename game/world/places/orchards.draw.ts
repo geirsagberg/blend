@@ -110,15 +110,17 @@ function paving(map: CanvasTexture) {
       .replace("#include <aomap_fragment>", `
         vec2 leafy = (vWorld.xz - vec2(${DECK[0]}., ${DECK[1]}.)) / vec2(${DECK[2]}., ${DECK[3]}.);
         float sunny = texture(uDapples, leafy + vec2(.0010, .0006) * vec2(sin(uSway), sin(uSway * 1.6 + vWorld.x))).r;
-        reflectedLight.directDiffuse *= sunny * vec3(1.7, 1.5, 1.2); reflectedLight.directSpecular *= sunny; reflectedLight.indirectDiffuse *= vec3(.7, .76, .95);`);
+        reflectedLight.directDiffuse *= sunny * vec3(1.7, 1.5, 1.2); reflectedLight.directSpecular *= sunny; reflectedLight.indirectDiffuse *= vec3(.55, .62, .8);`);
   };
   stone.customProgramCacheKey = () => "orchards paving";
   const path = new Mesh(new PlaneGeometry(DECK[2], DECK[3]).rotateX(-Math.PI / 2).translate(-89, 40, 1), stone);
   return { path, sway };
 }
 
-/** From this close, trees get all their leaves, and the leaves sway. */
+/** From this close, trees have all their leaves and sway. */
 const NEAR = 24;
+/** From further away than this, a tree is only its trunk and the dark core of its crown. */
+const FAR = 170;
 
 export async function drawOrchards(): Promise<Drawing> {
   const world = new Group();
@@ -151,23 +153,33 @@ export async function drawOrchards(): Promise<Drawing> {
   const carrier = await copies("orchards-carrier", [new Matrix4()], new Sphere(feeder(.5), 14));
   const groves = await Promise.all([0, 1, 2].map(async kind => {
     const spots = [...trees, ...pots].filter(tree => tree.kind === kind).map(matrixAt);
-    const [tree, crown] = await Promise.all([copies(`orchards-tree-${kind}`, spots), copies(`orchards-crown-${kind}`, spots)]);
-    return { spots, crown, shapes: [...tree.meshes, ...crown.meshes] };
+    const [tree, near] = await Promise.all([copies(`orchards-tree-${kind}`, spots), copies(`orchards-tree-near-${kind}`, spots)]);
+    const leaves = tree.meshes.filter(({ material }) => /_(citrus|shoot|fruit)$/.test((material as Material).name));
+    return { spots, tree, near, leaves, shapes: near.meshes, close: [] as Matrix4[] };
   }));
   const { path, sway: breeze } = paving(await shadows(groves));
   world.add(path);
   const sway = new Matrix4(), bend = new Matrix4();
+  const show = ({ group, meshes }: { group: Group; meshes: InstancedMesh[] }, count: number) => {
+    group.visible = count > 0;
+    for (const mesh of meshes) mesh.count = count;
+  };
   return { world, update(time, eye) {
     breeze.value = time * 1.7;
-    for (const { spots, crown } of groves) {
-      let count = 0;
-      for (const spot of spots) {
-        const [x, y, z] = spot.elements.slice(12);
-        if (Math.hypot(x - eye.x, y - eye.y, z - eye.z) > NEAR) continue;
-        crown.move(count++, sway.copy(spot).multiply(bend.makeRotationZ(.018 * Math.sin(time * 1.7 + x + z * .6))));
-      }
-      crown.group.visible = count > 0;
-      for (const mesh of crown.meshes) mesh.count = count;
+    const far = Math.hypot(eye.x + 89, eye.z - 1) > FAR;
+    carrier.group.visible = !far;
+    for (const grove of groves) {
+      const { spots, tree, near, leaves } = grove;
+      for (const mesh of leaves) mesh.visible = !far;
+      const close = spots.filter(({ elements: e }) => Math.hypot(e[12] - eye.x, e[13] - eye.y, e[14] - eye.z) < NEAR);
+      close.forEach((spot, i) => near.move(i, sway.copy(spot).multiply(bend.makeRotationZ(.018 * Math.sin(time * 1.7 + spot.elements[12] + spot.elements[14] * .6)))));
+      show(near, close.length);
+      // The others stand still, so they only move up when one of them changes places.
+      if (close.length === grove.close.length && close.every((spot, i) => spot === grove.close[i])) continue;
+      grove.close = close;
+      const rest = spots.filter((spot) => !close.includes(spot));
+      rest.forEach((spot, i) => tree.move(i, spot));
+      show(tree, rest.length);
     }
     const t = .5 - .46 * Math.cos(time * .28 + .36);
     carrier.move(0, sway.makeRotationY(heading).setPosition(feeder(t)));

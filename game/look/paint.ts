@@ -242,7 +242,7 @@ vec3 glowColor = diffuse; float wetness = max(uWet, uSoaked);
     float rib = abs(vCloth.y - .5), grain = noise(vSpot * 35.), depth = 1.;
     #ifdef OWN_SPACE // in a crown: dark inside and on the side away from the sun, and rounded by the light as a whole
       vec3 out_ = (vSpot - vec3(0., 1.72, 0.)) * vec3(1., 1.15, 1.);
-      depth = smoothstep(.45, 1.3, length(out_)) * mix(.55, 1., smoothstep(-.9, .5, out_.y));
+      depth = smoothstep(.35, 1.1, length(out_)) * mix(.55, 1., smoothstep(-.9, .5, out_.y));
       bumpN = normalize(mix(flatN * sign(dot(flatN, out_) + .001), normalize(out_), .45));
       sunHere = smoothstep(-.35, .45, dot(normalize(vCrown), uSun)) * smoothstep(.2, .8, depth);
     #endif
