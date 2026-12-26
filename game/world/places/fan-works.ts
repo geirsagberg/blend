@@ -81,12 +81,12 @@ export const fanWorks: Place = {
   name: "fan-works",
   area,
   weather: "dusk",
-  mood: { sky: [0.28, 0.41, 0.68], bounce: 0.7, drama: 1.35, haze: 0.8, lamps: 1, exposure: 1 },
+  mood: { sky: [0.22, 0.32, 0.56], bounce: 0.7, drama: 1.35, haze: 0.8, lamps: 1, exposure: 1 },
   edge: 7,
   views: {
     mouth: { stand: at(-14, -23.5, 77).toArray(), yaw: bearing - 0.52, pitch: 0.15, weather: "dusk", at: 2 },
     catwalk: { stand: at(28.15, -7, 25).toArray(), yaw: bearing + 0.3, pitch: -0.12, weather: "dusk", at: 9.7 },
-    pressure: { stand: at(1.2, -22.3, 19).toArray(), yaw: bearing - 0.38, pitch: 0.12, weather: "dusk", at: 2 },
+    pressure: { stand: at(0.4, -22.3, 17.7).toArray(), yaw: bearing - 0.38, pitch: 0.12, weather: "dusk", at: 2 },
   },
   layOut(tools: Tools) {
     const { solid, build, hold, light, put } = tools;
@@ -96,20 +96,29 @@ export const fanWorks: Place = {
     }
     // What the fan sheds on the rock and the water in front of it.
     const glow = at(5, -9, 36);
-    light(glow.x, glow.y, glow.z, 62, [1, 0.46, 0.07], 5);
+    light(glow.x, glow.y, glow.z, 62, [1, 0.46, 0.07], 3.5);
     // The lining, and the guard in front of the moving blades.
     for (let i = 0; i < 40; i++) {
       const radial = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), (i * Math.PI) / 20);
       const center = new Vector3(0, 32.2, 14).applyQuaternion(radial).applyQuaternion(turn).add(shaft);
       if (center.y < -28) continue;
-      // The turn into the side bore is open between depths 18.5 and 21.5.
-      const spans = i === 31 || i === 32 ? [[-0.5, 6.5], [9.5, 28.5]] : [[-0.5, 28.5]];
+      // The turn into the side bore is open.
+      const bored = i === 28 || i === 29;
+      const spans = bored ? [[-0.5, 6.3], [9.7, 28.5]] : [[-0.5, 28.5]];
       for (const [a, b] of spans) {
-        const slab = center.clone().add(new Vector3(0, 0, (a + b) / 2 - 14).applyQuaternion(turn));
-        solid.push({ center: slab, half: new Vector3(2.6, 2, (b - a) / 2), turn: turn.clone().multiply(radial), surface: "steel" });
+        // Beside the passage around the rotor the lining is thin.
+        const thick = bored && a < 0 ? 0.6 : 2;
+        const slab = center.clone().add(new Vector3(0, thick - 2, 0).applyQuaternion(radial).applyQuaternion(turn)).add(new Vector3(0, 0, (a + b) / 2 - 14).applyQuaternion(turn));
+        solid.push({ center: slab, half: new Vector3(2.6, thick, (b - a) / 2), turn: turn.clone().multiply(radial), surface: "steel" });
       }
     }
     solid.push(steel(0, 32, 1, 64, 66, 1));
+    // The bearing and the three arms that hold it.
+    solid.push(steel(0, 2.4, 3.6, 4.8, 4.8, 3.4));
+    for (const i of [0, 1, 2]) {
+      const arm = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), (i * Math.PI * 2) / 3);
+      solid.push({ center: new Vector3(0, 16, 4).applyQuaternion(arm).applyQuaternion(turn).add(shaft), half: new Vector3(0.57, 14.5, 0.62), turn: turn.clone().multiply(arm), surface: "steel" });
+    }
 
     for (const [a, b] of [LOWER.left, LOWER.right]) {
       const m = (a + b) / 2;
@@ -131,7 +140,7 @@ export const fanWorks: Place = {
     }
     solid.push(
       steel(29.85, 1, 19, 1.4, 12, 19),
-      steel(28.15, -3.8, 5.1, 2.2, 3.2, 0.3),
+      steel(28.15, -3.75, 5, 2.7, 3.25, 1.4),
       steel(32.23, -7, 8, 6.36, 0.25, 3),
       steel(32.23, -3.6, 8, 6.36, 0.4, 3),
       steel(32.23, -4, 9.6, 6.36, 3, 0.2),
@@ -240,15 +249,22 @@ export const STAGE: Spot = [1, -22.3, 19];
 /** Gangways and stairs between the galleries. `guards` says on which sides a rail stands: 1 is the left on the way there. */
 export const WALKS: { from: Spot; to: Spot; wide: number; guards: number[] }[] = [
   // From the mole to the cliff on the left, along it into the mouth, and out to the stage.
-  { from: [-15.5, -23.5, 69], to: [-35.6, -23.5, 51], wide: 2, guards: [1, -1] },
-  { from: [-35, -23.5, 52], to: [-28, -23.2, 32.4], wide: 1.8, guards: [-1] },
-  { from: [-28.6, -23.2, 33.2], to: [-18.2, -22.3, 27.6], wide: 1.8, guards: [-1] },
-  { from: [-18.2, -22.3, 28.4], to: [-18.2, -22.3, 20], wide: 1.8, guards: [-1] },
-  { from: [-18.2, -22.3, 20], to: [-18.2, -22.3, 18.2], wide: 1.8, guards: [] },
+  { from: [-14.2, -23.46, 70.2], to: [-34.5, -23.5, 51.98], wide: 2, guards: [1, -1] },
+  { from: [-34.5, -23.5, 51.98], to: [-35.1, -23.5, 51.44], wide: 2, guards: [1] },
+  { from: [-35, -23.5, 52], to: [-34.65, -23.48, 51], wide: 1.8, guards: [1] },
+  { from: [-34.65, -23.48, 51], to: [-28, -23.2, 32.4], wide: 1.8, guards: [1, -1] },
+  { from: [-28.6, -23.2, 33.2], to: [-27.3, -23.09, 32.5], wide: 1.8, guards: [1] },
+  { from: [-27.3, -23.09, 32.5], to: [-19.4, -22.4, 28.25], wide: 1.8, guards: [1, -1] },
+  { from: [-19.4, -22.4, 28.25], to: [-18.2, -22.3, 27.6], wide: 1.8, guards: [-1] },
+  { from: [-18.2, -22.3, 28.4], to: [-18.2, -22.3, 27.4], wide: 1.8, guards: [-1] },
+  { from: [-18.2, -22.3, 27.4], to: [-18.2, -22.3, 20], wide: 1.8, guards: [1, -1] },
+  { from: [-18.2, -22.3, 20], to: [-18.2, -22.3, 18.2], wide: 1.8, guards: [1] },
+  { from: [-19.1, -22.3, 19], to: [-17.3, -22.3, 19], wide: 1.6, guards: [1] },
   { from: [-17.3, -22.3, 19], to: [-10, -22.3, 19], wide: 1.6, guards: [1, -1] },
   { from: [-10, -22.3, 19], to: [0, -22.3, 19], wide: 1.6, guards: [-1] },
   // Up the cliff on the right, from the lower gallery to the upper.
   { from: [20.4, -18.6, 31.2], to: [23.4, -18.6, 31.2], wide: 2, guards: [-1] },
-  { from: [23, -18.6, 31.5], to: [46.8, -7, 31.5], wide: 1.4, guards: [-1] },
-  { from: [46.85, -7, 31.5], to: [50, -7, 31.5], wide: 1.4, guards: [-1] },
+  { from: [23, -18.6, 31.5], to: [46.8, -7, 31.5], wide: 1.4, guards: [1, -1] },
+  { from: [46.85, -7, 31.5], to: [49.4, -7, 31.5], wide: 1.4, guards: [-1] },
+  { from: [49, -7, 31.5], to: [52.2, -7, 28.6], wide: 1.4, guards: [-1] },
 ];

@@ -117,7 +117,7 @@ void main() {
   float wet = 0.;
   // Dusk from the mouth, and what little light the walls throw back.
   float front = smoothstep(4., 33., p.z);
-  vec3 dusk = uAirLight * mix(.02, .30, front);
+  vec3 dusk = mix(vec3(1.2, 1., .8) * dot(uAirLight, vec3(.33)), uAirLight, .35) * mix(.02, .26, front);
   vec3 warm = vec3(.040, .031, .022) * exp(-max(0., -p.z) * .012);
 
 #ifdef WHITE
@@ -125,7 +125,7 @@ void main() {
 #elif defined(LAMP)
   // A bright thread inside, and glass that glows amber around it.
   float core = pow(max(0., dot(N, V)), 2.5);
-  c = mix(vec3(1.1, .26, -.03), vec3(5.2, 2.9, .5), core * core * core);
+  c = mix(vec3(1., .30, -.06), vec3(2.4, 1.15, -.02), core * core * core);
 #elif defined(WATER)
   float h = swell_(p.xz, uTime, true);
   const float E = .16;
@@ -136,29 +136,30 @@ void main() {
   float fresnel = .03 + .97 * pow(1. - max(0., dot(N, V)), 5.);
   vec2 lace = cloud(vec3(p.xz * .55 + vec2(0., uTime * .25), uTime * .22)), fine = cloud(vec3(p.xz * 2.3 + vec2(0., uTime * .4), uTime * .4)), crumb = cloud(vec3(p.xz * 6.5 + vec2(0., uTime * .5), uTime * .7));
   // Water: nearly black, green where a crest is thin.
-  c = vec3(.006, .010, .012) + vec3(.012, .022, .020) * smoothstep(.1, 1.3, h);
-  c += fresnel * mix(uAirLight * .95, vec3(.075, .066, .055), inside);
+  c = vec3(.005, .008, .011) + vec3(.009, .015, .016) * smoothstep(.1, 1.3, h);
+  c += fresnel * mix(uAirLight * .36, vec3(.075, .066, .055), inside);
+  float glint = .36 * cloud(vec3(p.x * .7, p.z * 3.2 + uTime * .8, uTime * .5)).r + .34 * cloud(vec3(p.x * 2.6, p.z * 12. + uTime, uTime * .8)).g + .30 * cloud(vec3(p.x * 6., p.z * 27. + uTime, uTime)).r;
   // What the surface mirrors of the mist: gold where the ray finds it between the blades.
   if (R.z < -.02) {
     vec3 hit = p + R * ((-7. - p.z) / R.z);
     if (p.z < -7.) hit = p + R * 6.;
     float d = length((hit.xy - SOURCE.xy) * vec2(.8, .7));
     float past = p.z > 0. ? beam(p + R * (-p.z / R.z)) : 1.;
-    float shown = exp(-d * d / mix(420., 150., inside)) * mix(1., smoothstep(-9., 6., p.x), inside) * past * step(length(hit.xy), 32.);
-    c += gold * shown * (.05 + fresnel) * mix(3.4, 2.4, inside) * smoothstep(.42, .72, fine.r * .45 + lace.g * .25 + crumb.g * .3);
+    float shown = exp(-d * d / mix(420., 150., inside)) * mix(1.9, smoothstep(-9., 6., p.x), inside) * past * step(length(hit.xy), 34.);
+    c += gold * shown * mix(.05 + fresnel, .008 + 1.3 * fresnel, inside) * mix(6., 3.6, inside) * smoothstep(.45, .64, glint) * mix(1., smoothstep(9., 26., away), inside);
   }
   float lit = glowAt(p + vec3(0., 1., 0.));
   c += gold * lit * .16 * pow(max(0., dot(N, normalize(SOURCE - p))), 6.);
   // Foam lies on the crests, trails down their backs, and piles up along the walls.
   float shore = inside * smoothstep(5.5, .6, sqrt(max(0., 31.7 * 31.7 - p.y * p.y)) - abs(p.x));
   float rim = (1. - inside) * smoothstep(11., 2., p.z - 28. - 27. * smoothstep(33., 47., -p.x) + .33 * max(0., p.x - 46.)) * smoothstep(20., 30., abs(p.x) + 6.);
-  float crest = smoothstep(.10, 1.15, h) * .9 + .8 * max(shore, rim);
+  float crest = smoothstep(mix(.0, -.05, inside), .9, h) * .9 + .8 * max(shore, rim);
     float long_ = cloud(vec3(p.x * .24, p.z * .9 + uTime * .3, uTime * .15)).g;
   float torn = long_ * .34 + lace.r * .22 + fine.r * .24 + crumb.r * .20;
-  float foam = smoothstep(.0, .22, crest * .62 + torn - .86);
+  float foam = smoothstep(.0, .22, crest * .62 + torn - .80);
   // Thin threads trail behind the crests.
   foam = max(foam, .45 * smoothstep(.045, .0, abs(long_ * .5 + lace.g * .5 - .5)) * smoothstep(.15, .7, crest) * smoothstep(.35, .6, crumb.g));
-  c = mix(c, vec3(.52, .52, .50) * (.45 + .75 * fine.g) * (uAirLight * mix(2.6, 1.6, inside) + vec3(.34, .31, .26) * inside) + gold * lit * .45 * (.4 + fine.g), foam * .9);
+  c = mix(c, vec3(.52, .52, .50) * (.45 + .75 * fine.g) * (mix(vec3(dot(uAirLight, vec3(.33))), uAirLight, .5) * mix(1.9, .5, inside) + vec3(.34, .31, .26) * inside) + gold * lit * .45 * (.4 + fine.g), foam * .9);
   wet = (1. - inside) * .35 * (1. - foam);
 #else
   float r = length(p.xy);
@@ -194,10 +195,20 @@ void main() {
     float drip = smoothstep(.60, .86, cloud(vec3(uv.x * .8, uv.y * .10, 5.)).r) * step(.45, other);
     base = mix(base, vec3(.060, .030, .016) * (.5 + .6 * rust), drip * .55);
   #endif
+  #ifdef WALL
+    // Rolled plates over each other, with a long seam at the height of a person and streaks that run down from it.
+    vec2 lap = vec2(abs(fract(local.z / 5.6 + .5) - .5) * 5.6, abs(fract(local.y / 2.7 + .32) - .5) * 2.7);
+    float joint = min(lap.x, lap.y), run = texture(paintMap, vec2(local.z * .9, local.y * .13)).r * 4., grain_ = texture(paintMap, vec2(local.z * .35, local.y * .05) + .4).r * 4.;
+    base *= (.45 + .55 * run) * (.55 + .45 * grain_) * (.7 + .6 * broad);
+    base *= mix(.25, 1., smoothstep(.008, .03, joint)) * (1. + .7 * smoothstep(.07, .03, joint) * smoothstep(.01, .03, joint));
+    base = mix(base, vec3(.070, .036, .018) * (.4 + .7 * rust), .4 * smoothstep(.56, .80, cloud(vec3(local.z * 2.4, local.y * .22, 2.)).r));
+  #endif
   // Rust gathers where paint has let go, and more of it low down.
   float low = smoothstep(-6., -27., p.y);
   float gone = smoothstep(.64, .8, patchy * .7 + broad * .3 + .12 * low);
-  base = mix(base, vec3(.075, .036, .018) * (.4 + .6 * rust), gone * .55);
+  base = mix(base, vec3(.056, .034, .021) * (.4 + .6 * rust), gone * .55);
+  // The ring at the mouth has rusted brown all over.
+  base = mix(base, vec3(.085, .052, .034) * (.4 + .6 * rust), .6 * smoothstep(31., 35., p.z));
   // The tide and the spray keep the foot of everything black and wet.
   float damp = max(smoothstep(-19.5, -25.5, p.y + 3. * (broad - .5)), .45 * smoothstep(.55, .75, broad));
   base *= mix(1., .42, damp); gloss = mix(gloss, 1.6, damp);
@@ -208,11 +219,11 @@ void main() {
   #endif
   float near_ = glowAt(p);
   #ifdef CASING
-    near_ *= .30;
+    near_ *= mix(.30, .75, smoothstep(-34., -8., p.z) * smoothstep(-14., 4., p.y));
   #endif
   float facing = max(0., dot(N, lead)), wrap = max(0., dot(N, lead) * .6 + .4);
   c = base * (dusk * (1.3 + .9 * N.z) + warm * (5.5 + 4. * N.y));
-  c += base * gold * near_ * (13. * facing + 4. * wrap);
+  c += base * gold * near_ * (13. * facing + 4. * wrap) * mix(1., .55, smoothstep(-6., -16., p.y) * smoothstep(20., 0., abs(p.z + 4.)));
   c += base * uAirLight * .5 * front * max(0., N.z);
   // Shine: mist mirrored in wet steel, and the long gleam of dusk from the mouth.
   vec3 R = reflect(-V, N);
@@ -222,7 +233,7 @@ void main() {
   // An edge with the light behind it burns.
   float rim = pow(1. - abs(dot(N, V)), 4.) * pow(max(0., dot(-V, normalize(SOURCE - eye))), 3.);
   #ifdef ROTOR
-    c *= .55;
+    c *= .3;
     #ifdef EDGE
       c += gold * (.05 + 1.1 * smoothstep(-.35, .5, dot(N, normalize(vec3(SOURCE.xy, -9.) - p)))) * .55 * (.35 + .65 * rust);
     #endif
@@ -233,25 +244,25 @@ void main() {
   #ifdef CASING
     // Long lamps at the shoulder of the tunnel light the ribs around them.
     float turn_ = atan(p.y, p.x + max(0., -p.z - 52.) * .3) - 2.62; turn_ -= 6.28318 * step(3.14159, abs(turn_)) * sign(turn_);
-    c += base * vec3(1., .84, .56) * (1.7 * exp(-turn_ * turn_ * 1.1) + .30) * smoothstep(-2., -14., p.z) * (.45 + 1.1 * abs(N.z)) * 1.5;
+    c += base * vec3(1., .84, .56) * (.9 * exp(-turn_ * turn_ * 1.6) + .08) * smoothstep(-2., -14., p.z) * (.45 + 1.1 * abs(N.z)) * 1.5;
   #endif
   for (int i = 0; i < ${LAMPS.length}; i++) {
     vec3 to = uLampAt[i] - p; float d2 = dot(to, to);
     if (d2 > 90.) continue;
     float fall = pow(1. - d2 / 90., 2.), at_ = max(0., dot(N, normalize(to)));
-    c += vec3(1., .52, .12) * fall * smoothstep(.02, .12, d2) * (base * (9. * at_ + 1.2) + gloss * .10 * pow(max(0., dot(R, normalize(to))), 24.) * fleck) / (.35 + d2);
+    c += vec3(1., .57, .17) * fall * smoothstep(.02, .12, d2) * (base * (9. * at_ + 1.2) + gloss * .10 * pow(max(0., dot(R, normalize(to))), 24.) * fleck) / (.35 + d2);
   }
   #ifdef GRATE
     // Wet bars around dark holes. Light runs down them towards the eye.
     vec2 grid = abs(fract(local.xz * vec2(15., 15.)) - .5);
-    float bars = smoothstep(.30, .40, max(grid.x, grid.y)), fade = smoothstep(4., 16., away);
+    float bars = smoothstep(.35, .43, max(grid.x, grid.y)), fade = smoothstep(4., 16., away);
     bars = mix(bars, .5, fade);
-    c *= mix(.10, 1.25, bars);
+    c *= mix(.08, .8, bars);
     vec3 up_ = normalize(vec3((fleck - 1.) * .10, 1., (rust - 1.) * .10));
-    vec3 L = reflect(-V, up_), aim = normalize(vec3(mix(p.x, SOURCE.x, .3), 1., -9.) - p);
+    vec3 L = reflect(-V, up_), aim = normalize(vec3(mix(p.x, SOURCE.x, -.1), 1., -9.) - p);
     vec2 miss = vec2(atan(L.x, -L.z) - atan(aim.x, -aim.z), 0.);
-    float streak = exp(-miss.x * miss.x * 26.) * smoothstep(-.1, .5, L.y + .3);
-    c += gold * streak * bars * (.16 + .55 * fleck * patchy) * smoothstep(31., 10., p.z) * smoothstep(26., 6., away) * step(.5, N.y);
+    float streak = exp(-miss.x * miss.x * 34.) * smoothstep(-.1, .5, L.y + .3);
+    c += gold * streak * bars * (1. + 3. * fleck * patchy) * smoothstep(31., 10., p.z) * smoothstep(26., 6., away) * step(.5, N.y);
     for (int i = 0; i < ${LAMPS.length}; i++) {
       vec3 to = uLampAt[i] - p; if (dot(to, to) > 200.) continue;
       vec3 h_ = normalize(to) + V; vec2 s = h_.xz / h_.y - up_.xz;
@@ -262,7 +273,7 @@ void main() {
   // The tunnel fades into gray damp air.
   float deep = max(0., -p.z);
   #ifndef WHITE
-    c = mix(c, vec3(.046, .041, .034), (1. - exp(-deep * .012)) * .75);
+    c = mix(c, vec3(.046, .041, .034), (1. - exp(-deep * .012)) * .45);
   #endif
   color = vec4(c, 1.);
   N = N * basis;
@@ -279,24 +290,25 @@ precision highp float; in vec3 vAt; in float vDeep; out vec4 c;
 uniform highp sampler2D uDepth; uniform sampler2D uData; uniform vec2 uPixel; uniform vec3 uEye, uAirLight;
 ${AIR}
 ${CHAMBER}
-const float R = 31.4, FAR_ = -78., NEAR_ = 40.;
+const float R = 31.4, FAR_ = -44., NEAR_ = 40.;
 float body(vec3 q, out float spray, out float smoke) {
-  // The bank behind the blades, torn by the draft.
-  vec3 s = q * vec3(.10, .085, .10) + vec3(.05, -.07, .10) * uTime;
-  vec2 big = cloud(s * .6), mid = cloud(s * 1.9 + vec3(big.r, big.g, 0.) * 1.6);
-  vec3 e = (q - SOURCE) / vec3(12., 17., 10.), f = (q - vec3(-1., 5., -12.)) / vec3(13., 13., 9.);
+  // The bank behind the blades has two hearts: a large one by the right wall and one around the shaft.
+  vec3 e = (q - SOURCE) / vec3(12., 17., 10.), f = (q - vec3(-4., 6., -13.)) / vec3(17., 13., 9.);
   float bank_ = max(exp(-dot(e, e) * 1.2), .85 * exp(-dot(f, f) * 1.2));
-  float torn = big.r * .5 + mid.r * .34 + cloud(s * 5.1 + mid.g).r * .16;
-  float d = bank_ * smoothstep(.44, .62, torn + bank_ * .14) * .34 * mix(.12, 1., smoothstep(3., -4., q.z));
-  // Damp air everywhere in the bore, thicker low down.
-  d += .0022 * mid.g * smoothstep(38., 10., q.z) * (1. + 2. * smoothstep(-6., -26., q.y));
-  // Spray where the swell breaks against the walls.
-  float chord = sqrt(max(0., 990. - q.y * q.y));
-  float wall = smoothstep(9., 1., chord - abs(q.x));
-  float high = smoothstep(-15. + 5. * big.g, -27., q.y);
-  spray = high * (.12 + wall) * smoothstep(.53, .72, mid.r * .6 + big.g * .4) * smoothstep(NEAR_, 27., q.z) * smoothstep(-60., -20., q.z) * .12;
+  float low = smoothstep(-13., -27., q.y);
+  float d = .0009 * smoothstep(38., 10., q.z) * (1. + 2. * low);
+  spray = smoke = 0.;
+  if (bank_ < .02 && low <= 0.) return d;
+  // It is torn by the draft, down to wisps a meter across.
+  vec3 s = q * vec3(.10, .085, .10) + vec3(.05, -.07, .10) * uTime;
+  vec2 big = cloud(s * .7), mid = cloud(s * 2.2 + vec3(big.r, big.g, 0.) * 1.6), small = cloud(s * 6.4 + vec3(mid.g, mid.r, big.g) * 1.2);
+  float torn = big.r * .40 + mid.r * .38 + small.r * .22;
+  d += bank_ * smoothstep(.45, .60, torn + bank_ * .12) * .36 * mix(.05, 1., smoothstep(0., -7., q.z));
   // Smoke that the light does not get through, drifting around the bank and past the edges of the blades.
-  smoke = smoothstep(.50, .68, big.g * .55 + mid.g * .45) * smoothstep(.02, .3, bank_) * smoothstep(9., -1., q.z) * .13;
+  smoke = smoothstep(.49, .62, big.g * .40 + mid.g * .38 + small.g * .22) * smoothstep(.02, .3, bank_) * smoothstep(9., -1., q.z) * .20;
+  // Spray where the swell breaks against the walls.
+  float wall = smoothstep(9., 1., sqrt(max(0., 990. - q.y * q.y)) - abs(q.x));
+  spray = low * low * (.10 + wall) * smoothstep(.50, .64, mid.r * .42 + big.g * .28 + small.g * .30) * smoothstep(NEAR_, 27., q.z) * smoothstep(-60., -20., q.z) * .22;
   return d;
 }
 void main() {
@@ -316,7 +328,7 @@ void main() {
   t0 = max(t0, min(z0, z1)); t1 = min(t1, max(z0, z1));
   if (t1 <= t0) discard;
   float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));
-  const int STEPS = 34;
+  const int STEPS = 30;
   float step_ = (t1 - t0) / float(STEPS), clear_ = 1.; vec3 light = vec3(0.);
   for (int i = 0; i < STEPS; i++) {
     vec3 q = eye + dir * (t0 + (float(i) + jitter) * step_);
@@ -326,16 +338,18 @@ void main() {
     vec3 e = q - SOURCE; float heart = exp(-dot(e, e) / 190.);
     // Billows shade themselves: it is darker where there is more mist on the way to the light.
     vec3 on = q + normalize(SOURCE - q) * 2.6, s_ = on * vec3(.10, .085, .10) + vec3(.05, -.07, .10) * uTime;
-    float veil = exp(-2.6 * smoothstep(.42, .72, cloud(s_ * 1.9).r));
-    vec3 f_ = q - vec3(-1., 5., -12.); heart = max(heart, .8 * exp(-dot(f_, f_) / 150.));
+    float veil = exp(-3. * smoothstep(.42, .70, cloud(s_ * 2.2).r));
+    vec3 f_ = q - vec3(-4., 6., -13.); heart = max(heart, .8 * exp(-dot(f_, f_) / 190.));
     float hot = (glow * 1.2 + heart * 4.4) * (.16 + 1.1 * veil);
     vec3 lit = mix(vec3(1., .30, -.07), gold, smoothstep(.2, 2.6, hot)) * hot + vec3(.02, .017, .013) + uAirLight * .12 * smoothstep(0., 34., q.z);
-    vec3 white = gold * glow * .9 + vec3(.10, .092, .078) + uAirLight * .55 * smoothstep(0., 30., q.z);
+    vec3 white = gold * glow * .5 + vec3(.055, .050, .042) + uAirLight * .55 * smoothstep(0., 30., q.z);
     float total = d + spray + smoke, through = exp(-total * step_);
     light += clear_ * (1. - through) * (lit * d + white * spray + (gold * glow * .06 + vec3(.040, .033, .025)) * smoke) / total;
     clear_ *= through;
     if (clear_ < .02) break;
   }
+  // Bright yellow stays yellow instead of bleaching.
+  light /= 1. + .6 * max(0., light.r - .9);
   c = vec4(light, 1. - clear_);
 }`;
 
@@ -357,7 +371,7 @@ export async function drawFanWorks(): Promise<Drawing> {
     },
   });
   const materials: Record<string, THREE.Material> = {
-    fan_plate: material("#3a3536", 0.35, "CASING", "PLATES"), fan_rib: material("#4d4541", 0.4, "CASING"), fan_stone: material("#4a4640", 0.5),
+    fan_plate: material("#3a3536", 0.35, "CASING", "PLATES"), fan_rib: material("#4d4541", 0.4, "CASING"), fan_wall: material("#4b433c", 0.8, "WALL"), fan_stone: material("#4a4640", 0.5),
     steel: material("#352d27", 0.8), frame: material("#2a2627", 0.6), brass: material("#2c2119", 1.7), zinc: material("#6b645a", 1),
     grating: material("#3b3430", 1, "GRATE"), glaze: material("#8b8272", 1.6), ceramic: material("#fff", 1, "WHITE"), lamp: material("#fff", 1, "LAMP"),
   };
