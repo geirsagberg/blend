@@ -11,6 +11,9 @@ const BIG = new Set(["house-tank", "house-stack", "house-chimney", "house-chimne
 const SMALL = { wide: 70, reach: 80 };
 const LARGE = { wide: 140, reach: 220 };
 
+/** Houses are closed, so the backs of their walls are never drawn. */
+const outside = (surface: string) => Object.assign(paint(surface), { side: THREE.FrontSide, shadowSide: THREE.DoubleSide });
+
 /** Splits a flat outline into triangles that share its first corner. */
 const fan = (count: number) => Array.from({ length: count - 2 }, (_, i) => [0, i + 1, i + 2]).flat();
 
@@ -28,7 +31,7 @@ function mesh(outlines: THREE.Vector3[][], surface: string, extra?: (geometry: T
   const geometry = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(position, 3)).setAttribute("normal", new THREE.Float32BufferAttribute(normal, 3)).setIndex(index);
   geometry.setAttribute("uv", new THREE.Float32BufferAttribute(new Float32Array((position.length / 3) * 2), 2));
   extra?.(geometry);
-  const made = new THREE.Mesh(geometry, paint(surface));
+  const made = new THREE.Mesh(geometry, outside(surface));
   // Drawn before the rest of the city, the walls hide most of what stands behind them, which then costs nothing.
   made.renderOrder = -1;
   made.castShadow = made.receiveShadow = true;
@@ -62,7 +65,7 @@ async function drawParts() {
   const materials = new Map<string, THREE.Material>();
   return [...parts].map(([key, geometries]) => {
     const [surface, size] = key.split("/");
-    if (!materials.has(surface)) materials.set(surface, paint(surface));
+    if (!materials.has(surface)) materials.set(surface, outside(surface));
     const made = new THREE.Mesh(mergeGeometries(geometries), materials.get(surface));
     made.geometry.computeBoundingSphere();
     made.castShadow = size === "big";
