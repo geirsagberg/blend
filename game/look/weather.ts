@@ -54,8 +54,8 @@ export const WEATHERS = {
   sunset: {
     sky: "lilac", turn: 0, skyColor: [0.98, 1.02, 1.12], skyPower: 0.29, drama: 1,
     sun: { around: -12, up: 10, color: [1.0, 0.46, 0.13], power: 4.5 },
-    haze: 0.5, steam: 0.08, rain: 0, wet: 0.45, lamps: 1.2, exposure: 0.95, fill: 2.6,
-    veil: { from: 60, color: [0.42, 0.44, 0.72] }, windows: 0.3, disc: 0,
+    haze: 0.75, steam: 0.08, rain: 0, wet: 0.45, lamps: 1.2, exposure: 0.95, fill: 2.6,
+    veil: { from: 60, color: [0.46, 0.5, 0.86] }, windows: 0.5, disc: 0,
   },
 } satisfies Record<string, Weather>;
 

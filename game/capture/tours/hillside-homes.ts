@@ -1,4 +1,4 @@
-// Down over the roofs of the hillside homes, and back up on the old goods cable, to the open cut between the homes.
+// Down over the roofs of the hillside homes, and back up on the old goods cable, through the gully between the homes.
 import { Vector3 } from "three";
 import type { Tour } from ".";
 import { EYE, type Input, type Player, STEP } from "../../movement/player";
@@ -7,12 +7,12 @@ const START: Tour["start"] = [171, 27, -29];
 /** A straight line from the top roof to the lowest one: garden walls, the stair, the lane and the gangway. */
 const DOWN = new Vector3(131, 6, -44.5);
 const ROUND = new Vector3(128.2, 6, -47.4);
-const LEAP = new Vector3(126.6, 6, -50.3);
+const LEAP = new Vector3(128.8, 6, -49.8);
 /** The stretch of the cable to catch, and where to let it take Pim. */
-const CATCH = new Vector3(157, 37.6, -52.8);
-const CLEARING = new Vector3(167.4, 28, -60.5);
-const HOME = new Vector3(150, 14, -50);
-const VIEW = new Vector3(125, 14, -75);
+const CATCH = new Vector3(159.1, 37.4, -51.2);
+const TOP = new Vector3(179.7, 28, -57.4);
+/** Back down over the stair, the court and the city. */
+const VIEW = new Vector3(140, 6, -63);
 
 const angle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -52,15 +52,14 @@ function createBot() {
         part = "swing";
       }
     } else if (part === "swing") {
-      lookAt(p, CLEARING, 3);
+      lookAt(p, TOP, 3);
       // Let go on the way up.
       const rise = p.rope ? (p.rope.point.y - p.position.y - EYE) / p.rope.length : 1;
-      if (p.rope && p.rope.age > 0.7 && p.velocity.y > 0 && rise < 0.546) {
+      if (p.rope && p.rope.age > 0.7 && p.velocity.y > 0 && rise < 0.77) {
         input.hook = false;
         part = "land";
       }
     } else if (part === "land") {
-      lookAt(p, HOME);
       if (p.grounded) part = "view";
     } else {
       lookAt(p, VIEW);

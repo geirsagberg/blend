@@ -19,6 +19,8 @@ export type Place = {
   floors?: Box[];
   /** The solid parts of its own models. */
   shapes?: Record<string, Shape[]>;
+  /** Models of its own whose shadows nobody would miss, such as creepers and distant trees. */
+  shadowless?: string[];
   layOut(tools: Tools): void;
 };
 

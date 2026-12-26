@@ -93,6 +93,8 @@ def lilac(light):
     fold = np.abs((around / 1.15 + 90) % 360 - 180) - 90
     look = lambda p, u, v: cv2.remap(p, u.astype(np.float32), v.astype(np.float32), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
     cloud = look(detail, ((fold * 0.72 - 32) / 360 + 0.5) * wide, (0.5 - (up * 0.92 + 5) / 180) * high)[..., None]
+    # The second layer is mirrored elsewhere, so that no pattern shows.
+    fold = np.abs((around / 1.1 + 20) % 360 - 180) - 90
     cloud = 0.62 * cloud + 0.62 * look(detail, ((fold * 1.15 + 60) / 360 + 0.5) * wide, (0.5 - (up * 1.5 % 90 * 0.7 + 12) / 180) * high)[..., None]
     off = (around + 12 + 180) % 360 - 180
     glow = lambda across, middle, tall: np.exp(-((off / across) ** 2) - ((up - middle) / tall) ** 2)[..., None]

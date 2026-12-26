@@ -18,8 +18,9 @@ export async function scatter(variant: string, places: THREE.Matrix4[], life?: "
   const model = await load(name);
   model.updateMatrixWorld(true);
   const cells = new Map<string, THREE.Matrix4[]>();
-  // Shadows on the hillsides are too far away to see. The models of a place always cast them.
+  // Shadows on the hillsides are too far away to see. The models of a place cast them everywhere, unless it says otherwise.
   const nearRoute = (key: string) => key === "" || key.startsWith("0,") || PLACES.some((place) => name.startsWith(`${place.name}-`));
+  const shadowless = PLACES.some((place) => place.shadowless?.includes(name));
   for (const place of places) {
     const key = life ? "" : `${Math.round(place.elements[12] / CELL)},${Math.round(place.elements[14] / CELL)}`;
     cells.set(key, [...(cells.get(key) ?? []), place]);
@@ -34,7 +35,7 @@ export async function scatter(variant: string, places: THREE.Matrix4[], life?: "
       const mesh = new THREE.InstancedMesh(node.geometry, material, spots.length);
       spots.forEach((place, i) => mesh.setMatrixAt(i, place.clone().multiply(node.matrixWorld)));
       mesh.computeBoundingSphere();
-      mesh.castShadow = nearRoute(cell);
+      mesh.castShadow = !shadowless && nearRoute(cell);
       mesh.receiveShadow = true;
       parts.push({ mesh, local: node.matrixWorld.clone() });
       group.add(mesh);

@@ -130,6 +130,8 @@ export const SURFACES: Record<string, Surface> = {
   foliage: { color: "#64801f", rough: 0.6 },
   foliage_dark: { color: "#1f2c0c", rough: 0.7 },
   foliage_gold: { color: "#b8b030", rough: 0.55 },
+  pond: { color: "#1a2422", rough: 0.07, metal: 0.1 },
+  fall: { color: "#c9c8d6", rough: 0.25 },
   petal_white: { color: "#efe6d6", rough: 0.8 },
   petal_violet: { color: "#6f5b8c", rough: 0.8 },
   petal_pink: { color: "#a35a6e", rough: 0.8 },

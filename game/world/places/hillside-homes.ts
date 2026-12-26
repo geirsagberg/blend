@@ -19,6 +19,9 @@ const smooth = (from: number, to: number, at: number) => {
   return t * t * (3 - 2 * t);
 };
 
+/** A gully between the homes, cut into the hill and laid out as terraces. The swing on the goods cable goes up through it. */
+const GULLY = { from: -65, to: -57.5, deep: 4.2 };
+
 /** What fits in a hole in a wall: how wide and high it is, and how far over the floor it starts. */
 const FILLS: Record<string, { wide: number; high: number; sill: number; open?: boolean }> = {
   parlor: { wide: 5.4, high: 2.7, sill: 0.05 },
@@ -132,6 +135,30 @@ function createMason({ build, trim, put, solid, mark, light }: Tools, roll: () =
     }
   };
 
+  /** A small window on a side wall, with a sill under it. `v` is its lower edge. */
+  const pane = (c: ReturnType<typeof corner>, u: number, v: number, wide = 1.1, high = 1.3, lit = true) => {
+    trim(lit ? "window" : "pane", c.box(u, v + high, 0.02, wide, high, 0.04));
+    for (const s of [-1, 0, 1]) trim("frame", c.box(u + (s * wide) / 2, v + high, 0.05, 0.06, high, 0.08));
+    for (const up of [0.06, high]) trim("frame", c.box(u, v + up, 0.05, wide, 0.06, 0.08));
+    trim("cast", c.box(u, v, 0.1, wide + 0.3, 0.1, 0.24), c.box(u, v + high + 0.18, 0.12, wide + 0.4, 0.12, 0.3));
+  };
+  /** A rain pipe down a wall, held by rings. */
+  const pipe = (c: ReturnType<typeof corner>, u: number, top: number, bottom: number) => {
+    trim("zinc", c.box(u, top, 0.12, 0.11, top - bottom, 0.11), c.box(u, top + 0.1, 0.14, 0.34, 0.26, 0.26));
+    for (let v = top - 0.7; v > bottom; v -= 1.6) trim("homes_iron", c.box(u, v, 0.1, 0.19, 0.06, 0.17));
+  };
+  /** A wall that faces the gully: windows in rows, pipes, ledges and what grows on it. */
+  const flank = (c: ReturnType<typeof corner>, wide: number, top: number, bottom: number, ground: (u: number) => number, green = 0.6) => {
+    for (let v = top - 2.4; v > bottom; v -= 3.1) {
+      trim("cast", c.box(0, v + 2.35, 0.05, wide, 0.16, 0.14));
+      for (let u = -wide / 2 + 1.2 + roll(); u < wide / 2 - 0.9; u += 2.1 + roll() * 1.6) if (v > ground(u) + 0.7 && roll() < 0.72) pane(c, u, v, roll() < 0.3 ? 0.7 : 1.2, 1.35, roll() < 0.7);
+    }
+    const at = (roll() < 0.5 ? -1 : 1) * (wide / 2 - 0.45);
+    pipe(c, at, top - 0.2, Math.max(bottom, ground(at)));
+    for (let u = -wide / 2 + 0.7; u < wide / 2 - 0.4; u += 1.3 + roll()) if (roll() < green) c.put("spill", u, top + 0.02, 0.05, 0, 0.9 + roll() * 0.7);
+    weather(c, 0, top - 0.2, 0.012, wide, Math.min(6, top - bottom), 0, 0.8);
+  };
+
   /** One home: walls with holes, rooms behind them, and something on the roof. `near` decides how much is made of it. */
   const home = ({ x, y, z, wide, deep = 7, turn = 0, floors, high = 3.2, base, roof = "wall", shutters }: Home, near = true) => {
     const c = corner(x, y, z, VALLEY + turn);
@@ -199,8 +226,8 @@ function createMason({ build, trim, put, solid, mark, light }: Tools, roll: () =
     return c;
   };
 
-  /** A flight of steps down from the middle of a landing's edge. `way` is the angle it goes down along, and `body` how deep the concrete under it is. */
-  const flight = (x: number, y: number, z: number, way: number, steps: number, { wide = 1.7, rise = 0.17, tread = 0.26, body = 2, walls = "" }) => {
+  /** A flight of steps down from the middle of a landing's edge. `way` is the angle it goes down along, and `body` how deep the concrete under it is. The walls begin after the first `skip` steps. */
+  const flight = (x: number, y: number, z: number, way: number, steps: number, { wide = 1.7, rise = 0.17, tread = 0.26, body = 2, walls = "", skip = 0 }) => {
     const c = corner(x, y, z, way);
     for (let k = 0; k < steps; k++) {
       const top = -(k + 1) * rise;
@@ -210,21 +237,19 @@ function createMason({ build, trim, put, solid, mark, light }: Tools, roll: () =
       build("cast", c.box(0, top - rise - 0.2, (k + 0.5) * tread, wide, body, tread));
     }
     const [run, fall] = [steps * tread, steps * rise];
-    const slant = (u: number, over: number, thick: number, high: number): Box => {
-      const box = barOf(c.point(u, over - high / 2, 0), c.point(u, over - high / 2 - fall, run), thick, high);
-      return box;
-    };
+    /** A bar that follows the steps from the one numbered `from`. */
+    const slant = (u: number, over: number, thick: number, high: number, from = 0): Box => barOf(c.point(u, over - high / 2 - from * rise, from * tread), c.point(u, over - high / 2 - fall, run), thick, high);
     solid.push({ ...slant(0, 0.02, wide, 0.3), surface: "stair" });
     // Walls with a sloping top, on the left, on the right or both.
     for (const [side, s] of [["l", -1], ["r", 1]] as const) {
       if (!walls.includes(side)) continue;
       const u = s * (wide / 2 + 0.13);
-      for (let k = 0; k < steps; k++) build("cast", c.box(u, 0.86 - (k + 1) * rise, (k + 0.5) * tread, 0.26, 0.9 + body, tread));
-      build("cast", slant(u, 1, 0.32, 0.26));
+      for (let k = skip; k < steps; k++) build("cast", c.box(u, 0.86 - (k + 1) * rise, (k + 0.5) * tread, 0.26, 0.9 + body, tread));
+      build("cast", slant(u, 1, 0.32, 0.26, skip));
       if (walls.includes("h")) {
         const hand = (w: number, up: number) => c.point(u - s * 0.22, up - (w / tread) * rise, w);
-        trim("homes_iron", barOf(hand(-0.1, 0.8), hand(run + 0.1, 0.8), 0.045));
-        for (const t of [0.15, 0.5, 0.85]) trim("homes_iron", barOf(hand(run * t, 0.78), c.point(u, 0.7 - fall * t, run * t), 0.025));
+        trim("homes_iron", barOf(hand(skip * tread - 0.1, 0.8), hand(run + 0.1, 0.8), 0.045));
+        for (const t of [0.15, 0.5, 0.85]) if (t > skip / steps) trim("homes_iron", barOf(hand(run * t, 0.78), c.point(u, 0.7 - fall * t, run * t), 0.025));
       }
     }
     return c;
@@ -235,13 +260,13 @@ function createMason({ build, trim, put, solid, mark, light }: Tools, roll: () =
     trim("lamp", c.box(u, v + 0.075, w + 0.035, 0.17, 0.16, 0.05));
     c.light(u, v, w + 0.4, 5, AMBER, power);
   };
-  return { corner, barOf, rail, weather, plant, home, flight, stepLamp };
+  return { corner, barOf, rail, weather, plant, home, flight, stepLamp, pane, flank };
 }
 
 function layOut(tools: Tools) {
   const { build, trim, put, light, vents, hold } = tools;
   const roll = random(41);
-  const { corner, barOf, rail, weather, plant, home, flight, stepLamp } = createMason(tools, roll);
+  const { corner, barOf, rail, weather, plant, home, flight, stepLamp, pane, flank } = createMason(tools, roll);
   const mine = (name: string, x: number, y: number, z: number, turn = 0, scale = 1) => put(`${NAME}-${name}`, { x, y, z, turn, scale });
   const at = (x: number, y: number, z: number) => new Vector3(x, y, z);
   /** A block of concrete between two corners on the map, from the hill up to `top`. */
@@ -278,30 +303,35 @@ function layOut(tools: Tools) {
     const DEEP = 2.5;
     for (let z = -10; z > -180; z -= DEEP) {
       const ridge = ridgeAt(z - DEEP / 2);
+      const cut = z <= GULLY.to && z > GULLY.from ? GULLY.deep : 0;
       const long = ((ridge - HILL_FOOT) * Math.hypot(1, SLOPE)) / 2;
       // Up from the street, and down again behind the ridge.
       for (const way of [1, -1]) {
         const turn = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), way * Math.atan(SLOPE));
-        build("hillside", { center: at(way * long, -20, 0).applyQuaternion(turn).add(at(way > 0 ? HILL_FOOT : 2 * ridge - HILL_FOOT, GROUND - 1.5, z - DEEP / 2)), half: at(long, 20, DEEP / 2), turn, surface: "hillside" });
+        build("hillside", { center: at(way * long, -20, 0).applyQuaternion(turn).add(at(way > 0 ? HILL_FOOT : 2 * ridge - HILL_FOOT, GROUND - 1.5 - cut, z - DEEP / 2)), half: at(long, 20, DEEP / 2), turn, surface: "hillside" });
       }
     }
   }
 
   // ---------------------------------------------------------------- the top landing and its door
   const DOOR = 17.4;
+  const LIP = -37.3;
   const teal = home({ x: 155.9, y: DOOR, z: -34.79, wide: 8.4, turn: -0.3, floors: [[["door-teal", -2.35], ["kitchen", 0], ["tall", 2.75]]], roof: "rail", base: 1.2 });
   block(156.4, 163, -39, -28, DOOR - 0.3);
   plant(teal, -2, 4.1, 3.25, 0.1, true, 0.7);
   teal.put("spill", -4.0, 3.24, 0.06, 0, 0.8);
   teal.put("wall-lamp", -3.5, 2.12, 0, 0, 1.2);
-  teal.light(-3.5, 2, 0.6, 9, AMBER, 0.48);
+  teal.light(-3.5, 2.05, 0.56, 7, AMBER, 1.3);
   weather(teal, 1.4, 3.2, 0.014, 5.4, 2.6, 0, 1.6, [["kitchen", 0], ["tall", 2.75]]);
   weather(teal, -3.6, 3.2, 0.014, 1.2, 2.6, 0, 2);
   teal.put("climber", -1.3, 0.02, 0.02);
-  block(153, 157, -38.1, -28.4, DOOR, DOOR - 1.4);
-  block(153, 157, -38.1, -37.75, DOOR, 9);
-  paved(153, 157, -38.1, -28.4, DOOR);
-  block(153, 153.5, -38.6, -38.1, DOOR, 9);
+  // The steps begin in front of the washing, so the landing goes further out on both sides of them.
+  block(153, 157, LIP, -28.4, DOOR, DOOR - 1.4);
+  block(153, 157, LIP, LIP + 0.35, DOOR, 9);
+  paved(153, 157, LIP, -28.4, DOOR);
+  block(155.3, 157, -38.1, LIP, DOOR, 9);
+  paved(155.3, 157, -38.1, LIP, DOOR);
+  block(153, 153.5, -38.6, LIP, DOOR, 9);
   // White flowers grow along the edge, and an iron guard stands outside them.
   build("cast", boxAt(152.65, DOOR + 0.12, -34.6, 0.75, 1.2, 4.6));
   trim("soil", boxAt(152.65, DOOR + 0.13, -34.6, 0.55, 0.04, 4.4));
@@ -314,25 +344,23 @@ function layOut(tools: Tools) {
   mine("hydrangea", 152.45, DOOR + 0.12, -38.3, 0.1, 1.05);
   mine("hydrangea", 152.2, DOOR + 0.08, -38.75, 2.9, 0.95);
   weather(corner(152.35, DOOR, -37.8, 0), 0, 0.45, 0.012, 1.4, 0.45);
-  rail(at(155.28, DOOR, -38.06), at(156.9, DOOR, -38.06));
+  rail(at(155.34, DOOR, LIP), at(155.34, DOOR, -38.06));
+  rail(at(155.34, DOOR, -38.06), at(156.9, DOOR, -38.06));
   // Beside the steps the garden wall is as high as the landing.
   bed(155.3, 158.2, -41.3, -38.1, HIGH_WALL, 9);
   grow(155.9, 157.8, -40.9, -38.8, HIGH_WALL, 7, 0.8);
   mine("lavender", 155.65, HIGH_WALL, -39.6, 1.5, 0.9);
   mine("tomatoes", 156.4, DOOR, -37.74, 0.4);
   mine("potted", 155.95, DOOR, -37.72, 1, 1.05);
-  // The lines meet at the post by the steps: one to the house, one out over the garden.
   mine("post-near", 153.3, DOOR, -38.35);
   mine("post-far", 156.8, DOOR - 0.3, -38.75);
   mine("washing-near", 153.3, DOOR + 2.18, -38.35, 0.115);
-  mine("washing-far", 153.3, DOOR + 2.18, -38.35, 1.752);
-  mine("post-far", 152.25, DOOR - 0.3, -44.07);
   // The hand rail follows the steps down and along the wall behind them.
   trim("homes_iron", barOf(at(155.2, HIGH_WALL + 0.3, -39.4), at(155.2, HIGH_WALL + 0.3, -40.98), 0.045));
 
   // ---------------------------------------------------------------- the stair down
   const [HIGH, MID, LOW, LANE] = [0, 2.04, 4.08, 6.12].map((down) => DOOR - 0.85 - down);
-  flight(154.4, DOOR, -38.1, Math.PI, 5, { wide: 1.8, tread: 0.325, body: 4, walls: "lh" });
+  flight(154.4, DOOR, LIP, Math.PI, 5, { wide: 1.8, tread: 0.42, body: 4, walls: "lh", skip: 2 });
   block(153, 155.3, -41.1, -39.4, HIGH, 9);
   paved(153, 155.3, -41.1, -39.4, HIGH);
   // The wall behind it carries the hand rail and the lamps.
@@ -479,13 +507,15 @@ function layOut(tools: Tools) {
     [8.2, [["bedroom", -2.4], ["kitchen", 1.4]]], [6, [["tall", 0.5]]], [9.8, [["tall", -2.8], ["parlor", 1.7]]], [7, [["bedroom", -1.6], ["bedroom", 1.6]]],
   ];
   // The wooded cut beside the loggias is left open for the swing back up.
-  const taken = (x: number, z: number, wide: number) => (z + wide / 2 > (x > 144 ? -66 : -57) && x < 186 && x > 133) || (x < 144 && z + wide / 2 > -67) || (x < 140 && z + wide / 2 > -58);
+  const taken = (x: number, z: number, wide: number) => (z + wide / 2 > (x > 144 ? GULLY.from - 0.3 : -57) && x < 197 && x > 133) || (x < 144 && z + wide / 2 > -67) || (x < 140 && z + wide / 2 > -58);
   let pick = 3;
   for (let row = 0; row < 14; row++) {
     const middle = 119 + row * 5.6;
     for (let z = -20 - roll() * 4; z > -166; ) {
       const [wide, holes] = FRONTS[(pick += 1 + Math.floor(roll() * 7)) % FRONTS.length];
       const x = middle + (roll() - 0.5) * 2.4;
+      // Those beside the gully stand right up to its wall.
+      if (x > 144 && x < 197 && z < -50 && z > GULLY.from - 0.6) z = GULLY.from - 0.6 - roll() * 0.5;
       const spot = z - wide / 2;
       z -= wide + (roll() < 0.35 ? 3 + roll() * 5 : roll() * 0.8);
       if (taken(x, spot, wide + 1) || spot - wide / 2 < -171 || x > ridgeAt(spot) - 9) continue;
@@ -493,6 +523,27 @@ function layOut(tools: Tools) {
       const y = hillAt(x) + 3.6 + roll() * 1.6;
       const floors = tall === 2 ? [FRONTS[(pick + 4) % FRONTS.length][0] < wide ? FRONTS[(pick + 4) % FRONTS.length][1] : holes, holes] : [holes];
       home({ x, y, z: spot, wide, turn: (roll() - 0.5) * 0.22, deep: 6 + roll() * 2, floors, roof: (["garden", "wall", "rail", "garden"] as const)[Math.floor(roll() * 4)], shutters: roll() < 0.5 }, false);
+      const front_ = corner(x, y, spot, VALLEY);
+      const roofAt = y + floors.length * 3.2;
+      // A room on the roof, a canopy, or a bay that hangs out over the garden keeps the row from looking like a stack of boxes.
+      const shape = roll();
+      if (shape < 0.42) {
+        const [w, u] = [wide * (0.35 + roll() * 0.2), (roll() - 0.5) * wide * 0.4];
+        build("cast", front_.box(u, roofAt + 2.5 - y, -4.2, w, 2.5, 3.6), front_.box(u, roofAt + 2.62 - y, -4, w + 0.5, 0.16, 4.3));
+        trim("window", front_.box(u, roofAt + 2.1 - y, -2.38, w * 0.6, 1.3, 0.05));
+        for (const s of [-1, 0, 1]) trim("frame", front_.box(u + s * w * 0.3, roofAt + 2.1 - y, -2.34, 0.07, 1.3, 0.07));
+      } else if (shape < 0.72) {
+        const u = (roll() - 0.5) * (wide - 3.4);
+        build("cast", front_.box(u, 2.95, 0.55, 2.9, 2.75, 1.3));
+        trim("window", front_.box(u, 2.4, 1.22, 2.3, 1.5, 0.05));
+        for (const s of [-1, 0, 1]) trim("frame", front_.box(u + s * 1.12, 2.4, 1.25, 0.08, 1.5, 0.08));
+        trim("frame", front_.box(u, 0.98, 1.25, 2.3, 0.08, 0.08), front_.box(u, 2.4, 1.25, 2.3, 0.08, 0.08));
+      } else build("cast", front_.box(0, 3.0, 0.5, wide * 0.8, 0.16, 1.4));
+      // The first one beside the gully shows its side.
+      if (spot + wide / 2 > -70.5 && x > 140) {
+        const side = corner(x + 3.4, y, spot + wide / 2 + 0.05, 0);
+        flank(side, 6.4, floors.length * 3.2, -3, (u) => hillAt(x + 3.4 + u) - y);
+      }
       // Its garden lies in front, on the roof of the home below.
       const front = 1.6 + roll() * 1.6;
       block(x - front, x, spot - wide / 2 + 0.3, spot + wide / 2 - 0.3, y - 0.2);
@@ -530,10 +581,82 @@ function layOut(tools: Tools) {
     if (!taken(x, z, 8)) oak(x, z, 0.4 + roll() * 0.3);
   }
 
-  // Only shrubs grow in the cut that is left open.
-  for (let i = 0; i < 26; i++) {
-    const [x, z] = [146 + roll() * 38, -57.5 - roll() * 8];
-    put("bush", { x, y: hillAt(x) - 0.15, z, turn: roll() * 6, scale: 1 + roll() * 1.1 });
+  // ---------------------------------------------------------------- the gully: terraces with a channel of water down the middle, a stair beside it, and a court with a pool at its foot
+  {
+    const [COURT, FOOT, RUN] = [1.2, 154.5, 3.3];
+    const topOf = (i: number) => hillAt(FOOT + RUN * i) - GULLY.deep + SLOPE * RUN + 0.1;
+    block(139.4, 149, -57.5, -53.4, COURT, -8);
+    block(139.4, FOOT, GULLY.from, GULLY.to, COURT, -8);
+    build("cast", boxAt(144.2, COURT + 0.9, GULLY.from - 0.1, 9.6, 3, 0.4));
+    for (const z of [GULLY.from - 0.1, GULLY.to + 0.1]) build("cast", boxAt((149 + FOOT) / 2, hillAt(FOOT) + 0.45, z, FOOT - 149, 6, 0.4));
+    paved(139.6, 149, -60, -55.2, COURT);
+    paved(149, FOOT, GULLY.from + 0.2, GULLY.to - 0.1, COURT);
+    paved(139.6, 141, GULLY.from + 0.2, -60, COURT);
+    // The pool, with a rim to sit on.
+    for (const [x0, x1, z0, z1] of [[141, 147.4, -60.5, -60.1], [141, 147.4, -63.5, -63.1], [141, 141.4, -63.1, -60.5], [147, 147.4, -63.1, -60.5]]) build("cast", boxAt((x0 + x1) / 2, COURT + 0.45, (z0 + z1) / 2, x1 - x0, 0.5, z1 - z0));
+    trim("pond", boxAt(144.2, COURT + 0.3, -61.8, 5.6, 0.1, 2.6));
+    grow(141.2, 147, -64.7, -63.8, COURT, 7, 0.9);
+    mine("olive", 148.1, COURT, -64, 1, 1.15);
+    mine("citrus", 148, COURT, -57.4, 2, 1.1);
+    mine("olive", 140.6, COURT, -57.6, 3, 1);
+    for (const [x, z] of [[140.2, -60.4], [147.9, -59.7], [140.2, -64.4]]) mine("potted", x, COURT, z, x, 1.3);
+    // From the lane down to the court.
+    flight(139.5, 8.4, -54.3, -VALLEY, 42, { wide: 1.6, rise: 7.2 / 42, tread: 0.225, body: 3 });
+    rail(at(139.6, 8.4, -55.05), at(148.95, COURT, -55.05), 1, 0.3);
+    bed(139.5, 145.4, -53.5, -52.3, 8.2, -4);
+    grow(140, 145, -53.2, -52.6, 8.2, 6, 0.9);
+
+    const LAST = 11;
+    for (let i = 0; i < LAST; i++) {
+      const [x0, top] = [FOOT + RUN * i, topOf(i)];
+      const near = i < 10;
+      block(x0, x0 + RUN + 0.1, GULLY.from, GULLY.to, top, top - 6);
+      trim("soil", boxAt(x0 + RUN / 2, top + 0.03, (GULLY.from + GULLY.to) / 2, RUN, 0.06, GULLY.to - GULLY.from));
+      build("cast", boxAt(x0 + 0.1, top + 0.3, -58.6, 0.24, 0.5, 2.2), boxAt(x0 + 0.1, top + 0.3, -64, 0.24, 0.5, 2));
+      // Low walls hold back the hill on both sides, one step for every terrace.
+      for (const [z, s] of [[GULLY.to + 0.1, -1], [GULLY.from - 0.1, 1]]) {
+        const high = hillAt(x0 + RUN) + 0.45;
+        build("cast", boxAt(x0 + RUN / 2, high, z, RUN + 0.02, high - top + 1.5, 0.4));
+        trim("cast", boxAt(x0 + RUN / 2, high + 0.08, z, RUN + 0.06, 0.12, 0.56));
+        const face = corner(x0 + RUN / 2, 0, z + s * 0.21, s > 0 ? 0 : Math.PI);
+        if (near) weather(face, 0, high, 0.01, RUN, high - top, 0, 1.3);
+        for (const u of [-0.9, 0.7]) if (roll() < (near ? 0.75 : 0.35)) face.put("spill", u + roll() * 0.4, high + 0.06, 0.03, 0, 0.9 + roll() * 0.5);
+      }
+      // The water steps down from trough to trough.
+      build("cast", boxAt(x0 + RUN / 2, top + 0.34, -59.75, RUN, 0.4, 0.16), boxAt(x0 + RUN / 2, top + 0.34, -61.05, RUN, 0.4, 0.16));
+      trim("pond", boxAt(x0 + RUN / 2, top + 0.2, -60.4, RUN, 0.1, 1.14));
+      trim("cast", boxAt(x0 - 0.12, top + 0.16, -60.4, 0.4, 0.14, 0.9));
+      trim("fall", boxAt(x0 - 0.3, top + 0.2, -60.4, 0.05, (i ? SLOPE * RUN : top - COURT) - 0.02, 0.72));
+      // Each terrace grows something of its own.
+      const kinds = [["bush", "bush", "lavender"], ["bush", "bush-pink"], ["bush", "bush-white", "bush"], ["lavender", "lavender", "bush"]][i % 4];
+      grow(x0 + 0.5, x0 + RUN - 0.4, -59.3, -57.9, top, near ? 4 : 1, 0.85, kinds);
+      grow(x0 + 0.5, x0 + RUN - 0.4, -64.6, -63.3, top, near ? 4 : 1, 1.05, kinds);
+      if (i % 3 === 1) mine(i % 2 ? "olive" : "citrus", x0 + 1.6, top - 0.1, -64, i, 1.15);
+      if (near) {
+        const riser = corner(x0 - 0.02, top - SLOPE * RUN, -58.6, VALLEY);
+        weather(riser, 0, SLOPE * RUN + 0.2, 0.012, 2, 2.4);
+        if (i % 2) stepLamp(corner(x0 - 0.02, top - SLOPE * RUN, -63.4, VALLEY), 0, 1.5, 0, 0.9);
+        else mine("spill", x0 - 0.04, top + 0.3, -58.4 - roll() * 0.6, VALLEY, 1);
+      }
+      // The stair climbs from terrace to terrace, all the way to the woods.
+      for (let k = 0; k < 15; k++) build("steps", boxAt(x0 + (k + 0.5) * (RUN / 15) - RUN, top - SLOPE * RUN * (1 - (k + 1) / 15), -62.1, RUN / 15 + 0.03, 0.9, 1.5));
+    }
+    const [low, high] = [at(FOOT - RUN, COURT, -62.1), at(FOOT + RUN * (LAST - 1), topOf(LAST - 1), -62.1)];
+    const ramp = barOf(low, high, 1.5, 0.3);
+    build("steps", { ...ramp, center: ramp.center.clone().add(at(0, -0.14, 0)), surface: "stair" });
+
+    // The walls on the sides.
+    flank(corner(148.5, 0, -53.42, Math.PI), 6, 14, 2, () => COURT, 0.5);
+    flank(corner(157.6, 0, -54.32, Math.PI), 7, 14.8, 6, (u) => hillAt(157.6 - u), 0.9);
+    flank(corner(171, 24.6, -55.55, Math.PI), 5.6, 3.2, -5, (u) => hillAt(171 - u) - 24.6);
+    const loggias = corner(159.2, 15.4, -50, VALLEY + 0.45);
+    const beside = loggias.point(-4.06, 0, -3.5);
+    flank(corner(beside.x, 15.4, beside.z, VALLEY + 0.45 - Math.PI / 2), 6.4, 6.6, -1, (u) => hillAt(beside.x - u) - 15.4);
+    // Shrubs fill what is left of the slope up to the houses.
+    for (let i = 0; i < 130; i++) {
+      const [x, z] = [149.5 + roll() * 42, i % 3 ? -54.6 - roll() * 2.6 : -65.5 - roll() * 1.6];
+      put("bush", { x, y: hillAt(x) - 0.15, z, turn: roll() * 6, scale: 1 + roll() * 0.9 });
+    }
   }
 
   // ---------------------------------------------------------------- brick houses at the foot
@@ -602,5 +725,6 @@ export const hillsideHomes: Place = {
     eye: { stand: [153.55, 17.4, -35.75], yaw: -0.32, pitch: -0.14, weather: "sunset" },
   },
   shapes,
+  shadowless: ["oak", "spill", "bush", "bush-pink", "bush-white", "lavender", "climber", "wisteria"].map((name) => `${NAME}-${name}`),
   layOut,
 };

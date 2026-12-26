@@ -276,12 +276,19 @@ def hydrangea():
         z = dome * rng.uniform(0.35, 1.05)
         out = Vector((x * 0.7 + rng.gauss(0, 0.6), y * 2 + rng.gauss(0, 0.6), rng.uniform(-0.1, 0.8)))
         blade(part, (x, y, z), out, (0, 0, 1), rng.uniform(0.11, 0.17), 0.085, tint(rng, z / 0.7, rng.random() * 0.9), 0.3, True)
-    for i in range(7):
-        x, y = -0.6 + i * 0.19 + rng.uniform(-0.05, 0.05), rng.uniform(-0.2, 0.2)
-        c = Vector((x, y, 0.66 * (1 - (x / 0.95) ** 2) * (1 - (y / 0.6) ** 2) + rng.uniform(0, 0.08)))
-        for _ in range(80):
-            d = Vector((rng.gauss(0, 1), rng.gauss(0, 1), rng.gauss(0.35, 1))).normalized()
-            blade(part, c + d * 0.09, d + Vector((rng.gauss(0, 0.9), rng.gauss(0, 0.9), 0)), d, 0.055, 0.052, "petal_white", 0.1, True)
+    # Separate heads stand over the leaves, each a ball of small flowers.
+    for x, y, r in ((-0.52, 0.1, 0.075), (-0.33, -0.16, 0.085), (-0.08, 0.08, 0.08), (0.14, -0.2, 0.09), (0.3, 0.14, 0.07), (0.52, -0.08, 0.08)):
+        c = Vector((x, y, 0.62 * (1 - (x / 0.95) ** 2) * (1 - (y / 0.6) ** 2) + rng.uniform(0.09, 0.16)))
+        part.tube([c - Vector((0, 0, 0.25)), c], 0.006, "foliage", 4, caps=False)
+        for i in range(24):
+            up = 1 - 1.75 * (i + 0.5) / 24
+            a, flat = i * 2.4, math.sqrt(1 - up * up)
+            d = Vector((flat * math.cos(a), flat * math.sin(a), up))
+            side = d.cross(Vector((0.3, 0.2, 1))).normalized()
+            over = d.cross(side)
+            for k in range(5):
+                t = TAU * k / 5 + i
+                blade(part, c + d * r, side * math.cos(t) + over * math.sin(t) + d * 0.35, d, 0.034, 0.03, "petal_white", 0.1)
     return part.build()
 
 
@@ -297,16 +304,16 @@ def spill():
     part = Part("spill")
     rng = random.Random(5)
     for i in range(6):
-        shrub(part, (-0.85 + i * 0.34, 0.12, 0.12), (0.26, 0.26, 0.2), 38, rng, 0.16)
+        shrub(part, (-0.85 + i * 0.34, 0.12, 0.12), (0.26, 0.26, 0.2), 22, rng, 0.2)
     for i in range(17):
         x = -0.95 + i * 0.118 + rng.uniform(-0.05, 0.05)
         long = rng.uniform(0.35, 1.35) * (0.6 + 0.4 * math.sin(i * 1.3) ** 2)
         path = bezier((x, 0.1, 0.12), (x, -0.16, 0.12), (x + rng.uniform(-0.1, 0.1), -0.12, -long * 0.4), (x + rng.uniform(-0.15, 0.15), -0.05, -long), 8)
         part.tube(path, 0.006, "trunk", 3, caps=False)
-        for k in range(round(long * 15)):
+        for k in range(round(long * 11)):
             t = rng.random()
             p = path[min(7, int(t * 8))].lerp(path[min(8, int(t * 8) + 1)], t * 8 % 1)
-            blade(part, p, (rng.gauss(0, 0.8), rng.gauss(-0.7, 0.4), rng.gauss(-0.5, 0.4)), (0, -0.6, 1), rng.uniform(0.08, 0.15), 0.08, tint(rng, 0.5 - t * 0.4, rng.random()))
+            blade(part, p, (rng.gauss(0, 0.8), rng.gauss(-0.7, 0.4), rng.gauss(-0.5, 0.4)), (0, -0.6, 1), rng.uniform(0.1, 0.17), 0.09, tint(rng, 0.5 - t * 0.4, rng.random()))
     return part.build()
 
 
@@ -660,7 +667,6 @@ MODELS = {
     "hillside-homes-post-near": partial(post, 2.26),
     "hillside-homes-post-far": partial(post, 2.9),
     # From the near post by the stair to the one by the tomatoes.
-    "hillside-homes-washing-near": partial(washing, 3.38, 0.45, 0.2, [(0.38, 0.16, 0.4, "linen", True, 2), (0.76, 0.2, 0.44, "linen", True, 2), (1.18, 0.16, 0.4, "linen", True, 2), (1.7, 1.25, 1.1, "sheet_red", False, 3)]),
+    "hillside-homes-washing-near": partial(washing, 3.38, 0.45, 0.2, [(0.2, 0.14, 0.34, "linen", True, 2), (0.5, 0.17, 0.38, "linen", True, 2), (0.84, 0.14, 0.33, "linen", True, 2), (1.7, 1.25, 1.1, "sheet_red", False, 3)]),
     # From the near post out over the stair to the garden.
-    "hillside-homes-washing-far": partial(washing, 5.78, 0.42, 0.3, [(0.4, 1.75, 1.35, "sheet_red", False, 4), (2.75, 0.5, 0.65, "linen", True, 2), (3.5, 0.55, 0.75, "linen", False, 2), (4.25, 0.5, 0.7, "linen", True, 2), (5.0, 0.45, 0.6, "linen", True, 2)], 0.45),
 }
