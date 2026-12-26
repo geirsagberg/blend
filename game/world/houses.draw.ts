@@ -6,7 +6,7 @@ import { type Front, dressing, fronts, props, slopes } from "./houses";
 import { boxGeometry, load } from "./models";
 
 /** What shapes the skyline. The rest is too small to see from afar, or to cast a shadow that anyone notices. */
-const BIG = new Set(["house-tank", "house-stack", "house-chimney", "house-chimney-row", "house-hut"]);
+const BIG = new Set(["house-tank", "house-stack", "house-chimney", "house-chimney-row", "house-hut", "yard-arch"]);
 /** Parts are drawn together in squares, `wide` on the map, and only when the eye is within `reach` of one. */
 const SIZES = { small: { wide: 70, reach: 80 }, big: { wide: 140, reach: 220 }, yard: { wide: 60, reach: 70 } };
 type Size = keyof typeof SIZES;
