@@ -1,7 +1,7 @@
 // The weathers over Saltcourt, as plain values, and how they follow each other along the route.
 import type { Player } from "../movement/player";
 import { PYLONS, STEAM } from "../world/level";
-import { placeAt } from "../world/places";
+import { placeAt } from "../places";
 import { FIRST_CAR } from "../world/solids";
 
 /** The sky, the light and the air. */

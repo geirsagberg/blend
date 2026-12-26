@@ -75,7 +75,7 @@ One sky, one light and one set of materials cover the whole city. Sun and garden
 
 **The weather follows the route.** It is afternoon on the terraces, a storm rolls in for the leap, and the train climbs out of the steam into dusk. Some places have a light of their own. Add `?place=harbor` to the address to start in one; `market-street`, `baths`, `hillside-homes`, `weir`, `station`, `fan-works` and `orchards` work too. The next lap comes back up to an afternoon.
 
-All of them share the same city and materials. Each weather sets its own sky, light and air as plain values in [`weather.ts`](game/look/weather.ts), and [`surfaces.ts`](game/look/surfaces.ts) says what everything is made of.
+All of them share the same city and materials. Each weather sets its own sky, light and air as plain values in [`weather.ts`](game/look/weather.ts), and [`surfaces.ts`](game/look/surfaces.ts) says what everything is made of. Materials that belong to one place are in its folder under [`game/places`](game/places/README.md).
 
 - Keys 1–9 keep one weather, also in a pause, and 0 lets it change again. `?weather=dusk` in the address keeps one from the start.
 - `bun run capture --compare terrace,leap,street,train --out folder` renders every weather from the same spots.

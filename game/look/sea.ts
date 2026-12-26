@@ -1,7 +1,6 @@
 // The sea: one swell for the whole estuary. It rolls in towards the fan works, and every weather says how high it runs.
 import * as THREE from "three";
-import { WATER } from "../world/level";
-import { bearing, shaft } from "../world/places/fan-works";
+import { WATER, bearing, shaft } from "../world/level";
 
 /** Noise in a box that repeats, in two channels. Reading it is much faster than working it out for every step through the mist. */
 export function clouds() {

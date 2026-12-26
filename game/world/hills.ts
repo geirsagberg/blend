@@ -4,7 +4,8 @@ import { MathUtils, Matrix4, Quaternion, Vector3 } from "three";
 import type { Tools } from "./city";
 import { type Box, GROUND, QUAY, WATER, fromBranch, shapedLand, tunnelUnder } from "./level";
 import { matrixAt, noise, random } from "./place";
-import { PLACES, type Place, placeAt } from "./places";
+import { PLACES, placeAt } from "../places";
+import type { Place } from "../places/place";
 import { type Shape, part } from "./shapes";
 
 const { lerp, smoothstep } = MathUtils;

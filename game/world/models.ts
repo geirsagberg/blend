@@ -4,7 +4,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { paint } from "../look/paint";
 import { type Piece, detailed, merge } from "./detail";
 import type { Box } from "./level";
-import { PLACES } from "./places";
+import { PLACES } from "../places";
 
 const loader = new GLTFLoader();
 export const load = async (name: string) => (await loader.loadAsync(`./models/${name}.glb`)).scene;

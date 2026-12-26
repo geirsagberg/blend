@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { paint } from "../look/paint";
 import { HEAD, LAND, groundAt, woodsAt } from "./hills";
 import { GROUND, WATER } from "./level";
-import { PLACES } from "./places";
+import { PLACES } from "../places";
 
 /** Lines of a grid from `from` to `to` that also run along the edges of every place, so that its land fits in exactly. */
 function lines(stops: [number, number][], from: number, edges: number[]) {

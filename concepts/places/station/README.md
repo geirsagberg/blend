@@ -1,7 +1,7 @@
 # Station
 
 The rails run through at y 8, from the back of the hall near (171.6, −424) to the open end near (152.5, −372). Trains leave towards the city, and the valley is on their right.
-`game/world/places/station.ts` lays everything out in one frame: x to the right, n along the rails, with the hall opening at n 0.
+`game/places/station/station.ts` lays everything out in one frame: x to the right, n along the rails, with the hall opening at n 0.
 
 ## View
 

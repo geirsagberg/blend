@@ -6,7 +6,7 @@ import { createInk, download } from "./pause";
 import { createRecorder, createReport } from "./report";
 import { WEATHERS, type WeatherName, rainIn, weatherFrom } from "./look/weather";
 import { createSound } from "./sound/sound";
-import { PLACES } from "./world/places";
+import { PLACES } from "./places";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#picture")!;
 const cover = document.querySelector("button")!;

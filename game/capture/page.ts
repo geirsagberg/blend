@@ -6,7 +6,8 @@ import { type Input, type Player, STEP, createPlayer, step } from "../movement/p
 import { soundtrack } from "../sound/sound";
 import { Vector3 } from "three";
 import { STEAM } from "../world/level";
-import { PLACES, type View, placeAt } from "../world/places";
+import { PLACES, placeAt } from "../places";
+import type { View } from "../places/place";
 import { FIRST_CAR, solids } from "../world/solids";
 import { TOURS } from "./tours";
 

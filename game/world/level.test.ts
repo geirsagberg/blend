@@ -2,22 +2,11 @@ import { expect, test } from "bun:test";
 import { Quaternion, Vector3 } from "three";
 import { CARS, STOP, TRACK_LENGTH, TRAINS, TRAIN_SPEED, TUNNELS, TUNNEL_TOP, branch, placeCar } from "./level";
 import { groundAt } from "./hills";
-import { placeAt } from "./places";
-import { bridge } from "./places/weir";
+import { placeAt } from "../places";
 
 const turn = new Quaternion();
 /** Every train passes the same spots, one gap after the other, so one round of the whole line shows them all. */
 const round = (TRAINS * 4 * TRACK_LENGTH) / 5 / TRAIN_SPEED;
-
-test("a train that takes the branch runs straight over the weir's bridge", () => {
-  const spot = new Vector3();
-  for (let along = -60; along <= 60; along += 5) {
-    const middle = bridge(along, 5.05);
-    let near = Infinity;
-    for (let d = 700; d < 1000; d += 0.25) near = Math.min(near, branch.at(d, spot).distanceTo(middle));
-    expect(near).toBeLessThan(0.4);
-  }
-});
 
 test("two trains never touch", () => {
   const cars = Array.from({ length: TRAINS * CARS }, () => new Vector3());

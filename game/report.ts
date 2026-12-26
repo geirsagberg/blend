@@ -2,7 +2,7 @@
 import type { createGame } from "./game";
 import type { Input, Player } from "./movement/player";
 import { city } from "./world/city";
-import { placeAt } from "./world/places";
+import { placeAt } from "./places";
 
 /** The state at the start, and then every change of input: for how many steps, move x and y, yaw, pitch, jump and hook. */
 export type Recording = { start: Player; inputs: [steps: number, x: number, y: number, yaw: number, pitch: number, jump: boolean, hook: boolean][] };

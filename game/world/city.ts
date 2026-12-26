@@ -7,7 +7,7 @@ import { HILL_SHAPES, layOutHills } from "./hills";
 import { HOUSE_SHAPES, buildHouses } from "./houses";
 import { type Box, GROUND, PYLONS, QUAY, STAIR, STREET, TRACK_LENGTH, TUNNELS, WATER, alongTrack, beams, besideLine, branch, fromBranch, oldStreet, orchardLine, route } from "./level";
 import { AMBER, CITRUS, COVER, DANGER, ESTUARY, GRATE, MOSS, PALE, PATCH, RUNOFF, RUST, SALTS, SEVEN, THREE, TRAIN, TWELVE, type Spot, boxAt, matrixAt, random } from "./place";
-import { PLACES, placeAt } from "./places";
+import { PLACES, placeAt } from "../places";
 import { SHAPES as COMMON, type Shape } from "./shapes";
 import { layYards } from "./yards";
 

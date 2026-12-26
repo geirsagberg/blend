@@ -4,7 +4,7 @@ import { EYE, type Event, type Player } from "../movement/player";
 import { overlap, raycast } from "../movement/solid";
 import { type FloatKind, GAP, floats } from "../world/floats";
 import { STEAM, TRAIN_SPEED, WATER } from "../world/level";
-import { PLACES } from "../world/places";
+import { PLACES } from "../places";
 import { FIRST_CAR, carVelocity, near as around, solids } from "../world/solids";
 import { createMusic } from "./music";
 import { type Context, Synth, wav } from "./synth";

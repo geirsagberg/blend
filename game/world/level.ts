@@ -14,6 +14,9 @@ export const STREET = -22;
 export const GROUND = STREET - 2;
 export const WATER = GROUND - 3;
 export const QUAY = -470;
+/** The middle of the great duct in the headland, which drinks the sea, and which way it faces. The swell is measured from here. */
+export const bearing = Math.atan2(2, 1);
+export const shaft = new Vector3(0, 0, -28).applyAxisAngle(new Vector3(0, 1, 0), bearing).add(new Vector3(-120, 2, -535));
 const STILL = new Quaternion();
 
 /** Everything on the route that Pim runs on, over or along. */

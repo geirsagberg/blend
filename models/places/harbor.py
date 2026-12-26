@@ -1,7 +1,7 @@
 """The harbor: a coaster on timber cradles, the fruit house at the end of the orchard line, and the quay between them.
 
 Everything here is written in the game's own axes: x to the right, y up and z towards the city. Apart from the ship, the models
-stand where they belong, so their numbers are places on the map. The solid parts are in `game/world/places/harbor.ts` and have to match.
+stand where they belong, so their numbers are places on the map. The solid parts are in `game/places/harbor/harbor.ts` and have to match.
 """
 
 import math

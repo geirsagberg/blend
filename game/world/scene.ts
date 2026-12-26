@@ -13,7 +13,7 @@ import { type Box, CARS, TRAINS, orchardLine, placeCar } from "./level";
 import { REACHES } from "./detail";
 import { boxGeometry, load, scatter, shadowOf, stand } from "./models";
 import { matrixAt, random } from "./place";
-import { drawPlaces } from "./places/draw";
+import { drawPlaces } from "../places/draw";
 import { drawSea } from "./sea";
 
 /** One of the 4 by 4 pictures on the sheet of marks, a finger's breadth off the surface. */

@@ -7,7 +7,7 @@
 //   bun run capture --slowest 10             the views in the whole game that take longest
 //   bun run capture --profile --stand 0,40,10 --yaw 0 --pitch 0    what each pass and model costs there. With --place, in every view of a place.
 //   bun run capture --compare leap,street --out folder   every weather side by side, one sheet per view
-//   bun run capture --place harbor --out folder   every view of a place, beside its painting, with its frame time
+//   bun run capture --place harbor --out folder   every view of a place, beside its painting, with its frame time. `--place all` goes through every place.
 //   bun run capture --tour harbor --out clip.mp4  a run through a place
 //   bun run capture --map city.png               the city from above
 //   Add --weather to any of these to keep one from look/weather.ts. Without it the weather changes along the route.
@@ -19,8 +19,9 @@ import { $ } from "bun";
 import { chromium } from "playwright-core";
 import { costTable } from "../look/costs";
 import type { WeatherName } from "../look/weather";
+import { PLACES } from "../places";
+import type { View } from "../places/place";
 import { serve } from "../serve";
-import { PLACES, type View } from "../world/places";
 import { TOURS } from "./tours";
 
 const text = { type: "string" } as const;
@@ -88,14 +89,17 @@ if (values.map) {
   const out = values.out ?? scratch;
   await mkdir(out, { recursive: true });
   await page.goto(address());
-  for (const name of Object.keys(PLACES.find((place) => place.name === values.place)!.views)) {
-    still = join(out, `${name}.png`);
-    const each = await page.evaluate(async ([place, view, w, h]) => (await window.ready).view(place, view, w, h), [values.place, name, width, height] as const);
-    console.log(`${still}  ${each.toFixed(1)} ms`);
-    const painting = join(import.meta.dir, `../../concepts/places/${values.place}/${name}.webp`);
-    if (!(await Bun.file(painting).exists())) continue;
-    const fill = "scale=960:540:force_original_aspect_ratio=increase,crop=960:540";
-    await $`ffmpeg -y -loglevel error -i ${still} -i ${painting} -filter_complex ${`[0]${fill}[a];[1]${fill}[b];[a][b]hstack`} -frames:v 1 ${join(out, `${name}-beside.jpg`)}`;
+  for (const place of PLACES.filter(({ name }) => values.place === "all" || values.place === name)) {
+    for (const name of Object.keys(place.views)) {
+      const picture = join(out, values.place === "all" ? `${place.name}-${name}` : name);
+      still = `${picture}.png`;
+      const each = await page.evaluate(async ([place, view, w, h]) => (await window.ready).view(place, view, w, h), [place.name, name, width, height] as const);
+      console.log(`${still}  ${each.toFixed(1)} ms`);
+      const painting = join(import.meta.dir, `../../concepts/places/${place.name}/${name}.webp`);
+      if (!(await Bun.file(painting).exists())) continue;
+      const fill = "scale=960:540:force_original_aspect_ratio=increase,crop=960:540";
+      await $`ffmpeg -y -loglevel error -i ${still} -i ${painting} -filter_complex ${`[0]${fill}[a];[1]${fill}[b];[a][b]hstack`} -frames:v 1 ${`${picture}-beside.jpg`}`;
+    }
   }
 } else if (values.compare) {
   const out = values.out ?? scratch;

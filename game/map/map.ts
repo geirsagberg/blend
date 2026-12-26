@@ -3,7 +3,7 @@ import { Vector3 } from "three";
 import { SURFACES } from "../look/surfaces";
 import { city } from "../world/city";
 import { type Box, GROUND, STEAM, TRACK_LENGTH, alongTrack, branch, orchardLine, route } from "../world/level";
-import { PLACES } from "../world/places";
+import { PLACES } from "../places";
 import { type Entry, type Painting, places, spots } from "./places";
 
 /** What the sheet covers, in meters. The sea is at the top. */

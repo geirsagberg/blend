@@ -4,7 +4,7 @@ import { raycast } from "../movement/solid";
 import type { Tools } from "./city";
 import { groundAt, layOutHills } from "./hills";
 import type { Box } from "./level";
-import { PLACES, placeAt } from "./places";
+import { PLACES, placeAt } from "../places";
 
 const plain = (x: number) => -25.5 + 0.8 * (Math.abs(x) - 116);
 const area: [number, number, number, number] = [-200, -104, -170, -20];

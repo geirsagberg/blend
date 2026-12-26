@@ -1,14 +1,14 @@
 // Runs through the places, played by a bot. They are for clips and tests, and the game does not load them.
-import { harborTour } from "./harbor";
 import type { Input, Player } from "../../movement/player";
+import { baths } from "../../places/baths/tour";
+import { fanTour } from "../../places/fan-works/tour";
+import { harborTour } from "../../places/harbor/tour";
+import { hillsideHomes } from "../../places/hillside-homes/tour";
+import { marketStreet } from "../../places/market-street/tour";
+import { orchards } from "../../places/orchards/tour";
+import { station } from "../../places/station/tour";
+import { weirTour } from "../../places/weir/tour";
 import { combs, lamps } from "./floats";
-import { fanTour } from "./fan-works";
-import { hillsideHomes } from "./hillside-homes";
-import { marketStreet } from "./market-street";
-import { orchards } from "./orchards";
-import { baths } from "./baths";
-import { station } from "./station";
-import { weirTour } from "./weir";
 
 /** Where a run starts, how long it is in seconds, and who plays it. */
 export type Tour = { start: [number, number, number]; length: number; createBot(): (player: Player) => Input };

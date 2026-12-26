@@ -1,6 +1,6 @@
 """Market street: dark workshops, stalls that all differ, one great steam main and the railway bridge across.
 
-Everything faces -Y. The numbers that make things solid stand in `game/world/places/market-street.ts` and have to match."""
+Everything faces -Y. The numbers that make things solid stand in `game/places/market-street/market-street.ts` and have to match."""
 
 import math
 import random

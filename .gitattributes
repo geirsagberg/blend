@@ -1,0 +1,4 @@
+# Lists with a line for each place. Two branches that each add a place merge without a conflict.
+game/places/index.ts merge=union
+game/places/draw.ts merge=union
+game/capture/tours/index.ts merge=union
