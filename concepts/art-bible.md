@@ -46,7 +46,9 @@ Trains run on viaducts through both. Beams, cranes and the undersides of bridges
 
 ## People
 
-Places come first. People are silhouettes in windows, a few figures going about their day, small enough that the place is the subject. Their bodies are natural. Pim and Pom look as they do in [Crosswind](studies/crosswind.webp) and [Partners in crime](train.webp).
+Places come first. People are silhouettes in windows, a few figures going about their day, small enough that the place is the subject. Their bodies are natural. For Pim and the grin the two share, see [Partners in crime](train.webp).
+
+[Crosswind](studies/crosswind.webp) defines Pom. A porcelain face with blue brows and cheek marks rides on the back of Pim’s right glove. Straps run from the cuff under the swiveling hood. The line pulls on the brass fitting above Pom’s forehead, leaving Pim’s fingers free. Pom spots the train first.
 
 ## Core scenes
 
@@ -69,7 +71,7 @@ The [core paintings](core/README.md) show these four and six more scenes with st
 
 | Painting | Take from it | Leave |
 | --- | --- | --- |
-| [Crosswind](studies/crosswind.webp) | Everything | Pom so high that it hides the landing |
+| [Crosswind](studies/crosswind.webp) | Pom’s design and glance, the near miss, the storm light | The glove’s height in frame. Keep it lower in play to clear the landing. |
 | [Rainbow estate](rainbow-estate.webp) | Concrete, planting, wear, city light | The rainbow and the crowd |
 | [Daybreak below](studies/seam.webp) | A garden over bathhouses, the light in the steam | The figure, the pink sky at full strength |
 | [Pressure](studies/pressure.webp) | Scale, darkness, one color of light | A catwalk fixed to a turning blade |
