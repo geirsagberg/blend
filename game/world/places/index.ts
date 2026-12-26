@@ -9,6 +9,7 @@ import { hillsideHomes } from "./hillside-homes";
 import { marketStreet } from "./market-street";
 import { baths } from "./baths";
 import { weir } from "./weir";
+import { orchards } from "./orchards";
 
 /** A spot to look from. `stand` is where the feet are, and the angles are in radians.
  * `at` is the moment of its picture in seconds, which decides where the trains are. */
@@ -43,6 +44,7 @@ export type Place = {
 export const PLACES: Place[] = [
   marketStreet,
   hillsideHomes,
+  orchards,
   baths,
   weir,
   harbor,

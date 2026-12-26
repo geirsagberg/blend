@@ -4,13 +4,13 @@ Set the orchard deck at y 40, x −110 to −68, z −22 to 24.
 Bring a goods lift up through the west pier to the beds.
 Centre the fan at (−94, 40, 3). Put the shed at x −85 to −73, z −4 to 5.
 Curve the trolley rails from the beds into the bay at (−77, 40, 5).
-Run a short feeder from (−71, 46, 4) to (−50, 37, −21) on the next terrace.
-Lower bins to y 33 for the existing line at (−38, 42, −24). Keep its return wheel free.
+Run a short feeder from (−71, 46, 4) to (−48, 46, −1), on a landing of its own above the railway.
+Water the beds from a cistern at (−51.5, 49, 24). Its main comes down along the steps to the deck.
 
 ## Views in the afternoon
 
-- [Across the gap](wide.webp) from above the railway at (−65, 52, 53), yaw 0.28, pitch −0.22.
-- [Loading bay](eye.webp) from (−73, 40, 17), yaw 0.2, pitch 0.04.
+- [Across the gap](wide.webp) from the cistern at (−51, 48.6, 21.6), yaw 0.64, pitch −0.18.
+- [Loading bay](eye.webp) from (−71.4, 40, 12.2), yaw 0.3, pitch 0.04.
 
 ## Build in metres
 

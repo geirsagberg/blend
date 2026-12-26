@@ -3,6 +3,7 @@ import { harborTour } from "./harbor";
 import type { Input, Player } from "../../movement/player";
 import { hillsideHomes } from "./hillside-homes";
 import { marketStreet } from "./market-street";
+import { orchards } from "./orchards";
 import { baths } from "./baths";
 import { weirTour } from "./weir";
 
@@ -11,6 +12,7 @@ export type Tour = { start: [number, number, number]; length: number; createBot(
 export const TOURS: Record<string, Tour> = {
   "market-street": marketStreet,
   "hillside-homes": hillsideHomes,
+  orchards,
   baths,
   weir: weirTour,
   harbor: harborTour,

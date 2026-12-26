@@ -88,15 +88,15 @@ export type Forecast = { from: WeatherName; to: WeatherName; blend: number };
 
 /** What a deep street does to the weather, as factors: how much sky it sees and in what color, how hard the clouds stand out,
  * how much light its walls throw back, how thick the haze is, and how bright the lamps and the picture are. */
-export type Mood = { sky: [number, number, number]; bounce: number; drama: number; haze: number; lamps: number; exposure: number };
+export type Mood = { sky: [number, number, number]; bounce: number; drama: number; haze: number; lamps: number; exposure: number; above?: true };
 const OPEN: Mood = { sky: [1, 1, 1], bounce: 1, drama: 1, haze: 1, lamps: 1, exposure: 1 };
-/** The mood at a spot. It comes on over the first meters into a place, and below its roofs. */
+/** The mood at a spot. It comes on over the first meters into a place, and below its roofs. A mood `above` holds on the decks over the steam instead. */
 export function moodAt({ x, y, z }: { x: number; y: number; z: number }): Mood {
   const place = placeAt(x, z);
   if (!place?.mood) return OPEN;
   const { area: [x0, x1, z0, z1], mood } = place;
   const ease = (t: number) => Math.max(0, Math.min(1, t)) ** 2 * (3 - 2 * Math.max(0, Math.min(1, t)));
-  const deep = ease(Math.min(x - x0, x1 - x, z - z0, z1 - z) / 16) * ease((STEAM - 2 - y) / 20);
+  const deep = ease(Math.min(x - x0, x1 - x, z - z0, z1 - z) / (mood.above ? 10 : 16)) * ease((mood.above ? y - STEAM : STEAM - 2 - y) / 20);
   const part = (key: "bounce" | "drama" | "haze" | "lamps" | "exposure") => mix(1, mood[key], deep);
   return { sky: mixed(OPEN.sky, mood.sky, deep), bounce: part("bounce"), drama: part("drama"), haze: part("haze"), lamps: part("lamps"), exposure: part("exposure") };
 }

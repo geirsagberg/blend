@@ -18,7 +18,7 @@ export type Surface = {
   /** How wet it stays when the weather is dry. Above 1, water stands on more of it. */
   soaked?: number;
   /** A surface with a pattern of its own, drawn in `paint.ts`. */
-  kind?: "room" | "facade" | "petal" | "pitch" | "water" | "harlequin" | "leaf" | "pool" | "hall" | "net" | "mark" | "stucco" | "slope" | "canopy" | "blocks" | "parlor" | "sand" | "house" | "slates" | "lamplit" | "paved" | "formed" | "swell" | "wet";
+  kind?: "room" | "facade" | "petal" | "pitch" | "water" | "harlequin" | "leaf" | "pool" | "hall" | "net" | "mark" | "stucco" | "slope" | "canopy" | "blocks" | "parlor" | "sand" | "house" | "slates" | "lamplit" | "paved" | "formed" | "swell" | "wet" | "citrusLeaf" | "amberGlass";
 };
 
 const concrete = { map: "concrete", tile: 2.6, rough: 0.86, stain: 0.7 };
@@ -253,6 +253,24 @@ export const SURFACES: Record<string, Surface> = {
   weir_leaf: { ...leaf, color: "#a9ab3e" },
   weir_leaf_dark: { ...leaf, color: "#5c6f2f" },
   weir_flower: { ...leaf, color: "#f6f3e6" },
+  orchards_pine: { map: "wood", tile: 1.1, color: "#e0b27c", rough: 0.7, stain: 0.3 },
+  orchards_roof: { ...painted, tile: 2.2, color: "#c0c8a0", rough: 0.75, rust: 0.7, metal: 0.05, stain: 0.6 },
+  orchards_window: { color: "#ee9a30", rough: 0.22, kind: "amberGlass", glow: 0.42 },
+  orchards_stone: { map: "slabs", tile: 6, color: "#b39c84", rough: 0.75, stain: 0.4 },
+  orchards_concrete: { ...concrete, color: "#a89880" },
+  orchards_fruit: { color: "#ec8600", rough: 0.6, glow: 0.08 },
+  orchards_amber: { color: "#f2aa3e", rough: 0.25, kind: "amberGlass", glow: 0.62 },
+  orchards_enamel: { ...painted, color: "#66785a", rust: 0.55, metal: 0.1 },
+  orchards_door: { ...painted, map: "wood", color: "#b9c4a4", rust: 0, rough: 0.75 },
+  orchards_steel: { map: "paint", tile: 1.1, color: "#8c867c", rough: 0.5, metal: 0.25, rust: 0.4, stain: 0.4 },
+  /** Rails and the grooves of wheels, kept bright by use. */
+  orchards_track: { map: "paint", tile: 0.8, color: "#85786a", rough: 0.4, metal: 0.35, rust: 0.3 },
+  orchards_timber: { map: "wood", tile: 2, color: "#c6a688", rough: 0.8, stain: 0.7 },
+  orchards_soil: { map: "concrete", tile: 0.9, color: "#5a4230", rough: 0.95, bump: 2.5 },
+  orchards_bark: { map: "wood", tile: 0.7, color: "#6b5744", rough: 0.92, bump: 1.6 },
+  orchards_shade: { color: "#1f2c12", rough: 0.95 },
+  orchards_citrus: { color: "#415a19", rough: 0.36, kind: "citrusLeaf" },
+  orchards_shoot: { color: "#a3a627", rough: 0.4, kind: "citrusLeaf" },
   net: { color: "#2f3a36", rough: 0.8, kind: "net" },
   pitch: { color: "#4a5b3a", rough: 0.95, kind: "pitch" },
   teal: { color: "#1f6f70", rough: 0.06, kind: "pool" },
