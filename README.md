@@ -30,7 +30,7 @@ The route starts on a terrace above the steam. Leap off, swing down through it, 
 
 ### Reports
 
-Pause with P, circle what is wrong, press R and type a line. `bun run play` keeps the report in `reports/` and prints its folder, so an agent can wait for that line. The public page downloads the same files instead.
+Pause with P, circle what is wrong, press R and type a line. `bun run play` keeps the report in `reports/` and prints its folder. If `.env.local` sets `REPORT_WEBHOOK`, it also posts the folder's name there, to wake an agent. The address is a secret. The public page downloads the same files instead.
 
 - `picture.png` is the picture with the drawing on it.
 - `report.json` says where Pim is, and which material, solid box and models are behind each stroke. `again` is the command that takes the picture again.

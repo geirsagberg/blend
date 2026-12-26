@@ -1,6 +1,6 @@
 // Keeps the reports that players send from a pause, for agents on this machine to read.
 import { mkdir } from "node:fs/promises";
-import { join, relative } from "node:path";
+import { basename, join, relative } from "node:path";
 import type { Server } from "bun";
 
 const FOLDER = join(import.meta.dir, "../reports");
@@ -17,5 +17,12 @@ export async function keepReport(request: Request, server: Server<unknown>) {
     if (file instanceof Blob) await Bun.write(join(folder, name), file);
   }
   console.log(`Report: ${relative(process.cwd(), folder)}`);
+  if (process.env.REPORT_WEBHOOK) await tell(process.env.REPORT_WEBHOOK, basename(folder));
   return new Response();
+}
+
+/** Wakes the agent that handles reports. Only the folder's name leaves this machine. */
+async function tell(webhook: string, report: string) {
+  const answer = await fetch(webhook, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ report }), signal: AbortSignal.timeout(5000) }).catch(() => undefined);
+  if (!answer?.ok) console.error(`The report is kept, but the webhook did not take it (${answer?.status ?? "no answer"})`);
 }
