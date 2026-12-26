@@ -8,7 +8,7 @@ import { marketStreet } from "./market-street";
 
 /** A spot to look from. `stand` is where the feet are, and the angles are in radians.
  * `at` is the moment of its picture in seconds, which decides where the trains are. */
-export type View = { stand: [number, number, number]; yaw: number; pitch: number; weather: WeatherName; at?: number };
+export type View = { stand: [number, number, number]; yaw: number; pitch: number; weather: WeatherName; at?: number; fov?: number };
 export type Place = {
   name: string;
   /** Its ground on the map: x from and to, then z from and to. The rest of the city stays out of it. */
