@@ -111,7 +111,7 @@ function paving(map: CanvasTexture) {
       .replace("#include <aomap_fragment>", `
         vec2 leafy = (vWorld.xz - vec2(${DECK[0]}., ${DECK[1]}.)) / vec2(${DECK[2]}., ${DECK[3]}.);
         float sunny = texture(uDapples, leafy + vec2(.0010, .0006) * vec2(sin(uSway), sin(uSway * 1.6 + vWorld.x))).r;
-        reflectedLight.directDiffuse *= sunny * vec3(4.5, 3.7, 2.8); reflectedLight.directSpecular *= sunny; reflectedLight.indirectDiffuse *= .62;`);
+        reflectedLight.directDiffuse *= sunny * vec3(4.1, 3.4, 2.6); reflectedLight.directSpecular *= sunny; reflectedLight.indirectDiffuse *= vec3(.74, .62, .52);`);
   };
   stone.customProgramCacheKey = () => "orchards paving";
   const path = new Mesh(new PlaneGeometry(DECK[2], DECK[3]).rotateX(-Math.PI / 2).translate(-89, 40, 1), stone);

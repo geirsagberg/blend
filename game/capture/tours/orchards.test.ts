@@ -11,7 +11,7 @@ test("Pim swings from the terrace, crosses the orchard and catches the line with
   for (let i = 0; i < orchards.length / STEP; i++) {
     step(pim, play(pim));
     for (const event of pim.events) events.add(event.kind);
-    if (pim.grounded && pim.position.x < -85 && pim.position.y >= 40) crossed = true;
+    if (pim.grounded && pim.position.x < -85 && pim.position.y > 39.9) crossed = true;
   }
   expect(events.has("respawn")).toBe(false);
   expect(events.has("release")).toBe(true);

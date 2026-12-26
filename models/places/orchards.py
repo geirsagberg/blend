@@ -128,7 +128,7 @@ def shed():
             x = (i - 23.5) * .25
             if y > 0 or abs(x - 2) > 1.5:
                 p.box((x, y, 1.58), (.25, .16, 3.16), "orchards_timber")
-                p.box((x + .125, y, 1.58), (.05, .186, 3.16), "orchards_timber")
+                p.box((x + .125, y, 1.58), (.022, .166, 3.16), "wood")
         for i in range(8):
             window(p, -5.25 + 1.5 * i, y - .1, 3.59, 1.5, .83, "orchards_window", 3, "orchards_timber")
         for z in (3.15, 4):
@@ -153,8 +153,8 @@ def shed():
             h = 5.5 - 1.5 * abs(y + 2) / (2.5 if y < -2 else 6.5)
             p.box((x, y, .62), (.16, .25, 1.24), "orchards_timber")
             p.box((x, y, (h + 2.9) / 2), (.16, .25, h - 2.9), "orchards_timber")
-            p.box((x, y + .125, .62), (.186, .05, 1.24), "orchards_timber")
-            p.box((x, y + .125, (h + 2.85) / 2), (.186, .05, h - 2.95), "orchards_timber")
+            p.box((x, y + .125, .62), (.166, .022, 1.24), "wood")
+            p.box((x, y + .125, (h + 2.85) / 2), (.166, .022, h - 2.95), "wood")
         for y in range(-3, 4, 3):
             p.at(x, y, rz=s * math.pi / 2)
             window(p, 0, -.13, 2.07, 3, 1.7, "orchards_window", 5, "orchards_timber")
