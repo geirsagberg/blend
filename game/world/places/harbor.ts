@@ -23,21 +23,24 @@ const { smoothstep } = MathUtils;
 const swell = (x: number, z: number) =>
   Math.sin(x * 0.11 + 2.1 * Math.sin(z * 0.047 + 1)) * Math.sin(z * 0.17 + 1.7 * Math.sin(x * 0.061)) + 0.5 * Math.sin(x * 0.29 + z * 0.13 + 1.3 * Math.sin(z * 0.11)) * Math.sin(z * 0.37 - x * 0.09);
 /** The way water runs out of the sand, as points on the map. */
-const CREEKS = [
+const CREEKS = ([
   [[19, -428], [13, -435], [9, -444], [5.4, -460.2], [2.5, -464.2], [4, -471], [0, -482], [3, -500]],
   [[74, -428], [60, -434], [50, -431], [38, -437], [27, -433], [13, -435]],
   [[-33, -430], [-44, -436], [-40, -443], [-55, -449], [-66, -458], [-74, -470], [-78, -490], [-84, -520], [-76, -560]],
   [[-84, -431], [-72, -438], [-70, -446], [-75, -458], [-74, -470]],
-];
+] as [number, number][][]).flatMap((line) => line.slice(1).map(([bx, bz], i) => ({ i: i + 1, ax: line[i][0], az: line[i][1], dx: bx - line[i][0], dz: bz - line[i][1] })));
+/** How wide a creek is at most, on each side. */
+const CREEK = 4.5;
+/** How far it is to the nearest creek. Beyond `CREEK` it only says that there is none. */
 const nearCreek = (x: number, z: number) => {
-  let best = 1e9;
-  for (const line of CREEKS)
-    for (let i = 1; i < line.length; i++) {
-      const [[ax, az], [bx, bz]] = [line[i - 1], line[i]];
-      const [dx, dz] = [bx - ax, bz - az];
-      const t = MathUtils.clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0, 1);
-      best = Math.min(best, Math.hypot(x - ax - dx * t, z - az - dz * t) - 0.5 * Math.sin(t * 9 + i));
-    }
+  let best = CREEK;
+  for (const { i, ax, az, dx, dz } of CREEKS) {
+    const [px, pz] = [x - ax, z - az];
+    const far = CREEK + 0.5;
+    if (px < Math.min(0, dx) - far || px > Math.max(0, dx) + far || pz < Math.min(0, dz) - far || pz > Math.max(0, dz) + far) continue;
+    const t = MathUtils.clamp((px * dx + pz * dz) / (dx * dx + dz * dz), 0, 1);
+    best = Math.min(best, Math.hypot(px - dx * t, pz - dz * t) - 0.5 * Math.sin(t * 9 + i));
+  }
   return best;
 };
 /** How far a spot lies outside the paved hard under the ship and the bridge. */
@@ -56,7 +59,7 @@ export function sandAt(x: number, z: number) {
   const bank = swell(x, z);
   let y = -26.36 + 0.24 * bank - 0.045 * out - pool * (0.75 - 0.35 * bank) - 0.5 * smoothstep(-x, 86, 100) * smoothstep(-z, 451, 465);
   y = MathUtils.lerp(HARD - 0.2, y, smoothstep(offHard(x, z), 0.2, 11));
-  const creek = (1 - smoothstep(nearCreek(x, z), 0.2, 4.5)) * (1 - smoothstep(-z, 545, 585)) * smoothstep(offHard(x, z), 0.5, 3);
+  const creek = (1 - smoothstep(nearCreek(x, z), 0.2, CREEK)) * (1 - smoothstep(-z, 545, 585)) * smoothstep(offHard(x, z), 0.5, 3);
   y = MathUtils.lerp(y, Math.min(y, WATER - 0.35), creek);
   return Math.max(y, WATER - 1.2) - 0.012 * Math.max(0, out - 22) ** 2 - 3 * smoothstep(x, 64, 75) * smoothstep(-z, 458, 470) - 6 * smoothstep(0.6 * Math.max(0, -z - 500) - x, 70, 80) * smoothstep(-z, 480, 490);
 }
