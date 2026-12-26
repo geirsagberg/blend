@@ -553,7 +553,8 @@ export const shared = {
   uRipples: { value: null as THREE.Texture | null },
 };
 
-const loader = new THREE.TextureLoader();
+/** Unpacks pictures beside the game, so that the graphics card takes them as they are. It reads them from the bottom up. */
+const loader = new THREE.ImageBitmapLoader().setOptions({ imageOrientation: "flipY", premultiplyAlpha: "none" });
 const textures = new Map<string, THREE.Texture>();
 const loading: Promise<unknown>[] = [];
 export function texture(name: string, colors: boolean) {
@@ -561,10 +562,17 @@ export function texture(name: string, colors: boolean) {
   if (known) return known;
   let done = () => {};
   loading.push(new Promise<void>((ready) => (done = ready)));
-  const made = loader.load(`./textures/${name}.avif`, done, undefined, () => {
+  const made = new THREE.Texture();
+  loader.load(`./textures/${name}.avif`, (picture) => {
+    made.image = picture;
+    made.needsUpdate = true;
+    done();
+  }, undefined, () => {
     console.error(`Texture ${name} is missing`);
     done();
   });
+  // The graphics card has its own copy.
+  made.onUpdate = () => (made.image as ImageBitmap).close();
   made.wrapS = made.wrapT = THREE.RepeatWrapping;
   made.anisotropy = 8;
   made.colorSpace = colors ? THREE.SRGBColorSpace : THREE.NoColorSpace;
