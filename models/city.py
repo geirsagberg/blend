@@ -86,11 +86,12 @@ def train_car(nose):
     for end, out in ((y0, -1),) if nose else ((y0, -1), (y1, 1)):
         for i in range(4):
             part.box((0, end + out * (0.04 + i * 0.09), 2.3), (2.5 - 0.1 * (i % 2), 0.09, 2.6 - 0.1 * (i % 2)), "glove")
-    part.box((0, (y0 + y1) / 2, 3.0), (2.5, y1 - y0, 0.06), "window")
-    for x in (-0.6, 0.6):
-        part.box((x, (y0 + y1) / 2, 2.94), (0.22, y1 - y0 - 0.6, 0.08), "lamp")
+    part.box((0, (y0 + y1) / 2, 3.0), (2.5, y1 - y0, 0.06), "carriage")
+    # A lit screen between the two sides makes every window a warm pane, with the riders dark against it.
+    part.box((0, (y0 + y1) / 2, 2.1), (0.05, y1 - y0 - 0.3, 1.8), "carriage")
     for y in (y0, y1):
         part.box((0, y, 2.0), (2.94, 0.12, 2.3), "livery")
+        part.add([(s * x, y, z) for s, points in ((-1, crown), (1, crown[-2::-1])) for x, z in points], [tuple(range(len(crown) * 2 - 1))], "livery")
     part.box((0, (y0 + y1) / 2, 3.72), (1.0, (y1 - y0) * 0.6, 0.22), "roof")
     for y in (y0 + 1.4, y1 - 1.4):
         part.box((0, y, 0.45), (2.0, 2.0, 0.5), "steel")

@@ -144,6 +144,8 @@ export const SURFACES: Record<string, Surface> = {
   hearth: { color: "#d08a2a", glow: 0.85 },
   amber: { color: "#e09022", rough: 0.15, glow: 1.15 },
   amber_dim: { color: "#b8741e", rough: 0.15, glow: 0.8 },
+  /** The light inside a train, seen through its windows. */
+  carriage: { color: "#ff8f2e", glow: 2.8 },
   /** Dark glass with nobody home. */
   night: { color: "#0e1517", rough: 0.12 },
   greens: { color: "#4c6b2c", rough: 0.6 },

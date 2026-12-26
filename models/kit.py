@@ -36,6 +36,7 @@ PALETTE = {
     "hall": "#ffc987",
     "glass": "#7f8fd0",
     "lamp": "#ffe2ae",
+    "carriage": "#ff9d3c",
     "ceramic": "#f7f0e2",
     "brass": "#b9824a",
     "solar": "#ffd9a0",

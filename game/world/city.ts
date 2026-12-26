@@ -278,13 +278,19 @@ function layOut() {
     if (!placeAt(x, z, wide / 2, deep / 2)) blocks.push(house);
   }
   /** Chance of their own, so that a new place does not change the rest of the city. */
-  const huts = random(9);
+  const [huts, stacks] = [random(9), random(10)];
   blocks.forEach((block, i) => build(facadeOf(WALLS[i % 4]), block));
   for (const [i, { center, half }] of blocks.entries()) {
     const top = center.y + half.y;
     build(i % 3 ? "roof" : "corrugated", boxAt(center.x, top + 0.1, center.z, half.x * 2 - 0.8, 0.3, half.z * 2 - 0.8));
     for (const s of [-1, 1]) build("brick_dark", boxAt(center.x + s * (half.x - 0.2), top + 0.9, center.z, 0.4, 1, half.z * 2), boxAt(center.x, top + 0.9, center.z + s * (half.z - 0.2), half.x * 2, 1, 0.4));
     if (huts() < 0.6) build("brick", boxAt(center.x + (huts() - 0.5) * half.x, top + 2.6, center.z + (huts() - 0.5) * half.z, 3, 2.6, 3.6));
+    // Chimneys and flues of every height stand along the parapets, so no two roofs end in the same line.
+    for (let n = Math.floor(stacks() * 4); n > 0; n--) {
+      const [side, along, high, thick] = [stacks() < 0.5 ? -1 : 1, stacks() * 1.6 - 0.8, 1.6 + 4 * stacks() ** 2, stacks() < 0.6 ? 0.8 : 0.3];
+      trim(thick > 0.5 ? "brick_dark" : "steel", boxAt(center.x + side * (half.x - 0.3), top + 1 + high, center.z + along * half.z, thick, high, thick * 1.5));
+      trim("concrete_dark", boxAt(center.x + side * (half.x - 0.3), top + 1.15 + high, center.z + along * half.z, thick + 0.25, 0.16, thick * 1.5 + 0.25));
+    }
   }
 
   // Where Pom can hold on is listed in the order of `beams` first, so an index means the same in both.
