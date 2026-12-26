@@ -1,0 +1,326 @@
+// Market street: a dark, wet lane between workshops, under a railway bridge and a shaft of pale light.
+// The models come from `models/places/market_street.py`, and the sizes here have to match it.
+import { Matrix4, Quaternion, Vector3 } from "three";
+import { type Box, STREET, TRACK_LENGTH, alongTrack } from "../level";
+import { AMBER, RUNOFF, RUST, SALTS, type Spot, boxAt, matrixAt, random } from "../place";
+import { type Shape, part } from "../shapes";
+import type { Place } from "./index";
+
+/** The lane between the stalls: its middle, its width, and where it begins and ends. */
+export const LANE = { x: -5, wide: 9.4, from: -84, to: -394 };
+/** The courses of slate that the lane is laid with. */
+export const SLATE = { wide: 1.02, deep: 0.62 };
+/** Where daylight comes down between the decks, from the gap in the sky to the paving. */
+export const SHAFT = { top: new Vector3(-20, 34, -122), foot: new Vector3(-4.4, STREET, -125) };
+/** Every lamp and lit window that the paving mirrors, and the lamps among them. */
+export const LANTERNS: Vector3[] = [];
+export const FLAMES: Vector3[] = [];
+/** Edges that the rain breaks on, and hems that it drips from: from, to, and how wide the edge is. */
+export const EDGES: [Vector3, Vector3, number][] = [];
+/** Wet sheets that glisten: a corner, the side along it and the way the water runs. */
+export const SHEETS: [Vector3, Vector3, Vector3][] = [];
+export const HEMS: [Vector3, Vector3][] = [];
+/** What stands on the boil: the soup, and the kettle in the kitchen by the walk. */
+export const POTS = [new Vector3(-8.97, STREET + 1.2, -170.02), new Vector3(-10.85, STREET + 1.75, -180.25)];
+
+const [WEST, EAST] = [Math.PI / 2, -Math.PI / 2];
+type Standing = { name: string; spot: Spot; size: [number, number, number] };
+/** The front of the houses on the left, which carry the main. */
+const FACE = -17;
+const house = (name: string, brick: string, x: number, z: number, width: number, top: number, depth = 17): Standing =>
+  ({ name: `market-street-${name}/${brick}`, spot: { x, y: STREET, z, turn: x < 0 ? WEST : EAST }, size: [width, top, depth] });
+/** Every house with its brick, its front and middle, and then its width, height and depth. No two neighbors are the same. */
+const HOUSES = [
+  house("arches", "brick_soot", FACE, -160.5, 30, 15),
+  house("works", "brick_soot", FACE, -185.75, 20.5, 32),
+  house("house-a", "brick_dark", FACE, -211, 22, 24),
+  house("house-c", "brick_soot", -26, -231.2, 18, 14.5),
+  house("house-b", "brick_soot", FACE, -251.5, 23, 41),
+  house("house-d", "brick_dark", FACE, -275.5, 21, 26),
+  house("house-f", "brick_dark", FACE, -303, 23, 40),
+  house("house-g", "brick_soot", FACE, -327, 22, 21),
+  house("house-e", "brick_dark", FACE, -352, 24, 19.5),
+  house("house-c", "brick_soot", FACE, -375, 18, 14.5),
+  house("pottery", "brick_soot", 5.6, -183.2, 17, 11.4, 8.6),
+  house("house-d", "brick_soot", 35, -178, 21, 26),
+  house("house-e", "brick_dark", 34.7, -202, 24, 19.5),
+  house("house-g", "brick_soot", 36, -225.2, 22, 21),
+  house("house-f", "brick_soot", 33, -247.9, 23, 40),
+  house("house-a", "brick_dark", 35, -271.7, 22, 24),
+  house("house-b", "brick_soot", 33, -296.4, 23, 41),
+  house("house-c", "brick_dark", 36, -321, 18, 14.5),
+  house("house-a", "brick_soot", 35, -345, 22, 24),
+  house("house-d", "brick_dark", 36, -369, 21, 26),
+  // Up the street, past the bridge.
+  house("cottage-a", "brick_soot", 1.4, -128, 11, 4.4, 7),
+  house("cottage-d", "brick_dark", 1.8, -114.5, 12, 7.6, 9),
+  house("cottage-c", "brick_soot", 1.4, -99.5, 13, 5, 8),
+  house("cottage-c", "brick_dark", -10.6, -121, 13, 5, 8),
+  house("cottage-b", "brick_soot", -10.8, -108.5, 9, 6.6, 7.5),
+  house("cottage-d", "brick_soot", -10.4, -95.5, 12, 7.6, 9),
+  house("house-c", "brick_dark", 21, -122, 18, 14.5),
+  house("house-a", "brick_dark", 30, -103, 22, 24),
+];
+
+type Stall = { name: string; x: number; z: number; side: -1 | 1 };
+/**
+ * The width, depth and height of each stall, and where its lanterns hang. Its roof falls from the back to the hem in front,
+ * each given as how far out and how high it is. Only the counter of an open stall is solid, and the canvas over it.
+ */
+type Kind = { size: [number, number, number]; hem: [number, number]; back: [number, number]; counter?: [high: number, deep: number]; hooks: [number, number, number][]; pane?: [number, number, number]; under?: [number, number, number] };
+const counter = (width: number, hooks = [1, -1]): Kind =>
+  ({ size: [width, 3.7, 3], hem: [0.55, 2.45], back: [-3.3, 3.5], counter: [0.97, 0.86], hooks: hooks.map((s) => [s * (width / 2 - 0.08), 2.05, 0.45]) });
+const KINDS: Record<string, Kind> = {
+  grocer: { size: [7.6, 3.6, 5.6], hem: [0.6, 4.95], back: [-2.7, 6.8], counter: [1.3, 1.3], hooks: [[-3.58, 3.72, 0.64], [1.62, 3.72, 0.64]], under: [1.1, 3.7, -1.5] },
+  fruit: { size: [5.8, 3.6, 3.3], hem: [0.6, 2.7], back: [-2.7, 4], counter: [0.75, 1.3], hooks: [[-2.7, 2.05, 0.55], [2.7, 2.05, 0.55]] },
+  kitchen: { size: [6.6, 3.2, 4.5], hem: [0.55, 4.15], back: [-1.7, 5.25], counter: [1.3, 1.1], hooks: [[-3.28, 3.15, 0.64], [3.28, 3.15, 0.64]], under: [1, 3, -1.4] },
+  "counter-a": counter(5),
+  "counter-b": counter(5.6),
+  "counter-c": counter(4.2),
+  "counter-d": counter(4.8),
+  "shuttered-a": { size: [4.8, 3.8, 3], hem: [0.85, 2.5], back: [-2.36, 3.45], hooks: [[-2.35, 2.15, 0.55]] },
+  "shuttered-b": { size: [5.6, 3.8, 3], hem: [0.85, 2.5], back: [-2.36, 3.45], hooks: [[-2.75, 2.15, 0.55]], pane: [1.2, 1.7, 0.6] },
+  "shuttered-c": { size: [4.8, 3.8, 5], hem: [0.85, 4.3], back: [-2.36, 6.15], hooks: [[-2.35, 3.23, 0.55]] },
+  "awning-shop": { size: [3.5, 3.4, 4.6], hem: [0.6, 4.2], back: [-0.75, 5.35], hooks: [] },
+  "booth-a": { size: [4.6, 3.6, 2.9], hem: [0.35, 2.7], back: [-3.75, 3.65], hooks: [[-2.16, 2.1, 0.47]], pane: [-0.5, 1.7, 0.1] },
+  "booth-b": { size: [3.4, 3.6, 2.7], hem: [0.35, 2.5], back: [-3.75, 3.45], hooks: [] },
+  "booth-c": { size: [5.4, 3.6, 3.1], hem: [0.35, 2.9], back: [-3.75, 3.85], hooks: [[-2.54, 2.1, 0.47]], pane: [-0.6, 1.7, 0.1] },
+  "booth-d": { size: [3, 3.6, 4.5], hem: [0.35, 4.3], back: [-3.75, 5.25], hooks: [[-1.41, 3.1, 0.47]], pane: [-0.4, 2.6, 0.1] },
+};
+const row = (x: number, side: -1 | 1, ...stalls: [string, number][]): Stall[] => stalls.map(([name, z]) => ({ name, x, z, side }));
+/** `x` is the front of a row, and the side says which way it looks: 1 is towards the hill on the right. */
+const STALLS: Stall[] = [
+  ...row(0.5, -1, ["grocer", -185.2]),
+  ...row(-0.05, -1, ["shuttered-c", -177.5]),
+  ...row(-0.65, -1, ["booth-d", -173.1]),
+  ...row(-1.9, -1, ["shuttered-b", -168.7], ["booth-a", -163.5]),
+  ...row(-11.2, 1, ["awning-shop", -187.05]),
+  ...row(-10.3, 1, ["kitchen", -178.3]),
+  ...row(-11.8, 1, ["booth-c", -164.4], ["booth-a", -149]),
+  // Down the street they stand back to back, one row to the lane and one to the open side.
+  ...row(-0.9, -1, ["counter-d", -199], ["booth-a", -204.6], ["counter-a", -212.4], ["shuttered-b", -218.8], ["fruit", -228.6], ["booth-b", -234.2], ["counter-b", -243.5], ["booth-c", -250], ["counter-c", -258.6], ["shuttered-a", -264], ["fruit", -273.4], ["counter-d", -281.6], ["booth-a", -287], ["counter-a", -296.4], ["shuttered-b", -302.8], ["counter-c", -311.6]),
+  ...row(7.1, 1, ["booth-c", -198.6], ["counter-b", -206.2], ["shuttered-a", -213], ["counter-c", -221.4], ["booth-a", -226.6], ["counter-a", -234.6], ["fruit", -242.4], ["booth-b", -248.4], ["shuttered-b", -256.4], ["counter-d", -263.2], ["counter-c", -271.6], ["booth-c", -277.2], ["counter-b", -285.6]),
+  ...row(-9.7, 1, ["counter-b", -207.6], ["shuttered-b", -215], ["booth-a", -221.2], ["counter-c", -236.8], ["fruit", -243.2], ["booth-c", -250.2], ["counter-a", -259.6], ["booth-b", -264.8], ["counter-d", -273.4], ["shuttered-a", -279.4], ["counter-b", -289], ["booth-a", -295], ["counter-c", -303.6], ["fruit", -310.2], ["booth-c", -318.6]),
+  ...row(28.2, -1, ["counter-a", -196], ["shuttered-b", -222], ["counter-c", -262], ["booth-c", -283], ["counter-d", -326]),
+];
+/** The soup counter stands askew, with its near corner in the side lane. */
+const SOUP: Spot = { x: -8.2, y: STREET, z: -169.3, turn: 2.075 };
+
+/** Boxes in the space of something that stands in the street, as part of the route. */
+const solid = (spot: Spot, ...shapes: Shape[]) => shapes.map((shape) => shape(matrixAt(spot)));
+const stallSpot = ({ x, z, side }: Stall): Spot => ({ x, y: STREET, z, turn: side < 0 ? EAST : WEST });
+const canvas = (width: number, { hem, back }: Kind) =>
+  part("stall", 0, (hem[1] + back[1]) / 2, (hem[0] + back[0]) / 2, width + 0.2, 0.12, Math.hypot(hem[0] - back[0], back[1] - hem[1]), Math.atan2(back[1] - hem[1], hem[0] - back[0]));
+const route: Box[] = [
+  boxAt(-2.5, STREET, -110, 23, 4, 60, "ground"),
+  ...HOUSES.flatMap(({ spot, size: [w, h, d] }) => solid(spot, part("house", 0, h / 2, -d / 2, w, h, d))),
+  ...STALLS.flatMap((stall) => {
+    const kind = KINDS[stall.name];
+    const { size: [w, d, h], counter: [high, deep] = [h, d] } = kind;
+    const shapes = [part("stall", 0, high / 2, -deep / 2, w, high, deep)];
+    if (kind.counter) shapes.push(canvas(w, kind), part("stall", 0, h / 2, 0.06 - d, w, h, 0.2));
+    return solid(stallSpot(stall), ...shapes);
+  }),
+  ...solid(SOUP, part("stall", 2.15, 0.45, -0.43, 4.3, 0.9, 0.86), part("stall", 2.25, 2.54, -0.55, 4.6, 0.12, 1.65, 0.53), part("brick_soot", 1.4, 1.4, -2.65, 5.8, 2.8, 0.3), part("stall", 4.3, 1.3, -1.5, 0.1, 2.6, 2)),
+];
+
+/** A ridge that runs from the street to the back of a house: two slopes that meet at `rise` over the eaves. */
+const ridge = (x: number, wide: number, rise: number, eaves: number, deep: number): Shape[] =>
+  [-1, 1].map((s) => (place) => {
+    const tip = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), -s * Math.atan2(rise, wide / 2));
+    return { center: new Vector3(x + (s * wide) / 4, eaves + rise / 2, -deep / 2).applyMatrix4(place), half: new Vector3(Math.hypot(wide / 2, rise) / 2, 0.12, deep / 2), turn: new Quaternion().setFromRotationMatrix(place).multiply(tip), surface: "zinc" };
+  });
+/** The teeth of a workshop roof. */
+const saw = (wide: number, eaves: number, deep: number): Shape[] =>
+  [0, 1, 2].flatMap((i) => {
+    const long = deep / 3;
+    return [part("zinc", 0, eaves + 1.45, -(i + 0.5) * long, wide, 0.16, Math.hypot(long, 2.9), -Math.atan2(2.9, long)), part("steel", 0, eaves + 1.4, -i * long - 0.1, wide, 2.8, 0.2)];
+  });
+const parapet = (wide: number, eaves: number, deep: number): Shape[] => [
+  ...[-1, 1].map((s) => part("slab", s * (wide / 2 - 0.2), eaves + 0.46, -deep / 2, 0.42, 0.92, deep)),
+  ...[0.2, deep - 0.2].map((z) => part("slab", 0, eaves + 0.46, -z, wide - 0.8, 0.92, 0.42)),
+];
+const WALK = 10.2;
+const shapes: Record<string, Shape[]> = {
+  "market-street-arches": [...ridge(7.5, 14.9, 5.2, 15, 17), ...ridge(-7.5, 14.9, 4.2, 15, 17)],
+  "market-street-works": parapet(20.5, 32, 17),
+  "market-street-pottery": [...ridge(-5.9, 5.2, 2.7, 11.4, 8.6), ...ridge(0.6, 7.8, 4.3, 11.4, 8.6), ...ridge(6.5, 4, 2.5, 11.4, 8.6)],
+  "market-street-house-a": [...ridge(-11 + 6.38, 12.76, 5.36, 24, 17), ...ridge(11 - 4.62, 9.24, 3.33, 24, 17)],
+  "market-street-house-b": parapet(23, 41, 17),
+  "market-street-house-c": saw(18, 14.5, 17),
+  "market-street-house-d": ridge(0, 21, 6.72, 26, 17),
+  "market-street-house-e": parapet(24, 19.5, 17),
+  "market-street-house-f": parapet(23, 40, 17),
+  "market-street-house-g": saw(22, 21, 17),
+  "market-street-main": [part("ceramic", 0, 0, 0, 6, 1.8, 1.7)],
+  "market-street-rise": [part("ceramic", 0, 4, 0, 1.8, 9.6, 1.8), part("ceramic", 1.4, 0, 0, 1.2, 1.8, 1.7)],
+  "market-street-socket-up": [part("ceramic", -0.5, 0, 0, 3, 1.8, 1.7)],
+  "market-street-socket-down": [part("ceramic", 0.5, 0, 0, 3, 1.8, 1.7)],
+  "market-street-pier": [part("concrete", 0, -4.4, 0, 3.4, 8.8, 2.2), part("concrete", 0, -0.4, 0, 4.5, 0.8, 3)],
+  "market-street-girder": [-1, 1].flatMap((s) => [part("steel", s * 1.66, -1, 0, 0.2, 1.8, 6), part("steel", s * 1.72, 0.5, 0, 0.08, 1, 6)]),
+  "market-street-walk": [part("steel", WALK / 2, -0.12, 0, WALK, 0.24, 1.4), part("steel", WALK / 2, 0.56, 0.74, WALK, 1.12, 0.1), part("steel", (WALK - 1.7) / 2, 0.56, -0.74, WALK - 1.7, 1.12, 0.1)],
+  "market-street-barrels": [part("wood", 0, 0.43, 0, 0.64, 0.86, 0.64), part("wood", 0.75, 0.39, -0.2, 0.64, 0.78, 0.64), part("wood", 0.3, 0.45, -0.95, 1, 0.9, 0.7)],
+};
+
+export const marketStreet: Place = {
+  name: "market-street",
+  area: [-35, 54, -400, -80],
+  views: {
+    wide: { stand: [-8.6, -16, -193], yaw: -3.06, pitch: -0.16, weather: "storm", at: 1.05 },
+    eye: { stand: [-7.8, STREET, -172], yaw: -3.03, pitch: 0.08, weather: "storm", at: 1.33 },
+  },
+  mood: { sky: [0.17, 0.26, 0.29], bounce: 1.35, drama: 0.6, haze: 5, lamps: 0.85, exposure: 1.3 },
+  route,
+  shapes,
+  // The bridge stands on two stone piers, clear of the lane.
+  carries: ({ x, z }) => z > -160 && x > -13 && x < 9,
+  layOut({ put, place, trim, build, light, mark, hold, lineUp, vents, solid: solids }) {
+    const roll = random(41);
+    for (const { name, spot } of HOUSES) put(name, spot);
+
+    // ---------------------------------------------------------------- the paving
+    // Slates in courses across the lane. Each lies a little askew, so the wet stone breaks up the light of the lamps.
+    const across = Math.round(LANE.wide / SLATE.wide);
+    const tilt = new Vector3();
+    for (let z = LANE.from, course = 0; z > LANE.to; z -= SLATE.deep, course++)
+      for (let i = 0; i <= across; i++) {
+        const half = course % 2 ? 0.5 : 0;
+        const x = LANE.x + (i - across / 2 + half - 0.25) * SLATE.wide;
+        const slate = boxAt(x, STREET + 0.022 + roll() * 0.012, z - SLATE.deep / 2, SLATE.wide - 0.022, 0.05, SLATE.deep - 0.022);
+        tilt.set(roll() - 0.5, 0, roll() - 0.5).multiplyScalar(0.022);
+        slate.turn.set(tilt.x / 2, 0, tilt.z / 2, 1).normalize();
+        trim(roll() < 0.16 ? "slate_pale" : "slate", slate);
+      }
+    trim("setts_dark", boxAt(-2.5, STREET + 0.008, -110, 23, 0.02, 60), boxAt(6.5, STREET + 0.008, -267, 57, 0.02, 254));
+    for (const [x, z] of [[-5.5, -168.3], [-6.6, -182.4], [-3.8, -156], [-5.4, -203], [-4.4, -226], [-6, -249], [-4.2, -277], [-5.6, -301], [-5, -335]]) put("market-street-drain", { x, y: STREET + 0.034, z });
+
+    // ---------------------------------------------------------------- the stalls
+    const hang = (at: Vector3, power = 0.2) => {
+      put("market-street-lantern", { ...at });
+      const flame = at.clone().setY(at.y - 0.34);
+      LANTERNS.push(flame);
+      FLAMES.push(flame);
+      light(flame.x, flame.y, flame.z, 9.5, AMBER, power);
+    };
+    for (const stall of STALLS) {
+      const spot = stallSpot(stall);
+      put(`market-street-${stall.name}`, spot);
+      const { size: [w], hem, back, hooks, pane, under } = KINDS[stall.name];
+      const line = ([out, high]: [number, number], drop = 0) => [-1, 1].map((s) => new Vector3((s * w) / 2, high - drop, out).applyMatrix4(matrixAt(spot))) as [Vector3, Vector3];
+      HEMS.push(line(hem, stall.name.startsWith("booth") ? 0 : 0.4));
+      EDGES.push([...line(hem), 0.12], [...line(back), 0.16]);
+      const [hem0, hem1] = line(hem);
+      SHEETS.push([line(back)[0], hem1.clone().sub(hem0), hem0.clone().sub(line(back)[0])]);
+      // A lit window shows in the paving like a lantern does.
+      if (pane) LANTERNS.push(new Vector3(...pane).applyMatrix4(matrixAt(spot)));
+      for (const hook of hooks) hang(new Vector3(...hook).applyMatrix4(matrixAt(spot)));
+      // Under the high canvas one lamp hangs on a rod from the ridge.
+      if (under) {
+        const lamp = new Vector3(...under).applyMatrix4(matrixAt(spot));
+        hang(lamp, 1.6);
+        build("iron", boxAt(lamp.x, lamp.y + 1, lamp.z, 0.03, 2, 0.03));
+      }
+    }
+    put("market-street-soup", SOUP);
+    const corner = (along: number, high: number, out: number) => new Vector3(along, high, out).applyMatrix4(matrixAt(SOUP));
+    HEMS.push([corner(-0.05, 1.85, 0.2), corner(4.5, 1.85, 0.2)]);
+    SHEETS.push([corner(-0.05, 2.9, -1.25), corner(4.5, 0, 0).sub(corner(-0.05, 0, 0)), corner(0, 2.1, 0.14).sub(corner(0, 2.9, -1.25))]);
+    EDGES.push([corner(-1.5, 2.88, -2.65), corner(4.3, 2.88, -2.65), 0.4], [corner(-0.05, 2.14, 0.14), corner(4.5, 2.14, 0.14), 0.1], [corner(0, 0.92, -0.05), corner(4.3, 0.92, -0.05), 0.12]);
+    hang(corner(0.88, 1.96, -0.62));
+    // The fire under the pot, on its side.
+    const fire = corner(1.1, 1.02, 0.12);
+    light(fire.x, fire.y, fire.z, 1.6, AMBER, 0.5);
+    STALLS.forEach(({ x, z, side }, i) => {
+      if (i % 5 === 1) vents.push({ at: new Vector3(x - side * 2.6, STREET + 3.2, z), size: 2.2, rise: 6 });
+    });
+    for (const [x, z, turn] of [[0.1, -180.7, 2], [-10.4, -201.6, 1], [6.4, -291, 0], [-10.6, -269, 2.4], [30.5, -240, 1], [30.6, -308, 3], [-19.6, -224.6, 0.6], [2.6, -138.6, 1.2]]) put("market-street-barrels", { x, y: STREET, z, turn });
+    for (const [i, [x, z, turn]] of [[-4.2, -222, 0.3], [-6.4, -268, 2.9], [-3.6, -306, 0.1], [-5.4, -118, 3]].entries()) put(`market-street-walker-${i % 3}`, { x, y: STREET + 0.03, z, turn });
+
+    // ---------------------------------------------------------------- the main
+    // It leaves the turbine by the walk, runs along the wall and goes in again over the arch. Further down it does the same.
+    const y = STREET + 6.5;
+    const x = FACE + 2.6;
+    const run = (from: number, to: number) => {
+      lineUp("market-street-main", new Vector3(x, y, from), new Vector3(x, y, to), 6);
+      EDGES.push([new Vector3(x + 0.2, y + 0.93, from), new Vector3(x + 0.2, y + 0.93, to), 0.7]);
+      // The side of the main towards the lane, in three strips.
+      for (const [a, b] of [[80, 48], [48, 16], [16, -14]].map((pair) => pair.map((deg) => new Vector3(Math.cos((deg * Math.PI) / 180), Math.sin((deg * Math.PI) / 180), 0).multiplyScalar(0.965))))
+        SHEETS.push([new Vector3(x, y, from).add(a), new Vector3(0, 0, to - from), b.clone().sub(a)]);
+      HEMS.push([new Vector3(x + 0.2, y - 0.95, from), new Vector3(x + 0.2, y - 0.95, to)]);
+    };
+    put("market-street-rise", { x, y, z: -152, turn: WEST });
+    run(-154, -184.2);
+    put("market-street-socket-up", { x, y, z: -186.05, turn: WEST });
+    for (const [from, to] of [[-202, -219.5], [-242, -261], [-267, -284], [-293.5, -336], [-342, -362]]) {
+      put("market-street-socket-down", { x, y, z: from, turn: WEST });
+      run(from - 2, to + 2);
+      put("market-street-socket-up", { x, y, z: to, turn: WEST });
+    }
+    for (const z of [-152, -186.05, -202, -219.5, -242, -261]) mark(z < -200 ? RUNOFF : RUST, FACE + 0.02, y - (z === -152 ? -5.2 : 2.6), z, 1.6, 2.8, WEST);
+    for (let z = -158; z > -196; z -= 5.3) mark(roll() < 0.5 ? RUNOFF : SALTS, FACE + 0.02, STREET + 5.2 - roll(), z, 2, -2 - roll(), WEST);
+
+    // ---------------------------------------------------------------- the service walk and its stair
+    const walk = { x: FACE, y: STREET + 6, z: -188.22, turn: 0.56 };
+    const at = (along: number, side = 0) => new Vector3(along, 0, side).applyMatrix4(matrixAt(walk));
+    put("market-street-walk", walk);
+    for (const side of [0.74, -0.74]) EDGES.push([at(0, -side).setY(walk.y + 1.12), at(8.5, -side).setY(walk.y + 1.12), 0.1]);
+    for (const [along, side] of [[6.2, 0.6], [6.2, -0.6], [9.9, 0.6], [8.6, -0.6]]) {
+      const foot = at(along, side);
+      build("iron", boxAt(foot.x, foot.y - 0.2, foot.z, 0.16, 5.8, 0.16));
+      trim("iron", boxAt(foot.x, STREET + 0.12, foot.z, 0.4, 0.12, 0.4));
+    }
+    {
+      const [sx, head, down] = [-8.9, -194.5, 8.4];
+      build("grating", boxAt(sx, STREET + 6, -193.75, 1.3, 0.1, 1.5));
+      const rise = 6;
+      const steps = 30;
+      for (let k = 0; k < steps; k++) trim("grating", boxAt(sx, STREET + rise * (1 - (k + 0.5) / steps), head - (down * (k + 0.5)) / steps, 1.2, 0.05, 0.3));
+      const turn = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -Math.atan2(rise, down));
+      const long = Math.hypot(rise, down) / 2;
+      const slope = (name: string, dx: number, up: number, wide: number, high: number) => ({ center: new Vector3(sx + dx, STREET + rise / 2 + up, head - down / 2), half: new Vector3(wide / 2, high / 2, long), turn, surface: name });
+      // The stair itself is one slope to run on.
+      const ramp = slope("stair", 0, 0, 1.2, 0.4);
+      ramp.center.add(new Vector3(0, -0.2, 0).applyQuaternion(turn));
+      trim("iron", slope("steel", -0.64, -0.05, 0.08, 0.3), slope("steel", 0.64, -0.05, 0.08, 0.3));
+      build("iron", slope("steel", -0.64, 1.15, 0.07, 0.07), slope("steel", 0.64, 1.15, 0.07, 0.07));
+      solids.push(ramp);
+      for (const dx of [-0.64, 0.64]) for (let k = 0; k <= 6; k++) trim("iron", boxAt(sx + dx, STREET + rise * (1 - k / 6) + 1.18, head - (down * k) / 6, 0.05, 1.15, 0.05));
+    }
+
+    // ---------------------------------------------------------------- the railway bridge
+    const count = Math.round(TRACK_LENGTH / 6);
+    const facing = (from: Vector3, to: Vector3) => new Matrix4().lookAt(to, from, new Vector3(0, 1, 0)).multiply(new Matrix4().makeRotationY(Math.PI));
+    for (let i = 0; i < count; i++) {
+      const [a, b] = [alongTrack(i * 6, new Vector3()), alongTrack(i * 6 + 6, new Vector3())];
+      if (a.z < -162 || a.z > -124 || a.x < -24 || a.x > 16) continue;
+      place("market-street-girder", facing(a, b).setPosition(a.clone().lerp(b, 0.5)));
+      const aside = new Vector3(a.z - b.z, 0, b.x - a.x).normalize().multiplyScalar(1.7);
+      for (const s of [-1, 1]) for (const up of [0, 1]) EDGES.push([a.clone().addScaledVector(aside, s).setY(a.y + up), b.clone().addScaledVector(aside, s).setY(b.y + up), 0.2]);
+    }
+    for (const along of [178, 181.7]) {
+      const [a, b] = [alongTrack(along * 6, new Vector3()), alongTrack(along * 6 + 1, new Vector3())];
+      place("market-street-pier", facing(a.clone().setY(0), b.clone().setY(0)).setPosition(a.x, a.y - 1.95, a.z));
+      mark(RUST, a.x + 0.2, a.y - 4.6, a.z - 1.2, 1.1, 1.8, Math.PI);
+    }
+
+    // ---------------------------------------------------------------- light
+    // Daylight on the paving under the well, and warm light out of the great windows.
+    light(-6.5, STREET + 9, -125.5, 44, [0.55, 0.95, 0.95], 5);
+    // The glow of all the windows, on the rain and the roofs between them.
+    for (const lz of [-164, -186, -210, -236, -264, -294]) light(-4.6, STREET + 13, lz, 38, [1, 0.72, 0.5], 5);
+    light(FACE + 1.6, -10, -167.5, 12, AMBER, 0.6);
+    light(3.6, -11.6, -180, 10, AMBER, 0.6);
+    for (const [lx, lz] of [[-15.6, -231], [22, -181], [30, -205], [30, -250], [30, -272], [30, -297], [29, -345]]) light(lx, STREET + 3.4, lz, 13, AMBER, 0.9);
+
+    // A lamp over the door to the walk.
+    hang(new Vector3(FACE + 0.7, STREET + 9.3, -187));
+    build("iron", boxAt(FACE + 0.35, STREET + 9.36, -187, 0.8, 0.05, 0.05));
+
+    // Goods come up to the lofts by crane, and Pom can hold on to it.
+    for (const [cx, cy, cz, side] of [[FACE, 0, -219.4, 1], [35, -4, -262.6, -1], [FACE, -6, -334.6, 1], [35, -4, -337.4, -1]] as const) {
+      put("jib-crane", { x: cx, y: cy, z: cz, turn: side > 0 ? 0 : Math.PI });
+      hold(new Vector3(cx + side * 2, cy - 0.05, cz), new Vector3(cx + side * 7.2, cy - 0.05, cz));
+    }
+    for (const [vx, vy, vz] of [[-22, 3, -158], [9, -5.5, -186], [-24, 11, -190], [42, 8, -204], [-24, 20, -256], [40, 5, -270], [-26, -1, -330]]) vents.push({ at: new Vector3(vx, vy, vz), size: 4.5, rise: 11 });
+  },
+};

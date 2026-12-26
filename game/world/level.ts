@@ -18,9 +18,11 @@ const STILL = new Quaternion();
 
 /** Everything on the route that Pim runs on, over or along. */
 export const route: Box[] = [];
+/** The stalls and towers of the ordinary street. `city.ts` adds them to the route, unless a place is built there. */
+export const oldStreet: Box[] = [];
 /** A box given by its top surface: centre x, top y, centre z, then width, height and depth. */
-function block(surface: Surface, x: number, top: number, z: number, width: number, height: number, depth: number) {
-  route.push({ center: new Vector3(x, top - height / 2, z), half: new Vector3(width / 2, height / 2, depth / 2), turn: STILL, surface });
+function block(surface: Surface, x: number, top: number, z: number, width: number, height: number, depth: number, list = route) {
+  list.push({ center: new Vector3(x, top - height / 2, z), half: new Vector3(width / 2, height / 2, depth / 2), turn: STILL, surface });
 }
 
 // Solar terraces: run, vault, jump, climb, then over the last rail and into the open.
@@ -54,9 +56,9 @@ export const STAIR = { x: 13, wide: 4, top: -10, head: -319.5, foot: -296 };
 }
 // Market stalls stand close along both sides of a lane, back to back with a row that faces the swing, and here and there
 // against the houses behind the track.
-for (let i = 0; i < 26; i++) for (const x of [-11.5, 1.5]) if ((i * 5 + (x > 0 ? 2 : 0)) % 7 > 1) block("stall", x, STREET + 3.2, -158 - i * 6.6, 3.6, 3.2, 5.6);
-for (let i = 0; i < 18; i++) if (i % 5 !== 3) block("stall", 5.4, STREET + 3.2, -164 - i * 6.6, 3.6, 3.2, 5.6);
-for (let i = 0; i < 9; i++) block("stall", 29, STREET + 3.2, -168 - i * 21, 3.6, 3.2, 5.6);
+for (let i = 0; i < 26; i++) for (const x of [-11.5, 1.5]) if ((i * 5 + (x > 0 ? 2 : 0)) % 7 > 1) block("stall", x, STREET + 3.2, -158 - i * 6.6, 3.6, 3.2, 5.6, oldStreet);
+for (let i = 0; i < 18; i++) if (i % 5 !== 3) block("stall", 5.4, STREET + 3.2, -164 - i * 6.6, 3.6, 3.2, 5.6, oldStreet);
+for (let i = 0; i < 9; i++) block("stall", 29, STREET + 3.2, -168 - i * 21, 3.6, 3.2, 5.6, oldStreet);
 
 /** Which of the houses on the left has a yard in front. */
 const YARD = 3;
@@ -66,8 +68,8 @@ for (let i = 0; i < 10; i++) {
   // Two pairs are tall enough for a footbridge between them.
   const tall = i === 4 || i === 6;
   // One house stands back from the street, behind a yard.
-  block("tower", i === YARD ? -37 : -28 - (i % 3) * 2, tall ? 20 : -2 + ((i * 7) % 4) * 4, z, 18, 60, 21);
-  block("tower", 42 + (i % 2) * 3, tall ? 17 : ((i * 5) % 4) * 3.4, z, 18, 60, 21);
+  block("tower", i === YARD ? -37 : -28 - (i % 3) * 2, tall ? 20 : -2 + ((i * 7) % 4) * 4, z, 18, 60, 21, oldStreet);
+  block("tower", 42 + (i % 2) * 3, tall ? 17 : ((i * 5) % 4) * 3.4, z, 18, 60, 21, oldStreet);
 }
 
 const beam = (z: number, y: number, x0: number, x1: number, skew = 0, bridge = false): Beam => ({ a: new Vector3(x0, y, z - skew), b: new Vector3(x1, y, z + skew), bridge });

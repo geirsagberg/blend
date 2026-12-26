@@ -1,12 +1,15 @@
 // The places of Saltcourt, mapped in `concepts/places`. Each has a file here that lays it out, and may have one in `draw.ts` for what moves.
-import type { WeatherName } from "../../look/weather";
+import type { Mood, WeatherName } from "../../look/weather";
+import type { Vector3 } from "three";
 import type { Tools } from "../city";
 import type { Box } from "../level";
 import type { Shape } from "../shapes";
 import { hillsideHomes } from "./hillside-homes";
+import { marketStreet } from "./market-street";
 
-/** A spot to look from. `stand` is where the feet are, and the angles are in radians. */
-export type View = { stand: [number, number, number]; yaw: number; pitch: number; weather: WeatherName };
+/** A spot to look from. `stand` is where the feet are, and the angles are in radians.
+ * `at` is the moment of its picture in seconds, which decides where the trains are. */
+export type View = { stand: [number, number, number]; yaw: number; pitch: number; weather: WeatherName; at?: number };
 export type Place = {
   name: string;
   /** Its ground on the map: x from and to, then z from and to. The rest of the city stays out of it. */
@@ -15,6 +18,14 @@ export type Place = {
   views: Record<string, View>;
   /** The weather that comes when Pim arrives on foot or by cable. */
   weather?: WeatherName;
+  /** What its streets do to any weather. It gathers on the way down between the houses. */
+  mood?: Mood;
+  /** Solid boxes that count as part of the route, so that Pim survives a hard landing on them. The place draws them itself. */
+  route?: Box[];
+  /** Whether it holds up the railway at a spot, instead of the ordinary piers. */
+  carries?(at: Vector3): boolean;
+  /** How high its land is. The hills around it take over from there. Without it the land is the plain slope. */
+  ground?(x: number, z: number): number;
   /** Boxes that piers of the rest of the city may stand on here. */
   floors?: Box[];
   /** The solid parts of its own models. */
@@ -24,7 +35,7 @@ export type Place = {
   layOut(tools: Tools): void;
 };
 
-export const PLACES: Place[] = [hillsideHomes];
+export const PLACES: Place[] = [marketStreet, hillsideHomes];
 
 /** The place at a spot on the map, or one within `wide` and `deep` of it. */
 export const placeAt = (x: number, z: number, wide = 0, deep = 0) =>

@@ -9,9 +9,13 @@ A place is one painting made real, and it can be added or taken out without touc
 | `models/places/<place>.py` | Its models, listed in `MODELS`. Names start with the place, and file names use underscores. |
 | `game/capture/tours/<place>.ts` | A `Tour`: a bot that runs through it for clips and tests. |
 
+The hills in [`hills.ts`](../hills.ts) stay out of `area`. Within 12 m of it their ground is a plain slope that starts at x ±116, y −25.5 and climbs 0.8 m per meter, so land that follows the same slope meets it without a step.
+
 Add one line each to `PLACES`, `DRAWINGS` and `TOURS`. Taking out those lines brings the ordinary city back.
 
 `layOut` gets the same `Tools` as the rest of the city: `build` for solid boxes, `trim` for boxes that only dress, `put` for models, `hold` for what Pom can catch, `light`, `mark`, `gather` and more in [`city.ts`](../city.ts).
+
+A `mood` changes the sky, haze and lamps down in a place. A place on the main route gives its solid parts as `route`, so that Pim survives a hard landing on them, and says with `carries` where it holds up the railway itself. A view with `at` shows the trains at that second.
 
 ## Matching the painting
 

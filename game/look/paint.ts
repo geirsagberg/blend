@@ -99,12 +99,14 @@ vec3 glowColor = diffuse;
 
 // Age: broad patches, streaks that run down from ledges, and rust where paint has let go.
 #ifndef HELD
+  float along = abs(flatN.x) > abs(flatN.z) ? vSpot.z : vSpot.x;
+#if KIND < 20
   float patches = fbm(vSpot * .23 + 3.);
   diffuseColor.rgb *= mix(1., .62 + .76 * patches, .65);
   float upright = 1. - smoothstep(.3, .7, abs(flatN.y));
-  float along = abs(flatN.x) > abs(flatN.z) ? vSpot.z : vSpot.x;
   float streak = noise(vec3(along * 2.3, vSpot.y * .11, 5.)) * .6 + noise(vec3(along * 7., vSpot.y * .3, 9.)) * .4;
   diffuseColor.rgb *= mix(vec3(1.), vec3(.42, .40, .37), smoothstep(.46, .78, streak) * upright * uStain);
+#endif
 #endif
 #ifdef RUSTS
   float gone = smoothstep(.66, .74, fbm(vSpot * 3.4 + 11.) * .6 + noise(vSpot * .7 + 5.) * .4 + .16 * (texture(uRustMap, spot.xy * .7 + spot.zz).r - .3) + uRust * .12) * .8;
@@ -124,15 +126,22 @@ vec3 glowColor = diffuse;
     float kind2 = fract(vOne * 17.);
     vec2 cell = vec2(kind2 < .4 ? 3. : kind2 < .7 ? 1.5 : 6., 3.2), pane2 = kind2 < .4 ? vec2(.62, .85) : kind2 < .7 ? vec2(.38, 1.05) : vec2(2.3, .9);
     vec2 f = vec2(along, vSpot.y), k = floor(f / cell), r = (fract(f / cell) - .5) * cell;
-    float h2 = hash(vec3(k, floor(dot(vSpot, abs(flatN)) * .2)));
-    float hole = max(abs(r.x) - pane2.x, abs(r.y - .1) - pane2.y), ledge = smoothstep(.12, .08, abs(r.y + .17 + pane2.y)) * step(abs(r.x), pane2.x + .23);
+    float side2 = floor(dot(vSpot, abs(flatN)) * .2), h2 = hash(vec3(k, side2));
+    // Every column has its own width and place, every floor its own height, and here and there the wall is blank.
+    float column2 = hash(vec3(k.x, side2, vOne * 90.)), floor2 = hash(vec3(k.y, 9., vOne * 90.));
+    pane2 *= vec2(mix(.62, 1.1, fract(column2 * 7.)), mix(.68, 1.08, floor2)); r.x -= (fract(column2 * 13.) - .5) * (cell.x - pane2.x * 2. - .5) * .6;
+    pane2 *= step(.2, column2); diffuseColor.rgb *= mix(.6, 1.15, fract(vOne * 61.));
+    diffuseColor.rgb *= 1. + .4 * smoothstep(.16, .1, abs(r.y + 1.5)) * step(fract(floor2 * 5.), .35);
+    float hole = pane2.x < .1 ? 1. : max(abs(r.x) - pane2.x, abs(r.y - .1) - pane2.y), ledge = smoothstep(.12, .08, abs(r.y + .17 + pane2.y)) * step(abs(r.x), pane2.x + .23) * step(.1, pane2.x);
     float inside = smoothstep(.02, -.02, hole), rim = smoothstep(.16, .10, hole) - inside;
     diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.35, max(rim, ledge));
     diffuseColor.rgb *= 1. - .35 * smoothstep(.0, -.5, r.y + .9) * (1. - inside);
     vec2 bars = smoothstep(vec2(.03), vec2(.05), abs(vec2(kind2 < .7 ? r.x : (fract(r.x / .66 + .5) - .5) * .66, r.y - .35)));
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.018, .022, .026), inside); roughHere = mix(roughHere, .12, inside);
-    float on = step(.66, h2) * inside * bars.x * bars.y;
-    glowColor = room(vec2(kind2 < .7 ? r.x : (fract(r.x / 2. + .5) - .5) * 2., r.y - .1), normalize(cameraPosition - vWorld), h2); glowColor *= uWindows; glowing = on * 1.9;
+    // Some houses are awake and some sleep, and a blind may be half down.
+    float on = step(mix(.9, .6, fract(vOne * 43.)), h2) * inside * bars.x * bars.y, own2 = fract(h2 * 71.);
+    on *= mix(.35, 1., own2) * mix(1., .3, step(.45, fract(h2 * 37.)) * smoothstep(-.02, .02, r.y - .1 - pane2.y * (fract(h2 * 113.) * 1.6 - .8)));
+    glowColor = room(vec2(kind2 < .7 ? r.x : (fract(r.x / 2. + .5) - .5) * 2., r.y - .1), normalize(cameraPosition - vWorld), h2) * uWindows; glowing = on * 1.9;
     bumpN = normalize(mix(bumpN, flatN, inside));
   }
 #elif KIND == 3 // thin amber glass on a lattice, lit through from behind
@@ -222,6 +231,30 @@ vec3 glowColor = diffuse;
     diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.62, .72, .36), smoothstep(.55, .75, fbm(vSpot * .8 + 20.)) * .6);
     diffuseColor.rgb *= mix(.5, 1., smoothstep(.004, .02, joint18)) * mix(.35, 1., smoothstep(.022, .03, hole18));
   }
+#elif KIND == 20 // a hillside. vCloth.x says how open the spot is to the sky, and vCloth.y is half the woods on it, or 1 on a far shore.
+  float far20 = step(.75, vCloth.y), steep20 = 1. - flatN.y, broad20 = fbm(vSpot * .031 + 4.), tuft20 = noise(vSpot * vec3(.9, .5, .9)) * .6 + noise(vSpot * vec3(2.7, 1.2, 2.7)) * .4;
+  float shore20 = smoothstep(-19., -25., vSpot.y + 5. * broad20) * step(vSpot.z, -470.);
+  float rock20 = max(smoothstep(.30, .46, steep20 + (noise(vSpot * .2) - .5) * .4) * (1. - far20), shore20);
+  vec3 stone20 = diffuseColor.rgb, green20 = vec3(0.);
+  if (rock20 > .01) {
+    stone20 *= mix(vec3(1.), vec3(1.12, .98, .80), smoothstep(.5, .75, broad20)) * (.7 + .6 * noise(vSpot * vec3(.16, .5, .16)));
+    stone20 *= 1. - .7 * smoothstep(.08, .0, abs(noise(vSpot * vec3(.21, .07, .21) + 3.) - .5)) - .35 * smoothstep(.06, .0, abs(noise(vSpot * vec3(.5, .9, .5) + 8.) - .5));
+    stone20 *= mix(1., .38, smoothstep(-25.2, -26.4, vSpot.y) * step(vSpot.z, -470.)); // the tide keeps it dark
+  }
+  if (far20 > .5) green20 = vec3(.045, .055, .028) * (.6 + 1.5 * smoothstep(.42, .6, fbm(vSpot * .02))); // on a far shore, woods are only a change of tone
+  else if (rock20 < .99) {
+    green20 = mix(vec3(.046, .056, .018), vec3(.115, .105, .042), smoothstep(.44, .68, broad20 + (tuft20 - .5) * .35)) * (.55 + .9 * tuft20);
+    green20 *= mix(1., .55, smoothstep(.56, .66, noise(vSpot * vec3(.42, .3, .42) + 21.))) * mix(1., .62, min(1., vCloth.y * 2.)); // low scrub, and shade under the trees
+  }
+  diffuseColor.rgb = mix(green20, stone20, rock20) * mix(.35, 1.15, vCloth.x);
+  bumpN = normalize(mix(flatN + (vec3(tuft20, 0., broad20) - .5) * .7 * (1. - far20), bumpN, rock20));
+#elif KIND == 21 // foliage seen from afar. Leaves gather in clumps with shade between them, and break up the edge.
+  float clump21 = noise(vSpot * 1.15), spray21 = noise(vSpot * 3.1 + 5.), away21 = length(vViewPosition);
+  float leaf21 = away21 > 220. ? .5 : mix(noise(vSpot * 6.5), .5, smoothstep(90., 220., away21)), tuft21 = clump21 * .36 + spray21 * .34 + leaf21 * .3;
+  if (abs(dot(worldFlat, normalize(cameraPosition - vWorld))) < (tuft21 - .3) * .95) discard;
+  float tree21 = fract(vOne * 23.);
+  diffuseColor.rgb *= mix(vec3(.72, .9, .85), vec3(1.45, 1.22, .75), tree21 * tree21) * (.12 + 1.75 * tuft21) * mix(.32, 1.12, smoothstep(-.7, .75, flatN.y));
+  bumpN = normalize(flatN + (vec3(spray21, leaf21, clump21) - .5) * 1.9);
 #endif
 
 #ifdef CATCH // the rail Pom looks at catches the light
@@ -238,14 +271,14 @@ vec3 glowColor = diffuse;
     float damp = uWet * mix(.55, 1., level);
     diffuseColor.rgb *= mix(1., .55, damp * (1. - metalHere) * step(glowing, .01));
     roughHere = mix(roughHere, roughHere * .6, damp);
-    standing = KIND == 4 || KIND == 7 ? 0. : puddle * smoothstep(.05, .6, uWet);
+    standing = KIND == 4 || KIND == 7 || KIND >= 20 ? 0. : puddle * smoothstep(.05, .6, uWet);
     roughHere = mix(roughHere, .05, standing);
     bumpN = normalize(mix(bumpN, flatN, standing * .92));
     // Drops ring out where water stands.
     vec2 cell_ = vWorld.xz * 3.1; vec2 id_ = floor(cell_); float h_ = hash(vec3(id_, 4.)), age_ = fract(uTime * 1.3 + h_ * 7.);
     float ring_ = length(fract(cell_) - .5) - age_ * .45;
     bumpN = normalize(bumpN + vec3(1., 0., 1.) * sin(ring_ * 60.) * smoothstep(.06, .0, abs(ring_)) * (1. - age_) * .12 * uRain * level * step(.4, h_));
-    wetHere = KIND == 4 || KIND == 7 ? 0. : level * uWet * mix(.12, 1., standing);
+    wetHere = KIND == 4 || KIND == 7 || KIND >= 20 ? 0. : level * uWet * mix(.12, 1., standing);
   #endif
 #endif
 `;
@@ -278,6 +311,10 @@ float open_ = skyOpen(vWorld.y);
   open_ *= mix(.55, 1., smoothstep(-1., .6, worldFlat.y)); // undersides see little of the sky
 #endif
 irradiance *= open_ * uFill; radiance *= open_ * open_;
+#if KIND == 21
+  // Leaves at the edge of a crown glow when the sun stands behind them.
+  reflectedLight.directDiffuse += diffuseColor.rgb * uSunColor * sunThrough(vWorld, uSun) * pow(max(0., dot(normalize(vWorld - cameraPosition), uSun)), 4.) * smoothstep(-.3, .8, worldFlat.y) * .3;
+#endif
 #if KIND == 3
   // The sun comes through the glass as color.
   float through = pow(max(0., dot(normalize(vWorld - cameraPosition), uSun)), 3.) * .8 + .2;
@@ -337,7 +374,7 @@ export function texture(name: string, colors: boolean) {
 }
 export const texturesLoaded = () => Promise.all(loading);
 
-const KINDS = { room: 1, facade: 2, petal: 3, pitch: 4, water: 5, harlequin: 6, leaf: 7, pool: 8, hall: 9, net: 10, mark: 11, stucco: 12, lamplit: 16, paved: 17, formed: 18 };
+const KINDS = { room: 1, facade: 2, petal: 3, pitch: 4, water: 5, harlequin: 6, leaf: 7, pool: 8, hall: 9, net: 10, mark: 11, stucco: 12, lamplit: 16, paved: 17, formed: 18, slope: 20, canopy: 21 };
 /** Pom's face is glazed, though the model calls it cream like cloth. */
 const HELD_NAMES: Record<string, string> = { cream: "mask", ceramic: "mask" };
 
@@ -346,13 +383,13 @@ export function paint(name: string, options: Options = {}) {
   const surface = SURFACES[(options.held && HELD_NAMES[name]) || name];
   if (!surface) throw new Error(`No surface called ${name}`);
   const { color, map, tile = 1, rough = 0.8, metal = 0, bump = 1, rust = 0, stain = 0, glow = 0, kind } = surface;
-  const material = new THREE.MeshStandardMaterial({ name, color, roughness: rough, metalness: metal, side: THREE.DoubleSide });
+  const material = new THREE.MeshStandardMaterial({ name, color, roughness: rough, metalness: metal, side: kind === "slope" || kind === "canopy" ? THREE.FrontSide : THREE.DoubleSide });
   Object.assign(material.defines!, {
     KIND: kind ? KINDS[kind] : 0,
     THING: options.held ? 4 : options.line ? 3 : options.rides ? 2 : 1,
     ...(map && kind !== "mark" && { MAPPED: "" }),
     ...(rust && { RUSTS: "" }),
-    ...((kind === "harlequin" || kind === "petal" || kind === "leaf" || kind === "hall" || kind === "mark" || kind === "lamplit") && { USE_UV_: "" }),
+    ...((kind === "harlequin" || kind === "petal" || kind === "leaf" || kind === "hall" || kind === "mark" || kind === "lamplit" || kind === "slope") && { USE_UV_: "" }),
     ...((options.held || options.rides || options.runs || options.flaps || options.own) && { OWN_SPACE: "" }),
     ...(options.held && { HELD: "" }),
     ...(options.flaps && { FLAPS: "" }),

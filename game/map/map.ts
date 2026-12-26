@@ -33,7 +33,7 @@ function flatten({ center, half, turn, surface }: Box): Shape {
 /** The land lies under everything, however high its hills reach. */
 const isLand = ({ surface }: Shape) => surface === "hillside" || surface === "ground";
 const shapes = [...route, ...city.solid].map(flatten).sort((a, b) => Number(isLand(b)) - Number(isLand(a)) || a.top - b.top);
-const trees = [...city.spots].filter(([name]) => /tree|bush/.test(name)).flatMap(([name, all]) => all.map(({ elements: e }) => ({ x: e[12], y: e[13], z: e[14], size: name === "bush" ? 0.9 : 2.6 })));
+const trees = [...city.spots].filter(([name]) => /tree|bush|oak|wood/.test(name)).flatMap(([name, all]) => all.map(({ elements: e }) => ({ x: e[12], y: e[13], z: e[14], size: name === "bush" ? 0.9 : 2.6 })));
 
 const shade = (color: string, light: number) => {
   const n = parseInt(color.slice(1), 16);
