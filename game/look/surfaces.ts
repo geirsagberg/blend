@@ -174,7 +174,6 @@ export const SURFACES: Record<string, Surface> = {
   slates: { map: "concrete", tile: 1.9, color: "#ffffff", rough: 0.45, bump: 0.7, kind: "slates" },
   pavement: { map: "slabs", tile: 3.4, color: "#4b4b49", rough: 0.5, bump: 1.3, stain: 0.3, soaked: 0.45 },
   kerb: { map: "concrete", tile: 1.7, color: "#5f5c54", rough: 0.55, bump: 1.6, soaked: 0.45 },
-  moss: { map: "render", tile: 0.7, color: "#3b4420", rough: 0.9, bump: 3 },
   brick_house: { map: "brick", tile: 1.6, color: "#563b33", rough: 0.75, bump: 1.2, stain: 0.8 },
   brick_blue: { map: "brick", tile: 1.6, color: "#3c3d3f", rough: 0.7, bump: 1.2, stain: 0.8 },
   brick_tan: { map: "brick", tile: 1.6, color: "#574938", rough: 0.78, bump: 1.2, stain: 0.9 },

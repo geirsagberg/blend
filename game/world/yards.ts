@@ -74,7 +74,7 @@ export function layYards(tools: Tools, blocks: Box[]) {
         // The doors for goods are in the middle.
         if (Math.abs(s) > w / 2 + 1.2 && claim(s, w, o)) put(name, at(s).multiply(new Matrix4().makeRotationY((roll() - 0.5) * 0.08)));
       }
-      for (let n = Math.floor(size / 5); n > 0; n--) mossy(at((roll() - 0.5) * size, 0.1), 0.5 + roll() * 2.4, 0.14 + roll() * 0.3);
+      for (let n = Math.floor(size / 5); n > 0; n--) mossy(at((roll() - 0.5) * size), 0.6 + roll() * 2.4, 0.15 + roll() * 0.35, 0.2 + roll() * 0.5, tools);
     }
   }
 
@@ -110,7 +110,7 @@ function back({ light }: Tools, put: (name: string, place: Matrix4) => void, { c
 
 /** A long, low house that stands between the city and the quay. The cables pass over it, and two arches let the lanes through. */
 function longHouse(tools: Tools, put: (name: string, place: Matrix4) => void) {
-  const { build, solid, light, vents } = tools;
+  const { build, trim, solid, light, vents } = tools;
   const roll = random(1887);
   const [top, z, deep] = [STREET + 8.4, -395, 16];
   const [west, east] = [-73.6, 16];
@@ -151,15 +151,23 @@ function longHouse(tools: Tools, put: (name: string, place: Matrix4) => void) {
     wall(boxAt(x, top + 0.7, z + s * (deep / 2 - 0.2), long, 0.9, 0.4));
     wall(boxAt(x + s * (long / 2 - 0.2), top + 0.7, z, 0.4, 0.9, deep - 0.8));
     dressing.push(boxAt(x, top - 0.1, z + s * (deep / 2 + 0.16), long, 0.3, 0.32, "stone_house"));
-    for (let i = 0; i < 26; i++) mossy(matrixAt({ x: west + 1 + roll() * (long - 2), y: top + 0.12, z: z + s * (deep / 2 - 0.55), turn: s > 0 ? Math.PI : 0 }), 0.6 + roll() * 2.6, 0.2 + roll() * 0.5);
+    for (let i = 0; i < 26; i++) mossy(matrixAt({ x: west + 1 + roll() * (long - 2), y: top + 0.12, z: z + s * (deep / 2 - 0.4), turn: s > 0 ? Math.PI : 0 }), 0.8 + roll() * 2.6, 0.15 + roll() * 0.3, 0.3 + roll() * 0.8, tools);
   }
-  const stand = (name: string, px: number, pz: number, turn = 0, y = top + 0.12) => put(name, matrixAt({ x: px, y, z: pz, turn }));
-  stand("house-tank", -61, -393.5);
-  stand(`house-chimney-row/${bricks}`, -31.5, -398.5);
-  vents.push({ at: new Vector3(-31.5, top + 3.5, -398.5), size: 4.5, rise: 9 });
-  for (const [px, pz] of [[-4.5, -396], [9, -396], [-52, -397], [-22.5, -391.5]]) stand("house-skylight", px, pz, Math.PI / 2);
+  const stand = (name: string, px: number, pz: number, turn = 0, scale = 1) => put(name, matrixAt({ x: px, y: top + 0.12, z: pz, turn, scale }));
+  stand("house-tank", -66, -394, 0, 1.8);
+  stand(`house-chimney-row/${bricks}`, -31, -397.5, 0, 1.8);
+  vents.push({ at: new Vector3(-31, top + 6, -397.5), size: 4.5, rise: 9 });
+  for (const [px, pz] of [[-4.5, -396], [9, -396], [-52, -397], [-22.5, -391.5]]) stand("house-skylight", px, pz, Math.PI / 2, 1.6);
   stand(`house-hut/${bricks}`, 11.8, -400, Math.PI);
   stand(`house-chimney/${bricks}`, 4, -401.6);
   for (const [px, pz] of [[-12, -399.5], [-41, -392], [-67, -400]]) stand("house-vent", px, pz);
   stand("house-flue", -37, -390);
+
+  // ---------------------------------------------------------------- the quay behind it
+  // Coal and fruit come along a siding by the sea wall. The rails lie level with the setts.
+  for (const s of [-0.72, 0.72]) trim("steel", boxAt(-24, GROUND + 0.03, -409.5 + s, 100, 0.06, 0.09), boxAt(-24, GROUND + 0.025, -409.5 + s * 0.86, 100, 0.05, 0.05));
+  trim("setts_dark", boxAt(-24, GROUND + 0.012, -409.5, 100, 0.03, 2.3));
+  build("wood", boxAt(26.3, GROUND + 1.1, -409.5, 0.5, 0.5, 2.6), ...[-0.72, 0.72].map((s) => boxAt(26.5, GROUND + 0.9, -409.5 + s, 0.3, 0.9, 0.3)));
+  for (const [name, px] of [["yard-coal", 24], ["yard-spares", 30], ["yard-crates", 15.5], ["yard-barrels", 36.5], ["yard-crates", 44], ["yard-coal", 52], ["yard-cart", 40.5], ["yard-spares", -38], ["yard-coal", -46], ["yard-barrels", -43], ["yard-crates", -56], ["yard-spares", -66]] as const) put(name, matrixAt({ x: px, y: GROUND, z: -423.9 }));
+  for (const [name, px] of [["yard-crates", -64], ["yard-barrels", -33], ["yard-cart", -20], ["yard-coal", 6]] as const) put(name, matrixAt({ x: px, y: GROUND, z: z - deep / 2 - 0.2, turn: Math.PI }));
 }

@@ -188,11 +188,11 @@ export const SLATES = /* glsl */ `
   bumpN = normalize(bumpN + show * (across * (h - .5) * .16 + up_ * ((h2 - .5) * .16 - lit_ * .5)));
   roughHere = mix(.26, .5, fract(h * 13.)) + roughTone * .5;
   // A few slates are worn as smooth as glass, and flash when the sun is low.
-  float sleek = step(.92, fract(h * 91.)) * (1. - moss) * (1. - show * max(gap, lip));
-  roughHere = mix(roughHere, .13, sleek); metalHere = mix(metalHere, .35, sleek); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.12, .125, .13), sleek * .6);
+  float sleek = step(.86, fract(h * 91.)) * (1. - moss) * (1. - show * max(gap, lip));
+  roughHere = mix(roughHere, .2, sleek); metalHere = mix(metalHere, .5, sleek); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.12, .125, .13), sleek * .6);
   roughHere = mix(roughHere, .9, moss);
   // It rains so often here that water always lies on the level roofs.
-  pooled = level_ ? smoothstep(.55, .60, patches + (h - .5) * .10) * (1. - show * .7 * lip) * (1. - moss) : 0.;
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.42, .44, .47), pooled * .55); metalHere = mix(metalHere, 1., pooled * .8);
+  pooled = level_ ? smoothstep(.575, .62, patches + (h - .5) * .10) * (1. - show * .7 * lip) * (1. - moss) : 0.;
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.34, .35, .37), pooled * .45); metalHere = mix(metalHere, 1., pooled * .6);
 }
 `;

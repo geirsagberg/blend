@@ -5,7 +5,7 @@ import { Matrix4, Quaternion, Vector3 } from "three";
 import { BAYS, CORNER, FRONTS, baysIn } from "../look/houses";
 import type { Tools } from "./city";
 import { type Box, GROUND, orchardLine } from "./level";
-import { AMBER, boxAt, matrixAt, random } from "./place";
+import { AMBER, MOSS, boxAt, matrixAt, random } from "./place";
 import { type Shape, part } from "./shapes";
 
 /** A wall with a front on it: its corners from the lower left around, each with its place on the wall in meters. */
@@ -76,11 +76,16 @@ export function coped(box: Box, roll: () => number, { trim }: Pick<Tools, "trim"
     half.y += 0.012 + roll() * 0.014;
     const offset = new Vector3();
     offset[along] = ((i + 0.5) / count - 0.5) * box.half[along] * 2;
-    dressing.push({ ...box, half, center: offset.applyQuaternion(box.turn).add(box.center) });
+    dressing.push({ ...box, surface: roll() < 0.3 ? "kerb" : box.surface, half, center: offset.applyQuaternion(box.turn).add(box.center) });
   }
 }
-/** A cushion of moss at the foot of a wall. */
-export const mossy = (place: Matrix4, wide: number, deep: number) => dressing.push(part("moss", 0, 0.01, deep / 2 - 0.08, wide, 0.06, deep)(place), part("moss", wide * 0.12, 0.03, deep / 4 - 0.08, wide * 0.6, 0.1, deep / 2)(place));
+/** Moss at the foot of a wall. It grows `up` the wall and `out` over the floor. `place` is at the foot and faces away from the wall. */
+export function mossy(place: Matrix4, wide: number, up: number, out: number, { mark }: Pick<Tools, "mark">) {
+  const turn = Math.atan2(place.elements[8], place.elements[10]);
+  const [low, flat] = [new Vector3(0, up / 2, 0.01).applyMatrix4(place), new Vector3(0, 0.004, out / 2).applyMatrix4(place)];
+  mark(MOSS, low.x, low.y, low.z, wide, up, turn);
+  mark(MOSS, flat.x, flat.y, flat.z, wide * 1.1, out, turn + Math.PI, true);
+}
 
 export function buildHouses(tools: Tools, blocks: Box[]) {
   const standing = tools.solid.map(around);
@@ -92,7 +97,7 @@ export function buildHouses(tools: Tools, blocks: Box[]) {
   }
 }
 
-function house({ build, trim, solid, vents, light }: Tools, block: Box, roll: () => number, standing: { min: Vector3; max: Vector3 }[]) {
+function house({ build, trim, solid, vents, light, mark }: Tools, block: Box, roll: () => number, standing: { min: Vector3; max: Vector3 }[]) {
   const { center, half } = block;
   const top = center.y + half.y;
   const storeys = Math.round((top - GROUND - 0.8) / 3.2);
@@ -231,7 +236,7 @@ function house({ build, trim, solid, vents, light }: Tools, block: Box, roll: ()
       raise(bricks, 0, level + edge / 2 - 0.1, s * (d / 2 - 0.2), w - 0.8, edge, 0.4);
       cope(s * (w / 2 - 0.2), level + edge - 0.03, 0, 0.6, 0.16, d + 0.2);
       cope(0, level + edge - 0.03, s * (d / 2 - 0.2), w - 0.6, 0.16, 0.6);
-      for (let n = 1 + Math.floor(w / 5); n > 0; n--) mossy(new Matrix4().makeRotationY(s > 0 ? Math.PI : 0).setPosition((wear() - 0.5) * (w - 2), level + 0.1, s * (d / 2 - 0.4)).premultiply(frame), 0.5 + wear() * 2.4, 0.16 + wear() * 0.4);
+      for (let n = 1 + Math.floor(w / 5); n > 0; n--) mossy(new Matrix4().makeRotationY(s > 0 ? Math.PI : 0).setPosition((wear() - 0.5) * (w - 2), level + 0.1, s * (d / 2 - 0.4)).premultiply(frame), 0.6 + wear() * 2.4, 0.12 + wear() * 0.25, 0.2 + wear() * 0.6, { mark });
     }
   };
   /** What people put on a level roof: a tank, skylights, chimneys in the wall and a hut over the stair. */
