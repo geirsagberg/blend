@@ -596,7 +596,7 @@ def east_house():
     vent(part, 16.9, -2.2, top + 3.2, 1.35)
     vent(part, 13.4, -1.6, top + 2.1, 1.1)
     # A stack and a parapet where the house meets the pool.
-    stone(part, EAST - 0.05, EAST + 2.4, -1.7, 2.8, 11.2, 12.6, "dressed")
+    stone(part, EAST - 0.05, EAST + 2.4, -1.7, 2.8, DECK - 0.1, 12.6, "dressed")
     stone(part, EAST - 0.2, EAST + 2.55, -1.85, 2.95, 12.5, 12.8, "limestone", 0.06)
     # Plinth stones, and the great pier under the corner.
     stone(part, EAST - 0.16, EAST + 0.2, -2.7, 0, 0, 1.15, "dressed", 0.12)

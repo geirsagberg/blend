@@ -1,5 +1,5 @@
 // The baths: a swimming pool with a glass floor that spans the street like a bridge, between two stone bathhouses.
-import { Quaternion, Vector3 } from "three";
+import { Matrix4, Quaternion, Vector3 } from "three";
 import { AMBER, PALE, boxAt, random } from "../place";
 import { GROUND, STREET } from "../level";
 import { type Shape, part } from "../shapes";
@@ -27,6 +27,42 @@ const WALK = STREET + 1.36;
 const solid = (surface: string, x0: number, x1: number, y0: number, y1: number, n0: number, n1: number): Shape =>
   part(surface, (x0 + x1) / 2, (y0 + y1) / 2, -(n0 + n1) / 2, x1 - x0, y1 - y0, n1 - n0);
 
+/** A slab that leans from one edge up to another, each given by its two ends in x, up and n. It holds Pim on the side that faces up. */
+function leaning(surface: string, [a, b]: number[][], [c, d]: number[][], thick = 1): Shape {
+  const at = ([x, y, n]: number[]) => new Vector3(x, y, -n);
+  const along = at(b).sub(at(a)).normalize();
+  const low = at(a).add(at(b)).divideScalar(2);
+  const high = at(c).add(at(d)).divideScalar(2);
+  const up = high.clone().sub(low);
+  up.addScaledVector(along, -up.dot(along));
+  const out = up.clone().cross(along).normalize();
+  if (out.y < 0) out.negate();
+  const own = new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(along, out, along.clone().cross(out)));
+  const wide = (at(a).distanceTo(at(b)) + at(c).distanceTo(at(d))) / 2;
+  const middle = low.add(high).divideScalar(2).addScaledVector(out, -thick / 2);
+  return (place) => ({ center: middle.clone().applyMatrix4(place), half: new Vector3(wide / 2, thick / 2, up.length() / 2), turn: new Quaternion().setFromRotationMatrix(place).multiply(own), surface });
+}
+/** A roof that rises from its eaves to a smaller flat top. Both are given by their corners in x and n. Rows of slabs follow the hips. */
+function roof(eaves: number[][], low: number, top: number[][], high: number): Shape[] {
+  const ROWS = 8;
+  const sides = eaves.flatMap((_, i) => {
+    const corner = (k: number, t: number) => [0, 1].map((axis) => eaves[k][axis] + (top[k][axis] - eaves[k][axis]) * t);
+    const edge = (t: number) => [i, (i + 1) % eaves.length].map((k) => corner(k, t)).map(([x, n]) => [x, low + (high - low) * t, n]);
+    return Array.from({ length: ROWS }, (_, row) => leaning("copper", edge(row / ROWS), edge((row + 1) / ROWS)));
+  });
+  const [xs, ns] = [0, 1].map((axis) => top.map((corner) => corner[axis]));
+  return [...sides, solid("copper", Math.min(...xs), Math.max(...xs), high - 1, high, Math.min(...ns), Math.max(...ns))];
+}
+/** It has to match `hip_roof` in `models/places/baths.py`. */
+function hipRoof(x0: number, x1: number, n0: number, n1: number, low: number, rise: number, over: number) {
+  const run = (Math.min(x1 - x0, n1 - n0) / 2 + over) * 0.92;
+  const corners = (r: number) => [[x0 - over + r, n0 - over + r], [x1 + over - r, n0 - over + r], [x1 + over - r, n1 + over - r], [x0 - over + r, n1 + over - r]];
+  return roof(corners(0), low, corners(run), low + rise);
+}
+const awning = (x: number, n0: number, n1: number, high: number, low: number, out: number) => leaning("awning", [[x + out, low, n0], [x + out, low, n1]], [[x, high, n0], [x, high, n1]], 0.2);
+/** The shops beyond the pool: where each begins and ends, and how high its wall is. They have to match `shops` in `models/places/baths.py`. */
+const SHOPS = [{ from: 32.2, to: 41.2, high: 10.6 }, { from: 41.4, to: 49.4, high: 13.6, gable: true, hood: true }, { from: 49.6, to: 59, high: 11, hood: true }, { from: 59.2, to: 66.4, high: 14.2, gable: true, hood: true }, { from: 66.6, to: 76, high: 10.8, hood: true }];
+
 export const baths: Place = {
   name: "baths",
   area: [56, 116, -408, -225],
@@ -51,7 +87,14 @@ export const baths: Place = {
     // The feet of an arch, as steps up to the flat middle.
     "baths-arch": [[-7.9, -6.4, 4.25, 7.3], [-6.4, -4.4, 5.9, 7.3], [7.4, 9.4, 5.9, 7.3], [9.4, 10.9, 4.25, 7.3]].map(([a, b, low, high]) => solid("steel", a, b, low, high, -0.27, 0.27)),
     "baths-front": [[-7.9, -6.4, 4.25, 7.3], [-6.4, -4.4, 5.4, 7.3], [-4.4, 7.4, 6, 7.3], [7.4, 9.4, 5.4, 7.3], [9.4, 10.9, 4.25, 7.3]].map(([a, b, low, high]) => solid("steel", a, b, low, high, -0.3, 0.3)),
-    "baths-deck": [solid("limestone", -9.6, 12.4, 10.75, 10.95, -0.3, 1.25), solid("limestone", -9.6, 12.4, 10.75, 10.95, 29.75, 31.3), solid("steel", -8, 11, 10.95, 12.05, -0.2, -0.1), solid("steel", -8, 11, 10.95, 12.05, 31.1, 31.2)],
+    "baths-deck": [
+      solid("limestone", -9.6, 12.4, 10.75, 10.95, -0.3, 1.25),
+      solid("limestone", -9.6, 12.4, 10.75, 10.95, 29.75, 31.3),
+      solid("limestone", -9.6, -7.95, 7.9, 10.95, 1.25, 29.75),
+      solid("limestone", 10.95, 12.4, 7.9, 10.95, 1.25, 29.75),
+      solid("steel", -8, 11, 10.95, 12.05, -0.2, -0.1),
+      solid("steel", -8, 11, 10.95, 12.05, 31.1, 31.2),
+    ],
     "baths-passage": [
       solid("dressed", -8.6, -8, 0, 7.9, 0, 31),
       solid("dressed", 11, 11.6, 0, 7.9, 0, 31),
@@ -65,13 +108,16 @@ export const baths: Place = {
       solid("dressed", -30, -10.7, 0, 11.7, -8.2, -0.1),
       solid("dressed", -10.7, -8, 0, 5.5, -1.75, 0),
       solid("dressed", -10.8, -8, 5.5, 12, -0.9, 0),
-      solid("awning", -10.7, -8.2, 3.2, 4.4, -7.05, -1.95),
+      awning(-10.65, -7.05, -1.95, 5.65, 3.55, 2.5),
+      ...hipRoof(-30, -10.6, -8.3, 9, 11.72, 3, 0.45),
     ],
     "baths-east": [
       solid("dressed", 11, 21.5, 0, 12.1, -2.6, 0),
       solid("dressed", 13.4, 21.5, 0, 12.1, -5.4, -2.6),
       (place) => ({ ...solid("dressed", 11.12, 14.8, 0, 12.1, -4.35, -2.35)(place), turn: new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), -0.862) }),
       solid("dressed", 12.95, 14.75, 0, 4.9, -6.15, -5.2),
+      solid("dressed", 10.9, 13.5, 10.95, 12.8, -1.8, 2.9),
+      ...roof([[10.5, 0.3], [10.5, -2.8], [13.2, -5.9], [21.9, -5.9], [21.9, 0.3]], 12.14, [[15.2, -1.2], [15.2, -2.6], [15.9, -3.3], [18.5, -3.3], [18.5, -1.2]], 14.4),
       // The balcony is round. Two boxes over each other come close enough.
       solid("limestone", 10.3, 13.4, 5.45, 6.05, -6.6, -2.8),
       solid("limestone", 11.2, 14.4, 5.45, 6.05, -7.0, -4),
@@ -85,9 +131,24 @@ export const baths: Place = {
     ],
     "baths-planting": [solid("dressed", -14.6, -8.2, 0, 1.6, -12.1, -10.9)],
     "baths-approach": [solid("limestone", -36, 1.1, 0, 2.2, SQUARE - 0.75, SQUARE + 0.05)],
-    "baths-shops": [solid("dressed", -18, -8, 0, 11, 31, 76)],
-    "baths-retaining": [solid("boards", 11, 11.8, 0, 6, 31, 79), solid("dressed", 14.1, 14.9, 0, 4.1, -40, -5.4), solid("dressed", 17.5, 18.4, 0, 8, -40, -5.4)],
-    "baths-hut": [solid("dressed", -2.7, 2.7, 0, 8.8, -2.7, 2.7)],
+    "baths-shops": SHOPS.flatMap(({ from, to, high, gable, hood }) => {
+      const [middle, long] = [(from + to) / 2, to - from];
+      const ridge = [[-18, high + 3.3, middle], [-7.7, high + 3.3, middle]];
+      return [
+        solid("dressed", -18, -8, 0, high + 0.45, from, to),
+        solid("brick", -11.4, -10.6, high, high + 4, from + long * 0.2 - 0.45, from + long * 0.2 + 0.45),
+        ...(gable ? [from, to].map((n) => leaning("copper", [[-18, high + 0.4, n], [-7.7, high + 0.4, n]], ridge)) : hipRoof(-18, -8, from, to, high + 0.5, 2, 0.3)),
+        ...(hood ? [awning(-7.95, from + long * 0.08, to - long * 0.08, 4, 2.95, 1.7)] : []),
+      ];
+    }),
+    "baths-pot": [solid("stone", -0.45, 0.45, 0, 1.16, -0.45, 0.45)],
+    "baths-retaining": [
+      // The wall climbs a little on its way to the sea.
+      ...[31, 43, 55, 67].map((n) => solid("boards", 10.9, 11.9, 0, 6.02 + 0.02 * (n - 31), n, n + 12)),
+       solid("dressed", 14.1, 14.9, 0, 4.1, -40, -5.4),
+      solid("dressed", 17.5, 18.4, 0, 8, -40, -5.4),
+    ],
+    "baths-hut": [solid("dressed", -2.7, 2.7, 0, 8.8, -2.7, 2.7), ...hipRoof(-2.6, 2.6, -2.6, 2.6, 8.85, 1.5, 0.35)],
     "baths-casing": [solid("steel", -1.55, 1.55, 0, 24.6, -1.55, 1.55)],
   },
   layOut({ build, trim, put, gather, solid: solids, hold, light, vents }) {
