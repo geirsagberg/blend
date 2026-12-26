@@ -125,10 +125,13 @@ export const rainIn = ({ from, to, blend }: Forecast) => mix(WEATHERS[from].rain
 const mixed = (a: number[], b: number[], t: number) => a.map((v, i) => mix(v, b[i], t)) as [number, number, number];
 /** A weak sun is one behind clouds, so its disc fades much faster than its light. */
 const discOf = ({ disc, sun }: Weather) => disc ?? Math.min(1, ((sun.power * (sun.color[0] + sun.color[1] + sun.color[2])) / 3) ** 3);
-/** Everything between two weathers but their skies, which are blended as pictures. */
+/** Everything between two weathers but their skies, which are blended as pictures.
+ * A sun that moved this fast would sweep every shadow across the city, so one fades behind the clouds before the other comes out. */
 export function between(a: Weather, b: Weather, t: number) {
+  const shining = t < 0.5 ? a : b;
+  const clear = (1 - 2 * t) ** 2;
   return {
-    sun: { around: mix(a.sun.around, b.sun.around, t), up: mix(a.sun.up, b.sun.up, t), color: mixed(a.sun.color, b.sun.color, t), power: mix(a.sun.power, b.sun.power, t) },
+    sun: { ...shining.sun, power: shining.sun.power * clear },
     haze: mix(a.haze, b.haze, t),
     steam: mix(a.steam, b.steam, t),
     rain: mix(a.rain, b.rain, t),
@@ -141,7 +144,7 @@ export function between(a: Weather, b: Weather, t: number) {
     windows: mixed(a.windows ?? [1, 1, 1], b.windows ?? [1, 1, 1], t),
     awake: mix(a.awake ?? 1, b.awake ?? 1, t),
     mist: mix(a.mist ?? 0, b.mist ?? 0, t),
-    disc: mix(discOf(a), discOf(b), t),
+    disc: discOf(shining) * clear,
   };
 }
 
