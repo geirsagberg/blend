@@ -27,7 +27,12 @@ export const fanWorks: Place = {
       const radial = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), i * Math.PI / 20);
       const center = new Vector3(0, 32.2, 14).applyQuaternion(radial).applyQuaternion(turn).add(shaft);
       if (center.y < -26) continue;
-      solid.push({ center, half: new Vector3(2.6, 2, 14.5), turn: turn.clone().multiply(radial), surface: "steel" });
+      // Leave the turn into the side bore open between depths 18.5 and 21.5.
+      const spans = i === 31 || i === 32 ? [[-.5, 6.5], [9.5, 28.5]] : [[-.5, 28.5]];
+      for (const [a, b] of spans) {
+        const slab = center.clone().add(new Vector3(0, 0, (a + b) / 2 - 14).applyQuaternion(turn));
+        solid.push({ center: slab, half: new Vector3(2.6, 2, (b - a) / 2), turn: turn.clone().multiply(radial), surface: "steel" });
+      }
     }
     solid.push(steel(0, 32, 1, 64, 66, 1));
 
@@ -48,7 +53,21 @@ export const fanWorks: Place = {
       solid.push(steel(28.15, -7, z, 1.8, .25, b - a), steel(27.31, -5.9, z, .08, 1.1, b - a));
     }
     for (const z of [28, 21, 16, 10, 6]) lamp(at(28.7, -4.78, z));
-    solid.push(steel(29.85, 1, 18.5, 1.4, 12, 20), steel(39.15, -7, 30, 22, .25, 1.8), steel(39.15, -5.9, 30.83, 20, 1.1, .08));
+    for (const z of [8, 2, -4]) lamp(at(35.13, -4.78, z));
+    solid.push(
+      steel(29.85, 1, 19, 1.4, 12, 19),
+      steel(28.15, -3.8, 5.1, 2.2, 3.2, .3),
+      steel(32.23, -7, 8, 6.36, .25, 3),
+      steel(32.23, -3.6, 8, 6.36, .4, 3),
+      steel(32.23, -4, 9.6, 6.36, 3, .2),
+      steel(30.73, -4, 6.4, 3.36, 3, .2),
+      steel(33.9, -7, .25, 3, .25, 12.5),
+      steel(33.9, -3.6, .25, 3, .4, 12.5),
+      steel(32.3, -4, .25, .2, 3, 12.5),
+      steel(35.5, -4, 1.75, .2, 3, 15.5),
+      steel(33.9, -4, -6, 3.4, 3, .2),
+    );
+    solid.push(steel(39.15, -7, 30, 22, .25, 1.8), steel(39.15, -5.9, 30.83, 20, 1.1, .08));
     // Short crane rail hung from the crown on two steel rods.
     lineUp("girder-bay", at(-2.4, -3.5, 9), at(5.6, -3.5, 9));
     for (const x of [-2, 5.2]) build("steel", steel(x, 32, 9, .13, 35.5, .13));

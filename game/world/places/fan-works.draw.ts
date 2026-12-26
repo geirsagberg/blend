@@ -69,7 +69,7 @@ void main() {
   #elif defined(WHITE)
     c = vec3(1.28,.98,.51);
   #elif defined(LAMP)
-    c = vec3(5., .67, -.1);
+    c = vec3(3.4, .72, -.08);
   #else
     vec2 uv = abs(N.x) > .7 ? local.zy : abs(N.y) > .7 ? local.xz : local.xy;
     float fleck = texture(paintMap, uv / 4.).r * 4.;
@@ -80,23 +80,30 @@ void main() {
     wear *= .68 + .6 * streaks;
     float wash = smoothstep(-8., 1., p.z) * (.02 + beam(p)) * exp(-.085 * max(0., p.z));
     float rim = pow(1. - clamp(dot(view, N), 0., 1.), 3.);
-    c = vec3(.029, .022, .019) * wear * polish * (.45 + .75 * max(0., dot(N, normalize(vec3(-.3,.8,.4)))));
-    c += gold * wear * (.085 * wash * max(0., dot(N, light)) + .015 * rim * polish);
-    c += vec3(.06, .04, .018) * wash * wear * max(0., 1. - abs(length(p.xy) - 30.) * .32);
+    c = vec3(.024, .020, .024) * wear * polish * (.45 + .75 * max(0., dot(N, normalize(vec3(-.3,.8,.4)))));
+    float shineEdge = pow(max(dot(reflect(-view, N), normalize(vec3(-.45, .6, -.72))), 0.), 24.);
+    c += vec3(.47,.27,.12) * shineEdge * wear * polish;
+    c += gold * wear * (.052 * wash * max(0., dot(N, light)) + .015 * rim * polish);
+    c += vec3(.029, .018, .011) * wash * wear * max(0., 1. - abs(length(p.xy) - 30.) * .32);
     #ifdef ROTOR
-      c += vec3(.009,.005,.003) * wear * pow(abs(dot(N, view)), 8.) * (.25 + .75 * streaks);
+      c += vec3(.005,.003,.002) * wear * pow(abs(dot(N, view)), 8.) * (.25 + .75 * streaks);
     #endif
     // Pools from the caged lamps on the upper gallery.
     if (p.x > 23. && p.y > -12. && p.x < 30.) {
       float dz = min(abs(p.z - 28.), min(abs(p.z - 21.), min(abs(p.z - 16.), min(abs(p.z - 10.), abs(p.z - 6.)))));
       vec3 bulb = vec3(28.65 - p.x, -4.78 - p.y, dz);
-      float pool = max(0., 1. - dot(bulb, bulb) / 16.);
-      c += vec3(1.,.37,.005) * wear * pool * pool * (.29 + .83 * abs(N.y)) / (.56 + dot(bulb, bulb));
+      float pool = max(0., 1. - dot(bulb, bulb) / 14.) * smoothstep(.06, .19, dot(bulb,bulb));
+      c += vec3(1.,.37,.005) * wear * pool * pool * (.16 + .56 * abs(N.y)) / (.44 + dot(bulb, bulb));
       if (N.y > .91 && abs(p.y + 7.) < .05) {
         vec2 grid = abs(fract(p.xz * 21.) - .5);
         c *= mix(.18, 1.2, smoothstep(.28, .46, max(grid.x,grid.y)));
         c += gold * pow(max(0.,1. - abs(p.x - 28.55)), 5.) * fleck * .15;
       }
+    }
+    if (p.x > 30. && p.x < 36. && p.y > -8. && p.y < -3. && p.z < 10.) {
+      vec3 bulb = vec3(35.13 - p.x, -4.78 - p.y, mod(p.z + 1., 6.) - 3.);
+      float r = dot(bulb, bulb);
+      c += vec3(1.,.4,.07) * wear * smoothstep(.06,.18,r) * (.35 + .6 * abs(N.y)) / (.5 + r);
     }
     #ifdef WATER
       float roll = fbm(p * vec3(1.2, 2., 3.1) + vec3(.25, 0., 2.) * uTime);
@@ -106,7 +113,7 @@ void main() {
       N = normalize(N + vec3(roll - .5, 0., comb - .5) * .51);
       float lit = beam(p) * exp(-.12 * abs(p.z + 4.)) * smoothstep(-12., 6., p.x);
       c = vec3(.014,.013,.012) * wear + vec3(.2,.15,.12) * foam * comb * (.22 + .78 * smoothstep(10.,-10.,p.x));
-      c += gold * lit * (.014 + shine * 1.48);
+      c += gold * lit * (.014 + shine * .94);
       wet = .09;
     #endif
   #endif
@@ -119,27 +126,29 @@ void main() {
     float d = vapor(q);
     float fall = 1. - smoothstep(3., 27., length((q.xy - vec2(20.,-16.)) * vec2(1.06,1.04)) + (d - .5) * 18.);
     fall *= smoothstep(-6., 11., q.x) * smoothstep(-30., -24., q.y);
-    float glow = 1. - smoothstep(7., 36., length(q.xy) + (d - .5) * 23.);
+    float glow = 1. - smoothstep(7., 30., length(q.xy) + (d - .5) * 21.);
     fall = max(fall, .98 * smoothstep(10., 23., eye.x) * (1. - smoothstep(6., 24., length(q.xy - vec2(17., -4.)) + (d-.5)*17.)));
     fall = mix(fall, glow, smoothstep(25., 54., eye.z));
     c *= exp(-8. * fall);
-    c += mix(gold, vec3(1.,.29,-.101), smoothstep(30.,55.,eye.z)) * fall * fall * (.39 + 3.3 * d);
+    c += mix(gold, vec3(1.,.28,-.088), smoothstep(30.,55.,eye.z)) * fall * fall * (.21 + 4.55 * d * d);
   }
   #endif
   if (p.y < -20.) {
     float spray = vapor(p * 1.62);
-    float coast = smoothstep(6., 15., abs(p.x));
+    float coast = smoothstep(4., 13., abs(p.x));
     float froth = smoothstep(.34,.74,spray) * smoothstep(8., 0., p.y + 27.) * coast;
-    c += vec3(.21,.156,.11) * froth * smoothstep(19., -10., p.x) * smoothstep(31., 18., p.z);
+    c += vec3(.26,.205,.15) * froth * smoothstep(19., -10., p.x) * smoothstep(31., 18., p.z);
   }
   #ifdef WATER
     float outside = smoothstep(22., 34., p.z);
     c = mix(c, vec3(.018,.028,.051) * (.2 + 1.7 * roll) + vec3(.26,.33,.36) * foam * comb * comb, outside);
     float streak = pow(max(0., 1. - abs(p.x + 1.) / 12.), 3.);
-    c += gold * streak * smoothstep(5., 31., eye.z) * smoothstep(.38,.8,noise(p * vec3(.8,2.,5.) + uTime)) * .86;
+    c += gold * streak * smoothstep(5., 31., eye.z) * smoothstep(.46,.82,noise(p * vec3(.8,2.,5.) + uTime)) * .86;
   #endif
   float mist = smoothstep(-10., -26., p.y) * smoothstep(3., 28., distance(eye, p)) * smoothstep(33., 19., p.z);
-  c += vec3(.055,.044,.032) * mist * vapor(p * .52);
+  float drift = vapor(p * .52);
+  c += vec3(.09,.072,.051) * mist * drift;
+  c += gold * mist * smoothstep(.4,.86,drift) * smoothstep(-4.,13.,p.x) * .26;
   #if !defined(CLIFF) && !defined(WATER)
     // Light caught in wet air just ahead of the casing.
     vec3 q = mix(p, eye, .11);
@@ -166,7 +175,7 @@ export async function drawFanWorks(): Promise<Drawing> {
     },
   });
   const materials: Record<string, THREE.Material> = {
-    concrete_dark: material(1, "CLIFF"), ceramic: material(1, "WHITE"), concrete: material(.48), frame: material(.38), steel: material(.38), brass: material(2.5), zinc: material(1.6), roof: material(.9), lamp: material(1, "LAMP"),
+    glaze: material(6), concrete_dark: material(1, "CLIFF"), ceramic: material(1, "WHITE"), concrete: material(.48), frame: material(.38), steel: material(.38), brass: material(2.5), zinc: material(1.6), roof: material(.9), lamp: material(1, "LAMP"),
   };
   const parts = await Promise.all(["rotor", "duct", "walks", "headland"].map((part) => load("fan-works-" + part)));
   const blade = material(.47, "ROTOR");
@@ -197,7 +206,7 @@ export async function drawFanWorks(): Promise<Drawing> {
         body.position.set(x + 1.2 * Math.sin(a), y + .53 * Math.sin(a * 1.9), z + 1.8 * Math.cos(a));
         body.rotation.set(.25, a, .36 * Math.sin(a));
       }
-      parts[0].rotation.z = angle.value = .01 + (time - 1) * .145;
+      parts[0].rotation.z = angle.value = .038 - (time - 1) * .057;
     },
   };
 }

@@ -9,13 +9,15 @@ def bolt(p, x, z, face, r):
     p.tube([(x, face + r * f, z) for f in (0, -.48, -.6)], [r, r, .8 * r], "brass", 8, smooth=False)
 
 
-def flange(p, profile, mat="steel"):
+def flange(p, profile, mat="steel", opening=()):
     """Turn a section of the casing around the shaft."""
     count = 96
     verts = [(r * cos(tau * j / count), y, r * sin(tau * j / count)) for r, y in profile for j in range(count)]
     faces = []
     for row in range(len(profile) - 1):
         for j in range(count):
+            if j in opening:
+                continue
             a = row * count + j
             b = row * count + (j + 1) % count
             faces.append((a, b, b + count, a + count))
@@ -63,8 +65,10 @@ def duct():
         if i % 4 == 1:
             p.box((31.4, -29.33, 0), (2.5, .05, .05), "frame")
     p.at()
-    flange(p, [(31.7, -28), (31.7, 52)], "concrete")
-    for y in (-24, -14, -5, 4, 12, 20, 28, 36, 44):
+    flange(p, [(31.7, -28), (31.7, -9.5)], "concrete")
+    flange(p, [(31.7, -9.5), (31.7, -6.5)], "concrete", range(92, 95))
+    flange(p, [(31.7, -6.5), (31.7, 52)], "concrete")
+    for y in (-24, -14, -4.3, 4, 12, 20, 28, 36, 44):
         flange(p, [(31.8, y - 1.7), (30.25, y - 1.7), (30.13, y - 1.58), (30.13, y + 1.55), (31.8, y + 1.55)], "roof")
         flange(p, [(31.7, y - 2.2), (31.57, y - 2.2), (31.57, y - 2.05), (31.7, y - 2.05)], "frame")
         if y > 0:
@@ -90,13 +94,31 @@ def duct():
             p.box((x, -4, 0), (1.54, 1.57, 2.1), "steel")
             for z in (-.53, .53):
                 bolt(p, x, z, -4.78, .19)
+    # The high-voltage feeds are clamped to the liner with ceramic spacers.
+    p.at()
+    for h in (-13.3, -13.52, -13.74, -15.45):
+        x = (29.8 ** 2 - h ** 2) ** .5
+        p.tube([(x, -z, h - .26 * sin(pi * (z - 2) / 6) ** 2) for z in range(2, 29)], .083, "frame", 8)
+    for z in (2, 8, 14, 20, 26):
+        p.box((26.4, -z, -14.4), (.3, .27, 2.6), "frame")
+        p.box((27.65, -z, -13.2), (2.6, .23, .25), "steel")
+        p.tube([(26.4, -z, -13.2), (26.4, -z, -11.2)], .1, "zinc", 8)
+        for i in range(5):
+            h = -13.23 + i * .23
+            p.tube([(26.4, -z, h), (26.4, -z, h + .1)], [.24, .19], "glaze", 10)
     # The far galleries diminish into the hill.
     for i in range(23):
         r = .86 ** i
         y = 52 + 46 * (1 - r)
         p.at(z=-21 * (1 - r), y=y, scale=r)
         flange(p, [(31.7, 0), (30, 0), (30, 2.5), (31.7, 2.5)], "roof")
-        flange(p, [(31.7, 2.5), (27.26, 6.45)], "concrete")
+        # Match the next ring exactly, including its lower centre.
+        for j in range(96):
+            edge = []
+            for a in (j * tau / 96, (j + 1) * tau / 96):
+                x, z = 31.7 * cos(a), 31.7 * sin(a)
+                edge.extend([(x, 2.5, z), (.86 * x, 6.44, .86 * z - 2.94)])
+            p.add(edge, [(0, 1, 3, 2)], "concrete")
         p.tube([(-29.92, 1, 1.), (-29.29, 1, 6.)], .29, "ceramic", 6)
         p.box((24, 3.4, -20), (4.1, 7, .5), "steel")
         p.box((22, 1, -19), (.65, .56, .92), "lamp")
@@ -106,11 +128,12 @@ def duct():
 
 
 def lamp(p, x, y, z):
-    p.blob((x, y, z), (.136, .136, .19), "lamp", rings=6, sides=12)
+    p.blob((x, y, z), (.099, .099, .147), "lamp", rings=6, sides=12)
     p.tube([(x, y, z + h) for h in (.12, .2, .25)], [.16, .09, .04], "frame", 12)
     p.tube([(x, y, z - .17), (x, y, z - .12)], [.07, .13], "steel", 12)
-    for side in (-1, 1):
-        p.tube([(x + side * .114, y, z + dz) for dz in (-.13, .14)], .016, "frame", 6)
+    for i in range(6):
+        a = tau * i / 6
+        p.tube([(x + .114 * cos(a), y + .114 * sin(a), z + dz) for dz in (-.13, .14)], .011, "frame", 6)
     for dz in (-.055, .026):
         p.tube([(x, y, z + dz), (x, y, z + dz + .014)], .122, "steel", 12, smooth=False)
 
@@ -174,12 +197,13 @@ def walks():
     for a, b in ((-3, 8), (11, 23)):
         walk(p, a, b, 1.8)
         rail(p, a, b, .84)
-        rail(p, max(0, a), b, -.84)
+        rail(p, max(0, a), min(b, 18.5), -.84)
         for x in range(a, b + 1, 3):
             p.beam((x, .8, -.21), (x, -2, -3.4), .19, "steel")
             p.box((x, -.65, -.26), (.21, 3, .15), "frame")
     p.box((8, -1.7, 2), (21, 1.4, 12), "roof")
-    p.box((21, -1.7, 4), (5, 1.4, 10), "roof")
+    p.box((21, -1.7, 5.5), (5, 1.4, 5), "roof")
+    p.box((22.5, -1.7, 1.5), (2, 1.4, 3), "roof")
     p.box((21, -1.7, -2.2), (5, 1.4, 4.4), "roof")
     p.box((22.9, 0, 1.6), (.3, 2.2, 3.2), "steel")
     p.box((22.7, 0, 1.1), (.25, 1.45, 2.2), "frame")
@@ -192,9 +216,30 @@ def walks():
             p.box((x - .44, -.88, k * .8 - 2), (.12, .06, .12), "brass")
     for z in (2.46, 2.62):
         p.tube([(-2, -.93, z), (23, -.93, z)], .041, "steel", 8)
+    # Return around the outside of the rotor via a lined side bore.
+    p.at(29.05, -8, -7)
+    walk(p, 0, 6.35, 3)
+    p.box((3.18, 0, 3.55), (6.36, 3, 1.1), "concrete")
+    p.box((3.18, 0, -.85), (6.36, 3, 1.2), "concrete")
+    p.box((3.18, -1.6, 1.5), (6.36, .2, 3), "roof")
+    p.box((1.68, 1.6, 1.5), (3.36, .2, 3), "roof")
+    for h in (2.55, 2.74):
+        p.tube([(0, -1.36, h), (5.93, -1.36, h), (6.21, -1, h), (6.21, 14, h)], .054, "steel", 8)
+    p.at(33.9, -6.5, -7, rz=pi / 2)
+    walk(p, 0, 12.5, 3)
+    p.box((6.25, 0, 3.2), (12.5, 3, .4), "concrete")
+    p.box((6.25, 1.6, 1.5), (12.5, .2, 3), "roof")
+    p.box((4.75, -1.6, 1.5), (15.5, .2, 3), "roof")
+    for x in (-1.5, 4.5, 10.5):
+        p.beam((x, -1.5, 2.4), (x, -1.23, 2.4), .065, "steel")
+        lamp(p, x, -1.23, 2.22)
+    p.box((12.5, 0, 1.5), (.2, 3.4, 3), "roof")
+    p.box((12.32, 0, 1.05), (.16, 1.23, 2.1), "steel")
+    p.box((12.2, .44, 1), (.1, .22, .1), "brass")
+
     p.at(28.15, -30, -7)
     walk(p, 0, 22, 1.8)
-    rail(p, 1, 22, -.83, (3, 9, 15, 21))
+    rail(p, 1, 20.5, -.83, (3, 9, 15, 20))
     for x in range(1, 22, 3):
         p.beam((x, -.84, -.2), (x, 1.8, -2.5), .15, "steel")
     p.box((6, .89, 1.15), (1.36, .23, 2.3), "frame")
@@ -228,8 +273,11 @@ def headland():
             h -= max(0, h / 51) ** 2 * (crown * .57 + 3 * sin(x * .47) + 1.5 * cos(x * .8)) * t
             relief = sin(x * 1.1 + h * .13) + .7 * cos(x * .55 - h * .16) + rng.uniform(-1, 1)
             z = 27.9 + min(1, t * 4) * (relief * 1.2 + max(0, -h - 11) * .42 - max(0, h) * .08)
-            if x > 29 and abs(h + 7) < 5:
-                z = min(z, 28.7)
+            if abs(x) > 24 and h < 2:
+                # The approach is cut into the cliff.
+                z = min(z, 28.8 + .16 * sin(x))
+                if x > 24:
+                    z += min(4.15, max(0, (-h - 8) * 1.3))
             row.append(rock(x, h, z))
         rows.append(row)
     # Shoulders and the crown continue back into the hill.
