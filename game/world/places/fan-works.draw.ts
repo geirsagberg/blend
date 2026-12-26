@@ -1,159 +1,265 @@
 import * as THREE from "three";
 import { AIR } from "../../look/air";
-import { shared, texture } from "../../look/paint";
+import { view } from "../../look/drift";
+import { paint, shared, texture } from "../../look/paint";
 import { load } from "../models";
 import type { Drawing } from "./draw";
-import { bearing, shaft } from "./fan-works";
+import { FACE, HEADLAND, LAMPS, SEA, bearing, headland, shaft } from "./fan-works";
 
-// All the light in the chamber is measured from the shaft. Positive z points out of the duct.
+/** Noise in a box that repeats, in two channels. Reading it is much faster than working it out for every step through the mist. */
+function clouds() {
+  const size = 64;
+  const data = new Uint8Array(size ** 3 * 2);
+  let seed = 7;
+  const next = () => ((seed = Math.imul(seed ^ (seed >>> 15), 0x2c1b3c6d) + 0x9e3779b9) >>> 0) / 4294967296;
+  const sum = new Float32Array(size ** 3 * 2);
+  for (const [cells, share] of [[8, 0.56], [16, 0.29], [32, 0.15]]) {
+    const wild = Float32Array.from({ length: cells ** 3 * 2 }, next);
+    const ease = Array.from({ length: size }, (_, i) => {
+      const t = (i * cells) / size;
+      const f = t % 1;
+      return [Math.floor(t), (Math.floor(t) + 1) % cells, f * f * f * (f * (f * 6 - 15) + 10)];
+    });
+    for (let z = 0, at = 0; z < size; z++) for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) for (let c = 0; c < 2; c++, at++) {
+      const [[x0, x1, fx], [y0, y1, fy], [z0, z1, fz]] = [ease[x], ease[y], ease[z]];
+      const row = (yy: number, zz: number) => {
+        const line = (zz * cells + yy) * cells;
+        return wild[(line + x0) * 2 + c] * (1 - fx) + wild[(line + x1) * 2 + c] * fx;
+      };
+      sum[at] += share * ((row(y0, z0) * (1 - fy) + row(y1, z0) * fy) * (1 - fz) + (row(y0, z1) * (1 - fy) + row(y1, z1) * fy) * fz);
+    }
+  }
+  sum.forEach((v, i) => (data[i] = 255 * Math.min(1, Math.max(0, (v - 0.5) * 1.7 + 0.5))));
+  const made = new THREE.Data3DTexture(data, size, size, size);
+  made.format = THREE.RGFormat;
+  made.minFilter = made.magFilter = THREE.LinearFilter;
+  made.wrapS = made.wrapT = made.wrapR = THREE.RepeatWrapping;
+  made.needsUpdate = true;
+  return made;
+}
+
+/** What the mist, the sea and the steel share. All of it is measured from the shaft, and positive z points out of the duct. */
+const CHAMBER = /* glsl */ `
+precision highp sampler3D;
+uniform vec3 shaft; uniform mat3 basis; uniform float angle; uniform sampler3D uClouds;
+const vec3 gold = vec3(1., .43, -.15);
+/** The yellow light sits in the mist behind the blades. */
+const vec3 SOURCE = vec3(16., -8., -11.);
+/** Noise with one bump in every meter. */
+vec2 cloud(vec3 q) { return texture(uClouds, q / 8.).rg; }
+
+/** How much light gets past the turning blades to a point in front of them. */
+float beam(vec3 q) {
+  vec2 at = mix(SOURCE.xy, q.xy, -SOURCE.z / (-SOURCE.z + max(0., q.z)));
+  float r = length(at), blur = .3 + max(0., q.z) * .13;
+  float t = clamp((r - 3.75) / 25.95, 0., 1.);
+  float a = atan(at.y, at.x) - angle + .04 * sin(t * 3.14159);
+  float off = (fract(a * .95493 + .5) - .5) * 1.0472 * r;
+  float edge = abs(off) - (1.4 + 4.1 * t + .8 * sin(t * 3.14159));
+  return smoothstep(-blur, blur, edge) * smoothstep(3., 5., r);
+}
+/** Yellow light that arrives at a point. */
+float glowAt(vec3 q) {
+  vec3 to = q - SOURCE;
+  return (q.z > 0. ? beam(q) : 1.) / (1. + dot(to, to) / 150.);
+}
+`;
+
+/** Height of the sea over its mean. Heavy swell rolls into the duct, and its crests sharpen as they go. */
+const WAVES = /* glsl */ `
+float ridge(float a) { return 1. - abs(sin(a)); }
+float swell_(vec2 q, float t, bool fine) {
+  vec2 warp = cloud(vec3(q * .07, t * .06)).rg - .5;
+  vec2 w = q + warp * 9.;
+  float inside = smoothstep(36., 20., q.y);
+  float h = 1.05 * pow(ridge(w.y * .21 + w.x * .05 + t * .62), 1.7) + .75 * pow(ridge(w.y * .3 - w.x * .21 + t * .8 + 1.), 1.5) + .45 * pow(ridge(w.x * .42 + w.y * .33 + t * .9), 1.4);
+  h += .5 * (cloud(vec3(q * .26 + vec2(0., t * .3), t * .2)).r - .5) * 2.;
+  if (fine) h += .5 * (cloud(vec3(q * .8 + vec2(0., t * .8), t * .5)).g - .5) + .17 * (cloud(vec3(q * 2.6 + vec2(t * .7, t), t)).r - .5);
+  return (h - .85) * mix(.75, 1.15, inside);
+}
+/** The mean level climbs a little where the swell is squeezed into the duct. */
+float level_(float z) { return 2.6 * smoothstep(33., 12., z); }
+`;
+
 const vertexShader = /* glsl */ `
-uniform vec3 shaft;
-uniform mat3 basis;
+${CHAMBER}
 uniform float uTime;
+${WAVES}
 out vec3 p, n, local;
 void main() {
   vec4 world = modelMatrix * vec4(position, 1.);
   local = position;
   #ifdef WATER
-    float crest = sin(local.z * 1.18 + uTime * 2.7 + 1.6 * sin(.55 * local.x + uTime));
-    float coast = smoothstep(7., 14., abs(local.x)) * smoothstep(37., 22., world.x - shaft.x);
-    world.y += (.38 + .48 * coast) * crest + .17 * sin(local.x * 2.2 + local.z * 3.4 + uTime * 3.) + coast * .57;
+    vec2 q = (basis * (world.xyz - shaft)).xz;
+    world.y += level_(q.y) + swell_(q, uTime, false);
   #endif
-  vec3 delta = world.xyz - shaft;
-  p = basis * delta;
-  vec3 norm = mat3(modelMatrix) * normal;
-  n = basis * norm;
+  p = basis * (world.xyz - shaft);
+  n = basis * mat3(modelMatrix) * normal;
   gl_Position = projectionMatrix * viewMatrix * world;
 }`;
 
 const fragmentShader = /* glsl */ `
 ${AIR}
+${CHAMBER}
+${WAVES}
 in vec3 p, n, local;
 layout(location = 0) out vec4 color;
 layout(location = 1) out vec4 data;
-uniform vec3 shaft;
-uniform mat3 basis;
-uniform float angle, polish;
+uniform float polish;
+uniform vec3 tone, uLampAt[${LAMPS.length}], uAirLight;
 uniform sampler2D paintMap, rustMap;
-const vec3 gold = vec3(1., .41, -.149);
-
-// Project the swept, pitched blades onto the lining from the light behind them.
-float beam(vec3 q) {
-  vec2 at = mix(vec2(16.,-14.), q.xy, 16. / (16. + max(0., q.z)));
-  float r = length(at), blur = .23 + abs(q.z) * .11;
-  float t = clamp((r - 3.75) / 25.95, 0., 1.);
-  float a = atan(at.y, at.x) - angle + .04 * sin(t * 3.14159);
-  float off = (fract(a * .95493 + .5) - .5) * 1.0472 * r;
-  float edge = abs(off) - (1.4 + 4.1 * t + .8 * sin(t * 3.14159));
-  return smoothstep(-blur, blur, edge);
-}
-
-float vapor(vec3 pos) {
-  vec3 q = pos * .49 + vec3(.12, -.32, -.22) * uTime;
-  q.xy += fbm(q * .7 + 3.) * 1.6;
-  return fbm(q) * .81 + fbm(q * 5.) * .19;
-}
 
 void main() {
   vec3 N = normalize(n) * (gl_FrontFacing ? 1. : -1.);
-  vec3 e = cameraPosition - shaft;
-  vec3 eye = basis * e, view = normalize(eye - p);
-  vec3 c;
+  vec3 eye = basis * (cameraPosition - shaft), V = normalize(eye - p);
+  float away = distance(eye, p);
+  vec3 c = vec3(0.);
   float wet = 0.;
-  #ifdef CLIFF
-    vec2 crag = p.xy * vec2(.31,.078) + p.z * .09 + .055 * fbm(p);
-    float split = texture(rustMap, crag * .52).r * 3.6;
-    float face = dot(N, normalize(vec3(.56, 1., .2)));
-    c = vec3(.024,.026,.032) * (.52 + .52 * face) * (.2 + 1.4 * split) * (.26 + fbm(p * .36)) * (1.2 + .5 * noise(p * 3.));
-    if (p.y > 20. && N.y > .55) c *= vec3(1.45,1.43,.48);
-  #elif defined(WHITE)
-    c = vec3(1.28,.98,.51);
-  #elif defined(LAMP)
-    c = vec3(3.4, .72, -.08);
+  // Dusk from the mouth, and what little light the walls throw back.
+  float front = smoothstep(4., 33., p.z);
+  vec3 dusk = uAirLight * mix(.02, .30, front);
+  vec3 warm = vec3(.040, .031, .022) * exp(-max(0., -p.z) * .012);
+
+#ifdef WHITE
+  c = vec3(2.1, 1.75, 1.05) * mix(1., .55, smoothstep(60., 160., -p.z));
+#elif defined(LAMP)
+  // A bright thread inside, and glass that glows amber around it.
+  float core = pow(max(0., dot(N, V)), 2.5);
+  c = mix(vec3(1.1, .26, -.03), vec3(5.2, 2.9, .5), core * core * core);
+#elif defined(WATER)
+  float h = swell_(p.xz, uTime, true);
+  const float E = .16;
+  N = normalize(vec3(h - swell_(p.xz + vec2(E, 0.), uTime, true), E, h - swell_(p.xz + vec2(0., E), uTime, true)));
+  N = normalize(mix(N, vec3(0., 1., 0.), smoothstep(30., 160., away) * .7));
+  float inside = smoothstep(36., 24., p.z);
+  vec3 R = reflect(-V, N); R.y = abs(R.y);
+  float fresnel = .03 + .97 * pow(1. - max(0., dot(N, V)), 5.);
+  vec2 lace = cloud(vec3(p.xz * .55 + vec2(0., uTime * .25), uTime * .22)), fine = cloud(vec3(p.xz * 2.3 + vec2(0., uTime * .4), uTime * .4)), crumb = cloud(vec3(p.xz * 6.5 + vec2(0., uTime * .5), uTime * .7));
+  // Water: nearly black, green where a crest is thin.
+  c = vec3(.006, .010, .012) + vec3(.012, .022, .020) * smoothstep(.1, 1.3, h);
+  c += fresnel * mix(uAirLight * 1.5, vec3(.075, .066, .055), inside);
+  // What the surface mirrors of the mist: gold where the ray finds it between the blades.
+  if (R.z < -.02) {
+    vec3 hit = p + R * ((-7. - p.z) / R.z);
+    if (p.z < -7.) hit = p + R * 6.;
+    float d = length((hit.xy - SOURCE.xy) * vec2(.8, .7));
+    float past = p.z > 0. ? beam(p + R * (-p.z / R.z)) : 1.;
+    float shown = exp(-d * d / 150.) * smoothstep(-9., 6., p.x) * past * step(length(hit.xy), 32.);
+    c += gold * shown * (.05 + fresnel) * 2.2 * smoothstep(.42, .72, fine.r * .45 + lace.g * .25 + crumb.g * .3);
+  }
+  float lit = glowAt(p + vec3(0., 1., 0.));
+  c += gold * lit * .16 * pow(max(0., dot(N, normalize(SOURCE - p))), 6.);
+  // Foam lies on the crests, trails down their backs, and piles up along the walls.
+  float shore = inside * smoothstep(5.5, .6, sqrt(max(0., 31.7 * 31.7 - p.y * p.y)) - abs(p.x));
+  float rim = (1. - inside) * smoothstep(11., 2., p.z - 28. - 27. * smoothstep(33., 47., -p.x) + .33 * max(0., p.x - 46.)) * smoothstep(20., 30., abs(p.x) + 6.);
+  float crest = smoothstep(.05, 1.05, h) + .85 * max(shore, rim);
+    float foam = smoothstep(.72, 1.15, crest * .85 + (lace.r - .5) * 1.2 + (fine.r - .5) * .8 + (crumb.r - .5) * .7);
+  foam = max(foam, .4 * smoothstep(.05, .0, abs(lace.g - .5)) * smoothstep(.3, 1., crest));
+  c = mix(c, vec3(.52, .52, .50) * (.45 + .75 * fine.g) * (uAirLight * mix(3., 1.6, inside) + vec3(.16, .14, .115) * inside) + gold * lit * .45 * (.4 + fine.g), foam * .9);
+  wet = (1. - inside) * .35 * (1. - foam);
+#else
+  float r = length(p.xy);
+  vec3 lead = normalize(SOURCE - p);
+  #ifdef CASING
+    vec2 uv = vec2(atan(p.y, p.x) * 31.7, p.z);
   #else
     vec2 uv = abs(N.x) > .7 ? local.zy : abs(N.y) > .7 ? local.xz : local.xy;
-    float fleck = texture(paintMap, uv / 4.).r * 4.;
-    float rust = texture(rustMap, uv / 8.).r * 4.;
-    float wear = (.38 + .62 * fleck) * (.73 + .27 * rust);
-    vec3 light = normalize(vec3(16., -14., -16.) - p);
-    float streaks = noise(vec3(uv.x * 9., uv.y * .28, 3.));
-    wear *= .68 + .6 * streaks;
-    float wash = smoothstep(-8., 1., p.z) * (.02 + beam(p)) * exp(-.085 * max(0., p.z));
-    float rim = pow(1. - clamp(dot(view, N), 0., 1.), 3.);
-    c = vec3(.024, .020, .024) * wear * polish * (.45 + .75 * max(0., dot(N, normalize(vec3(-.3,.8,.4)))));
-    float shineEdge = pow(max(dot(reflect(-view, N), normalize(vec3(-.45, .6, -.72))), 0.), 24.);
-    c += vec3(.47,.27,.12) * shineEdge * wear * polish;
-    c += gold * wear * (.052 * wash * max(0., dot(N, light)) + .015 * rim * polish);
-    c += vec3(.029, .018, .011) * wash * wear * max(0., 1. - abs(length(p.xy) - 30.) * .32);
-    #ifdef ROTOR
-      c += vec3(.005,.003,.002) * wear * pow(abs(dot(N, view)), 8.) * (.25 + .75 * streaks);
-    #endif
-    // Pools from the caged lamps on the upper gallery.
-    if (p.x > 23. && p.y > -12. && p.x < 30.) {
-      float dz = min(abs(p.z - 28.), min(abs(p.z - 21.), min(abs(p.z - 16.), min(abs(p.z - 10.), abs(p.z - 6.)))));
-      vec3 bulb = vec3(28.65 - p.x, -4.78 - p.y, dz);
-      float pool = max(0., 1. - dot(bulb, bulb) / 14.) * smoothstep(.06, .19, dot(bulb,bulb));
-      c += vec3(1.,.37,.005) * wear * pool * pool * (.16 + .56 * abs(N.y)) / (.44 + dot(bulb, bulb));
-      if (N.y > .91 && abs(p.y + 7.) < .05) {
-        vec2 grid = abs(fract(p.xz * 21.) - .5);
-        c *= mix(.18, 1.2, smoothstep(.28, .46, max(grid.x,grid.y)));
-        c += gold * pow(max(0.,1. - abs(p.x - 28.55)), 5.) * fleck * .15;
-      }
-    }
-    if (p.x > 30. && p.x < 36. && p.y > -8. && p.y < -3. && p.z < 10.) {
-      vec3 bulb = vec3(35.13 - p.x, -4.78 - p.y, mod(p.z + 1., 6.) - 3.);
-      float r = dot(bulb, bulb);
-      c += vec3(1.,.4,.07) * wear * smoothstep(.06,.18,r) * (.35 + .6 * abs(N.y)) / (.5 + r);
-    }
-    #ifdef WATER
-      float roll = fbm(p * vec3(1.2, 2., 3.1) + vec3(.25, 0., 2.) * uTime);
-      float comb = fbm(p * vec3(4., 6., 12.) + uTime * .9);
-      float foam = smoothstep(.28, 1.42, p.y + 27.94 + 1.6 * (comb - .5));
-      float shine = smoothstep(.55, .75, .54 * roll + .46 * comb);
-      N = normalize(N + vec3(roll - .5, 0., comb - .5) * .51);
-      float lit = beam(p) * exp(-.12 * abs(p.z + 4.)) * smoothstep(-12., 6., p.x);
-      c = vec3(.014,.013,.012) * wear + vec3(.2,.15,.12) * foam * comb * (.22 + .78 * smoothstep(10.,-10.,p.x));
-      c += gold * lit * (.014 + shine * .94);
-      wet = .09;
-    #endif
   #endif
+  float fleck = texture(paintMap, uv / 3.1).r * 4., rust = texture(rustMap, uv / 4.7).r * 4.;
+  float broad = cloud(vec3(uv * .12, 3.)).r, patchy = cloud(vec3(uv * .5, 9.)).g;
+  float close_ = smoothstep(24., 6., away), scuff = texture(paintMap, uv / .9 + .3).r * 4.;
+  float wear = (.55 + .3 * fleck + .5 * (broad - .5)) * mix(1., .35 + .65 * scuff, close_);
+  rust *= mix(1., .6 + .4 * texture(rustMap, uv / 1.3).r * 4., close_);
+  vec3 base = tone;
+  float gloss = polish;
+  #ifdef PLATES
+    // Big plates, each rolled and painted on its own, with a seam and rivets around it.
+    vec2 size = vec2(8.3, 8.), cell = floor(uv / size + vec2(0., .06)), in_ = (fract(uv / size + vec2(0., .06)) - .5) * size;
+    float own = hash(vec3(cell, 2.)), other = hash(vec3(cell, 7.));
+    base = own < .36 ? vec3(.026, .023, .025) : own < .56 ? vec3(.042, .030, .036) : own < .82 ? vec3(.078, .069, .060) : vec3(.056, .048, .043);
+    base *= .8 + .5 * other;
+    vec2 off = size * .5 - abs(in_);
+    float seam = min(off.x, off.y), keep = smoothstep(130., 40., away);
+    base *= mix(1., mix(.28, 1., smoothstep(.03, .10, seam)), keep);
+    base *= 1. + .5 * smoothstep(.34, .22, seam) * smoothstep(.1, .16, seam) * keep; // the lap catches light
+    vec2 one = vec2((fract(in_.y / .8) - .5) * .8, off.x - .42), two = vec2((fract(in_.x / .83) - .5) * .83, off.y - .42);
+    if (length(two) < length(one)) one = two;
+    float studs = smoothstep(.085, .07, length(one)) * smoothstep(70., 25., away), under = smoothstep(.17, .08, length(one - vec2(0., .02))) * smoothstep(40., 15., away);
+    base = mix(base * (1. - .5 * under), base * 1.3 + .008, studs);
+    N = normalize(N + studs * 7. * (one.x * vec3(0., 0., 1.) + one.y * vec3(0., 1., 0.)));
+    // Rust weeps from a few seams, and the rest of a plate stays calm.
+    float drip = smoothstep(.60, .86, cloud(vec3(uv.x * .8, uv.y * .10, 5.)).r) * step(.45, other);
+    base = mix(base, vec3(.060, .030, .016) * (.5 + .6 * rust), drip * .55);
+  #endif
+  // Rust gathers where paint has let go, and more of it low down.
+  float low = smoothstep(-6., -27., p.y);
+  float gone = smoothstep(.64, .8, patchy * .7 + broad * .3 + .12 * low);
+  base = mix(base, vec3(.075, .036, .018) * (.4 + .6 * rust), gone * .55);
+  // The tide and the spray keep the foot of everything black and wet.
+  float damp = max(smoothstep(-19.5, -25.5, p.y + 3. * (broad - .5)), .45 * smoothstep(.55, .75, broad));
+  base *= mix(1., .42, damp); gloss = mix(gloss, 1.6, damp);
+  base *= wear;
+  #ifdef CASING
+    // Relief from the paint, just enough to break up the shine.
+    N = normalize(N + (vec3(fleck, rust, fleck) - 1.) * .05);
+  #endif
+  float near_ = glowAt(p);
+  #ifdef CASING
+    near_ *= .45;
+  #endif
+  float facing = max(0., dot(N, lead)), wrap = max(0., dot(N, lead) * .6 + .4);
+  c = base * (dusk * (1.3 + .9 * N.z) + warm * (7. + 5. * N.y));
+  c += base * gold * near_ * (13. * facing + 4. * wrap);
+  c += base * uAirLight * .5 * front * max(0., N.z);
+  // Shine: mist mirrored in wet steel, and the long gleam of dusk from the mouth.
+  vec3 R = reflect(-V, N);
+  float toMist = max(0., dot(R, lead));
+  c += gold * near_ * gloss * (.05 * pow(toMist, 6.) + .16 * pow(toMist, 40.)) * (.4 + .8 * fleck);
+  c += uAirLight * front * gloss * .06 * pow(max(0., R.z), 5.) * (.4 + .8 * fleck);
+  // An edge with the light behind it burns.
+  float rim = pow(1. - abs(dot(N, V)), 4.) * pow(max(0., dot(-V, normalize(SOURCE - eye))), 3.);
+  #ifdef ROTOR
+    c *= .55;
+    #ifdef EDGE
+      c += gold * (.05 + 1.1 * smoothstep(-.35, .5, dot(N, normalize(vec3(SOURCE.xy, -9.) - p)))) * .55 * (.35 + .65 * rust);
+    #endif
+    c += gold * rim * .30 * wear;
+  #else
+    c += gold * rim * .10 * smoothstep(30., 0., p.z) * near_ * 6.;
+  #endif
+  #ifdef CASING
+    // Long lamps at the shoulder of the tunnel light the ribs around them.
+    float turn_ = atan(p.y, p.x + max(0., -p.z - 52.) * .3) - 2.62; turn_ -= 6.28318 * step(3.14159, abs(turn_)) * sign(turn_);
+    c += base * vec3(1., .84, .56) * (1.7 * exp(-turn_ * turn_ * 1.1) + .30) * smoothstep(-2., -14., p.z) * (.55 + .6 * abs(N.z));
+  #endif
+  for (int i = 0; i < ${LAMPS.length}; i++) {
+    vec3 to = uLampAt[i] - p; float d2 = dot(to, to);
+    if (d2 > 90.) continue;
+    float fall = pow(1. - d2 / 90., 2.), at_ = max(0., dot(N, normalize(to)));
+    c += vec3(1., .52, .12) * fall * smoothstep(.02, .12, d2) * (base * (9. * at_ + 1.2) + gloss * .10 * pow(max(0., dot(R, normalize(to))), 24.) * fleck) / (.35 + d2);
+  }
+  #ifdef GRATE
+    // Wet bars around dark holes. Light runs down them towards the eye.
+    vec2 grid = abs(fract(local.xz * vec2(15., 15.)) - .5);
+    float bars = smoothstep(.30, .40, max(grid.x, grid.y)), fade = smoothstep(4., 16., away);
+    bars = mix(bars, .5, fade);
+    c *= mix(.10, 1.25, bars);
+    vec3 up_ = normalize(vec3((fleck - 1.) * .10, 1., (rust - 1.) * .10));
+    vec3 L = reflect(-V, up_), aim = normalize(vec3(mix(p.x, SOURCE.x, .3), 1., -9.) - p);
+    vec2 miss = vec2(atan(L.x, -L.z) - atan(aim.x, -aim.z), 0.);
+    float streak = exp(-miss.x * miss.x * 26.) * smoothstep(-.1, .5, L.y + .3);
+    c += gold * streak * bars * (.16 + .55 * fleck * patchy) * smoothstep(31., 10., p.z) * smoothstep(26., 6., away) * step(.5, N.y);
+    for (int i = 0; i < ${LAMPS.length}; i++) {
+      vec3 to = uLampAt[i] - p; if (dot(to, to) > 200.) continue;
+      vec3 h_ = normalize(to) + V; vec2 s = h_.xz / h_.y - up_.xz;
+      c += vec3(1., .46, .05) * exp(-dot(s, s) * 60.) * bars * fleck * .55 * step(.5, N.y);
+    }
+  #endif
+#endif
+  // The tunnel fades into gray damp air.
   float deep = max(0., -p.z);
-  c = mix(c, vec3(.038,.031,.024), smoothstep(24.,104.,deep) * .6);
-  // Light scattered by the bank of steam behind the blades.
-  #if !defined(ROTOR) && !defined(CLIFF)
-  if (p.z < -1.1 && view.z > 0.) {
-    vec3 q = eye - view * ((eye.z + 2.) / view.z);
-    float d = vapor(q);
-    float fall = 1. - smoothstep(3., 27., length((q.xy - vec2(20.,-16.)) * vec2(1.06,1.04)) + (d - .5) * 18.);
-    fall *= smoothstep(-6., 11., q.x) * smoothstep(-30., -24., q.y);
-    float glow = 1. - smoothstep(7., 30., length(q.xy) + (d - .5) * 21.);
-    fall = max(fall, .98 * smoothstep(10., 23., eye.x) * (1. - smoothstep(6., 24., length(q.xy - vec2(17., -4.)) + (d-.5)*17.)));
-    fall = mix(fall, glow, smoothstep(25., 54., eye.z));
-    c *= exp(-8. * fall);
-    c += mix(gold, vec3(1.,.28,-.088), smoothstep(30.,55.,eye.z)) * fall * fall * (.21 + 4.55 * d * d);
-  }
-  #endif
-  if (p.y < -20.) {
-    float spray = vapor(p * 1.62);
-    float coast = smoothstep(4., 13., abs(p.x));
-    float froth = smoothstep(.34,.74,spray) * smoothstep(8., 0., p.y + 27.) * coast;
-    c += vec3(.26,.205,.15) * froth * smoothstep(19., -10., p.x) * smoothstep(31., 18., p.z);
-  }
-  #ifdef WATER
-    float outside = smoothstep(22., 34., p.z);
-    c = mix(c, vec3(.018,.028,.051) * (.2 + 1.7 * roll) + vec3(.26,.33,.36) * foam * comb * comb, outside);
-    float streak = pow(max(0., 1. - abs(p.x + 1.) / 12.), 3.);
-    c += gold * streak * smoothstep(5., 31., eye.z) * smoothstep(.46,.82,noise(p * vec3(.8,2.,5.) + uTime)) * .86;
-  #endif
-  float mist = smoothstep(-10., -26., p.y) * smoothstep(3., 28., distance(eye, p)) * smoothstep(33., 19., p.z);
-  float drift = vapor(p * .52);
-  c += vec3(.09,.072,.051) * mist * drift;
-  c += gold * mist * smoothstep(.4,.86,drift) * smoothstep(-4.,13.,p.x) * .26;
-  #if !defined(CLIFF) && !defined(WATER)
-    // Light caught in wet air just ahead of the casing.
-    vec3 q = mix(p, eye, .11);
-    float haze = exp(-.11 * abs(q.z)) * smoothstep(32., 19., length(q.xy));
-    c += vec3(.045,.021,.006) * haze * beam(q) * vapor(q);
+  #ifndef WHITE
+    c = mix(c, vec3(.046, .041, .034), (1. - exp(-deep * .012)) * .75);
   #endif
   color = vec4(c, 1.);
   N = N * basis;
@@ -161,52 +267,177 @@ void main() {
   data = vec4(oct.z >= 0. ? oct.xy : (1. - abs(oct.yx)) * sign(oct.xy + .00001), wet, 1.);
 }`;
 
+/** Walks through the bore along every ray and gathers the light that hangs in it. */
+const MIST_VERTEX = /* glsl */ `
+out vec3 vAt; out float vDeep;
+void main() { vec4 w = modelMatrix * vec4(position, 1.); vAt = w.xyz; vec4 v = viewMatrix * w; vDeep = -v.z; gl_Position = projectionMatrix * v; }`;
+const MIST = /* glsl */ `
+precision highp float; in vec3 vAt; in float vDeep; out vec4 c;
+uniform highp sampler2D uDepth; uniform sampler2D uData; uniform vec2 uPixel; uniform vec3 uEye, uAirLight;
+${AIR}
+${CHAMBER}
+const float R = 31.4, FAR_ = -78., NEAR_ = 40.;
+float body(vec3 q, out float spray, out float smoke) {
+  // The bank behind the blades, torn by the draft.
+  vec3 s = q * vec3(.10, .085, .10) + vec3(.05, -.07, .10) * uTime;
+  vec2 big = cloud(s * .6), mid = cloud(s * 1.9 + vec3(big.r, big.g, 0.) * 1.6);
+  vec3 e = (q - SOURCE) / vec3(12., 17., 10.), f = (q - vec3(-1., 5., -12.)) / vec3(13., 13., 9.);
+  float bank_ = max(exp(-dot(e, e) * 1.2), .85 * exp(-dot(f, f) * 1.2));
+  float torn = big.r * .5 + mid.r * .34 + cloud(s * 5.1 + mid.g).r * .16;
+  float d = bank_ * smoothstep(.44, .62, torn + bank_ * .14) * .34 * mix(.12, 1., smoothstep(3., -4., q.z));
+  // Damp air everywhere in the bore, thicker low down.
+  d += .0022 * mid.g * smoothstep(38., 10., q.z) * (1. + 2. * smoothstep(-6., -26., q.y));
+  // Spray where the swell breaks against the walls.
+  float chord = sqrt(max(0., 990. - q.y * q.y));
+  float wall = smoothstep(9., 1., chord - abs(q.x));
+  float high = smoothstep(-15. + 5. * big.g, -27., q.y);
+  spray = high * (.12 + wall) * smoothstep(.50, .74, mid.r * .6 + big.g * .4) * smoothstep(NEAR_, 27., q.z) * smoothstep(-60., -20., q.z) * .12;
+  // Smoke that the light does not get through, drifting around the bank and past the edges of the blades.
+  smoke = smoothstep(.50, .68, big.g * .55 + mid.g * .45) * smoothstep(.02, .3, bank_) * smoothstep(9., -1., q.z) * .13;
+  return d;
+}
+void main() {
+  vec2 uv = gl_FragCoord.xy * uPixel; vec4 data = texture(uData, uv);
+  if (data.w > 3.5) discard;
+  float z = texture(uDepth, uv).r * 2. - 1.;
+  float deep = data.w < .5 ? 3000. : 2. * .12 * 3000. / (3000.12 - z * 2999.88);
+  vec3 ray = vAt - uEye; float long_ = length(ray); ray /= long_;
+  float end = long_ * deep / vDeep;
+  vec3 eye = basis * (uEye - shaft), dir = basis * ray;
+  // Where the ray enters and leaves the bore.
+  float a = dot(dir.xy, dir.xy), b = dot(eye.xy, dir.xy), k = dot(eye.xy, eye.xy) - R * R, h = b * b - a * k;
+  if (h < 0.) discard;
+  h = sqrt(h);
+  float t0 = max(0., (-b - h) / a), t1 = min(end, (-b + h) / a);
+  float z0 = (NEAR_ - eye.z) / dir.z, z1 = (FAR_ - eye.z) / dir.z;
+  t0 = max(t0, min(z0, z1)); t1 = min(t1, max(z0, z1));
+  if (t1 <= t0) discard;
+  float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));
+  const int STEPS = 34;
+  float step_ = (t1 - t0) / float(STEPS), clear_ = 1.; vec3 light = vec3(0.);
+  for (int i = 0; i < STEPS; i++) {
+    vec3 q = eye + dir * (t0 + (float(i) + jitter) * step_);
+    float spray, smoke, d = body(q, spray, smoke);
+    if (d + spray + smoke < .0004) continue;
+    float glow = glowAt(q);
+    vec3 e = q - SOURCE; float heart = exp(-dot(e, e) / 190.);
+    // Billows shade themselves: it is darker where there is more mist on the way to the light.
+    vec3 on = q + normalize(SOURCE - q) * 2.6, s_ = on * vec3(.10, .085, .10) + vec3(.05, -.07, .10) * uTime;
+    float veil = exp(-2.6 * smoothstep(.42, .72, cloud(s_ * 1.9).r));
+    vec3 f_ = q - vec3(-1., 5., -12.); heart = max(heart, .62 * exp(-dot(f_, f_) / 120.));
+    float hot = (glow * 1.2 + heart * 4.4) * (.16 + 1.1 * veil);
+    vec3 lit = mix(vec3(1., .30, -.07), gold, smoothstep(.2, 2.6, hot)) * hot + vec3(.02, .017, .013) + uAirLight * .12 * smoothstep(0., 34., q.z);
+    vec3 white = gold * glow * .9 + vec3(.13, .115, .095) + uAirLight * .7 * smoothstep(0., 30., q.z);
+    float total = d + spray + smoke, through = exp(-total * step_);
+    light += clear_ * (1. - through) * (lit * d + white * spray + (gold * glow * .06 + vec3(.040, .033, .025)) * smoke) / total;
+    clear_ *= through;
+    if (clear_ < .02) break;
+  }
+  c = vec4(light, 1. - clear_);
+}`;
+
 export async function drawFanWorks(): Promise<Drawing> {
   const world = new THREE.Group();
   world.position.copy(shaft);
   world.rotation.y = bearing;
-  const basis = new THREE.Matrix3().setFromMatrix4(new THREE.Matrix4().makeRotationY(-bearing));
   const angle = { value: 0 };
-  const material = (polish: number, kind = "METAL") => new THREE.ShaderMaterial({
-    glslVersion: THREE.GLSL3, vertexShader, fragmentShader, side: THREE.DoubleSide, defines: { [kind]: 1 },
+  const chamber = {
+    basis: { value: new THREE.Matrix3().setFromMatrix4(new THREE.Matrix4().makeRotationY(-bearing)) },
+    shaft: { value: shaft }, angle, uClouds: { value: clouds() },
+  };
+  const material = (tone: string, polish: number, ...kinds: string[]) => new THREE.ShaderMaterial({
+    glslVersion: THREE.GLSL3, vertexShader, fragmentShader, side: THREE.DoubleSide, defines: Object.fromEntries(kinds.map((kind) => [kind, 1])),
     uniforms: {
-      basis: { value: basis }, uTime: shared.uTime, shaft: { value: shaft }, angle, polish: { value: polish },
+      ...chamber, uTime: shared.uTime, uAirLight: view.uAirLight, polish: { value: polish }, tone: { value: new THREE.Color(tone) },
+      uLampAt: { value: LAMPS.map((spot) => new THREE.Vector3(...spot)) },
       paintMap: { value: texture("paint", true) }, rustMap: { value: texture("rust", true) },
     },
   });
   const materials: Record<string, THREE.Material> = {
-    glaze: material(6), concrete_dark: material(1, "CLIFF"), ceramic: material(1, "WHITE"), concrete: material(.48), frame: material(.38), steel: material(.38), brass: material(2.5), zinc: material(1.6), roof: material(.9), lamp: material(1, "LAMP"),
+    fan_plate: material("#3a3536", 0.35, "CASING", "PLATES"), fan_rib: material("#4d4541", 0.4, "CASING"), fan_stone: material("#4a4640", 0.5),
+    steel: material("#352d27", 0.8), frame: material("#2a2627", 0.6), brass: material("#2c2119", 1.7), zinc: material("#6b645a", 1),
+    grating: material("#3b3430", 1, "GRATE"), glaze: material("#c9c0ae", 1.6), ceramic: material("#fff", 1, "WHITE"), lamp: material("#fff", 1, "LAMP"),
   };
-  const parts = await Promise.all(["rotor", "duct", "walks", "headland"].map((part) => load("fan-works-" + part)));
-  const blade = material(.47, "ROTOR");
-  for (const part of parts) {
+  const [blade, edge] = [material("#2b2125", 0.5, "ROTOR"), material("#54402a", 0.8, "ROTOR", "EDGE")];
+  const [rotor, ...parts] = await Promise.all(["rotor", "duct", "walks"].map((part) => load(`fan-works-${part}`)));
+  for (const part of [rotor, ...parts]) {
     part.traverse((node) => {
-      if (node instanceof THREE.Mesh) node.material = part === parts[0] ? blade : materials[node.material.name];
+      if (!(node instanceof THREE.Mesh)) return;
+      const { name } = node.material as THREE.Material;
+      node.material = part === rotor && name !== "zinc" ? (name === "brass" ? edge : blade) : materials[name];
     });
     world.add(part);
   }
-  const waves = new THREE.Mesh(new THREE.PlaneGeometry(88, 176, 180, 380).rotateX(-Math.PI / 2), material(1, "WATER"));
-  waves.position.set(0, -28.15, -15);
+  const sea = new THREE.PlaneGeometry(230, 180, 500, 400).rotateX(-Math.PI / 2);
+  const waves = new THREE.Mesh(sea, material("#000", 1, "WATER"));
+  waves.position.set(60, SEA + 0.8, 15);
+  waves.frustumCulled = false;
   world.add(waves);
   const gull = await load("bird");
-  const birds = [[-7,-22,5],[-9,-20,3],[-7,-23,6],[15,-9,3],[17,-10,4],[13,-6,4]].map(([x,y,z]) => {
+  const birds = [[-7, -17, -2], [-9, -15, -5], [-12, -19, 2], [15, -9, 3], [17, -10, 4], [13, -6, 4]].map(([x, y, z]) => {
     const body = gull.clone();
     body.traverse((node) => {
-      if (node instanceof THREE.Mesh) node.material = x < 0 ? materials.brass : materials.frame;
+      if (node instanceof THREE.Mesh) node.material = x < 0 ? materials.glaze : materials.frame;
     });
-    body.scale.setScalar(x < 0 ? .86 : .59);
+    body.scale.setScalar(x < 0 ? 0.8 : 0.6);
     world.add(body);
     return { body, x, y, z };
   });
+
+  const outside = new THREE.Group();
+  outside.add(world, drawHeadland());
+  const mist = new THREE.Mesh(
+    new THREE.CylinderGeometry(31.6, 31.6, 118, 48).rotateX(Math.PI / 2).translate(0, 0, -19),
+    new THREE.ShaderMaterial({
+      glslVersion: THREE.GLSL3, vertexShader: MIST_VERTEX, fragmentShader: MIST, uniforms: { ...shared, ...view, ...chamber },
+      side: THREE.BackSide, depthTest: false, depthWrite: false, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+    }),
+  );
+  mist.position.copy(shaft);
+  mist.rotation.y = bearing;
   return {
-    world,
+    world: outside,
+    air: mist,
     update(time) {
       for (const { body, x, y, z } of birds) {
-        const a = (time - 1) * .57 + x;
-        body.position.set(x + 1.2 * Math.sin(a), y + .53 * Math.sin(a * 1.9), z + 1.8 * Math.cos(a));
-        body.rotation.set(.25, a, .36 * Math.sin(a));
+        const a = (time - 1) * 0.57 + x;
+        body.position.set(x + 1.2 * Math.sin(a), y + 0.53 * Math.sin(a * 1.9), z + 1.8 * Math.cos(a));
+        body.rotation.set(0.25, a, 0.36 * Math.sin(a));
       }
-      parts[0].rotation.z = angle.value = .038 - (time - 1) * .057;
+      rotor.rotation.z = angle.value = TURN - (time - 2) * 0.057;
     },
   };
+}
+/** How far the fan has turned at the moment of the paintings. */
+const TURN = -0.04;
+
+/** The cliff around the mouth and the land over it, in the material of the hills. */
+function drawHeadland() {
+  const { from, to, step, rows } = HEADLAND;
+  const columns = Math.round((to - from) / step) + 1;
+  const position: number[] = [];
+  const uv: number[] = [];
+  const index: number[] = [];
+  const radius: number[] = [];
+  for (let i = 0; i < columns; i++) for (let row = 0; row < rows; row++) {
+    const spot = headland(from + i * step, row);
+    const here = spot.clone().sub(shaft).applyAxisAngle(new THREE.Vector3(0, 1, 0), -bearing);
+    const r = Math.hypot(here.x, here.y);
+    radius.push(row <= FACE ? r : 99);
+    // Points around the hole are drawn in to its edge, under the ring.
+    if (row <= FACE && r < 32.4 && r > 29.5) spot.add(new THREE.Vector3((here.x / r) * (32.4 - r), (here.y / r) * (32.4 - r), 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), bearing));
+    position.push(spot.x, spot.y, spot.z);
+    uv.push(row <= FACE ? 0.75 : 0.9, 0.1);
+  }
+  for (let i = 0; i + 1 < columns; i++) for (let row = 0; row + 1 < rows; row++) {
+    const at = i * rows + row;
+    const corners = [at, at + 1, at + rows, at + rows + 1];
+    if (corners.some((corner) => radius[corner] <= 29.5)) continue;
+    index.push(at, at + rows, at + 1, at + 1, at + rows, at + rows + 1);
+  }
+  const land = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(position, 3)).setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)).setIndex(index);
+  land.computeVertexNormals();
+  const mesh = new THREE.Mesh(land, paint("fan_rock"));
+  mesh.receiveShadow = true;
+  return mesh;
 }

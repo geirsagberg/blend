@@ -1,18 +1,20 @@
 """The extractor faces -Y. All dimensions are in metres from the shaft."""
-from math import cos, sin, tau, pi
-
-from kit import Part
+from math import cos, sin, tau, pi, hypot, radians, atan2
 from random import Random
+
+from kit import PALETTE, Part
+
+PALETTE |= {"fan_plate": "#3a3536", "fan_rib": "#5a5350", "fan_stone": "#6a665f"}
 
 
 def bolt(p, x, z, face, r):
     p.tube([(x, face + r * f, z) for f in (0, -.48, -.6)], [r, r, .8 * r], "brass", 8, smooth=False)
 
 
-def flange(p, profile, mat="steel", opening=()):
-    """Turn a section of the casing around the shaft."""
-    count = 96
-    verts = [(r * cos(tau * j / count), y, r * sin(tau * j / count)) for r, y in profile for j in range(count)]
+def flange(p, profile, mat="steel", opening=(), count=96, at=(0, 0, 1)):
+    """Turn a section of the casing around the shaft. `at` moves and scales it."""
+    dx, dz, k = at
+    verts = [(dx + k * r * cos(tau * j / count), y, dz + k * r * sin(tau * j / count)) for r, y in profile for j in range(count)]
     faces = []
     for row in range(len(profile) - 1):
         for j in range(count):
@@ -55,30 +57,34 @@ def rotor():
     return p.build()
 
 
+RIBS = (-24, -14, -4.3, 4, 12, 20, 28, 36, 44)
+
+
 def duct():
     p = Part("duct")
+    # The mouth is a ring of iron plates, each bolted on, with lugs where the frame of the bearing meets it.
     flange(p, [(32.8, -26), (32.8, -29), (32.52, -29.3), (30.1, -29.3), (29.84, -29), (29.84, -26), (31.72, -26)], "steel")
-    flange(p, [(30.28, -29.32), (30.08, -29.32), (29.82, -29)], "brass")
-    for i in range(64):
-        p.at(ry=-i * tau / 64)
-        bolt(p, 31.47, 0, -29.32, .39)
-        if i % 4 == 1:
-            p.box((31.4, -29.33, 0), (2.5, .05, .05), "frame")
+    flange(p, [(30.5, -29.32), (30.5, -29.6), (30.0, -29.6), (29.7, -29.2), (29.84, -28)], "brass")
+    flange(p, [(33.1, -28.4), (33.1, -29.5), (32.55, -29.5), (32.5, -29.3)], "frame")
+    for i in range(36):
+        p.at(ry=-i * tau / 36)
+        bolt(p, 31.5, 0, -29.32, .42)
+        if i % 3 == 1:
+            p.box((31.5, -29.36, 1.4), (2.1, .12, .5), "frame")
+            for x in (30.9, 32.1):
+                bolt(p, x, 1.4, -29.42, .12)
     p.at()
-    flange(p, [(31.7, -28), (31.7, -9.5)], "concrete")
-    flange(p, [(31.7, -9.5), (31.7, -6.5)], "concrete", range(92, 95))
-    flange(p, [(31.7, -6.5), (31.7, 52)], "concrete")
-    for y in (-24, -14, -4.3, 4, 12, 20, 28, 36, 44):
-        flange(p, [(31.8, y - 1.7), (30.25, y - 1.7), (30.13, y - 1.58), (30.13, y + 1.55), (31.8, y + 1.55)], "roof")
-        flange(p, [(31.7, y - 2.2), (31.57, y - 2.2), (31.57, y - 2.05), (31.7, y - 2.05)], "frame")
-        if y > 0:
-            a = 3.01
-            p.tube([(30 * cos(a + k * .024), y, 30 * sin(a + k * .024)) for k in range(-5, 6)], .21, "ceramic", 6)
+    flange(p, [(31.7, -28), (31.7, -9.5)], "fan_plate")
+    flange(p, [(31.7, -9.5), (31.7, -6.5)], "fan_plate", range(92, 95))
+    flange(p, [(31.7, -6.5), (31.7, 52)], "fan_plate")
+    for y in RIBS:
+        flange(p, [(31.8, y - 1.5), (30.3, y - 1.5), (30.3, y - .5), (30.95, y - .42), (30.95, y + .42), (30.3, y + .5), (30.3, y + 1.5), (31.8, y + 1.5)], "fan_rib")
+        if y < 0:
+            for i in range(96):
+                p.at(ry=-(i + .5) * tau / 96)
+                p.tube([(30.32, y - 1, 0), (30.16, y - 1, 0), (30.12, y - 1, 0)], [.13, .11, .02], "brass", 6)
+            p.at()
     flange(p, [(30.3, -2.5), (30, -2.3), (30, 2.8), (31.7, 2.8)], "steel")
-    for i in range(96):
-        p.at(ry=-i * tau / 96)
-        bolt(p, 30.79, 0, -3.3, .17)
-    p.at()
     # The front bearing stands still. Its three box arms reach the ring at depth 24.
     p.tube([(0, y, 0) for y in (-1.8, -4.8, -5, -5.26)], [2.64, 2.64, 2.42, 2.21], "steel", 64, smooth=False)
     p.tube([(0, -5.26, 0), (0, -5.41, 0)], 1.53, "zinc", 48)
@@ -94,203 +100,293 @@ def duct():
             p.box((x, -4, 0), (1.54, 1.57, 2.1), "steel")
             for z in (-.53, .53):
                 bolt(p, x, z, -4.78, .19)
-    # The high-voltage feeds are clamped to the liner with ceramic spacers.
+        p.box((29.9, -4, 0), (1.2, 2.6, 3.6), "frame")
+    # The feeds follow the wall up around the bore, held off it by ceramic insulators.
     p.at()
-    for h in (-13.3, -13.52, -13.74, -15.45):
-        x = (29.8 ** 2 - h ** 2) ** .5
-        p.tube([(x, -z, h - .26 * sin(pi * (z - 2) / 6) ** 2) for z in range(2, 29)], .083, "frame", 8)
-    for z in (2, 8, 14, 20, 26):
-        p.box((26.4, -z, -14.4), (.3, .27, 2.6), "frame")
-        p.box((27.65, -z, -13.2), (2.6, .23, .25), "steel")
-        p.tube([(26.4, -z, -13.2), (26.4, -z, -11.2)], .1, "zinc", 8)
+    for k, y in enumerate((-9.9, -10.25, -10.6)):
+        p.tube([((31.1 - .12 * k) * cos(a), y, (31.1 - .12 * k) * sin(a)) for a in (radians(-26 + d * 2) for d in range(56))], .095, "frame", 8)
+    for d in (-22, -9, 7, 24, 42, 60, 78):
+        p.at(ry=-radians(d))
+        p.box((31.2, -10.25, 0), (.9, 1.5, .34), "steel")
         for i in range(5):
-            h = -13.23 + i * .23
-            p.tube([(26.4, -z, h), (26.4, -z, h + .1)], [.24, .19], "glaze", 10)
-    # The far galleries diminish into the hill.
-    for i in range(23):
-        r = .86 ** i
-        y = 52 + 46 * (1 - r)
-        p.at(z=-21 * (1 - r), y=y, scale=r)
-        flange(p, [(31.7, 0), (30, 0), (30, 2.5), (31.7, 2.5)], "roof")
-        # Match the next ring exactly, including its lower centre.
-        for j in range(96):
-            edge = []
-            for a in (j * tau / 96, (j + 1) * tau / 96):
-                x, z = 31.7 * cos(a), 31.7 * sin(a)
-                edge.extend([(x, 2.5, z), (.86 * x, 6.44, .86 * z - 2.94)])
-            p.add(edge, [(0, 1, 3, 2)], "concrete")
-        p.tube([(-29.92, 1, 1.), (-29.29, 1, 6.)], .29, "ceramic", 6)
-        p.box((24, 3.4, -20), (4.1, 7, .5), "steel")
-        p.box((22, 1, -19), (.65, .56, .92), "lamp")
-    p.at(y=96.8, z=-21)
-    p.tube([(0, 0, 0), (0, .5, 0)], 1.94, "ceramic", 20)
+            p.tube([(30.62 - i * .19, -10.25, 0), (30.5 - i * .19, -10.25, 0)], [.42 - .04 * i, .3 - .03 * i], "glaze", 14)
+    p.at()
+    for h in (-13.3, -13.6, -13.9):
+        x = (31.2 ** 2 - h ** 2) ** .5
+        p.tube([(x, -z, h) for z in (2, 9, 16, 23, 28)], .075, "frame", 8)
+    # The tunnel behind the fan shrinks and bends away to the left.
+    x, z, y, k, count = 0, 0, 52, 1, 46
+    turned = 0
+    for i in range(count):
+        step = 7.2 * k
+        nx, ny, nk = x - step * sin(turned), y + step * cos(turned), k * .945
+        turned = min(.5, turned + .021)
+        flange(p, [(31.7, y), (30, y), (30, y + 2.2 * k), (31.7, y + 2.2 * k)], "fan_rib", at=(x, z, k), count=64)
+        ring = [(cx + ck * 31.7 * cos(tau * j / 64), cy, cz + ck * 31.7 * sin(tau * j / 64)) for cx, cy, cz, ck in ((x, y, z, k), (nx, ny, z, nk)) for j in range(64)]
+        p.add(ring, [(j, (j + 1) % 64, 64 + (j + 1) % 64, 64 + j) for j in range(64)], "fan_plate")
+        # One long lamp at the shoulder of each bay, and small ones along the walk on the right.
+        a0 = radians(150)
+        p.tube([(x + k * 29.7 * cos(a0 + d), y + 1.1 * k, z + k * 29.7 * sin(a0 + d)) for d in (-.1, -.05, 0, .05, .1)], .26 * k, "ceramic", 6)
+        p.box((x + k * 27.5, y + 1.1 * k, z - 13 * k), (.55 * k, .55 * k, .8 * k), "lamp")
+        p.box((x + k * 28, y + 3.6 * k, z - 14.6 * k), (3.4 * k, 7.4 * k, .4 * k), "steel")
+        x, y, k = nx, ny, nk
+    p.tube([(x, y - .1, z), (x, y + .2, z)], 31.7 * k, "ceramic", 32)
+    # Lamps on the ribs near the fan.
+    for y in (4, 12, 20, 28, 36, 44):
+        a0 = radians(150)
+        p.tube([(29.95 * cos(a0 + d), y, 29.95 * sin(a0 + d)) for d in (-.1, -.05, 0, .05, .1)], .26, "ceramic", 6)
+        p.box((28, y, -13), (.5, .5, .75), "lamp")
+        p.box((28.6, y + 4, -14.6), (3.4, 8, .4), "steel")
+    # The crane rail, worn golden where the hook runs.
+    p.box((-3, -12, -1.05), (8, .4, .1), "frame")
+    p.box((-3, -12, -1.45), (8, .12, .8), "frame")
+    p.box((-3, -12, -1.9), (8, .4, .12), "brass")
+    for x in (-6.6, .6):
+        p.tube([(x, -12, -1), (x, -12, 31)], .065, "frame", 8)
     return p.build()
 
 
-def lamp(p, x, y, z):
-    p.blob((x, y, z), (.099, .099, .147), "lamp", rings=6, sides=12)
-    p.tube([(x, y, z + h) for h in (.12, .2, .25)], [.16, .09, .04], "frame", 12)
-    p.tube([(x, y, z - .17), (x, y, z - .12)], [.07, .13], "steel", 12)
+def lamp(p, x, y, z, wall):
+    """A lamp in a cage under a small hood, on a bent pipe. `wall` points to what it hangs from."""
+    wx, wy = wall
+    p.tube([(x + wx * f, y + wy * f, z + h) for f, h in ((1, .3), (.45, .5), (.2, .55), (.04, .48), (0, .34))], .035, "frame", 8)
+    p.tube([(x + wx * .96, y + wy * .96, z + .3), (x + wx * 1.02, y + wy * 1.02, z + .3)], .14, "steel", 12, smooth=False)
+    p.tube([(x, y, z + h) for h in (.17, .2, .28, .36)], [.23, .22, .11, .07], "frame", 16)
+    p.tube([(x, y, z + h) for h in (.17, .1, -.06, -.16, -.2)], [.115, .125, .12, .085, .02], "lamp", 14)
     for i in range(6):
         a = tau * i / 6
-        p.tube([(x + .114 * cos(a), y + .114 * sin(a), z + dz) for dz in (-.13, .14)], .011, "frame", 6)
-    for dz in (-.055, .026):
-        p.tube([(x, y, z + dz), (x, y, z + dz + .014)], .122, "steel", 12, smooth=False)
+        p.tube([(x + r * cos(a), y + r * sin(a), z + dz) for r, dz in ((.15, .17), (.155, 0), (.135, -.14), (.02, -.24))], .011, "frame", 5)
+    for dz in (-.09, .05):
+        p.tube([(x, y, z + dz), (x, y, z + dz + .02)], .16, "frame", 14, smooth=False)
 
 
-def rail(p, x0, x1, y, lights=()):
-    count = round((x1 - x0) / 1.15)
+def rail(p, a, b, ends=True):
+    """A pipe rail from a to b, with collars where the pipes meet."""
+    (ax, ay, az), (bx, by, bz) = a, b
+    long = hypot(bx - ax, by - ay, bz - az)
+    count = max(1, round(long / 1.6))
+    on = lambda t, h=0: (ax + (bx - ax) * t, ay + (by - ay) * t, az + (bz - az) * t + h)
     for i in range(count + 1):
-        x = x0 + (x1 - x0) * i / count
-        p.box((x, y, .043), (.138, .138, .09), "frame")
-        p.tube([(x, y, 0), (x, y, 1.1)], .041, "steel", 8)
-        p.tube([(x, y, 1.04), (x, y, 1.15)], .058, "brass", 8)
-    for z, r in ((.28, .021), (.76, .02), (1.1, .043)):
-        p.tube([(x0, y, z), (x1, y, z)], r, "steel", 10)
-    for x in lights:
-        p.tube([(x, y, 0), (x, y, .87)], .046, "steel", 8)
-        lamp(p, x, y, .99)
+        t = i / count
+        x, y, z = on(t)
+        p.box((x, y, z + .04), (.17, .17, .08), "frame")
+        p.tube([(x, y, z), (x, y, z + 1.1)], .042, "steel", 8)
+        for h in (.58, 1.08):
+            p.tube([(x, y, z + h - .07), (x, y, z + h - .05), (x, y, z + h + .05), (x, y, z + h + .07)], [.045, .066, .066, .045], "steel", 10)
+            for s in (-.09, .05):
+                q = s / long
+                if 0 < t + q and t + q + .05 / long < 1:
+                    p.tube([on(t + q, h), on(t + q + .05 / long, h)], .062 if h > 1 else .05, "steel", 10)
+    for h, r in ((.58, .036), (1.08, .048)):
+        p.tube([on(0, h), on(1, h)], r, "brass" if h > 1 else "steel", 10)
 
 
 def walk(p, left, right, width):
-    count = round((right - left) / 1.2)
-    span = (right - left) / count
-    for i in range(count):
-        p.box((left + (i + .5) * span, 0, -.052), (span - .009, width, .104), "roof")
+    """A grated floor along x between two channels."""
+    p.box(((left + right) / 2, 0, -.06), (right - left, width - .24, .06), "grating")
     for side in (-1, 1):
-        y = side * (width / 2 - .07)
-        p.box(((left + right) / 2, y, -.157), (right - left, .145, .146), "steel")
+        y = side * (width / 2 - .06)
+        p.box(((left + right) / 2, y, -.12), (right - left, .12, .28), "steel")
+        for i in range(int((right - left) / .8)):
+            p.tube([(left + .4 + i * .8, y, .02), (left + .4 + i * .8, y, .045)], .03, "brass", 6)
+    for i in range(round((right - left) / 1.5) + 1):
+        p.box((left + (right - left) * i / round((right - left) / 1.5), 0, -.16), (.1, width - .2, .14), "frame")
+
+
+def slope(p, a, b, width, guards=(), stairs=False):
+    """A gangway or a stair from a to b, in metres from the shaft with y up as in the game."""
+    ax, ay, az = a[0], -a[2], a[1]
+    bx, by, bz = b[0], -b[2], b[1]
+    flat = hypot(bx - ax, by - ay)
+    way = atan2(by - ay, bx - ax)
+    if stairs:
+        p.at(ax, ay, az, rz=way)
+        count = round((bz - az) / .19)
+        for i in range(count):
+            p.box(((i + .5) * flat / count, 0, (i + 1) * (bz - az) / count - .04), (flat / count + .05, width - .1, .05), "grating")
+        for s in (-1, 1):
+            p.beam((0, s * width / 2, -.05), (flat, s * width / 2, bz - az - .05), .24, "steel")
+            if s in guards:
+                rail(p, (0, s * (width / 2 - .08), .05), (flat, s * (width / 2 - .08), bz - az + .05))
+    else:
+        p.at(ax, ay, az, rz=way, ry=-atan2(bz - az, flat))
+        long = hypot(flat, bz - az)
+        walk(p, 0, long, width)
+        for s in guards:
+            rail(p, (0, s * (width / 2 - .08), 0), (long, s * (width / 2 - .08), 0))
+    p.at()
+
+
+LAMPS_IN = [(29.1, -4.75, 27), (29.1, -4.75, 21), (29.1, -4.75, 16.4), (29.1, -4.75, 11), (29.1, -4.75, 6.4)]
+
+
+def smooth(x, a, b):
+    t = min(1, max(0, (x - a) / (b - a)))
+    return t * t * (3 - 2 * t)
+
+
+def cliff_at(x):
+    """Where the cliff stands, as `cliffAt` in the game."""
+    return 28 + 27 * smooth(-x, 33, 47) - .33 * max(0, x - 46)
 
 
 def walks():
     p = Part("walks")
-    # The two cantilevers stand clear of the rotor and meet the inspection galleries.
-    p.at(x=9.4, y=-6.25, z=-18.6, rz=-.36)
-    for left, right in ((-8, -2.3), (2.3, 13)):
+    # The lower gallery, broken in the middle. The left half hangs from the bearing frame, and the right half is braced against the wall.
+    lower = dict(x=10, y=-6.8, z=-18.6, rz=-.36)
+    p.at(**lower)
+    for left, right in ((-8.5, -2), (2, 12.6)):
         walk(p, left, right, 3)
         for side in (-1, 1):
-            rail(p, left, right, side * 1.4, (-7.4, -4.1) if left < 0 and side == -1 else ())
-            p.box(((left + right) / 2, side * 1.34, -.38), (right - left, .18, .37), "frame")
+            rail(p, (left, side * 1.4, 0), (right - 3 if side == -1 and left > 0 else right, side * 1.4, 0))
+            p.box(((left + right) / 2, side * 1.3, -.36), (right - left, .16, .3), "frame")
         tip = right if left < 0 else left
-        for i in range(9):
-            y = sin(i * 7) * 1.3
-            p.tube([(tip, y, -.1), (tip + .23 * sin(i), y + .15, -.56), (tip + .4 * sin(i), y, -.74 - 1.4 * cos(i) ** 2)], .03, "frame", 5)
-        s = -1 if left < 0 else 1
-        for y in (-1.25, 1.25):
-            p.beam((s * 3.5, y, -3.45), (tip + s * 1.4, y, -.42), .28, "steel")
-            p.beam((s * 3.5, y, -3.45), (s * 6, y, -.42), .37, "steel")
-            p.beam((s * 3.5, y, -3.45), (s * 7, y, -.42), .19, "steel")
-            p.beam((s * 3.5, y, -3.45), (s * 9.5, y, -14), .27, "steel")
-    p.at(21.5, -11, -18.6, rz=-pi / 2)
-    walk(p, 0, 17, 3)
-    rail(p, 1.42, 17, -1.4, range(4, 17, 5))
-    for x in range(2, 17, 5):
-        p.beam((x, -1.3, -.16), (x, .6, -4), .21, "steel")
-    p.at(23, 3, -20, rz=pi / 2)
-    walk(p, 0, 49, 3)
-    rail(p, 0, 49, 1.4, range(2, 49, 3))
-    for x in range(0, 50, 4):
-        p.beam((x, 1.32, -.16), (x, -.1, -4), .18, "steel")
+        for i in range(11):
+            y = sin(i * 7) * 1.35
+            p.tube([(tip, y, -.1), (tip + .23 * sin(i), y + .15, -.56), (tip + .4 * sin(i), y, -.74 - 1.5 * cos(i) ** 2)], .03, "frame", 5)
+        for i in range(4):
+            y = sin(i * 5 + 1) * 1.2
+            p.beam((tip - .4 * (1 if left < 0 else -1), y, -.1), (tip + (.7 if left < 0 else -.7), y + .3 * sin(i), -.25 - .3 * i / 3), .07, "steel")
+    rail(p, (-8.5, -1.4, 0), (-8.5, 1.4, 0))
+    # Knees from the wall. They follow the curve of the lining.
+    for y in (-1.25, 1.25):
+        p.beam((13.2, y, -4.3), (3.8, y, -.42), .3, "steel")
+        p.beam((13.2, y, -4.3), (8, y, -.42), .2, "steel")
+        p.beam((13.3, y, -4.6), (13.3, y, -.3), .3, "steel")
+    p.beam((10.4, -1.25, -3.1), (10.4, 1.25, -3.1), .16, "steel")
+    # A short brace under the broken end on the left.
+    for y in (-1.25, 1.25):
+        p.beam((-6.2, y, -1.9), (-2.5, y, -.42), .2, "steel")
+        p.beam((-6.2, y, -1.9), (-6.2, y, -.3), .2, "steel")
+        p.beam((-6.2, y, -1.9), (-8.4, y, -.42), .16, "steel")
+    p.beam((-6.2, -1.25, -1.8), (-6.2, 1.25, -1.8), .16, "steel")
+    p.at()
+    # Four rods from the arm of the bearing frame, and a ladder down along them.
+    for x in (3.2, 7.3):
+        s = (x - 10) / cos(.36)
+        for side in (-1, 1):
+            foot = (10 + s * cos(.36) + side * 1.42 * sin(.36), -6.8 - s * sin(.36) + side * 1.42 * cos(.36), -18.7)
+            p.tube([foot, (x, -4 + side * .6, -x * .577 - .4)], .055, "steel", 8)
+            p.tube([(foot[0], foot[1], -18.6), (foot[0], foot[1], -18.2)], .1, "frame", 8)
+    for dx in (-.24, .24):
+        p.tube([(4.4 + dx, -5.3, -18.6), (4.4 + dx, -4.9, -3.1)], .03, "steel", 6)
+    for i in range(40):
+        p.tube([(4.16, -5.3 + i * .01, -18.3 + i * .38), (4.64, -5.3 + i * .01, -18.3 + i * .38)], .017, "steel", 5)
+    # Along the wall to the mouth.
+    p.at(21.9, -30.2, -18.6, rz=pi / 2)
+    walk(p, 0, 19.4, 3)
+    rail(p, (-2, 1.4, 0), (17, 1.4, 0))
+    for x in range(2, 20, 4):
+        p.beam((x, 1.3, -.2), (x, -.3, -3.6), .2, "steel")
+        p.box((x, 0, -.28), (.2, 3, .22), "frame")
     p.at()
     # The upper inspection walk and its side passage.
     p.at(28.15, -28, -7, rz=pi / 2)
     for a, b in ((-3, 8), (11, 23)):
         walk(p, a, b, 1.8)
-        rail(p, a, b, .84)
-        rail(p, max(0, a), min(b, 18.5), -.84)
-        for x in range(a, b + 1, 3):
-            p.beam((x, .8, -.21), (x, -2, -3.4), .19, "steel")
-            p.box((x, -.65, -.26), (.21, 3, .15), "frame")
-    p.box((8, -1.7, 2), (21, 1.4, 12), "roof")
-    p.box((21, -1.7, 5.5), (5, 1.4, 5), "roof")
-    p.box((22.5, -1.7, 1.5), (2, 1.4, 3), "roof")
-    p.box((21, -1.7, -2.2), (5, 1.4, 4.4), "roof")
+        rail(p, (a, .82, 0), (b, .82, 0))
+        for x in range(a + 1, b, 3):
+            p.beam((x, .8, -.21), (x, -2.2, -3.3), .19, "steel")
+            p.box((x, -.65, -.26), (.21, 3, .2), "frame")
+        tip = b if b == 8 else a
+        for y in (-.8, .8):
+            p.beam((tip, y, -.2), (tip + (-1.8 if b == 8 else 1.8), y, -2.6), .16, "steel")
+    p.box((8, -1.7, 2), (21, 1.4, 12), "fan_plate")
+    p.box((21, -1.7, 5.5), (5, 1.4, 5), "fan_plate")
+    p.box((22.5, -1.7, 1.5), (2, 1.4, 3), "fan_plate")
+    p.box((21, -1.7, -2.2), (5, 1.4, 4.4), "fan_plate")
     p.box((22.9, 0, 1.6), (.3, 2.2, 3.2), "steel")
     p.box((22.7, 0, 1.1), (.25, 1.45, 2.2), "frame")
     p.box((22.45, .48, 1.05), (.25, .18, .12), "brass")
-    for x in (0, 7, 12, 18, 22):
-        p.beam((x, -1, 2.4), (x, -.56, 2.4), .056, "steel")
-        lamp(p, x, -.56, 2.22)
-        p.box((x - .44, -.98, 2), (.13, .17, 11), "steel")
-        for k in range(12):
-            p.box((x - .44, -.88, k * .8 - 2), (.12, .06, .12), "brass")
-    for z in (2.46, 2.62):
-        p.tube([(-2, -.93, z), (23, -.93, z)], .041, "steel", 8)
+    # Riveted straps up the wall between the lamps, leaning with the curve of the bore.
+    for x in (2.6, 9.5, 14.6):
+        p.box((x, -.93, 2.6), (1.1, .16, 11), "fan_rib")
+        p.box((x, -.86, 2.6), (.3, .12, 11), "frame")
+        for k in range(13):
+            for s in (-.38, .38):
+                p.tube([(x + s, -.86, k * .85 - 2.3), (x + s, -.8, k * .85 - 2.3), (x + s, -.76, k * .85 - 2.3)], [.085, .07, .01], "brass", 8)
+    for z in (2.72, 2.86):
+        p.tube([(-2, -.93, z), (23, -.93, z)], .035, "frame", 8)
     # Return around the outside of the rotor via a lined side bore.
     p.at(29.05, -8, -7)
     walk(p, 0, 6.35, 3)
-    p.box((3.18, 0, 3.55), (6.36, 3, 1.1), "concrete")
-    p.box((3.18, 0, -.85), (6.36, 3, 1.2), "concrete")
-    p.box((3.18, -1.6, 1.5), (6.36, .2, 3), "roof")
-    p.box((1.68, 1.6, 1.5), (3.36, .2, 3), "roof")
+    p.box((3.18, 0, 3.55), (6.36, 3, 1.1), "fan_plate")
+    p.box((3.18, 0, -.85), (6.36, 3, 1.2), "fan_plate")
+    p.box((3.18, -1.6, 1.5), (6.36, .2, 3), "fan_plate")
+    p.box((1.68, 1.6, 1.5), (3.36, .2, 3), "fan_plate")
     for h in (2.55, 2.74):
         p.tube([(0, -1.36, h), (5.93, -1.36, h), (6.21, -1, h), (6.21, 14, h)], .054, "steel", 8)
     p.at(33.9, -6.5, -7, rz=pi / 2)
     walk(p, 0, 12.5, 3)
-    p.box((6.25, 0, 3.2), (12.5, 3, .4), "concrete")
-    p.box((6.25, 1.6, 1.5), (12.5, .2, 3), "roof")
-    p.box((4.75, -1.6, 1.5), (15.5, .2, 3), "roof")
-    for x in (-1.5, 4.5, 10.5):
-        p.beam((x, -1.5, 2.4), (x, -1.23, 2.4), .065, "steel")
-        lamp(p, x, -1.23, 2.22)
-    p.box((12.5, 0, 1.5), (.2, 3.4, 3), "roof")
+    p.box((6.25, 0, 3.2), (12.5, 3, .4), "fan_plate")
+    p.box((6.25, 1.6, 1.5), (12.5, .2, 3), "fan_plate")
+    p.box((4.75, -1.6, 1.5), (15.5, .2, 3), "fan_plate")
+    p.box((12.5, 0, 1.5), (.2, 3.4, 3), "fan_plate")
     p.box((12.32, 0, 1.05), (.16, 1.23, 2.1), "steel")
     p.box((12.2, .44, 1), (.1, .22, .1), "brass")
-
-    p.at(28.15, -30, -7)
-    walk(p, 0, 22, 1.8)
-    rail(p, 1, 20.5, -.83, (3, 9, 15, 20))
-    for x in range(1, 22, 3):
-        p.beam((x, -.84, -.2), (x, 1.8, -2.5), .15, "steel")
-    p.box((6, .89, 1.15), (1.36, .23, 2.3), "frame")
-    p.box((6, .72, 1.05), (1.12, .18, 2.1), "steel")
-    p.box((6.4, .58, 1.04), (.14, .14, .08), "brass")
-    lamp(p, 6, .52, 2.4)
+    p.at()
+    for x, z, y in LAMPS_IN:
+        lamp(p, x, -y, z, (.75, 0))
+    for y in (7.4, 1.4, -4.6):
+        lamp(p, 35.1, -y, -4.75, (.35, 0))
+    for x, y in ((24.2, 14), (23.9, 21)):
+        lamp(p, x, -y, -16.3, (1.6, 0))
+    # The gallery along the cliff, with a door into the rock.
+    spots = [(27.3 + i * 4, cliff_at(27.3 + i * 4) + 1.9) for i in range(16)]
+    for i, ((x0, z0), (x1, z1)) in enumerate(zip(spots, spots[1:])):
+        long, way = hypot(x1 - x0, z1 - z0), atan2(-(z1 - z0), x1 - x0)
+        p.at(x0, -z0, -7, rz=way)
+        walk(p, 0, long, 1.8)
+        if i != 5:
+            rail(p, (0, -.83, 0), (long, -.83, 0))
+        p.beam((long / 2, -.8, -.2), (long / 2, 2.4, -3), .16, "steel")
+        p.box((long / 2, .3, -.26), (.2, 3, .2), "frame")
+        if i % 2 == 0:
+            p.at()
+            lamp(p, x1, -(z1 - 1.15), -4.8, (0, 1.1))
+    p.at(33.3, -28.1, -7)
+    p.box((0, 0, 1.2), (1.7, .5, 2.5), "frame")
+    p.box((0, -.2, 1.05), (1.12, .22, 2.1), "steel")
+    p.box((.4, -.34, 1.04), (.14, .14, .08), "brass")
+    p.at()
+    # Gangways and stairs, as `WALKS` in the game.
+    slope(p, (-15.5, -23.5, 69), (-35.6, -23.5, 51), 2, (-1, 1))
+    slope(p, (-35, -23.5, 52), (-28, -23.2, 32.4), 1.8, (-1,))
+    slope(p, (-28.6, -23.2, 33.2), (-18.2, -22.3, 27.6), 1.8, (-1,))
+    slope(p, (-18.2, -22.3, 28.4), (-18.2, -22.3, 20), 1.8, (-1,))
+    slope(p, (-18.2, -22.3, 20), (-18.2, -22.3, 18.2), 1.8)
+    slope(p, (-17.3, -22.3, 19), (-10, -22.3, 19), 1.6, (-1, 1))
+    slope(p, (-10, -22.3, 19), (0, -22.3, 19), 1.6, (-1,))
+    slope(p, (20.4, -18.6, 31.2), (23.4, -18.6, 31.2), 2, (-1,))
+    slope(p, (23, -18.6, 31.5), (46.8, -7, 31.5), 1.4, (-1,), True)
+    slope(p, (46.85, -7, 31.5), (50, -7, 31.5), 1.4, (-1,))
+    for x in (26, 32, 38, 44, 49):
+        z = -18.6 + (min(x, 46.8) - 23) * 11.6 / 23.8
+        p.beam((x, -32.1, z - .1), (x, -28, z - 2.8), .18, "steel")
+        p.beam((x, -32.2, z - .2), (x, -28, z - .2), .16, "frame")
+    for y in (20, 23, 26):
+        p.beam((-17.4, -y, -22.5), (-22, -y, -24.2), .16, "steel")
+        p.beam((-17.4, -y, -22.5), (-22.6, -y, -22.5), .14, "frame")
+    for x, y in ((-33.4, 48), (-31.4, 42), (-29.4, 36), (-24, 30.6)):
+        p.beam((x + .7, -y, -23.5), (x - 1.8, -y + 3, -26.5), .18, "steel")
+        p.beam((x + .7, -y, -23.6), (x - 2.4, -y + 3, -23.6), .14, "frame")
+    # Trusses under the two long spans.
+    for (ax, ay), (bx, by), n in (((-17, 19), (-.6, 19), 5), ((-15.5, 69), (-35.6, 51), 9)):
+        h = -22.4 if n == 5 else -23.6
+        on = lambda t: (ax + (bx - ax) * t, -(ay + (by - ay) * t))
+        for i in range(n):
+            a, m, b = on(i / n), on((i + .5) / n), on((i + 1) / n)
+            p.beam((*a, h - .2), (*m, h - 1.3), .1, "steel")
+            p.beam((*m, h - 1.3), (*b, h - .2), .1, "steel")
+            if i < n - 1:
+                p.beam((*m, h - 1.3), (*on((i + 1.5) / n), h - 1.3), .12, "steel")
+    # The stage stands on a block in the channel.
+    p.box((1, -19, -26.95), (3.4, 3, 9), "fan_stone")
+    p.box((1, -19, -22.4), (3.7, 3.3, .2), "steel")
+    p.box((1, -19, -22.32), (3.2, 2.8, .06), "grating")
+    rail(p, (2.62, -17.6, -22.3), (2.62, -20.42, -22.3))
+    rail(p, (2.62, -20.42, -22.3), (-.7, -20.42, -22.3))
     return p.build()
 
 
-
-def headland():
-    """Split basalt around the iron lip. The outer edge runs back into the valley slope."""
-    rng = Random(8)
-    p = Part("headland")
-    # Break a square grid around a circular hole into vertical outcrops.
-    def rock(x, y, z):
-        return x, -z, y
-
-    rows = []
-    for k in range(17):
-        t = k / 16
-        row = []
-        for j in range(192):
-            a = tau * j / 192
-            c, s = cos(a), sin(a)
-            end = min((68 if c > 0 else -48) / c if abs(c) > .0001 else 1000,
-                      (51 if s > 0 else -37) / s if abs(s) > .0001 else 1000)
-            r = 32 + (end - 32) * t
-            x, h = c * r, s * r
-            crown = max(0, abs(x) - 23)
-            h -= max(0, h / 51) ** 2 * (crown * .57 + 3 * sin(x * .47) + 1.5 * cos(x * .8)) * t
-            relief = sin(x * 1.1 + h * .13) + .7 * cos(x * .55 - h * .16) + rng.uniform(-1, 1)
-            z = 27.9 + min(1, t * 4) * (relief * 1.2 + max(0, -h - 11) * .42 - max(0, h) * .08)
-            if abs(x) > 24 and h < 2:
-                # The approach is cut into the cliff.
-                z = min(z, 28.8 + .16 * sin(x))
-                if x > 24:
-                    z += min(4.15, max(0, (-h - 8) * 1.3))
-            row.append(rock(x, h, z))
-        rows.append(row)
-    # Shoulders and the crown continue back into the hill.
-    for k in range(1, 12):
-        rows.append([(x, y + k * 9, h + k * .65 + rng.uniform(-1, 1)) for x,y,h in rows[16]])
-    faces = []
-    for i in range(len(rows)-1):
-        for j in range(192):
-            a = i * 192 + j
-            b = i * 192 + (j + 1) % 192
-            faces += [(a, b, a + 192), (b, b + 192, a + 192)]
-    p.add([v for row in rows for v in row], faces, "concrete_dark")
-    return p.build()
-
-
-MODELS = {"fan-works-headland": headland, "fan-works-rotor": rotor, "fan-works-duct": duct, "fan-works-walks": walks}
+MODELS = {"fan-works-rotor": rotor, "fan-works-duct": duct, "fan-works-walks": walks}

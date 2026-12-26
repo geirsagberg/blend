@@ -20,6 +20,8 @@ export type Place = {
   weather?: WeatherName;
   /** What its streets do to any weather. It gathers on the way down between the houses. */
   mood?: Mood;
+  /** How many meters in from its edge the mood is there in full. */
+  edge?: number;
   /** Solid boxes that count as part of the route, so that Pim survives a hard landing on them. The place draws them itself. */
   route?: Box[];
   /** Whether it holds up the railway at a spot, instead of the ordinary piers. */
