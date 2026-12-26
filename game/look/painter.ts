@@ -15,8 +15,8 @@ const pass = (fragmentShader: string, uniforms: Record<string, THREE.IUniform>) 
 
 const SKY = /* glsl */ `
 uniform sampler2D uSky, uSkyNext; uniform vec3 uSkyColor, uSkyColorNext, uSun, uSunColor; uniform float uBlend;
-/** The color of the haze against the sky, and how far away it begins. */
-uniform vec4 uVeil;
+/** A color of its own for the haze, how much of it there is, and how far away the haze begins. */
+uniform vec4 uVeil; uniform float uVeiled;
 /** How far each sky is turned, and how hard its clouds stand out. */
 uniform vec2 uSkyShape, uSkyShapeNext;
 vec3 oneSky(sampler2D picture, vec2 shape, vec3 color, vec3 d, float blur) {
@@ -35,7 +35,8 @@ vec3 hazeColor(vec3 d) {
   float towards = max(0., dot(d, uSun));
   vec3 c = sky(normalize(vec3(d.x, .10 + max(0., d.y), d.z)), 6.) * .9 + uSunColor * (pow(towards, 5.) * .03 + pow(towards, 40.) * .05);
   float l = dot(c, vec3(.33)) / .34;
-  return uVeil.rgb * c / sqrt(1. + l * l);
+  c = mix(c, dot(c, vec3(.33)) * uVeil.rgb, uVeiled);
+  return c / sqrt(1. + l * l);
 }
 `;
 
@@ -101,7 +102,7 @@ void main() {
       float d = max(0., (1. - height * height) * body_ - (1. - rough) * 1.05) * 1.5 * uSteam * .13;
       if (d <= 0.) continue;
       float high = smoothstep(-1., 1., height);
-      vec3 lit = uSunColor * uVeil.rgb * phase * (.06 + .34 * high * high) * .5 + mix(haze * .55, above * .6, .4) * mix(skyOpen(q.y), 1., high) ;
+      vec3 lit = uSunColor * mix(vec3(1.), uVeil.rgb * .5, uVeiled) * phase * (.06 + .34 * high * high) * .5 + mix(haze * .55, above * .6, .4) * mix(skyOpen(q.y), 1., high) ;
       for (int k = 0; k < 5; k++) { vec3 to = uLamp[k].xyz - q; float r2 = dot(to, to), R = uLamp[k].w * 1.6; if (r2 < R * R) lit += uLampColor[k] * uLampPower * .9 * (1. - r2 / (R * R)) / (r2 * .1 + 1.5); }
       float through = exp(-d * step_);
       light += clear_ * (1. - through) * lit; clear_ *= through;
@@ -294,7 +295,7 @@ export class Painter {
     view.uData.value = this.world.textures[1];
     const u: Record<string, THREE.IUniform> = {
       ...shared, ...view,
-      uVeil: value(new THREE.Vector4(1, 1, 1, 0)), uDisc: value(0),
+      uVeil: value(new THREE.Vector4(1, 1, 1, 0)), uVeiled: value(0), uDisc: value(0),
       uSky: value(null), uSkyShape: value(new THREE.Vector2()), uSkyColor: value(new THREE.Vector3()),
       uSkyNext: value(null), uSkyShapeNext: value(new THREE.Vector2()), uSkyColorNext: value(new THREE.Vector3()),
       uRay: value(new THREE.Matrix4()), uView: value(new THREE.Matrix4()),
@@ -344,8 +345,9 @@ export class Painter {
     shared.uSteam.value = weather.steam;
     shared.uHaze.value = weather.haze;
     shared.uFill.value = weather.fill;
-    shared.uWindows.value = weather.windows;
+    shared.uWindows.value.fromArray(weather.windows);
     u.uVeil.value.set(...weather.veil.color, weather.veil.from);
+    u.uVeiled.value = weather.veil.much;
     u.uDisc.value = weather.disc;
     shared.uWet.value = weather.wet;
     shared.uRain.value = weather.rain;

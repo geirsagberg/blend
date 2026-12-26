@@ -50,7 +50,7 @@ const FRAGMENT_HEAD = /* glsl */ `
 layout(location = 1) out highp vec4 outData; // normal in the world (octahedral), how wet, and what it is: 1 world, 2 train, 3 the line, 4 Pim
 in vec3 vWorld; in vec3 vSpot; in vec3 vSpotNormal; in vec2 vCloth; flat in float vOne;
 uniform sampler2D uMap, uRelief, uRustMap;
-uniform float uTile, uBump, uRust, uStain, uGlow, uWet, uRain, uLampPower, uLure, uFill, uWindows; uniform vec2 uCatch; uniform vec3 uSun;
+uniform float uTile, uBump, uRust, uStain, uGlow, uWet, uRain, uLampPower, uLure, uFill; uniform vec3 uWindows; uniform vec2 uCatch; uniform vec3 uSun;
 uniform vec4 uLamp[${LAMPS}]; uniform vec3 uLampColor[${LAMPS}];
 ${AIR}
 vec2 oct(vec3 n) { n /= abs(n.x) + abs(n.y) + abs(n.z); return n.z >= 0. ? n.xy : (1. - abs(n.yx)) * vec2(n.x >= 0. ? 1. : -1., n.y >= 0. ? 1. : -1.); }
@@ -116,7 +116,7 @@ vec3 glowColor = diffuse;
   float h1 = hash(vec3(floor(vSpot.xz * .7 + .5), 3.) + vOne * 91.);
   vec2 pane = vec2(fract((abs(flatN.x) > .5 ? vSpot.z : vSpot.x) / 1.7 + .5), fract(vSpot.y / 2.1 + .4)) * 2. - 1.;
   float on1 = step(1. - uGlow, h1);
-  glowColor = room(pane * .85, normalize(cameraPosition - vWorld), fract(h1 * 57.)); glowing = on1 * (.5 + 1.3 * fract(h1 * 131.)) * uWindows;
+  glowColor = room(pane * .85, normalize(cameraPosition - vWorld), fract(h1 * 57.)); glowColor *= uWindows; glowing = on1 * (.5 + 1.3 * fract(h1 * 131.));
   diffuseColor.rgb = vec3(.015, .018, .02);
 #elif KIND == 2 // a wall of windows for buildings far away, drawn at the right size for its floors
   if (abs(flatN.y) < .5) {
@@ -132,7 +132,7 @@ vec3 glowColor = diffuse;
     vec2 bars = smoothstep(vec2(.03), vec2(.05), abs(vec2(kind2 < .7 ? r.x : (fract(r.x / .66 + .5) - .5) * .66, r.y - .35)));
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.018, .022, .026), inside); roughHere = mix(roughHere, .12, inside);
     float on = step(.66, h2) * inside * bars.x * bars.y;
-    glowColor = room(vec2(kind2 < .7 ? r.x : (fract(r.x / 2. + .5) - .5) * 2., r.y - .1), normalize(cameraPosition - vWorld), h2); glowing = on * 1.9 * uWindows;
+    glowColor = room(vec2(kind2 < .7 ? r.x : (fract(r.x / 2. + .5) - .5) * 2., r.y - .1), normalize(cameraPosition - vWorld), h2); glowColor *= uWindows; glowing = on * 1.9;
     bumpN = normalize(mix(bumpN, flatN, inside));
   }
 #elif KIND == 3 // thin amber glass on a lattice, lit through from behind
@@ -206,11 +206,11 @@ vec3 glowColor = diffuse;
   float tint12 = fract(vOne * 7.) * 5.;
   diffuseColor.rgb *= tint12 < 1.5 ? vec3(1.08, 1.03, .95) : tint12 < 2.5 ? vec3(1.18, .92, .62) : tint12 < 3.3 ? vec3(1.10, .74, .62) : tint12 < 4. ? vec3(.74, .92, .84) : vec3(.8);
 #elif KIND == 16 // in a room with a lamp. The first texture coordinate says how much of its light falls here.
-  glowColor = diffuseColor.rgb * vec3(1., .61, .24); glowing = vCloth.x;
+  glowColor = diffuseColor.rgb * vec3(1., .67, .28); glowing = vCloth.x;
 #elif KIND == 17 // stone floors, where a low sun falls in long streaks between the shadows of leaves and rails
   vec2 to17 = normalize(uSun.xz + 1e-4), run17 = vec2(dot(vWorld.xz, vec2(-to17.y, to17.x)), dot(vWorld.xz, to17));
-  float gap17 = smoothstep(.50, .60, noise(vec3(run17 * vec2(1.6, .28), 2.)) * .62 + noise(vec3(run17 * vec2(6., .7), 6.)) * .38);
-  sunHere = mix(1., gap17 * mix(1., 9., smoothstep(.5, .1, uSun.y)), smoothstep(.7, .95, flatN.y));
+  float gap17 = smoothstep(.42, .62, noise(vec3(run17 * vec2(2.3, .2), 3.)) * .65 + noise(vec3(run17 * vec2(5., .3), 6.)) * .35);
+  sunHere = mix(1., gap17 * mix(1., 15., smoothstep(.5, .1, uSun.y)), smoothstep(.7, .95, flatN.y));
 #elif KIND == 18 // concrete cast in panels: joints, tie holes, and damp that has run down from them
   if (abs(flatN.y) < .5) {
     vec2 size18 = vec2(2.4, 1.2), at18 = vec2(along, vSpot.y) / size18, id18 = floor(at18), in18 = (fract(at18) - .5) * size18;
@@ -303,7 +303,7 @@ export const shared = {
   uRift: { value: new THREE.Vector4(0, 0, 0, 1) },
   uWet: { value: 0 },
   uFill: { value: 1 },
-  uWindows: { value: 1 },
+  uWindows: { value: new THREE.Vector3(1, 1, 1) },
   uRain: { value: 0 },
   uLamp: { value: vec4s() },
   uLampColor: { value: Array.from({ length: LAMPS }, () => new THREE.Vector3()) },

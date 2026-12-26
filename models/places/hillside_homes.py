@@ -13,7 +13,7 @@ kit.PALETTE |= {
     "cast": "#a3988a", "room_wall": "#b99a72", "room_wood": "#6b452c", "room_cloth": "#c9b594", "room_dark": "#3a2a20", "room_leaf": "#a08a2c",
     "foliage": "#4d5b26", "foliage_dark": "#2a361b", "foliage_gold": "#8d8332",
     "petal_white": "#d8d0c0", "petal_violet": "#7a6496", "petal_pink": "#b06a7c",
-    "terracotta": "#a35a3a", "tomato": "#b4311a", "door_teal": "#3d6a6c", "door_blue": "#46647c", "homes_shutter": "#40513f", "homes_iron": "#3b3432",
+    "terracotta": "#a35a3a", "bulb": "#ffa040", "steps": "#6d6a5e", "tomato": "#b4311a", "door_teal": "#3d6a6c", "door_blue": "#46647c", "homes_shutter": "#40513f", "homes_iron": "#3b3432",
 }
 
 
@@ -224,12 +224,12 @@ def tint(rng, height, outer):
     return "foliage_dark" if k < 0.25 else "foliage" if k < 0.86 else "foliage_gold"
 
 
-def shrub(part, center, size, count, rng, leaf=0.16, fine=None, mat_of=tint):
+def shrub(part, center, size, count, rng, leaf=0.16, fine=None, mat_of=tint, inner=0.35):
     """Leaves all over a lump. They point outwards and hang a little."""
     c = Vector(center)
     for _ in range(count):
         d = Vector((rng.gauss(0, 1), rng.gauss(0, 1), rng.gauss(0.25, 1))).normalized()
-        outer = rng.uniform(0.35, 1) ** 0.5
+        outer = rng.uniform(inner, 1) ** 0.5
         bump = 0.82 + 0.3 * kit.noise.noise(d * 1.9 + c * 0.7)
         at = c + Vector((d.x * size[0], d.y * size[1], d.z * size[2])) * outer * bump
         along = d + Vector((rng.gauss(0, 0.55), rng.gauss(0, 0.55), rng.gauss(-0.1, 0.5)))
@@ -280,15 +280,16 @@ def hydrangea():
     for x, y, r in ((-0.52, 0.1, 0.075), (-0.33, -0.16, 0.085), (-0.08, 0.08, 0.08), (0.14, -0.2, 0.09), (0.3, 0.14, 0.07), (0.52, -0.08, 0.08)):
         c = Vector((x, y, 0.62 * (1 - (x / 0.95) ** 2) * (1 - (y / 0.6) ** 2) + rng.uniform(0.09, 0.16)))
         part.tube([c - Vector((0, 0, 0.25)), c], 0.006, "foliage", 4, caps=False)
-        for i in range(24):
-            up = 1 - 1.75 * (i + 0.5) / 24
+        for i in range(20):
+            up = 1 - 1.6 * (i + 0.5) / 20
             a, flat = i * 2.4, math.sqrt(1 - up * up)
             d = Vector((flat * math.cos(a), flat * math.sin(a), up))
+            d *= rng.uniform(0.75, 1.2)
             side = d.cross(Vector((0.3, 0.2, 1))).normalized()
             over = d.cross(side)
             for k in range(5):
                 t = TAU * k / 5 + i
-                blade(part, c + d * r, side * math.cos(t) + over * math.sin(t) + d * 0.35, d, 0.034, 0.03, "petal_white", 0.1)
+                blade(part, c + d * r, side * math.cos(t) + over * math.sin(t) + d * 0.35, d, 0.046, 0.044, "petal_white", 0.1)
     return part.build()
 
 
@@ -375,7 +376,7 @@ def citrus(seed, fruit):
     return part.build()
 
 
-def oak(seed):
+def oak(seed, leaves, leaf, sides):
     """A broad old tree 9 m tall with a flat crown and open branches, for the slope and its ridge."""
     part = Part(f"oak_{seed}")
     rng = random.Random(seed)
@@ -386,9 +387,9 @@ def oak(seed):
         r = rng.uniform(1.6, 3.2) if i < 8 else 0.4
         c = Vector((r * math.cos(a), r * math.sin(a), 7.6 - r * 0.6 + rng.uniform(-0.6, 0.6)))
         part.tube(bezier(trunk[4 + i % 4], trunk[7], (c.x * 0.6, c.y * 0.6, c.z - 1.6), c, 4), [0.2, 0.15, 0.11, 0.08, 0.04], "trunk", 5)
-        # A dark heart with leaves around it reads as a full crown from afar.
-        part.blob(c, (0.7, 0.7, 0.42), "foliage_dark", rings=4, sides=6)
-        shrub(part, c, (1.45, 1.45, 0.95), 32, rng, 0.85, fine=False, mat_of=lambda r, height, outer: tint(r, height - 0.35, outer))
+        # A dark, lumpy heart with leaves all over it reads as a full crown.
+        part.blob(c, (1, 1, 0.65), "foliage_dark", bumps=0.5, freq=1.6, seed=i, rings=sides - 3, sides=sides)
+        shrub(part, c, (1.5, 1.5, 1.05), leaves, rng, leaf, fine=False, mat_of=lambda r, height, outer: tint(r, height - 0.35, outer - 0.2), inner=0.55)
     return part.build()
 
 
@@ -467,7 +468,7 @@ def door(mat):
     part.box((-0.41, 0.145, 1.02), (0.05, 0.015, 0.2), "brass")
     part.tube([(-0.41, 0.15, 1.04), (-0.41, 0.1, 1.04)], 0.012, "brass", 8)
     part.blob((-0.41, 0.085, 1.04), (0.036, 0.03, 0.036), "brass", rings=8, sides=12)
-    part.box((0, 0.0, 0.0), (1.2, 0.36, 0.28), "limestone")
+    part.box((0, 0.0, 0.0), (1.2, 0.36, 0.28), "steps")
     return part.build()
 
 
@@ -480,7 +481,7 @@ def wall_lamp():
     part.tube([(0, 0, 0.32), (0, -0.03, 0.32)], 0.075, "homes_iron", 14)
     part.tube(bezier((0, -0.02, 0.34), (0, -0.1, 0.62), (0, -0.42, 0.66), (0, -0.44, 0.3), 14), 0.014, "homes_iron", 8)
     part.tube([(0, -0.44, 0.33), (0, -0.44, 0.25), (0, -0.44, 0.19), (0, -0.44, 0.13)], [0.035, 0.05, 0.07, 0.17], "homes_iron", 18, caps=False)
-    part.tube([(0, -0.44, 0.14), (0, -0.44, 0.0), (0, -0.44, -0.05)], [0.06, 0.055, 0.03], "lamp", 12)
+    part.tube([(0, -0.44, 0.14), (0, -0.44, 0.0), (0, -0.44, -0.05)], [0.06, 0.055, 0.03], "bulb", 12)
     for i in range(6):
         a = TAU * i / 6
         part.tube([(math.cos(a) * 0.075, -0.44 + math.sin(a) * 0.075, 0.14), (math.cos(a) * 0.07, -0.44 + math.sin(a) * 0.07, -0.05)], 0.004, "homes_iron", 4)
@@ -655,7 +656,9 @@ MODELS = {
     "hillside-homes-lavender": lavender,
     "hillside-homes-citrus": partial(citrus, 5, True),
     "hillside-homes-olive": partial(citrus, 11, False),
-    "hillside-homes-oak": partial(oak, 2),
+    "hillside-homes-oak": partial(oak, 2, 105, 0.42, 8),
+    # The same tree from afar.
+    "hillside-homes-oak-far": partial(oak, 2, 38, 0.66, 6),
     "hillside-homes-tomatoes": tomatoes,
     "hillside-homes-potted": partial(potted, 3),
     "hillside-homes-door-teal": partial(door, "door_teal"),

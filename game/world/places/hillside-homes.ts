@@ -20,7 +20,9 @@ const smooth = (from: number, to: number, at: number) => {
 };
 
 /** A gully between the homes, cut into the hill and laid out as terraces. The swing on the goods cable goes up through it. */
-const GULLY = { from: -65, to: -57.5, deep: 4.2 };
+const GULLY = { from: -65, to: -57.5, deep: 4.2, top: 35.5 };
+/** Where the slope behind the ridge is level with the top of the gully. */
+const BEHIND = 2 * ridgeAt((GULLY.from + GULLY.to) / 2) - HILL_FOOT - (GULLY.top - hillAt(HILL_FOOT)) / SLOPE;
 
 /** What fits in a hole in a wall: how wide and high it is, and how far over the floor it starts. */
 const FILLS: Record<string, { wide: number; high: number; sill: number; open?: boolean }> = {
@@ -226,8 +228,8 @@ function createMason({ build, trim, put, solid, mark, light }: Tools, roll: () =
     return c;
   };
 
-  /** A flight of steps down from the middle of a landing's edge. `way` is the angle it goes down along, and `body` how deep the concrete under it is. The walls begin after the first `skip` steps. */
-  const flight = (x: number, y: number, z: number, way: number, steps: number, { wide = 1.7, rise = 0.17, tread = 0.26, body = 2, walls = "", skip = 0 }) => {
+  /** A flight of steps down from the middle of a landing's edge. `way` is the angle it goes down along, and `body` how deep the concrete under it is. */
+  const flight = (x: number, y: number, z: number, way: number, steps: number, { wide = 1.7, rise = 0.17, tread = 0.26, body = 2, walls = "" }) => {
     const c = corner(x, y, z, way);
     for (let k = 0; k < steps; k++) {
       const top = -(k + 1) * rise;
@@ -237,19 +239,19 @@ function createMason({ build, trim, put, solid, mark, light }: Tools, roll: () =
       build("cast", c.box(0, top - rise - 0.2, (k + 0.5) * tread, wide, body, tread));
     }
     const [run, fall] = [steps * tread, steps * rise];
-    /** A bar that follows the steps from the one numbered `from`. */
-    const slant = (u: number, over: number, thick: number, high: number, from = 0): Box => barOf(c.point(u, over - high / 2 - from * rise, from * tread), c.point(u, over - high / 2 - fall, run), thick, high);
+    /** A bar that follows the steps. */
+    const slant = (u: number, over: number, thick: number, high: number): Box => barOf(c.point(u, over - high / 2, 0), c.point(u, over - high / 2 - fall, run), thick, high);
     solid.push({ ...slant(0, 0.02, wide, 0.3), surface: "stair" });
     // Walls with a sloping top, on the left, on the right or both.
     for (const [side, s] of [["l", -1], ["r", 1]] as const) {
       if (!walls.includes(side)) continue;
       const u = s * (wide / 2 + 0.13);
-      for (let k = skip; k < steps; k++) build("cast", c.box(u, 0.86 - (k + 1) * rise, (k + 0.5) * tread, 0.26, 0.9 + body, tread));
-      build("cast", slant(u, 1, 0.32, 0.26, skip));
+      for (let k = 0; k < steps; k++) build("cast", c.box(u, 0.86 - (k + 1) * rise, (k + 0.5) * tread, 0.26, 0.9 + body, tread));
+      build("cast", slant(u, 1, 0.32, 0.26));
       if (walls.includes("h")) {
         const hand = (w: number, up: number) => c.point(u - s * 0.22, up - (w / tread) * rise, w);
-        trim("homes_iron", barOf(hand(skip * tread - 0.1, 0.8), hand(run + 0.1, 0.8), 0.045));
-        for (const t of [0.15, 0.5, 0.85]) if (t > skip / steps) trim("homes_iron", barOf(hand(run * t, 0.78), c.point(u, 0.7 - fall * t, run * t), 0.025));
+        trim("homes_iron", barOf(hand(-0.1, 0.8), hand(run + 0.1, 0.8), 0.045));
+        for (const t of [0.15, 0.5, 0.85]) trim("homes_iron", barOf(hand(run * t, 0.78), c.point(u, 0.7 - fall * t, run * t), 0.025));
       }
     }
     return c;
@@ -264,7 +266,7 @@ function createMason({ build, trim, put, solid, mark, light }: Tools, roll: () =
 }
 
 function layOut(tools: Tools) {
-  const { build, trim, put, light, vents, hold } = tools;
+  const { build, trim, put, light, vents, hold, solid } = tools;
   const roll = random(41);
   const { corner, barOf, rail, weather, plant, home, flight, stepLamp, pane, flank } = createMason(tools, roll);
   const mine = (name: string, x: number, y: number, z: number, turn = 0, scale = 1) => put(`${NAME}-${name}`, { x, y, z, turn, scale });
@@ -302,13 +304,16 @@ function layOut(tools: Tools) {
   {
     const DEEP = 2.5;
     for (let z = -10; z > -180; z -= DEEP) {
-      const ridge = ridgeAt(z - DEEP / 2);
       const cut = z <= GULLY.to && z > GULLY.from ? GULLY.deep : 0;
-      const long = ((ridge - HILL_FOOT) * Math.hypot(1, SLOPE)) / 2;
+      const ridge = ridgeAt(cut ? (GULLY.from + GULLY.to) / 2 : z - DEEP / 2);
+      const whole = ((ridge - HILL_FOOT) * Math.hypot(1, SLOPE)) / 2;
       // Up from the street, and down again behind the ridge.
       for (const way of [1, -1]) {
         const turn = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), way * Math.atan(SLOPE));
-        build("hillside", { center: at(way * long, -20, 0).applyQuaternion(turn).add(at(way > 0 ? HILL_FOOT : 2 * ridge - HILL_FOOT, GROUND - 1.5 - cut, z - DEEP / 2)), half: at(long, 20, DEEP / 2), turn, surface: "hillside" });
+        // Behind the ridge the ground starts level with the lookout at the top of the gully.
+        const back = way < 0 && cut > 0;
+        const long = back ? whole - ((BEHIND - ridge) * Math.hypot(1, SLOPE)) / 2 : whole;
+        build("hillside", { center: at(way * long, -20, 0).applyQuaternion(turn).add(at(way > 0 ? HILL_FOOT : 2 * ridge - HILL_FOOT, GROUND - 1.5 - (back ? 0 : cut), z - DEEP / 2)), half: at(long, 20, DEEP / 2), turn, surface: "hillside" });
       }
     }
   }
@@ -321,7 +326,7 @@ function layOut(tools: Tools) {
   plant(teal, -2, 4.1, 3.25, 0.1, true, 0.7);
   teal.put("spill", -4.0, 3.24, 0.06, 0, 0.8);
   teal.put("wall-lamp", -3.5, 2.12, 0, 0, 1.2);
-  teal.light(-3.5, 2.05, 0.56, 7, AMBER, 1.3);
+  teal.light(-3.5, 2.05, 0.56, 7, AMBER, 0.95);
   weather(teal, 1.4, 3.2, 0.014, 5.4, 2.6, 0, 1.6, [["kitchen", 0], ["tall", 2.75]]);
   weather(teal, -3.6, 3.2, 0.014, 1.2, 2.6, 0, 2);
   teal.put("climber", -1.3, 0.02, 0.02);
@@ -344,7 +349,6 @@ function layOut(tools: Tools) {
   mine("hydrangea", 152.45, DOOR + 0.12, -38.3, 0.1, 1.05);
   mine("hydrangea", 152.2, DOOR + 0.08, -38.75, 2.9, 0.95);
   weather(corner(152.35, DOOR, -37.8, 0), 0, 0.45, 0.012, 1.4, 0.45);
-  rail(at(155.34, DOOR, LIP), at(155.34, DOOR, -38.06));
   rail(at(155.34, DOOR, -38.06), at(156.9, DOOR, -38.06));
   // Beside the steps the garden wall is as high as the landing.
   bed(155.3, 158.2, -41.3, -38.1, HIGH_WALL, 9);
@@ -355,17 +359,19 @@ function layOut(tools: Tools) {
   mine("post-near", 153.3, DOOR, -38.35);
   mine("post-far", 156.8, DOOR - 0.3, -38.75);
   mine("washing-near", 153.3, DOOR + 2.18, -38.35, 0.115);
-  // The hand rail follows the steps down and along the wall behind them.
-  trim("homes_iron", barOf(at(155.2, HIGH_WALL + 0.3, -39.4), at(155.2, HIGH_WALL + 0.3, -40.98), 0.045));
 
   // ---------------------------------------------------------------- the stair down
   const [HIGH, MID, LOW, LANE] = [0, 2.04, 4.08, 6.12].map((down) => DOOR - 0.85 - down);
-  flight(154.4, DOOR, LIP, Math.PI, 5, { wide: 1.8, tread: 0.42, body: 4, walls: "lh", skip: 2 });
+  flight(154.4, DOOR, LIP, Math.PI, 5, { wide: 1.8, tread: 0.42, body: 4 });
   block(153, 155.3, -41.1, -39.4, HIGH, 9);
   paved(153, 155.3, -41.1, -39.4, HIGH);
   // The wall behind it carries the hand rail and the lamps.
   block(153, 155.4, -41.4, -41.1, HIGH + 0.95, 9);
   build("cast", boxAt(154.2, HIGH + 1, -41.25, 2.6, 0.1, 0.38));
+  // The hand rail follows the steps down the garden wall, and goes on along the wall behind them.
+  const hand = [at(155.2, DOOR + 0.92, -38), at(155.2, HIGH + 0.8, -39.45), at(155.2, HIGH + 0.8, -40.98)];
+  for (let i = 1; i < hand.length; i++) trim("homes_iron", barOf(hand[i - 1], hand[i], 0.05));
+  for (const [y, z] of [[DOOR + 0.5, -38.5], [HIGH + 0.8, -39.6], [HIGH + 0.8, -40.7]]) trim("homes_iron", boxAt(155.26, y, z, 0.13, 0.04, 0.04));
   const behind = corner(154.15, HIGH, -41.1, 0);
   stepLamp(behind, 0, 0.55, 0, 1);
   weather(behind, 0, 0.9, 0.012, 2.2, 0.88);
@@ -518,7 +524,7 @@ function layOut(tools: Tools) {
       if (x > 144 && x < 197 && z < -50 && z > GULLY.from - 0.6) z = GULLY.from - 0.6 - roll() * 0.5;
       const spot = z - wide / 2;
       z -= wide + (roll() < 0.35 ? 3 + roll() * 5 : roll() * 0.8);
-      if (taken(x, spot, wide + 1) || spot - wide / 2 < -171 || x > ridgeAt(spot) - 9) continue;
+      if (taken(x, spot, wide + 1) || spot - wide / 2 < -171 || x > ridgeAt(spot) - 21) continue;
       const tall = roll() < 0.24 ? 2 : 1;
       const y = hillAt(x) + 3.6 + roll() * 1.6;
       const floors = tall === 2 ? [FRONTS[(pick + 4) % FRONTS.length][0] < wide ? FRONTS[(pick + 4) % FRONTS.length][1] : holes, holes] : [holes];
@@ -551,30 +557,53 @@ function layOut(tools: Tools) {
       if (roll() < 0.6) build("cast", edge.box(0, 0.6, -0.12, wide - 0.6, 0.6, 0.24));
       else rail(edge.point(-wide / 2 + 0.4, 0, -0.1), edge.point(wide / 2 - 0.4, 0, -0.1), 1.05, 0.65);
       plant(edge, -wide / 2 + 0.3, wide / 2 - 0.3, 0.15, 0, false);
-      if (roll() < 0.22) mine("oak", x - front * 0.6, y - 0.4, spot + (roll() - 0.5) * (wide - 2), roll() * 6, 0.32 + roll() * 0.2);
+      if (roll() < 0.22) mine("oak-far", x - front * 0.6, y - 0.4, spot + (roll() - 0.5) * (wide - 2), roll() * 6, 0.32 + roll() * 0.2);
     }
   }
 
   // ---------------------------------------------------------------- woods between them and over the ridge
-  const oak = (x: number, z: number, size: number) => mine("oak", x, hillAt(x) - 0.4, z, roll() * 6, size);
-  for (let i = 0; i < 28; i++) {
+  const oak = (x: number, z: number, size: number) => mine(z < -72 ? "oak-far" : "oak", x, hillAt(x) - 0.4, z, roll() * 6, size);
+  for (let i = 0; i < 46; i++) {
     const z = -19 - roll() * 152;
-    const x = ridgeAt(z) - 1 - roll() ** 1.5 * 34;
-    if (!taken(x, z, 3)) oak(x, z, 0.65 + roll() * 0.45);
+    const x = ridgeAt(z) - 5 - roll() * 17;
+    if (z < GULLY.from - 3 || z > GULLY.to + 3) oak(x, z, 0.5 + roll() * 0.35);
   }
-  // Where the ridge dips they stand close together.
-  for (let z = -11; z > -48; z -= 1.9) {
-    for (const back of [roll() * 9, -roll() * 16]) {
-      const x = ridgeAt(z) - Math.abs(back);
-      mine("oak", ridgeAt(z) - back, hillAt(x) - 0.6, z, roll() * 6, 0.7 + roll() * 0.4);
-    }
+  // Along the ridge they stand one by one, with sky between the crowns.
+  for (let z = -11; z > -171; z -= 9 + roll() * 7) {
+    if (z < GULLY.from - 1.5 || z > GULLY.to + 1.5) oak(ridgeAt(z) - roll() * 3, z, 0.85 + roll() * 0.45);
   }
-  // Further off, the plain trees of the other hills cover the rest of the slope, over the ridge and down behind it.
-  for (let i = 0; i < 260; i++) {
-    const z = i % 3 ? -12 - roll() * 158 : -8 - roll() * 40;
-    const back = roll() * 44 - 14;
-    const x = ridgeAt(z) - back;
-    if (x > 192) put("far-tree", { x, y: hillAt(ridgeAt(z) - Math.abs(back)) - 1.2, z, turn: roll() * 6, scale: 1.1 + roll() * 0.9 });
+  // Undergrowth covers the ground between them.
+  for (let i = 0; i < 170; i++) {
+    const z = -12 - roll() * 158;
+    const x = ridgeAt(z) - 22 + roll() * 18;
+    if (z < GULLY.from - 1 || z > GULLY.to + 1) put("bush", { x, y: hillAt(x) - 0.3, z, turn: roll() * 6, scale: 1.3 + roll() * 1.4 });
+  }
+  // The plain trees of the other hills cover the slope behind it, lower down so that they do not fill the gaps.
+  for (let i = 0; i < 120; i++) {
+    const z = -8 - roll() * 162;
+    const down = 17 + roll() * 20;
+    put("far-tree", { x: ridgeAt(z) + down, y: hillAt(ridgeAt(z) - down) - 1.2, z, turn: roll() * 6, scale: 1.1 + roll() * 0.7 });
+  }
+  // South of the gully the ridge climbs fast. Trees stand on every step of its back.
+  for (let i = 0; i < 70; i++) {
+    const z = -14 - roll() * 40;
+    const back = 9 + roll() * 16;
+    put("far-tree", { x: ridgeAt(z) + back, y: hillAt(ridgeAt(z) - back) - 1.5, z, turn: roll() * 6, scale: 0.9 + roll() * 0.8 });
+  }
+  // Shrubs hang where one step of the ridge meets the next.
+  for (let i = 0; i < 90; i++) {
+    const z = -12.5 - 2.5 * Math.floor(roll() * 15);
+    const [high, low] = [ridgeAt(z + 1.25), ridgeAt(z - 1.25)];
+    const x = low + roll() * 26;
+    const [y0, y1] = [hillAt(2 * low - x), hillAt(Math.min(x, 2 * high - x))];
+    put("bush", { x, y: y0 + (y1 - y0) * roll() - 0.8, z: z - 0.1, turn: roll() * 6, scale: 1.8 + roll() * 1.4 });
+  }
+  // Low scrub hides the edge of the ridge.
+  for (let z = -48; z > -171; z -= 1.3 + roll()) if (z < GULLY.from - 0.5 || z > GULLY.to + 0.5) put("bush", { x: ridgeAt(z) - roll() * 1.5, y: hillAt(ridgeAt(z)) - 0.9, z, turn: roll() * 6, scale: 0.9 + roll() * 0.6 });
+  // Scrub on the open slopes on both sides of the gully.
+  for (let i = 0; i < 110; i++) {
+    const [x, z] = [168 + roll() * 28, i % 3 ? -57 + roll() * 17 : -66 - roll() * 10];
+    put("bush", { x, y: hillAt(x) - 0.3, z, turn: roll() * 6, scale: 1.4 + roll() * 1.6 });
   }
   for (let i = 0; i < 22; i++) {
     const [x, z] = [125 + roll() * 58, -62 - roll() * 106];
@@ -601,12 +630,18 @@ function layOut(tools: Tools) {
     mine("olive", 140.6, COURT, -57.6, 3, 1);
     for (const [x, z] of [[140.2, -60.4], [147.9, -59.7], [140.2, -64.4]]) mine("potted", x, COURT, z, x, 1.3);
     // From the lane down to the court.
-    flight(139.5, 8.4, -54.3, -VALLEY, 42, { wide: 1.6, rise: 7.2 / 42, tread: 0.225, body: 3 });
-    rail(at(139.6, 8.4, -55.05), at(148.95, COURT, -55.05), 1, 0.3);
+    flight(139.5, 8.4, -54.3, -VALLEY, 42, { wide: 1.6, rise: 7.2 / 42, tread: 0.2, body: 3 });
+    rail(at(139.6, 8.4, -55.05), at(147.8, COURT, -55.05), 1, 0.3);
     bed(139.5, 145.4, -53.5, -52.3, 8.2, -4);
     grow(140, 145, -53.2, -52.6, 8.2, 6, 0.9);
 
-    const LAST = 11;
+    const LAST = 12;
+    const climb = (x: number, top: number) => {
+      for (let k = 0; k < 15; k++) {
+        const up = (SLOPE * RUN * (k + 1)) / 15;
+        trim("steps", boxAt(x + (k + 0.5) * (RUN / 15) - RUN, top - SLOPE * RUN + up, -62.1, RUN / 15 + 0.03, up + 0.2, 1.5));
+      }
+    };
     for (let i = 0; i < LAST; i++) {
       const [x0, top] = [FOOT + RUN * i, topOf(i)];
       const near = i < 10;
@@ -639,11 +674,34 @@ function layOut(tools: Tools) {
         else mine("spill", x0 - 0.04, top + 0.3, -58.4 - roll() * 0.6, VALLEY, 1);
       }
       // The stair climbs from terrace to terrace, all the way to the woods.
-      for (let k = 0; k < 15; k++) build("steps", boxAt(x0 + (k + 0.5) * (RUN / 15) - RUN, top - SLOPE * RUN * (1 - (k + 1) / 15), -62.1, RUN / 15 + 0.03, 0.9, 1.5));
+      climb(x0, top);
     }
-    const [low, high] = [at(FOOT - RUN, COURT, -62.1), at(FOOT + RUN * (LAST - 1), topOf(LAST - 1), -62.1)];
-    const ramp = barOf(low, high, 1.5, 0.3);
-    build("steps", { ...ramp, center: ramp.center.clone().add(at(0, -0.14, 0)), surface: "stair" });
+    const [low, high] = [at(FOOT - RUN, COURT, -62.1), at(FOOT + RUN * LAST, GULLY.top, -62.1)];
+    // Thick enough that nobody can slip in under it.
+    const under = at(SLOPE, -1, 0).setLength(1.46);
+    solid.push({ ...barOf(low.add(under), high.add(under), 1.5, 3), surface: "stair" });
+
+    // At the top, a lookout where the water springs from a basin.
+    {
+      const x0 = FOOT + RUN * LAST;
+      const top = GULLY.top;
+      const x1 = BEHIND;
+      block(x0, x1, GULLY.from, GULLY.to, top, top - 8);
+      paved(x0, x1, GULLY.from + 0.1, GULLY.to - 0.1, top);
+      climb(x0, top);
+      for (const [z, high] of [[GULLY.from - 0.1, 40.1], [GULLY.to + 0.1, 36.5]]) {
+        build("cast", boxAt((x0 + x1) / 2, high, z, x1 - x0, high - top + 2, 0.4));
+        trim("cast", boxAt((x0 + x1) / 2, high + 0.08, z, x1 - x0 + 0.04, 0.12, 0.56));
+      }
+      build("cast", boxAt(x0 + 1.2, top + 0.45, -60.4, 2.4, 0.5, 1.7));
+      trim("pond", boxAt(x0 + 1.15, top + 0.46, -60.4, 2.1, 0.03, 1.2));
+      trim("fall", boxAt(x0 - 0.05, top + 0.42, -60.4, 0.05, SLOPE * RUN + 0.2, 0.72));
+      mine("olive", x0 + 3.1, top, -58.5, 2, 1.3);
+      mine("potted", x0 + 0.7, top, -64.3, 0, 1.4);
+      const wall = corner(x0 + 2, top, GULLY.from + 0.11, 0);
+      weather(wall, 0, 4.6, 0.012, 4, 4.4);
+      stepLamp(wall, 0, 1.3, 0, 0.5);
+    }
 
     // The walls on the sides.
     flank(corner(148.5, 0, -53.42, Math.PI), 6, 14, 2, () => COURT, 0.5);
@@ -725,6 +783,6 @@ export const hillsideHomes: Place = {
     eye: { stand: [153.55, 17.4, -35.75], yaw: -0.32, pitch: -0.14, weather: "sunset" },
   },
   shapes,
-  shadowless: ["oak", "spill", "bush", "bush-pink", "bush-white", "lavender", "climber", "wisteria"].map((name) => `${NAME}-${name}`),
+  shadowless: ["oak", "oak-far", "spill", "bush", "bush-pink", "bush-white", "lavender", "climber", "wisteria"].map((name) => `${NAME}-${name}`),
   layOut,
 };

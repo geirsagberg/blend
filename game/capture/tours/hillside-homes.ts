@@ -7,12 +7,13 @@ const START: Tour["start"] = [171, 27, -29];
 /** A straight line from the top roof to the lowest one: garden walls, the stair, the lane and the gangway. */
 const DOWN = new Vector3(131, 6, -44.5);
 const ROUND = new Vector3(128.2, 6, -47.4);
-const LEAP = new Vector3(128.8, 6, -49.8);
+const LEAP = new Vector3(127.6, 6, -49.2);
 /** The stretch of the cable to catch, and where to let it take Pim. */
-const CATCH = new Vector3(159.1, 37.4, -51.2);
-const TOP = new Vector3(179.7, 28, -57.4);
-/** Back down over the stair, the court and the city. */
-const VIEW = new Vector3(140, 6, -63);
+const CATCH = new Vector3(159.5, 37.4, -50.9);
+const TOP = new Vector3(177.5, 28, -61);
+/** From the edge of the lookout, back over the gully and the city. */
+const EDGE = new Vector3(194.8, 35.5, -62.2);
+const VIEW = new Vector3(100, 10, -66);
 
 const angle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -55,7 +56,7 @@ function createBot() {
       lookAt(p, TOP, 3);
       // Let go on the way up.
       const rise = p.rope ? (p.rope.point.y - p.position.y - EYE) / p.rope.length : 1;
-      if (p.rope && p.rope.age > 0.7 && p.velocity.y > 0 && rise < 0.77) {
+      if (p.rope && p.rope.age > 0.7 && p.velocity.y > 0 && rise < 0.5) {
         input.hook = false;
         part = "land";
       }
@@ -63,7 +64,11 @@ function createBot() {
       if (p.grounded) part = "view";
     } else {
       lookAt(p, VIEW);
-      input.move.y = 0;
+      // Walk to the edge, whichever way the head is turned.
+      const [dx, dz] = [EDGE.x - p.position.x, EDGE.z - p.position.z];
+      const pace = 0.7 / Math.max(1.5, Math.hypot(dx, dz));
+      const [sin, cos] = [Math.sin(input.yaw), Math.cos(input.yaw)];
+      input.move = { x: (dx * cos - dz * sin) * pace, y: (-dx * sin - dz * cos) * pace };
     }
     return input;
   };

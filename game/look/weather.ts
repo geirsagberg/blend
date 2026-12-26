@@ -26,10 +26,10 @@ export type Weather = {
   exposure: number;
   /** How much more soft light the sky gives than its picture shows. */
   fill?: number;
-  /** How many meters of clear air there are before the haze begins, and what color it has against the sky. */
+  /** How many meters of clear air there are before the haze begins, and the color it has instead of the one of the sky. */
   veil?: { from: number; color: [number, number, number] };
-  /** How bright the lit windows of the city are. */
-  windows?: number;
+  /** The color and strength of the lit windows of the city. */
+  windows?: [number, number, number];
   /** How bright the sun's disc is. Without it the disc fades with the sun, as behind clouds. */
   disc?: number;
 };
@@ -38,7 +38,7 @@ export const WEATHERS = {
   storm: {
     sky: "storm", turn: 0.1, skyColor: [0.65, 0.96, 1.02], skyPower: 0.5, drama: 2.1,
     sun: { around: 35, up: 38, color: [0.75, 0.95, 0.95], power: 0.35 },
-    haze: 0.75, steam: 0.6, rain: 1, wet: 1, lamps: 1.25, exposure: 1.1,
+    haze: 2.4, steam: 0.6, rain: 1, wet: 1, lamps: 1.25, exposure: 1.1,
   },
   afternoon: {
     sky: "afternoon", turn: 0.0, skyColor: [1.0, 0.97, 0.95], skyPower: 0.8, drama: 1,
@@ -52,10 +52,10 @@ export const WEATHERS = {
   },
   /** The last sun under broken lilac cloud, straight down the estuary. */
   sunset: {
-    sky: "lilac", turn: 0, skyColor: [0.98, 1.02, 1.12], skyPower: 0.29, drama: 1,
+    sky: "lilac", turn: 0, skyColor: [1.05, 1.0, 1.06], skyPower: 0.29, drama: 1,
     sun: { around: -12, up: 10, color: [1.0, 0.46, 0.13], power: 4.5 },
-    haze: 0.75, steam: 0.08, rain: 0, wet: 0.45, lamps: 1.2, exposure: 0.95, fill: 2.6,
-    veil: { from: 60, color: [0.46, 0.5, 0.86] }, windows: 0.5, disc: 0,
+    haze: 2.4, steam: 0.08, rain: 0, wet: 0.45, lamps: 1.2, exposure: 0.95, fill: 2.6,
+    veil: { from: 85, color: [0.44, 0.4, 0.68] }, windows: [0.55, 0.4, 0.2], disc: 0,
   },
 } satisfies Record<string, Weather>;
 
@@ -75,7 +75,7 @@ const mixed = (a: number[], b: number[], t: number) => a.map((v, i) => mix(v, b[
 /** A weak sun is one behind clouds, so its disc fades much faster than its light. */
 const discOf = ({ disc, sun }: Weather) => disc ?? Math.min(1, ((sun.power * (sun.color[0] + sun.color[1] + sun.color[2])) / 3) ** 3);
 /** Everything between two weathers but their skies, which are blended as pictures. */
-export function between(a: Weather, b: Weather, t: number): Required<Omit<Weather, "sky" | "turn" | "skyColor" | "skyPower" | "drama">> {
+export function between(a: Weather, b: Weather, t: number) {
   return {
     sun: { around: mix(a.sun.around, b.sun.around, t), up: mix(a.sun.up, b.sun.up, t), color: mixed(a.sun.color, b.sun.color, t), power: mix(a.sun.power, b.sun.power, t) },
     haze: mix(a.haze, b.haze, t),
@@ -85,8 +85,8 @@ export function between(a: Weather, b: Weather, t: number): Required<Omit<Weathe
     lamps: mix(a.lamps, b.lamps, t),
     exposure: mix(a.exposure, b.exposure, t),
     fill: mix(a.fill ?? 1, b.fill ?? 1, t),
-    veil: { from: mix(a.veil?.from ?? 0, b.veil?.from ?? 0, t), color: mixed(a.veil?.color ?? [1, 1, 1], b.veil?.color ?? [1, 1, 1], t) },
-    windows: mix(a.windows ?? 1, b.windows ?? 1, t),
+    veil: { from: mix(a.veil?.from ?? 0, b.veil?.from ?? 0, t), color: (b.veil ?? a.veil)?.color ?? [1, 1, 1], much: mix(a.veil ? 0.8 : 0, b.veil ? 0.8 : 0, t) },
+    windows: mixed(a.windows ?? [1, 1, 1], b.windows ?? [1, 1, 1], t),
     disc: mix(discOf(a), discOf(b), t),
   };
 }
