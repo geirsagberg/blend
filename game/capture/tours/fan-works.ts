@@ -36,9 +36,9 @@ const LEGS: Leg[] = [
   { to: at(34, -7, 29.9), look: at(18, -6, 35), near: 1.6 },
   { to: at(28.4, -7, 30.1), look: at(12, -5.6, 28), near: 0.8, pace: 0.44 },
   { to: at(28.2, -7, 27), look: at(20, -5.4, 0), near: 1.4 },
-  { to: at(28.2, -7, 20.4), look: at(22, -5.6, 0), near: 0.6 },
-  { to: at(28.2, -7, 13), look: at(20, -6, 0), jump: () => true, near: 1 },
-  { to: at(28.2, -7, 10), look: at(6, -4, -6), near: 0 },
+  { to: at(28.2, -7, 13.2), look: at(22, -5.6, 0), near: 0.6 },
+  { to: at(28.2, -7, 8.2), look: at(20, -6, 0), jump: () => true, near: 1 },
+  { to: at(28.2, -7, 7.8), look: at(6, -4, -6), near: 0 },
 ];
 
 export const fanTour: Tour = {

@@ -44,7 +44,7 @@ precision highp sampler3D;
 uniform vec3 shaft; uniform mat3 basis; uniform float angle; uniform sampler3D uClouds;
 const vec3 gold = vec3(1., .43, -.15);
 /** The yellow light sits in the mist behind the blades. */
-const vec3 SOURCE = vec3(16., -8., -11.);
+const vec3 SOURCE = vec3(21.5, -7., -11.);
 /** Noise with one bump in every meter. */
 vec2 cloud(vec3 q) { return texture(uClouds, q / 8.).rg; }
 
@@ -53,9 +53,9 @@ float beam(vec3 q) {
   vec2 at = mix(SOURCE.xy, q.xy, -SOURCE.z / (-SOURCE.z + max(0., q.z)));
   float r = length(at), blur = .3 + max(0., q.z) * .13;
   float t = clamp((r - 3.75) / 25.95, 0., 1.);
-  float a = atan(at.y, at.x) - angle + .04 * sin(t * 3.14159);
+  float a = atan(at.y, at.x) - angle - .36 * (t - .5);
   float off = (fract(a * .95493 + .5) - .5) * 1.0472 * r;
-  float edge = abs(off) - (1.4 + 4.1 * t + .8 * sin(t * 3.14159));
+  float edge = abs(off) - (1.4 + 3.2 * sin(2.51327 * pow(t, .9)));
   return smoothstep(-blur, blur, edge) * smoothstep(3., 5., r);
 }
 /** Yellow light that arrives at a point. */
@@ -78,7 +78,7 @@ float swell_(vec2 q, float t, bool fine) {
   return (h - .85) * mix(.95, 1.15, inside);
 }
 /** The mean level climbs a little where the swell is squeezed into the duct. */
-float level_(float z) { return 2.6 * smoothstep(33., 12., z); }
+float level_(float z) { return .6 + 2. * smoothstep(33., 12., z); }
 `;
 
 const vertexShader = /* glsl */ `
@@ -146,7 +146,7 @@ void main() {
     float d = length((hit.xy - SOURCE.xy) * vec2(.8, .7));
     float past = p.z > 0. ? beam(p + R * (-p.z / R.z)) : 1.;
     float shown = exp(-d * d / mix(620., 170., inside)) * mix(1.9, smoothstep(-9., 6., p.x), inside) * past * step(length(hit.xy), 34.);
-    c += mix(vec3(1., .37, -.12), gold, inside) * shown * mix(.05 + fresnel, .008 + 1.3 * fresnel, inside) * mix(9., 5.2, inside) * smoothstep(.45, .64, glint) * mix(1., smoothstep(9., 26., away), inside);
+    c += mix(vec3(1., .37, -.12), gold, inside) * shown * mix(.05 + fresnel, .008 + 1.3 * fresnel, inside) * mix(10., 6., inside) * smoothstep(mix(.42, .45, inside), mix(.60, .64, inside), glint) * mix(1., smoothstep(9., 26., away), inside);
   }
   float lit = glowAt(p + vec3(0., 1., 0.));
   c += gold * lit * .16 * pow(max(0., dot(N, normalize(SOURCE - p))), 6.);
@@ -222,11 +222,11 @@ void main() {
     near_ *= mix(.16, .75, smoothstep(-34., -8., p.z) * smoothstep(-14., 4., p.y));
   #endif
   #ifdef WALL
-    near_ *= .6;
+    near_ *= .3;
   #endif
   float facing = max(0., dot(N, lead)), wrap = max(0., dot(N, lead) * .6 + .4);
   c = base * (dusk * (1.3 + .9 * N.z) + warm * (5.5 + 4. * N.y));
-  c += base * gold * near_ * (13. * facing + 4. * wrap) * mix(1., .55, smoothstep(-6., -16., p.y) * smoothstep(20., 0., abs(p.z + 4.)));
+  c += base * gold * near_ * (8. * facing + 3. * wrap) * mix(1., .55, smoothstep(-6., -16., p.y) * smoothstep(20., 0., abs(p.z + 4.)));
   c += base * uAirLight * .5 * front * max(0., N.z);
   // Shine: mist mirrored in wet steel, and the long gleam of dusk from the mouth.
   vec3 R = reflect(-V, N);
@@ -236,7 +236,7 @@ void main() {
   // An edge with the light behind it burns.
   float rim = pow(1. - abs(dot(N, V)), 4.) * pow(max(0., dot(-V, normalize(SOURCE - eye))), 3.);
   #ifdef ROTOR
-    c *= .3;
+    c *= .2;
     #ifdef EDGE
       c += gold * (.05 + 1.1 * smoothstep(-.35, .5, dot(N, normalize(vec3(SOURCE.xy, -9.) - p)))) * .55 * (.35 + .65 * rust);
     #endif
@@ -253,7 +253,7 @@ void main() {
     vec3 to = uLampAt[i] - p; float d2 = dot(to, to);
     if (d2 > 90.) continue;
     float fall = pow(1. - d2 / 90., 2.), at_ = max(0., dot(N, normalize(to)));
-    c += vec3(1., .57, .17) * fall * smoothstep(.02, .12, d2) * (base * (9. * at_ + 1.2) + gloss * .10 * pow(max(0., dot(R, normalize(to))), 24.) * fleck) / (.35 + d2);
+    c += vec3(1., .60, .24) * fall * smoothstep(.02, .12, d2) * (base * (6. * at_ + 1.) + gloss * .10 * pow(max(0., dot(R, normalize(to))), 24.) * fleck) / (.35 + d2);
   }
   #ifdef GRATE
     // Wet bars around dark holes. Light runs down them towards the eye.
@@ -294,10 +294,12 @@ uniform highp sampler2D uDepth; uniform sampler2D uData; uniform vec2 uPixel; un
 ${AIR}
 ${CHAMBER}
 const float R = 31.4, FAR_ = -44., NEAR_ = 40.;
+/** Whether the eye is out in the harbor, from 0 to 1. */
+float outside;
 float body(vec3 q, out float spray, out float smoke) {
   // The bank behind the blades has two hearts: a large one by the right wall and one around the shaft.
-  vec3 e = (q - SOURCE) / vec3(12., 17., 10.), f = (q - vec3(-4., 6., -13.)) / vec3(17., 13., 9.);
-  float bank_ = max(exp(-dot(e, e) * 1.2), .85 * exp(-dot(f, f) * 1.2));
+  vec3 e = (q - SOURCE) / vec3(10., 16., 10.), f = (q - vec3(-4., 6., -13.)) / vec3(17., 13., 9.);
+  float bank_ = max(exp(-dot(e, e) * 1.2), mix(.25, 1.3, outside) * exp(-dot(f, f) * 1.2));
   float low = smoothstep(-13., -27., q.y);
   float d = .0009 * smoothstep(38., 10., q.z) * (1. + 2. * low);
   spray = smoke = 0.;
@@ -306,12 +308,12 @@ float body(vec3 q, out float spray, out float smoke) {
   vec3 s = q * vec3(.10, .085, .10) + vec3(.05, -.07, .10) * uTime;
   vec2 big = cloud(s * .7), mid = cloud(s * 2.2 + vec3(big.r, big.g, 0.) * 1.6), small = cloud(s * 6.4 + vec3(mid.g, mid.r, big.g) * 1.2);
   float torn = big.r * .40 + mid.r * .38 + small.r * .22;
-  d += bank_ * smoothstep(.45, .60, torn + bank_ * .12) * .36 * mix(.05, 1., smoothstep(0., -7., q.z));
+  d += bank_ * smoothstep(.47, .64, torn + bank_ * .10) * .32 * smoothstep(-1., -7., q.z);
   // Smoke that the light does not get through, drifting around the bank and past the edges of the blades.
   smoke = smoothstep(.49, .62, big.g * .40 + mid.g * .38 + small.g * .22) * smoothstep(.02, .3, bank_) * smoothstep(9., -1., q.z) * .20;
   // Spray where the swell breaks against the walls.
   float wall = smoothstep(9., 1., sqrt(max(0., 990. - q.y * q.y)) - abs(q.x));
-  spray = low * low * (.10 + wall) * smoothstep(.50, .64, mid.r * .42 + big.g * .28 + small.g * .30) * smoothstep(NEAR_, 27., q.z) * smoothstep(-60., -20., q.z) * .22;
+  spray = low * low * (.10 + wall) * smoothstep(.50, .64, mid.r * .42 + big.g * .28 + small.g * .30) * smoothstep(NEAR_, 27., q.z) * smoothstep(-60., -20., q.z) * .30;
   return d;
 }
 void main() {
@@ -331,7 +333,7 @@ void main() {
   t0 = max(t0, min(z0, z1)); t1 = min(t1, max(z0, z1));
   if (t1 <= t0) discard;
   // Seen from the harbor, the damp air on the way turns the glow amber and fills the whole ring with it.
-  float outside = smoothstep(34., 62., eye.z);
+  outside = smoothstep(34., 62., eye.z);
   float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));
   // Steps of about two meters, and never more than thirty.
   int steps = clamp(int((t1 - t0) / 1.9), 6, 30);
@@ -340,14 +342,15 @@ void main() {
     vec3 q = eye + dir * (t0 + (float(i) + jitter) * step_);
     float spray, smoke, d = body(q, spray, smoke);
     if (d + spray + smoke < .0004) continue;
-    d += .0045 * outside * smoothstep(30., 6., q.z); spray *= 1. + 1.6 * outside;
+    d += .020 * outside * smoothstep(3., -6., q.z); spray *= 1. + 1.6 * outside;
     float glow = glowAt(q);
-    vec3 e = q - SOURCE; float heart = exp(-dot(e, e) / 190.);
+    vec3 e = q - SOURCE; float heart = exp(-dot(e, e) / 140.);
     // Billows shade themselves: it is darker where there is more mist on the way to the light.
     vec3 on = q + normalize(SOURCE - q) * 2.6, s_ = on * vec3(.10, .085, .10) + vec3(.05, -.07, .10) * uTime;
     float veil = d > .004 ? exp(-3. * smoothstep(.42, .70, cloud(s_ * 2.2).r)) : .6;
-    vec3 f_ = q - vec3(-4., 6., -13.); heart = max(heart, .8 * exp(-dot(f_, f_) / 190.));
+    vec3 f_ = q - vec3(-4., 6., -13.); heart = max(heart, mix(.3, 1.2, outside) * exp(-dot(f_, f_) / 190.));
     float hot = (glow * 1.2 + heart * 4.4) * (.16 + 1.1 * veil);
+    hot *= 1.25;
     vec3 lit = mix(mix(vec3(.74, .48, .22), vec3(1., .36, -.04), outside), gold, smoothstep(.1, 1.9, hot)) * hot + vec3(.02, .017, .013) + uAirLight * .12 * smoothstep(0., 34., q.z);
     vec3 white = gold * glow * .5 + vec3(.055, .050, .042) + uAirLight * .55 * smoothstep(0., 30., q.z);
     float total = d + spray + smoke, through = exp(-total * step_);
@@ -434,7 +437,7 @@ export async function drawFanWorks(): Promise<Drawing> {
   };
 }
 /** How far the fan has turned at the moment of the paintings. */
-const TURN = -0.04;
+const TURN = -0.035;
 
 /** The cliff around the mouth and the land over it, in the material of the hills. */
 function drawHeadland() {
@@ -452,7 +455,7 @@ function drawHeadland() {
     // Points around the hole are drawn in to its edge, under the ring.
     if (row <= FACE && r < 32.4 && r > 29.5) spot.add(new THREE.Vector3((here.x / r) * (32.4 - r), (here.y / r) * (32.4 - r), 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), bearing));
     position.push(spot.x, spot.y, spot.z);
-    uv.push(row <= FACE ? 0.75 : 0.9, 0.1);
+    uv.push(row <= FACE ? 0.32 : 0.7, 0.1);
   }
   for (let i = 0; i + 1 < columns; i++) for (let row = 0; row + 1 < rows; row++) {
     const at = i * rows + row;

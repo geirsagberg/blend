@@ -83,10 +83,11 @@ export const fanWorks: Place = {
   weather: "dusk",
   mood: { sky: [0.22, 0.32, 0.56], bounce: 0.7, drama: 1.35, haze: 0.8, lamps: 1, exposure: 1 },
   edge: 7,
+  shore: { laps: [[-15, 62], [-20, 30], [0, 19], [22, 29], [46, 32]].map(([x, z]) => at(x, 0, z)).map(({ x, z }) => [x, z]) },
   views: {
     mouth: { stand: at(-14, -23.5, 77).toArray(), yaw: bearing - 0.52, pitch: 0.15, weather: "dusk", at: 2 },
-    catwalk: { stand: at(28.15, -7, 25).toArray(), yaw: bearing + 0.3, pitch: -0.12, weather: "dusk", at: 9.7 },
-    pressure: { stand: at(0.4, -22.3, 17.7).toArray(), yaw: bearing - 0.38, pitch: 0.12, weather: "dusk", at: 2 },
+    catwalk: { stand: at(27.8, -7, 16.4).toArray(), yaw: bearing + 0.1, pitch: -0.17, weather: "dusk", at: 16.7 },
+    pressure: { stand: at(-3, -22.3, 18.6).toArray(), yaw: bearing - 0.4, pitch: 0.14, weather: "dusk", at: 7.5 },
   },
   layOut(tools: Tools) {
     const { solid, build, hold, light, put } = tools;
@@ -96,7 +97,7 @@ export const fanWorks: Place = {
     }
     // What the fan sheds on the rock and the water in front of it.
     const glow = at(5, -9, 36);
-    light(glow.x, glow.y, glow.z, 62, [1, 0.46, 0.07], 3.5);
+    light(glow.x, glow.y, glow.z, 62, [1, 0.46, 0.07], 2);
     // The lining, and the guard in front of the moving blades.
     for (let i = 0; i < 40; i++) {
       const radial = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), (i * Math.PI) / 20);
@@ -133,8 +134,8 @@ export const fanWorks: Place = {
     // Along the wall to the mouth.
     solid.push(steel(21.9, -18.6, 20.5, 3, 0.24, 19.4), steel(20.5, -17.5, 22.7, 0.08, 1.1, 19));
 
-    // Upper gallery and the three metre break between the last two ribs.
-    for (const [a, b] of [[-3, 8], [11, 23]]) {
+    // Upper gallery and the three metre break before the way into the side bore.
+    for (const [a, b] of [[-3, 15.4], [18.4, 23]]) {
       const z = 28 - (a + b) / 2;
       solid.push(steel(28.15, -7, z, 1.8, 0.25, b - a), steel(27.31, -5.9, z, 0.08, 1.1, b - a));
     }

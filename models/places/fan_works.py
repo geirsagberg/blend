@@ -28,7 +28,7 @@ def flange(p, profile, mat="steel", opening=(), count=96, at=(0, 0, 1)):
 
 def rotor():
     p = Part("rotor")
-    # Six pitched blades, rolled at the edges and swept back towards the tips.
+    # Six pitched blades, rolled at the edges. They curve like sickles and are widest in the middle.
     for i in range(6):
         p.at(ry=-i * tau / 6)
         verts, faces = [], []
@@ -37,7 +37,7 @@ def rotor():
             r = 3.75 + 25.95 * t
             for k in range(17):
                 s = k / 8 - 1
-                a = -.04 * sin(pi * t) + s * (1.4 + 4.1 * t + .8 * sin(t * pi)) / r
+                a = .36 * (t - .5) + s * (1.4 + 3.2 * sin(pi * .8 * t ** .9)) / r
                 verts.append((r * cos(a), .94 * s * (1.3 - t) + .57 * s * s, r * sin(a)))
                 a = j * 17 + k
                 if j and k:
@@ -282,15 +282,15 @@ def walks():
     p.at()
     # The upper inspection walk and its side passage.
     p.at(28.15, -28, -7, rz=pi / 2)
-    for a, b in ((-3, 8), (11, 23)):
+    for a, b in ((-3, 15.4), (18.4, 23)):
         walk(p, a, b, 1.8)
         rail(p, (a, .82, 0), (b, .82, 0))
-        for x in range(a + 1, b, 3):
+        for x in (0, 3, 6, 9, 12) if a < 0 else (20, 22):
             p.beam((x, .8, -.21), (x, -2.2, -3.3), .19, "steel")
             p.box((x, -.65, -.26), (.21, 3, .2), "frame")
-        tip = b if b == 8 else a
+        tip = b if a < 0 else a
         for y in (-.8, .8):
-            p.beam((tip, y, -.2), (tip + (-1.8 if b == 8 else 1.8), y, -2.6), .16, "steel")
+            p.beam((tip, y, -.2), (tip + (-1.8 if a < 0 else 1.8), y, -2.6), .16, "steel")
     p.box((9, -1.7, 2), (19, 1.4, 12), "fan_wall")
     p.box((21, -1.7, 5.5), (5, 1.4, 5), "fan_wall")
     p.box((22.5, -1.7, 1.5), (2, 1.4, 3), "fan_wall")
