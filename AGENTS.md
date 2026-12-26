@@ -4,6 +4,8 @@
 
 [The art bible](concepts/art-bible.md) decides how Blend looks. Before making art, models or shaders, open its paintings as images. Afterwards, compare the game with the painting from the same spot.
 
+[The art generation guide](concepts/art-generation.md) lists which Leonardo.Ai image and video models fit each job (style, local edits, layouts, turnarounds, textures, and animation/modeling reference clips), with prompt rules and open tests. Read it before generating concept art or reference video.
+
 ## Workflow
 
 - Commit to `main` and push. Every push publishes the game to GitHub Pages, and agents may do that.
