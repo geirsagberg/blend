@@ -8,7 +8,7 @@ import { type Lamp, type Mark, type Vent, city } from "./city";
 import { drawFarShores, drawHills } from "./hills.draw";
 import { drawHouses } from "./houses.draw";
 import { type Box, CARS, QUAY, TRAINS, WATER, orchardLine, placeCar } from "./level";
-import { boxGeometry, load, scatter } from "./models";
+import { boxGeometry, load, scatter, shadowOf, stand } from "./models";
 import { matrixAt, random } from "./place";
 import { drawPlaces } from "./places/draw";
 
@@ -34,14 +34,16 @@ export async function buildWorld() {
 
   for (const [surface, boxes] of city.built) {
     const mesh = new THREE.Mesh(mergeGeometries(boxes.map(boxGeometry)), paint(surface));
-    mesh.castShadow = !SHADOWLESS.has(surface);
     mesh.receiveShadow = true;
     world.add(mesh);
   }
+  const casting = [...city.built].flatMap(([surface, boxes]) => (SHADOWLESS.has(surface) ? [] : boxes));
+  world.add(shadowOf(new THREE.Mesh(mergeGeometries(casting.map(boxGeometry)))));
   const marks = new THREE.Mesh(mergeGeometries(city.marks.map(markGeometry)), paint("mark"));
   marks.receiveShadow = true;
   world.add(marks);
-  world.add(...(await Promise.all([...city.spots].map(([name, places]) => scatter(name, places)))).map((made) => made.group));
+  const still = await stand(city.spots);
+  world.add(still.group);
 
   const houses = await drawHouses();
   world.add(...houses.world);
@@ -108,6 +110,7 @@ export async function buildWorld() {
       }
       birds.update(time);
       houses.update(eye);
+      still.update(eye);
       for (const place of places) place.update?.(time, eye);
       plumes.update(time, eye);
       chooseLamps(all, eye);

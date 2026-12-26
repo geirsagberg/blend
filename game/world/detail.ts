@@ -1,0 +1,108 @@
+// Fewer triangles where nobody can tell. A model keeps its corners, and from further away it is drawn with a shorter list of triangles between them.
+import * as THREE from "three";
+import { MeshoptSimplifier } from "three/addons/libs/meshopt_simplifier.module.js";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+
+await MeshoptSimplifier.ready;
+
+/** From how many meters away the shape may be off by how much. Each is about half a pixel on a screen 900 pixels high. */
+const LEVELS = [
+  { from: 50, off: 1 / 32 },
+  { from: 100, off: 1 / 16 },
+  { from: 200, off: 1 / 8 },
+  { from: 400, off: 1 / 4 },
+];
+/** A shadow is blurred by more than this. */
+const SHADOW_OFF = 1 / 32;
+/** Rounds down to a half, a quarter and so on, so that copies of different sizes share their lists. */
+const round = (off: number) => 2 ** Math.floor(Math.log2(off) + 0.1);
+
+const [a, b, c] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+function area(array: ArrayLike<number>, list: Uint32Array) {
+  let sum = 0;
+  for (let i = 0; i < list.length; i += 3) sum += b.fromArray(array, list[i + 1] * 3).sub(a.fromArray(array, list[i] * 3)).cross(c.fromArray(array, list[i + 2] * 3).sub(a)).length();
+  return sum;
+}
+const listed = new WeakMap<THREE.BufferGeometry, Map<number, Uint32Array>>();
+/** The triangles it takes to stay within `off` meters of a shape. */
+function triangles(geometry: THREE.BufferGeometry, off: number) {
+  const { array, itemSize } = geometry.getAttribute("position");
+  if (!listed.has(geometry)) listed.set(geometry, new Map([[0, Uint32Array.from(geometry.index?.array ?? array.keys())]]));
+  const lists = listed.get(geometry)!;
+  const wanted = round(off);
+  if (lists.get(0)!.length <= 36) return lists.get(0)!; // a box
+  if (!lists.has(wanted)) {
+    // The next longer list has less to go through than the whole.
+    const from = lists.get(Math.max(...[...lists.keys()].filter((known) => known < wanted)))!;
+    const normal = geometry.getAttribute("normal");
+    const [short] = normal
+      ? // A turn of the surface by a fifth of a radian counts as much as the whole of `off`, so that what shines keeps its shine.
+        MeshoptSimplifier.simplifyWithAttributes(from, array as Float32Array, itemSize, normal.array as Float32Array, 3, [wanted * 5, wanted * 5, wanted * 5], null, 0, wanted, ["ErrorAbsolute"])
+      : MeshoptSimplifier.simplify(from, array as Float32Array, itemSize, 0, wanted, ["ErrorAbsolute"]);
+    // Loose leaves are thinner than what a shape may be off by, and would vanish from the tree.
+    lists.set(wanted, area(array, short) > area(array, from) * 0.8 ? short : from);
+  }
+  return lists.get(wanted)!;
+}
+
+/** A copy of a shape, moved into place by a matrix. */
+export type Piece = { source: THREE.BufferGeometry; scale: number; moved: THREE.BufferGeometry };
+const merged = new WeakMap<THREE.BufferGeometry, Piece[]>();
+/** One geometry of many pieces. Its levels of detail are put together from those of the pieces, which many of them share. */
+export function merge(pieces: Piece[]) {
+  const geometry = mergeGeometries(pieces.map(({ moved }) => moved));
+  merged.set(geometry, pieces);
+  return geometry;
+}
+
+const levels = new WeakMap<THREE.BufferGeometry, Map<number, THREE.BufferGeometry>>();
+/** The same corners with fewer triangles. */
+function simpler(geometry: THREE.BufferGeometry, off: number) {
+  const known = levels.get(geometry) ?? levels.set(geometry, new Map()).get(geometry)!;
+  const made = known.get(off);
+  if (made) return made;
+  let first = 0;
+  const lists = (merged.get(geometry) ?? [{ source: geometry, scale: 1, moved: geometry }]).map(({ source, scale, moved }) => {
+    const list = triangles(source, off / scale);
+    const start = first;
+    first += moved.getAttribute("position").count;
+    return { list, start };
+  });
+  const index = new Uint32Array(lists.reduce((sum, { list }) => sum + list.length, 0));
+  let at = 0;
+  for (const { list, start } of lists) for (const corner of list) index[at++] = corner + start;
+  const out = Object.assign(new THREE.BufferGeometry(), { attributes: geometry.attributes, boundingSphere: geometry.boundingSphere }).setIndex(new THREE.BufferAttribute(index, 1));
+  known.set(off, out);
+  return out;
+}
+
+const box = new THREE.Box3();
+const matrix = new THREE.Matrix4();
+/** Gives still meshes their levels of detail. Call the result with the place of the eye. */
+export function detailed(meshes: THREE.Mesh[]) {
+  const all = meshes.map((mesh) => {
+    const { geometry } = mesh;
+    geometry.computeBoundingBox();
+    geometry.computeBoundingSphere();
+    const room = geometry.boundingBox!.clone();
+    let scale = 1;
+    if (mesh instanceof THREE.InstancedMesh) {
+      room.makeEmpty();
+      scale = 0;
+      for (let i = 0; i < mesh.count; i++) {
+        mesh.getMatrixAt(i, matrix);
+        room.union(box.copy(geometry.boundingBox!).applyMatrix4(matrix));
+        scale = Math.max(scale, matrix.getMaxScaleOnAxis());
+      }
+    }
+    const level = (from: number, off: number) => ({ from, geometry: simpler(geometry, round(off / scale)) });
+    const near = mesh.castShadow ? level(0, SHADOW_OFF) : { from: 0, geometry };
+    return { mesh, room, levels: [near, ...LEVELS.map(({ from, off }) => level(from, off))].reverse() };
+  });
+  return (eye: THREE.Vector3) => {
+    for (const { mesh, room, levels } of all) {
+      const away = room.distanceToPoint(eye);
+      mesh.geometry = levels.find(({ from }) => away >= from)!.geometry;
+    }
+  };
+}
