@@ -72,8 +72,6 @@ export function drawHills() {
       .setIndex(index);
     const mesh = new THREE.Mesh(geometry, paint("slope"));
     mesh.receiveShadow = true;
-    // Drawn after the woods and the city, which hide most of it.
-    mesh.renderOrder = 1;
     group.add(mesh);
   }
   return group;
