@@ -168,6 +168,9 @@ export const SURFACES: Record<string, Surface> = {
   greens: { color: "#4c6b2c", rough: 0.6 },
   apple: { color: "#9c2f1c", rough: 0.4 },
   // places
+  weir_lime: { map: "boards", tile: 3, color: "#cdc2af", rough: 0.82, stain: 0.63 },
+  weir_stone: { ...concrete, tile: 2.7, color: "#505052", bump: 2.4 },
+  weir_foliage: { color: "#213d2d", rough: 0.96, map: "render", tile: 0.8, bump: 2.2 },
   net: { color: "#2f3a36", rough: 0.8, kind: "net" },
   pitch: { color: "#4a5b3a", rough: 0.95, kind: "pitch" },
   teal: { color: "#1f6f70", rough: 0.06, kind: "pool" },
