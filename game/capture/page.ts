@@ -5,7 +5,9 @@ import { WEATHERS, type WeatherName, createForecast, rainIn, weatherFrom } from 
 import { type Input, type Player, STEP, createPlayer, step } from "../movement/player";
 import { soundtrack } from "../sound/sound";
 import { Vector3 } from "three";
-import { PLACES } from "../world/places";
+import { STEAM } from "../world/level";
+import { PLACES, type View, placeAt } from "../world/places";
+import { FIRST_CAR, solids } from "../world/solids";
 import { TOURS } from "./tours";
 
 const FPS = 60;
@@ -24,6 +26,23 @@ async function start() {
   const one = new Uint8Array(4);
   /** Waits until the graphics card has drawn everything. */
   const finish = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, one);
+  /** Stands still in a view for some frames, and says how many milliseconds each of the last ones took. */
+  const look = ({ stand, yaw, pitch, weather }: View, settle: number, frames: number) => {
+    game.keepWeather(weather);
+    // Some views hang in the air, where the arms would reach out in front of the place.
+    game.arms.visible = false;
+    const play = (p: Player): Input => {
+      p.position.fromArray(stand);
+      p.velocity.set(0, 0, 0);
+      return { move: { x: 0, y: 0 }, yaw, pitch, jump: false, hook: false };
+    };
+    for (let i = 0; i < settle; i++) game.frame(1 / FPS, play);
+    finish();
+    const begin = performance.now();
+    for (let i = 0; i < frames; i++) game.frame(1 / FPS, play);
+    finish();
+    return (performance.now() - begin) / frames;
+  };
   return {
     async film({ from, to, width, height }: Clip) {
       game.resize(width, height);
@@ -65,24 +84,11 @@ async function start() {
     },
     /** What a place looks like from one of its views, and how many milliseconds a frame takes there. */
     async view(place: string, name: string, width: number, height: number) {
-      const { stand, yaw, pitch, weather, at, fov } = PLACES.find((p) => p.name === place)!.views[name];
-      game.resize(width, height, fov);
-      game.keepWeather(weather);
-      if (at !== undefined) game.player.time = at - 61 / FPS;
-      // Some views hang in the air, where the arms would reach out in front of the place.
-      game.arms.visible = false;
-      const play = (p: Player): Input => {
-        p.position.fromArray(stand);
-        p.velocity.set(0, 0, 0);
-        return { move: { x: 0, y: 0 }, yaw, pitch, jump: false, hook: false };
-      };
-      for (let i = 0; i < 40; i++) game.frame(1 / FPS, play);
-      finish();
-      const begin = performance.now();
-      for (let i = 0; i < 20; i++) game.frame(1 / FPS, play);
-      finish();
-      const each = (performance.now() - begin) / 20;
-      game.frame(1 / FPS, play);
+      const view = PLACES.find((p) => p.name === place)!.views[name];
+      game.resize(width, height, view.fov);
+      if (view.at !== undefined) game.player.time = view.at - 61 / FPS;
+      const each = look(view, 40, 20);
+      look(view, 0, 1);
       await send("/still", await new Promise<Blob>((done) => canvas.toBlob((blob) => done(blob!))));
       return each;
     },
@@ -117,6 +123,34 @@ async function start() {
         }
       });
       await send("/sound", wav);
+    },
+    /** The views that take longest: from spots along the route and the tours and on the roofs between them, all the way around, with the wide lens of a fast run. */
+    slowest(count: number, width: number, height: number) {
+      game.resize(width, height, 88);
+      const spots: Vector3[] = [];
+      for (const { createBot, length, start } of [{ createBot: createRouteBot, length: 45, start: undefined }, ...Object.values(TOURS)]) {
+        const player = createPlayer(start && new Vector3(...start));
+        const bot = createBot();
+        while (player.time < length) {
+          step(player, bot(player));
+          if (spots.every((spot) => spot.distanceTo(player.position) > 18)) spots.push(player.position.clone());
+        }
+      }
+      const roofs = new Map<string, Vector3>();
+      for (const { center: { x, y, z }, half } of solids.slice(0, FIRST_CAR)) {
+        if (Math.min(half.x, half.z) < 2.5) continue;
+        const square = `${Math.round(x / 60)},${Math.round(z / 60)}`;
+        if (y + half.y > (roofs.get(square)?.y ?? -Infinity)) roofs.set(square, new Vector3(x, y + half.y, z));
+      }
+      for (const roof of roofs.values()) if (spots.every((spot) => spot.distanceTo(roof) > 30)) spots.push(roof);
+      const views = spots.flatMap((spot) => {
+        const weather = placeAt(spot.x, spot.z)?.weather ?? (spot.y > STEAM ? "afternoon" : "storm");
+        return Array.from({ length: 6 }, (_, i): View => ({ stand: spot.toArray(), yaw: (i * Math.PI) / 3, pitch: -0.1, weather }));
+      });
+      const timed = (list: View[], settle: number, frames: number) => list.map((view) => ({ view, each: look(view, settle, frames) })).sort((a, b) => b.each - a.each);
+      // A quick round finds the ones worth timing well.
+      const worst = timed(views, 2, 4).slice(0, count * 3).map(({ view }) => view);
+      return { views: views.length, worst: timed(worst, 8, 24).slice(0, count) };
     },
     /** Milliseconds per frame at some moments. The graphics card slows down when it waits, so frames are timed in a row. */
     async speed(at: number[], width: number, height: number) {

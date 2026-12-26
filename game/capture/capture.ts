@@ -4,6 +4,7 @@
 //   bun run capture --to 20 --out sound.wav   only the sound
 //   bun run capture --still 1.2,3.5 --out folder [--yaw 0 --pitch -1] [--stand 0,40,10]
 //   bun run capture --speed 2,12,18          frame times
+//   bun run capture --slowest 10             the views in the whole game that take longest
 //   bun run capture --compare leap,street --out folder   every weather side by side, one sheet per view
 //   bun run capture --place harbor --out folder   every view of a place, beside its painting, with its frame time
 //   bun run capture --tour harbor --out clip.mp4  a run through a place
@@ -20,8 +21,8 @@ import { PLACES } from "../world/places";
 import { TOURS } from "./tours";
 
 const text = { type: "string" } as const;
-const { values } = parseArgs({ options: { from: text, to: text, out: text, still: text, speed: text, compare: text, weather: text, yaw: text, pitch: text, stand: text, size: text, place: text, tour: text, map: text } });
-const [width, height] = (values.size ?? (values.still || values.speed || values.compare || values.place ? "1600x900" : "1920x1080")).split("x").map(Number);
+const { values } = parseArgs({ options: { from: text, to: text, out: text, still: text, speed: text, slowest: text, compare: text, weather: text, yaw: text, pitch: text, stand: text, size: text, place: text, tour: text, map: text } });
+const [width, height] = (values.size ?? (values.still || values.speed || values.slowest || values.compare || values.place ? "1600x900" : "1920x1080")).split("x").map(Number);
 const address = () => `${server.url}capture?${new URLSearchParams({ ...(values.weather && { weather: values.weather }), ...(values.tour && { tour: values.tour }) })}`;
 /** Moments on the route that show what a weather has to handle. */
 const VIEWS: Record<string, number> = { terrace: 0.6, leap: 14, street: 16.6, train: 21 };
@@ -66,6 +67,11 @@ if (values.map) {
   await page.goto(address());
   const lines = await page.evaluate(async ([at, w, h]) => (await window.ready).speed(at, w, h), [values.speed.split(",").map(Number), width, height] as const);
   console.log(lines.join("\n"));
+} else if (values.slowest) {
+  await page.goto(address());
+  const { views, worst } = await page.evaluate(async ([count, w, h]) => (await window.ready).slowest(count, w, h), [Number(values.slowest), width, height] as const);
+  console.log(`The slowest of ${views} views`);
+  for (const { view, each } of worst) console.log(`${each.toFixed(1)} ms  --weather ${view.weather} --stand ${view.stand.map((v) => v.toFixed(1)).join()} --yaw ${view.yaw.toFixed(2)} --pitch ${view.pitch}`);
 } else if (values.place) {
   const out = values.out ?? scratch;
   await mkdir(out, { recursive: true });
