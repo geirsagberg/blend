@@ -25,5 +25,5 @@ test("Pim rides the orchard line into the harbor, runs aboard the ship and swing
   expect(underfoot).toContain("plank");
   expect(landings.at(-1)).toBe("setts");
   expect(player.grounded).toBe(true);
-  expect(player.position.y).toBeCloseTo(-23.2);
+  expect(player.position.y).toBeCloseTo(-22);
 });

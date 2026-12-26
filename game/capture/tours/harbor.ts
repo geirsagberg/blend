@@ -3,15 +3,15 @@ import type { Tour } from ".";
 
 const { clamp } = MathUtils;
 /** Where Pim runs after the orchard line, as points on the map: over a crate, down the ramp and across to the ship. */
-const WAY = [[-15.5, -422.5], [-14.9, -427.2], [-14.1, -431.5], [-14, -470], [-14, -520]];
+const WAY = [[-15.5, -422.5], [-14.9, -427.2], [-14.1, -431.5], [-14, -450], [-14, -490]];
 /** Pim jumps for the crane here, swings out over the sea and back, and lets go for the quay. Times are in seconds from the jump. */
-const CRANE = { from: -497.1, out: [-0.6, -0.86], turn: 0.46, back: [0.88, 0.43], reel: [0.12, 1.07], off: 2.46 };
+const CRANE = { from: -462.7, out: [-0.46, -0.66], turn: 0.41, back: [0.9, 0.39], reel: [0.16, 0.88], off: 2.32 };
 /** Where Pim lands on the quay, and runs to from there. */
-const [LANDING, PIER] = [[10, -486.6], [24, -484.6]];
+const [LANDING, PIER] = [[8, -451.8], [60, -450.8]];
 
 export const harborTour: Tour = {
   start: [-20, 10.6, -371],
-  length: 14.6,
+  length: 14.4,
   createBot() {
     let [leg, jumped, yaw, pitch, last] = [0, -1, -0.2, 0.3, 0];
     return ({ time, position: { x, z }, rope, grounded }) => {

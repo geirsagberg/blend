@@ -1,7 +1,7 @@
 // The sand of the harbor, the water that stands in it and the weed on its banks.
 import * as THREE from "three";
 import { paint } from "../../look/paint";
-import { WATER } from "../level";
+import { WATER, orchardLine } from "../level";
 import { random } from "../place";
 import type { Drawing } from "./draw";
 import { BASIN, sandAt } from "./harbor";
@@ -35,8 +35,13 @@ export async function drawHarbor(): Promise<Drawing> {
   weed.setAttribute("uv", new THREE.Float32BufferAttribute(Array.from({ length: spots.length / 18 }, () => [0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1]).flat(), 2));
   weed.computeVertexNormals();
 
+  // The last stretch of the cable that carries the crates is as thick and bright as the one Pom rides.
+  const { crates } = orchardLine;
+  const ropes = Array.from({ length: 200 }, (_, i) => crates.at((i / 199) * crates.length, new THREE.Vector3())).filter((p) => p.z < -353);
+  const rope = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ropes), 80, 0.065, 6);
+
   const world = new THREE.Group();
-  for (const [geometry, name] of [[sand, "sand"], [pool, "water"], [weed, "weed"]] as const) {
+  for (const [geometry, name] of [[sand, "sand"], [pool, "water"], [weed, "weed"], [rope, "rail"]] as const) {
     const mesh = new THREE.Mesh(geometry, paint(name));
     mesh.receiveShadow = true;
     world.add(mesh);

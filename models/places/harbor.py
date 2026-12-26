@@ -15,11 +15,9 @@ PALETTE |= {
     "hull": "#96392a", "belly": "#4a4a42", "cream_paint": "#c9b893", "buff": "#c08a3a", "soot": "#26231f", "iron": "#6b4a38",
     "harbor_green": "#33594a", "timber": "#7d6047", "plank": "#7a5a42", "pine_board": "#96683f", "slate": "#4c505a", "wet_flag": "#77716c",
     "sett": "#6d6865", "setts_far": "#66615e", "granite": "#8b8173", "seam": "#3a3a20", "weed": "#5c5c22", "citrus_leaf": "#6f7a2c",
-    "blossom_white": "#cfd0cc", "dark_stone": "#4b4742",
+    "blossom_white": "#cfd0cc", "milk_glass": "#c98a4a", "dark_stone": "#4b4742",
 }
 PALETTE |= {"granite_dark": "#645c4e", "granite_moss": "#6b6a3c", "sett_dark": "#605950", "wet_flag_dark": "#6a6258"}
-# No two stones next to each other come from the same bed.
-STONES = {"granite": ("granite", "granite", "granite", "granite_dark", "granite_dark", "granite_dark", "granite_moss"), "sett": ("sett", "sett_dark"), "wet_flag": ("wet_flag", "wet_flag_dark")}
 # From the game's axes to Blender's.
 SWAP = Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))
 
@@ -60,9 +58,8 @@ class Piece(Part):
         ring = [at + (u * math.cos(TAU * i / 5) + v * math.sin(TAU * i / 5)) * size for i in range(5)]
         return self.add([*ring, at + out * size * 0.75], [(i, (i + 1) % 5, 5) for i in range(5)], mat, True)
 
-    def stone(self, center, size, mat, rng, wear=0.035, tilt=0.0, bedded=False):
-        """A dressed stone whose edges have worn round. One that is `bedded` shows only its top."""
-        mat = rng.choice(STONES.get(mat, (mat,)))
+    def stone(self, center, size, mat, rng, wear=0.035, tilt=0.0):
+        """A dressed stone whose edges have worn round."""
         c = Vector(center)
         x, y, z = (s / 2 for s in size)
         w = min(wear, 0.4 * min(x, y, z) * 2)
@@ -74,9 +71,16 @@ class Piece(Part):
                 px, pz = sx * (x - k - j), sz * (z - k - rng.uniform(0, w * 0.7))
                 verts.append(c + Vector((px, sy * y + px * tx + pz * tz, pz)))
         faces = [(11, 10, 9, 8)]
-        for r in (4,) if bedded else (0, 4):
+        for r in (0, 4):
             faces += [(r + i, r + 4 + i, r + 4 + (i + 1) % 4, r + (i + 1) % 4) for i in range(4)]
         return self.add(verts, faces, mat)
+
+    def build(self):
+        """Only leaves are drawn with the coordinates of their pictures, so other models leave them out."""
+        made = super().build()
+        if not {"weed", "citrus_leaf"} & set(self.mats):
+            made.data.uv_layers.remove(made.data.uv_layers[0])
+        return made
 
 
 def flat_ring(part, center, axis, inner, outer, thick, mat, sides=24):
@@ -116,20 +120,20 @@ def railing(part, line, rails, height, every, mat, radius=0.035, post=0.045, kno
 
 # ---------------------------------------------------------------- the ship
 # The ship lies in a frame of its own: the bow points along +x, z = 0 is the keel line, and y is the height in the game.
-HALF, KEEL, DECK, FORE = 35.0, -22.0, -9.6, 21.7
-WATERLINE = -14.7
+HALF, KEEL, DECK, FORE = 35.0, -20.4, -4.8, 23.4
+WATERLINE = -12.4
 
 
 def sheer(x):
     """The top of the plating. The forecastle stands higher than the main deck and rises towards the bow."""
     if x > FORE:
-        return -6.4 + 0.85 * ((x - FORE) / (HALF - FORE)) ** 1.6
+        return -1.5 + 0.85 * ((x - FORE) / (HALF - FORE)) ** 1.6
     return DECK + 0.12 + (0.5 * ((-x - 24) / 11) ** 2 if x < -24 else 0)
 
 
 def skin(u, y):
     """A point on the starboard plating: `u` runs from the stem to the stern, and `y` is the height."""
-    v = max(0.0, min(1.0, (y - KEEL) / 15.5))
+    v = max(0.0, min(1.0, (y - KEEL) / 19.5))
     # The stem rakes forward and curves in under the waterline. The stern hangs over like a counter.
     stem = HALF - 9.4 * (1 - min(1, v / 0.62)) ** 1.75 - 3.6 * max(0, 1 - v)
     stern = -HALF + 8.5 * max(0, 1 - v / 0.72) ** 1.2 + 0.6 * (1 - v)
@@ -150,6 +154,37 @@ def outward(u, y):
     a, b = skin(min(1, u + 0.004), y) - skin(max(0, u - 0.004), y), skin(u, y + 0.1) - skin(u, y - 0.1)
     n = b.cross(a)
     return (n if n.z > 0 else -n).normalized()
+
+
+def weed():
+    """What grows on the ship along its waterline: weed, thickest towards the bow, with white barnacles above it."""
+    part = Piece("harbor_weed")
+    rng = random.Random(71)
+    rise = lambda u: 1.35 * max(0, 1 - u / 0.42) ** 1.8
+    us = [i / 90 for i in range(91)]
+    for side in (1, -1):
+        point = lambda u, y: Vector((1, 1, side)) * skin(u, y)
+        edge = [(u, WATERLINE + 0.2 + 0.35 * rise(u)) for u in us]
+        for (u0, y0), (u1, y1) in zip(edge, edge[1:]):
+            length = (skin(u1, y1) - skin(u0, y0)).length
+            for _ in range(int(length * (26 if side > 0 else 5))):
+                t = rng.random()
+                u = u0 + (u1 - u0) * t
+                y = y0 + (y1 - y0) * t + rng.uniform(-0.62, 0.3) - 0.25 * noise.noise(Vector((u * 60, 0, side)))
+                n = Vector((1, 1, side)) * outward(u, y)
+                along = n.cross(Vector((0, 1, 0))).normalized()
+                hang = (Vector((0, -1, 0)) + n * rng.uniform(0.05, 0.5) + along * rng.uniform(-0.5, 0.5)).normalized()
+                wide = hang.cross(n).normalized() * rng.uniform(0.18, 0.36)
+                c = point(u, y) + n * rng.uniform(0.03, 0.2)
+                drop = hang * rng.uniform(0.3, 0.62)
+                part.add([c - wide - drop * 0.4, c + wide - drop * 0.4, c + wide + drop, c - wide + drop], [(0, 1, 2, 3)], "weed", False, [(0, 0), (1, 0), (1, 1), (0, 1)])
+            for _ in range(int(length * (16 if side > 0 else 0))):
+                t = rng.random()
+                u = u0 + (u1 - u0) * t
+                y = y0 + (y1 - y0) * t + 0.12 + abs(rng.gauss(0, 0.26))
+                n = Vector((1, 1, side)) * outward(u, y)
+                part.rivet(point(u, y) + n * 0.01, n, rng.uniform(0.035, 0.07), "blossom_white")
+    return part.build()
 
 
 def ship():
@@ -188,10 +223,10 @@ def ship():
         part.add(verts, [flip((i * rows + j, i * rows + j + 1, (i + 1) * rows + j + 1, (i + 1) * rows + j)) for i in range(len(fore) - 1) for j in range(rows - 1)], "hull", True)
 
         # Seams: each strake laps over the one below, with a row of rivets on both sides of the lap.
-        def seam(ys, mat, radius, rivets=True, span=(0.0, 1.0), every=0.42):
-            line = [(u, ys(u)) for u in us if span[0] <= u <= span[1]]
+        def seam(ys, mat, radius, every=0.42):
+            line = [(u, ys(u)) for u in us]
             part.tube([point(u, y) + Vector((1, 1, side)) * outward(u, y) * radius * 0.25 for u, y in line], radius, mat, 6, caps=False)
-            if not rivets:
+            if side < 0:
                 return
             far = 0.0
             for (u0, y0), (u1, y1) in zip(line, line[1:]):
@@ -207,14 +242,15 @@ def ship():
 
         rise = lambda u: 1.35 * max(0, 1 - u / 0.42) ** 1.8
         seam(lambda u: DECK - 0.55 + rise(u), "hull", 0.11, every=0.36)
-        seam(lambda u: -11.9 + rise(u) * 0.75, "hull", 0.055)
-        seam(lambda u: -18.1 + rise(u) * 0.9, "belly", 0.07)
-        seam(lambda u: -20.2 + rise(u) * 0.8, "belly", 0.045, every=0.6)
+        seam(lambda u: -7.6 + rise(u) * 0.8, "hull", 0.055)
+        seam(lambda u: -10.1 + rise(u) * 0.75, "hull", 0.045)
+        seam(lambda u: -15.4 + rise(u) * 0.9, "belly", 0.07)
+        seam(lambda u: -18.1 + rise(u) * 0.8, "belly", 0.045, every=0.6)
         # The rounded rail along the top of the plating.
         part.tube([point(u, sheer(x_at(u))) for u in fore], 0.1, "hull", 8)
         part.tube([point(u, DECK + 0.12) for u in us if x_at(u) <= FORE + 1e-3], 0.09, "hull", 8, caps=False)
         # Butts: upright laps between plates, staggered from strake to strake.
-        for k, (y0, y1, mat) in enumerate(((DECK - 0.4, -6.6, "hull"), (-11.8, DECK - 0.6, "hull"), (WATERLINE + 0.4, -12.0, "hull"), (-18.0, WATERLINE - 0.7, "belly"), (-20.1, -18.2, "belly"))):
+        for k, (y0, y1, mat) in enumerate(((DECK - 0.4, -1.7, "hull"), (-7.5, DECK - 0.6, "hull"), (-10.0, -7.7, "hull"), (WATERLINE + 0.4, -10.2, "hull"), (-15.3, WATERLINE - 0.7, "belly"), (-18.0, -15.5, "belly"))):
             u = 0.035 + k * 0.021
             while u < 0.97:
                 lift = rise(u)
@@ -222,33 +258,12 @@ def ship():
                 if b - a > 0.6:
                     points = [point(u, a + (b - a) * j / 5) + Vector((1, 1, side)) * outward(u, a + (b - a) * j / 5) * 0.006 for j in range(6)]
                     part.tube(points, 0.022, mat, 4, caps=False)
-                    if u < 0.55:
+                    if side > 0 and u < 0.55:
                         for j in range(int((b - a) / 0.4)):
                             y = a + 0.2 + j * 0.4
                             for du in (-0.0022, 0.0022):
                                 part.rivet(point(u + du, y), Vector((1, 1, side)) * outward(u, y), 0.032, mat)
                 u += rng.uniform(0.058, 0.074)
-        # Weed grows along the waterline, thickest towards the bow, with white barnacles above it.
-        edge = [(u, WATERLINE + 0.2 + 0.35 * rise(u)) for u in us]
-        for (u0, y0), (u1, y1) in zip(edge, edge[1:]):
-            length = (skin(u1, y1) - skin(u0, y0)).length
-            for _ in range(int(length * (30 if side > 0 else 10))):
-                t = rng.random()
-                u = u0 + (u1 - u0) * t
-                y = y0 + (y1 - y0) * t + rng.uniform(-0.62, 0.3) - 0.25 * noise.noise(Vector((u * 60, 0, side)))
-                n = Vector((1, 1, side)) * outward(u, y)
-                along = n.cross(Vector((0, 1, 0))).normalized()
-                hang = (Vector((0, -1, 0)) + n * rng.uniform(0.05, 0.5) + along * rng.uniform(-0.5, 0.5)).normalized()
-                wide = hang.cross(n).normalized() * rng.uniform(0.18, 0.36)
-                c = point(u, y) + n * rng.uniform(0.03, 0.2)
-                drop = hang * rng.uniform(0.3, 0.62)
-                part.add([c - wide - drop * 0.4, c + wide - drop * 0.4, c + wide + drop, c - wide + drop], [(0, 1, 2, 3)], "weed", False, [(0, 0), (1, 0), (1, 1), (0, 1)])
-            for _ in range(int(length * (11 if side > 0 else 3))):
-                t = rng.random()
-                u = u0 + (u1 - u0) * t
-                y = y0 + (y1 - y0) * t + 0.12 + abs(rng.gauss(0, 0.26))
-                n = Vector((1, 1, side)) * outward(u, y)
-                part.rivet(point(u, y) + n * 0.01, n, rng.uniform(0.025, 0.05), "blossom_white")
     # The stem bar and the keel.
     part.tube([skin(0, KEEL + (sheer(HALF) - KEEL) * i / 24) for i in range(25)], 0.13, "hull", 8)
     part.slab(-1, KEEL + 0.1, 0, 47, 0.5, 0.5, "belly")
@@ -284,7 +299,7 @@ def ship():
         part.slab(FORE - 0.75 + 0.7 * t, DECK + (FORE_DECK - DECK) * t, 3.4, 0.2, 0.04, 0.5, "iron")
     # Hawse pipes, with their anchors hauled in on the far side only.
     for side in (1, -1):
-        u, y = 0.098, -8.35
+        u, y = 0.098, -3.9
         n = Vector((1, 1, side)) * outward(u, y)
         p = Vector((1, 1, side)) * skin(u, y)
         part.tube([p - n * 0.25, p + n * 0.16], [0.62, 0.62], "iron", 24, smooth=False)
@@ -297,7 +312,7 @@ def ship():
             part.rivet(p + n * 0.05 + r * 0.92, n, 0.045, "iron")
 
     # Rails. The gate on the quay side is where the ramp comes aboard.
-    gate = (17.6, 21.6)
+    gate = (18.9, 23.2)
     def edge_line(side, x0, x1, step=1.2, inset=0.22, raised=0.0):
         n = max(1, round(abs(x1 - x0) / step))
         out = []
@@ -402,37 +417,36 @@ def ship():
         part.tube([(27.6, y + 0.75, z - 0.09), (27.6, y + 0.75, z + 0.09)], 0.55, "iron", 16, smooth=False)
 
     # The rudder and the propeller are left out under the counter: they are in the workshop.
-    part.tube([(-26.2, -20.4, 0), (-27.4, -20.4, 0)], [0.5, 0.3], "belly", 14)
+    part.tube([(-26.2, -18.4, 0), (-27.4, -18.4, 0)], [0.5, 0.3], "belly", 14)
     crane(part)
     return part.build()
 
 
-FORE_DECK = -6.6
-CRANE = (7.1, -0.7)
-JIB_FOOT = Vector((8.6, -5.2, -0.1))
+FORE_DECK = -1.7
+CRANE = (9.5, 4.4)
 
 
 def crane(part):
     """A slewing crane on a riveted pedestal. The jib is 20 m of lattice and points out over the bow, along +x in the game."""
     x, z = CRANE
     foot = DECK
-    part.tube([(x, foot, z), (x, foot + 0.22, z)], 2.0, "soot", 32, smooth=False)
-    part.tube([(x, foot + 0.2, z), (x, foot + 0.42, z)], 1.78, "soot", 32, smooth=False)
-    part.tube([(x, foot + 0.4, z), (x, foot + 3.5, z)], [1.5, 1.42], "soot", 32)
-    for y, r in ((1.9, 1.55), (3.35, 1.62), (3.62, 1.82), (3.9, 1.6)):
+    part.tube([(x, foot, z), (x, foot + 0.24, z)], 2.0, "soot", 32, smooth=False)
+    part.tube([(x, foot + 0.22, z), (x, foot + 0.46, z)], 1.78, "soot", 32, smooth=False)
+    part.tube([(x, foot + 0.44, z), (x, foot + 3.85, z)], [1.5, 1.42], "soot", 32)
+    for y, r in ((2.05, 1.55), (3.6, 1.62), (3.9, 1.86), (4.15, 1.62)):
         part.tube([(x, foot + y, z), (x, foot + y + 0.22, z)], r, "soot", 32, smooth=False)
-    part.tube([(x, foot + 4.05, z), (x, foot + 4.9, z)], [1.3, 1.05], "soot", 28)
+    part.tube([(x, foot + 4.46, z), (x, foot + 5.39, z)], [1.3, 1.05], "soot", 28)
     for i in range(24):
         a = TAU * i / 24
         d = Vector((math.cos(a), 0, math.sin(a)))
-        for y, r in ((0.75, 1.5), (1.7, 1.48), (2.4, 1.46), (3.2, 1.44), (3.74, 1.82)):
+        for y, r in ((0.75, 1.5), (1.5, 1.48), (2.4, 1.46), (3.3, 1.44), (4.05, 1.86)):
             part.rivet(Vector((x, foot + y, z)) + d * r, d, 0.05, "soot")
         if i % 4 == 0:
-            part.bar(Vector((x, foot + 0.45, z)) + d * 1.5, Vector((x, foot + 3.4, z)) + d * 1.44, 0.16, 0.05, "soot", d)
+            part.bar(Vector((x, foot + 0.50, z)) + d * 1.5, Vector((x, foot + 3.74, z)) + d * 1.44, 0.16, 0.05, "soot", d)
     # The jib starts at the slewing head and points along the game's +x, which is a turn of 0.38 in the frame of the ship.
     out = Vector((math.cos(0.3805), 0, math.sin(-0.3805)))
     across = Vector((-out.z, 0, out.x))
-    head = Vector((x, foot + 4.7, z))
+    head = Vector((x, foot + 5.17, z))
     heel, tip = head + out * 0.95 + Vector((0, 0.1, 0)), Vector(JIB_TIP)
     for s in (-1, 1):
         part.bar(head + across * s * 0.75 - out * 1.1, head + across * s * 0.75 + out * 1.3, 0.12, 0.7, "soot")
@@ -477,18 +491,18 @@ def crane(part):
     part.tube([c + Vector((0, 0.55, 0)), c + Vector((0, 0.3, 0)), *[c + out * math.sin(a) * 0.3 + Vector((0, math.cos(a) * 0.3 - 0.02, 0)) for a in (0.5, 1.2, 1.9, 2.6, 3.3, 4.0, 4.6)]], [0.06, 0.07, 0.085, 0.09, 0.095, 0.095, 0.09, 0.07, 0.03], "iron", 8)
 
 
-# In the frame of the ship. In the game it is (-13, 10.8, -512).
+# In the frame of the ship. `JIB_TIP` hangs over the gate.
 def to_ship(x, y, z):
-    turn, cx, cz = -0.3805, -29.8, -514.0
+    turn, cx, cz = -0.3805, -31.3, -479.8
     dx, dz = x - cx, z - cz
     return (dx * math.cos(turn) - dz * math.sin(turn), y, dx * math.sin(turn) + dz * math.cos(turn))
 
 
-JIB_TIP = to_ship(-12.6, 10.6, -511.6)
+JIB_TIP = to_ship(-12.9, 9.8, -471.0)
 
 
 # ---------------------------------------------------------------- timber
-HARD = -26.2
+HARD = -25.0
 
 
 def shoe(part, foot, mat="iron", size=1.25):
@@ -557,7 +571,7 @@ def cradles():
                     best = y
                     break
             return best
-        w = next(w for w in (6.3, 5.4, 4.6, 3.8, 3.0, 2.2, 1.5, 1.1) if bottom(w) and bottom(w) < -18.2)
+        w = next(w for w in (6.3, 5.4, 4.6, 3.8, 3.0, 2.2, 1.5, 1.1) if bottom(w) and bottom(w) < -15.6)
         rest = bottom(w)
         # Blocks under the keel carry most of the weight.
         shoe_top = HARD + 0.9
@@ -581,15 +595,15 @@ def cradles():
             legs = []
             for d in (-1, 1):
                 p0, p1 = Vector((s + d * 2.45, foot, side * (w + 1.0))), Vector((s + d * 1.75, top, side * w))
-                part.bar(p0, p1, 0.86, 0.86, "timber", (1, 0, 0))
-                shoe(part, p0, size=1.2)
+                part.bar(p0, p1, 1.05, 1.05, "timber", (1, 0, 0))
+                shoe(part, p0, size=1.45)
                 legs.append((p0, p1))
-            part.box((s, top + 0.02, side * w), (6.0, 0.72, 0.8), "timber")
+            part.box((s, top + 0.02, side * w), (6.4, 0.9, 1.0), "timber")
             for d in (-1.75, 0, 1.75):
                 part.box((s + d, top + 0.55, side * (w - 0.05)), (1.0, 0.5, 1.15), "timber")
-            braced(part, *legs[0], *legs[1], (0, 0.14, side), 0.86, 0.42)
+            braced(part, *legs[0], *legs[1], (0, 0.14, side), 1.05, 0.52)
             for d in (-1.75, 1.75):
-                gusset(part, (s + d, top + 0.02, side * (w + 0.42)), (0, 0, side), 0.8, 0.6)
+                gusset(part, (s + d, top + 0.02, side * (w + 0.52)), (0, 0, side), 0.9, 0.75)
             # A long beam ties both sides together under the keel, with a rake to the blocks.
         for d in (-1.75, 1.75):
             part.bar((s + d, HARD + 2.3, w + 1.5), (s + d, HARD + 2.3, -w - 1.5), 0.42, 0.5, "timber")
@@ -600,23 +614,22 @@ def cradles():
 
 # ---------------------------------------------------------------- the ramp from the roof to the ship
 ROOF = 1.2
-RAMP = (-14.0, -430.5, -500.2)
+RAMP = (-14.0, -430.5, -466.4)
 """Its middle, and where it starts and ends."""
-FLAT = -461.0
-"""From here on it runs level, as a bridge to the ship."""
-ramp_y = lambda z: ROOF + (z - RAMP[1]) * (10.77 / 30.5) if z > FLAT else -9.57
-ramp_half = lambda z: 1.62 + 0.38 * min(1, (RAMP[1] - z) / (RAMP[1] - FLAT)) - 0.45 * max(0, (FLAT - z) / (FLAT - RAMP[2]))
+BEND = -446.5
+"""Down to here it is steep, and from here on almost level."""
+ramp_y = lambda z: ROOF + (z - RAMP[1]) * 0.3 if z > BEND else -3.6 + (z - BEND) * (1.17 / 19.9)
+ramp_half = lambda z: 1.62 + 0.5 * min(1, (RAMP[1] - z) / (RAMP[1] - RAMP[2]))
 
 
 def ramp():
-    """A plank ramp on steel stringers from the roof of the fruit house, and a level bridge from its foot to the gate of the ship."""
+    """A plank ramp on steel stringers from the roof of the fruit house to the gate of the ship."""
     part = Piece("harbor_ramp")
     rng = random.Random(4)
     x, z0, z1 = RAMP
-    for a, b in ((z0, FLAT), (FLAT, z1)):
-        long = math.hypot(a - b, ramp_y(a) - ramp_y(b))
+    for a, b in ((z0, BEND), (BEND, z1)):
         tip = -math.atan2(ramp_y(a) - ramp_y(b), a - b)
-        count = round(long / 0.2)
+        count = round(math.hypot(a - b, ramp_y(a) - ramp_y(b)) / 0.2)
         for i in range(count):
             z = a + (b - a) * (i + 0.5) / count
             part.at(x, ramp_y(z) + rng.uniform(-0.006, 0.006), z, tip=tip + rng.uniform(-0.012, 0.012), turn=rng.uniform(-0.002, 0.002))
@@ -631,13 +644,11 @@ def ramp():
         part.rivet((x - 1.55 + i * 3.1 / 13, ROOF + 0.02, z0 + 0.12), (0, 1, 0), 0.022, "iron")
     # `side` runs from -1 at the left edge to 1 at the right one.
     down = lambda z, side, dy: Vector((x + side * ramp_half(z), ramp_y(z) + dy, z))
-    split = FLAT + 1.2
     for s in (-1, 1):
-        for a, b in ((z0 - 4.1, FLAT), (FLAT, z1)):
-            part.bar(down(a, s * 0.94, -0.24), down(b, s * 0.94, -0.24), 0.16, 0.34, "iron")
-        for a, b in ((z0, FLAT), (FLAT, z1)):
+        for a, b in ((z0, BEND), (BEND, z1)):
+            part.bar(down(min(a, z0 - 4.1), s * 0.94, -0.24), down(b, s * 0.94, -0.24), 0.16, 0.34, "iron")
             part.bar(down(a, s * 1.02, -0.05), down(b, s * 1.02, -0.05), 0.09, 0.22, "timber")
-    for i in range(34):
+    for i in range(16):
         z = z0 - 4.3 - i * 1.95
         part.bar(down(z, -0.94, -0.24), down(z, 0.94, -0.24), 0.12, 0.2, "timber")
     # Green pipe rails that bend down into their first post, worn bright where hands take hold.
@@ -645,7 +656,7 @@ def ramp():
         first = z0 + 0.14
         edge = s * 0.94
         dx = edge * ramp_half(first)
-        path = rounded_path([(x + dx, ROOF, first), (x + dx, ROOF + 1.27, first), down(z0 - 0.9, edge, 1.27), down(split, edge, 1.27)], 0.24, 8)
+        path = rounded_path([(x + dx, ROOF, first), (x + dx, ROOF + 1.27, first), down(z0 - 0.9, edge, 1.27), down(BEND, edge, 1.27), down(z1 + 0.1, edge, 1.27)], 0.24, 8)
         part.tube(path, 0.085, "harbor_green", 16)
         # The inner post stands close to the first and takes the pull.
         part.box((x + dx, ROOF + 0.55, first - 0.2), (0.15, 1.16, 0.1), "harbor_green")
@@ -654,24 +665,20 @@ def ramp():
             for b in (-0.17, 0.17):
                 part.tube([(x + dx + a, ROOF + 0.04, first - 0.06 + b), (x + dx + a, ROOF + 0.1, first - 0.06 + b)], 0.032, "iron", 6, smooth=False)
         z = z0 - 1.0
-        while z > split + 0.4:
+        while z > z1 + 0.4:
             part.bar(down(z, edge, 0), down(z, edge, 1.24), 0.055, 0.13, "harbor_green", (0, 0, 1))
             part.slab(x + edge * ramp_half(z), ramp_y(z) + 0.035, z, 0.24, 0.05, 0.26, "iron")
             z -= 1.05
-        part.bar(down(split, edge, 0), down(split, edge, 1.3), 0.14, 0.14, "harbor_green", (0, 0, 1))
-        # The bridge has older rails, of iron with three bars.
-        railing(part, [down(FLAT, edge, 0), down(z1 + 0.05, edge, 0)], (0.36, 0.68, 1), 1.22, 1.75, "iron", 0.045, 0.055, knobs=True)
-
-    # Trestles. The first three stand on the quay, the last in the wet between the quay and the ship.
-    for z in (-446.0, -459.5, -474.0):
+    # Trestles. The first stands on the quay, the last in the wet between the quay and the ship.
+    for z in (-443.0,):
         top = ramp_y(z) - 0.95
         part.bar((x - 2.0, top, z), (x + 2.0, top, z), 0.5, 0.55, "timber")
         for s in (-1, 1):
-            part.bar((x + s * 1.9, -22.2, z), (x + s * 1.45, top - 0.2, z), 0.55, 0.55, "timber", (0, 0, 1))
-            shoe(part, (x + s * 1.9, -22.3, z), size=0.9)
+            part.bar((x + s * 1.9, QUAY + 1, z), (x + s * 1.45, top - 0.2, z), 0.55, 0.55, "timber", (0, 0, 1))
+            shoe(part, (x + s * 1.9, QUAY + 0.9, z), size=0.9)
         for low, high in ((0.06, 0.47), (0.52, 0.95)):
-            braced(part, (x - 1.9, -22.2, z), (x - 1.45, top, z), (x + 1.9, -22.2, z), (x + 1.45, top, z), (0, 0, -1), 0.55, 0.3, low, high)
-    near, far, belt = -488.8, -494.0, -20.6
+            braced(part, (x - 1.9, QUAY + 1, z), (x - 1.45, top, z), (x + 1.9, QUAY + 1, z), (x + 1.45, top, z), (0, 0, -1), 0.55, 0.3, low, high)
+    near, far, belt = -453.8, -459.0, -19.4
     foot = HARD + 1.2
     leg = 1.08
     out = {-1: -16.1, 1: -12.5}
@@ -705,76 +712,8 @@ def ramp():
 # ---------------------------------------------------------------- the fruit house
 HOUSE = (-29.5, -6.5, -434.5, -414.0)
 SLOT = (-15.85, -12.15)
-
-
-def paved(part, x0, x1, z0, z1, top, size, mat, rng, gap=0.022, tilt=0.004, thick=0.12, keep=None):
-    """Flags in rows across, no two of the same length."""
-    deep, long = size
-    z, row = z1, 0
-    while z - 0.2 > z0:
-        d = min(deep * rng.uniform(0.85, 1.15), z - z0)
-        if z - d - z0 < deep * 0.4:
-            d = z - z0
-        x = x0 - (row % 2) * long * rng.uniform(0.3, 0.6)
-        while x < x1 - 0.05:
-            w = long * rng.uniform(0.72, 1.3)
-            a, b = max(x, x0), min(x + w, x1)
-            if x1 - b < long * 0.3:
-                b = x1
-            if b - a > 0.12 and (not keep or keep((a + b) / 2, z - d / 2)):
-                part.stone(((a + b) / 2, top - thick / 2 + rng.uniform(-0.007, 0.004), z - d / 2), (b - a - gap, thick, d - gap), mat, rng, 0.03 * deep if deep < 0.6 else 0.026, tilt, True)
-            x += w
-            if b >= x1:
-                break
-        z -= d
-        row += 1
-
-
-def coping(part, a, b, top, deep, high, mat, rng, every=0.95, over=0.0):
-    """A row of coping stones from `a` to `b`, both (x, z)."""
-    a, b = Vector((a[0], 0, a[1])), Vector((b[0], 0, b[1]))
-    long = (b - a).length
-    count = max(1, round(long / every))
-    turned = abs(b.x - a.x) < abs(b.z - a.z)
-    for i in range(count):
-        c = a.lerp(b, (i + 0.5) / count)
-        w = long / count - 0.018
-        size = (deep, high, w) if turned else (w, high, deep)
-        part.stone((c.x, top - high / 2 + rng.uniform(-0.008, 0.008), c.z), size, mat, rng, 0.035, 0.004)
-
-
-def masonry(part, a, b, top, foot, out, mat, rng, size=(1.15, 0.52), deep=0.34, lean=0.0):
-    """A wall of dressed stones from `a` to `b`, both (x, z), that faces `out` (x, z). No two stones are the same."""
-    a, b, out = Vector((a[0], 0, a[1])), Vector((b[0], 0, b[1])), Vector((out[0], 0, out[1]))
-    long, way = (b - a).length, (b - a).normalized()
-    y, row = top, 0
-    rows = max(1, round((top - foot) / size[1]))
-    high = (top - foot) / rows
-    for row in range(rows):
-        d = -rng.uniform(0.2, 0.7) * size[0] * (row % 2)
-        while d < long:
-            w = size[0] * rng.uniform(0.6, 1.35)
-            p, q = max(0, d), min(long, d + w)
-            if q - p > 0.1:
-                c = a + way * (p + q) / 2 + Vector((0, y - high / 2, 0)) + out * (rng.uniform(-0.03, 0.03) - deep / 2 + lean * (top - y))
-                hw, hh = (q - p) / 2 - 0.014, high / 2 - 0.014
-                n = 0.07
-                face = lambda k, e: [c + way * i * (hw - k) + Vector((0, j * (hh - k), 0)) + out * e for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
-                verts = face(0, deep / 2 - n) + face(n * rng.uniform(0.7, 1.4), deep / 2 + rng.uniform(-0.01, 0.03))
-                part.add(verts, [(4, 5, 6, 7), *[(i, (i + 1) % 4, 4 + (i + 1) % 4, 4 + i) for i in range(4)]], rng.choice(STONES.get(mat, (mat,))))
-            d += w
-        y -= high
-
-
-def moss(part, a, b, y, out, rng, count, drop=0.35):
-    """Small clumps of weed that hang on a wall."""
-    a, b, out = Vector((a[0], y, a[1])), Vector((b[0], y, b[1])), Vector((out[0], 0, out[1]))
-    way = (b - a).normalized()
-    for _ in range(count):
-        c = a.lerp(b, rng.random()) + Vector((0, rng.gauss(0, 0.14), 0)) + out * 0.06
-        s = rng.uniform(0.12, 0.3)
-        hang = Vector((0, -1, 0)) + out * rng.uniform(0, 0.3) + way * rng.uniform(-0.3, 0.3)
-        part.add([c - way * s, c + way * s, c + way * s + hang * drop, c - way * s + hang * drop], [(0, 1, 2, 3)], "weed", False, [(0, 0), (1, 0), (1, 1), (0, 1)])
+# The parapet leaves a wider gap than the ramp needs, so that the ship can be seen from the roof.
+GAP = (-17.9, -10.2)
 
 
 def crate(part, x, y, z, turn, seed, size=(1.15, 0.72, 0.85), fruit=0.098):
@@ -827,27 +766,12 @@ def house():
     rng = random.Random(12)
     x0, x1, z0, z1 = HOUSE
     mid, wide = (x0 + x1) / 2, x1 - x0
-    # Flags on a bed of moss. The slot for the ramp stays open.
+    # The bed of moss between the flags. The slot for the ramp stays open.
     part.box((mid, ROOF - 0.05, (z1 + RAMP[1]) / 2), (wide - 0.5, 0.05, z1 - RAMP[1]), "seam")
     for a, b in ((x0 + 0.25, SLOT[0]), (SLOT[1], x1 - 0.25)):
         part.box(((a + b) / 2, ROOF - 0.05, (z0 + RAMP[1]) / 2), (b - a, 0.05, RAMP[1] - z0), "seam")
-    paved(part, x0 + 0.3, x1 - 0.3, RAMP[1] + 0.02, z1 - 0.4, ROOF, (0.86, 1.25), "wet_flag", rng)
-    for a, b in ((x0 + 0.3, SLOT[0]), (SLOT[1], x1 - 0.3)):
-        paved(part, a, b, z0 + 0.3, RAMP[1] + 0.02, ROOF, (0.86, 1.25), "wet_flag", rng)
-    # Parapets under coping stones towards the sea, low ones where the line comes in.
-    wall = 0.72
-    for a, b in ((x0, SLOT[0] - 0.02), (SLOT[1] + 0.02, x1)):
-        masonry(part, (b, z0 + 0.42), (a, z0 + 0.42), ROOF + wall - 0.14, ROOF - 0.05, (0, 1), "granite", rng, (1.0, 0.32), 0.2)
-        masonry(part, (a, z0), (b, z0), ROOF + wall - 0.14, ROOF - 0.6, (0, -1), "granite", rng, (1.0, 0.4), 0.2)
-        coping(part, (a, z0 + 0.2), (b, z0 + 0.2), ROOF + wall, 0.54, 0.15, "granite", rng)
     for x, s in ((x0, 1), (x1, -1)):
-        masonry(part, (x + s * 0.42, z0), (x + s * 0.42, z1), ROOF + wall - 0.14, ROOF - 0.05, (s, 0), "granite", rng, (1.0, 0.32), 0.2)
-        coping(part, (x + s * 0.2, z0), (x + s * 0.2, z1), ROOF + wall, 0.54, 0.15, "granite", rng)
-        part.box((x + s * 0.12, ROOF + wall / 2 - 0.1, (z0 + z1) / 2), (0.24, wall, z1 - z0), "brick_red")
-    coping(part, (x0, z1 - 0.18), (x1, z1 - 0.18), ROOF + 0.16, 0.6, 0.42, "granite", rng, 1.1)
-    for a, b in ((x0, SLOT[0]), (SLOT[1], x1)):
-        moss(part, (a, z0 + 0.44), (b, z0 + 0.44), ROOF + 0.1, (0, 1), rng, 26, 0.12)
-        moss(part, (a, z0 + 0.46), (b, z0 + 0.46), ROOF + wall - 0.12, (0, 1), rng, 9, 0.2)
+        part.box((x + s * 0.12, ROOF + 0.26, (z0 + z1) / 2), (0.24, 0.72, z1 - z0), "brick_red")
     # Stone cheeks beside the ramp, under a sloping edge.
     for s, x in ((1, SLOT[0]), (-1, SLOT[1])):
         for i in range(4):
@@ -950,14 +874,6 @@ def house():
         part.tube([(hx + s * 1.75, 13.05, hz + 0.72), (hx + s * 1.75, 13.05, hz + 0.82)], 0.26, "brass", 16, smooth=False)
         part.box((hx + s * 1.75, 13.6, hz + 0.45), (0.5, 0.8, 0.5), green)
     # ---------------- what lies on the roof
-    crate(part, -18.35, ROOF, -432.75, 0.5, 1, (1.0, 0.6, 0.8), 0.09)
-    crate(part, -9.95, ROOF, -431.35, -0.18, 2, (1.35, 0.72, 0.85), 0.11)
-    crate(part, -10.75, ROOF, -432.35, 0.06, 3, (0.85, 0.46, 0.7), 0.08)
-    crate(part, -9.4, ROOF, -433.25, -0.05, 4, (1.15, 0.52, 0.8))
-    crate(part, -9.45, ROOF + 0.52, -433.25, 0.03, 5, (1.15, 0.38, 0.75), 0.085)
-    crate(part, -15.3, ROOF, -427.2, 0.12, 8, (1.15, 0.72, 0.85))
-    crate(part, -27.4, ROOF, -431.4, 1.3, 9, (1.3, 0.72, 0.9))
-    crate(part, -26.6, ROOF, -429.9, 1.6, 10, (1.2, 0.72, 0.9))
     for _ in range(74):
         x, z = rng.uniform(x0 + 1, x1 - 1), rng.uniform(z0 + 0.7, z1 - 1)
         if rng.random() < 0.6:
@@ -966,8 +882,8 @@ def house():
             continue
         leaflet(part, Vector((x, ROOF + 0.028, z)), rng, 0.2, True)
     # The low salt store towards the quay, whose corner frames the lane, and the net store across from it.
-    store(part, (-11.6, -2.57, -479.2, -461.5), -14.6, "left", rng)
-    store(part, (2.55, 5.9, -479.2, -471.6), -19.3, "right", rng)
+    store(part, (-13.1, -4.07, -444.2, -426.5), -13.4, "left")
+    store(part, (1.05, 4.4, -444.2, -436.6), -18.0, "right")
     return part.build()
 
 
@@ -989,135 +905,74 @@ def arched(part, x, y, z, way, wide, high, pane):
     part.box((x, y - 0.08, z + way * 0.12), (wide + 0.5, 0.16, 0.34), "granite")
 
 
-def store(part, area, top, side, rng):
-    """A low brick store on the quay, with a slate roof and a dark stone foot."""
+def store(part, area, top, side):
+    """A low brick store on the quay, with a slate roof."""
     x0, x1, z0, z1 = area
     foot = QUAY
     mid, wide, deep = (x0 + x1) / 2, x1 - x0, z1 - z0
     part.box((mid, (top + foot) / 2, (z0 + z1) / 2), (wide, top - foot, deep), "brick_red")
-    for a, b, out in (((x0, z0), (x1, z0), (0, -1)), ((x1, z0), (x1, z1), (1, 0)), ((x0, z0), (x0, z1), (-1, 0))):
-        ox, oz = out
-        masonry(part, (a[0] + ox * 0.05, a[1] + oz * 0.05), (b[0] + ox * 0.05, b[1] + oz * 0.05), foot + 1.18, foot, out, "dark_stone", rng, (0.85, 0.39), 0.12)
-        coping(part, (a[0] + ox * 0.02, a[1] + oz * 0.02), (b[0] + ox * 0.02, b[1] + oz * 0.02), top + 0.16, 0.5, 0.24, "granite", rng)
-    rise = 1.5 if side == "right" else 0
     part.box((mid, top - 0.02, (z0 + z1) / 2), (wide - 0.3, 0.12, deep - 0.3), "slate")
-    # Single bricks along the corners that stand close to the eye.
-    corner = x1 if side == "left" else x0
-    s = 1 if side == "left" else -1
-    y, row = foot + 1.18, 0
-    while y < min(top, -18.4):
-        for k in range(8 if side == "left" else 10):
-            long = 0.235
-            z = z0 + long * (k + (0.5 if row % 2 else 0)) + (0 if k or row % 2 else 0.03)
-            part.stone((corner - s * 0.03, y + 0.037, z + long / 2 - 0.0), (0.1, 0.066, long - 0.012), "brick_red", rng, 0.008, 0.0)
-        for k in range(2):
-            part.stone((corner - s * (0.11 + 0.235 * k), y + 0.037, z0 + 0.03), (0.222, 0.066, 0.1), "brick_red", rng, 0.008, 0.0)
-        y += 0.078
-        row += 1
     if side == "left":
-        arched(part, mid, -21.6, z0 - 0.02, -1, 1.7, 2.7, "window")
-        part.box((mid - 3.1, -22.7, z0 - 0.06), (1.3, 2.5, 0.12), "harbor_green")
-        part.box((mid - 3.1, -21.36, z0 - 0.1), (1.7, 0.22, 0.2), "granite")
+        arched(part, mid, foot + 1.6, z0 - 0.02, -1, 1.7, 2.7, "window")
+        part.box((mid - 3.1, foot + 1.25, z0 - 0.06), (1.3, 2.5, 0.12), "harbor_green")
+        part.box((mid - 3.1, foot + 2.6, z0 - 0.1), (1.7, 0.22, 0.2), "granite")
 
 
-# ---------------------------------------------------------------- the quay
-EDGE = -482.5
-QUAY = -23.2
-SHORE = -86.0
-STEPS = (-3.4, 15, 0.2, 0.36)
+# ---------------------------------------------------------------- what the game lays piece by piece
+QUAY = -22.0
 
 
-def bollard(part, x, y, z, size=1.0, turn=0.0):
-    """A cast iron bollard with a mushroom head, bolted to a stone."""
-    rng = random.Random(int(x * 7 + z * 3))
-    part.at(x, y, z, turn)
-    part.stone((0, 0.05 * size, 0), (1.05 * size, 0.24 * size, 1.05 * size), "granite", rng, 0.05)
-    part.tube([(0, 0.15 * size, 0), (0, 0.27 * size, 0)], [0.42 * size, 0.34 * size], "iron", 22, smooth=False)
-    r = 0.25 * size
-    part.tube([(0, 0.25 * size, 0), (0, 0.36 * size, 0), (0, 0.8 * size, 0)], [r * 1.12, r, r * 0.97], "iron", 22)
-    cap = [(0.78, 0.26), (0.8, 0.36), (0.86, 0.405), (0.94, 0.4), (1.0, 0.34), (1.03, 0.2), (1.035, 0.02)]
-    part.tube([(0, h * size, 0) for h, _ in cap], [q * size for _, q in cap], "iron", 24)
-    for i in range(4):
-        a = TAU * (i + 0.5) / 4
-        part.tube([(0.4 * size * math.cos(a), 0.15 * size, 0.4 * size * math.sin(a)), (0.4 * size * math.cos(a), 0.29 * size, 0.4 * size * math.sin(a))], 0.075 * size, "iron", 6, smooth=False)
-    part.at()
-
-
-def quay():
-    """The mole that carries the houses, the ferry pier, the shore on the left and the steps down to the hard."""
-    part = Piece("harbor_quay")
-    rng = random.Random(9)
-    top, deep = QUAY, -27.6
-    # Setts near the edge are stones of their own, each worn a little differently.
-    part.box((1.4, top - 0.055, (EDGE - 468.5) / 2), (19.0, 0.06, -468.5 - EDGE), "seam")
-    def paving(x, z):
-        return not (-11.7 < x < -2.6 and z > -479.3) and not (2.5 < x < 6 and z > -479.3) and x < 10.6
-    paved(part, -8.2, 10.6, EDGE + 0.5, -470.5, top, (0.31, 0.56), "sett", rng, 0.014, 0.014, 0.13, paving)
-    paved(part, 4.9, 16.5, -490.4, EDGE + 0.5, top, (0.4, 0.72), "sett", rng, 0.02, 0.02, 0.13)
-    part.box((10.7, top - 0.055, (EDGE - 490.7) / 2), (12, 0.06, 8.3), "seam")
-    # Walls and copings: (from, to, out). The mole, then the pier and the shore.
-    pier = (4.6, 75.0, -490.9, EDGE)
-    runs = [((-31, EDGE), (-31, -425), (-1, 0)), ((-5.2, EDGE), (-31, EDGE), (0, -1)), ((pier[0], EDGE), (STEPS[0], EDGE), (0, -1)),
-            ((pier[0], pier[2]), (pier[0], EDGE), (-1, 0)), ((pier[1], pier[2]), (pier[0], pier[2]), (0, -1)), ((11, EDGE), (pier[1], EDGE), (0, 1)), ((11, -425), (11, EDGE), (1, 0)),
-            ((-31, -425), (SHORE, -425), (0, -1)), ((SHORE, -425), (SHORE, -484), (1, 0)), ((SHORE, -484), (-114, -484), (0, -1)), ((75, -425), (11, -425), (0, -1))]
-    for a, b, out in runs:
-        far = a[0] < -32 or a[0] > 20 or b[0] < -32 or a == (75, -425)
-        masonry(part, a, b, top - 0.3, deep, out, "granite", rng, (2.0, 0.8) if far else (1.0, 0.5), 0.4)
-        inner = (-out[0] * 0.3, -out[1] * 0.3)
-        coping(part, (a[0] + inner[0], a[1] + inner[1]), (b[0] + inner[0], b[1] + inner[1]), top + 0.03, 0.72, 0.34, "granite", rng, 1.9 if far else 0.92)
-        length = math.dist(a, b)
-        moss(part, a, b, -25.9, out, rng, int(length * (2 if far else 7)), 0.5)
-    # The landing and the steps, whose far side runs down under sloping stones.
-    x0, count, rise, tread = STEPS
-    z0, z1 = EDGE - 3.2, EDGE
-    masonry(part, (x0 - 1.8, z0), (x0, z0), top - 0.3, deep, (0, -1), "granite", rng, (0.9, 0.5), 0.4)
-    masonry(part, (x0 - 1.8, z1), (x0 - 1.8, z0), top - 0.3, deep, (-1, 0), "granite", rng, (0.9, 0.5), 0.4)
-    part.box((x0 - 0.9, (top - 0.1 + deep) / 2, (z0 + z1) / 2), (1.7, top - 0.1 - deep, z1 - z0), "granite")
-    paved(part, x0 - 1.75, x0 + 0.02, z0 + 0.05, z1 + 0.5, top, (0.5, 0.85), "sett", rng, 0.02, 0.012, 0.14)
-    for i in range(count):
-        y = top - rise * (i + 1)
-        z = z1
-        for w in ([1.35, 1.05, 0.8] if i % 2 else [0.9, 1.2, 1.1]):
-            part.stone((x0 + tread * (i + 0.5), y - 0.2, z - w / 2), (tread + 0.04, 0.4, w - 0.02), "granite", rng, 0.045, 0.012)
-            z -= w
-        part.box((x0 + tread * (i + 0.5), (y - 0.3 + deep) / 2, (z0 + z1) / 2), (tread, y - 0.3 - deep, z1 - z0), "granite")
-    slope = math.atan2(rise, tread)
-    long = count * math.hypot(rise, tread) + 0.5
-    for i in range(7):
-        t = (i + 0.5) / 7
-        part.at(x0 - 0.1 + t * (count * tread + 0.35), top + 0.2 - t * (count * rise), z0 - 0.02, roll=-slope)
-        part.stone((0, 0, 0), (long / 7 - 0.02, 0.32, 0.5), "granite", rng, 0.05)
-    part.at()
-    for i in range(count):
-        y = top + 0.05 - rise * i
-        part.box((x0 + tread * (i + 0.5), (y + deep) / 2, z0 - 0.02), (tread, y - deep, 0.36), "granite")
-    # The hard under the ship.
-    hard(part, rng)
-    for x, z, size in ((3.4, -480.5, 0.72), (7.3, -484.0, 0.7), (5.75, -489.9, 0.68), (5.05, -487.3, 0.6), (17.5, -483.3, 0.9), (30, -489.8, 0.9), (43, -489.8, 0.9), (57, -489.8, 0.9), (70, -489.8, 0.9), (-22, -481.7, 0.9), (-29.8, -440, 0.9), (-29.8, -462, 0.9), (9.9, -436, 0.9), (9.9, -458, 0.9)):
-        bollard(part, x, top, z, size * 1.08, x)
-    for z in range(-430, -482, -9):
-        bollard(part, SHORE - 1.0, top, z, 1.1)
-    for x in range(-40, -84, -11):
-        bollard(part, x, top, -424, 1.1)
-    for x in range(20, 74, 12):
-        bollard(part, x, top, -424, 1.1)
-    # Mooring rings and a rope left to dry.
-    for x in (-8.4, -14.5):
-        part.tube([(x + 0.2 * math.cos(TAU * i / 16), -24.2 + 0.2 * math.sin(TAU * i / 16), EDGE - 0.1) for i in range(17)], 0.032, "iron", 8, caps=False)
+def worn(name, seed, corner, edge, uneven, dome):
+    """One stone of 1 x 1 x 1 with its worn face up. The game stretches it into setts, flags and dressed blocks, and swaps the brick for stone."""
+    part = Piece(name)
+    rng = random.Random(seed)
+    outline = []
+    for i in range(4):  # one side after the other, each with a rounded corner and an uneven run
+        a = Matrix.Rotation(-i * TAU / 4, 3, "Y")
+        for x, z in ((-0.5 + corner, -0.5), (-0.17, -0.5), (0.17, -0.5), (0.5 - corner, -0.5), (0.5 - corner * 0.3, -0.5 + corner * 0.3)):
+            outline.append(a @ Vector((x, 0, z + rng.uniform(0, uneven))))
+    sides = len(outline)
+    chips = [rng.uniform(0.5, 1.7) for _ in outline]
+    verts = []
+    for y, inward in ((-0.5, 0), (0.5 - dome - edge * 2.2, 0), (0.5 - dome - edge * 0.7, 0.35), (0.5 - dome, 1), (0.5 - dome * 0.9, 2.6)):
+        verts += [p * (1 - inward * edge * 2 * k) + Vector((0, y + (rng.uniform(-0.1, 0.4) * dome if inward > 1 and dome > 0.02 else 0), 0)) for p, k in zip(outline, chips)]
+    verts.append(Vector((rng.uniform(-0.1, 0.1), 0.5 - dome * 0.7, rng.uniform(-0.1, 0.1))))
+    faces = [(k * sides + (i + 1) % sides, k * sides + i, (k + 1) * sides + i, (k + 1) * sides + (i + 1) % sides) for k in range(4) for i in range(sides)]
+    faces += [(4 * sides + (i + 1) % sides, 4 * sides + i, 5 * sides) for i in range(sides)]
+    part.add(verts, faces, "brick", True)
     return part.build()
 
 
-def hard(part, rng):
-    """Setts under the ship, at the level of the sand, so that carts and cradles do not sink."""
-    paved(part, -58, 2.4, -522, -487.2, HARD, (1.05, 1.7), "sett", rng, 0.03, 0.012, 0.3, on_hard)
+def tuft():
+    """Weed that hangs on a wall, which looks towards +z."""
+    part = Piece("harbor_tuft")
+    rng = random.Random(3)
+    for _ in range(7):
+        x, y, s = rng.uniform(-0.45, 0.45), rng.uniform(-0.12, 0.12), rng.uniform(0.12, 0.26)
+        hang = Vector((rng.uniform(-0.3, 0.3), -1, rng.uniform(0.05, 0.4))) * rng.uniform(0.3, 0.6)
+        part.add([(x - s, y, 0.04), (x + s, y, 0.04), (x + s + hang.x, y + hang.y, 0.04 + hang.z), (x - s + hang.x, y + hang.y, 0.04 + hang.z)], [(0, 1, 2, 3)], "weed", False, [(0, 0), (1, 0), (1, 1), (0, 1)])
+    return part.build()
 
 
-def on_hard(x, z):
-    turn = -0.3805
-    dx, dz = x + 29.8, z + 514.0
-    along, across = dx * math.cos(turn) - dz * math.sin(turn), dx * math.sin(turn) + dz * math.cos(turn)
-    ragged = 0.9 * noise.noise(Vector((x * 0.35, z * 0.35, 1)))
-    return (-32.5 + ragged < along < 27.5 + ragged and -9 + ragged < across < 9.6 + ragged) or (-18.8 + ragged < x < -0.6 + ragged and z > -499 + ragged and along < 30)
+def bollard():
+    """A cast iron bollard with a mushroom head, bolted to a stone."""
+    part = Piece("harbor_bollard")
+    rng = random.Random(7)
+    part.stone((0, 0.05, 0), (1.05, 0.24, 1.05), "granite", rng, 0.05)
+    part.tube([(0, 0.15, 0), (0, 0.27, 0)], [0.42, 0.34], "iron", 22, smooth=False)
+    part.tube([(0, 0.25, 0), (0, 0.36, 0), (0, 0.8, 0)], [0.28, 0.25, 0.24], "iron", 22)
+    cap = [(0.78, 0.26), (0.8, 0.36), (0.86, 0.405), (0.94, 0.4), (1.0, 0.34), (1.03, 0.2), (1.035, 0.02)]
+    part.tube([(0, h, 0) for h, _ in cap], [q for _, q in cap], "iron", 24)
+    for i in range(4):
+        a = TAU * (i + 0.5) / 4
+        part.tube([(0.4 * math.cos(a), 0.15, 0.4 * math.sin(a)), (0.4 * math.cos(a), 0.29, 0.4 * math.sin(a))], 0.075, "iron", 6, smooth=False)
+    return part.build()
+
+
+def fruit_crate(name, seed, size, fruit):
+    part = Piece(name)
+    crate(part, 0, 0, 0, 0, seed, size, fruit)
+    return part.build()
 
 
 # ---------------------------------------------------------------- the ferry shelter
@@ -1202,6 +1057,9 @@ def ferry():
         for y in (low + (head - low) * 0.45, head):
             box(c, y, w, 0.035, 0.05, g)
 
+    # The lamp shines on milky panes.
+    part.box(((x0 + 0.8 + x1) / 2, 1.4, z0 - 0.012), (x1 - x0 - 0.8, 1.06, 0.012), "milk_glass")
+    part.box((x1 + 0.012, 1.4, mid), (0.012, 1.06, z1 - z0), "milk_glass")
     glazed(x0 + 0.8, x1, "x", z0, 9)
     glazed(z0, z1, "z", x1, 6)
     for y in (0.85, 0.45):
@@ -1233,7 +1091,7 @@ def shore():
     part = Piece("harbor_shore")
     rng = random.Random(21)
     floor = QUAY
-    x0, x1, z0, z1 = -103.0, -90.0, -469.0, -456.0
+    x0, x1, z0, z1 = -103.0, -90.0, -446.5, -433.5
     eave, ridge = -14.2, -11.0
     mid, cz = (x0 + x1) / 2, (z0 + z1) / 2
     part.box((mid, (eave + floor) / 2, cz), (x1 - x0, eave - floor, z1 - z0), "brick_red")
@@ -1255,12 +1113,12 @@ def shore():
     arched(part, mid + 1.2, floor + 2.2, z1 + 0.02, 1, 2.6, 4.6, "window")
     part.box((x0 + 2.4, floor + 1.6, z1 + 0.1), (1.6, 3.2, 0.14), "harbor_green")
     # The main comes out of the hill, along the wall and down into the engine house.
-    path = rounded_path([(-114.5, -17.6, -452.4), (-96.4, -17.6, -452.4), (-96.4, floor, -452.4)], 2.0, 10)
+    path = rounded_path([(-114.5, -17.6, -429.9), (-96.4, -17.6, -429.9), (-96.4, floor, -429.9)], 2.0, 10)
     part.tube(path, 1.0, "ceramic", 26, caps=False)
     for a, b in (((-111, -17.6), (-110.7, -17.6)), ((-105, -17.6), (-104.7, -17.6)), ((-99.6, -17.6), (-99.3, -17.6)), ((-96.4, -20.4), (-96.4, -20.7)), ((-96.4, -23.4), (-96.4, -23.7))):
-        part.tube([(*a, -452.4), (*b, -452.4)], 1.14, "iron", 26, smooth=False)
+        part.tube([(*a, -429.9), (*b, -429.9)], 1.14, "iron", 26, smooth=False)
     for x in (-110.85, -104.85):
-        part.box((x, (-18.6 + floor) / 2, -452.4), (0.5, -18.6 - floor, 1.1), "iron")
+        part.box((x, (-18.6 + floor) / 2, -429.9), (0.5, -18.6 - floor, 1.1), "iron")
     # The gangway.
     a, b = Vector(GANGWAY[0]), Vector(GANGWAY[1])
     way = (b - a)
@@ -1288,6 +1146,13 @@ def shore():
     return part.build()
 
 
-GANGWAY = ((-86.6, QUAY, -474.0), (-51.4, -9.55, -514.6))
+GANGWAY = ((-86.6, QUAY, -441.0), (-51.6, -4.75, -480.2))
 
-MODELS = {"harbor-ship": ship, "harbor-cradles": cradles, "harbor-ramp": ramp, "harbor-house": house, "harbor-quay": quay, "harbor-ferry": ferry, "harbor-shore": shore}
+MODELS = {
+    "harbor-ship": ship, "harbor-weed": weed, "harbor-cradles": cradles, "harbor-ramp": ramp, "harbor-house": house, "harbor-ferry": ferry, "harbor-shore": shore,
+    **{f"harbor-sett-{k}": lambda k=k: worn(f"harbor_sett_{k}", k, 0.12, 0.05, 0.05, 0.05) for k in (1, 2, 3)},
+    **{f"harbor-flag-{k}": lambda k=k: worn(f"harbor_flag_{k}", 10 + k, 0.03, 0.013, 0.014, 0.012) for k in (1, 2, 3)},
+    "harbor-tuft": tuft, "harbor-bollard": bollard,
+    "harbor-crate-1": lambda: fruit_crate("harbor_crate_1", 2, (1.35, 0.72, 0.85), 0.11),
+    "harbor-crate-2": lambda: fruit_crate("harbor_crate_2", 8, (1.0, 0.6, 0.8), 0.09),
+}
