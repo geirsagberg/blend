@@ -43,7 +43,7 @@ const shed = [
 /** Low citrus that leans over the railing above the valley. */
 export const hedges = Array.from({ length: 7 }, (_, i) => ({ x: -67.35, y: 39.7, z: 6.6 + i * 2.35, turn: Math.PI / 2 + (i % 2) * Math.PI, scale: .95 + .1 * (i % 3) })).concat([-1.3, .9].map(x => ({ x: CISTERN.x + x, y: CISTERN.top - .8, z: CISTERN.z - CISTERN.wide / 2 - .5, turn: 0, scale: .8 })));
 /** Trees in the trough at the corner of the cistern. */
-export const pots = [-2.9, -1.3].map((z, i) => ({ x: CISTERN.x - 3.4, y: CISTERN.top - 1.75, z: CISTERN.z + z, turn: 2.2 * i, scale: .66, kind: i }));
+export const pots = [-3.1, -1.95].map((z, i) => ({ x: CISTERN.x - 3.4, y: CISTERN.top - 1.75, z: CISTERN.z + z, turn: 2.2 * i, scale: .66, kind: i }));
 
 /** A solid bar between two points. */
 const strut = (a: Vector3, b: Vector3, thick: number, surface: string): Box => {
@@ -105,7 +105,7 @@ export const orchards: Place = {
     fence(-109.8, 23.8, 41.6, 0);
     fence(-109.8, -21.8, 0, 45.6);
     fence(-68.2, -21.8, 0, 3.8);
-    fence(-68.2, -13, 0, 37);
+    fence(-68.2, -13, 0, 35.2);
 
     // Low citrus grows in a trough hung outside the railing.
     build("orchards_concrete", boxAt(-67.35, 39.72, 13.6, 1.1, .9, 17.4));
@@ -147,10 +147,10 @@ export const orchards: Place = {
       fence(x + wide / 2 - .1, z - wide / 2 + .1, 0, wide - .2, top, false);
       fence(west + .1, south - .1, wide - .2, 0, top, false);
       // A trough of citrus guards the two sides towards the valley.
-      build("orchards_concrete", boxAt(west - .85, top - 1.7, z - 2, 1.7, .8, 3.4), boxAt(x, top - .75, z - wide / 2 - .5, wide, .8, 1));
-      trim("orchards_soil", boxAt(west - .85, top - 1.68, z - 2, 1.45, .06, 3.15), boxAt(x, top - .73, z - wide / 2 - .5, wide - .24, .06, .76));
-      for (const b of [z - 3.2, z - .8]) trim("orchards_steel", boxAt(west - .1, top - 2.5, b, 3.2, .16, .16));
-      const foot = new Vector3(-68.3, 40, 0), head = new Vector3(west, top, z + 1.2);
+      build("orchards_concrete", boxAt(west - .85, top - 1.7, z - 2.6, 1.7, .8, 2.4), boxAt(x, top - .75, z - wide / 2 - .5, wide, .8, 1));
+      trim("orchards_soil", boxAt(west - .85, top - 1.68, z - 2.6, 1.45, .06, 2.15), boxAt(x, top - .73, z - wide / 2 - .5, wide - .24, .06, .76));
+      for (const b of [z - 3.4, z - 1.8]) trim("orchards_steel", boxAt(west - .1, top - 2.5, b, 3.2, .16, .16));
+      const foot = new Vector3(-68.3, 40, 0), head = new Vector3(west, top, z - .55);
       foot.z = head.z;
       const run = head.x - foot.x, slope = Math.atan2(top - 40, run), long = Math.hypot(run, top - 40);
       const turn = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), slope);
@@ -201,7 +201,7 @@ export const orchards: Place = {
       trim("orchards_soil", boxAt(x, 40.7, z, 2.1, .06, length - .3));
       for (const s of [-1, 1]) {
         build("orchards_concrete", boxAt(x + s * 1.12, 40.8, z, .16, .14, length), boxAt(x, 40.8, z + s * (length / 2 - .08), 2.08, .14, .16));
-        for (let i = 1; i < length; i += 3) mark(MOSS, x + s * 1.2, 40.52, z - length / 2 + i, 1.1, .46, s * Math.PI / 2);
+        for (let i = 1; i < length; i += 1.9) mark(RUNOFF, x + s * 1.2, 40.42, z - length / 2 + i, .9, .76, s * Math.PI / 2);
       }
       mark(MOSS, x + .55, 40.47, z + length / 2, 1.1, .62);
     }

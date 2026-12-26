@@ -1,7 +1,8 @@
-import { BoxGeometry, type BufferGeometry, CanvasTexture, CatmullRomCurve3, Group, Matrix4, Mesh, PlaneGeometry, TubeGeometry, Vector3 } from "three";
-import { direction } from "../../look/air";
+import { BackSide, BoxGeometry, type BufferGeometry, CustomBlending, GLSL3, MathUtils, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, SphereGeometry, CanvasTexture, CatmullRomCurve3, Group, Matrix4, Mesh, PlaneGeometry, TubeGeometry, Vector3 } from "three";
+import { AIR, direction } from "../../look/air";
 import { WEATHERS } from "../../look/weather";
-import { paint } from "../../look/paint";
+import { view } from "../../look/drift";
+import { paint, shared } from "../../look/paint";
 import { city } from "../city";
 import { load, scatter } from "../models";
 import { matrixAt, random } from "../place";
@@ -110,11 +111,40 @@ function paving(map: CanvasTexture) {
       .replace("#include <aomap_fragment>", `
         vec2 leafy = (vWorld.xz - vec2(${DECK[0]}., ${DECK[1]}.)) / vec2(${DECK[2]}., ${DECK[3]}.);
         float sunny = texture(uDapples, leafy + vec2(.0010, .0006) * vec2(sin(uSway), sin(uSway * 1.6 + vWorld.x))).r;
-        reflectedLight.directDiffuse *= sunny * 3.1; reflectedLight.directSpecular *= sunny; reflectedLight.indirectDiffuse *= .62;`);
+        reflectedLight.directDiffuse *= sunny * vec3(4.5, 3.7, 2.8); reflectedLight.directSpecular *= sunny; reflectedLight.indirectDiffuse *= .62;`);
   };
   stone.customProgramCacheKey = () => "orchards paving";
   const path = new Mesh(new PlaneGeometry(DECK[2], DECK[3]).rotateX(-Math.PI / 2).translate(-89, 40, 1), stone);
   return { path, sway };
+}
+
+/** High streaks of cloud in the afternoon sky, as long as Pim is near the orchards. */
+function streaks() {
+  const show = { value: 0 };
+  const material = new ShaderMaterial({
+    glslVersion: GLSL3, uniforms: { ...shared, ...view, uShow: show }, side: BackSide,
+    depthTest: false, depthWrite: false, transparent: true, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor,
+    vertexShader: "out vec3 vWay; void main() { vWay = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
+    fragmentShader: /* glsl */ `
+precision highp float; in vec3 vWay; out vec4 c;
+uniform sampler2D uData; uniform vec2 uPixel; uniform vec3 uAirLight, uSunColor, uSun; uniform float uShow;
+${AIR}
+void main() {
+  vec3 d = normalize(vWay);
+  if (texture(uData, gl_FragCoord.xy * uPixel).w > .5 || d.y < .02) discard;
+  // Seen on a high, flat layer, combed by the wind from the sea.
+  vec2 at = d.xz / (d.y + .22);
+  at = mat2(.82, -.57, .57, .82) * at + uTime * .0012;
+  at += .35 * vec2(noise(vec3(at * 1.6, 4.)), noise(vec3(at * 1.6, 9.)));
+  float banks = smoothstep(.36, .66, noise(vec3(at * vec2(1.1, 1.9), 2.)));
+  float combed = fbm(vec3(at * vec2(2.4, 11.), 6.)) * .6 + fbm(vec3(at * vec2(7., 19.), 1.)) * .4;
+  float a = banks * smoothstep(.40, .68, combed) * smoothstep(.02, .16, d.y) * .82 * uShow;
+  c = vec4((uAirLight * 1.35 + uSunColor * (.15 + .25 * pow(max(0., dot(d, uSun)), 6.))) * a, a);
+}`,
+  });
+  const mesh = new Mesh(new SphereGeometry(900, 32, 12, 0, Math.PI * 2, 0, Math.PI / 2), material);
+  mesh.frustumCulled = false;
+  return { mesh, show };
 }
 
 export async function drawOrchards(): Promise<Drawing> {
@@ -143,7 +173,13 @@ export async function drawOrchards(): Promise<Drawing> {
   const { path, sway: breeze } = paving(await shadows(groves.slice(0, 3)));
   world.add(path);
   const sway = new Matrix4(), bend = new Matrix4();
-  return { world, update(time) {
+  const sky = streaks();
+  return { world, air: sky.mesh, update(time, eye) {
+    sky.mesh.position.copy(eye);
+    // Only a full sun, as in the afternoon, has them.
+    const near = MathUtils.smoothstep(170 - Math.hypot(eye.x + 80, eye.z - 5), 0, 60) * MathUtils.smoothstep(eye.y, 14, 30);
+    sky.show.value = near * MathUtils.smoothstep(shared.uSunColor.value.y / Math.max(.01, shared.uSunColor.value.x), .55, .7) * MathUtils.smoothstep(shared.uSunColor.value.x, 1.5, 3);
+    sky.mesh.visible = sky.show.value > .01;
     breeze.value = time * 1.7;
     for (const { grove, spots } of groves) spots.forEach((spot, i) => {
       const phase = time * 1.7 + spot.elements[12] + spot.elements[14] * .6;

@@ -19,3 +19,11 @@ test("Pim swings from the terrace, crosses the orchard and catches the line with
   expect(events.has("pylon")).toBe(true);
   expect(pim.rope?.run?.way).toBe(1);
 });
+
+test("Pim runs up the steps from the beds to the top of the cistern", () => {
+  const pim = createPlayer(new Vector3(-72, 40, 23));
+  for (let i = 0; i < 4 / STEP && pim.position.x < -52; i++) {
+    step(pim, { yaw: -Math.PI / 2, pitch: 0, move: { x: 0, y: 1 }, jump: false, hook: false });
+  }
+  expect(pim.position.y).toBeCloseTo(48.6, 1);
+});
