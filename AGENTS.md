@@ -16,6 +16,8 @@
 
 ## What good means here
 
+Prioritize gameplay mechanics and visuals over audio.
+
 - **It stays quick.** Every view draws in under 16 ms on the Mac mini.
 - **Movement comes first.** Carry momentum between running, swinging and landing. Player input always wins over an animation, and the camera never turns on its own.
 - **Arms obey anatomy.** Shoulder to wrist never exceeds 55 cm, the elbow bends, and hands touch what they appear to touch. The arms leave the view when nothing needs them.
