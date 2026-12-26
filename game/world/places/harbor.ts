@@ -77,6 +77,7 @@ const beam = (surface: string, a: Point, b: Point, wide: number, high: number, u
 const walk = (surface: string, a: Point, b: Point, half: number) => [beam(surface, a, b, half * 2 + 0.2, 0.5), ...[-1, 1].map((s) => beam("stair", a, b, 0.3, 1.3, 1.27, s * half))];
 /** The ramp is steep down to its bend, and almost level from there to the deck. */
 const RAMP = { x: -14, from: -430.5, bend: -446.5, to: -466.4 };
+const RAMP_LINE: Point[] = [[RAMP.x, ROOF, RAMP.from], [RAMP.x, -3.6, RAMP.bend], [RAMP.x, DECK + 0.03, RAMP.to]];
 const GANGWAY: Point[] = [[-86.6, QUAY_TOP, -441], [-54.6, DECK + 0.05, -481.4]];
 /** A leaning leg of a trestle or a cradle, and the stone it stands on, down to `under`. */
 const leg = (foot: Point, head: Point, thick: number, pad: number, under = HARD) => [beam("harbor_timber", foot, head, thick, thick, thick / 2), part("granite", foot[0], (under + foot[1]) / 2, foot[2], pad, foot[1] - under, pad)];
@@ -171,8 +172,8 @@ const house = [
 
 const [near, far] = [-453.8, -459];
 const ramp = [
-  ...walk("stair", [RAMP.x, ROOF, RAMP.from], [RAMP.x, -3.6, RAMP.bend], 1.8),
-  ...walk("plank", [RAMP.x, -3.6, RAMP.bend], [RAMP.x, DECK + 0.03, RAMP.to], 1.8),
+  ...walk("stair", RAMP_LINE[0], RAMP_LINE[1], 1.8),
+  ...walk("plank", RAMP_LINE[1], RAMP_LINE[2], 1.8),
   // Its trestles. The last carries it over the hard.
   ...[-1, 1].flatMap((s) => [
     fixed("harbor_timber", RAMP.x + s * 1.7, -3.2, -443, 0.8, -3.2 - QUAY_TOP, 0.6),
@@ -273,8 +274,10 @@ export const harbor: Place = {
     };
     for (let x = BASIN[0]; x < BASIN[1]; x += 4) for (let z = BASIN[2]; z < BASIN[3]; z += 4) patch(x + 2, z + 2, 4);
     hold(JIB_RAIL[0], JIB_RAIL[1]);
-    // Under the gangway, from where Pim can hang clear of the sand.
-    const [foot, head] = GANGWAY.map((at) => new Vector3(...at).add(new Vector3(0, -0.7, 0)));
+    // Under the ramp, and under the gangway from where Pim can hang clear of the sand.
+    const under = (at: Point) => new Vector3(...at).add(new Vector3(0, -0.7, 0));
+    hold(...RAMP_LINE.map(under));
+    const [foot, head] = GANGWAY.map(under);
     hold(foot.clone().lerp(head, 0.45), head);
     vents.push({ at: new Vector3(-53.2, 5, -489), size: 5, rise: 14 });
     light(8.4, QUAY_TOP + 1.9, -452.6, 11, AMBER, 0.6);

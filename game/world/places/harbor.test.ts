@@ -40,6 +40,16 @@ test("Pim swings from underneath the gangway", () => {
   expect(highest).toBeGreaterThan(12);
 });
 
+test("Pim swings from underneath the ramp between the fruit house and the ship", () => {
+  const p = createPlayer(new Vector3(-23.66, -22, -441.88));
+  let hung = 0;
+  for (let i = 0; i < 4 * 120; i++) {
+    step(p, { move: { x: 0, y: 1 }, yaw: -1.096, pitch: 0.882, jump: false, hook: i > 10 });
+    if (p.rope?.taut && !p.grounded) hung++;
+  }
+  expect(hung).toBeGreaterThan(120);
+});
+
 test("Pim runs up the ramp from the deck of the ship to the fruit house", () => {
   const p = createPlayer(new Vector3(-14, -4.8, -470));
   expect(run(p, [-14, -420], 6, (p) => p.position.z > -429)).not.toContain("vault");
