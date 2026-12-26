@@ -34,8 +34,6 @@ export async function buildWorld() {
   for (const [surface, boxes] of city.built) {
     const mesh = new THREE.Mesh(mergeGeometries(boxes.map(boxGeometry)), paint(surface));
     mesh.castShadow = !SHADOWLESS.has(surface);
-    // Houses hide most of the ground, so it is drawn after them.
-    if (SHADOWLESS.has(surface)) mesh.renderOrder = 1;
     mesh.receiveShadow = true;
     world.add(mesh);
   }

@@ -7,8 +7,9 @@ import { boxGeometry, load } from "./models";
 
 /** What shapes the skyline. The rest is too small to see from afar, or to cast a shadow that anyone notices. */
 const BIG = new Set(["house-tank", "house-stack", "house-chimney", "house-chimney-row", "house-hut"]);
-/** Parts are drawn together in squares this wide. The small ones, and the shadows of the big ones, only show when the eye is this close. */
-const [SQUARE, NEAR, FAR] = [70, 90, 260];
+/** Parts are drawn together in squares, `wide` on the map, and only when the eye is within `reach` of one. */
+const SMALL = { wide: 70, reach: 80 };
+const LARGE = { wide: 140, reach: 220 };
 
 /** Splits a flat outline into triangles that share its first corner. */
 const fan = (count: number) => Array.from({ length: count - 2 }, (_, i) => [0, i + 1, i + 2]).flat();
@@ -40,7 +41,8 @@ async function drawParts() {
   const models = new Map(await Promise.all(names.map(async (name) => [name, await load(name)] as const)));
   const parts = new Map<string, THREE.BufferGeometry[]>();
   const add = (surface: string, big: boolean, x: number, z: number, geometry: THREE.BufferGeometry) => {
-    const key = [surface, big ? "big" : "small", Math.round(x / SQUARE), Math.round(z / SQUARE)].join("/");
+    const { wide } = big ? LARGE : SMALL;
+    const key = [surface, big ? "big" : "small", Math.round(x / wide), Math.round(z / wide)].join("/");
     const known = parts.get(key);
     if (known) known.push(geometry);
     else parts.set(key, [geometry]);
@@ -82,8 +84,8 @@ export async function drawHouses() {
     update(eye: THREE.Vector3) {
       for (const { part, big, center, radius } of squares) {
         const gap = center.distanceTo(eye) - radius;
-        part.visible = gap < (big ? FAR : NEAR);
-        part.castShadow = big && gap < NEAR;
+        part.visible = gap < (big ? LARGE : SMALL).reach;
+        part.castShadow = big && gap < SMALL.reach;
       }
     },
   };

@@ -11,10 +11,8 @@ TAU = 2 * math.pi
 PALETTE |= {
     "slates": "#30363c",
     "coping": "#7d7a70",
-    "stone_house": "#5a5850",
     "lead": "#4a4f55",
     "clay": "#6d4231",
-    "timber": "#3b2e26",
     "iron": "#23272b",
     "skylight": "#d98a35",
     "night": "#10181b",
@@ -38,13 +36,13 @@ def tank():
     part = Part("house_tank")
     legs = [(x, y) for x in (-1.15, 1.15) for y in (-1.15, 1.15)]
     for x, y in legs:
-        part.box((x, y, 0.12), (0.5, 0.5, 0.24), "stone_house")
-        part.beam((x, y, 0.2), (x * 0.94, y * 0.94, 2.7), 0.22, "timber")
+        part.box((x, y, 0.12), (0.5, 0.5, 0.24), "coping")
+        part.beam((x, y, 0.2), (x * 0.94, y * 0.94, 2.7), 0.22, "wood")
     for (ax, ay), (bx, by) in ((legs[0], legs[1]), (legs[1], legs[3]), (legs[3], legs[2]), (legs[2], legs[0])):
-        part.beam((ax, ay, 0.45), (bx * 0.95, by * 0.95, 2.45), 0.11, "timber")
-        part.beam((bx, by, 0.45), (ax * 0.95, ay * 0.95, 2.45), 0.11, "timber")
-        part.beam((ax, ay, 2.6), (bx, by, 2.6), 0.2, "timber")
-    part.box((0, 0, 2.78), (2.9, 2.9, 0.16), "timber")
+        part.beam((ax, ay, 0.45), (bx * 0.95, by * 0.95, 2.45), 0.11, "wood")
+        part.beam((bx, by, 0.45), (ax * 0.95, ay * 0.95, 2.45), 0.11, "wood")
+        part.beam((ax, ay, 2.6), (bx, by, 2.6), 0.2, "wood")
+    part.box((0, 0, 2.78), (2.9, 2.9, 0.16), "wood")
     part.tube([(0, 0, 2.9), (0, 0, 5.4)], 1.4, "wood", 14, caps=False, smooth=False)
     for z in (3.05, 3.6, 4.3, 5.1):
         hoop(part, 0, 0, z, 1.46, sides=14)
@@ -67,7 +65,7 @@ def chimney(wide, pots):
     for i, z in enumerate((2.02, 2.16, 2.3)):
         part.box((0, 0, z), (wide - 0.22 + i * 0.12, 0.8 + i * 0.12, 0.14), "brick")
     part.box((0, 0, 2.44), (wide + 0.12, 1.12, 0.14), "coping")
-    part.box((0, 0, 2.54), (wide - 0.3, 0.6, 0.12), "stone_house")
+    part.box((0, 0, 2.54), (wide - 0.3, 0.6, 0.12), "coping")
     for i in range(pots):
         pot(part, ((i + 0.5) / pots - 0.5) * (wide - 0.4), rng.uniform(-0.05, 0.05), 2.56, rng)
     return part.build()
@@ -78,13 +76,13 @@ def stack():
     part = Part("house_stack")
     part.box((0, 0, 1.0), (2.2, 2.2, 2.1), "brick")
     part.box((0, 0, 2.12), (2.5, 2.5, 0.2), "coping")
-    part.box((0, 0, 0.2), (2.4, 2.4, 0.4), "stone_house")
+    part.box((0, 0, 0.2), (2.4, 2.4, 0.4), "coping")
     for x, y, sx, sy in ((0, -1.1, 0.9, 0.06), (0, 1.1, 0.9, 0.06)):
         part.box((x, y, 0.85), (sx, sy, 1.1), "iron")
     part.tube([(0, 0, 2.2), (0, 0, 2.9), (0, 0, 13.6)], [0.98, 0.86, 0.62], "brick", 14, caps=False)
     part.tube([(0, 0, 13.6), (0, 0, 14.0), (0, 0, 14.3), (0, 0, 14.9), (0, 0, 15.0)], [0.62, 0.78, 0.84, 0.84, 0.74], "brick", 14)
     part.tube([(0, 0, 14.85), (0, 0, 15.02)], [0.92, 0.88], "coping", 14, smooth=False)
-    part.tube([(0, 0, 15.0), (0, 0, 15.04)], 0.5, "ink", 14)
+    part.tube([(0, 0, 15.0), (0, 0, 15.04)], 0.5, "night", 14)
     for z in (4, 6.2, 8.4, 10.6, 12.6):
         hoop(part, 0, 0, z, 0.885 - (z - 2.9) * 0.0224 + 0.03, high=0.1)
     # Rungs for the sweep.
@@ -143,9 +141,9 @@ def hut():
     part.box((0, 0, 0), (3.2, 3.9, 0.14), "slates")
     part.box((0, -1.93, 0.02), (3.24, 0.08, 0.2), "lead")
     part.at()
-    part.box((-0.35, -d - 0.03, 1.05), (1.0, 0.08, 2.1), "girder")
-    part.box((-0.35, -d - 0.02, 2.16), (1.3, 0.14, 0.14), "stone_house")
-    part.box((-0.35, -d - 0.2, 0.06), (1.4, 0.5, 0.12), "stone_house")
+    part.box((-0.35, -d - 0.03, 1.05), (1.0, 0.08, 2.1), "iron")
+    part.box((-0.35, -d - 0.02, 2.16), (1.3, 0.14, 0.14), "coping")
+    part.box((-0.35, -d - 0.2, 0.06), (1.4, 0.5, 0.12), "coping")
     part.box((-0.35, -d - 0.08, 1.5), (0.56, 0.03, 0.5), "skylight")
     part.box((-0.35, -d - 0.1, 1.5), (0.04, 0.03, 0.5), "iron")
     part.beam((0.62, -d, 2.1), (0.62, -d - 0.32, 2.14), 0.04, "iron")

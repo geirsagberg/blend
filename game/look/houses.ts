@@ -143,7 +143,7 @@ export const HOUSE_WALL = /* glsl */ `
       behind = mix(behind, dye * 2.2, smoothstep(.07, .05, abs(q.y - 1.1)));
     } else {
       behind = mix(style == 6 ? vec3(.030, .036, .040) : vec3(.012, .015, .018), vec3(.030, .032, .033), bar);
-      vec3 flame = works ? vec3(1., .44, .11) : mix(vec3(1., .34, .05), vec3(1., .46, .10), fract(h * 57.));
+      vec3 flame = works ? vec3(1., .40, .085) : mix(vec3(1., .34, .05), vec3(1., .46, .10), fract(h * 57.));
       float shine = lit < .5 ? 0. : works ? workshopGlow(q + vec2(column * each + storey * 3., 0.), slant, fract(seed * 7. + column * .13)) * 1.25 : dot(room(vec2(q.x, q.y - (o.y + o.z) * .5), vec3(-slant, 1.), fract(h * 57.)), vec3(.5, .5, 0.)) * (.55 + .75 * fract(h * 131.));
       // Some have a blind half down.
       if (!works && fract(h * 37.) > .62) shine *= mix(1., .35, step(mix(o.y, o.z, fract(h * 113.)), q.y));
@@ -177,6 +177,6 @@ export const SLATES = /* glsl */ `
   roughHere = mix(.26, .5, fract(h * 13.)) + roughTone * .5;
   // It rains so often here that water always lies on the level roofs.
   pooled = level_ ? smoothstep(.49, .55, patches + (h - .5) * .10) * (1. - show * .7 * lip) : 0.;
-  diffuseColor.rgb *= 1. - .45 * pooled;
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.42, .44, .47), pooled * .55); metalHere = mix(metalHere, 1., pooled * .8);
 }
 `;
