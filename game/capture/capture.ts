@@ -8,6 +8,8 @@
 //   bun run capture --profile --stand 0,40,10 --yaw 0 --pitch 0    what each pass and model costs there. With --place, in every view of a place.
 //   bun run capture --compare leap,street --out folder   every weather side by side, one sheet per view
 //   bun run capture --place harbor --out folder   every view of a place, beside its painting, with its frame time. `--place all` goes through every place.
+//   bun run capture --around harbor --out folder   sheets of what Pim sees at eye level, all over a place. `city` is what lies between the places.
+//   bun run capture --views list.json --out sheet.jpg   any views on one sheet, three across. The file holds a list of `View`.
 //   bun run capture --tour harbor --out clip.mp4  a run through a place
 //   bun run capture --map city.png               the city from above
 //   Add --weather to any of these to keep one from look/weather.ts. Without it the weather changes along the route.
@@ -25,8 +27,8 @@ import { serve } from "../serve";
 import { TOURS } from "./tours";
 
 const text = { type: "string" } as const;
-const { values } = parseArgs({ options: { from: text, to: text, out: text, still: text, speed: text, slowest: text, compare: text, weather: text, yaw: text, pitch: text, stand: text, size: text, place: text, tour: text, map: text, profile: { type: "boolean" } } });
-const [width, height] = (values.size ?? (values.still || values.speed || values.slowest || values.compare || values.place || values.profile ? "1600x900" : "1920x1080")).split("x").map(Number);
+const { values } = parseArgs({ options: { from: text, to: text, out: text, still: text, speed: text, slowest: text, compare: text, weather: text, yaw: text, pitch: text, stand: text, size: text, place: text, tour: text, map: text, around: text, views: text, profile: { type: "boolean" } } });
+const [width, height] = (values.size ?? (values.still || values.speed || values.slowest || values.compare || values.place || values.around || values.views || values.profile ? "1600x900" : "1920x1080")).split("x").map(Number);
 const address = () => `${server.url}capture?${new URLSearchParams({ ...(values.weather && { weather: values.weather }), ...(values.tour && { tour: values.tour }) })}`;
 /** Moments on the route that show what a weather has to handle. */
 const VIEWS: Record<string, number> = { terrace: 0.6, leap: 14, street: 16.6, train: 21 };
@@ -101,6 +103,27 @@ if (values.map) {
       await $`ffmpeg -y -loglevel error -i ${still} -i ${painting} -filter_complex ${`[0]${fill}[a];[1]${fill}[b];[a][b]hstack`} -frames:v 1 ${`${picture}-beside.jpg`}`;
     }
   }
+} else if (values.around) {
+  const out = values.out ?? scratch;
+  await mkdir(out, { recursive: true });
+  await page.goto(address());
+  const views = await page.evaluate(async ([place, w]) => (await window.ready).around(place, 14, w), [values.around, 20] as const);
+  const [across, down] = [3, 5];
+  for (let i = 0; i < views.length; i++) {
+    still = join(scratch, `${String(i).padStart(3, "0")}.jpg`);
+    await page.evaluate(async ([view, w, h]) => (await window.ready).picture(view, w, h), [views[i].view, 1280, 720] as const);
+    const { stand, yaw } = views[i].view;
+    console.log(`${values.around} ${1 + Math.floor(i / (across * down))}:${1 + (i % (across * down))}  ${views[i].surface}  --stand=${stand.map((v) => v.toFixed(1)).join()} --yaw=${yaw.toFixed(2)}`);
+  }
+  await $`ffmpeg -y -loglevel error -i ${join(scratch, "%03d.jpg")} -vf ${`scale=640:360,tile=${across}x${down}:padding=4`} ${join(out, `${values.around}-%d.jpg`)}`;
+} else if (values.views) {
+  await page.goto(address());
+  const views: View[] = await Bun.file(values.views).json();
+  for (let i = 0; i < views.length; i++) {
+    still = join(scratch, `${String(i).padStart(3, "0")}.jpg`);
+    await page.evaluate(async ([view, w, h]) => (await window.ready).picture(view, w, h), [views[i], width, height] as const);
+  }
+  await $`ffmpeg -y -loglevel error -i ${join(scratch, "%03d.jpg")} -vf ${`scale=960:-2,tile=${Math.min(3, views.length)}x${Math.ceil(views.length / 3)}:padding=4`} -q:v 2 ${values.out ?? "views.jpg"}`;
 } else if (values.compare) {
   const out = values.out ?? scratch;
   await mkdir(out, { recursive: true });

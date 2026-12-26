@@ -9,6 +9,7 @@ import { STEAM } from "../world/level";
 import { PLACES, placeAt } from "../places";
 import type { View } from "../places/place";
 import { FIRST_CAR, solids } from "../world/solids";
+import { lookouts } from "./reach";
 import { TOURS } from "./tours";
 
 const FPS = 60;
@@ -92,6 +93,19 @@ async function start() {
       look(view, 0, 1);
       await send("/still", await new Promise<Blob>((done) => canvas.toBlob((blob) => done(blob!))));
       return each;
+    },
+    /** Views at eye level, all the way around, from spots spread over everywhere Pim can get to in a place. */
+    around(place: string, gap: number, most: number) {
+      const spots = lookouts(gap).filter((spot) => spot.place === place);
+      const every = Math.max(1, spots.length / most);
+      return Array.from({ length: Math.min(most, spots.length) }, (_, i) => spots[Math.floor(i * every)]).flatMap(({ at, surface }, i) =>
+        [0, 1, 2].map((turn) => ({ surface, view: { stand: at.toArray(), yaw: i * 0.7 + (turn * Math.PI * 2) / 3, pitch: turn === 2 ? -0.5 : -0.12, weather: placeAt(at.x, at.z)?.weather ?? (at.y > STEAM ? "afternoon" : "storm") } satisfies View })));
+    },
+    async picture(view: View, width: number, height: number) {
+      game.resize(width, height, view.fov ?? 75);
+      if (view.at !== undefined) game.player.time = view.at - 25 / FPS;
+      look(view, 24, 1);
+      await send("/still", await new Promise<Blob>((done) => canvas.toBlob((blob) => done(blob!), "image/jpeg", 0.92)));
     },
     /** What a picture costs to draw from a spot, and what in it costs the most. */
     async profile(view: View, width: number, height: number) {
