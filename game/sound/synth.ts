@@ -57,6 +57,8 @@ export class Synth {
 
   private shape({ at, length, gain, attack = 0.003, pan = 0, out }: Voice) {
     const level = this.context.createGain();
+    // A gain starts at 1, and the first sample can fall just before `at`.
+    level.gain.value = 0;
     level.gain.setValueAtTime(0, at);
     level.gain.linearRampToValueAtTime(gain, at + attack);
     level.gain.exponentialRampToValueAtTime(gain * 0.001, at + Math.max(length, attack + 0.01));
