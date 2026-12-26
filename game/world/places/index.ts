@@ -10,6 +10,7 @@ import { hillsideHomes } from "./hillside-homes";
 import { marketStreet } from "./market-street";
 import { baths } from "./baths";
 import { weir } from "./weir";
+import { orchards } from "./orchards";
 
 /** A spot to look from. `stand` is where the feet are, and the angles are in radians.
  * `at` is the moment of its picture in seconds, which decides where the trains are. */
@@ -34,6 +35,8 @@ export type Place = {
   carries?(at: Vector3): boolean;
   /** Where the city leaves out its ground, because the place digs deeper: x from and to, then z from and to. */
   dug?: [number, number, number, number];
+  /** Where it builds the ordinary houses itself: x from and to, then z from and to. */
+  houses?: [number, number, number, number];
   /** Boxes that piers of the rest of the city may stand on here. */
   floors?: Box[];
   /** The solid parts of its own models. */
@@ -48,6 +51,7 @@ export type Place = {
 export const PLACES: Place[] = [
   marketStreet,
   hillsideHomes,
+  orchards,
   baths,
   weir,
   fanWorks,

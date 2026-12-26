@@ -1138,7 +1138,12 @@ def shore():
         for s in (-1, 1):
             o = side * s
             part.bar(c + o * 1.7 + Vector((0, HARD + 1.0 - c.y, 0)), Vector((c.x, top, c.z)) + o * 1.05, 0.42, 0.42, "harbor_timber", (1, 0, 0))
-            shoe(part, (c.x + o.x * 1.7, HARD + 1.0, c.z + o.z * 1.7), size=0.8)
+            foot = (c.x + o.x * 1.7, HARD + 1.0, c.z + o.z * 1.7)
+            shoe(part, foot, size=0.8)
+            # Blocks go down through the sand, which lies lower than the hard and dips in the creeks.
+            rng = random.Random(int(foot[0] * 7))
+            for course in range(4):
+                part.stone((foot[0], HARD - 0.18 - 0.4 - course * 0.8, foot[2]), (1.9 + 0.16 * (course % 2), 0.78, 1.9 + 0.16 * (course % 2)), "granite", rng, 0.08, 0.01)
         part.bar(Vector((c.x, top, c.z)) - side * 1.5, Vector((c.x, top, c.z)) + side * 1.5, 0.4, 0.4, "harbor_timber")
         if top - HARD > 5:
             braced(part, c + side * -1.7 + Vector((0, HARD + 1 - c.y, 0)), Vector((c.x, top, c.z)) - side * 1.05, c + side * 1.7 + Vector((0, HARD + 1 - c.y, 0)), Vector((c.x, top, c.z)) + side * 1.05, -flat, 0.42, 0.26, 0.1, 0.9)

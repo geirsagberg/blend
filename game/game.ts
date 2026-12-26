@@ -6,6 +6,7 @@ import { shared, texturesLoaded } from "./look/paint";
 import { Painter } from "./look/painter";
 import { type WeatherName, createForecast, moodAt } from "./look/weather";
 import { Head } from "./movement/camera";
+import { raycast } from "./movement/solid";
 import { type Event, FEEL, type Input, type Player, STEP, createPlayer, step } from "./movement/player";
 import { STEAM } from "./world/level";
 import { random } from "./world/place";
@@ -59,6 +60,7 @@ export async function createGame(canvas: HTMLCanvasElement, keep?: WeatherName, 
   /** Where the steam opens for Pim. */
   const opening = new THREE.Vector3(0, STEAM, 0);
   let wasAbove = true;
+  const caster = new THREE.Raycaster();
 
   await texturesLoaded();
   painter.prepare();
@@ -80,6 +82,21 @@ export async function createGame(canvas: HTMLCanvasElement, keep?: WeatherName, 
       kept = name;
       if (name) forecast.keep(name);
       painter.settle();
+    },
+    /** What is at a spot in the picture, from -1 to 1 across it and up it: what is drawn there, and the solid box behind it. */
+    seen(x: number, y: number) {
+      caster.setFromCamera(new THREE.Vector2(x, y), eye);
+      const own = new Set<THREE.Object3D>([pim.arms, pim.body, ...pim.line]);
+      const drawn = caster.intersectObjects(city.world.children.filter((part) => !own.has(part)))[0];
+      const materials = drawn && [(drawn.object as THREE.Mesh).material].flat();
+      const hit = { box: -1 };
+      const away = raycast(caster.ray.origin, caster.ray.direction, 600, hit);
+      return {
+        point: drawn?.point,
+        away: drawn?.distance,
+        material: materials?.[drawn.face?.materialIndex ?? 0]?.name,
+        solid: hit.box < 0 ? null : { index: hit.box, away, ...solids[hit.box] },
+      };
     },
     resize(width: number, height: number, fov?: number) {
       fixedFov = fov;

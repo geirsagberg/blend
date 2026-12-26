@@ -86,8 +86,8 @@ export const fanWorks: Place = {
   shore: { laps: [[-15, 62], [-20, 30], [0, 19], [22, 29], [46, 32]].map(([x, z]) => at(x, 0, z)).map(({ x, z }) => [x, z]) },
   views: {
     mouth: { stand: at(-14, -23.5, 77).toArray(), yaw: bearing - 0.52, pitch: 0.15, weather: "dusk", at: 2 },
-    catwalk: { stand: at(27.8, -7, 16.4).toArray(), yaw: bearing + 0.1, pitch: -0.17, weather: "dusk", at: 16.7 },
-    pressure: { stand: at(-3, -22.3, 18.6).toArray(), yaw: bearing - 0.4, pitch: 0.14, weather: "dusk", at: 7.5 },
+    catwalk: { stand: at(27.8, -7, 16.4).toArray(), yaw: bearing + 0.35, pitch: -0.1, weather: "dusk", at: 13 },
+    pressure: { stand: at(-3, -22.3, 18.6).toArray(), yaw: bearing - 0.4, pitch: 0.14, weather: "dusk", at: 10 },
   },
   layOut(tools: Tools) {
     const { solid, build, hold, light, put } = tools;
@@ -207,14 +207,19 @@ export const fanWorks: Place = {
     const mole = (x: number, top: number, z0: number, z1: number, wide: number) => boxAt(x, top, (z0 + z1) / 2, wide, top + 32, z0 - z1);
     build("ashlar_wet", mole(-85.4, -21.9, -476, -505, 8));
     build("fan_flags", mole(-85.4, -21.5, -476, -504.6, 7.4));
-    const rise = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), Math.atan2(2.5, 9));
-    build("fan_flags", { center: new Vector3(-85.4, -23, -472.5).add(new Vector3(0, -0.4, 0).applyQuaternion(rise)), half: new Vector3(3.7, 0.4, 5), turn: rise, surface: "stair" });
+    // Its ramp comes up out of the sand.
+    const [foot, head] = [new Vector3(-85.4, -26.9, -461.5), new Vector3(-85.4, -21.5, -476)];
+    const rise = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), Math.atan2(head.y - foot.y, foot.z - head.z));
+    const ramp = (wide: number, under: number, high: number) => ({ center: foot.clone().lerp(head, 0.5).add(new Vector3(0, -under - high / 2, 0).applyQuaternion(rise)), half: new Vector3(wide / 2, high / 2, foot.distanceTo(head) / 2), turn: rise, surface: "stair" });
+    build("ashlar_wet", ramp(8, 0.4, 5));
+    build("fan_flags", ramp(7.4, 0, 0.8));
 
     // The rock is solid in slabs that follow it.
-    const [long, high] = [2, 2];
     const { from, to, step, rows } = HEADLAND;
-    for (let i = 0; from + (i + long) * step <= to; i += long) for (let row = 0; row + 1 < rows; row += high) {
-      const next = Math.min(rows - 1, row + high);
+    const long = 2;
+    // On top, where Pim can walk, each row has its own slabs, so none of them sticks out over the next.
+    for (let i = 0; from + (i + long) * step <= to; i += long) for (let row = 0; row + 1 < rows; row += row < FACE ? 2 : 1) {
+      const next = row < FACE ? row + 2 : row + 1;
       const [x0, x1] = [from + i * step, from + (i + long) * step];
       const corners = [headland(x0, row), headland(x1, row), headland(x0, next), headland(x1, next)];
       const middle = corners.reduce((sum, c) => sum.add(c), new Vector3()).divideScalar(4);
@@ -270,6 +275,7 @@ export const WALKS: { from: Spot; to: Spot; wide: number; guards: number[] }[] =
   { from: [-10, -22.3, 19], to: [0, -22.3, 19], wide: 1.6, guards: [-1] },
   // Up the cliff on the right, from the lower gallery to the upper.
   { from: [20.4, -18.6, 31.2], to: [23.4, -18.6, 31.2], wide: 2, guards: [-1] },
+  { from: [23, -18.62, 30], to: [23, -18.62, 30.9], wide: 0.8, guards: [1] },
   { from: [23, -18.6, 31.5], to: [46.8, -7, 31.5], wide: 1.4, guards: [1, -1] },
   { from: [46.85, -7, 31.5], to: [49.4, -7, 31.5], wide: 1.4, guards: [-1] },
   { from: [49, -7, 31.5], to: [52.2, -7, 28.6], wide: 1.4, guards: [-1] },

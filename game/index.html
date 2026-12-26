@@ -8,26 +8,38 @@
     html, body { margin: 0; height: 100%; background: #10201f; overflow: hidden; }
     canvas { display: block; width: 100vw; height: 100vh; }
     button {
-      position: fixed; inset: 0; border: 0; cursor: pointer; color: #f3e6cf; background: linear-gradient(#0c1a1a33, #0c1a1a99 35% 65%, #0c1a1a33);
+      position: fixed; inset: 0; border: 0; outline: 0; cursor: pointer; color: #f3e6cf; background: linear-gradient(#0c1a1a33, #0c1a1a99 35% 65%, #0c1a1a33);
       display: grid; place-content: center; justify-items: center; gap: 1.2rem; font: 500 1rem/1.5 ui-rounded, system-ui, sans-serif;
     }
     h1 { margin: 0; font-size: clamp(4rem, 14vw, 11rem); font-weight: 800; letter-spacing: -0.06em; line-height: 0.9; }
     p { margin: 0; }
+    progress { appearance: none; width: 12rem; height: 2px; margin: calc(0.75rem - 1px); background: #f3e6cf33; }
+    ::-webkit-progress-bar { background: none; }
+    ::-webkit-progress-value { background: #f3e6cf; transition: width 0.3s; }
+    ::-moz-progress-bar { background: #f3e6cf; }
+    progress:indeterminate::-moz-progress-bar { background: none; }
+    button:disabled { cursor: progress; }
+    button:disabled p, button:enabled progress { display: none; }
     #ink { position: fixed; inset: 0; cursor: crosshair; touch-action: none; }
     dl {
       position: fixed; left: 1.5rem; bottom: 1.25rem; margin: 0; display: grid; grid-template-columns: auto auto; gap: 0.15rem 0.9rem; pointer-events: none;
       color: #f3e6cf; opacity: 0.6; font: 500 0.8rem/1.5 ui-rounded, system-ui, sans-serif; text-shadow: 0 0 4px #0c1a1a, 0 0 1px #0c1a1a;
     }
     dd { margin: 0; }
+    form { position: fixed; inset: auto 0 1.25rem; margin: auto; width: 24rem; }
+    input {
+      box-sizing: border-box; width: 100%; padding: 0.6rem 0.9rem; border: 0; border-radius: 0.5rem; outline: 0;
+      color: #f3e6cf; background: #0c1a1acc; font: 500 1rem/1.5 ui-rounded, system-ui, sans-serif;
+    }
     body:is([data-mode="playing"], [data-mode="paused"]) button, body:not([data-mode="playing"]) .playing, body:not([data-mode="paused"]) .paused, body.quiet dl { display: none; }
   </style>
   <canvas id="picture"></canvas>
   <canvas id="ink" class="paused"></canvas>
   <dl class="playing">
     <dt>W A S D</dt><dd>Run</dd>
-    <dt>Space</dt><dd>Jump, or reel in on the line</dd>
+    <dt>Space</dt><dd>Jump, vault and climb, or reel in on the line</dd>
     <dt>Mouse button</dt><dd>Hold to swing, let go to fly</dd>
-    <dt>1–8</dt><dd>Keep one weather</dd>
+    <dt>1–9</dt><dd>Keep one weather</dd>
     <dt>0</dt><dd>Let the weather change</dd>
     <dt>P</dt><dd>Pause and draw</dd>
     <dt>H</dt><dd>Hide help</dd>
@@ -36,14 +48,17 @@
     <dt>Mouse</dt><dd>Draw</dd>
     <dt>C</dt><dd>Clear</dd>
     <dt>S</dt><dd>Save screenshot</dd>
-    <dt>1–8</dt><dd>Keep one weather</dd>
+    <dt>R</dt><dd>Report to an agent</dd>
+    <dt>1–9</dt><dd>Keep one weather</dd>
     <dt>0</dt><dd>Let the weather change</dd>
     <dt>P</dt><dd>Play on</dd>
     <dt>H</dt><dd>Hide help</dd>
   </dl>
-  <button autofocus>
+  <form class="paused" hidden><input autocomplete="off" aria-label="Report" /></form>
+  <button disabled>
     <h1>Blend</h1>
-    <p>WASD to run · Space to jump · Hold the mouse button to swing</p>
+    <progress aria-label="Loading"></progress>
+    <p>WASD to run · Space to jump and vault · Hold the mouse button to swing</p>
   </button>
   <script type="module" src="./main.ts"></script>
 </html>

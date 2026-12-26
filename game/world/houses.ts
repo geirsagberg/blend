@@ -32,7 +32,7 @@ export const HOUSE_SHAPES: Record<string, Shape[]> = {
 };
 
 /** What the bricks of a house are called, by the number that its front knows them by. */
-export const BRICKS = ["brick_soot", "brick_house", "brick_dark", "brick_blue", "brick_tan"];
+export const BRICKS = ["brick_soot", "brick_house", "brick_dark", "brick_blue", "brick_tan", "brick_pale"];
 export type Look = Pick<Front, "seed" | "brick" | "awake">;
 
 const UP = new Vector3(0, 1, 0);
@@ -87,17 +87,18 @@ export function mossy(place: Matrix4, wide: number, up: number, out: number, { m
   mark(MOSS, flat.x, flat.y, flat.z, wide * 1.1, out, turn + Math.PI, true);
 }
 
-export function buildHouses(tools: Tools, blocks: Box[]) {
+/** Builds a house on each block. They choose their own bricks, unless they get one of `BRICKS`. */
+export function buildHouses(tools: Tools, blocks: Box[], bricks?: string) {
   const standing = tools.solid.map(around);
   for (const block of blocks) {
     const { center, half } = block;
     // A house follows from where it stands, so that a new place does not change the others.
     const roll = random(Math.round(center.x * 7919 + center.z * 104729));
-    house(tools, block, roll, standing.filter(({ min, max }) => max.y > center.y + half.y + 0.05 && min.x < center.x + half.x + 1 && max.x > center.x - half.x - 1 && min.z < center.z + half.z + 1 && max.z > center.z - half.z - 1));
+    house(tools, block, roll, standing.filter(({ min, max }) => max.y > center.y + half.y + 0.05 && min.x < center.x + half.x + 1 && max.x > center.x - half.x - 1 && min.z < center.z + half.z + 1 && max.z > center.z - half.z - 1), bricks);
   }
 }
 
-function house({ build, trim, solid, vents, light, mark }: Tools, block: Box, roll: () => number, standing: { min: Vector3; max: Vector3 }[]) {
+function house({ build, trim, solid, vents, light, mark }: Tools, block: Box, roll: () => number, standing: { min: Vector3; max: Vector3 }[], own?: string) {
   const { center, half } = block;
   const top = center.y + half.y;
   const storeys = Math.round((top - GROUND - 0.8) / 3.2);
@@ -136,7 +137,7 @@ function house({ build, trim, solid, vents, light, mark }: Tools, block: Box, ro
         : long / short >= 1.4
           ? pick(["warehouse", "gables"], ["warehouse", "gables"], ["homes", "gables"], ["store", "flat"])
           : pick(["homes", "mansard"], ["homes", "mansard"], ["homes", "flat"], ["store", "flat"], ["warehouse", "gables"], ["homes", "hip"]);
-  const brick = kind === "homes" ? pick(0, 1, 1, 2, 4) : kind === "workshop" ? pick(0, 0, 1) : pick(0, 1, 2, 3);
+  const brick = own ? BRICKS.indexOf(own) : kind === "homes" ? pick(0, 1, 1, 2, 4) : kind === "workshop" ? pick(0, 0, 1) : pick(0, 1, 2, 3);
   const bricks = BRICKS[brick];
   /** Few are awake, and some of them are busy. */
   const awake = roll() < 0.25 ? 0.04 : 0.12 + 0.2 * roll();

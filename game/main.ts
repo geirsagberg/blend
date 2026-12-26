@@ -1,23 +1,28 @@
-import { Vector3 } from "three";
+import { DefaultLoadingManager, Vector3 } from "three";
 import { createGame } from "./game";
 import type { Input } from "./movement/player";
-import { createInk } from "./pause";
+import { createInk, download } from "./pause";
+import { createRecorder, createReport } from "./report";
 import { WEATHERS, type WeatherName, rainIn, weatherFrom } from "./look/weather";
 import { createSound } from "./sound/sound";
 import { PLACES } from "./world/places";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#picture")!;
 const cover = document.querySelector("button")!;
+const bar = document.querySelector("progress")!;
 const ink = createInk(canvas, document.querySelector<HTMLCanvasElement>("#ink")!);
 /** `?place=harbor` starts the game there. */
 const asked = PLACES.find(({ name }) => name === new URLSearchParams(location.search).get("place"));
 const start = asked && Object.values(asked.views)[0];
+// More files turn up while the first ones load, so the line waits instead of moving back.
+DefaultLoadingManager.onProgress = (_, loaded, total) => (bar.value = Math.max(bar.value, loaded / total));
 const game = await createGame(canvas, weatherFrom(location.search), start && new Vector3(...start.stand));
 
 const input: Input = { move: { x: 0, y: 0 }, yaw: start?.yaw ?? 0, pitch: start?.pitch ?? 0, jump: false, hook: false };
 const held = new Set<string>();
 /** Taps shorter than a frame still count for one. */
 const tapped = new Set<string>();
+const recorder = createRecorder();
 let mode: "cover" | "playing" | "paused" = "cover";
 let sound: ReturnType<typeof createSound<AudioContext>> | undefined;
 
@@ -50,6 +55,8 @@ cover.addEventListener("click", () => {
   sound ??= createSound(new AudioContext());
   lock();
 });
+cover.disabled = false;
+cover.focus();
 document.addEventListener("pointerlockchange", () => {
   if (document.pointerLockElement === canvas) enter("playing");
   else if (mode === "playing") enter("cover");
@@ -61,6 +68,39 @@ const spot = () => {
   const degrees = (angle: number) => Math.round((angle * 180) / Math.PI);
   return `blend x${x.toFixed(1)} y${y.toFixed(1)} z${z.toFixed(1)} yaw${degrees(input.yaw)} pitch${degrees(input.pitch)} ${game.weather.to}`;
 };
+
+const form = document.querySelector("form")!;
+const field = form.querySelector("input")!;
+const ask = (text: string, open: boolean) => {
+  field.value = "";
+  field.placeholder = text;
+  field.disabled = !open;
+};
+/** Hands the picture, what is in it and the last seconds of play to the server it came from. Where nobody listens, they are downloaded. */
+const report = async (note: string) => {
+  const files = {
+    "picture.png": await ink.picture(),
+    "report.json": new Blob([JSON.stringify({ ...createReport(game, note, ink.marks()), pace: recorder.pace() }, (_, value) => (typeof value === "number" ? Number(value.toFixed(3)) : value), 1)], { type: "application/json" }),
+    "replay.json": new Blob([JSON.stringify(recorder.recording())], { type: "application/json" }),
+  };
+  const body = new FormData();
+  for (const [name, file] of Object.entries(files)) body.append(name, file, name);
+  const sent = await fetch("./reports", { method: "POST", body }).then(({ ok }) => ok, () => false);
+  if (!sent) for (const [name, file] of Object.entries(files)) download(`${spot()} ${name}`, file);
+  ask(sent ? "Sent" : "Downloaded", false);
+};
+form.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const note = field.value;
+  ask("Sending", false);
+  report(note);
+});
+// What is typed is not a shortcut.
+field.addEventListener("keydown", (event) => {
+  event.stopPropagation();
+  if (event.key === "Escape") form.hidden = true;
+});
+
 document.addEventListener("keydown", (event) => {
   // Browser shortcuts still work in a pause.
   if (mode === "cover" || (mode === "paused" && (event.metaKey || event.ctrlKey))) return;
@@ -73,10 +113,16 @@ document.addEventListener("keydown", (event) => {
   if (mode === "paused") {
     if (weather) redraw();
     if (event.code === "KeyC") ink.clear();
-    if (event.code === "KeyS") ink.save(spot());
+    if (event.code === "KeyS") ink.picture().then((picture) => download(`${spot()}.png`, picture));
+    if (event.code === "KeyR") {
+      form.hidden = false;
+      ask("What should the agent look at?", true);
+      field.focus();
+    }
     if (event.code === "KeyP") lock();
   } else if (event.code === "KeyP") {
     ink.clear();
+    form.hidden = true;
     enter("paused");
     document.exitPointerLock();
   } else {
@@ -105,7 +151,11 @@ const frame = (now: number) => {
   input.move.y = axis(["KeyS", "ArrowDown"], ["KeyW", "ArrowUp"]);
   input.jump = held.has("Space") || tapped.has("Space");
   tapped.clear();
-  const events = game.frame(elapsed, () => input);
+  recorder.picture(elapsed);
+  const events = game.frame(elapsed, (player) => {
+    recorder.note(player, input);
+    return input;
+  });
   if (sound && mode === "playing") sound.update(game.player, events, sound.context.currentTime, rainIn(game.weather));
 };
 requestAnimationFrame(frame);

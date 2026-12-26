@@ -36,6 +36,8 @@ function createBot() {
     input.jump = false;
     if (part === "down") {
       lookAt(p, DOWN);
+      // Over the wall at the edge of every terrace.
+      input.jump = p.grounded && [168.16, 157.78, 146.4].some((x) => p.position.x < x && p.position.x > x - 1.2);
       if (isNear(p, DOWN, 2.5)) part = "round";
     } else if (part === "round") {
       lookAt(p, ROUND);

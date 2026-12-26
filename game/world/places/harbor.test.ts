@@ -29,6 +29,17 @@ test("Pim runs from the quay up the gangway to the deck of the ship, and down ag
   }
 });
 
+test("Pim swings from underneath the gangway", () => {
+  const p = createPlayer(new Vector3(-54, sandAt(-54, -462) + 0.1, -462));
+  const yaw = Math.PI / 2 + 0.6;
+  let highest = 0;
+  for (let i = 0; i < 6 * 120; i++) {
+    step(p, { move: { x: 0, y: 1 }, yaw, pitch: 0.5, jump: false, hook: i > 60 });
+    if (p.rope?.taut) highest = Math.max(highest, p.velocity.length());
+  }
+  expect(highest).toBeGreaterThan(12);
+});
+
 test("Pim runs up the ramp from the deck of the ship to the fruit house", () => {
   const p = createPlayer(new Vector3(-14, -4.8, -470));
   expect(run(p, [-14, -420], 6, (p) => p.position.z > -429)).not.toContain("vault");

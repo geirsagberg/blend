@@ -354,9 +354,9 @@ void main() {
     vec3 e = q - SOURCE; float heart = exp(-dot(e, e) / 140.);
     // Billows shade themselves: it is darker where there is more mist on the way to the light.
     vec3 on = q + normalize(SOURCE - q) * 2.6, s_ = on * vec3(.10, .085, .10) + vec3(.05, -.07, .10) * uTime;
-    float veil = d > .004 ? exp(-3. * smoothstep(.42, .70, cloud(s_ * 2.2).r)) : .6;
+    float veil = d > .004 ? exp(-4.5 * smoothstep(.36, .68, cloud(s_ * 2.2).r)) : .6;
     vec3 f_ = q - vec3(-4., 6., -13.); heart = max(heart, mix(.3, 1.2, outside) * exp(-dot(f_, f_) / 190.));
-    float hot = (glow * 1.2 + heart * 4.4) * (.16 + 1.1 * veil);
+    float hot = (glow * 1.2 + heart * 4.4) * (.06 + 1.2 * veil);
     hot *= 1.25;
     vec3 lit = mix(mix(vec3(.74, .48, .22), vec3(1., .36, -.04), outside), gold, smoothstep(.1, 1.9, hot)) * hot + vec3(.02, .017, .013) + uAirLight * .12 * smoothstep(0., 34., q.z);
     vec3 white = gold * glow * .5 + vec3(.055, .050, .042) + uAirLight * .55 * smoothstep(0., 30., q.z);
