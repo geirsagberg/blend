@@ -44,19 +44,10 @@ void main() { float before = length(cross(vec3(dFdx(vFrom), 0.), vec3(dFdy(vFrom
   return {
     texture: target.texture,
     draw(renderer: THREE.WebGLRenderer) {
-      const before = renderer.getRenderTarget();
-      const { autoUpdate, needsUpdate } = renderer.shadowMap;
-      renderer.shadowMap.autoUpdate = renderer.shadowMap.needsUpdate = false;
       renderer.setRenderTarget(target);
-      const color = renderer.getClearColor(new THREE.Color());
-      const alpha = renderer.getClearAlpha();
       renderer.setClearColor(0, 1);
       renderer.clear();
       renderer.render(scene, camera);
-      renderer.setClearColor(color, alpha);
-      renderer.shadowMap.autoUpdate = autoUpdate;
-      renderer.shadowMap.needsUpdate = needsUpdate;
-      renderer.setRenderTarget(before);
     },
   };
 }
@@ -193,6 +184,7 @@ export async function drawBaths(): Promise<Drawing> {
   const light = ripples();
   shared.uRipples.value = light.texture;
   shared.uPool.value.set(X0, Z0, X1, Z1);
+  shared.uPoolGlass.value.set(GLASS, 1, 26);
   const water = new THREE.Mesh(
     new THREE.BoxGeometry(X1 - X0, WATER_TOP - GLASS, Z1 - Z0).translate((X0 + X1) / 2, (GLASS + WATER_TOP) / 2, (Z0 + Z1) / 2),
     new THREE.ShaderMaterial({
@@ -210,24 +202,17 @@ export async function drawBaths(): Promise<Drawing> {
       vertexShader: "out vec3 vAt; out float vDeep; void main() { vAt = position; vec4 v = viewMatrix * vec4(position, 1.); vDeep = -v.z; gl_Position = projectionMatrix * v; }",
     }),
   );
-  // The ripples are drawn just before the first thing they fall on.
-  let drawn = -1;
-  const first = new THREE.Mesh(new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(9, 3)), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
-  first.frustumCulled = false;
-  first.renderOrder = -1;
-  first.onBeforeRender = (renderer) => {
-    if (drawn === shared.uTime.value || shared.uPoolGlass.value.y <= 0) return;
-    drawn = shared.uTime.value;
-    light.draw(renderer);
-  };
   return {
-    world: new THREE.Group().add(first, water, floats()),
+    world: new THREE.Group().add(water, floats()),
     air: mist,
     update(_, eye) {
       const away = Math.hypot(eye.x - (X0 + X1) / 2, eye.z - (Z0 + Z1) / 2);
       // The ripples cost time, so they fade out where they are hard to see: from far away, and from the railway above.
       const bright = THREE.MathUtils.clamp((85 - away) / 20, 0, 1) * THREE.MathUtils.clamp((4 - eye.y) / 8, 0, 1);
-      shared.uPoolGlass.value.set(GLASS, bright, 26);
+      shared.uPoolGlass.value.y = bright;
+    },
+    ahead(renderer) {
+      if (shared.uPoolGlass.value.y > 0) light.draw(renderer);
     },
   };
 }

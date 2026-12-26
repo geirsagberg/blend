@@ -92,6 +92,9 @@ export async function buildWorld() {
     *versions() {
       for (const away of REACHES) yield still.update(away);
     },
+    ahead(renderer: THREE.WebGLRenderer) {
+      for (const place of places) place.ahead?.(renderer);
+    },
     update(time: number, eye: THREE.Vector3, speed: number) {
       people.update(time, eye, speed);
       for (let train = 0; train < TRAINS; train++)

@@ -295,8 +295,8 @@ export class Painter {
   /** How far the nearest train moved since the last frame. */
   readonly carried = new THREE.Vector3();
 
-  /** `air` holds what is see-through and drawn over the world. */
-  constructor(canvas: HTMLCanvasElement, private scene: THREE.Scene, private air: THREE.Scene) {
+  /** `air` holds what is see-through and drawn over the world. `ahead` draws pictures that the world shows. In the middle of the world they would make the graphics card put it aside and fetch it again. */
+  constructor(canvas: HTMLCanvasElement, private scene: THREE.Scene, private air: THREE.Scene, private ahead: (renderer: THREE.WebGLRenderer) => void) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance", preserveDrawingBuffer: true });
     this.renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
     this.renderer.autoClear = false;
@@ -472,6 +472,7 @@ export class Painter {
     this.adapted = this.adapted < 0 ? deep : this.adapted + (deep - this.adapted) * Math.min(1, elapsed * 1.6);
     u.toneMappingExposure.value = this.exposure * (1 + 0.45 * this.adapted * (1 - shared.uOpen.value));
 
+    this.ahead(renderer);
     renderer.setRenderTarget(this.world);
     renderer.setClearColor(0, 0);
     renderer.clear();

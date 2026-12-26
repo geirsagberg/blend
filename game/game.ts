@@ -43,7 +43,7 @@ export async function createGame(canvas: HTMLCanvasElement, keep?: WeatherName, 
     });
   });
   for (const part of pim.line) part.traverse((node) => node.layers.set(0));
-  const painter = new Painter(canvas, city.world, city.air);
+  const painter = new Painter(canvas, city.world, city.air, city.ahead);
   const eye = new THREE.PerspectiveCamera(70, 1, 0.12, 3000);
   eye.rotation.order = "YXZ";
   const armsEye = new THREE.PerspectiveCamera(58, 1, 0.02, 10);
