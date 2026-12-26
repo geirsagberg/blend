@@ -4,7 +4,8 @@ import { type Hold, city } from "../world/city";
 import { type Buoy, FLOAT_LINE, chimneyUnder, createBuoys, floats, jolt, onFloat, stepBuoy } from "../world/floats";
 import { type Box, START_POSITION, WATER, orchardLine, route } from "../world/level";
 import { FIRST_CAR, carVelocity, moveTrains, near, solids } from "../world/solids";
-import { STAIRS, overlap, raycast } from "./solid";
+import { overlap } from "./overlap";
+import { STAIRS, raycast } from "./solid";
 
 export const STEP = 1 / 120;
 export const EYE = 1.64;

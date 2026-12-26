@@ -6,6 +6,7 @@ import { ROOFS } from "./roofs";
 import { SEA } from "./sea";
 import { HOUSE_HEAD, HOUSE_VERTEX, HOUSE_WALL, SLATES } from "./houses";
 import { SURFACES } from "./surfaces";
+import { MOUTHS } from "../world/level";
 
 const POSED_HEAD = /* glsl */ `
 in vec4 aPose; in vec4 skinIndex; in vec4 skinWeight;
@@ -133,6 +134,15 @@ uniform sampler2D uMap, uRelief, uRustMap;
 uniform float uTile, uBump, uRust, uStain, uGlow, uWet, uRain, uLampPower, uLure, uFill; uniform vec3 uWindows; uniform float uAwake; uniform vec2 uCatch; uniform vec3 uSun;
 uniform vec4 uLamp[${LAMPS}]; uniform vec3 uLampColor[${LAMPS}];
 uniform float uSoaked;
+#ifdef USE_UV_
+/** Bends a normal by a relief that is laid out along the model's own at. */
+vec3 skinned(vec3 n, vec2 at, vec2 bend) {
+  vec3 a = dFdx(vSpot), b = dFdy(vSpot); vec2 c = dFdx(at), d = dFdy(at);
+  vec3 e = cross(b, n), f = cross(n, a), t = e * c.x + f * d.x, s = e * c.y + f * d.y;
+  float g = inversesqrt(max(1e-20, max(dot(t, t), dot(s, s))));
+  return normalize(n * sqrt(max(.05, 1. - dot(bend, bend))) + (t * bend.x + s * bend.y) * g * sign(dot(cross(a, b), n)));
+}
+#endif
 #if KIND == 30
 ${SEA}
 #endif
@@ -212,7 +222,12 @@ ${HOUSE_HEAD}
 #endif
 `;
 
+const digits = (...all: number[]) => all.map((n) => n.toFixed(3)).join(", ");
 const COLOR = /* glsl */ `
+#ifdef DUG // the land makes way for the mouths of the tunnels
+  ${MOUTHS.map(({ at, out }) => `{ vec3 p = vWorld - vec3(${digits(at.x, at.y, at.z)}); float a = dot(p.xz, vec2(${digits(out.x, out.z)}));
+    if (abs(a) < 9. && p.y > -.5 && length(vec2(dot(p.xz, vec2(${digits(-out.z, out.x)})), max(0., p.y - 4.5))) < 3.6) discard; }`).join("\n  ")}
+#endif
 vec3 worldFlat = normalize(inverseTransformDirection(normalize(vNormal) * (gl_FrontFacing ? 1. : -1.), viewMatrix));
 #ifdef OWN_SPACE
   vec3 flatN = normalize(vSpotNormal);
@@ -226,13 +241,23 @@ vec3 tone = vec3(1.);
 vec3 w3 = sides(flatN), spot = vSpot / uTile;
 vec4 relief = vec4(.5, .5, .5, 1.);
 float lift = 0., sunHere = 1., glowing = uGlow, wetHere = 0., standing = 0., pooled = 0.;
-#ifdef MAPPED
+#ifdef LAID
+  tone = texture(uMap, vCloth / uTile).rgb * 4.;
+#elif defined(MAPPED)
   tone = threeSides(uMap, spot, w3) * 4.;
 #endif
 diffuseColor.rgb *= tone;
 float roughTone = 0.;
 vec3 bumpN = flatN;
-#ifdef MAPPED
+#ifdef LAID
+  {
+    vec3 skin = texture(uRelief, vCloth / uTile).rgb;
+    roughTone = (skin.b - .6) * .6;
+    bumpN = skinned(flatN, vCloth, (skin.rg * 2. - 1.) * uBump);
+    float soot = smoothstep(-.1, .75, -flatN.y + (fbm(vSpot * vec3(.5, .5, .16)) - .5) * .9);
+    diffuseColor.rgb *= mix(1., .3, soot); roughTone += .12 * soot;
+  }
+#elif defined(MAPPED)
   {
     vec3 rx = texture(uRelief, spot.zy).rgb, ry = texture(uRelief, spot.xz).rgb, rz = texture(uRelief, spot.xy).rgb;
     roughTone = (rx.b * w3.x + ry.b * w3.y + rz.b * w3.z - .6) * .6;
@@ -267,10 +292,7 @@ vec3 glowColor = diffuse; float roof = roofed(vWorld + worldFlat * .4), falling 
   vec2 uv31 = vec2(vCloth.x, 1. - vCloth.y);
   diffuseColor.rgb *= texture(uMap, uv31).rgb;
   vec3 skin31 = texture(uRelief, uv31).rgb; roughHere = skin31.b; metalHere = texture(uRustMap, uv31).r;
-  vec3 a31 = dFdx(vSpot), b31 = dFdy(vSpot); vec2 c31 = dFdx(uv31 * vec2(1., -1.)), d31 = dFdy(uv31 * vec2(1., -1.));
-  vec3 e31 = cross(b31, flatN), f31 = cross(flatN, a31), t31 = e31 * c31.x + f31 * d31.x, s31 = e31 * c31.y + f31 * d31.y;
-  float g31 = inversesqrt(max(1e-20, max(dot(t31, t31), dot(s31, s31)))); vec2 h31 = skin31.rg * 2. - 1.;
-  bumpN = normalize(flatN * sqrt(max(.05, 1. - dot(h31, h31))) + (t31 * h31.x + s31 * h31.y) * g31 * sign(dot(cross(a31, b31), flatN)));
+  bumpN = skinned(flatN, uv31 * vec2(1., -1.), skin31.rg * 2. - 1.);
 #elif KIND == 1 // a window, sometimes with a light on inside
   float h1 = hash(vec3(floor(vSpot.xz * .7 + .5), 3.) + vOne * 91.);
   vec2 pane = vec2(fract((abs(flatN.x) > .5 ? vSpot.z : vSpot.x) / 1.7 + .5), fract(vSpot.y / 2.1 + .4)) * 2. - 1.;
@@ -744,23 +766,25 @@ const LATE = new Set(["leaf", "net", "wires", "mark", "swell", "sea", "canopy", 
 /** Pom's face is glazed, though the model calls it cream like cloth. */
 const HELD_NAMES: Record<string, string> = { cream: "mask", ceramic: "mask" };
 
-type Options = { held?: boolean; line?: boolean; grain?: number; flaps?: boolean; catch?: boolean; rides?: boolean; own?: boolean; merged?: boolean; bones?: THREE.DataTexture };
+type Options = { held?: boolean; line?: boolean; grain?: number; flaps?: boolean; catch?: boolean; rides?: boolean; own?: boolean; merged?: boolean; dug?: boolean; bones?: THREE.DataTexture };
 export function paint(name: string, options: Options = {}) {
   const surface = SURFACES[(options.held && HELD_NAMES[name]) || name];
   if (!surface) throw new Error(`No surface called ${name}`);
-  const { color, map, tile = 1, rough = 0.8, metal = 0, bump = 1, rust = 0, stain = 0, glow = 0, soaked = 0, kind } = surface;
+  const { color, map, tile = 1, rough = 0.8, metal = 0, bump = 1, rust = 0, stain = 0, glow = 0, soaked = 0, laid, kind } = surface;
   const material = new THREE.MeshStandardMaterial({ name, color, roughness: rough, metalness: metal, side: kind === "slope" || kind === "canopy" ? THREE.FrontSide : THREE.DoubleSide });
   Object.assign(material.defines!, {
     KIND: kind ? KINDS[kind] : 0,
     THING: options.held ? 4 : options.line ? 3 : options.rides ? 2 : 1,
     ...(map && kind !== "mark" && kind !== "baked" && { MAPPED: "" }),
+    ...(laid && { LAID: "" }),
     ...(rust && { RUSTS: "" }),
-    ...((kind === "baked" || kind === "harlequin" || kind === "petal" || kind === "leaf" || kind === "hall" || kind === "mark" || kind === "lamplit" || kind === "slope" || kind === "parlor" || kind === "wet" || kind === "citrusLeaf" || kind === "amberGlass") && { USE_UV_: "" }),
+    ...((kind === "baked" || kind === "harlequin" || kind === "petal" || kind === "leaf" || kind === "hall" || kind === "mark" || kind === "lamplit" || kind === "slope" || kind === "parlor" || kind === "wet" || kind === "citrusLeaf" || kind === "amberGlass" || laid) && { USE_UV_: "" }),
     ...((options.held || options.rides || options.flaps || options.own || options.bones) && { OWN_SPACE: "" }),
     ...(kind === "amberGlass" && { GLASS: "" }),
     ...(options.held && { HELD: "" }),
     ...(options.flaps && { FLAPS: "" }),
     ...(options.catch && { CATCH: "" }),
+    ...(options.dug && { DUG: "" }),
     ...(options.merged && { MERGED: "" }),
     ...(options.bones && { POSED: "" }),
   });

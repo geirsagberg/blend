@@ -1,0 +1,335 @@
+"""The line that the trains run on: its rails in the open, and the tunnels through the hill.
+
+Everything runs along +Y with the top of the rails at z = 0. The solid parts are repeated in `game/world/shapes.ts` and have to match."""
+
+import math
+import random
+
+from kit import PALETTE, Part, rounded_path
+from mathutils import Vector
+from skin import Skin, rounded, row
+from train import lathe, slab
+
+PALETTE |= {
+    "tunnel_brick": "#5d4238",
+    "tunnel_block": "#8f8572",
+    "tunnel_stone": "#77705f",
+    "tunnel_lime": "#a39a86",
+    "sleeper": "#4a3a2e",
+    "ballast": "#5b554c",
+    "daylight": "#cfe4ee",
+    "sleeper_iron": "#4b372c",
+    "tunnel_walk": "#6a665c",
+    "tunnel_plate": "#4a4d4c",
+}
+
+# ---------------------------------------------------------------- the track
+RAIL = [(-0.065, -0.16), (0.065, -0.16), (0.065, -0.148), (0.012, -0.132), (0.01, -0.045), (0.035, -0.032), (0.035, -0.008), (0.022, 0.0), (-0.022, 0.0), (-0.035, -0.008), (-0.035, -0.032), (-0.01, -0.045), (-0.012, -0.132), (-0.065, -0.148)]
+
+
+def track(part, long, count):
+    """Two rails in iron chairs on sleepers."""
+    n = len(RAIL)
+    for x in (-0.75, 0.75):
+        verts = [(x + a, y, z) for y in (-long / 2 - 0.02, long / 2 + 0.02) for a, z in RAIL]
+        part.add(verts, [(i, (i + 1) % n, n + (i + 1) % n, n + i)[::-1] for i in range(n) if i not in (6, 7, 8)], "sleeper_iron")
+        part.add(verts, [(i, i + 1, n + i + 1, n + i)[::-1] for i in (6, 7, 8)], "coach_tire")
+    rng = random.Random(count)
+    for i in range(count):
+        y = -long / 2 + long * (i + 0.5) / count
+        part.box((rng.uniform(-0.03, 0.03), y, -0.25), (2.5, 0.24, 0.17), "sleeper")
+        for x in (-0.75, 0.75):
+            # Its foot is inside the sleeper, so only five sides count.
+            x0, x1, y0, y1, z0, z1 = x - 0.16, x + 0.16, y - 0.08, y + 0.08, -0.17, -0.09
+            part.add([(x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0), (x - 0.07, y - 0.05, z1), (x + 0.07, y - 0.05, z1), (x + 0.07, y + 0.05, z1), (x - 0.07, y + 0.05, z1)], [(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7), (4, 5, 6, 7)], "sleeper_iron")
+
+
+def rail_bay():
+    """6 m of single track on two trusses."""
+    part = Part("rail_bay")
+    track(part, 6, 8)
+    for x in (-1.1, 1.1):
+        for z0, z1, wide in ((-0.76, -0.34, 0.3), (-1.88, -1.58, 0.26)):
+            # A rolled beam: two flanges and the web between them.
+            a, b, t = wide / 2, 0.025, 0.05
+            shape = [(-a, z0), (a, z0), (a, z0 + t), (b, z0 + t), (b, z1 - t), (a, z1 - t), (a, z1), (-a, z1), (-a, z1 - t), (-b, z1 - t), (-b, z0 + t), (-a, z0 + t)]
+            part.add([(x + u, y, z) for y in (-3.01, 3.01) for u, z in shape], [(i, (i + 1) % 12, 12 + (i + 1) % 12, 12 + i)[::-1] for i in range(12)], "steel")
+        s = math.copysign(1, x)
+        for y0, z0, y1, z1 in ((-3, -1.6, 0, -0.74), (0, -0.74, 3, -1.6)):
+            part.beam((x + s * 0.03, y0, z0), (x + s * 0.03, y1, z1), 0.11, "steel")
+            part.beam((x - s * 0.03, y0, z0), (x - s * 0.03, y1, z1), 0.11, "steel")
+        part.box((x, 0, -1.17), (0.12, 0.12, 0.9), "steel")
+        # Plates where the bars meet.
+        for y, z, wide, high in ((0, -0.86, 0.72, 0.4), (-2.86, -1.5, 0.5, 0.36), (2.86, -1.5, 0.5, 0.36)):
+            part.box((x + s * 0.1, y, z), (0.025, wide, high), "steel")
+        part.box((x, 0, -1.9), (0.2, 6, 0.04), "rail")
+    for y in (-3, 0):
+        part.beam((-1.1, y, -1.72), (1.1, y, -1.72), 0.14, "steel")
+        part.beam((-1.1, y, -0.55), (1.1, y, -0.55), 0.16, "steel")
+    part.beam((-1.1, -3, -1.72), (1.1, 0, -1.72), 0.07, "steel")
+    part.beam((1.1, 0, -1.72), (-1.1, 3, -1.72), 0.07, "steel")
+    return part.build()
+
+
+# ---------------------------------------------------------------- the tunnels
+WIDE, SPRING, FOOT = 3.5, 4.5, -0.34
+WALL = SPRING - FOOT
+AROUND = 2 * WALL + math.pi * WIDE
+STONE = 1.92
+RING = 3.0
+"""The outline of the opening, for whatever closes around it."""
+BORE = [(-WIDE, FOOT)] + [(-WIDE * math.cos(math.pi * i / 20), SPRING + WIDE * math.sin(math.pi * i / 20)) for i in range(21)] + [(WIDE, FOOT)]
+
+
+def bore(y, b, grow=0.0):
+    """A spot on the lining: along the tunnel, and from the foot of the left wall over the crown to that of the right one."""
+    r = WIDE + grow
+    if b <= WALL:
+        return (-r, y, FOOT + b)
+    if b >= AROUND - WALL:
+        return (r, y, FOOT + AROUND - b)
+    t = (b - WALL) / WIDE
+    return (-r * math.cos(t), y, SPRING + r * math.sin(t))
+
+
+def lining(part, holes=()):
+    """Stone up to the hip, and brick over that."""
+    skin = Skin(part, bore, 1)
+    half = RING / 2 + 0.02
+    for low, high, mat in ((0, STONE, "tunnel_stone"), (STONE, AROUND - STONE, "tunnel_brick"), (AROUND - STONE, AROUND, "tunnel_stone")):
+        cut = [hole for hole in holes if low < sum(b for _, b in hole) / len(hole) < high]
+        skin.sheet([(-half, low), (half, low), (half, high), (-half, high)], cut, mat, 0, (3.04, 0.36))
+    laps(part)
+    return skin
+
+
+def laps(part):
+    """In a bend the rings part on the outside, and what lies a little further out shows there."""
+    skin = Skin(part, bore, 1)
+    for s in (-1, 1):
+        for low, high, mat in ((0, STONE, "tunnel_stone"), (STONE, AROUND - STONE, "tunnel_brick"), (AROUND - STONE, AROUND, "tunnel_stone")):
+            a, b = sorted((s * (RING / 2 - 0.05), s * (RING / 2 + 0.25)))
+            skin.sheet([(a, low), (b, low), (b, high), (a, high)], [], mat, -0.02, (0.3, 0.72))
+
+
+def floor(part):
+    """Ballast between the feet of the walls, the track, a walk for the men who look after it, and what runs along the walls."""
+    track(part, RING, 5)
+    half = RING / 2 + 0.02
+    shape = [(-WIDE, -0.3), (-2.2, -0.34), (-1.6, -0.2), (-1.25, -0.17), (1.25, -0.17), (1.6, -0.2), (2.3, -0.3)]
+    verts = [(x, y * 1.12, z) for x, z in shape for y in (-half, half)]
+    part.add(verts, [(i * 2, i * 2 + 2, i * 2 + 3, i * 2 + 1) for i in range(len(shape) - 1)], "ballast", False)
+    slab(part, (2.85, 0, 0.1), (1.34, RING + 0.02, 0.9), "tunnel_walk", 0.035)
+    slab(part, (2.25, 0, 0.53), (0.24, RING + 0.02, 0.1), "tunnel_block", 0.03)
+
+
+def along_walls(part, rail=True):
+    # Cables hang in hooks on the left, and sag a little between them.
+    for k, (z, r) in enumerate(((2.15, 0.045), (2.35, 0.032), (2.52, 0.055), (2.74, 0.03))):
+        path = [(-WIDE + 0.13, y, z - 0.035 * math.cos(y / 0.75 * math.pi) ** 2 * (0.5 + k % 2)) for y in (i * 0.25 - 1.5 for i in range(13))]
+        part.tube(path, r, "coach_seal", 6, caps=False)
+    for y in (-1.125, 0.375):
+        part.box((-WIDE + 0.03, y, 2.44), (0.05, 0.07, 0.86), "sleeper_iron")
+        for z in (2.09, 2.31, 2.45, 2.7):
+            part.box((-WIDE + 0.12, y, z), (0.18, 0.05, 0.025), "sleeper_iron")
+    # The main that warms the station follows the right wall on brackets.
+    part.tube([(WIDE - 0.24, -1.5, 3.5), (WIDE - 0.24, 1.5, 3.5)], 0.15, "glazed", 14, caps=False)
+    lathe(part, (WIDE - 0.24, -0.6, 3.5), (0, 1, 0), [(-0.07, 0.15), (-0.07, 0.19), (0.07, 0.19), (0.07, 0.15)], "collar", 14, False)
+    part.box((WIDE - 0.2, 0.7, 3.31), (0.4, 0.08, 0.05), "sleeper_iron")
+    part.beam((WIDE - 0.36, 0.7, 3.3), (WIDE, 0.7, 2.98), 0.05, "sleeper_iron")
+    if not rail:
+        return
+    # A rail for the hand over the walk.
+    part.tube([(WIDE - 0.09, -1.5, 1.5), (WIDE - 0.09, 1.5, 1.5)], 0.02, "brass", 6, caps=False)
+    for y in (-0.75, 0.75):
+        part.tube([(WIDE, y, 1.46), (WIDE - 0.09, y, 1.46), (WIDE - 0.09, y, 1.5)], 0.012, "sleeper_iron", 5)
+
+
+def ring():
+    part = Part("tunnel_ring")
+    lining(part)
+    floor(part)
+    along_walls(part)
+    return part.build()
+
+
+def niche():
+    """A place to step aside when a train comes, washed with lime so that it shows in the dark."""
+    part = Part("tunnel_niche")
+    base = AROUND - (0.56 - FOOT)
+    hole = [(-a, base - z) for a, z in rounded(0, 1.02, 1.5, 2.04, (0.02, 0.74), 7)][::-1]
+    skin = Skin(part, bore, 1)
+    half, top = RING / 2 + 0.02, AROUND - 4.4
+    skin.sheet([(-half, 0), (half, 0), (half, STONE), (-half, STONE)], [], "tunnel_stone", 0, (3.04, 0.36))
+    skin.sheet([(-half, STONE), (half, STONE), (half, top), (-half, top)], [], "tunnel_brick", 0, (3.04, 0.36))
+    skin.sheet([(-half, top), (half, top), (half, AROUND), (-half, AROUND)], [hole], "tunnel_brick", 0, (0.5, 0.36))
+    skin.strip(hole, 0, hole, -0.75, "tunnel_lime")
+    skin.sheet(hole, [], "tunnel_lime", -0.75, (0.5, 0.5))
+    # Dressed stones around it, a bench, and a telephone in its box.
+    for i in range(11):
+        t = math.pi * i / 10
+        y, z = 0.86 * math.cos(t), 1.84 + 0.86 * math.sin(t)
+        part.at(WIDE, y, z, rx=t)
+        slab(part, (0, 0, 0), (0.12, 0.26, 0.25), "tunnel_block", 0.02)
+    for y in (-0.86, 0.86):
+        for k in range(4):
+            part.at(WIDE, y, 0.72 + k * 0.29)
+            slab(part, (0, 0, 0), (0.12, 0.26 + 0.1 * (k % 2), 0.28), "tunnel_block", 0.02)
+    part.at()
+    laps(part)
+    slab(part, (WIDE + 0.5, 0, 0.98), (0.4, 1.4, 0.06), "sleeper", 0.015)
+    slab(part, (WIDE + 0.68, 0.32, 1.75), (0.14, 0.26, 0.4), "coach_dark", 0.03)
+    lathe(part, (WIDE + 0.6, 0.32, 1.86), (-1, 0, 0), [(0, 0.07), (0.03, 0.065), (0.03, 0)], "brass", 12)
+    floor(part)
+    along_walls(part, rail=False)
+    return part.build()
+
+
+def shaft():
+    """Air and daylight come down through the crown, from a tower on the hill."""
+    part = Part("tunnel_shaft")
+    middle = AROUND / 2
+    hole = rounded(0, middle, 2.2, 2.2, 0.5, 5)
+    skin = lining(part, [hole])
+    skin.band(hole, 0.0, 0.22, 0.06, "tunnel_block")
+    top = 14.0
+    n = len(hole)
+    foot = [Vector(skin.off(a, b)) for a, b in [*hole, hole[0]]]
+    verts = [*foot, *(Vector((p.x, p.y, top)) for p in foot)]
+    run = [0.0]
+    for p, q in zip(foot, foot[1:]):
+        run.append(run[-1] + math.hypot(q.x - p.x, q.y - p.y))
+    part.add(verts, [(i, i + 1, n + i + 2, n + i + 1)[::-1] for i in range(n)], "tunnel_brick", True, [(d, p.z) for d, p in zip(run, foot)] + [(d, top) for d in run])
+    part.add([(p.x, p.y, top) for p in foot[:-1]], [tuple(range(n))[::-1]], "daylight")
+    for k in range(-2, 3):
+        part.box((k * 0.42, 0, top - 0.25), (0.05, 2.2, 0.12), "sleeper_iron")
+    # Rungs up one side.
+    for k in range(18):
+        z = 8.3 + k * 0.32
+        part.tube(rounded_path([(-0.2, 1.1, z), (-0.2, 0.97, z), (0.2, 0.97, z), (0.2, 1.1, z)], 0.03, 2), 0.014, "sleeper_iron", 5)
+    floor(part)
+    along_walls(part)
+    return part.build()
+
+
+def patched():
+    """Here the brick has moved. Bent girders and plates hold it up."""
+    part = Part("tunnel_patched")
+    skin = lining(part)
+    low, high = 2.4, AROUND - 2.4
+    skin.sheet([(-1.36, low), (1.36, low), (1.36, high), (-1.36, high)], [], "tunnel_plate", 0.07, (0.9, 0.36))
+    line = lambda y: [(y, low - 2.4 + (high - low + 4.8) * i / 60) for i in range(61)]
+    for y in (-1.3, 0.0, 1.3):
+        for wide, up0, up1 in ((0.2, 0.19, 0.22), (0.03, 0.06, 0.2)):
+            path = line(y)
+            for (a, b), (c, d) in (((-wide / 2, up1), (wide / 2, up1)), ((-wide / 2, up0), (-wide / 2, up1)), ((wide / 2, up1), (wide / 2, up0))):
+                skin.strip([(p + a, q) for p, q in path], b, [(p + c, q) for p, q in path], d, "girder", closed=False)
+    for y in (-0.65, 0.65):
+        skin.rivets([(y + s * 0.5, b) for s in (-1, 1) for _, b in row(0, low + 0.2, 0, high - 0.2, 0.3)], "girder", 0.028, 0.09)
+    floor(part)
+    along_walls(part)
+    return part.build()
+
+
+def rib():
+    """An arch of dressed stone that stands out where two lengths of brick meet."""
+    part = Part("tunnel_rib")
+    skin = Skin(part, bore, 1)
+    path = [AROUND * i / 72 for i in range(73)]
+    for (a, up_a), (b, up_b) in (((-0.24, 0.0), (-0.24, 0.13)), ((-0.24, 0.13), (-0.2, 0.16)), ((-0.2, 0.16), (0.2, 0.16)), ((0.2, 0.16), (0.24, 0.13)), ((0.24, 0.13), (0.24, 0.0))):
+        verts = [skin.off(a, p, up_a) for p in path] + [skin.off(b, p, up_b) for p in path]
+        part.add(verts, [(i, i + 1, 74 + i, 73 + i)[::-1] for i in range(72)], "tunnel_stone", True, [(a + up_a, p) for p in path] + [(b + up_b, p) for p in path])
+    return part.build()
+
+
+def lamp():
+    """A lamp in a cage under a tin shade, on the right wall."""
+    part = Part("tunnel_lamp")
+    x, z = WIDE - 0.02, 4.62
+    slab(part, (x - 0.05, 0, z), (0.1, 0.22, 0.3), "sleeper_iron", 0.02)
+    part.tube(rounded_path([(x - 0.06, 0, z + 0.08), (x - 0.42, 0, z + 0.2), (x - 0.5, 0, z + 0.02)], 0.12, 4), 0.022, "sleeper_iron", 7)
+    c = (x - 0.5, 0, z)
+    lathe(part, c, (0, 0, 1), [(0.06, 0.04), (0.04, 0.09), (-0.04, 0.24), (-0.055, 0.24), (0.02, 0.09)], "girder", 18)
+    lathe(part, c, (0, 0, -1), [(0.0, 0.05), (0.06, 0.085), (0.14, 0.085), (0.2, 0.05), (0.22, 0.0)], "lamp", 14)
+    for k in range(6):
+        t = math.pi * k / 3
+        part.tube([(c[0] + r * math.cos(t), r * math.sin(t), z - d) for d, r in ((0.02, 0.11), (0.16, 0.115), (0.24, 0.06), (0.26, 0))], 0.006, "sleeper_iron", 4, caps=False)
+    part.tube([(c[0] + 0.115 * math.cos(t), 0.115 * math.sin(t), z - 0.12) for t in (k * math.pi / 6 for k in range(13))], 0.006, "sleeper_iron", 4, caps=False)
+    part.tube([(x - 0.03, 0, z + 0.15), (x - 0.03, 0, z + 0.7)], 0.018, "sleeper_iron", 5, caps=False)
+    return part.build()
+
+
+def mouth():
+    """The stone front of a tunnel. It faces +Y, and its wings hold back the hill on both sides."""
+    part = Part("tunnel_mouth")
+    face = Skin(part, lambda a, b: (a, 0.5, b), -1)
+    whole = [(-5.6, -3), (-WIDE, -3.0), *[(x, z) for x, _, z in (bore(0, AROUND * i / 48) for i in range(49))], (WIDE, -3.0), (5.6, -3), (5.6, 9.7), (-5.6, 9.7)]
+    face.sheet(whole, [], "tunnel_stone", 0, (0.6, 0.6))
+    # The edge of the lining, and the sides of the wall.
+    skin = Skin(part, bore, 1)
+    skin.sheet([(-0.05, 0), (0.5, 0), (0.5, AROUND), (-0.05, AROUND)], [], "tunnel_stone", 0, (0.55, 0.36))
+    for s in (-1, 1):
+        part.add([(s * 5.6, 0.5, -3), (s * 5.6, -3.2, -3), (s * 5.6, -3.2, 9.7), (s * 5.6, 0.5, 9.7)], [(0, 1, 2, 3)[::s]], "tunnel_stone", False, [(0, 0), (3.7, 0), (3.7, 12.7), (0, 12.7)])
+    slab(part, (0, 0.1, -1.7), (2 * WIDE + 0.1, 1.0, 2.7), "tunnel_block", 0.05)
+    # Wedge-shaped stones, by turns long and short, and a key that carries the sun of the line.
+    count = 19
+    for i in range(count):
+        t = math.pi * (i + 0.5) / count
+        deep = 1.15 if i == count // 2 else (0.92 if i % 2 else 0.74)
+        half = math.pi / count / 2 - 0.004
+        out = 0.24 if i == count // 2 else 0.12
+        corners = [(r * math.cos(t + s * half), SPRING + r * math.sin(t + s * half)) for r, s in ((WIDE, -1), (WIDE + deep, -1), (WIDE + deep, 1), (WIDE, 1))]
+        verts = [(x, y, z) for y in (0.46, 0.5 + out) for x, z in corners]
+        part.add(verts, [(4, 5, 6, 7)[::-1], (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], "limestone")
+    lathe(part, (0, 0.74, SPRING + WIDE + 0.62), (0, 1, 0), [(0, 0.26), (0.03, 0.26), (0.05, 0.2), (0.05, 0)], "brass", 20)
+    # Pilasters at the sides, two bands and a coping.
+    for s in (-1, 1):
+        for k in range(12):
+            slab(part, (s * 5.05, 0.62, -2.4 + k * 0.93), (1.1 - 0.06 * (k % 2), 0.5, 0.9), "limestone", 0.04)
+        slab(part, (s * 5.05, 0.66, 10.35), (1.3, 1.1, 0.5), "limestone", 0.06)
+        slab(part, (s * 5.05, 0.66, 10.68), (0.9, 0.8, 0.2), "limestone", 0.06)
+    slab(part, (0, 0.6, 8.98), (9.0, 0.34, 0.26), "limestone", 0.05)
+    slab(part, (0, -0.4, 9.86), (11.6, 2.2, 0.34), "limestone", 0.06)
+    # The wings step down with the hill.
+    for s in (-1, 1):
+        for k in range(4):
+            x0, y0, high = 5.6 + k * 0.55, 0.5 + k * 1.7, 8.4 - k * 2.3
+            part.at(s * (x0 + 0.3), y0 + 0.85, 0, rz=-s * 0.3)
+            wide, long = 0.8, 1.95
+            half = (wide / 2, long / 2)
+            for sx in (-1, 1):
+                part.add([(sx * half[0], -half[1], -3), (sx * half[0], half[1], -3), (sx * half[0], half[1], high), (sx * half[0], -half[1], high)], [(0, 1, 2, 3)[::sx]], "tunnel_stone", False, [(0, 0), (long, 0), (long, high + 3), (0, high + 3)])
+            part.add([(-half[0], half[1], -3), (half[0], half[1], -3), (half[0], half[1], high), (-half[0], half[1], high)], [(0, 1, 2, 3)[::-1]], "tunnel_stone", False, [(0, 0), (wide, 0), (wide, high + 3), (0, high + 3)])
+            slab(part, (0, 0, high + 0.1), (wide + 0.16, long + 0.1, 0.24), "limestone", 0.04)
+    part.at()
+    # Damp runs down from the coping, and a pipe takes the rest.
+    for s in (-1, 1):
+        part.tube(rounded_path([(s * 4.35, 0.62, 9.7), (s * 4.35, 0.62, 0.4), (s * 4.35, 0.95, 0.1)], 0.15, 4), 0.07, "sleeper_iron", 8)
+        for z in (1.6, 4.6, 7.6):
+            lathe(part, (s * 4.35, 0.62, z), (0, 0, 1), [(-0.05, 0.07), (-0.05, 0.09), (0.05, 0.09), (0.05, 0.07)], "sleeper_iron", 8, False)
+    return part.build()
+
+
+def vent():
+    """The tower over a shaft: brick with an iron cap that keeps the rain out."""
+    part = Part("tunnel_vent")
+    lathe(part, (0, 0, 0), (0, 0, 1), [(-4, 1.9), (0.5, 1.8), (0.5, 1.66), (3.4, 1.6), (3.4, 1.78), (3.75, 1.78), (3.75, 1.35), (2.4, 1.3)], "tunnel_block", 20)
+    lathe(part, (0, 0, 0), (0, 0, 1), [(0.52, 1.7), (3.38, 1.64)], "brick_dark", 20)
+    for k in range(8):
+        t = math.pi * k / 4
+        part.box((1.5 * math.cos(t), 1.5 * math.sin(t), 4.05), (0.09, 0.09, 0.7), "sleeper_iron")
+    lathe(part, (0, 0, 0), (0, 0, 1), [(4.32, 0.0), (4.36, 1.9), (4.44, 1.95), (4.62, 1.5), (4.95, 0.6), (5.05, 0.22), (5.3, 0.2), (5.4, 0)], "girder", 20)
+    return part.build()
+
+
+MODELS = {
+    "rail-bay": rail_bay,
+    "tunnel-ring": ring,
+    "tunnel-niche": niche,
+    "tunnel-shaft": shaft,
+    "tunnel-patched": patched,
+    "tunnel-rib": rib,
+    "tunnel-lamp": lamp,
+    "tunnel-mouth": mouth,
+    "tunnel-vent": vent,
+}

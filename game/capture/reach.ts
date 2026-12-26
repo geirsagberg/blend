@@ -3,7 +3,8 @@
 import { Vector3 } from "three";
 import { createBot } from "../movement/bot";
 import { FEEL, createPlayer, step } from "../movement/player";
-import { overlap, raycast } from "../movement/solid";
+import { overlap } from "../movement/overlap";
+import { raycast } from "../movement/solid";
 import { PLACES, placeAt } from "../places";
 import { WATER } from "../world/level";
 import { FIRST_CAR, near, solids } from "../world/solids";

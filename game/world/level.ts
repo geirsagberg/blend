@@ -139,8 +139,13 @@ siding.arcLengthDivisions = 1200;
 export const branch = { ...measured(siding, 2400), from, to };
 /** Where the branch runs inside the hill, and how high a tunnel is over the rail: high enough for Pim to ride through on a roof. */
 export const TUNNELS = [[118, 474], [807.5, 825], [957.5, 1081]];
-export const TUNNEL_TOP = 7.2;
+export const TUNNEL_TOP = 8.2;
 export const inTunnel = (along: number) => TUNNELS.some(([mouth, end]) => along > mouth && along < end);
+/** Where the branch goes in or out of the hill, and the way out of it on the map. The last tunnel ends in the station. */
+export const MOUTHS = TUNNELS.flatMap(([mouth, end]) => [[mouth, -1], [end, 1]]).slice(0, -1).map(([along, way]) => {
+  const at = branch.at(along, new Vector3());
+  return { at, out: branch.at(along + way * 3, new Vector3()).sub(at).setY(0).normalize() };
+});
 
 const SQUARE = 24;
 const squares = new Map<string, { at: Vector3; inside: boolean }[]>();
@@ -152,7 +157,8 @@ for (let along = 0; along <= branch.length; along += 3) {
     squares.set(key, [...(squares.get(key) ?? []), { at, inside: inTunnel(along) }]);
   }
 }
-const branchBy = (x: number, z: number) => squares.get(`${Math.floor(x / SQUARE)},${Math.floor(z / SQUARE)}`) ?? [];
+/** The spots on the branch near a spot on the map, 3 m apart. */
+export const branchBy = (x: number, z: number) => squares.get(`${Math.floor(x / SQUARE)},${Math.floor(z / SQUARE)}`) ?? [];
 /** How far a spot on the map is from the open part of the branch, up to 24 m. */
 export const fromBranch = (x: number, z: number) => branchBy(x, z).reduce((best, { at, inside }) => (inside ? best : Math.min(best, Math.hypot(at.x - x, at.z - z))), SQUARE);
 /** The top of a tunnel below a spot on the map. */
@@ -165,7 +171,7 @@ export function shapedLand(x: number, z: number, y: number) {
   // In front of a mouth it falls off steeply, so that it stays out of what is built there.
   const covered = spots.length && spots.reduce((best, spot) => (away(spot.at) < away(best.at) ? spot : best)).inside;
   for (const { at, inside } of spots) if (inside) y = Math.max(y, at.y + TUNNEL_TOP + 3 - Math.max(0, away(at) - 4) * (covered ? 1.3 : 3));
-  for (const { at, inside } of spots) if (!inside) y = Math.min(y, at.y - 2.2 + Math.max(0, away(at) - 4) * 1.1);
+  for (const { at, inside } of spots) if (!inside) y = Math.min(y, at.y - 2.2 + Math.max(0, away(at) - 4) * (covered ? 5 : 1.1));
   return y;
 }
 

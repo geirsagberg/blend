@@ -2,8 +2,10 @@
 from math import atan2, cos, hypot, pi, sin, tau
 from random import Random
 
-from city import BORE, rivets
+from city import rivets
 from kit import PALETTE, Part, rounded_path
+from railway import BORE
+from railway import SPRING as CROWN
 
 PALETTE |= {
     "station_shell": "#56625f", "station_rib": "#66706a", "station_brick": "#4a3b36", "station_iron": "#39464a", "station_floor": "#5b6265",
@@ -130,7 +132,7 @@ def hall():
     outline += [curve[round(60 * (i + 1) / (n - 5))] for i in range(n - 6)]
     outline += [(RIGHT, SPRING), (RIGHT, 4), (RIGHT, -.9)]
     face(p, rim, outline, BACK + .02, "station_brick")
-    big = [(x * 1.16, z if z < 4.2 else 4.2 + (z - 4.2) * 1.16) for x, z in rim]
+    big = [(x * 1.16, z if z < CROWN else CROWN + (z - CROWN) * 1.16) for x, z in rim]
     face(p, rim, big, BACK + .3, "station_edge")
     sweep(p, big, BACK, BACK + .3, "station_edge", False)
     sweep(p, rim, BACK - 3.9, BACK + .3, "station_shell")

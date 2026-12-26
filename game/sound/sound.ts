@@ -1,9 +1,10 @@
 // Everything Pim hears, made from the state and events of the movement.
 import { MathUtils, Vector3 } from "three";
 import { EYE, type Event, type Player } from "../movement/player";
-import { overlap, raycast } from "../movement/solid";
+import { overlap } from "../movement/overlap";
+import { raycast } from "../movement/solid";
 import { type FloatKind, GAP, floats } from "../world/floats";
-import { STEAM, TRAIN_SPEED, WATER } from "../world/level";
+import { STEAM, TRAIN_SPEED, WATER, branchBy } from "../world/level";
 import { PLACES } from "../places";
 import { FIRST_CAR, carVelocity, near as around, solids } from "../world/solids";
 import { createMusic } from "./music";
@@ -41,6 +42,9 @@ export function createSound<C extends Context>(context: C) {
   const stone = synth.gain(0, rooms.below);
   const echo = synth.gain(1, air, stone);
   const near = synth.gain(1, master, synth.gain(0.22, echo));
+  // The walls of a tunnel throw everything back at once.
+  const tube = synth.gain(0, synth.room(1.3, 3400, master));
+  near.connect(tube);
   const score = synth.gain(1, synth.gain(1.05, master));
   const music = createMusic(synth, score, synth.gain(0.6, echo));
 
@@ -69,6 +73,9 @@ export function createSound<C extends Context>(context: C) {
   let last = -1;
   let below: boolean | null = null;
   let depth = -1;
+  /** Whether Pim is in a tunnel, and how much of it can be heard. */
+  let inBore = false;
+  let bore = 0;
   let reeled = 0;
   let length = 0;
   let clack = 0;
@@ -221,7 +228,16 @@ export function createSound<C extends Context>(context: C) {
     // How far the sound of the streets has taken over. A fast fall is through the steam in a moment, so this follows a little behind.
     const sunk = smoothstep(STEAM - eye, -10, 10);
     depth = depth < 0 ? sunk : depth + (sunk - depth) * (1 - Math.exp(-passed * 2.4));
-    ease(air.gain, 0.4 * (1 - depth));
+    const boxed = branchBy(p.position.x, p.position.z).some(({ at: spot, inside }) => inside && Math.abs(eye - spot.y - 4) < 5 && Math.hypot(spot.x - p.position.x, spot.z - p.position.z) < 4);
+    // The air in the bore gives way with a thump.
+    if (boxed !== inBore && speed > 10) {
+      synth.burst({ at, type: "lowpass", from: boxed ? 260 : 700, to: 90, length: 0.5, attack: 0.03, gain: 0.75, out: near });
+      synth.burst({ at, type: "bandpass", from: boxed ? 2200 : 700, to: boxed ? 600 : 2600, q: 0.7, length: 0.6, attack: 0.08, gain: 0.22, out: near });
+    }
+    inBore = boxed;
+    bore += (Number(boxed) - bore) * (1 - Math.exp(-passed * 7));
+    ease(tube.gain, 0.75 * bore);
+    ease(air.gain, 0.4 * (1 - depth) * (1 - bore));
     ease(stone.gain, 0.5 * depth);
 
     // Energy comes with speed and lingers a little after it.
@@ -232,11 +248,11 @@ export function createSound<C extends Context>(context: C) {
 
     // Falling through the steam, the wind holds its breath and the song leans back a little.
     const open = riding || p.velocity.y > -8 ? 1 : 0.15 + 0.85 * smoothstep(Math.abs(eye - STEAM), 1, 7);
-    ease(score.gain, 0.7 + 0.3 * open, 0.12);
+    ease(score.gain, (0.7 + 0.3 * open) * (1 - 0.45 * bore), 0.12);
     const breeze = riding ? 13 : speed;
     const gust = 0.85 + 0.15 * Math.sin(at * 2.3) * Math.sin(at * 0.9 + 1);
     ease(wind.level, 0.02 + smoothstep(breeze, 3, 38) * 0.25 * gust * open);
-    ease(wind.frequency, 260 + breeze * 21);
+    ease(wind.frequency, (260 + breeze * 21) * (1 - 0.35 * bore));
     ease(rush.level, smoothstep(breeze, 16, 40) * 0.07 * gust * open);
     ease(rush.frequency, 1100 + breeze * 42);
     // By the shore the swell breathes in and out.
@@ -273,21 +289,21 @@ export function createSound<C extends Context>(context: C) {
     const close = riding ? 1 : 1 / (1 + (Math.max(0, distance - 6) / 11) ** 2);
     const side = riding ? 0 : pan(p, nearest) * 0.8;
     const heavy = 0.85 + 0.15 * Math.sin(at * 8.6) * Math.sin(at * 3.1);
-    ease(rumble.level, close * 0.62 * heavy * (0.1 + 0.9 * roll));
+    ease(rumble.level, close * 0.62 * heavy * (0.1 + 0.9 * roll) * (1 + 0.5 * bore));
     ease(rumble.frequency, 65 + 30 * roll + 70 * close * roll);
     ease(weight.level, close * 0.075 * heavy * (0.25 + 0.75 * roll));
     ease(weight.frequency, 48 + 3 * Math.sin(at * 1.7));
     ease(rumble.pan, side);
-    ease(rails.level, close * 0.05 * roll);
+    ease(rails.level, close * 0.08 * roll * (1 + 1.5 * bore));
     ease(rails.pan, side);
     // Wheels cross a joint in the rail in pairs.
     if (close > 0.06 && roll > 0.05 && at > clack) {
       clack = Math.max(clack, at - 0.1) + Math.min(3, 0.73 / roll);
       const heft = 0.35 + 0.65 * roll;
       for (const [late, loud] of [[0, 1], [Math.min(0.5, 0.095 / roll), 0.8]]) {
-        synth.burst({ at: at + late, type: "bandpass", from: 340, q: 3, length: 0.07, gain: 0.6 * close * loud * heft, pan: side, out: near });
+        synth.burst({ at: at + late, type: "bandpass", from: 340, q: 3, length: 0.07, gain: 0.8 * close * loud * heft, pan: side, out: near });
         synth.tone({ at: at + late, from: 80, to: 40, bend: 0.1, length: 0.22, gain: 0.55 * close * loud * heft, pan: side, out: near });
-        synth.strike({ at: at + late, note: 41, ratio: 1.73, edge: 2.5, length: 0.3, gain: 0.05 * close * loud * heft, pan: side, out: near });
+        synth.strike({ at: at + late, note: 41, ratio: 1.73, edge: 2.5, length: 0.3, gain: 0.09 * close * loud * heft, pan: side, out: near });
       }
     }
 

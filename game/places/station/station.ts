@@ -122,7 +122,7 @@ export const station: Place = {
   ground,
   hilly: true,
   weather: "clear",
-  laysRails: (spot) => within(spot.x, spot.z).n < 20,
+  laysRails: (spot) => spot.y > 0 && within(spot.x, spot.z).n < 20,
   views: {
     platform: { stand: at(-5.25, FLOOR, -16).toArray(), yaw: ORIGIN.turn - 0.15, pitch: 0.165, weather: "clear", at: 2.4, fov: 47 },
   },
@@ -190,7 +190,7 @@ export const station: Place = {
 
     // Ama Rask listens for leaks along the main.
     meet("ama", at(-7.9, FLOOR, -23.6), at(-5, FLOOR, -14));
-    put("tunnel-lamp", spot(-7.9, FLOOR - 1.8, -21.6, Math.PI));
+    put("tunnel-lamp", spot(-7.32, FLOOR - 2.32, -21.6, Math.PI));
     const lamp = at(-9.2, FLOOR + 2.2, -21.5);
     light(lamp.x, lamp.y, lamp.z, 7, AMBER, 1.6);
     // Travelers wait for the next train.

@@ -20,6 +20,7 @@ import floats  # noqa: E402
 import hills  # noqa: E402
 import houses  # noqa: E402
 import pim  # noqa: E402
+import railway  # noqa: E402
 import train  # noqa: E402
 import yards  # noqa: E402
 
@@ -52,11 +53,7 @@ MODELS = {
     "truss-main": city.truss_main,
     "truss-main-end": city.truss_main_end,
     "main-drop": city.main_drop,
-    "rail-bay": city.rail_bay,
     "viaduct-arch": city.viaduct_arch,
-    "tunnel-ring": city.tunnel_ring,
-    "tunnel-lamp": city.tunnel_lamp,
-    "tunnel-mouth": city.tunnel_mouth,
     "girder-bay": city.girder_bay,
     "vault-bay": city.vault_bay,
     "tray-bay": city.tray_bay,
@@ -80,6 +77,7 @@ MODELS = {
     **floats.MODELS,
     **hills.MODELS,
     **houses.MODELS,
+    **railway.MODELS,
     **train.MODELS,
     **yards.MODELS,
 }

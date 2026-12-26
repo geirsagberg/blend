@@ -71,6 +71,18 @@ export const COMMON: Record<string, Surface> = {
   lamp: { color: "#ffb868", glow: 3.2 },
   glass: { color: "#1c2529", rough: 0.08, metal: 0.2 },
   solar: { color: "#bd9a68", rough: 0.2, kind: "petal" },
+  // the railway. What is laid repeats every 3 m, like the rings of a tunnel.
+  tunnel_brick: { map: "brick", tile: 1.5, color: "#80604f", rough: 0.84, bump: 1.3, stain: 0.55, laid: true },
+  tunnel_stone: { map: "ashlar", tile: 3, color: "#857b6a", rough: 0.86, bump: 1.4, stain: 0.7, laid: true },
+  tunnel_block: { map: "render", tile: 1.3, color: "#8f8572", rough: 0.8, bump: 1.5, stain: 0.6 },
+  tunnel_walk: { map: "slabs", tile: 3, color: "#66645e", rough: 0.75, stain: 0.3 },
+  tunnel_plate: { map: "paint", tile: 1.2, color: "#454a49", rough: 0.55, metal: 0.4, rust: 0.7, stain: 0.5 },
+  tunnel_lime: { map: "render", tile: 2.2, color: "#b3ab98", rough: 0.92, stain: 0.6 },
+  sleeper: { map: "wood", tile: 1.1, color: "#4d4238", rough: 0.9, bump: 1.8, stain: 0.3 },
+  sleeper_iron: { map: "rust", tile: 0.7, color: "#4a392f", rough: 0.75, metal: 0.4 },
+  ballast: { map: "render", tile: 0.8, color: "#4f4a43", rough: 0.95, bump: 3 },
+  /** The sky at the top of an air shaft. */
+  daylight: { color: "#b9d2df", glow: 1.6 },
   // the trains
   /** Many coats of varnished red, with dust from the brakes thrown up from below. */
   coach: { map: "paint", tile: 1.9, color: "#76110f", rough: 0.3, bump: 0.45, stain: 0.35, kind: "coach" },

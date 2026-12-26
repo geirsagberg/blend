@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import { paint } from "../look/paint";
 import { HEAD, LAND, groundAt, woodsAt } from "./hills";
-import { GROUND, WATER } from "./level";
+import { GROUND, MOUTHS, WATER } from "./level";
 import { PLACES } from "../places";
 
 /** Lines of a grid from `from` to `to` that also run along the edges of every place, so that its land fits in exactly. */
@@ -15,6 +15,22 @@ function lines(stops: [number, number][], from: number, edges: number[]) {
   }
   const [low, high] = [Math.min(...out), Math.max(...out)];
   return [...new Set([...out.filter((v) => edges.every((edge) => Math.abs(edge - v) > 0.8)), ...edges.filter((v) => v > low && v < high)])].sort((a, b) => a - b);
+}
+
+/** Gives the land its paint. Only what lies close to the mouth of a tunnel pays for making way there. */
+export function dig(land: THREE.BufferGeometry) {
+  const [at, index] = [land.getAttribute("position"), land.index!];
+  const [far, near]: number[][] = [[], []];
+  for (let i = 0; i < index.count; i += 3) {
+    const corners = [0, 1, 2].map((k) => index.getX(i + k));
+    const close = MOUTHS.some((mouth) => corners.some((corner) => Math.hypot(at.getX(corner) - mouth.at.x, at.getZ(corner) - mouth.at.z) < 16));
+    (close ? near : far).push(...corners);
+  }
+  if (!near.length) return paint("slope");
+  land.setIndex([...far, ...near]);
+  land.addGroup(0, far.length, 0);
+  land.addGroup(far.length, near.length, 1);
+  return [paint("slope"), paint("slope", { dug: true })];
 }
 
 /** The ground, in stretches along the valley so that those out of view cost nothing. */
@@ -70,7 +86,7 @@ export function drawHills() {
       .setAttribute("normal", new THREE.Float32BufferAttribute(normal, 3))
       .setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2))
       .setIndex(index);
-    const mesh = new THREE.Mesh(geometry, paint("slope"));
+    const mesh = new THREE.Mesh(geometry, dig(geometry));
     mesh.receiveShadow = true;
     group.add(mesh);
   }

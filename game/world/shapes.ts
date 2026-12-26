@@ -39,6 +39,14 @@ const arch = Array.from({ length: 8 }, (_, i) => {
   return part("steel", 0, (ya + yb) / 2, (a + b) / 2, 2.7, 1.1, Math.hypot(3.6, yb - ya), -Math.atan2(yb - ya, 3.6));
 });
 
+/** A ring of a tunnel: floor, walk and walls, and an arch in steps. It has to match `bore` in `models/railway.py`. */
+const tunnel = [
+  part("concrete", 0, -0.82, 0, 7.4, 1, 3.05),
+  part("concrete", 2.8, 0.1, 0, 1.4, 0.94, 3.05),
+  ...[-1, 1].flatMap((s) => [[3.5, 2.2, 5.6], [3.1, 5.9, 1.8], [2.5, 7.1, 0.8]].map(([x, y, high]) => part("brick", s * (x + 0.4), y, 0, 0.8, high, 3.05))),
+  part("brick", 0, 8.2, 0, 6, 0.7, 3.05),
+];
+
 const parapet = [-1, 1].flatMap((s) => [part("slab", s * 8.85, 0.49, 0, 0.42, 0.98, 21), part("slab", 0, 0.49, s * 10.35, 18, 0.98, 0.42)]);
 const chimneys = (high: number) => [part("brick", 3.2, high / 2, -6.2, 1.1, high, 1.1), part("brick", 5.4, high / 2, -6.8, 1.1, high, 1.1)];
 /** A sloping roof from `rise` high down to nothing over `run` meters. */
@@ -97,13 +105,14 @@ export const SHAPES: Record<string, Shape[]> = {
   "main-drop": [part("ceramic", 0, 2, 0, 1.15, 4, 1.15)],
   "rail-bay": [part("steel", 0, -1, 0, 2.5, 1.7, 6)],
   "viaduct-arch": arch,
-  // The arch of a tunnel is made of a flat middle and a slanting piece on each side. The top of a car has room under it.
-  "tunnel-ring": [
-    part("concrete", 0, -0.82, 0, 7, 1, 3),
-    part("concrete", 2.5, 0.1, 0, 1, 0.84, 3),
-    ...[-1, 1].map((s) => part("concrete", s * 3.25, 2.4, 0, 0.5, 5.8, 3)),
-    ...[-1, 1].map((s) => part("concrete", s * 2.9, 6.1, 0, 0.9, 1.8, 3)),
-    part("concrete", 0, 7.6, 0, 6, 0.9, 3),
+  "tunnel-ring": tunnel,
+  "tunnel-niche": tunnel,
+  "tunnel-shaft": tunnel,
+  "tunnel-patched": tunnel,
+  "tunnel-mouth": [
+    ...[-1, 1].map((s) => part("limestone", s * 4.55, 3.4, 1.35, 2.1, 12.8, 3.8)),
+    part("limestone", 0, 9, 1.35, 11.2, 2, 3.8),
+    ...[-1, 1].flatMap((s) => [0, 1, 2, 3].map((k) => part("limestone", s * (5.9 + k * 0.55), (5.4 - k * 2.3) / 2, -(1.35 + k * 1.7), 0.9, 11.4 - k * 2.3, 2))),
   ],
-  "tunnel-mouth": [...[-1, 1].map((s) => part("limestone", s * 4.4, 2.2, 1.4, 2.6, 10.4, 4)), part("limestone", 0, 8.5, 1.4, 11.2, 2.4, 4)],
+  "tunnel-vent": [part("brick", 0, 1.4, 0, 2.6, 10.8, 2.6)],
 };

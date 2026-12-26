@@ -3,9 +3,10 @@
 // drawn and solid, so nothing can look firm and give way. No rendering here.
 import { MathUtils, Matrix4, Quaternion, Vector3 } from "three";
 import { FLOAT_SHAPES, layOutFloats } from "./floats";
-import { HILL_SHAPES, layOutHills } from "./hills";
+import { HILL_SHAPES, groundAt, layOutHills } from "./hills";
+import { overlap } from "../movement/overlap";
 import { HOUSE_SHAPES, buildHouses } from "./houses";
-import { type Box, GROUND, PYLONS, QUAY, STAIR, STREET, TRACK_LENGTH, TUNNELS, WATER, alongTrack, beams, besideLine, branch, fromBranch, oldStreet, orchardLine, route } from "./level";
+import { type Box, GROUND, PYLONS, QUAY, STAIR, STREET, TRACK_LENGTH, TUNNELS, WATER, MOUTHS, alongTrack, beams, besideLine, branch, branchBy, fromBranch, oldStreet, orchardLine, route } from "./level";
 import { AMBER, CITRUS, COVER, DANGER, ESTUARY, GRATE, MOSS, PALE, PATCH, RUNOFF, RUST, SALTS, SEVEN, THREE, TRAIN, TWELVE, type Spot, boxAt, matrixAt, random } from "./place";
 import { PLACES, placeAt } from "../places";
 import type { Round } from "./people";
@@ -477,23 +478,30 @@ function layOut() {
   };
   layRails(track);
   branchTrack.forEach(layRails);
-  // Inside the hill the branch runs through concrete rings, with a lamp in every sixth.
+  // Inside the hill the branch runs through rings of brick, 3 m long. Every fourth meets the next under a rib of stone, and every fifth has a lamp.
   for (const [mouth, end] of TUNNELS) {
     const count = Math.ceil((end - mouth) / 3);
     for (let i = 0; i < count; i++) {
       const [a, b] = [0, 1].map((k) => branch.at(mouth + ((end - mouth) * (i + k)) / count, new Vector3()));
       const ring = new Matrix4().lookAt(b, a, new Vector3(0, 1, 0)).multiply(new Matrix4().makeRotationY(Math.PI));
-      place("tunnel-ring", ring.scale(new Vector3(1, 1, (a.distanceTo(b) + 0.3) / 3)).setPosition(a.clone().lerp(b, 0.5)));
-      if (i % 6 !== 2) continue;
-      place("tunnel-lamp", new Matrix4().lookAt(b, a, new Vector3(0, 1, 0)).multiply(new Matrix4().makeRotationY(Math.PI)).setPosition(a));
-      const side = new Vector3(a.z - b.z, 0, b.x - a.x).setLength(2.3);
-      light(a.x + side.x, a.y + 4.4, a.z + side.z, 16, AMBER, 1.3);
+      const middle = a.clone().lerp(b, 0.5);
+      // Air comes down where the hill is high, some 90 m apart. Between lamps there are niches, and here and there the brick had to be braced.
+      const airy = i % 30 === 17 && groundAt(middle.x, middle.z) > middle.y + 13;
+      const kind = airy ? "tunnel-shaft" : i % 12 === 5 ? "tunnel-niche" : i > 4 && i < count - 5 && [21, 22, 23].includes(i % 48) ? "tunnel-patched" : "tunnel-ring";
+      if (airy) {
+        put("tunnel-vent", { x: middle.x, y: groundAt(middle.x, middle.z), z: middle.z, turn: 0 });
+        light(middle.x, middle.y + 9.4, middle.z, 15, PALE, 3);
+      }
+      const upright = ring.clone().setPosition(a);
+      place(kind, ring.scale(new Vector3(1, 1, a.distanceTo(b) / 3)).setPosition(middle));
+      if (i % 4 === 0) place("tunnel-rib", upright);
+      if (i % 5 !== 2) continue;
+      place("tunnel-lamp", upright);
+      const side = new Vector3(a.z - b.z, 0, b.x - a.x).setLength(2.8);
+      light(a.x + side.x, a.y + 4.3, a.z + side.z, 19, AMBER, 1.5);
     }
   }
-  for (const [along, way] of [[TUNNELS[0][0], 1], [TUNNELS[0][1], -1]]) {
-    const [a, b] = [branch.at(along, new Vector3()), branch.at(along + way * 4, new Vector3())];
-    put("tunnel-mouth", { x: a.x, y: a.y, z: a.z, turn: Math.atan2(b.x - a.x, b.z - a.z) });
-  }
+  for (const { at, out } of MOUTHS) put("tunnel-mouth", { x: at.x, y: at.y, z: at.z, turn: Math.atan2(-out.x, -out.z) });
 
   // ---------------------------------------------------------------- the street
   for (const [i, { center, half }] of of("tower").entries()) {
@@ -641,11 +649,30 @@ function layOut() {
     }
   }
   for (const place of PLACES) place.layOut(tools);
+  digOut(tools);
   layOutFloats(tools);
   // The houses come last, because they make room for everything that stands on them.
   buildHouses(tools, blocks);
   layYards(tools, blocks);
   return tools;
+}
+
+const DUG = new Set(["hillside", "rock"]);
+const PLANTS = /oak|wood|scrub|shrub|tree|bush/;
+/** Takes away what the land and its woods leave in the way of a train, or of someone on its roof. */
+function digOut({ solid, spots }: Tools) {
+  const [spot, normal] = [new Vector3(), new Vector3()];
+  const inTheWay = (box: Box) => branchBy(box.center.x, box.center.z).some(({ at }) =>
+    Math.hypot(at.x - box.center.x, at.z - box.center.z) < box.half.x + box.half.z + 4 && [2.7, 5.2].some((up) => overlap(box, spot.copy(at).setY(at.y + up), 2.6, normal) > 0));
+  const kept = solid.filter((box) => !DUG.has(box.surface) || !inTheWay(box));
+  solid.splice(0, solid.length, ...kept);
+  for (const [name, places] of spots) if (PLANTS.test(name)) spots.set(name, places.filter((place) => {
+    // Trees reach further than bushes, and hang over what stands below them.
+    const reach = place.getMaxScaleOnAxis() * (/wood/.test(name) ? 9 : /oak|pine|tree/.test(name) ? 5.5 : 2.5);
+    const room = 2.5 + reach;
+    spot.setFromMatrixPosition(place);
+    return !branchBy(spot.x, spot.z).some(({ at }) => spot.y > at.y - 2 * reach && spot.y < at.y + 8.5 && Math.hypot(at.x - spot.x, at.z - spot.z) < room);
+  }));
 }
 
 export const city = layOut();

@@ -6,6 +6,7 @@ import { SEA } from "../../look/sea";
 import { WATER } from "../../world/level";
 import type { Drawing } from "../place";
 import { woodsAt } from "../../world/hills";
+import { dig } from "../../world/hills.draw";
 import { LAND, RAIL, isOurs, ground, crest, length, path } from "./weir";
 
 const { Vector3 } = THREE;
@@ -194,7 +195,7 @@ export async function drawWeir(): Promise<Drawing> {
     const around = [[-3, 0], [3, 0], [0, -3], [0, 3]].reduce((sum, [dx, dz]) => sum + ground(x + dx, z + dz) - y, 0) / 12;
     uv.setXY(i, THREE.MathUtils.clamp(0.78 - around * 1.4, 0.2, 1), woodsAt(x, z) / 2);
   }
-  const rock = new THREE.Mesh(hill, paint("slope"));
+  const rock = new THREE.Mesh(hill, dig(hill));
   rock.receiveShadow = true;
   world.add(rock);
   return { world, air: spray() };

@@ -116,7 +116,7 @@ class Skin:
             a, b = (sum(flat[i][k] for i in face) / len(face) for k in (0, 1))
             if inside(outline, a, b) and not any(inside(hole, a, b) for hole in holes):
                 kept.append(self._face(*face)[:: -1 if back else 1])
-        self.part.add([self.off(a, b, up) for a, b in flat], kept, mat, True)
+        self.part.add([self.off(a, b, up) for a, b in flat], kept, mat, True, flat)
         return self
 
     def strip(self, loop_a, up_a, loop_b, up_b, mat, smooth=True, closed=True):
@@ -124,7 +124,11 @@ class Skin:
         n = len(loop_a)
         verts = [self.off(a, b, up_a) for a, b in loop_a] + [self.off(a, b, up_b) for a, b in loop_b]
         faces = [self._face(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n if closed else n - 1)]
-        self.part.add(verts, faces, mat, smooth)
+        run = [0.0]
+        for one, two in zip(verts[: n - 1], verts[1:n]):
+            run.append(run[-1] + (two - one).length)
+        uvs = [(d, 0) for d in run] + [(d, (verts[n + i] - verts[i]).length) for i, d in enumerate(run)]
+        self.part.add(verts, faces, mat, smooth, uvs)
         return self
 
     def band(self, loop, inner, outer, up, mat):

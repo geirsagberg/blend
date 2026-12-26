@@ -9,6 +9,7 @@ import { orchards } from "../../places/orchards/tour";
 import { station } from "../../places/station/tour";
 import { weirTour } from "../../places/weir/tour";
 import { combs, lamps } from "./floats";
+import { train } from "./train";
 
 /** Where a run starts, how long it is in seconds, and who plays it. */
 export type Tour = { start: [number, number, number]; length: number; createBot(): (player: Player) => Input };
@@ -23,4 +24,5 @@ export const TOURS: Record<string, Tour> = {
   harbor: harborTour,
   combs,
   lamps,
+  train,
 };

@@ -93,12 +93,6 @@ function viaduct({ put, solid, hold, build }: Tools) {
       return bridge(center + 18 * Math.cos(a), -8.19 + 10 * Math.sin(a), s * 3);
     }));
   }
-  // A short covered cut carries each end into the hillside, with room for someone on the roof of a train.
-  for (const s of [-1, 1]) {
-    const end = matrixAt({ ...bridge(s * 63, 0), turn: bridgeTurn });
-    build("drystone", part("drystone", s * 2, 1.4, 0, 6, 6.6, 7)(end), part("drystone", s * 2, 12.5, 0, 6, 1.2, 7.6)(end));
-    for (const side of [-1, 1]) build("drystone", part("drystone", s * 2, 8.2, side * 3.1, 6, 7.4, 1.2)(end));
-  }
   for (const x of [-63, -21, 21, 63]) {
     const base = matrixAt({ ...bridge(x, 0), turn: bridgeTurn });
     if (Math.abs(x) === 21) put("weir-socket", { ...bridge(x, 3.06, 3.36), turn: bridgeTurn });
@@ -207,10 +201,10 @@ function land({ place, put, solid }: Tools) {
   // The bend at the crest is thick with flowers.
   for (const [d, side, scale] of [[88, 5, 1.1], [91, 4.7, 1.3], [94, 5.3, 1.5], [97.5, 4.8, 1.2], [101, 5.4, 1.5], [105, 4.9, 1]]) put("weir-shrub", { ...path(d, side, -0.15), turn: d, scale });
   // Bedrock closes around the mouths of the two cuts.
-  for (const s of [-1, 1]) for (const [along, y, side, w, h, deep] of [[65, 3, 5.6, 6, 5, 6], [65, 3, -5.6, 6, 6, 6], [68, 13.4, 0, 9, 2, 11], [71, 6, 6, 8, 5, 8], [71, 6, -6, 8, 5, 8]]) {
+  for (const s of [-1, 1]) for (const [along, y, side, w, h, deep] of [[67, 1, 10.5, 6, 5, 6], [67, 1, -10.5, 6, 6, 6], [72, 6, 10.5, 8, 5, 8], [72, 6, -10.5, 8, 5, 8]]) {
     const p = bridge(s * along, y, side);
     rock(p.x, y, p.z, w, h, deep, bridgeTurn + (roll() - 0.5) * 0.3);
-    if (y > 0 || side) put(roll() < 0.6 ? "weir-oak" : "hill-scrub", { x: p.x, y: y + h - 0.8, z: p.z, turn: roll() * 6, scale: 0.6 + roll() * 0.3 });
+    put(roll() < 0.6 ? "weir-oak" : "hill-scrub", { x: p.x, y: y + h - 0.8, z: p.z, turn: roll() * 6, scale: 0.6 + roll() * 0.3 });
   }
   // Rock breaks out of the water along the headland.
   for (let x = 65; x < 86; x += 2.6) {

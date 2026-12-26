@@ -9,6 +9,8 @@ export type Surface = {
   metal?: number;
   /** Strength of the relief. */
   bump?: number;
+  /** The pattern follows the model's own layout, which is in meters, so that bricks bend along with a vault. Soot gathers under it. */
+  laid?: boolean;
   /** Rust that breaks through the paint. */
   rust?: number;
   /** Streaks and grime left by rain. */
