@@ -40,6 +40,7 @@ MATERIALS = {
     "rubber": "rubberized_track",
     "grate": "metal_grate_rusty",
     "tread": "anti_skid_tiles",
+    "cliff": "marble_cliff_05",
 }
 # What peels off these has another color than what stays, which would look wrong under any other tint.
 GRAY = {"peeling"}
