@@ -355,6 +355,28 @@ export class Painter {
     air.add(this.falling);
   }
 
+  /** Starts on the shaders. The browser works on many of them at once, while the rest loads. */
+  compile(eye: THREE.Camera) {
+    this.renderer.setRenderTarget(this.world);
+    return Promise.all([this.scene, this.air].map((scene) => this.renderer.compileAsync(scene, eye)));
+  }
+
+  /** Draws every version of the world once with nothing left out, so that no frame has to wait for something to reach the graphics card. */
+  warmUp(eye: THREE.PerspectiveCamera, armsEye: THREE.PerspectiveCamera, versions: Iterable<void>) {
+    const all: THREE.Object3D[] = [];
+    for (const scene of [this.scene, this.air]) scene.traverse((node) => void all.push(node));
+    const before = all.map(({ visible, frustumCulled }) => ({ visible, frustumCulled }));
+    for (const node of all) Object.assign(node, { visible: true, frustumCulled: false });
+    for (const _ of versions) {
+      this.shaded = false;
+      this.render(eye, armsEye, new THREE.Vector3(), 1);
+    }
+    all.forEach((node, i) => Object.assign(node, before[i]));
+    this.shaded = false;
+    this.previous = null;
+    this.settle();
+  }
+
   /** Makes the light of every sky ahead of time, so that no frame has to wait for one. */
   prepare() {
     for (const name of Object.keys(WEATHERS) as WeatherName[]) {

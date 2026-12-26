@@ -8,6 +8,7 @@ import { type Lamp, type Mark, type Vent, city } from "./city";
 import { drawFarShores, drawHills } from "./hills.draw";
 import { drawHouses } from "./houses.draw";
 import { type Box, CARS, QUAY, TRAINS, WATER, orchardLine, placeCar } from "./level";
+import { REACHES } from "./detail";
 import { boxGeometry, load, scatter, shadowOf, stand } from "./models";
 import { matrixAt, random } from "./place";
 import { drawPlaces } from "./places/draw";
@@ -87,6 +88,10 @@ export async function buildWorld() {
   return {
     world,
     air,
+    /** Shows every version of the city, one after the other. */
+    *versions() {
+      for (const away of REACHES) yield still.update(away);
+    },
     update(time: number, eye: THREE.Vector3, speed: number) {
       people.update(time, eye, speed);
       for (let train = 0; train < TRAINS; train++)

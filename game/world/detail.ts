@@ -78,7 +78,9 @@ function simpler(geometry: THREE.BufferGeometry, off: number) {
 
 const box = new THREE.Box3();
 const matrix = new THREE.Matrix4();
-/** Gives still meshes their levels of detail. Call the result with the place of the eye. */
+/** How far off to stand to see each version of everything. */
+export const REACHES = [0, ...LEVELS.map(({ from }) => from)];
+/** Gives still meshes their levels of detail. Call the result with the place of the eye, or with how far away to pretend that everything is. */
 export function detailed(meshes: THREE.Mesh[]) {
   const all = meshes.map((mesh) => {
     const { geometry } = mesh;
@@ -99,10 +101,10 @@ export function detailed(meshes: THREE.Mesh[]) {
     const near = mesh.castShadow ? level(0, SHADOW_OFF) : { from: 0, geometry };
     return { mesh, room, levels: [near, ...LEVELS.map(({ from, off }) => level(from, off))].reverse() };
   });
-  return (eye: THREE.Vector3) => {
+  return (from: THREE.Vector3 | number) => {
     for (const { mesh, room, levels } of all) {
-      const away = room.distanceToPoint(eye);
-      mesh.geometry = levels.find(({ from }) => away >= from)!.geometry;
+      const away = typeof from === "number" ? from : room.distanceToPoint(from);
+      mesh.geometry = levels.find((level) => away >= level.from)!.geometry;
     }
   };
 }

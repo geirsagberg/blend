@@ -65,6 +65,9 @@ export async function createGame(canvas: HTMLCanvasElement, keep?: WeatherName, 
   const forecast = createForecast();
   let kept = keep;
   if (kept) forecast.keep(kept);
+  painter.setWeather(forecast.now.from, forecast.now.to, forecast.now.blend);
+  await painter.compile(eye);
+  painter.warmUp(eye, armsEye, city.versions());
 
   return {
     player,
