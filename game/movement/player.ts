@@ -1,7 +1,7 @@
 // Pim's movement at a fixed step. Everything the picture and the sound need is in the state and its events.
 import { Quaternion, Vector3 } from "three";
 import { type Hold, city } from "../world/city";
-import { type Box, START_POSITION, orchardLine, route } from "../world/level";
+import { type Box, START_POSITION, WATER, orchardLine, route } from "../world/level";
 import { FIRST_CAR, carVelocity, moveTrains, near, solids } from "../world/solids";
 import { overlap, raycast } from "./solid";
 
@@ -177,7 +177,8 @@ export function step(p: Player, input: Input) {
     if (!p.rope) startVault(p);
   }
 
-  if (p.position.y < -70 || p.position.length() > 1000) respawn(p);
+  // The sea closes over the eyes.
+  if (p.position.y < WATER - EYE || p.position.length() > 1000) respawn(p);
 }
 
 /** Moves Pim with the car underfoot, including through curves and climbs. */
