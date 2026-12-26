@@ -17,7 +17,7 @@ GLASS, DECK = 7.9, 10.95
 ARCHES = [0, 6.2, 12.4, 18.6, 24.8, 31]
 CAP = 4.25
 
-kit.PALETTE |= {"capital": "#a39d92", "glazed": "#c4c6c4", "seam": "#6a6c6a", "dressed": "#a39a88", "limestone": "#b3a68c", "parlor": "#f29a3e", "soil": "#33271d", "copper": "#5c7a74", "stoneware": "#6d645a", "riveted": "#46525a", "joinery": "#36424a", "bloom": "#d8d2bd", "coping": "#a49a8a", "canvas": "#6e2d2f", "lantern": "#ff9d3f", "pink": "#c98a9c"}
+kit.PALETTE |= {"capital": "#a39d92", "baths_glaze": "#c4c6c4", "seam": "#6a6c6a", "dressed": "#a39a88", "limestone": "#b3a68c", "parlor": "#f29a3e", "soil": "#33271d", "copper": "#5c7a74", "stoneware": "#6d645a", "riveted": "#46525a", "joinery": "#36424a", "bloom": "#d8d2bd", "coping": "#a49a8a", "canvas": "#6e2d2f", "baths_lamp": "#ff9d3f", "pink": "#c98a9c"}
 
 
 def turned(x, y, rz):
@@ -166,7 +166,7 @@ def lantern(part, x, y, z, rz, scale=1.0):
     o = -0.56
     part.tube([at(0, o, h) for h in (0.44, 0.38, 0.33, 0.24, 0.2)], [r * scale for r in (0.05, 0.09, 0.15, 0.21, 0.245)], "riveted", 16)
     part.tube([at(0, o, 0.2), at(0, o, 0.165)], 0.245 * scale, "riveted", 16)
-    part.tube([at(0, o, h) for h in (0.17, -0.05, -0.2, -0.26)], [r * scale for r in (0.165, 0.165, 0.12, 0.05)], "lantern", 14)
+    part.tube([at(0, o, h) for h in (0.17, -0.05, -0.2, -0.26)], [r * scale for r in (0.165, 0.165, 0.12, 0.05)], "baths_lamp", 14)
     for i in range(8):
         a = TAU * i / 8
         rib = lambda r, h: at(math.cos(a) * r, o + math.sin(a) * r, h)
@@ -381,7 +381,7 @@ def main_pipe():
     out = -10.7 + 1.2
     beside = lambda y: out + 0.3 * (y + 9.55) / 8.6
     path = rounded_path([(-30, -9.55, z), (out, -9.55, z), (-9.2, -0.95, z), (-9.2, -0.95, 5.4)], 1.7, 12)
-    part.tube(path, r, "glazed", 32)
+    part.tube(path, r, "baths_glaze", 32)
     # The main is made of curved plates. Seams run around it, and along it from ring to ring.
     along = [(Vector(b) - Vector(a)).normalized() for a, b in zip(path, path[1:])]
     side = [Vector((w.y, -w.x, 0)).normalized() if abs(w.z) < 0.9 else Vector((1, 0, 0)) for w in along]

@@ -130,11 +130,11 @@ export const SURFACES: Record<string, Surface> = {
   /** Coping stones that everyone leans on: chipped, with lichen. */
   coping: { map: "concrete", tile: 1.1, color: "#a19a8c", rough: 0.72, bump: 3, stain: 0.9 },
   /** The heating main: curved plates under a silver glaze. */
-  glazed: { map: "render", tile: 1.7, color: "#a9acab", rough: 0.2, metal: 0.35, bump: 0.4, stain: 0.5 },
+  baths_glaze: { map: "render", tile: 1.7, color: "#a9acab", rough: 0.2, metal: 0.35, bump: 0.4, stain: 0.5 },
   seam: { color: "#4c4e4d", rough: 0.6 },
   /** Red canvas that has faded in the sun. */
   canvas: { ...cloth, color: "#6e2d2f" },
-  lantern: { color: "#ffa048", glow: 5 },
+  baths_lamp: { color: "#ffa048", glow: 5 },
   copper: { ...painted, tile: 2.2, color: "#4d6661", rough: 0.55, rust: 0, stain: 0.8 },
   stoneware: { map: "render", tile: 0.9, color: "#5d5449", rough: 0.3, bump: 1.2, stain: 0.6 },
   bloom: { ...leaf, color: "#d9d4c0" },
