@@ -31,7 +31,7 @@ float opening(vec2 p, vec4 o) {
   return p.y > o.z ? (o.w > 50. ? p.y - o.z : length(p - vec2(0., middle)) - length(vec2(o.x, o.w))) : max(abs(p.x) - o.x, o.y - p.y);
 }
 vec3 bricks(float t) {
-  return t < .5 ? vec3(.040, .026, .022) : t < 1.5 ? vec3(.082, .034, .026) : t < 2.5 ? vec3(.051, .039, .042) : t < 3.5 ? vec3(.045, .047, .050) : vec3(.095, .066, .040);
+  return t < .5 ? vec3(.040, .026, .022) : t < 1.5 ? vec3(.108, .040, .029) : t < 2.5 ? vec3(.051, .039, .042) : t < 3.5 ? vec3(.045, .047, .050) : vec3(.095, .066, .040);
 }
 /** Lamps, columns and machines in warm haze, a few meters behind the glass. */
 float workshopGlow(vec2 at, vec2 slant, float seed) {
@@ -54,10 +54,10 @@ export const HOUSE_WALL = /* glsl */ `
   float wide = vFace.z, high = vFace.w, soft = max(.012, max(fwidth(f.x), fwidth(f.y)) * .8);
   float side = floor(right.x + .5) + 3. * floor(right.z + .5);
   // The wall itself: sooty bricks, darker towards the ground where the damp climbs, on a base of dressed stone.
-  float soot = fbm(vec3(f.x * .16, f.y * .09, seed * 90. + side));
-  vec3 brick = bricks(vHouse.z) * tone * mix(.62, 1.3, soot) * mix(.7, 1., smoothstep(0., 6., f.y));
+  float soot = patches;
+  vec3 brick = bricks(vHouse.z) * tone * mix(.85, 1.75, soot) * mix(.7, 1., smoothstep(0., 6., f.y));
   brick *= mix(vec3(1.), vec3(.5, .49, .47), smoothstep(.5, .8, streak) * .7);
-  vec3 stone = vec3(.105, .102, .094) * mix(.6, 1.25, soot) * mix(1., tone.g, .5);
+  vec3 stone = vec3(.115, .112, .103) * mix(.7, 1.4, soot) * mix(1., tone.g, .5);
   float bay = ${lookup("wide")}, base = ${lookup("ground")};
   float plinth = style == 3 ? 1.1 : style == 1 && fract(seed * 5.) < .6 ? base : 1.4;
   if (style > 4) plinth = -1.;
@@ -70,7 +70,7 @@ export const HOUSE_WALL = /* glsl */ `
   float column = clamp(floor((f.x - margin) / each), 0., count - 1.), x = f.x - margin - (column + .5) * each;
   bool ground = f.y < base && style < 5;
   float stair = floor(fract(seed * 23. + side * .37) * count);
-  bool onStair = style == 1 && column == stair && !ground && count > 2.;
+  bool onStair = style == 1 && column == stair && mod(side + 4., 4.) < 2. && !ground && count > 2.;
   float rise = f.y - base - (onStair ? 1.6 : 0.), storey = ground ? 0. : 1. + floor(rise / 3.2), foot = ground ? 0. : base + (onStair ? 1.6 : 0.) + (storey - 1.) * 3.2;
   float tall = ground ? base : 3.2, y = f.y - foot;
   float h = hash(vec3(column + 7. * side, storey, seed * 77.)), hc = hash(vec3(column, 5. + side, seed * 31.));
@@ -96,14 +96,19 @@ export const HOUSE_WALL = /* glsl */ `
     else { o = vec4(each * .5 - .5, .75, 2.55, 99.); grid = vec2(.5, .6); lit = step(1. - awake, hash(vec3(storey, side, seed * 19.))); works = true; }
   } else if (style == 4) {
     if (!ground && storey >= topStorey) { o = vec4(each * .5 - .32, .7, 2.4, 99.); grid = vec2(.42, 1.7); lit = step(.55, hash(vec3(floor(column / 2.), side, seed * 47.))) ; works = true; power = .7; }
-    else if (ground && column == stair) { o = vec4(1.35, 0., 3., 99.); planks = true; }
+    else if (ground && column == stair) { o = vec4(1.45, 0., 3.2, 99.); planks = true; }
+    // Halfway up a few arched windows light the stairs, and goods come in through doors of their own.
+    else if (storey == max(1., floor(topStorey * .5))) {
+      if (column == stair) { o = vec4(1.2, .1, 2.6, 99.); planks = true; }
+      else { o = vec4(.72, .9, 1.95, .5); grid = vec2(.36, .45); lit = step(.45, h); }
+    }
   } else if (style == 5) {
     x = f.x - wide * .5; y = f.y; foot = 0.; tall = high; h = fract(seed * 91. + side * .3);
     float r = clamp(high * .17, .45, .95);
     o = fract(seed * 17.) < .5 ? vec4(r, high * .4, high * .4, .001) : vec4(r * .75, high * .16, high * .16 + r * 1.5, r * .4);
     if (o.w < .01) o.y = high * .4 - .001;
     grid = vec2(.42, .42); lit = step(.62, h);
-  } else if (style == 6) { x = f.x - wide * .5; y = f.y; o = vec4(wide * .5 - .12, .5, high - .16, 99.); grid = vec2(.62, .85); works = true; lit = step(1. - awake * 2.4, fract(seed * 61.)); power = .55; }
+  } else if (style == 6) { x = f.x - wide * .5; y = f.y; o = vec4(wide * .5 - .12, .5, high - .16, 99.); grid = vec2(.62, .85); works = true; lit = step(.72 - awake * 2., fract(seed * 61.)); power = .8; }
   else if (style == 7) { x = f.x - wide * .5; y = f.y; o = vec4(wide * .5 - .17, .22, high - .3, 99.); grid = vec2(.45, .55); h = fract(seed * 61.); lit = step(1. - awake * 1.3, h); }
   else if (hc < .4 && !ground) { o = vec4(1.1, .7, 2.2, 1.4); }
   if (style < 5 && foot + tall > high + .1) o.x = 0.;
@@ -133,13 +138,13 @@ export const HOUSE_WALL = /* glsl */ `
     if (style == 0) behind = brick * .7 * shade_;
     else if (planks) {
       float plank = smoothstep(.015 + soft, 0., abs(fract(q.x / .24 + .5) - .5) * .24);
-      vec3 dye = fract(seed * 29.) < .5 ? vec3(.022, .038, .033) : vec3(.040, .024, .018);
+      vec3 dye = fract(seed * 29.) < .5 ? vec3(.030, .060, .050) : vec3(.062, .034, .024);
       behind = dye * tone * (1. - .6 * plank) * shade_;
       behind = mix(behind, dye * 2.2, smoothstep(.07, .05, abs(q.y - 1.1)));
     } else {
-      behind = mix(vec3(.010, .013, .015), vec3(.028, .030, .031), bar);
-      vec3 flame = mix(vec3(1., .33, .055), vec3(1., .50, .15), fract(h * 57.));
-      float shine = works ? workshopGlow(q + vec2(column * each + storey * 3., 0.), slant, fract(seed * 7. + column * .13)) * 1.25 : dot(room(vec2(q.x, q.y - (o.y + o.z) * .5), vec3(-slant, 1.), fract(h * 57.)), vec3(.5, .5, 0.)) * (.55 + .75 * fract(h * 131.));
+      behind = mix(style == 6 ? vec3(.030, .036, .040) : vec3(.012, .015, .018), vec3(.030, .032, .033), bar);
+      vec3 flame = works ? vec3(1., .44, .11) : mix(vec3(1., .34, .05), vec3(1., .46, .10), fract(h * 57.));
+      float shine = lit < .5 ? 0. : works ? workshopGlow(q + vec2(column * each + storey * 3., 0.), slant, fract(seed * 7. + column * .13)) * 1.25 : dot(room(vec2(q.x, q.y - (o.y + o.z) * .5), vec3(-slant, 1.), fract(h * 57.)), vec3(.5, .5, 0.)) * (.55 + .75 * fract(h * 131.));
       // Some have a blind half down.
       if (!works && fract(h * 37.) > .62) shine *= mix(1., .35, step(mix(o.y, o.z, fract(h * 113.)), q.y));
       glow_ = flame * shine * lit * power * (1. - .94 * bar) * glass;
@@ -147,7 +152,7 @@ export const HOUSE_WALL = /* glsl */ `
       bumpN = normalize(mix(bumpN, flatN + (hash(vec3(floor(q / grid + .5), h)) - .5) * .05 * right, inside * glass));
     }
     diffuseColor.rgb = mix(wall, mix(wall * .55 * shade_, behind, glass), inside);
-    glowColor = glow_ * inside; glowing = lit * 1.25 * inside * glass;
+    glowColor = glow_ * inside; glowing = lit * .95 * inside * glass;
   }
 }
 `;
@@ -166,7 +171,7 @@ export const SLATES = /* glsl */ `
   vec3 slate = mix(vec3(.026, .031, .038), vec3(.052, .057, .064), h) * mix(1., .8 + .5 * h2, .6);
   // Broad stains, and moss where the water lingers.
   slate *= mix(.65, 1.35, patches);
-  slate = mix(slate, vec3(.040, .044, .018), smoothstep(.60, .75, fbm(vSpot * .55 + 40.)) * .55);
+  slate = mix(slate, vec3(.040, .044, .018), smoothstep(.56, .70, 1. - patches) * .55);
   diffuseColor.rgb = slate * mix(1., tone.g, .7) * (1. - show * .7 * max(gap, lip)) * (1. + show * 1.5 * lit_);
   bumpN = normalize(bumpN + show * (across * (h - .5) * .16 + up_ * ((h2 - .5) * .16 - lit_ * .5)));
   roughHere = mix(.34, .56, fract(h * 13.)) + roughTone * .5;

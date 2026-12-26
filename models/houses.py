@@ -13,6 +13,7 @@ PALETTE |= {
     "coping": "#7d7a70",
     "stone_house": "#5a5850",
     "lead": "#4a4f55",
+    "clay": "#6d4231",
     "timber": "#3b2e26",
     "iron": "#23272b",
     "skylight": "#d98a35",
@@ -22,14 +23,14 @@ PALETTE |= {
 }
 
 
-def hoop(part, x, y, z, radius, mat="iron", high=0.07, sides=20):
+def hoop(part, x, y, z, radius, mat="iron", high=0.07, sides=14):
     part.tube([(x, y, z), (x, y, z + high)], radius, mat, sides, smooth=False)
 
 
 def pot(part, x, y, z, rng):
     """A clay chimney pot. No two are the same height."""
     h, r = rng.uniform(0.5, 0.95), rng.uniform(0.13, 0.17)
-    part.tube([(x, y, z), (x, y, z + 0.1), (x, y, z + h - 0.1), (x, y, z + h)], [r * 1.25, r, r * 0.86, r * 1.12], "coral", 10)
+    part.tube([(x, y, z), (x, y, z + h - 0.12), (x, y, z + h)], [r * 1.2, r * 0.86, r * 1.12], "clay", 7, caps=False)
 
 
 def tank():
@@ -44,18 +45,12 @@ def tank():
         part.beam((bx, by, 0.45), (ax * 0.95, ay * 0.95, 2.45), 0.11, "timber")
         part.beam((ax, ay, 2.6), (bx, by, 2.6), 0.2, "timber")
     part.box((0, 0, 2.78), (2.9, 2.9, 0.16), "timber")
-    n = 22
-    for i in range(n):
-        a = TAU * i / n
-        part.at(1.36 * math.cos(a), 1.36 * math.sin(a), 0, rz=a)
-        part.box((0, 0, 4.15), (0.1, 0.37, 2.6), "wood" if i % 5 else "timber")
-    part.at()
-    part.tube([(0, 0, 2.9), (0, 0, 5.4)], 1.36, "wood", 22, caps=False)
+    part.tube([(0, 0, 2.9), (0, 0, 5.4)], 1.4, "wood", 14, caps=False, smooth=False)
     for z in (3.05, 3.6, 4.3, 5.1):
-        hoop(part, 0, 0, z, 1.45, sides=22)
-    part.tube([(0, 0, 5.4), (0, 0, 5.5), (0, 0, 6.45)], [1.7, 1.66, 0.12], "lead", 16, smooth=False)
-    for i in range(16):
-        a = TAU * i / 16
+        hoop(part, 0, 0, z, 1.46, sides=14)
+    part.tube([(0, 0, 5.4), (0, 0, 5.5), (0, 0, 6.45)], [1.7, 1.66, 0.12], "lead", 14, smooth=False)
+    for i in range(7):
+        a = TAU * i / 7
         part.beam((1.66 * math.cos(a), 1.66 * math.sin(a), 5.52), (0.12 * math.cos(a), 0.12 * math.sin(a), 6.48), 0.06, "lead")
     part.tube([(0, 0, 6.4), (0, 0, 6.7)], [0.16, 0.03], "lead", 8)
     part.tube(rounded_path([(0.5, 1.2, 0), (0.5, 1.2, 2.2), (0.5, 0.6, 2.7)], 0.3, 4), 0.09, "iron", 8)
@@ -86,9 +81,9 @@ def stack():
     part.box((0, 0, 0.2), (2.4, 2.4, 0.4), "stone_house")
     for x, y, sx, sy in ((0, -1.1, 0.9, 0.06), (0, 1.1, 0.9, 0.06)):
         part.box((x, y, 0.85), (sx, sy, 1.1), "iron")
-    part.tube([(0, 0, 2.2), (0, 0, 2.9), (0, 0, 13.6)], [0.98, 0.86, 0.62], "brick", 20, caps=False)
-    part.tube([(0, 0, 13.6), (0, 0, 14.0), (0, 0, 14.3), (0, 0, 14.9), (0, 0, 15.0)], [0.62, 0.78, 0.84, 0.84, 0.74], "brick", 20)
-    part.tube([(0, 0, 14.85), (0, 0, 15.02)], [0.92, 0.88], "coping", 20, smooth=False)
+    part.tube([(0, 0, 2.2), (0, 0, 2.9), (0, 0, 13.6)], [0.98, 0.86, 0.62], "brick", 14, caps=False)
+    part.tube([(0, 0, 13.6), (0, 0, 14.0), (0, 0, 14.3), (0, 0, 14.9), (0, 0, 15.0)], [0.62, 0.78, 0.84, 0.84, 0.74], "brick", 14)
+    part.tube([(0, 0, 14.85), (0, 0, 15.02)], [0.92, 0.88], "coping", 14, smooth=False)
     part.tube([(0, 0, 15.0), (0, 0, 15.04)], 0.5, "ink", 14)
     for z in (4, 6.2, 8.4, 10.6, 12.6):
         hoop(part, 0, 0, z, 0.885 - (z - 2.9) * 0.0224 + 0.03, high=0.1)
@@ -180,7 +175,33 @@ def main():
     return part.build()
 
 
+def pipes(top):
+    """Two pipes that climb a wall in the plane y = 0, one storey of 3.2 m. The last one bends over the edge of the roof, 1 m up."""
+    part = Part("house_pipes")
+    for x, r, mat, collar in ((-0.28, 0.17, "glazed", "collar"), (0.2, 0.1, "iron", "collar"), (0.5, 0.07, "iron", "iron")):
+        y = -0.2 - r
+        end = [(x, y, 1.25), (x, 1.3, 1.25), (x, 1.3, 0)] if top else [(x, y, 3.2)]
+        part.tube(rounded_path([(x, y, 0), *end], 0.3, 3), r, mat, 7, caps=False)
+        part.tube([(x, y, 0.1), (x, y, 0.22)], r * 1.35, collar, 7, caps=False, smooth=False)
+    if not top:
+        part.box((0.08, -0.06, 1.79), (1.3, 0.12, 0.12), "iron")
+    return part.build()
+
+
+def door_lamp():
+    """A lamp with a tin shade on a bracket, for over a door. It hangs 0.75 m out from the wall at y = 0."""
+    part = Part("house_lamp")
+    part.box((0, -0.03, 0.1), (0.16, 0.06, 0.4), "iron")
+    part.tube(rounded_path([(0, 0, 0.2), (0, -0.75, 0.3), (0, -0.75, 0)], 0.2, 4), 0.03, "iron", 6)
+    part.tube([(0, -0.75, 0.05), (0, -0.75, -0.12)], [0.06, 0.27], "iron", 12, smooth=False)
+    part.tube([(0, -0.75, -0.08), (0, -0.75, -0.2)], [0.12, 0.09], "lamp", 10)
+    return part.build()
+
+
 MODELS = {
+    "house-pipes": lambda: pipes(False),
+    "house-pipes-top": lambda: pipes(True),
+    "house-lamp": door_lamp,
     "house-tank": tank,
     "house-chimney": lambda: chimney(1.3, 2),
     "house-chimney-row": lambda: chimney(3.0, 6),

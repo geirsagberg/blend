@@ -5,7 +5,7 @@ import { Matrix4, Quaternion, Vector3 } from "three";
 import { BAYS, CORNER, FRONTS, baysIn } from "../look/houses";
 import type { Tools } from "./city";
 import { type Box, GROUND, orchardLine } from "./level";
-import { boxAt, matrixAt, random } from "./place";
+import { AMBER, boxAt, matrixAt, random } from "./place";
 import { type Shape, part } from "./shapes";
 
 /** A wall with a front on it: its corners from the lower left around, each with its place on the wall in meters. */
@@ -13,6 +13,10 @@ export type Front = { corners: Vector3[]; at: [number, number][]; size: [number,
 export const fronts: Front[] = [];
 /** Slated faces that are not boxes, such as the sides of a hipped roof. */
 export const slopes: Vector3[][] = [];
+/** Ledges, piers and rainwater pipes on the walls. They stand out too little to be solid, and are only drawn from close by. */
+export const dressing: Box[] = [];
+/** The models on roofs and walls. They are drawn together, because there are many kinds with only a few of each. */
+export const props: { name: string; place: Matrix4 }[] = [];
 
 /** The solid parts of the models. They have to match `models/houses.py`. */
 export const HOUSE_SHAPES: Record<string, Shape[]> = {
@@ -53,13 +57,17 @@ export function buildHouses(tools: Tools, blocks: Box[]) {
   }
 }
 
-function house({ build, trim, solid, put, vents }: Tools, block: Box, roll: () => number, standing: { min: Vector3; max: Vector3 }[]) {
+function house({ build, trim, solid, vents, light }: Tools, block: Box, roll: () => number, standing: { min: Vector3; max: Vector3 }[]) {
   const { center, half } = block;
   const top = center.y + half.y;
   const storeys = Math.round((top - GROUND - 0.8) / 3.2);
   const [wide, deep] = [half.x * 2, half.z * 2];
   const [short, long] = [Math.min(wide, deep), Math.max(wide, deep)];
   const seed = roll();
+  const put = (name: string, place: Matrix4) => {
+    props.push({ name, place });
+    solid.push(...(HOUSE_SHAPES[name.split("/")[0]] ?? []).map((shape) => shape(place)));
+  };
   const pick = <T,>(...of: T[]) => of[Math.floor(roll() * of.length)];
 
   /** The map turned so that x runs along the longer side. */
@@ -111,10 +119,10 @@ function house({ build, trim, solid, put, vents }: Tools, block: Box, roll: () =
   const frontOf = (side: number) => (blank[side] ? FRONTS.blind : FRONTS[kind]);
   walls(center.x, center.z, wide, deep, GROUND, top, frontOf);
   solid.push({ ...block, surface: "brick" });
-  const dressing = kind === "homes" || kind === "store" ? "stone_house" : bricks;
+  const stone = kind === "homes" || kind === "store" ? "stone_house" : bricks;
   /** A ledge all the way around, its top at `y`. */
-  const ledge = (y: number, out: number, thick: number, surface = dressing) => {
-    for (const s of [-1, 1]) trim(surface, boxAt(center.x + s * (half.x + out / 2), y, center.z, out, thick, deep + out * 2), boxAt(center.x, y, center.z + s * (half.z + out / 2), wide, thick, out));
+  const ledge = (y: number, out: number, thick: number, surface = stone) => {
+    for (const s of [-1, 1]) dressing.push(boxAt(center.x + s * (half.x + out / 2), y, center.z, out, thick, deep + out * 2, surface), boxAt(center.x, y, center.z + s * (half.z + out / 2), wide, thick, out, surface));
   };
   const base = GROUND + BAYS[FRONTS[kind]].ground;
   ledge(base + 0.12, 0.14, 0.26);
@@ -131,13 +139,39 @@ function house({ build, trim, solid, put, vents }: Tools, block: Box, roll: () =
     for (const s of [CORNER * 0.42 - size / 2, ...places, size / 2 - CORNER * 0.42]) {
       const [x, z] = [center.x + Math.sin(a) * (out + 0.1) + Math.cos(a) * s, center.z + Math.cos(a) * (out + 0.1) - Math.sin(a) * s];
       const w = Math.abs(s) > size / 2 - CORNER ? CORNER * 0.84 : 0.55;
-      trim(bricks, boxAt(x, top - 0.4, z, side % 2 ? 0.2 : w, top - 0.4 - GROUND, side % 2 ? w : 0.2));
+      dressing.push(boxAt(x, top - 0.4, z, side % 2 ? 0.2 : w, top - 0.4 - GROUND, side % 2 ? w : 0.2, bricks));
     }
     // Rain runs down from the gutter beside one of the corners.
     if (side % 2 === Math.floor(seed * 2)) {
       const s = size / 2 - CORNER - 0.15;
-      trim("lead", boxAt(center.x + Math.sin(a) * (out + 0.14) + Math.cos(a) * s, top - 0.1, center.z + Math.cos(a) * (out + 0.14) - Math.sin(a) * s, 0.17, top - GROUND, 0.17));
+      dressing.push(boxAt(center.x + Math.sin(a) * (out + 0.14) + Math.cos(a) * s, top - 0.1, center.z + Math.cos(a) * (out + 0.14) - Math.sin(a) * s, 0.17, top - GROUND, 0.17, "lead"));
     }
+  }
+
+  /** Puts a model against a wall, `s` meters along it from the middle and with its foot at `y`. */
+  const against = (name: string, side: number, s: number, y: number) => {
+    const a = (side * Math.PI) / 2;
+    const out = side % 2 ? half.x : half.z;
+    put(name, matrixAt({ x: center.x + Math.sin(a) * out + Math.cos(a) * s, y, z: center.z + Math.cos(a) * out - Math.sin(a) * s, turn: a }));
+  };
+  /** The side that looks to the middle of the valley, where the streets are. */
+  const street = center.x > 0 ? 3 : 1;
+  // Steam comes up the wall from the mains under the street.
+  if (kind !== "homes" && roll() < 0.75) {
+    const side = pick(0, 2, street);
+    const size = side % 2 ? deep : wide;
+    const bays = baysIn(frontOf(side), size);
+    const s = size / 2 - CORNER - ((size - 2 * CORNER) / bays) * (bays > 1 ? 1 : 0) - (bays > 1 ? 0 : 0.3);
+    const level = Math.round((top - GROUND) / 3.2 - 0.25);
+    for (let k = 0; k < level; k++) against("house-pipes", side, s, top - (k + 1) * 3.2);
+    if (roof === "flat") against("house-pipes-top", side, s, top);
+  }
+  if (awake > 0.05) {
+    const side = roll() < 0.6 ? street : pick(0, 2);
+    against("house-lamp", side, 0, GROUND + 3.3);
+    const a = (side * Math.PI) / 2;
+    const out = (side % 2 ? half.x : half.z) + 1;
+    light(center.x + Math.sin(a) * out, GROUND + 3, center.z + Math.cos(a) * out, 13, AMBER, 0.9);
   }
 
   // ---------------------------------------------------------------- the roof
@@ -146,10 +180,10 @@ function house({ build, trim, solid, put, vents }: Tools, block: Box, roll: () =
   const dress = (surface: string, x: number, y: number, z: number, w: number, h: number, d: number, tip = 0) => trim(surface, part(surface, x, y, z, w, h, d, tip)(frame));
   /** Solid, but drawn by something else. */
   const fill = (surface: string, x: number, y: number, z: number, w: number, h: number, d: number, tip = 0) => solid.push(part(surface, x, y, z, w, h, d, tip)(frame));
-  const smoke = (x: number, y: number, z: number, size: number) => vents.push({ at: here(x, y, z), size, rise: 9 + size * 1.5 });
+  const smoke = (x: number, y: number, z: number, size: number) => vents.push({ at: here(x, y, z), size, rise: 4 + size });
   const stand = (name: string, x: number, y: number, z: number, own = 0) => {
     const p = here(x, y, z);
-    put(name, { x: p.x, y: p.y, z: p.z, turn: turn + own });
+    put(name, matrixAt({ x: p.x, y: p.y, z: p.z, turn: turn + own }));
   };
   /** Puts something on a level roof where there is room for it. */
   const settle = (name: string, w: number, h: number, d: number, tries: [number, number][], level = 0.1, own = 0) => {
@@ -183,11 +217,11 @@ function house({ build, trim, solid, put, vents }: Tools, block: Box, roll: () =
       // A row of chimneys stands in the wall between two homes.
       for (const at of w > 14 ? [-w / 4, w / 4] : [0]) {
         const spot = settle(`house-chimney-row/${bricks}`, 3, 3.6, 1, [[at, z - 0.95], [at, 0.95 - z]], level);
-        if (spot && roll() < 0.3) smoke(spot[0], level + 3.3, spot[1], 2.6);
+        if (spot && roll() < 0.14) smoke(spot[0], level + 3.3, spot[1], 4);
       }
     } else {
       const spot = settle(`house-chimney/${bricks}`, 1.3, 3.6, 1, [[x - 1.3, 0], [1.3 - x, 0]], level, Math.PI / 2);
-      if (spot && roll() < 0.4) smoke(spot[0], level + 3.3, spot[1], 2.6);
+      if (spot && roll() < 0.14) smoke(spot[0], level + 3.3, spot[1], 4);
       settle("house-flue", 0.5, 4, 0.5, [[x / 3, z - 1], [-x / 3, 1 - z]], level);
     }
     if (kind !== "homes" || w > 17) {
@@ -248,7 +282,7 @@ function house({ build, trim, solid, put, vents }: Tools, block: Box, roll: () =
       for (const px of stacks) {
         if (!clear(px, z, 3, rise + 3, 1)) continue;
         stand(`${kind === "homes" ? "house-chimney-row" : "house-chimney"}/${bricks}`, px, rise - 0.7, z, Math.PI / 2);
-        if (roll() < 0.3) smoke(px, rise + 2.6, z, 2.6);
+        if (roll() < 0.14) smoke(px, rise + 2.6, z, 4);
       }
     }
     for (const s of [-1, 1]) dress("lead", 0, 0.12, s * (short / 2 + 0.24), long + 0.4, 0.14, 0.2);
@@ -358,7 +392,7 @@ function house({ build, trim, solid, put, vents }: Tools, block: Box, roll: () =
     const spot = ([[x, -z], [-x, z], [x, z], [-x, -z]] as const).find(([px, pz]) => clear(px, pz, 2.4, 17, 2.4, roof === "saw" ? 4 : 0.3));
     if (spot && (roll() < 0.62 || kind === "store")) {
       stand(`house-stack/${bricks}`, spot[0], 0.1, spot[1]);
-      smoke(spot[0], 15.4, spot[1], 4.4);
+      smoke(spot[0], 15, spot[1], 7.5);
     }
   }
 }
