@@ -97,8 +97,8 @@ def crown(p, rng, lobes, leaves, fruit, size=.27, fine=False):
                     p.blob(q + Vector((.1 * math.cos(2.4 * k + a), .1 * math.sin(2.4 * k + a), -.06 * k)), (.088, .088, .085), "orchards_fruit", rings=8 if fine else 5, sides=12 if fine else 7)
 
 
-def tree(seed, fine=False):
-    """Pruned to a round head 3 m high, on a short scarred trunk. A fine one is seen from close by."""
+def tree(seed, distance="middle"):
+    """Pruned to a round head 3 m high, on a short scarred trunk. From near it has every leaf, from far none."""
     p = Part("orchards_tree")
     rng = random.Random(seed)
     rand = rng.uniform
@@ -112,10 +112,13 @@ def tree(seed, fine=False):
     p.tube(trunk, [.19, .14, .12, .12, .13], "orchards_bark", 8)
     for c, _ in lobes:
         p.tube(bezier(fork - Vector((0, 0, .1)), fork + Vector((c.x * .5, c.y * .5, .1)), fork.lerp(c, .6), c, 3), [.085, .065, .045, .02], "orchards_bark", 6, caps=False)
-    if fine:
-        crown(p, rng, lobes, 3600, 26, .25, fine)
-    else:
+    if distance == "near":
+        crown(p, rng, lobes, 3600, 26, .25, True)
+    elif distance == "middle":
         crown(p, rng, lobes, 1000, 26, .42)
+    else:
+        for c, r in lobes:
+            p.blob(c, (r * .85, r * .85, r * .8), "orchards_shade", bumps=.35, freq=2, seed=int(c.x * 50), rings=6, sides=9)
     return p.build()
 
 
@@ -408,5 +411,6 @@ MODELS = {
     "orchards-rail": rail,
     "orchards-vine": vine,
     **{f"orchards-tree-{i}": partial(tree, i) for i in range(3)},
-    **{f"orchards-tree-near-{i}": partial(tree, i, True) for i in range(3)},
+    **{f"orchards-tree-near-{i}": partial(tree, i, "near") for i in range(3)},
+    "orchards-tree-far": partial(tree, 0, "far"),
 }

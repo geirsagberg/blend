@@ -119,7 +119,7 @@ function paving(map: CanvasTexture) {
 
 /** From this close, trees have all their leaves and sway. */
 const NEAR = 24;
-/** From further away than this, a tree is only its trunk and the dark core of its crown. */
+/** From further away than this, trees have no leaves of their own. */
 const FAR = 170;
 
 export async function drawOrchards(): Promise<Drawing> {
@@ -142,7 +142,7 @@ export async function drawOrchards(): Promise<Drawing> {
     const meshes = group.children as InstancedMesh[];
     for (const mesh of meshes) {
       mesh.castShadow = false;
-      if (around) mesh.boundingSphere = around;
+      if (around) Object.assign(mesh, { boundingSphere: around, frustumCulled: true });
     }
     world.add(group);
     return { group, meshes, move(i: number, place: Matrix4) {
@@ -154,9 +154,9 @@ export async function drawOrchards(): Promise<Drawing> {
   const groves = await Promise.all([0, 1, 2].map(async kind => {
     const spots = [...trees, ...pots].filter(tree => tree.kind === kind).map(matrixAt);
     const [tree, near] = await Promise.all([copies(`orchards-tree-${kind}`, spots), copies(`orchards-tree-near-${kind}`, spots)]);
-    const leaves = tree.meshes.filter(({ material }) => /_(citrus|shoot|fruit)$/.test((material as Material).name));
-    return { spots, tree, near, leaves, shapes: near.meshes, close: [] as Matrix4[] };
+    return { spots, tree, near, shapes: near.meshes, close: [] as Matrix4[] };
   }));
+  const distant = await copies("orchards-tree-far", groves.flatMap(({ spots }) => spots), new Sphere(new Vector3(-80, 42, 4), 60));
   const { path, sway: breeze } = paving(await shadows(groves));
   world.add(path);
   const sway = new Matrix4(), bend = new Matrix4();
@@ -168,9 +168,10 @@ export async function drawOrchards(): Promise<Drawing> {
     breeze.value = time * 1.7;
     const far = Math.hypot(eye.x + 89, eye.z - 1) > FAR;
     carrier.group.visible = !far;
+    distant.group.visible = far;
     for (const grove of groves) {
-      const { spots, tree, near, leaves } = grove;
-      for (const mesh of leaves) mesh.visible = !far;
+      const { spots, tree, near } = grove;
+      tree.group.visible = !far;
       const close = spots.filter(({ elements: e }) => Math.hypot(e[12] - eye.x, e[13] - eye.y, e[14] - eye.z) < NEAR);
       close.forEach((spot, i) => near.move(i, sway.copy(spot).multiply(bend.makeRotationZ(.018 * Math.sin(time * 1.7 + spot.elements[12] + spot.elements[14] * .6)))));
       show(near, close.length);
