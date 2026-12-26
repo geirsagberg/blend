@@ -12,9 +12,9 @@ from mathutils import Matrix, Vector, noise
 
 TAU = 2 * math.pi
 PALETTE |= {
-    "hull": "#96392a", "belly": "#4a4a42", "cream_paint": "#c9b893", "buff": "#c08a3a", "soot": "#26231f", "iron": "#6b4a38",
-    "harbor_green": "#33594a", "timber": "#7d6047", "plank": "#7a5a42", "pine_board": "#96683f", "slate": "#4c505a", "wet_flag": "#77716c",
-    "sett": "#6d6865", "setts_far": "#66615e", "granite": "#8b8173", "seam": "#3a3a20", "weed": "#5c5c22", "citrus_leaf": "#6f7a2c",
+    "hull": "#96392a", "belly": "#4a4a42", "cream_paint": "#c9b893", "buff": "#c08a3a", "soot": "#26231f", "harbor_iron": "#6b4a38",
+    "harbor_green": "#33594a", "harbor_timber": "#7d6047", "plank": "#7a5a42", "pine_board": "#96683f", "harbor_slate": "#4c505a", "wet_flag": "#77716c",
+    "sett": "#6d6865", "setts_far": "#66615e", "granite": "#8b8173", "harbor_seam": "#3a3a20", "weed": "#5c5c22", "citrus_leaf": "#6f7a2c",
     "blossom_white": "#cfd0cc", "milk_glass": "#c98a4a", "dark_stone": "#4b4742",
 }
 PALETTE |= {"granite_dark": "#645c4e", "granite_moss": "#6b6a3c", "sett_dark": "#605950", "wet_flag_dark": "#6a6258"}
@@ -293,23 +293,23 @@ def ship():
     part.box((FORE - 0.02, DECK + 1.0, -2.6), (0.1, 1.95, 0.85), "harbor_green")
     part.box((FORE, FORE_DECK, 0), (0.24, 0.14, broad * 2), "hull")
     for z in (-0.25, 0.25):
-        part.bar((FORE - 0.75, DECK, 3.4 + z), (FORE - 0.05, FORE_DECK, 3.4 + z), 0.06, 0.14, "iron")
+        part.bar((FORE - 0.75, DECK, 3.4 + z), (FORE - 0.05, FORE_DECK, 3.4 + z), 0.06, 0.14, "harbor_iron")
     for i in range(7):
         t = (i + 0.5) / 7
-        part.slab(FORE - 0.75 + 0.7 * t, DECK + (FORE_DECK - DECK) * t, 3.4, 0.2, 0.04, 0.5, "iron")
+        part.slab(FORE - 0.75 + 0.7 * t, DECK + (FORE_DECK - DECK) * t, 3.4, 0.2, 0.04, 0.5, "harbor_iron")
     # Hawse pipes, with their anchors hauled in on the far side only.
     for side in (1, -1):
         u, y = 0.098, -3.9
         n = Vector((1, 1, side)) * outward(u, y)
         p = Vector((1, 1, side)) * skin(u, y)
-        part.tube([p - n * 0.25, p + n * 0.16], [0.62, 0.62], "iron", 24, smooth=False)
+        part.tube([p - n * 0.25, p + n * 0.16], [0.62, 0.62], "harbor_iron", 24, smooth=False)
         part.tube([p + n * 0.14, p + n * 0.165], 0.56, "ink", 24, smooth=False)
-        flat_ring(part, p + n * 0.02, n, 0.52, 0.84, 0.2, "iron", 28)
-        part.tube([p + n * 0.2 + (n.cross(Vector((0, 1, 0))).normalized() * math.cos(a) + n.cross(n.cross(Vector((0, 1, 0)))).normalized() * math.sin(a)) * 0.68 for a in [TAU * i / 28 for i in range(29)]], 0.14, "iron", 8, caps=False)
+        flat_ring(part, p + n * 0.02, n, 0.52, 0.84, 0.2, "harbor_iron", 28)
+        part.tube([p + n * 0.2 + (n.cross(Vector((0, 1, 0))).normalized() * math.cos(a) + n.cross(n.cross(Vector((0, 1, 0)))).normalized() * math.sin(a)) * 0.68 for a in [TAU * i / 28 for i in range(29)]], 0.14, "harbor_iron", 8, caps=False)
         for i in range(10):
             a = TAU * i / 10
             r = n.cross(Vector((0, 1, 0))).normalized() * math.cos(a) + n.cross(n.cross(Vector((0, 1, 0)))).normalized() * math.sin(a)
-            part.rivet(p + n * 0.05 + r * 0.92, n, 0.045, "iron")
+            part.rivet(p + n * 0.05 + r * 0.92, n, 0.045, "harbor_iron")
 
     # Rails. The gate on the quay side is where the ramp comes aboard.
     gate = (18.9, 23.2)
@@ -330,13 +330,13 @@ def ship():
         return [(x, sheer(x), z) for x, _, z in edge_line(side, FORE + 0.15, 34.5, 0.7, 0.1)]
 
     bow = [*top_line(1), (34.93, sheer(35), 0), *top_line(-1)[::-1]]
-    railing(part, bow, (0.5, 1), 0.95, 2.0, "iron", 0.052, 0.058, knobs=True)
+    railing(part, bow, (0.5, 1), 0.95, 2.0, "harbor_iron", 0.052, 0.058, knobs=True)
     for side, x0, x1 in ((1, -20.2, gate[0]), (-1, -31.5, FORE), (1, -31.5, -24.2)):
-        railing(part, edge_line(side, x0, x1, raised=0.1), (0.36, 0.68, 1), 1.1, 2.1, "iron", 0.052, 0.06)
+        railing(part, edge_line(side, x0, x1, raised=0.1), (0.36, 0.68, 1), 1.1, 2.1, "harbor_iron", 0.052, 0.06)
     for x in gate:
         part.slab(x, DECK + 1.35, 7.5, 0.28, 1.45, 0.24, "hull")
         for k in range(5):
-            part.rivet((x, DECK + 0.1 + k * 0.28, 7.63), (0, 0, 1), 0.05, "iron")
+            part.rivet((x, DECK + 0.1 + k * 0.28, 7.63), (0, 0, 1), 0.05, "harbor_iron")
     # A plate closes the corner between the gate and the forecastle, as on the painted ship.
     z_gate = 7.42
     part.box(((gate[1] + FORE) / 2, DECK + 0.95, z_gate), (FORE - gate[1], 1.9, 0.08), "hull")
@@ -348,22 +348,22 @@ def ship():
     wheel = house[0] + 1.7
     part.slab(wheel, DECK + 5.0, 0, 5.0, 2.4, 7.0, "cream_paint")
     part.slab(wheel, DECK + 5.16, 0, 5.7, 0.16, 7.7, "cream_paint")
-    part.slab(wheel, DECK + 5.19, 0, 5.9, 0.05, 7.9, "iron")
+    part.slab(wheel, DECK + 5.19, 0, 5.9, 0.05, 7.9, "harbor_iron")
     for z in [-2.85 + i * 0.95 for i in range(7)]:
         part.box((wheel + 2.52, DECK + 4.1, z), (0.06, 0.95, 0.68), "glass")
-        part.box((wheel + 2.5, DECK + 4.1, z), (0.05, 1.08, 0.82), "iron")
+        part.box((wheel + 2.5, DECK + 4.1, z), (0.05, 1.08, 0.82), "harbor_iron")
     for side in (1, -1):
         for x in (-1.7, -0.6, 0.5, 1.6):
             part.box((wheel + x, DECK + 4.1, side * 3.52), (0.72, 0.95, 0.06), "glass")
-            part.box((wheel + x, DECK + 4.1, side * 3.5), (0.86, 1.08, 0.05), "iron")
+            part.box((wheel + x, DECK + 4.1, side * 3.5), (0.86, 1.08, 0.05), "harbor_iron")
         for x in (-3.4, -1.6, 0.9, 3.5):
-            part.tube([(house[0] + x, DECK + 1.55, side * 4.28), (house[0] + x, DECK + 1.55, side * 4.36)], 0.24, "iron", 16, smooth=False)
+            part.tube([(house[0] + x, DECK + 1.55, side * 4.28), (house[0] + x, DECK + 1.55, side * 4.36)], 0.24, "harbor_iron", 16, smooth=False)
             part.tube([(house[0] + x, DECK + 1.55, side * 4.35), (house[0] + x, DECK + 1.55, side * 4.37)], 0.18, "window" if (x, side) == (0.9, 1) else "glass", 16, smooth=False)
         part.box((house[0] + 2.2, DECK + 1.0, side * 4.32), (0.8, 1.95, 0.08), "harbor_green")
-    railing(part, [(house[0] - 4.8, DECK + 2.62, 4.4), (house[0] - 4.8, DECK + 2.62, -4.4)], (0.5, 1), 0.95, 1.8, "iron", 0.025, 0.03)
+    railing(part, [(house[0] - 4.8, DECK + 2.62, 4.4), (house[0] - 4.8, DECK + 2.62, -4.4)], (0.5, 1), 0.95, 1.8, "harbor_iron", 0.025, 0.03)
     for side in (1, -1):
-        railing(part, [(wheel - 2.6, DECK + 2.62, side * 4.4), (house[0] - 4.8, DECK + 2.62, side * 4.4)], (0.5, 1), 0.95, 1.8, "iron", 0.025, 0.03)
-    railing(part, [(wheel - 2.6, DECK + 5.19, -3.7), (wheel - 2.6, DECK + 5.19, 3.7), (wheel + 2.6, DECK + 5.19, 3.7), (wheel + 2.6, DECK + 5.19, -3.7), (wheel - 2.6, DECK + 5.19, -3.7)], (0.5, 1), 0.8, 1.8, "iron", 0.02, 0.025)
+        railing(part, [(wheel - 2.6, DECK + 2.62, side * 4.4), (house[0] - 4.8, DECK + 2.62, side * 4.4)], (0.5, 1), 0.95, 1.8, "harbor_iron", 0.025, 0.03)
+    railing(part, [(wheel - 2.6, DECK + 5.19, -3.7), (wheel - 2.6, DECK + 5.19, 3.7), (wheel + 2.6, DECK + 5.19, 3.7), (wheel + 2.6, DECK + 5.19, -3.7), (wheel - 2.6, DECK + 5.19, -3.7)], (0.5, 1), 0.8, 1.8, "harbor_iron", 0.02, 0.025)
     # The funnel leans aft a little: buff with a black top and a ladder.
     f = house[0] - 2.9
     lean = lambda y: f - (y - DECK) * 0.045
@@ -371,23 +371,23 @@ def ship():
     ring(DECK + 2.6, DECK + 7.2, 1.28, "buff")
     ring(DECK + 7.2, DECK + 8.7, 1.3, "soot")
     for y in (DECK + 2.75, DECK + 5.0, DECK + 7.15):
-        ring(y, y + 0.12, 1.36, "buff" if y < DECK + 7 else "iron")
+        ring(y, y + 0.12, 1.36, "buff" if y < DECK + 7 else "harbor_iron")
     part.tube([(lean(DECK + 8.62), DECK + 8.62, 0), (lean(DECK + 8.78), DECK + 8.78, 0)], 1.42, "soot", 28, smooth=False)
     part.tube([(lean(DECK + 8.78), DECK + 8.79, 0), (lean(DECK + 8.8), DECK + 8.8, 0)], 1.18, "ink", 28, smooth=False)
-    part.rod((f - 1.75, DECK + 2.6, 0.5), (f - 2.05, DECK + 9.0, 0.5), 0.09, "iron")
+    part.rod((f - 1.75, DECK + 2.6, 0.5), (f - 2.05, DECK + 9.0, 0.5), 0.09, "harbor_iron")
     for z in (-2.4, 2.4):  # cowl ventilators
         x = house[0] + -4.0
         part.tube(rounded_path([(x, DECK + 2.6, z), (x, DECK + 4.2, z), (x + 0.75, DECK + 4.25, z)], 0.4, 6), [0.24] * 8 + [0.42], "buff", 14, caps=False)
-    part.tube([(wheel - 1.6, DECK + 5.2, 1.6), (wheel - 1.6, DECK + 8.2, 1.6)], 0.045, "iron", 6)
+    part.tube([(wheel - 1.6, DECK + 5.2, 1.6), (wheel - 1.6, DECK + 8.2, 1.6)], 0.045, "harbor_iron", 6)
     part.tube(rounded_path([(wheel - 0.6, DECK + 5.2, -1.6), (wheel - 0.6, DECK + 6.4, -1.6), (wheel + 0.1, DECK + 6.4, -1.6)], 0.25, 4), 0.07, "buff", 8)
 
     # ---------------- the mast, held by shrouds and a forestay
     m = -9.6
-    part.tube([(m, DECK, 0), (m, DECK + 9, 0), (m, DECK + 17.2, 0)], [0.3, 0.26, 0.15], "iron", 14)
+    part.tube([(m, DECK, 0), (m, DECK + 9, 0), (m, DECK + 17.2, 0)], [0.3, 0.26, 0.15], "harbor_iron", 14)
     for y, r in ((DECK + 0.5, 0.42), (DECK + 9.2, 0.34), (DECK + 14.6, 0.27), (DECK + 16.4, 0.22)):
-        part.tube([(m, y - 0.1, 0), (m, y + 0.1, 0)], r, "iron", 14, smooth=False)
-    part.bar((m, DECK + 14.6, -0.75), (m, DECK + 14.6, 0.75), 0.09, 0.09, "iron")
-    part.bar((m, DECK + 16.4, -0.45), (m, DECK + 16.4, 0.45), 0.08, 0.08, "iron")
+        part.tube([(m, y - 0.1, 0), (m, y + 0.1, 0)], r, "harbor_iron", 14, smooth=False)
+    part.bar((m, DECK + 14.6, -0.75), (m, DECK + 14.6, 0.75), 0.09, 0.09, "harbor_iron")
+    part.bar((m, DECK + 16.4, -0.45), (m, DECK + 16.4, 0.45), 0.08, 0.08, "harbor_iron")
     for side in (1, -1):
         feet = [(m + dx, DECK + 0.2, side * 7.3) for dx in (-2.6, -0.9, 0.9)]
         for foot in feet:
@@ -400,21 +400,21 @@ def ship():
     part.rod((m, DECK + 15.8, 0), (wheel, DECK + 5.2, 0), 0.04, "ink", 5)
 
     # ---------------- on deck: hatch, winch, bollards, a windlass
-    part.slab(-3.2, DECK + 0.85, 0, 7.6, 0.85, 5.0, "iron")
+    part.slab(-3.2, DECK + 0.85, 0, 7.6, 0.85, 5.0, "harbor_iron")
     for i in range(12):
-        part.slab(-6.75 + i * 0.645, DECK + 0.95, 0, 0.6, 0.1, 5.2, "timber")
-    part.slab(-12.6, DECK + 0.25, 0, 1.4, 0.25, 2.0, "iron")
+        part.slab(-6.75 + i * 0.645, DECK + 0.95, 0, 0.6, 0.1, 5.2, "harbor_timber")
+    part.slab(-12.6, DECK + 0.25, 0, 1.4, 0.25, 2.0, "harbor_iron")
     part.tube([(-12.6, DECK + 0.75, -0.8), (-12.6, DECK + 0.75, 0.8)], 0.42, "soot", 16)
     for z in (-0.85, 0.85):
-        part.tube([(-12.6, DECK + 0.75, z - 0.05), (-12.6, DECK + 0.75, z + 0.05)], 0.62, "iron", 18, smooth=False)
+        part.tube([(-12.6, DECK + 0.75, z - 0.05), (-12.6, DECK + 0.75, z + 0.05)], 0.62, "harbor_iron", 18, smooth=False)
     for x, z in ((12.4, 5.9), (13.3, 5.9), (-16, 5.9), (-15.2, 5.9), (12.4, -5.9), (13.3, -5.9)):
-        part.tube([(x, DECK, z), (x, DECK + 0.62, z)], 0.17, "iron", 12)
-        part.tube([(x, DECK + 0.6, z), (x, DECK + 0.7, z)], 0.24, "iron", 12, smooth=False)
+        part.tube([(x, DECK, z), (x, DECK + 0.62, z)], 0.17, "harbor_iron", 12)
+        part.tube([(x, DECK + 0.6, z), (x, DECK + 0.7, z)], 0.24, "harbor_iron", 12, smooth=False)
     y = FORE_DECK
-    part.slab(27.6, y + 0.3, 0, 1.6, 0.3, 3.0, "iron")
+    part.slab(27.6, y + 0.3, 0, 1.6, 0.3, 3.0, "harbor_iron")
     part.tube([(27.6, y + 0.75, -1.7), (27.6, y + 0.75, 1.7)], 0.3, "soot", 14)
     for z in (-1.0, 0, 1.0):
-        part.tube([(27.6, y + 0.75, z - 0.09), (27.6, y + 0.75, z + 0.09)], 0.55, "iron", 16, smooth=False)
+        part.tube([(27.6, y + 0.75, z - 0.09), (27.6, y + 0.75, z + 0.09)], 0.55, "harbor_iron", 16, smooth=False)
 
     # The rudder and the propeller are left out under the counter: they are in the workshop.
     part.tube([(-26.2, -18.4, 0), (-27.4, -18.4, 0)], [0.5, 0.3], "belly", 14)
@@ -453,9 +453,9 @@ def crane(part):
         part.bar(head + across * s * 0.6 - out * 0.9, head + across * s * 0.6 - out * 1.35 + Vector((0, 3.1, 0)), 0.14, 0.2, "soot")
         part.bar(head + across * s * 0.6 + out * 0.6, head + across * s * 0.6 - out * 1.35 + Vector((0, 3.1, 0)), 0.12, 0.16, "soot")
     drum = head - out * 1.35 + Vector((0, 3.1, 0))
-    part.tube([drum - across * 0.85, drum + across * 0.85], 0.34, "iron", 18)
+    part.tube([drum - across * 0.85, drum + across * 0.85], 0.34, "harbor_iron", 18)
     for s in (-1, 1):
-        part.tube([drum + across * (s * 0.8 - 0.07), drum + across * (s * 0.8 + 0.07)], 0.62, "iron", 22, smooth=False)
+        part.tube([drum + across * (s * 0.8 - 0.07), drum + across * (s * 0.8 + 0.07)], 0.62, "harbor_iron", 22, smooth=False)
     along = (tip - heel).normalized()
     top = across.cross(along).normalized()
     if top.y < 0:
@@ -467,17 +467,17 @@ def crane(part):
     for s in (-1, 1):
         for u in (-1, 1):
             for i in range(bays):
-                part.bar(chord(i / bays, s, u), chord((i + 1) / bays, s, u), 0.19, 0.19, "iron", top)
+                part.bar(chord(i / bays, s, u), chord((i + 1) / bays, s, u), 0.19, 0.19, "harbor_iron", top)
     for i in range(bays):
         a, b = i / bays, (i + 1) / bays
         for s in (-1, 1):
-            part.bar(chord(a, s, -1 if i % 2 else 1), chord(b, s, 1 if i % 2 else -1), 0.11, 0.11, "iron", across)
+            part.bar(chord(a, s, -1 if i % 2 else 1), chord(b, s, 1 if i % 2 else -1), 0.11, 0.11, "harbor_iron", across)
         for u in (-1, 1):
-            part.bar(chord(a, -1 if i % 2 else 1, u), chord(b, 1 if i % 2 else -1, u), 0.1, 0.1, "iron", top)
-        part.bar(chord(b, -1, -1), chord(b, 1, -1), 0.11, 0.11, "iron", top)
+            part.bar(chord(a, -1 if i % 2 else 1, u), chord(b, 1 if i % 2 else -1, u), 0.1, 0.1, "harbor_iron", top)
+        part.bar(chord(b, -1, -1), chord(b, 1, -1), 0.11, 0.11, "harbor_iron", top)
     # Hands and hooks have polished the underside of the last stretch.
     part.tube([chord(0.5, 0, -1) - top * 0.1, chord(0.97, 0, -1) - top * 0.1], 0.07, "rail", 8)
-    part.tube([tip - across * 0.34, tip + across * 0.34], 0.52, "iron", 24, smooth=False)
+    part.tube([tip - across * 0.34, tip + across * 0.34], 0.52, "harbor_iron", 24, smooth=False)
     part.tube([tip - across * 0.36, tip + across * 0.36], 0.18, "brass", 14, smooth=False)
     for s in (-0.3, 0.3):
         part.rod(drum + across * s + Vector((0, 0.3, 0)), tip + across * s * 0.5 + Vector((0, 0.45, 0)), 0.045, "ink", 5)
@@ -485,10 +485,10 @@ def crane(part):
     hook = tip + out * 0.45 + Vector((0, -7.4, 0))
     for s in (-0.16, 0.16):
         part.rod(tip + out * 0.48 + across * s, hook + across * s * 0.8, 0.04, "ink", 5)
-    part.box(hook - Vector((0, 0.35, 0)), (0.42, 0.8, 0.42), "iron")
+    part.box(hook - Vector((0, 0.35, 0)), (0.42, 0.8, 0.42), "harbor_iron")
     part.tube([hook - Vector((0, 0.5, 0)) + across * -0.28, hook - Vector((0, 0.5, 0)) + across * 0.28], 0.3, "soot", 14, smooth=False)
     c = hook - Vector((0, 1.3, 0))
-    part.tube([c + Vector((0, 0.55, 0)), c + Vector((0, 0.3, 0)), *[c + out * math.sin(a) * 0.3 + Vector((0, math.cos(a) * 0.3 - 0.02, 0)) for a in (0.5, 1.2, 1.9, 2.6, 3.3, 4.0, 4.6)]], [0.06, 0.07, 0.085, 0.09, 0.095, 0.095, 0.09, 0.07, 0.03], "iron", 8)
+    part.tube([c + Vector((0, 0.55, 0)), c + Vector((0, 0.3, 0)), *[c + out * math.sin(a) * 0.3 + Vector((0, math.cos(a) * 0.3 - 0.02, 0)) for a in (0.5, 1.2, 1.9, 2.6, 3.3, 4.0, 4.6)]], [0.06, 0.07, 0.085, 0.09, 0.095, 0.095, 0.09, 0.07, 0.03], "harbor_iron", 8)
 
 
 # In the frame of the ship. `JIB_TIP` hangs over the gate.
@@ -505,7 +505,7 @@ JIB_TIP = to_ship(-12.9, 9.8, -471.0)
 HARD = -25.0
 
 
-def shoe(part, foot, mat="iron", size=1.25):
+def shoe(part, foot, mat="harbor_iron", size=1.25):
     """An iron shoe on a pad of two courses of stone, where a timber leg meets the ground."""
     x, y, z = foot
     rng = random.Random(int(x * 31 + z * 17))
@@ -523,7 +523,7 @@ def shoe(part, foot, mat="iron", size=1.25):
                 part.rivet((x + sx * size * 0.49 + sz * a * size * 0.9, y + up, z + sz * size * 0.49 + sx * a * size * 0.9), (sx, 0, sz), 0.055, mat)
 
 
-def gusset(part, center, out, wide, high, mat="iron", spin=0.0):
+def gusset(part, center, out, wide, high, mat="harbor_iron", spin=0.0):
     """A steel plate with four bolts over a joint."""
     c, out = Vector(center), Vector(out).normalized()
     side = out.cross(Vector((0, 1, 0))).normalized()
@@ -543,7 +543,7 @@ def braced(part, a0, a1, b0, b1, out, thick, brace, low=0.12, high=0.86):
     out = out.normalized()
     lift = out * (thick / 2)
     for p, q in ((a0.lerp(a1, low), b0.lerp(b1, high)), (b0.lerp(b1, low), a0.lerp(a1, high))):
-        part.bar(p + lift, q + lift, 0.22, brace, "timber", out.cross(q - p))
+        part.bar(p + lift, q + lift, 0.22, brace, "harbor_timber", out.cross(q - p))
         lift = out * (thick / 2 - 0.03)
     middle = (a0.lerp(a1, low) + b0.lerp(b1, high)) / 2
     gusset(part, middle + out * (thick / 2 + 0.1), out, 0.62, 0.62, spin=0.75)
@@ -586,7 +586,7 @@ def cradles():
             for k in (-0.45, 0.45):
                 size = (2.1, high - 0.02, 0.62) if level % 2 else (0.62, high - 0.02, 2.1)
                 at = (s, y + high / 2, k) if level % 2 else (s + k, y + high / 2, 0)
-                part.box(at, size, "timber")
+                part.box(at, size, "harbor_timber")
             y += high
             level += 1
         for side in (1, -1):
@@ -595,20 +595,20 @@ def cradles():
             legs = []
             for d in (-1, 1):
                 p0, p1 = Vector((s + d * 2.45, foot, side * (w + 1.0))), Vector((s + d * 1.75, top, side * w))
-                part.bar(p0, p1, 1.05, 1.05, "timber", (1, 0, 0))
+                part.bar(p0, p1, 1.05, 1.05, "harbor_timber", (1, 0, 0))
                 shoe(part, p0, size=1.45)
                 legs.append((p0, p1))
-            part.box((s, top + 0.02, side * w), (6.4, 0.9, 1.0), "timber")
+            part.box((s, top + 0.02, side * w), (6.4, 0.9, 1.0), "harbor_timber")
             for d in (-1.75, 0, 1.75):
-                part.box((s + d, top + 0.55, side * (w - 0.05)), (1.0, 0.5, 1.15), "timber")
+                part.box((s + d, top + 0.55, side * (w - 0.05)), (1.0, 0.5, 1.15), "harbor_timber")
             braced(part, *legs[0], *legs[1], (0, 0.14, side), 1.05, 0.52)
             for d in (-1.75, 1.75):
                 gusset(part, (s + d, top + 0.02, side * (w + 0.52)), (0, 0, side), 0.9, 0.75)
             # A long beam ties both sides together under the keel, with a rake to the blocks.
         for d in (-1.75, 1.75):
-            part.bar((s + d, HARD + 2.3, w + 1.5), (s + d, HARD + 2.3, -w - 1.5), 0.42, 0.5, "timber")
+            part.bar((s + d, HARD + 2.3, w + 1.5), (s + d, HARD + 2.3, -w - 1.5), 0.42, 0.5, "harbor_timber")
             for side in (1, -1):
-                part.bar((s + d * 0.9, HARD + 1.2, side * 0.9), (s + d * 0.95, rest - 1.1, side * (w - 0.5)), 0.4, 0.4, "timber")
+                part.bar((s + d * 0.9, HARD + 1.2, side * 0.9), (s + d * 0.95, rest - 1.1, side * (w - 0.5)), 0.4, 0.4, "harbor_timber")
     return part.build()
 
 
@@ -636,21 +636,21 @@ def ramp():
             part.box((rng.uniform(-0.015, 0.015), -0.035, 0), (ramp_half(z) * 2, 0.07, 0.186), "plank")
             for s in (-1, 1):
                 if z > -440:
-                    part.rivet((s * (ramp_half(z) - 0.16), 0.0, 0.04), (0, 1, 0), 0.014, "iron")
+                    part.rivet((s * (ramp_half(z) - 0.16), 0.0, 0.04), (0, 1, 0), 0.014, "harbor_iron")
     part.at()
     # A steel edge where the ramp meets the flags.
-    part.slab(x, ROOF + 0.02, z0 + 0.1, 3.5, 0.05, 0.3, "iron")
+    part.slab(x, ROOF + 0.02, z0 + 0.1, 3.5, 0.05, 0.3, "harbor_iron")
     for i in range(14):
-        part.rivet((x - 1.55 + i * 3.1 / 13, ROOF + 0.02, z0 + 0.12), (0, 1, 0), 0.022, "iron")
+        part.rivet((x - 1.55 + i * 3.1 / 13, ROOF + 0.02, z0 + 0.12), (0, 1, 0), 0.022, "harbor_iron")
     # `side` runs from -1 at the left edge to 1 at the right one.
     down = lambda z, side, dy: Vector((x + side * ramp_half(z), ramp_y(z) + dy, z))
     for s in (-1, 1):
         for a, b in ((z0, BEND), (BEND, z1)):
-            part.bar(down(min(a, z0 - 4.1), s * 0.94, -0.24), down(b, s * 0.94, -0.24), 0.16, 0.34, "iron")
-            part.bar(down(a, s * 1.02, -0.05), down(b, s * 1.02, -0.05), 0.09, 0.22, "timber")
+            part.bar(down(min(a, z0 - 4.1), s * 0.94, -0.24), down(b, s * 0.94, -0.24), 0.16, 0.34, "harbor_iron")
+            part.bar(down(a, s * 1.02, -0.05), down(b, s * 1.02, -0.05), 0.09, 0.22, "harbor_timber")
     for i in range(16):
         z = z0 - 4.3 - i * 1.95
-        part.bar(down(z, -0.94, -0.24), down(z, 0.94, -0.24), 0.12, 0.2, "timber")
+        part.bar(down(z, -0.94, -0.24), down(z, 0.94, -0.24), 0.12, 0.2, "harbor_timber")
     # Green pipe rails that bend down into their first post, worn bright where hands take hold.
     for s in (-1, 1):
         first = z0 + 0.14
@@ -660,21 +660,21 @@ def ramp():
         part.tube(path, 0.085, "harbor_green", 16)
         # The inner post stands close to the first and takes the pull.
         part.box((x + dx, ROOF + 0.55, first - 0.2), (0.15, 1.16, 0.1), "harbor_green")
-        part.slab(x + dx, ROOF + 0.05, first - 0.06, 0.4, 0.05, 0.46, "iron")
+        part.slab(x + dx, ROOF + 0.05, first - 0.06, 0.4, 0.05, 0.46, "harbor_iron")
         for a in (-0.14, 0.14):
             for b in (-0.17, 0.17):
-                part.tube([(x + dx + a, ROOF + 0.04, first - 0.06 + b), (x + dx + a, ROOF + 0.1, first - 0.06 + b)], 0.032, "iron", 6, smooth=False)
+                part.tube([(x + dx + a, ROOF + 0.04, first - 0.06 + b), (x + dx + a, ROOF + 0.1, first - 0.06 + b)], 0.032, "harbor_iron", 6, smooth=False)
         z = z0 - 1.0
         while z > z1 + 0.4:
             part.bar(down(z, edge, 0), down(z, edge, 1.24), 0.055, 0.13, "harbor_green", (0, 0, 1))
-            part.slab(x + edge * ramp_half(z), ramp_y(z) + 0.035, z, 0.24, 0.05, 0.26, "iron")
+            part.slab(x + edge * ramp_half(z), ramp_y(z) + 0.035, z, 0.24, 0.05, 0.26, "harbor_iron")
             z -= 1.05
     # Trestles. The first stands on the quay, the last in the wet between the quay and the ship.
     for z in (-443.0,):
         top = ramp_y(z) - 0.95
-        part.bar((x - 2.0, top, z), (x + 2.0, top, z), 0.5, 0.55, "timber")
+        part.bar((x - 2.0, top, z), (x + 2.0, top, z), 0.5, 0.55, "harbor_timber")
         for s in (-1, 1):
-            part.bar((x + s * 1.9, QUAY + 1, z), (x + s * 1.45, top - 0.2, z), 0.55, 0.55, "timber", (0, 0, 1))
+            part.bar((x + s * 1.9, QUAY + 1, z), (x + s * 1.45, top - 0.2, z), 0.55, 0.55, "harbor_timber", (0, 0, 1))
             shoe(part, (x + s * 1.9, QUAY + 0.9, z), size=0.9)
         for low, high in ((0.06, 0.47), (0.52, 0.95)):
             braced(part, (x - 1.9, QUAY + 1, z), (x - 1.45, top, z), (x + 1.9, QUAY + 1, z), (x + 1.45, top, z), (0, 0, -1), 0.55, 0.3, low, high)
@@ -685,16 +685,16 @@ def ramp():
     for s in (-1, 1):
         px, qx = out[s], -11.1 if s > 0 else -16.6
         head = ramp_y(near) - 0.62
-        part.bar((px, foot, near + 0.35), (px + s * -0.25, belt, near), leg, leg, "timber", (1, 0, 0))
-        part.bar((px + s * -0.25, belt, near), (px + s * -0.45, head - 0.4, near), 0.86, 0.86, "timber", (1, 0, 0))
-        part.bar((qx, foot, far - 0.35), (qx + s * -0.3, belt + 0.5, far), 0.98, 0.98, "timber", (1, 0, 0))
+        part.bar((px, foot, near + 0.35), (px + s * -0.25, belt, near), leg, leg, "harbor_timber", (1, 0, 0))
+        part.bar((px + s * -0.25, belt, near), (px + s * -0.45, head - 0.4, near), 0.86, 0.86, "harbor_timber", (1, 0, 0))
+        part.bar((qx, foot, far - 0.35), (qx + s * -0.3, belt + 0.5, far), 0.98, 0.98, "harbor_timber", (1, 0, 0))
         shoe(part, (px, foot, near + 0.35), size=1.42)
         shoe(part, (qx, foot, far - 0.35), size=1.36)
         # A beam runs from leg to leg and on to the ship, with a cap where the short leg ends.
         a, b = Vector((px + s * -0.25, belt, near)), Vector((qx + s * -0.3, belt, far))
         along = (b - a).normalized()
-        part.bar(a - along * 1.3, b + along * 1.9, 0.62, 0.66, "timber")
-        part.box(b + Vector((0, 0.72, 0)), (1.25, 0.62, 1.35), "timber")
+        part.bar(a - along * 1.3, b + along * 1.9, 0.62, 0.66, "harbor_timber")
+        part.box(b + Vector((0, 0.72, 0)), (1.25, 0.62, 1.35), "harbor_timber")
         side = along.cross(Vector((0, 1, 0))).normalized() * (1 if s < 0 else 1)
         for way in (1, -1):
             gusset(part, a + side * way * 0.55 + Vector((0, 0.1, 0)), side * way, 1.05, 0.95)
@@ -703,8 +703,8 @@ def ramp():
         braced(part, (px, foot, near + 0.35), a, (qx, foot, far - 0.35), b, -side, leg, 0.46, 0.14, 0.9)
         gusset(part, (px + s * -0.45, head - 0.55, near + 0.44), (0, 0, 1), 0.9, 1.1)
     head = ramp_y(near) - 0.95
-    part.bar((x - 2.3, head, near), (x + 2.3, head, near), 0.7, 0.62, "timber")
-    part.bar((out[-1], belt - 0.1, near + 0.45), (out[1], belt - 0.1, near + 0.45), 0.4, 0.5, "timber")
+    part.bar((x - 2.3, head, near), (x + 2.3, head, near), 0.7, 0.62, "harbor_timber")
+    part.bar((out[-1], belt - 0.1, near + 0.45), (out[1], belt - 0.1, near + 0.45), 0.4, 0.5, "harbor_timber")
     braced(part, (out[-1], foot, near), (out[-1] + 0.45, belt, near), (out[1], foot, near), (out[1] - 0.45, belt, near), (0, 0, 1), leg, 0.4, 0.12, 0.88)
     return part.build()
 
@@ -731,7 +731,7 @@ def crate(part, x, y, z, turn, seed, size=(1.15, 0.72, 0.85), fruit=0.098):
         for sz in (-1, 1):
             part.box((sx * (w / 2 + 0.012), h / 2 + 0.01, sz * (d / 2 + 0.012)), (0.1, h + 0.02, 0.1), "pine_board")
             for k in range(4):
-                part.rivet((sx * (w / 2 - 0.1), 0.045 + slat * (k + 0.5), sz * (d / 2 + 0.017)), (0, 0, sz), 0.012, "iron")
+                part.rivet((sx * (w / 2 - 0.1), 0.045 + slat * (k + 0.5), sz * (d / 2 + 0.017)), (0, 0, sz), 0.012, "harbor_iron")
     part.box((0, 0.05, 0), (w, 0.05, d), "pine_board")
     part.box((0, h - 0.16, 0), (w - 0.06, 0.02, d - 0.06), "soot")
     nx, nz = max(2, round(w / fruit / 1.95)), max(2, round(d / fruit / 1.95))
@@ -767,9 +767,9 @@ def house():
     x0, x1, z0, z1 = HOUSE
     mid, wide = (x0 + x1) / 2, x1 - x0
     # The bed of moss between the flags. The slot for the ramp stays open.
-    part.box((mid, ROOF - 0.05, (z1 + RAMP[1]) / 2), (wide - 0.5, 0.05, z1 - RAMP[1]), "seam")
+    part.box((mid, ROOF - 0.05, (z1 + RAMP[1]) / 2), (wide - 0.5, 0.05, z1 - RAMP[1]), "harbor_seam")
     for a, b in ((x0 + 0.25, SLOT[0]), (SLOT[1], x1 - 0.25)):
-        part.box(((a + b) / 2, ROOF - 0.05, (z0 + RAMP[1]) / 2), (b - a, 0.05, RAMP[1] - z0), "seam")
+        part.box(((a + b) / 2, ROOF - 0.05, (z0 + RAMP[1]) / 2), (b - a, 0.05, RAMP[1] - z0), "harbor_seam")
     for x, s in ((x0, 1), (x1, -1)):
         part.box((x + s * 0.12, ROOF + 0.26, (z0 + z1) / 2), (0.24, 0.72, z1 - z0), "brick_red")
     # Stone cheeks beside the ramp, under a sloping edge.
@@ -808,14 +808,14 @@ def house():
     part.box((-19.5, -8.0, z1 + 0.09), (7.6, 6.4, 0.16), "harbor_green")
     for i in range(20):
         part.box((-19.5 - 3.6 + i * 0.38, -8.0, z1 + 0.18), (0.05, 6.4, 0.05), "harbor_green")
-    part.box((-18.2, -4.62, z1 + 0.2), (11.6, 0.42, 0.18), "iron")
+    part.box((-18.2, -4.62, z1 + 0.2), (11.6, 0.42, 0.18), "harbor_iron")
     for x in (-22, -17):
-        part.tube([(x, -4.55, z1 + 0.2), (x, -4.55, z1 + 0.42)], 0.34, "iron", 14, smooth=False)
-        part.box((x, -5.2, z1 + 0.3), (0.2, 1.4, 0.08), "iron")
+        part.tube([(x, -4.55, z1 + 0.2), (x, -4.55, z1 + 0.42)], 0.34, "harbor_iron", 14, smooth=False)
+        part.box((x, -5.2, z1 + 0.3), (0.2, 1.4, 0.08), "harbor_iron")
     part.tube(rounded_path([(-14.4, -6.3, z1 + 0.62), (-8.4, -6.3, z1 + 0.62), (-8.4, -24, z1 + 0.62)], 0.9, 8), 0.4, "ceramic", 18, caps=False)
     for a, b in (((-13.6, -6.3), (-13.4, -6.3)), ((-10.8, -6.3), (-10.6, -6.3)), ((-8.4, -9.4), (-8.4, -9.6)), ((-8.4, -16), (-8.4, -16.2))):
-        part.tube([(*a, z1 + 0.62), (*b, z1 + 0.62)], 0.5, "iron", 18, smooth=False)
-        part.box(((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, z1 + 0.25), (0.2, 0.2, 0.7), "iron")
+        part.tube([(*a, z1 + 0.62), (*b, z1 + 0.62)], 0.5, "harbor_iron", 18, smooth=False)
+        part.box(((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, z1 + 0.25), (0.2, 0.2, 0.7), "harbor_iron")
     # Windows on the sea side stand in pairs under brick arches. One room is lit.
     for x, lit in ((-26.5, False), (-22.8, True), (-9.4, False)):
         for y in (-8.2,):
@@ -829,7 +829,7 @@ def house():
     for sx, sz in legs:
         part.bar(leg(sx, sz, 0), leg(sx, sz, 1), 0.3, 0.3, green, (0, 0, 1))
         part.slab(hx + sx * 1.35, ROOF + 0.38, hz + sz * 1.25, 0.82, 0.4, 0.82, green)
-        part.slab(hx + sx * 1.35, ROOF + 0.1, hz + sz * 1.25, 1.0, 0.12, 1.0, "iron")
+        part.slab(hx + sx * 1.35, ROOF + 0.1, hz + sz * 1.25, 1.0, 0.12, 1.0, "harbor_iron")
     ts = [0.02, 0.26, 0.48, 0.68, 0.86]
     for t, n in zip(ts, ts[1:]):
         for sz in (-1, 1):
@@ -856,21 +856,21 @@ def house():
     for sz in (-1, 1):
         a = lambda t: Vector((right + 0.05, ROOF + (top - ROOF) * t, hz + sz * (0.7 - 0.3 * t)))
         part.bar(a(0), a(1), 0.22, 0.26, green, (0, 0, 1))
-        part.slab(right + 0.05, ROOF + 0.12, hz + sz * 0.7, 0.6, 0.14, 0.6, "iron")
+        part.slab(right + 0.05, ROOF + 0.12, hz + sz * 0.7, 0.6, 0.14, 0.6, "harbor_iron")
     for i in range(7):
         y = lambda k: ROOF + 0.4 + k * 1.72
         spread = lambda y: 0.7 - 0.3 * (y - ROOF) / (top - ROOF)
         s = 1 if i % 2 else -1
         part.bar((right + 0.05, y(i), hz - s * spread(y(i))), (right + 0.05, y(i + 1), hz + s * spread(y(i + 1))), 0.09, 0.12, green, (1, 0, 0))
     for x, drop in ((-19.4, 5.2),):
-        part.tube([(x, top - 0.45, hz - 0.3), (x, top - 0.45, hz + 0.3)], 0.42, "iron", 18, smooth=False)
+        part.tube([(x, top - 0.45, hz - 0.3), (x, top - 0.45, hz + 0.3)], 0.42, "harbor_iron", 18, smooth=False)
         part.box((x, top - 0.2, hz), (0.2, 0.6, 0.4), green)
         for s in (-0.3, 0.3):
             part.rod((x + s, top - 0.45, hz), (x + s * 0.7, top - drop, hz), 0.028, "ink", 5)
-        part.box((x, top - drop - 0.2, hz), (0.6, 0.5, 0.3), "iron")
-        part.tube([(x, top - drop - 0.4, hz), (x, top - drop - 0.7, hz), (x + 0.2, top - drop - 0.95, hz), (x, top - drop - 1.12, hz), (x - 0.2, top - drop - 0.98, hz)], [0.05, 0.06, 0.07, 0.06, 0.03], "iron", 8)
+        part.box((x, top - drop - 0.2, hz), (0.6, 0.5, 0.3), "harbor_iron")
+        part.tube([(x, top - drop - 0.4, hz), (x, top - drop - 0.7, hz), (x + 0.2, top - drop - 0.95, hz), (x, top - drop - 1.12, hz), (x - 0.2, top - drop - 0.98, hz)], [0.05, 0.06, 0.07, 0.06, 0.03], "harbor_iron", 8)
     for s in (-1, 1):  # housings around the ends of the cables
-        part.tube([(hx + s * 1.75, 13.05, hz + 0.3), (hx + s * 1.75, 13.05, hz + 0.75)], 0.52, "iron", 20, smooth=False)
+        part.tube([(hx + s * 1.75, 13.05, hz + 0.3), (hx + s * 1.75, 13.05, hz + 0.75)], 0.52, "harbor_iron", 20, smooth=False)
         part.tube([(hx + s * 1.75, 13.05, hz + 0.72), (hx + s * 1.75, 13.05, hz + 0.82)], 0.26, "brass", 16, smooth=False)
         part.box((hx + s * 1.75, 13.6, hz + 0.45), (0.5, 0.8, 0.5), green)
     # ---------------- what lies on the roof
@@ -911,7 +911,7 @@ def store(part, area, top, side):
     foot = QUAY
     mid, wide, deep = (x0 + x1) / 2, x1 - x0, z1 - z0
     part.box((mid, (top + foot) / 2, (z0 + z1) / 2), (wide, top - foot, deep), "brick_red")
-    part.box((mid, top - 0.02, (z0 + z1) / 2), (wide - 0.3, 0.12, deep - 0.3), "slate")
+    part.box((mid, top - 0.02, (z0 + z1) / 2), (wide - 0.3, 0.12, deep - 0.3), "harbor_slate")
     if side == "left":
         arched(part, mid, foot + 1.6, z0 - 0.02, -1, 1.7, 2.7, "window")
         part.box((mid - 3.1, foot + 1.25, z0 - 0.06), (1.3, 2.5, 0.12), "harbor_green")
@@ -959,13 +959,13 @@ def bollard():
     part = Piece("harbor_bollard")
     rng = random.Random(7)
     part.stone((0, 0.05, 0), (1.05, 0.24, 1.05), "granite", rng, 0.05)
-    part.tube([(0, 0.15, 0), (0, 0.27, 0)], [0.42, 0.34], "iron", 22, smooth=False)
-    part.tube([(0, 0.25, 0), (0, 0.36, 0), (0, 0.8, 0)], [0.28, 0.25, 0.24], "iron", 22)
+    part.tube([(0, 0.15, 0), (0, 0.27, 0)], [0.42, 0.34], "harbor_iron", 22, smooth=False)
+    part.tube([(0, 0.25, 0), (0, 0.36, 0), (0, 0.8, 0)], [0.28, 0.25, 0.24], "harbor_iron", 22)
     cap = [(0.78, 0.26), (0.8, 0.36), (0.86, 0.405), (0.94, 0.4), (1.0, 0.34), (1.03, 0.2), (1.035, 0.02)]
-    part.tube([(0, h, 0) for h, _ in cap], [q for _, q in cap], "iron", 24)
+    part.tube([(0, h, 0) for h, _ in cap], [q for _, q in cap], "harbor_iron", 24)
     for i in range(4):
         a = TAU * (i + 0.5) / 4
-        part.tube([(0.4 * math.cos(a), 0.15, 0.4 * math.sin(a)), (0.4 * math.cos(a), 0.29, 0.4 * math.sin(a))], 0.075, "iron", 6, smooth=False)
+        part.tube([(0.4 * math.cos(a), 0.15, 0.4 * math.sin(a)), (0.4 * math.cos(a), 0.29, 0.4 * math.sin(a))], 0.075, "harbor_iron", 6, smooth=False)
     return part.build()
 
 
@@ -998,12 +998,12 @@ def ferry():
         part.tube([(x, arc(k / steps, 0.03)[1], arc(k / steps, 0.03)[0]) for k in range(steps + 1)], 0.026 if i % ribs else 0.05, g, 7)
     for t in (0.25, 0.5, 0.75):
         z, y = arc(t, 0.03)
-        part.tube([(left, y, z), (right, y, z)], 0.02 if t != 0.5 else 0.035, "iron", 7)
+        part.tube([(left, y, z), (right, y, z)], 0.02 if t != 0.5 else 0.035, "harbor_iron", 7)
     for x in (left, right):
-        part.blob((x, ridge + 0.1, mid), (0.07, 0.07, 0.07), "iron", rings=6, sides=10)
+        part.blob((x, ridge + 0.1, mid), (0.07, 0.07, 0.07), "harbor_iron", rings=6, sides=10)
     for z, s in ((z0 - 0.22, -1), (z1 + 0.22, 1)):
         part.box(((left + right) / 2, eave + 0.05, z), (right - left + 0.06, 0.13, 0.08), g)
-        part.box(((left + right) / 2, eave + 0.13, z + s * 0.03), (right - left + 0.1, 0.035, 0.13), "iron")
+        part.box(((left + right) / 2, eave + 0.13, z + s * 0.03), (right - left + 0.1, 0.035, 0.13), "harbor_iron")
     for x in (left, right):
         part.box((x, eave + 0.05, mid), (0.08, 0.13, half * 2 - 0.02), g)
         # The end of the roof is closed with sheet and upright ribs.
@@ -1019,7 +1019,7 @@ def ferry():
         part.tube([(x, 0.25, z), (x, 0.36, z)], [0.12, 0.075], g, 14)
         part.tube([(x, 0.34, z), (x, eave, z)], 0.06, g, 14)
         for y in (0.85, 1.62, 2.1):
-            part.tube([(x, y - 0.03, z), (x, y + 0.03, z)], 0.088, "iron" if y > 1 else g, 14, smooth=False)
+            part.tube([(x, y - 0.03, z), (x, y + 0.03, z)], 0.088, "harbor_iron" if y > 1 else g, 14, smooth=False)
 
     def arch(a, b, spring=1.7, fixed="x", other=0.0):
         """A round iron arch between two columns."""
@@ -1066,8 +1066,8 @@ def ferry():
         part.rod((x0, y, z0), (x0 + 0.8, y, z0), 0.024, g)
     # The lamp: an enamel shade on a short rod.
     lx, lz, ly = LAMP
-    part.rod((lx, eave + 0.1, lz), (lx, ly + 0.15, lz), 0.016, "iron")
-    part.tube([(lx, ly + 0.17, lz), (lx, ly + 0.12, lz), (lx, ly + 0.02, lz), (lx, ly, lz)], [0.04, 0.08, 0.22, 0.23], "iron", 24)
+    part.rod((lx, eave + 0.1, lz), (lx, ly + 0.15, lz), 0.016, "harbor_iron")
+    part.tube([(lx, ly + 0.17, lz), (lx, ly + 0.12, lz), (lx, ly + 0.02, lz), (lx, ly, lz)], [0.04, 0.08, 0.22, 0.23], "harbor_iron", 24)
     part.blob((lx, ly - 0.01, lz), (0.09, 0.07, 0.09), "lamp", rings=8, sides=14)
     part.tube([(lx, ly + 0.02, lz), (lx, ly + 0.025, lz)], 0.2, "lamp", 20)
     # The bench: seven slats on two cast ends.
@@ -1077,8 +1077,8 @@ def ferry():
     for i in range(3):
         part.box((bx, 0.58 + i * 0.125, bz - 0.16 - i * 0.03), (1.6, 0.1, 0.035), "pine_board")
     for x in (bx - 0.66, bx + 0.66):
-        part.tube(rounded_path([(x, 0.02, bz - 0.2), (x, 0.41, bz - 0.12), (x, 0.92, bz - 0.25)], 0.08, 4), 0.026, "iron", 7)
-        part.tube(rounded_path([(x, 0.02, bz + 0.36), (x, 0.41, bz + 0.3), (x, 0.41, bz - 0.12)], 0.08, 4), 0.026, "iron", 7)
+        part.tube(rounded_path([(x, 0.02, bz - 0.2), (x, 0.41, bz - 0.12), (x, 0.92, bz - 0.25)], 0.08, 4), 0.026, "harbor_iron", 7)
+        part.tube(rounded_path([(x, 0.02, bz + 0.36), (x, 0.41, bz + 0.3), (x, 0.41, bz - 0.12)], 0.08, 4), 0.026, "harbor_iron", 7)
     return part.build()
 
 
@@ -1102,7 +1102,7 @@ def shore():
     long = math.hypot(ridge - eave, (x1 - x0) / 2) + 0.7
     for s in (-1, 1):
         part.at(mid + s * ((x1 - x0) / 4 + 0.18), (eave + ridge) / 2 + 0.02, cz, roll=-s * slope)
-        part.box((0, 0.1, 0), (long, 0.16, z1 - z0 + 0.9), "slate")
+        part.box((0, 0.1, 0), (long, 0.16, z1 - z0 + 0.9), "harbor_slate")
         for k in range(9):
             part.box((0, 0.22, (k / 8 - 0.5) * (z1 - z0 + 0.7)), (long, 0.08, 0.07), "zinc")
         part.at()
@@ -1116,9 +1116,9 @@ def shore():
     path = rounded_path([(-114.5, -17.6, -429.9), (-96.4, -17.6, -429.9), (-96.4, floor, -429.9)], 2.0, 10)
     part.tube(path, 1.0, "ceramic", 26, caps=False)
     for a, b in (((-111, -17.6), (-110.7, -17.6)), ((-105, -17.6), (-104.7, -17.6)), ((-99.6, -17.6), (-99.3, -17.6)), ((-96.4, -20.4), (-96.4, -20.7)), ((-96.4, -23.4), (-96.4, -23.7))):
-        part.tube([(*a, -429.9), (*b, -429.9)], 1.14, "iron", 26, smooth=False)
+        part.tube([(*a, -429.9), (*b, -429.9)], 1.14, "harbor_iron", 26, smooth=False)
     for x in (-110.85, -104.85):
-        part.box((x, (-18.6 + floor) / 2, -429.9), (0.5, -18.6 - floor, 1.1), "iron")
+        part.box((x, (-18.6 + floor) / 2, -429.9), (0.5, -18.6 - floor, 1.1), "harbor_iron")
     # The gangway.
     a, b = Vector(GANGWAY[0]), Vector(GANGWAY[1])
     way = (b - a)
@@ -1130,16 +1130,16 @@ def shore():
         part.bar(c - side * 1.2 - Vector((0, 0.03, 0)), c + side * 1.2 - Vector((0, 0.03, 0)), 0.27, 0.06, "plank")
     for s in (-1, 1):
         o = side * s * 1.22
-        part.bar(a + o - Vector((0, 0.3, 0)), b + o - Vector((0, 0.3, 0)), 0.14, 0.5, "iron")
-        railing(part, [a + o, b + o], (0.52, 1), 1.12, 2.1, "iron", 0.04, 0.045, knobs=False)
+        part.bar(a + o - Vector((0, 0.3, 0)), b + o - Vector((0, 0.3, 0)), 0.14, 0.5, "harbor_iron")
+        railing(part, [a + o, b + o], (0.52, 1), 1.12, 2.1, "harbor_iron", 0.04, 0.045, knobs=False)
     for t in (0.2, 0.42, 0.64, 0.84):
         c = a.lerp(b, t)
         top = c.y - 0.6
         for s in (-1, 1):
             o = side * s
-            part.bar(c + o * 1.7 + Vector((0, HARD + 1.0 - c.y, 0)), Vector((c.x, top, c.z)) + o * 1.05, 0.42, 0.42, "timber", (1, 0, 0))
+            part.bar(c + o * 1.7 + Vector((0, HARD + 1.0 - c.y, 0)), Vector((c.x, top, c.z)) + o * 1.05, 0.42, 0.42, "harbor_timber", (1, 0, 0))
             shoe(part, (c.x + o.x * 1.7, HARD + 1.0, c.z + o.z * 1.7), size=0.8)
-        part.bar(Vector((c.x, top, c.z)) - side * 1.5, Vector((c.x, top, c.z)) + side * 1.5, 0.4, 0.4, "timber")
+        part.bar(Vector((c.x, top, c.z)) - side * 1.5, Vector((c.x, top, c.z)) + side * 1.5, 0.4, 0.4, "harbor_timber")
         if top - HARD > 5:
             braced(part, c + side * -1.7 + Vector((0, HARD + 1 - c.y, 0)), Vector((c.x, top, c.z)) - side * 1.05, c + side * 1.7 + Vector((0, HARD + 1 - c.y, 0)), Vector((c.x, top, c.z)) + side * 1.05, -flat, 0.42, 0.26, 0.1, 0.9)
             braced(part, c + side * -1.7 + Vector((0, HARD + 1 - c.y, 0)), Vector((c.x, top, c.z)) - side * 1.05, c + side * 1.7 + Vector((0, HARD + 1 - c.y, 0)), Vector((c.x, top, c.z)) + side * 1.05, flat, 0.42, 0.26, 0.1, 0.9)

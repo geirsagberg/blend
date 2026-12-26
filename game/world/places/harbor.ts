@@ -83,19 +83,19 @@ const hull = [
   part("hull", -1, -12.5, 0, 52, 11.5, 13),
   part("hull", -1, -19.2, 0, 46, 2.4, 6),
   // Rails, with the gates open.
-  part("iron", -0.65, DECK + 0.6, 7.45, 39.1, 1.2, 0.12),
-  part("iron", -4.05, DECK + 0.6, -7.45, 54.7, 1.2, 0.12),
-  ...[-1, 1].flatMap((s) => [[24.2, 6.1, 1.8, 0.2], [26.7, 5.2, 3.6, 0.38], [30, 3.4, 3.4, 0.62]].map(([x, z, wide, turn]) => angled("iron", x, FORE + 0.6, z * s, wide, 1.2, 0.12, turn * s))),
+  part("harbor_iron", -0.65, DECK + 0.6, 7.45, 39.1, 1.2, 0.12),
+  part("harbor_iron", -4.05, DECK + 0.6, -7.45, 54.7, 1.2, 0.12),
+  ...[-1, 1].flatMap((s) => [[24.2, 6.1, 1.8, 0.2], [26.7, 5.2, 3.6, 0.38], [30, 3.4, 3.4, 0.62]].map(([x, z, wide, turn]) => angled("harbor_iron", x, FORE + 0.6, z * s, wide, 1.2, 0.12, turn * s))),
   // The house, the bridge and the funnel.
   part("cream_paint", -22.4, DECK + 1.3, 0, 9.4, 2.6, 8.6),
   part("cream_paint", -20.7, DECK + 3.9, 0, 5, 2.6, 7),
   part("buff", -25.4, DECK + 5.6, 0, 2.4, 6.2, 2.4),
   // The mast, the hatch, the winch and the crane on its foot.
-  part("iron", -9.6, DECK + 8.6, 0, 0.5, 17.2, 0.5),
-  part("timber", -3.2, DECK + 0.47, 0, 7.6, 0.95, 5.1),
+  part("harbor_iron", -9.6, DECK + 8.6, 0, 0.5, 17.2, 0.5),
+  part("harbor_timber", -3.2, DECK + 0.47, 0, 7.6, 0.95, 5.1),
   part("soot", -12.6, DECK + 0.6, 0, 1.3, 1.2, 1.9),
   part("soot", 9.5, DECK + 2.6, 4.4, 3, 5.2, 3),
-  part("iron", 27.6, FORE + 0.6, 0, 1.4, 1.2, 3),
+  part("harbor_iron", 27.6, FORE + 0.6, 0, 1.4, 1.2, 3),
 ];
 function angled(surface: string, x: number, y: number, z: number, wide: number, high: number, deep: number, turn: number): Shape {
   const own = part(surface, x, y, z, wide, high, deep);
@@ -106,7 +106,7 @@ function angled(surface: string, x: number, y: number, z: number, wide: number, 
 }
 const cradles = [[24, 1.1], [13.6, 5.4], [2.8, 6.3], [-7.9, 6.3], [-18.4, 6.3], [-26.6, 1.1]].flatMap(([s, w]) => [
   part("granite", s, (HARD - 20.8) / 2, 0, 2.6, 4.2, 2.6),
-  ...[-1, 1].map((side) => part("timber", s, (HARD - 17) / 2, side * (w + 0.5), 5.6, 8, 1.4)),
+  ...[-1, 1].map((side) => part("harbor_timber", s, (HARD - 17) / 2, side * (w + 0.5), 5.6, 8, 1.4)),
 ]);
 
 const [x0, x1, z0, z1] = [-29.5, -6.5, -434.5, -414];
@@ -136,15 +136,15 @@ const house = [
 
 const [near, far] = [-453.8, -459];
 const ramp = [
-  ...[0, 1].flatMap((k) => [sloped(k, "plank", RAMP.x, 0, 3.8, 0.5), ...[-1, 1].map((s) => sloped(k, "iron", RAMP.x + s * 1.8, 1.27, 0.3, 1.3))]),
+  ...[0, 1].flatMap((k) => [sloped(k, "plank", RAMP.x, 0, 3.8, 0.5), ...[-1, 1].map((s) => sloped(k, "harbor_iron", RAMP.x + s * 1.8, 1.27, 0.3, 1.3))]),
   // Its trestles. The last carries it over the hard.
   ...[-1, 1].flatMap((s) => [
-    fixed("timber", RAMP.x + s * 1.7, -3.2, -443, 0.8, -3.2 - QUAY_TOP, 0.6),
-    fixed("timber", s < 0 ? -16.1 : -12.5, -4.6, near, 1.1, -4.6 - HARD, 1.1),
-    fixed("timber", s < 0 ? -16.6 : -11.1, -18.4, far, 1.1, 6.6, 1.2),
+    fixed("harbor_timber", RAMP.x + s * 1.7, -3.2, -443, 0.8, -3.2 - QUAY_TOP, 0.6),
+    fixed("harbor_timber", s < 0 ? -16.1 : -12.5, -4.6, near, 1.1, -4.6 - HARD, 1.1),
+    fixed("harbor_timber", s < 0 ? -16.6 : -11.1, -18.4, far, 1.1, 6.6, 1.2),
     fixed("granite", s < 0 ? -16.1 : -12.5, HARD + 1.2, near + 0.35, 2.7, 1.3, 2.7),
     fixed("granite", s < 0 ? -16.6 : -11.1, HARD + 1.2, far - 0.35, 2.6, 1.3, 2.6),
-    fixed("timber", s < 0 ? -16.4 : -11.8, -19, (near + far) / 2 - 0.4, 0.8, 0.7, 8),
+    fixed("harbor_timber", s < 0 ? -16.4 : -11.8, -19, (near + far) / 2 - 0.4, 0.8, 0.7, 8),
   ]),
 ];
 
@@ -170,7 +170,7 @@ const quay = [
   // The landing and its steps, which are low enough to run up and down.
   fixed("granite", STEPS.x - 0.9, QUAY_TOP, EDGE - STEPS.deep / 2, 1.8, 4, STEPS.deep),
   ...Array.from({ length: STEPS.count }, (_, i) => fixed("granite", STEPS.x + STEPS.tread * (i + 0.5), QUAY_TOP - STEPS.rise * (i + 1), EDGE - STEPS.deep / 2, STEPS.tread, 3, STEPS.deep)),
-  ...BOLLARDS.map(([x, z, size]) => fixed("iron", x, QUAY_TOP + size, z, 0.7 * size, size, 0.7 * size)),
+  ...BOLLARDS.map(([x, z, size]) => fixed("harbor_iron", x, QUAY_TOP + size, z, 0.7 * size, size, 0.7 * size)),
 ];
 /** Crates of oranges: which, x, z and turn, and how much larger than built. Two stand on top of others. */
 const CRATES = [[1, -18.0, -432.9, 0.04, 0.92], [1, -10.35, -431.2, -0.16, 0.92], [2, -11.0, -432.5, 0.06, 0.78], [2, -9.45, -433.4, -0.05, 1], [2, -9.5, -433.4, 0.12, 1.1, 0.6], [2, -15.3, -427.2, 0.12, 1.15], [1, -27.4, -431.4, 1.3, 1], [2, -26.6, -429.9, 1.6, 1.2]];
