@@ -75,8 +75,8 @@ export async function stand(spots: Map<string, THREE.Matrix4[]>) {
   const group = new THREE.Group();
   const merged = new Map<string, { surface: string; catch: boolean; pieces: Piece[] }>();
   const shadows = new Map<string, Piece[]>();
-  const models = await Promise.all([...spots].map(async ([variant, places]) => ({ places, ...(await partsOf(variant)) })));
-  for (const { name, parts, places } of models) {
+  const models = await Promise.all([...spots].map(async ([variant, places]) => ({ variant, places, ...(await partsOf(variant)) })));
+  for (const { variant, name, parts, places } of models) {
     const cells = Map.groupBy(places, ({ elements }) => `${Math.round(elements[12] / CELL)},${Math.round(elements[14] / CELL)}`);
     // Shadows on the hillsides are too far away to see. The models of a place cast them everywhere, unless it says otherwise.
     const ofPlace = PLACES.some((place) => name.startsWith(`${place.name}-`));
@@ -86,6 +86,7 @@ export async function stand(spots: Map<string, THREE.Matrix4[]>) {
       for (const { geometry, local, surface, options } of parts) {
         if (options.flaps || options.own || triangles(geometry) * here.length > FEW) {
           const mesh = instances(geometry, shade(surface, options), here, local);
+          mesh.name = variant;
           mesh.receiveShadow = true;
           group.add(mesh);
           continue;
@@ -121,6 +122,7 @@ export async function scatter(variant: string, places: THREE.Matrix4[], life: "m
   const { parts } = await partsOf(variant, life);
   const meshes = parts.map(({ geometry, local, surface, options }) => {
     const mesh = instances(geometry, paint(surface, options), places, local);
+    mesh.name = variant;
     mesh.castShadow = surface !== "comb_wire";
     mesh.receiveShadow = true;
     group.add(mesh);

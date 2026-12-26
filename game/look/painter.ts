@@ -6,6 +6,7 @@ import { FXAAShader } from "three/addons/shaders/FXAAShader.js";
 import { QUAY, STEAM, WATER } from "../world/level";
 import { SHADOW_LAYER } from "../world/models";
 import { AIR, LAMPS, direction } from "./air";
+import { createCosts } from "./costs";
 import { RAIN_LAYER, view } from "./drift";
 import { shared, texture } from "./paint";
 import { type Mood, WEATHERS, type Weather, type WeatherName, between } from "./weather";
@@ -299,6 +300,7 @@ export class Painter {
   private aways = new Map<THREE.Mesh, number>();
   /** How far the nearest train moved since the last frame. */
   readonly carried = new THREE.Vector3();
+  readonly costs: ReturnType<typeof createCosts>;
 
   /** `air` holds what is see-through and drawn over the world. `ahead` draws pictures that the world shows. In the middle of the world they would make the graphics card put it aside and fetch it again. */
   constructor(canvas: HTMLCanvasElement, private scene: THREE.Scene, private air: THREE.Scene, private ahead: (renderer: THREE.WebGLRenderer) => void) {
@@ -307,6 +309,8 @@ export class Painter {
     this.renderer.autoClear = false;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.autoUpdate = false;
+    this.renderer.info.autoReset = false;
+    this.costs = createCosts(this.renderer);
     // The graphics card skips what is hidden behind something solid that is drawn already. So solid things come first, and then woods and hillsides, from near to far.
     this.renderer.setOpaqueSort((a, b) => {
       const late = a.material.userData.late ?? 0;
@@ -482,7 +486,7 @@ export class Painter {
   }
 
   render(eye: THREE.PerspectiveCamera, armsEye: THREE.PerspectiveCamera, velocity: THREE.Vector3, elapsed: number) {
-    const { renderer, passes, scene, uniforms: u } = this;
+    const { renderer, passes, scene, costs, uniforms: u } = this;
     eye.updateMatrixWorld();
     u.uEye.value.setFromMatrixPosition(eye.matrixWorld);
     this.aways.clear();
@@ -493,14 +497,14 @@ export class Painter {
     this.adapted = this.adapted < 0 ? deep : this.adapted + (deep - this.adapted) * Math.min(1, elapsed * 1.6);
     u.toneMappingExposure.value = this.exposure * (1 + 0.45 * this.adapted * (1 - shared.uOpen.value));
 
-    this.ahead(renderer);
+    if (costs.pass("ahead")) this.ahead(renderer);
     renderer.setRenderTarget(this.world);
     renderer.setClearColor(0, 0);
     renderer.clear();
     // The shadow map takes a fifth of a frame. In every other frame the old one will do, since it holds where it was made.
     renderer.shadowMap.needsUpdate = this.shaded = !this.shaded;
     shared.uArmsLens.value.copy(armsEye.projectionMatrix);
-    renderer.render(scene, eye);
+    if (costs.pass("world")) renderer.render(scene, eye);
 
     const viewProjection = eye.projectionMatrix.clone().multiply(eye.matrixWorldInverse);
     u.uRay.value.copy(viewProjection).invert();
@@ -511,19 +515,89 @@ export class Painter {
     this.previous = viewProjection;
 
     const [first, second] = this.targets;
-    this.draw(passes.steam, this.half);
-    this.draw(passes.compose, first);
+    if (costs.pass("steam")) {
+      this.draw(passes.steam, this.half);
+      this.draw(passes.compose, first);
+    }
     this.falling.visible = shared.uRain.value > 0;
     renderer.setRenderTarget(first);
-    renderer.render(this.air, eye);
-    this.draw(passes.motion, second);
+    if (costs.pass("air")) renderer.render(this.air, eye);
+    if (costs.pass("motion")) this.draw(passes.motion, second);
+    renderer.setRenderTarget(second);
     const { mask } = eye.layers;
     eye.layers.set(RAIN_LAYER);
-    renderer.render(this.air, eye);
+    if (costs.pass("rain")) renderer.render(this.air, eye);
     eye.layers.mask = mask;
-    this.bloom.render(renderer, first, second, elapsed, false);
-    this.draw(passes.develop, this.developed);
-    this.draw(passes.smooth, null);
+    if (costs.pass("glow")) this.bloom.render(renderer, first, second, elapsed, false);
+    if (costs.pass("develop")) {
+      this.draw(passes.develop, this.developed);
+      this.draw(passes.smooth, null);
+    }
+    costs.endFrame();
+  }
+
+  /** What a frame costs: in all, with hardly any pixels, with plain materials and pass by pass. Then what in it has the most triangles. `draw` draws the frame. */
+  profile(draw: () => void) {
+    const { width, height } = this.renderer.getSize(new THREE.Vector2());
+    const { costs } = this;
+    const gl = this.renderer.getContext();
+    /** Waits until the graphics card has drawn everything, also what never reaches the screen when a pass is left out. */
+    const finish = () => {
+      this.renderer.readRenderTargetPixels(this.targets[1], 0, 0, 1, 1, new Uint16Array(4));
+      this.renderer.setRenderTarget(null);
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+    };
+    /** Milliseconds per frame. The card slows down when it waits, so frames are timed in a row. */
+    const time = (without = "") => {
+      costs.without = without;
+      const row = (frames: number) => {
+        const begin = performance.now();
+        for (let i = 0; i < frames; i++) draw();
+        finish();
+        return (performance.now() - begin) / frames;
+      };
+      row(4);
+      const best = Math.min(row(12), row(12));
+      costs.without = "";
+      return best;
+    };
+    const { on } = costs;
+    costs.on = false;
+    costs.take();
+    const each = time();
+    this.resize(Math.round(width / 20), Math.round(height / 20));
+    const tiny = time();
+    this.resize(width, height);
+    this.scene.overrideMaterial = new THREE.MeshBasicMaterial();
+    const plain = time();
+    this.scene.overrideMaterial = null;
+    for (let i = 0; i < 4; i++) draw();
+    costs.on = true;
+    for (let i = 0; i < 12; i++) draw();
+    const passes = costs.take();
+    costs.on = false;
+    for (const cost of passes) cost.saves = each - time(cost.pass);
+    costs.on = on;
+    draw();
+    const heaviest = new Map<string, { draws: number; triangles: number }>();
+    for (const { object, geometry } of this.renderer.renderLists.get(this.scene, 0).opaque) {
+      const mesh = object as THREE.InstancedMesh<THREE.BufferGeometry, THREE.Material>;
+      const all = (geometry!.index ?? geometry!.getAttribute("position")).count;
+      const triangles = (Math.min(geometry!.drawRange.count, all) / 3) * (mesh.isInstancedMesh ? mesh.count : 1);
+      const [{ name: surface, type }] = [mesh.material].flat();
+      const name = mesh.name || `all ${surface || type}`;
+      const sum = heaviest.get(name) ?? { draws: 0, triangles: 0 };
+      heaviest.set(name, { draws: sum.draws + 1, triangles: sum.triangles + triangles });
+    }
+    return {
+      card: gl.getParameter(gl.getExtension("WEBGL_debug_renderer_info")?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER) as string,
+      size: [width, height],
+      each,
+      tiny,
+      plain,
+      passes,
+      heaviest: [...heaviest].map(([name, sum]) => ({ name, ...sum })).sort((a, b) => b.triangles - a.triangles).slice(0, 20),
+    };
   }
 
   private draw(material: THREE.ShaderMaterial, target: THREE.WebGLRenderTarget | null) {

@@ -9,11 +9,14 @@ export type Recording = { start: Player; inputs: [steps: number, x: number, y: n
 
 /** Seconds that a recorder remembers, and steps between the moments a recording can start at. */
 const [MEMORY, PART] = [30, 120];
+/** A picture that comes later than this missed its turn on a screen with 60 pictures a second. */
+const LATE = 18;
+type Moment = { time: number; stand: number[]; yaw: number; pitch: number };
 
 /** Remembers the last seconds of play. */
 export function createRecorder() {
   let parts: { start: string; steps: number; inputs: Recording["inputs"] }[] = [];
-  let pictures: number[] = [];
+  let pictures: { ms: number; script: number; at: Moment }[] = [];
   return {
     /** Call it before every step. */
     note(player: Player, { move, yaw, pitch, jump, hook }: Input) {
@@ -24,16 +27,16 @@ export function createRecorder() {
       if (last && last[1] === move.x && last[2] === move.y && last[3] === yaw && last[4] === pitch && last[5] === jump && last[6] === hook) last[0]++;
       else part.inputs.push([1, move.x, move.y, yaw, pitch, jump, hook]);
     },
-    /** Call it for every picture, with the seconds since the one before. */
-    picture(elapsed: number) {
-      pictures = [...pictures, elapsed * 1000].slice(-120 * MEMORY);
+    /** Call it after every picture, with the milliseconds since the one before and the milliseconds of script it took. */
+    picture(ms: number, script: number, { time, position, yaw, pitch }: Player) {
+      pictures.push({ ms, script, at: { time, stand: position.toArray(), yaw, pitch } });
+      if (pictures.length > 120 * MEMORY) pictures.shift();
     },
     recording: (): Recording | null => (parts.length ? { start: JSON.parse(parts[0].start), inputs: parts.flatMap(({ inputs }) => inputs) } : null),
-    /** Milliseconds between pictures. */
+    /** Milliseconds between pictures, and where the slowest ones were. */
     pace() {
-      const sorted = pictures.toSorted((a, b) => a - b);
-      const at = (share: number) => Number(sorted[Math.floor(share * (sorted.length - 1))]?.toFixed(1));
-      return { median: at(0.5), slowest: at(1) };
+      const sorted = pictures.toSorted((a, b) => b.ms - a.ms);
+      return { pictures: sorted.length, median: sorted[sorted.length >> 1]?.ms, late: sorted.filter(({ ms }) => ms > LATE).length, slowest: sorted.slice(0, 8) };
     },
   };
 }

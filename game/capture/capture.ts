@@ -5,6 +5,7 @@
 //   bun run capture --still 1.2,3.5 --out folder [--yaw 0 --pitch -1] [--stand 0,40,10]
 //   bun run capture --speed 2,12,18          frame times
 //   bun run capture --slowest 10             the views in the whole game that take longest
+//   bun run capture --profile --stand 0,40,10 --yaw 0 --pitch 0    what each pass and model costs there. With --place, in every view of a place.
 //   bun run capture --compare leap,street --out folder   every weather side by side, one sheet per view
 //   bun run capture --place harbor --out folder   every view of a place, beside its painting, with its frame time
 //   bun run capture --tour harbor --out clip.mp4  a run through a place
@@ -16,13 +17,15 @@ import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { $ } from "bun";
 import { chromium } from "playwright-core";
+import { costTable } from "../look/costs";
+import type { WeatherName } from "../look/weather";
 import { serve } from "../serve";
-import { PLACES } from "../world/places";
+import { PLACES, type View } from "../world/places";
 import { TOURS } from "./tours";
 
 const text = { type: "string" } as const;
-const { values } = parseArgs({ options: { from: text, to: text, out: text, still: text, speed: text, slowest: text, compare: text, weather: text, yaw: text, pitch: text, stand: text, size: text, place: text, tour: text, map: text } });
-const [width, height] = (values.size ?? (values.still || values.speed || values.slowest || values.compare || values.place ? "1600x900" : "1920x1080")).split("x").map(Number);
+const { values } = parseArgs({ options: { from: text, to: text, out: text, still: text, speed: text, slowest: text, compare: text, weather: text, yaw: text, pitch: text, stand: text, size: text, place: text, tour: text, map: text, profile: { type: "boolean" } } });
+const [width, height] = (values.size ?? (values.still || values.speed || values.slowest || values.compare || values.place || values.profile ? "1600x900" : "1920x1080")).split("x").map(Number);
 const address = () => `${server.url}capture?${new URLSearchParams({ ...(values.weather && { weather: values.weather }), ...(values.tour && { tour: values.tour }) })}`;
 /** Moments on the route that show what a weather has to handle. */
 const VIEWS: Record<string, number> = { terrace: 0.6, leap: 14, street: 16.6, train: 21 };
@@ -72,6 +75,15 @@ if (values.map) {
   const { views, worst } = await page.evaluate(async ([count, w, h]) => (await window.ready).slowest(count, w, h), [Number(values.slowest), width, height] as const);
   console.log(`The slowest of ${views} views`);
   for (const { view, each } of worst) console.log(`${each.toFixed(1)} ms  --weather=${view.weather} --stand=${view.stand.map((v) => v.toFixed(1)).join()} --yaw=${view.yaw.toFixed(2)} --pitch=${view.pitch}`);
+} else if (values.profile) {
+  await page.goto(address());
+  const place = PLACES.find(({ name }) => name === values.place);
+  const spot: View = { stand: (values.stand ?? "").split(",").map(Number) as View["stand"], yaw: Number(values.yaw ?? 0), pitch: Number(values.pitch ?? 0), weather: (values.weather as WeatherName) ?? "clear" };
+  for (const [name, view] of Object.entries(place?.views ?? { [values.stand ?? ""]: spot })) {
+    const { each, tiny, plain, size, card, passes, heaviest } = await page.evaluate(async ([view, w, h]) => (await window.ready).profile(view, w, h), [view, width, height] as const);
+    console.log(`\n${name}  ${each.toFixed(1)} ms, ${tiny.toFixed(1)} with hardly any pixels, ${plain.toFixed(1)} with plain materials  ${size.join("x")}  ${card}\n${costTable(passes)}\n`);
+    for (const { name, draws, triangles } of heaviest) console.log(`${(triangles / 1000).toFixed(0).padStart(6)}k triangles  ${String(draws).padStart(4)} draws  ${name}`);
+  }
 } else if (values.place) {
   const out = values.out ?? scratch;
   await mkdir(out, { recursive: true });

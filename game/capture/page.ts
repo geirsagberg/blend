@@ -92,6 +92,13 @@ async function start() {
       await send("/still", await new Promise<Blob>((done) => canvas.toBlob((blob) => done(blob!))));
       return each;
     },
+    /** What a picture costs to draw from a spot, and what in it costs the most. */
+    async profile(view: View, width: number, height: number) {
+      game.resize(width, height, view.fov);
+      if (view.at !== undefined) game.player.time = view.at - 61 / FPS;
+      look(view, 40, 1);
+      return game.profile();
+    },
     /** The same moment in every weather, side by side. */
     async compare(at: number, width: number, height: number) {
       game.resize(width, height);

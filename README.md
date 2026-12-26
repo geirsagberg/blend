@@ -20,6 +20,7 @@ To play locally, run `bun install`, then `bun run play` and open the address it 
 | 0 | Let the weather change along the route |
 | P | Pause. The mouse draws on the picture, C clears the drawing, S saves a screenshot and R [reports to an agent](#reports). |
 | H | Show or hide the help on screen |
+| F | Show or hide [what a frame costs](#frame-costs) |
 
 The route starts on a terrace above the steam. Leap off, swing down through it, land on the train below and ride back up. The orchard line, on green pylons to the left of the pitch, is the fast way to the quay and home again. West of the orchards, fog combs and dancing lids lead down to the harbor through open air, and lamps on steam bags lead on along the channel to the weir. They all give under Pim and spring back.
 
@@ -34,7 +35,21 @@ Pause with P, circle what is wrong, press R and type a line. `bun run play` keep
 
 - `picture.png` is the picture with the drawing on it.
 - `report.json` says where Pim is, and which material, solid box and models are behind each stroke. `again` is the command that takes the picture again.
+- `pace` in `report.json` lists the slowest pictures of the last thirty seconds, with where Pim stood, and `cost` is a [profile](#frame-costs) of the paused picture on the player’s own machine.
 - `replay.json` holds the last thirty seconds of input. `bun run replay reports/<report>` plays them again step for step, and `replay` in [`replay.ts`](game/replay.ts) does the same in a test.
+
+### Frame costs
+
+`bun run capture --profile` measures a spot or every view of a place, and `--slowest` finds the spots worth measuring.
+
+- `saves` is how much faster a frame gets without a pass. The passes overlap on the graphics card, so together they save more than a whole frame. Without `world` there are no shadows either.
+- With plain materials, what is missing is the cost of coloring the world: the shaders in [`paint.ts`](game/look/paint.ts), and how much of the picture they cover.
+- With hardly any pixels, what is left is mostly the cost of handing over the draws. The processor does that while the graphics card works, so it only slows a frame down when it takes longer than the rest.
+- `script` is the time of the processor. `game` is movement, animation and everything else before the drawing starts.
+- Shadows are made in every other frame, and their numbers are averages.
+- Below the passes stand the models with the most triangles in view. Those named `all` are merged by surface.
+
+F shows the passes while playing, and how many pictures came late. What the graphics card needs is only in a profile, since it slows its clock when it has time to spare.
 
 ## Look and sound
 

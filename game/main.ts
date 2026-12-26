@@ -1,6 +1,7 @@
 import { DefaultLoadingManager, Vector3 } from "three";
 import { createGame } from "./game";
 import type { Input } from "./movement/player";
+import { costTable } from "./look/costs";
 import { createInk, download } from "./pause";
 import { createRecorder, createReport } from "./report";
 import { WEATHERS, type WeatherName, rainIn, weatherFrom } from "./look/weather";
@@ -69,6 +70,15 @@ const spot = () => {
   return `blend x${x.toFixed(1)} y${y.toFixed(1)} z${z.toFixed(1)} yaw${degrees(input.yaw)} pitch${degrees(input.pitch)} ${game.weather.to}`;
 };
 
+/** What a frame costs, twice a second. */
+const readout = document.querySelector("pre")!;
+setInterval(() => {
+  if (readout.hidden || mode !== "playing") return;
+  const { median, late, slowest } = recorder.pace();
+  const passes = game.costs.take();
+  if (passes.length) readout.textContent = `${median.toFixed(1)} ms between pictures, at most ${slowest[0].ms.toFixed(1)}, ${late} late in 30 s\n${costTable(passes)}`;
+}, 500);
+
 const form = document.querySelector("form")!;
 const field = form.querySelector("input")!;
 const ask = (text: string, open: boolean) => {
@@ -80,7 +90,7 @@ const ask = (text: string, open: boolean) => {
 const report = async (note: string) => {
   const files = {
     "picture.png": await ink.picture(),
-    "report.json": new Blob([JSON.stringify({ ...createReport(game, note, ink.marks()), pace: recorder.pace() }, (_, value) => (typeof value === "number" ? Number(value.toFixed(3)) : value), 1)], { type: "application/json" }),
+    "report.json": new Blob([JSON.stringify({ ...createReport(game, note, ink.marks()), pace: recorder.pace(), cost: game.profile() }, (_, value) => (typeof value === "number" ? Number(value.toFixed(3)) : value), 1)], { type: "application/json" }),
     "replay.json": new Blob([JSON.stringify(recorder.recording())], { type: "application/json" }),
   };
   const body = new FormData();
@@ -107,6 +117,7 @@ document.addEventListener("keydown", (event) => {
   event.preventDefault();
   if (event.repeat) return;
   if (event.code === "KeyH") document.body.classList.toggle("quiet");
+  if (event.code === "KeyF") game.costs.on = !(readout.hidden = !readout.hidden);
   const picked = Object.keys(WEATHERS)[Number(event.key) - 1] as WeatherName | undefined;
   const weather = picked || event.key === "0";
   if (weather) game.keepWeather(picked);
@@ -143,19 +154,21 @@ document.addEventListener("mousemove", (event) => {
 const axis = (minus: string[], plus: string[]) => Number(plus.some((k) => held.has(k))) - Number(minus.some((k) => held.has(k)));
 let last = performance.now();
 const frame = (now: number) => {
-  const elapsed = Math.min(0.1, (now - last) / 1000);
+  const between = now - last;
+  const elapsed = Math.min(0.1, between / 1000);
   last = now;
   requestAnimationFrame(frame);
   if (mode === "paused") return;
+  const begin = performance.now();
   input.move.x = axis(["KeyA", "ArrowLeft"], ["KeyD", "ArrowRight"]);
   input.move.y = axis(["KeyS", "ArrowDown"], ["KeyW", "ArrowUp"]);
   input.jump = held.has("Space") || tapped.has("Space");
   tapped.clear();
-  recorder.picture(elapsed);
   const events = game.frame(elapsed, (player) => {
     recorder.note(player, input);
     return input;
   });
+  if (mode === "playing") recorder.picture(between, performance.now() - begin, game.player);
   if (sound && mode === "playing") sound.update(game.player, events, sound.context.currentTime, rainIn(game.weather));
 };
 requestAnimationFrame(frame);

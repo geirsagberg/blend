@@ -83,6 +83,9 @@ export async function createGame(canvas: HTMLCanvasElement, keep?: WeatherName, 
       if (name) forecast.keep(name);
       painter.settle();
     },
+    costs: painter.costs,
+    /** What the last picture costs to draw. */
+    profile: () => painter.profile(() => painter.render(eye, armsEye, player.velocity, 1 / 60)),
     /** What is at a spot in the picture, from -1 to 1 across it and up it: what is drawn there, and the solid box behind it. */
     seen(x: number, y: number) {
       caster.setFromCamera(new THREE.Vector2(x, y), eye);
@@ -106,6 +109,7 @@ export async function createGame(canvas: HTMLCanvasElement, keep?: WeatherName, 
     },
     /** Moves the game on by real time and draws it. `play` is asked for input before every step. Returns what happened. */
     frame(elapsed: number, play: (player: Player) => Input, draw = true) {
+      painter.costs.pass("game");
       const events: Event[] = [];
       spare = Math.min(spare + elapsed, 0.1);
       while (spare >= STEP) {
