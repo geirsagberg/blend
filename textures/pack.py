@@ -90,13 +90,19 @@ def lilac(light):
     detail = level - cv2.GaussianBlur(level, (0, 0), 70)
     detail /= np.sqrt(cv2.GaussianBlur(detail * detail, (0, 0), 120)) + 0.02
     around, up = np.meshgrid((np.arange(wide) + 0.5) / wide * 360 - 180, (90 - 180 * (np.arange(rows) + 0.5) / high).clip(0, 90))
-    # The best clouds of the picture are turned to face down the estuary, and mirrored behind.
-    fold = np.abs((around / 1.15 + 90) % 360 - 180) - 90
-    look = lambda p, u, v: cv2.remap(p, u.astype(np.float32), v.astype(np.float32), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
-    cloud = look(detail, ((fold * 0.72 - 32) / 360 + 0.5) * wide, (0.5 - (up * 0.92 + 5) / 180) * high)[..., None]
-    # The second layer is mirrored elsewhere, so that no pattern shows.
-    fold = np.abs((around / 1.1 + 20) % 360 - 180) - 90
-    cloud = 0.62 * cloud + 0.62 * look(detail, ((fold * 1.15 + 60) / 360 + 0.5) * wide, (0.5 - (up * 1.5 % 90 * 0.7 + 12) / 180) * high)[..., None]
+    look = lambda u, v: cv2.remap(detail, ((u / 360 + 0.5) * wide).astype(np.float32), ((0.5 - v / 180) * high).astype(np.float32), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+
+    def clouds(around):
+        # The best clouds of the picture are turned to face down the estuary, and mirrored behind.
+        first = look((np.abs((around / 1.15 + 90) % 360 - 180) - 90) * 0.72 - 32, up * 0.92 + 5)
+        # The second layer is mirrored elsewhere, so that no pattern shows.
+        second = look((np.abs((around / 1.1 + 20) % 360 - 180) - 90) * 1.15 + 60, (90 - np.abs(90 - up * 1.5)) * 0.7 + 12)
+        return 0.62 * (first + second)
+
+    # Behind, where the picture closes, its two ends run into each other.
+    close = ((np.abs(around) - 140) / 40).clip(0, 1)
+    close = (0.5 * close * close * (3 - 2 * close))
+    cloud = (clouds(around) * (1 - close) + clouds(around - 360 * np.sign(around)) * close)[..., None]
     off = (around + 12 + 180) % 360 - 180
     glow = lambda across, middle, tall: np.exp(-((off / across) ** 2) - ((up - middle) / tall) ** 2)[..., None]
     lit = 1 / (1 + np.exp(-(cloud - 1.2 + 0.9 * glow(60, 4, 22)) * 3))

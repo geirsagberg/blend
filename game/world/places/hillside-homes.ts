@@ -304,7 +304,7 @@ function layOut(tools: Tools) {
   // ---------------------------------------------------------------- the land
   {
     const DEEP = 2.5;
-    for (let z = -10; z > -180; z -= DEEP) {
+    for (let z = -17.5; z > -172; z -= DEEP) {
       const cut = z <= GULLY.to && z > GULLY.from ? GULLY.deep : 0;
       const ridge = ridgeAt(cut ? (GULLY.from + GULLY.to) / 2 : z - DEEP / 2);
       const whole = ((ridge - HILL_FOOT) * Math.hypot(1, SLOPE)) / 2;
@@ -570,30 +570,30 @@ function layOut(tools: Tools) {
     if (z < GULLY.from - 3 || z > GULLY.to + 3) oak(x, z, 0.5 + roll() * 0.35);
   }
   // Along the ridge they stand one by one, with sky between the crowns.
-  for (let z = -11; z > -171; z -= 9 + roll() * 7) {
+  for (let z = -20; z > -171; z -= 6.5 + roll() * 5) {
     if (z < GULLY.from - 1.5 || z > GULLY.to + 1.5) oak(ridgeAt(z) - roll() * 3, z, 0.85 + roll() * 0.45);
   }
   // Undergrowth covers the ground between them.
   for (let i = 0; i < 170; i++) {
-    const z = -12 - roll() * 158;
+    const z = -20 - roll() * 150;
     const x = ridgeAt(z) - 22 + roll() * 18;
     if (z < GULLY.from - 1 || z > GULLY.to + 1) put("bush", { x, y: hillAt(x) - 0.3, z, turn: roll() * 6, scale: 1.3 + roll() * 1.4 });
   }
   // The plain trees of the other hills cover the slope behind it, lower down so that they do not fill the gaps.
   for (let i = 0; i < 120; i++) {
-    const z = -8 - roll() * 162;
+    const z = -20 - roll() * 150;
     const down = 17 + roll() * 20;
     put("far-tree", { x: ridgeAt(z) + down, y: hillAt(ridgeAt(z) - down) - 1.2, z, turn: roll() * 6, scale: 1.1 + roll() * 0.7 });
   }
   // South of the gully the ridge climbs fast. Trees stand on every step of its back.
   for (let i = 0; i < 70; i++) {
-    const z = -14 - roll() * 40;
+    const z = -20 - roll() * 34;
     const back = 9 + roll() * 16;
     put("far-tree", { x: ridgeAt(z) + back, y: hillAt(ridgeAt(z) - back) - 1.5, z, turn: roll() * 6, scale: 0.9 + roll() * 0.8 });
   }
   // Shrubs hang where one step of the ridge meets the next.
   for (let i = 0; i < 90; i++) {
-    const z = -12.5 - 2.5 * Math.floor(roll() * 15);
+    const z = -20 - 2.5 * Math.floor(roll() * 12);
     const [high, low] = [ridgeAt(z + 1.25), ridgeAt(z - 1.25)];
     const x = low + roll() * 26;
     const [y0, y1] = [hillAt(2 * low - x), hillAt(Math.min(x, 2 * high - x))];
@@ -783,7 +783,9 @@ const shapes: Record<string, Shape[]> = {
 
 export const hillsideHomes: Place = {
   name: NAME,
-  area: [111, 262, -172, -18],
+  // Out to the edge of the land, so that no other hill stands behind the ridge.
+  area: [111, 400, -172, -18],
+  ground: (x, z) => hillAt(Math.min(x, 2 * ridgeAt(z) - x)),
   weather: "sunset",
   views: {
     wide: { stand: [140.4, 16.8, -28.6], yaw: -0.39, pitch: -0.12, weather: "sunset" },

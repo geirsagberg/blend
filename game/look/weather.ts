@@ -38,7 +38,7 @@ export const WEATHERS = {
   storm: {
     sky: "storm", turn: 0.1, skyColor: [0.65, 0.96, 1.02], skyPower: 0.5, drama: 2.1,
     sun: { around: 35, up: 38, color: [0.75, 0.95, 0.95], power: 0.35 },
-    haze: 2.4, steam: 0.6, rain: 1, wet: 1, lamps: 1.25, exposure: 1.1,
+    haze: 0.75, steam: 0.6, rain: 1, wet: 1, lamps: 1.25, exposure: 1.1,
   },
   afternoon: {
     sky: "afternoon", turn: 0.0, skyColor: [1.0, 0.97, 0.95], skyPower: 0.8, drama: 1,
@@ -55,7 +55,7 @@ export const WEATHERS = {
     sky: "lilac", turn: 0, skyColor: [1.05, 1.0, 1.06], skyPower: 0.29, drama: 1,
     sun: { around: -12, up: 10, color: [1.0, 0.46, 0.13], power: 4.5 },
     haze: 2.4, steam: 0.08, rain: 0, wet: 0.45, lamps: 1.2, exposure: 0.95, fill: 2.6,
-    veil: { from: 85, color: [0.44, 0.4, 0.68] }, windows: [0.55, 0.4, 0.2], disc: 0,
+    veil: { from: 85, color: [0.44, 0.4, 0.68] }, windows: [1.5, 0.88, 0.32], disc: 0,
   },
 } satisfies Record<string, Weather>;
 
