@@ -78,14 +78,14 @@ const walk = (surface: string, a: Point, b: Point, half: number) => [beam(surfac
 /** The ramp is steep down to its bend, and almost level from there to the deck. */
 const RAMP = { x: -14, from: -430.5, bend: -446.5, to: -466.4 };
 const GANGWAY: Point[] = [[-86.6, QUAY_TOP, -441], [-54.6, DECK + 0.05, -481.4]];
-/** A leaning leg of a trestle or a cradle, and the pad of stone it stands on. */
-const leg = (foot: Point, head: Point, thick: number, pad: number) => [beam("harbor_timber", foot, head, thick, thick, thick / 2), part("granite", foot[0], (HARD + foot[1]) / 2, foot[2], pad, foot[1] - HARD, pad)];
+/** A leaning leg of a trestle or a cradle, and the stone it stands on, down to `under`. */
+const leg = (foot: Point, head: Point, thick: number, pad: number, under = HARD) => [beam("harbor_timber", foot, head, thick, thick, thick / 2), part("granite", foot[0], (under + foot[1]) / 2, foot[2], pad, foot[1] - under, pad)];
 const gangway = () => {
   const [a, b] = GANGWAY.map((at) => new Vector3(...at));
   const side = new Vector3(b.z - a.z, 0, a.x - b.x).normalize();
   const trestles = [0.2, 0.42, 0.64, 0.84].flatMap((t) => {
     const top = a.clone().lerp(b, t).add(new Vector3(0, -0.6, 0));
-    return [-1, 1].flatMap((s) => leg(top.clone().setY(HARD + 1).addScaledVector(side, s * 1.7).toArray(), top.clone().addScaledVector(side, s * 1.05).toArray(), 0.42, 1.64));
+    return [-1, 1].flatMap((s) => leg(top.clone().setY(HARD + 1).addScaledVector(side, s * 1.7).toArray(), top.clone().addScaledVector(side, s * 1.05).toArray(), 0.42, 1.9, HARD - 3));
   });
   return [...walk("stair", GANGWAY[0], GANGWAY[1], 1.3), ...trestles];
 };
