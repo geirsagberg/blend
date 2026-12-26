@@ -49,6 +49,7 @@ SKIES = {
     "afternoon": "table_mountain_2_puresky",
     "dusk": "belfast_sunset_puresky",
     "lilac": "evening_road_01_puresky",
+    "harvest": "kloppenheim_06_puresky",
 }
 # The brightest light a sky can hold. The sun itself is a lamp in the game.
 SKY_RANGE = 8.0
@@ -267,34 +268,9 @@ def spray(high=1032, wide=4096):
     return air + (clouds - air) * fade(cover * 0.92)
 
 
-def harvest(high=1032, wide=4096):
-    """The sky of the orchard paintings: deep blue, with small white clouds that the wind has combed into slanting streaks."""
-    up = np.radians(90 - 90 * (np.arange(high) + 0.5) / (high - 8)).clip(0.004)[:, None]
-    around = (2 * np.pi * ((np.arange(wide) + 0.5) / wide - 0.5))[None, :]
-    height = np.sin(up)
-    # The clouds lie on a flat ceiling, and the wind blows along it from the left of the estuary.
-    out = np.cos(up) / (height + 0.16)
-    along, across = out * np.cos(around + 1.2), out * np.sin(around + 1.2)
-    layer = lambda picture, a, b: cv2.remap(picture.astype(np.float32), *[((v * SIZE) % SIZE).astype(np.float32) for v in (along * a + 0.3, across * b + 0.6)], cv2.INTER_LINEAR, borderMode=cv2.BORDER_WRAP)
-    bend = 0.05 * (layer(cloud(41, 1, 5), 0.2, 0.3) - 0.5)
-    along, across = along + bend, across + 2 * bend
-    banks = layer(cloud(42, 3, 14, 1.2), 0.16, 0.22)
-    streaks = 0.42 * layer(cloud(43, 8, 60, 1.3), 0.2, 0.7) + 0.38 * layer(cloud(44, 8, 160, 1.1), 0.24, 1.3) + 0.2 * layer(cloud(45, 12, 300, 1), 0.8, 2)
-    cover = step(0.52, 0.78, streaks + 1.1 * (banks - 0.54)) * step(0.015, 0.14, height)
-    rgb = lambda *c: np.array(c)[None, None, :]
-    fade = lambda v: np.broadcast_to(v, (high, wide))[..., None]
-    air = rgb(0.035, 0.15, 0.62) + (rgb(0.13, 0.36, 0.95) - rgb(0.035, 0.15, 0.62)) * fade(np.exp(-height * 3.2))
-    air = air + (rgb(0.62, 0.78, 1.0) - air) * fade(np.exp(-height * 14)) * 0.8
-    lit = rgb(1.5, 1.36, 1.2) + (rgb(0.72, 0.8, 1.05) - rgb(1.5, 1.36, 1.2)) * fade(step(0.62, 0.8, streaks)) * 0.35
-    return air + (lit - air) * fade(cover * 0.85)
-
-
-def pack_painted(name):
-    half = PAINTED[name]()
-    return f"sky-{name}: {save(f'sky-{name}', 255 * np.sqrt(np.clip(half / half.mean() / SKY_RANGE, 0, 1)), 55)} kB, made here"
-
-
-PAINTED = {"spray": spray, "harvest": harvest}
+def pack_spray():
+    half = spray()
+    return f"sky-spray: {save('sky-spray', 255 * np.sqrt(np.clip(half / half.mean() / SKY_RANGE, 0, 1)), 55)} kB, made here"
 
 
 def pack_made(name, make):
@@ -308,8 +284,8 @@ def pack_made(name, make):
 
 
 def pack(name):
-    if name.removeprefix("sky-") in PAINTED:
-        return pack_painted(name.removeprefix("sky-"))
+    if name == "sky-spray":
+        return pack_spray()
     if name in MADE:
         return pack_made(name, MADE[name])
     if name == "ebb":
@@ -318,7 +294,7 @@ def pack(name):
 
 
 if __name__ == "__main__":
-    wanted = sys.argv[1:] or [*MATERIALS, *MADE, *SKIES, "ebb", *PAINTED]
+    wanted = sys.argv[1:] or [*MATERIALS, *MADE, *SKIES, "ebb", "sky-spray"]
     with ThreadPoolExecutor(6) as pool:
         for line in pool.map(pack, wanted):
             print(line, flush=True)
