@@ -8,16 +8,19 @@ import type { Shape } from "../shapes";
 import { hillsideHomes } from "./hillside-homes";
 import { marketStreet } from "./market-street";
 import { baths } from "./baths";
+import { weir } from "./weir";
 
 /** A spot to look from. `stand` is where the feet are, and the angles are in radians.
  * `at` is the moment of its picture in seconds, which decides where the trains are. */
-export type View = { stand: [number, number, number]; yaw: number; pitch: number; weather: WeatherName; at?: number };
+export type View = { stand: [number, number, number]; yaw: number; pitch: number; weather: WeatherName; at?: number; fov?: number };
 export type Place = {
   name: string;
   /** Its ground on the map: x from and to, then z from and to. The rest of the city stays out of it. */
   area: [number, number, number, number];
   /** The spots its paintings are seen from. `?place=` starts a game at the first. */
   views: Record<string, View>;
+  /** How high its land lies, also a little beyond its area, where the hills run on from it. Without this they meet it with a plain slope. */
+  ground?(x: number, z: number): number;
   /** The weather that comes when Pim arrives on foot or by cable. */
   weather?: WeatherName;
   /** What its streets do to any weather. It gathers on the way down between the houses. */
@@ -28,8 +31,6 @@ export type Place = {
   carries?(at: Vector3): boolean;
   /** Where the city leaves out its ground, because the place digs deeper: x from and to, then z from and to. */
   dug?: [number, number, number, number];
-  /** How high its land is. The hills around it take over from there. Without it the land is the plain slope. */
-  ground?(x: number, z: number): number;
   /** Boxes that piers of the rest of the city may stand on here. */
   floors?: Box[];
   /** The solid parts of its own models. */
@@ -43,6 +44,7 @@ export const PLACES: Place[] = [
   marketStreet,
   hillsideHomes,
   baths,
+  weir,
   harbor,
 ];
 

@@ -18,7 +18,7 @@ export type Surface = {
   /** How wet it stays when the weather is dry. Above 1, water stands on more of it. */
   soaked?: number;
   /** A surface with a pattern of its own, drawn in `paint.ts`. */
-  kind?: "room" | "facade" | "petal" | "pitch" | "water" | "harlequin" | "leaf" | "pool" | "hall" | "net" | "mark" | "stucco" | "slope" | "canopy" | "blocks" | "parlor" | "sand" | "house" | "slates" | "lamplit" | "paved" | "formed";
+  kind?: "room" | "facade" | "petal" | "pitch" | "water" | "harlequin" | "leaf" | "pool" | "hall" | "net" | "mark" | "stucco" | "slope" | "canopy" | "blocks" | "parlor" | "sand" | "house" | "slates" | "lamplit" | "paved" | "formed" | "swell" | "wet";
 };
 
 const concrete = { map: "concrete", tile: 2.6, rough: 0.86, stain: 0.7 };
@@ -235,6 +235,22 @@ export const SURFACES: Record<string, Surface> = {
   room_cloth: { ...cloth, color: "#cdb48c", kind: "lamplit" },
   room_leaf: { color: "#a89a34", rough: 0.6, kind: "lamplit" },
   room_dark: { color: "#24140e", rough: 0.6, kind: "lamplit" },
+  weir_lime: { map: "boards", tile: 3, color: "#dccbaa", rough: 0.82, stain: 0.5, glow: 0.012 },
+  /** The inside of the arches, warm with the sun that the basin throws up. */
+  weir_soffit: { map: "boards", tile: 3, color: "#a89070", rough: 0.8, stain: 0.5, glow: 0.02 },
+  /** The basin path and the wall it stands on. */
+  weir_path: { ...concrete, tile: 3.4, color: "#83827e", stain: 0.5, kind: "wet" },
+  weir_kerb: { ...concrete, tile: 2, color: "#a09682", rough: 0.7, bump: 1.8, stain: 0.6, kind: "wet" },
+  /** Dark steel that the spray keeps wet. */
+  weir_rail: { map: "paint", tile: 0.6, color: "#5e6167", rough: 0.32, metal: 0.25, bump: 1.4, rust: 0.35 },
+  weir_sea: { color: "#0c2c38", rough: 0.12, kind: "swell" },
+  /** Sheltered water has smaller waves. */
+  weir_basin: { color: "#0a2a30", rough: 0.1, tile: 0.3, kind: "swell" },
+  /** Split bedrock beside the path, grayer than the hill. */
+  weir_rock: { map: "cliff", tile: 9, color: "#85888c", rough: 0.9, bump: 3, kind: "slope" },
+  weir_leaf: { ...leaf, color: "#a9ab3e" },
+  weir_leaf_dark: { ...leaf, color: "#5c6f2f" },
+  weir_flower: { ...leaf, color: "#f6f3e6" },
   net: { color: "#2f3a36", rough: 0.8, kind: "net" },
   pitch: { color: "#4a5b3a", rough: 0.95, kind: "pitch" },
   teal: { color: "#1f6f70", rough: 0.06, kind: "pool" },

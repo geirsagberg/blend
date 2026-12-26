@@ -52,6 +52,7 @@ export async function createGame(canvas: HTMLCanvasElement, keep?: WeatherName, 
   head.step(player, STEP);
   const before = { position: head.position.clone(), roll: 0, fov: 70 };
   let input: Input = { move: { x: 0, y: 0 }, yaw: 0, pitch: 0, jump: false, hook: false };
+  let fixedFov: number | undefined;
   let spare = 0;
   let pierced = 99;
   let noticed = 0;
@@ -77,7 +78,8 @@ export async function createGame(canvas: HTMLCanvasElement, keep?: WeatherName, 
       if (name) forecast.keep(name);
       painter.settle();
     },
-    resize(width: number, height: number) {
+    resize(width: number, height: number, fov?: number) {
+      fixedFov = fov;
       painter.resize(width, height);
       eye.aspect = armsEye.aspect = width / height;
       armsEye.updateProjectionMatrix();
@@ -103,7 +105,7 @@ export async function createGame(canvas: HTMLCanvasElement, keep?: WeatherName, 
       const t = spare / STEP;
       eye.position.lerpVectors(before.position, head.position, t);
       eye.rotation.set(input.pitch, input.yaw, before.roll + (head.roll - before.roll) * t);
-      eye.fov = before.fov + (head.fov - before.fov) * t;
+      eye.fov = fixedFov ?? before.fov + (head.fov - before.fov) * t;
       eye.updateProjectionMatrix();
       eye.updateMatrixWorld();
       painter.setWeather(forecast.now.from, forecast.now.to, forecast.now.blend, moodAt(eye.position));

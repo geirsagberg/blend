@@ -36,6 +36,13 @@ export type Weather = {
   disc?: number;
 };
 
+/** A clear evening by the falling water. Little light and a long exposure keep the low sun from flooding the picture. */
+const spray: Weather = {
+  sky: "spray", turn: 0.1, skyColor: [1, 1, 1], skyPower: 0.13, drama: 1.25,
+  sun: { around: -36, up: 12, color: [1, 0.55, 0.21], power: 0.9 },
+  haze: 0.07, steam: 0, rain: 0, wet: 0.5, lamps: 0.2, exposure: 3.1,
+};
+
 export const WEATHERS = {
   storm: {
     sky: "storm", turn: 0.1, skyColor: [0.65, 0.96, 1.02], skyPower: 0.5, drama: 2.1,
@@ -71,6 +78,9 @@ export const WEATHERS = {
     haze: 2.4, steam: 0.08, rain: 0, wet: 0.45, lamps: 1.2, exposure: 0.95, fill: 2.6,
     veil: { from: 85, color: [0.44, 0.4, 0.68] }, windows: [1.5, 0.88, 0.32], disc: 0,
   },
+  spray,
+  /** The same evening as the harbor sees it, with the sun out over the sea. */
+  swell: { ...spray, turn: -0.058, skyPower: 0.17, sun: { ...spray.sun, around: 21 } },
 } satisfies Record<string, Weather>;
 
 export type WeatherName = keyof typeof WEATHERS;

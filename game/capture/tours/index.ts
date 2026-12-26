@@ -4,6 +4,7 @@ import type { Input, Player } from "../../movement/player";
 import { hillsideHomes } from "./hillside-homes";
 import { marketStreet } from "./market-street";
 import { baths } from "./baths";
+import { weirTour } from "./weir";
 
 /** Where a run starts, how long it is in seconds, and who plays it. */
 export type Tour = { start: [number, number, number]; length: number; createBot(): (player: Player) => Input };
@@ -11,5 +12,6 @@ export const TOURS: Record<string, Tour> = {
   "market-street": marketStreet,
   "hillside-homes": hillsideHomes,
   baths,
+  weir: weirTour,
   harbor: harborTour,
 };

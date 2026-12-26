@@ -234,6 +234,40 @@ def canvas():
 MADE = {"crackle": crackle, "canvas": canvas}
 
 
+def spray(high=1032, wide=4096):
+    """The sky of the weir paintings: rows of small clouds that run out from a low sun, cream and orange on deep blue. The sun is in the middle."""
+    up = np.radians(90 - 90 * (np.arange(high) + 0.5) / (high - 8)).clip(0.004)[:, None]
+    around = (2 * np.pi * ((np.arange(wide) + 0.5) / wide - 0.5))[None, :]
+    near = np.cos(up) * np.cos(around) * np.cos(np.radians(12)) + np.sin(up) * np.sin(np.radians(12))
+    # The clouds lie on a flat ceiling, stretched along the wind, so that they run together towards the horizon.
+    out = 1 / np.tan(up + 0.05)
+    along, across = out * np.cos(around - 0.35), out * np.sin(around - 0.35)
+    layer = lambda picture, a, b, on: cv2.remap(picture.astype(np.float32), *[((v * SIZE) % SIZE).astype(np.float32) for v in ((along + on) * a + 0.3, across * b + 0.6)], cv2.INTER_LINEAR, borderMode=cv2.BORDER_WRAP)
+    pictures = cloud(31, 2, 10, 1.2), cloud(32, 4, 60, 1.7), cloud(33, 10, 120, 1.5)
+    far = np.exp(-6 * up)
+    body = lambda on: 0.38 * layer(pictures[0], 0.07, 0.17, on) + (0.42 * layer(pictures[1], 0.12, 0.36, on) + 0.2 * layer(pictures[2], 0.2, 0.6, on)) * (1 - far * 0.7) + 0.31 * far * 0.95
+    here = body(0) - 0.035 * np.exp((near - 1) * 12)  # they thin out around the sun
+    cover = step(0.5, 0.63, here) * (1 - 0.45 * far)
+    # The side that faces the sun is lit.
+    thick = np.clip(step(0.56, 0.76, here) * 0.75 + (body(0.13) - here) * 6, 0, 1)
+    height = np.sin(up)
+    rgb = lambda *c: np.array(c)[None, None, :]
+    fade = lambda v: np.broadcast_to(v, (high, wide))[..., None]
+    glow, mid_glow, wide_glow = [fade(np.exp((near - 1) * k)) for k in (300, 22, 7)]
+    blue = rgb(0.05, 0.17, 0.62) + (rgb(0.12, 0.29, 0.8) - rgb(0.05, 0.17, 0.62)) * fade(np.exp(-height * 3.2))
+    low = fade(np.exp(-height * 15))
+    air = blue + (rgb(1.05, 0.66, 0.46) - blue) * low * (0.3 + 0.3 * wide_glow) + (rgb(0.8, 0.42, 0.3) - blue) * mid_glow * 0.2 + (rgb(2.2, 0.95, 0.15) - blue) * glow * 0.7
+    lit = rgb(1.25, 0.86, 0.56) * (1 - mid_glow) + rgb(1.35, 0.56, 0.09) * mid_glow
+    shade = rgb(0.50, 0.46, 0.66) * (1 - 0.5 * mid_glow) + rgb(0.4, 0.16, 0.04) * mid_glow
+    clouds = lit + (shade - lit) * fade(thick) * 0.8
+    return air + (clouds - air) * fade(cover * 0.92)
+
+
+def pack_spray():
+    half = spray()
+    return f"sky-spray: {save('sky-spray', 255 * np.sqrt(np.clip(half / half.mean() / SKY_RANGE, 0, 1)), 55)} kB, made here"
+
+
 def pack_made(name, make):
     color, height, rough = make()
     even = color / color.mean() * 0.25
@@ -245,6 +279,8 @@ def pack_made(name, make):
 
 
 def pack(name):
+    if name == "sky-spray":
+        return pack_spray()
     if name in MADE:
         return pack_made(name, MADE[name])
     if name == "ebb":
@@ -253,7 +289,7 @@ def pack(name):
 
 
 if __name__ == "__main__":
-    wanted = sys.argv[1:] or [*MATERIALS, *MADE, *SKIES, "ebb"]
+    wanted = sys.argv[1:] or [*MATERIALS, *MADE, *SKIES, "ebb", "sky-spray"]
     with ThreadPoolExecutor(6) as pool:
         for line in pool.map(pack, wanted):
             print(line, flush=True)
