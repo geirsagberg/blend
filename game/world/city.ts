@@ -2,10 +2,14 @@
 // and steam mains below. Everything stands on something: `floorAt` finds what is under a pier. What is laid out here is both
 // drawn and solid, so nothing can look firm and give way. No rendering here.
 import { MathUtils, Matrix4, Quaternion, Vector3 } from "three";
-import { type Box, GROUND, PYLONS, QUAY, STAIR, STREET, TRACK_LENGTH, alongTrack, beams, besideLine, orchardLine, route } from "./level";
+import { type Box, GROUND, PYLONS, QUAY, STAIR, STREET, TRACK_LENGTH, alongTrack, beams, besideLine, oldStreet, orchardLine, route } from "./level";
 import { AMBER, CITRUS, COVER, DANGER, ESTUARY, GRATE, MOSS, PALE, PATCH, RUNOFF, RUST, SALTS, SEVEN, THREE, TRAIN, TWELVE, type Spot, boxAt, matrixAt, random } from "./place";
 import { PLACES, placeAt } from "./places";
 import { SHAPES as COMMON, type Shape } from "./shapes";
+
+/** The ordinary street stands here until a place takes its ground. */
+const ordinary = !placeAt(-5, -240);
+route.push(...(ordinary ? oldStreet : []), ...PLACES.flatMap((place) => place.route ?? []));
 
 const SHAPES: Record<string, Shape[]> = Object.assign({}, COMMON, ...PLACES.map((place) => place.shapes));
 /** A place that Pom can hold on to. `beam` says which beam, pipe or stretch of railway it is on. Those in `beams` come first.
@@ -247,8 +251,8 @@ function layOut() {
   }
   of("tower").forEach((tower, i) => trim(facadeOf(WALLS[(i + (i >> 2)) % 4]), tower));
   // Flagstones along the lane, with covers and drains.
-  trim("flags", boxAt(-5, STREET + 0.02, -240, 8.6, 0.04, 176));
-  for (let z = -156; z > -380; z -= 9) {
+  if (ordinary) trim("flags", boxAt(-5, STREET + 0.02, -240, 8.6, 0.04, 176));
+  for (let z = -156; ordinary && z > -380; z -= 9) {
     mark(COVER, -5 + 5 * (wear() - 0.5), STREET + 0.02, z, 0.8, 0.8, 0, true);
     mark(GRATE, -0.9, STREET + 0.02, z + 3, 0.55, 0.55, 0, true);
   }
@@ -258,7 +262,9 @@ function layOut() {
   // At the end of the orchard line stands the fruit house, by the water.
   const fruitHouse = boxAt(-13, 1, -428, 20, 25, 26);
   if (!placeAt(-13, -428)) blocks.push(fruitHouse);
-  const free = (x: number, z: number, wide: number, deep: number) => [...blocks, ...of("tower", "street")].every((b) => Math.abs(b.center.x - x) > b.half.x + wide / 2 + 5 || Math.abs(b.center.z - z) > b.half.z + deep / 2 + 5);
+  /** Ground that is spoken for. A place takes houses away, and the rest of the city stays as it was. */
+  const taken = [...blocks, ...oldStreet.filter((b) => b.surface === "tower"), ...of("street")];
+  const free = (x: number, z: number, wide: number, deep: number) => taken.every((b) => Math.abs(b.center.x - x) > b.half.x + wide / 2 + 5 || Math.abs(b.center.z - z) > b.half.z + deep / 2 + 5);
   for (let i = 0; i < 2400; i++) {
     const x = (roll() - 0.5) * 2 * (FOOT - 12);
     const z = 120 - roll() * (105 - QUAY);
@@ -266,17 +272,25 @@ function layOut() {
     const large = i < 700;
     const wide = large ? 12 + Math.floor(roll() * 5) * 3 : 9;
     const deep = large ? 12 + Math.floor(roll() * 6) * 3 : 9 + Math.floor(roll() * 3) * 3;
-    if (Math.abs(x) + wide / 2 > FOOT - 4 || z - deep / 2 < QUAY + 8 || !clearOfTrack(x, z, 9 + Math.max(wide, deep) * 0.6) || !free(x, z, wide, deep) || placeAt(x, z, wide / 2, deep / 2)) continue;
-    blocks.push(boxAt(x, GROUND + FLOOR * (3 + Math.floor(roll() * (Math.abs(x) < 50 ? 4 : 8))) + 0.8, z, wide, 60, deep));
+    if (Math.abs(x) + wide / 2 > FOOT - 4 || z - deep / 2 < QUAY + 8 || !clearOfTrack(x, z, 9 + Math.max(wide, deep) * 0.6) || !free(x, z, wide, deep)) continue;
+    const house = boxAt(x, GROUND + FLOOR * (3 + Math.floor(roll() * (Math.abs(x) < 50 ? 4 : 8))) + 0.8, z, wide, 60, deep);
+    taken.push(house);
+    if (!placeAt(x, z, wide / 2, deep / 2)) blocks.push(house);
   }
   /** Chance of their own, so that a new place does not change the rest of the city. */
-  const huts = random(9);
+  const [huts, stacks] = [random(9), random(10)];
   blocks.forEach((block, i) => build(facadeOf(WALLS[i % 4]), block));
   for (const [i, { center, half }] of blocks.entries()) {
     const top = center.y + half.y;
     build(i % 3 ? "roof" : "corrugated", boxAt(center.x, top + 0.1, center.z, half.x * 2 - 0.8, 0.3, half.z * 2 - 0.8));
     for (const s of [-1, 1]) build("brick_dark", boxAt(center.x + s * (half.x - 0.2), top + 0.9, center.z, 0.4, 1, half.z * 2), boxAt(center.x, top + 0.9, center.z + s * (half.z - 0.2), half.x * 2, 1, 0.4));
     if (huts() < 0.6) build("brick", boxAt(center.x + (huts() - 0.5) * half.x, top + 2.6, center.z + (huts() - 0.5) * half.z, 3, 2.6, 3.6));
+    // Chimneys and flues of every height stand along the parapets, so no two roofs end in the same line.
+    for (let n = Math.floor(stacks() * 4); n > 0; n--) {
+      const [side, along, high, thick] = [stacks() < 0.5 ? -1 : 1, stacks() * 1.6 - 0.8, 1.6 + 4 * stacks() ** 2, stacks() < 0.6 ? 0.8 : 0.3];
+      build(thick > 0.5 ? "brick_dark" : "steel", boxAt(center.x + side * (half.x - 0.3), top + 1 + high, center.z + along * half.z, thick, high, thick * 1.5));
+      trim("concrete_dark", boxAt(center.x + side * (half.x - 0.3), top + 1.15 + high, center.z + along * half.z, thick + 0.25, 0.16, thick * 1.5 + 0.25));
+    }
   }
 
   // Where Pom can hold on is listed in the order of `beams` first, so an index means the same in both.
@@ -467,7 +481,7 @@ function layOut() {
   track.forEach(({ at, next }, i) => {
     const m = new Matrix4().lookAt(next, at, new Vector3(0, 1, 0)).multiply(new Matrix4().makeRotationY(Math.PI));
     place("rail-bay", m.setPosition(at.clone().add(next).multiplyScalar(0.5)));
-    if (i % 5) return;
+    if (i % 5 || placeAt(at.x, at.z)?.carries?.(at)) return;
     build("concrete", boxAt(at.x, at.y - 1.75, at.z, 3.6, 0.9, 3.6));
     const foot = pier("boards", at.x, at.y - 2.5, at.z, 2);
     if (i % 3 === 0) mark([THREE, TWELVE, SEVEN][(i / 5) % 3], at.x, at.y - 5.4, at.z + 1, 1.2, 1.1);
@@ -546,35 +560,37 @@ function layOut() {
     if (hall) for (const dz of [-7, 0, 7]) light(face - side * 1.7, STREET + 3.6, center.z + dz, 13, AMBER, 1.1);
     else for (const dz of [-6, 6]) light(face - side * 1.6, STREET + 2.4, center.z + dz, 13, PALE, 0.7);
   }
-  // The yard in front of the house that stands back: trees in glazed troughs under lamps, benches and people.
-  const yard = { x: -23.5, z: -227 };
-  trim("flags", boxAt(yard.x, STREET + 0.04, yard.z, 9.6, 0.08, 20));
-  for (const dz of [-6.5, 0, 6.5]) {
-    build("glaze", boxAt(yard.x + 0.6, STREET + 0.62, yard.z + dz, 2, 0.62, 2));
-    build("limestone", boxAt(yard.x + 0.6, STREET + 0.7, yard.z + dz, 2.24, 0.08, 2.24));
-    put("tree", { x: yard.x + 0.6, y: STREET + 0.66, z: yard.z + dz, turn: dz, scale: 1.25 });
-    if (!dz) continue;
-    put("bench", { x: yard.x + 2.6, y: STREET + 0.04, z: yard.z + dz, turn: Math.PI / 2 });
-    put("street-lamp", { x: yard.x - 1.6, y: STREET, z: yard.z + dz / 2, turn: 0 });
-    light(yard.x - 1.6, STREET + 4.8, yard.z + dz / 2, 14, PALE, 1);
-    gather(yard.x - 0.8, STREET + 0.04, yard.z + dz * 0.55);
-  }
-  // A main runs the length of the street beside the stalls, and dives under it at both ends.
-  for (let z = -166; z > -380; z -= 12) put("main-run", { x: -15.6, y: STREET, z });
-  put("main-end", { x: -15.6, y: STREET, z: -160, turn: Math.PI });
-  put("main-end", { x: -15.6, y: STREET, z: -376 });
-  vents.push({ at: new Vector3(-15.6, STREET + 0.6, -159), size: 4, rise: 8 }, { at: new Vector3(-15.6, STREET + 0.6, -377), size: 4, rise: 8 });
+  if (ordinary) {
+    // The yard in front of the house that stands back: trees in glazed troughs under lamps, benches and people.
+    const yard = { x: -23.5, z: -227 };
+    trim("flags", boxAt(yard.x, STREET + 0.04, yard.z, 9.6, 0.08, 20));
+    for (const dz of [-6.5, 0, 6.5]) {
+      build("glaze", boxAt(yard.x + 0.6, STREET + 0.62, yard.z + dz, 2, 0.62, 2));
+      build("limestone", boxAt(yard.x + 0.6, STREET + 0.7, yard.z + dz, 2.24, 0.08, 2.24));
+      put("tree", { x: yard.x + 0.6, y: STREET + 0.66, z: yard.z + dz, turn: dz, scale: 1.25 });
+      if (!dz) continue;
+      put("bench", { x: yard.x + 2.6, y: STREET + 0.04, z: yard.z + dz, turn: Math.PI / 2 });
+      put("street-lamp", { x: yard.x - 1.6, y: STREET, z: yard.z + dz / 2, turn: 0 });
+      light(yard.x - 1.6, STREET + 4.8, yard.z + dz / 2, 14, PALE, 1);
+      gather(yard.x - 0.8, STREET + 0.04, yard.z + dz * 0.55);
+    }
+    // A main runs the length of the street beside the stalls, and dives under it at both ends.
+    for (let z = -166; z > -380; z -= 12) put("main-run", { x: -15.6, y: STREET, z });
+    put("main-end", { x: -15.6, y: STREET, z: -160, turn: Math.PI });
+    put("main-end", { x: -15.6, y: STREET, z: -376 });
+    vents.push({ at: new Vector3(-15.6, STREET + 0.6, -159), size: 4, rise: 8 }, { at: new Vector3(-15.6, STREET + 0.6, -377), size: 4, rise: 8 });
 
-  const stalls = ["stall-red", "stall-gold", "stall-purple"];
-  for (const [i, box] of of("stall").entries()) {
-    const { x, z } = box.center;
-    // Every row faces open ground: the lane, the swing or the track.
-    const way = x < -5 || (x > 3 && x < 20) ? 1 : -1;
-    put(stalls[i % 3], { x, y: STREET, z, turn: (way * Math.PI) / 2 });
-    light(x + way * 2.4, STREET + 2.3, z, 13, AMBER, 0.7);
-    if (i % 2) continue;
-    if (x < 3) gather(x + way * 4.5, STREET, z + roll() * 5);
-    vents.push({ at: new Vector3(x, STREET + 3.4, z), size: 2.6, rise: 6 });
+    const stalls = ["stall-red", "stall-gold", "stall-purple"];
+    for (const [i, box] of of("stall").entries()) {
+      const { x, z } = box.center;
+      // Every row faces open ground: the lane, the swing or the track.
+      const way = x < -5 || (x > 3 && x < 20) ? 1 : -1;
+      put(stalls[i % 3], { x, y: STREET, z, turn: (way * Math.PI) / 2 });
+      light(x + way * 2.4, STREET + 2.3, z, 13, AMBER, 0.7);
+      if (i % 2) continue;
+      if (x < 3) gather(x + way * 4.5, STREET, z + roll() * 5);
+      vents.push({ at: new Vector3(x, STREET + 3.4, z), size: 2.6, rise: 6 });
+    }
   }
 
   // ---------------------------------------------------------------- the station

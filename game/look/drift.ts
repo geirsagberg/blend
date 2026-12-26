@@ -10,7 +10,11 @@ export const view = {
   uPixel: { value: new THREE.Vector2() },
   uEye: { value: new THREE.Vector3() },
   uAirLight: { value: new THREE.Vector3() },
+  /** How fast the eye moves. */
+  uFlow: { value: new THREE.Vector3() },
 };
+/** The layer for falling rain. It is drawn after the motion blur, because drops do not move with what stands behind them. */
+export const RAIN_LAYER = 2;
 
 const VERTEX = /* glsl */ `
 out vec2 vUv; out float vDeep, vOne; out vec3 vAt;

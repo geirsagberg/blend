@@ -116,6 +116,42 @@ export const SURFACES: Record<string, Surface> = {
   cable: { map: "cloth", tile: 0.08, color: "#2b2b2e", rough: 0.5, metal: 0.4 },
   /** Posters, numbers, stains, drains and patches, cut out of one sheet of 4 by 4 painted by Astra. */
   mark: { map: "marks", color: "#ffffff", rough: 0.8, kind: "mark" },
+  // market street
+  brick_soot: { map: "brick", tile: 1.6, color: "#392a28", rough: 0.4, bump: 1.4, stain: 1 },
+  stone_dark: { map: "ashlar", tile: 2.2, color: "#4f5150", rough: 0.6, stain: 0.8 },
+  ashlar_wet: { map: "ashlar", tile: 3.1, color: "#8a877c", rough: 0.55, stain: 0.8 },
+  /** Riven slates, laid one by one. */
+  slate: { map: "concrete", tile: 1.9, color: "#363d42", rough: 0.42, bump: 1.1 },
+  slate_pale: { map: "concrete", tile: 1.9, color: "#4a5155", rough: 0.36, bump: 1.1 },
+  setts_dark: { map: "setts", tile: 2.6, color: "#2f3335", rough: 0.55, bump: 1.2 },
+  shingle: { map: "corrugated", tile: 1.7, color: "#333b40", rough: 0.4, metal: 0.2, stain: 0.5 },
+  timber: { map: "wood", tile: 1.1, color: "#262322", rough: 0.36, bump: 1.8, stain: 0.7 },
+  oak: { map: "wood", tile: 0.7, color: "#33271f", rough: 0.26, bump: 2.2, stain: 0.5 },
+  /** Where hands and elbows have rubbed it pale. */
+  oak_worn: { map: "wood", tile: 0.7, color: "#7d6146", rough: 0.24, bump: 1.6 },
+  iron: { map: "paint", tile: 0.9, color: "#303437", rough: 0.3, metal: 0.3, bump: 2, rust: 0.3 },
+  shutter: { map: "paint", tile: 0.9, color: "#5b5248", rough: 0.32, metal: 0.35, stain: 0.5 },
+  pewter: { map: "paint", tile: 0.6, color: "#b8b0a2", rough: 0.3, metal: 0.25 },
+  /** The glaze of the old main has crazed and grayed, and its collars are kept bright. */
+  glazed: { map: "crackle", tile: 1.7, color: "#8d877c", rough: 0.2, bump: 0.9, stain: 1 },
+  collar: { map: "paint", tile: 0.7, color: "#c48a38", rough: 0.24, metal: 0.6, stain: 0.3 },
+  /** Wet canvas glistens, and lamps under it shine through a little. */
+  canvas_gold: { map: "canvas", tile: 2.6, color: "#74501e", rough: 0.22, bump: 0.6, stain: 0.9, glow: 0.02 },
+  canvas_wine: { map: "canvas", tile: 2.6, color: "#451f2c", rough: 0.32, bump: 0.4, stain: 0.5 },
+  canvas_red: { map: "canvas", tile: 2.6, color: "#5a1c20", rough: 0.32, bump: 0.4, stain: 0.5 },
+  canvas_cream: { map: "canvas", tile: 2.6, color: "#94835a", rough: 0.34, bump: 0.4, stain: 0.7, glow: 0.03 },
+  canvas_moss: { map: "canvas", tile: 2.6, color: "#434831", rough: 0.36, bump: 0.4, stain: 0.5 },
+  lantern: { color: "#ffb84c", glow: 2.6 },
+  /** A lit wall behind a shop window. */
+  hearth: { color: "#d08a2a", glow: 0.85 },
+  amber: { color: "#e09022", rough: 0.15, glow: 1.15 },
+  amber_dim: { color: "#b8741e", rough: 0.15, glow: 0.8 },
+  /** The light inside a train, seen through its windows. */
+  carriage: { color: "#ff8f2e", glow: 2.8 },
+  /** Dark glass with nobody home. */
+  night: { color: "#0e1517", rough: 0.12 },
+  greens: { color: "#4c6b2c", rough: 0.6 },
+  apple: { color: "#9c2f1c", rough: 0.4 },
   // places
   net: { color: "#2f3a36", rough: 0.8, kind: "net" },
   pitch: { color: "#4a5b3a", rough: 0.95, kind: "pitch" },

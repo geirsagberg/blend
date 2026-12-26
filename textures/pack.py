@@ -2,7 +2,7 @@
 # requires-python = ">=3.11"
 # dependencies = ["pillow>=11.3", "numpy", "opencv-python-headless"]
 # ///
-"""Fetches CC0 materials and skies from Poly Haven and packs them for the game. Run with `bun run textures [names]`.
+"""Fetches CC0 materials and skies from Poly Haven, makes a few of its own, and packs them for the game. Run with `bun run textures [names]`.
 
 A material becomes two pictures. `<name>.avif` is its color divided by its own average, so the game can tint it to any
 color. `<name>-relief.avif` holds the normal in red and green and the roughness in blue. A sky becomes one picture of the half
@@ -92,8 +92,88 @@ def pack_sky(name, source):
     return f"sky-{name}: {kb} kB, brightest at {(x + 0.5) / wide:.3f} around and {90 - 180 * (y + 0.5) / high:.0f} degrees up"
 
 
+SIZE = 1024
+
+
+def cloud(seed, coarse, fine, slope=1.6):
+    """Noise that repeats, between 0 and 1, with waves from `coarse` to `fine` per tile."""
+    f = np.fft.fftfreq(SIZE, 1 / SIZE)
+    k = np.hypot(*np.meshgrid(f, f))
+    keep = np.where((k >= coarse) & (k <= fine), np.maximum(k, 1) ** -slope, 0)
+    n = np.fft.ifft2(np.fft.fft2(np.random.default_rng(seed).normal(size=(SIZE, SIZE))) * keep).real
+    return np.clip(n / n.std() / 5 + 0.5, 0, 1)
+
+
+def cells(seed, count):
+    """How far every spot is from the border between the two nearest of `count` spread-out points, in tiles."""
+    rng = np.random.default_rng(seed)
+    points = rng.random((1, 2))
+    while len(points) < count:
+        # Of a few tries, the one farthest from the others keeps the cells even.
+        tries = rng.random((12, 2))
+        apart = np.abs(tries[:, None] - points[None])
+        points = np.vstack([points, tries[np.hypot(*np.minimum(apart, 1 - apart).T).min(axis=0).argmax()]])
+    points = np.concatenate([points + (x, y) for x in (-1, 0, 1) for y in (-1, 0, 1)])
+    points = points[((points > -0.2) & (points < 1.2)).all(axis=1)]
+    half = SIZE // 2
+    x, y = [(np.mgrid[0:half, 0:half][1 - i] / half + (cloud(seed + 1 + i, 3, 24)[::2, ::2] - 0.5) * 0.05).astype(np.float32) for i in (0, 1)]
+    first, second = np.full((half, half), 9, np.float32), np.full((half, half), 9, np.float32)
+    for px, py in points.astype(np.float32):
+        d = np.hypot(x - px, y - py)
+        second = np.where(d < first, first, np.minimum(second, d))
+        first = np.minimum(first, d)
+    return cv2.resize(second - first, (SIZE, SIZE), interpolation=cv2.INTER_CUBIC)
+
+
+def step(low, high, v):
+    t = np.clip((v - low) / (high - low), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def crackle():
+    """Old glaze: a net of fine brown cracks, finer cracks within it, and dirt that has settled along them."""
+    wide, thin = cells(4, 70), cells(9, 420)
+    crack = np.maximum(step(0.0045, 0.001, wide), 0.55 * step(0.0028, 0.0008, thin) * step(0.4, 0.6, cloud(3, 1, 6)))
+    dirt = step(0.05, 0, wide) * cloud(5, 2, 40) * 0.5 + step(0.5, 0.85, cloud(6, 1, 30)) * 0.5
+    tone = (0.86 + 0.28 * cloud(7, 1, 60)) * (1 - 0.45 * dirt)
+    color = tone[..., None] * (1 - crack[..., None] * np.array([0.62, 0.76, 0.9])) * (1 - dirt[..., None] * np.array([0, 0.06, 0.16]))
+    return color, -1.6 * crack + 1.2 * cloud(8, 1, 8), 0.5 + 0.3 * dirt + 0.3 * crack
+
+
+def canvas():
+    """Heavy cloth that has hung in the rain for years: creases, a coarse weave, and grime with darker rims."""
+    ridge = lambda seed, a, b: 1 - np.abs(cloud(seed, a, b, 1.9) * 2 - 1)
+    crease = 0.75 * step(0.5, 1, ridge(21, 1, 5)) ** 2 + 0.25 * step(0.6, 1, ridge(22, 3, 11)) ** 2
+    stain = cloud(23, 1, 40, 1.7)
+    rim = step(0.05, 0, np.abs(stain - 0.56)) * 0.5
+    grime = step(0.42, 0.7, stain) * 0.62 + rim * 0.3 + step(0.55, 0.9, cloud(24, 6, 90, 1.2)) * 0.35
+    y, x = np.mgrid[0:SIZE, 0:SIZE] / SIZE
+    weave = np.sin(2 * np.pi * 170 * x) * np.sin(2 * np.pi * 170 * y)
+    tone = (1.05 + 0.5 * crease) * (1 - np.clip(grime, 0, 0.82)) * (1 + 0.06 * weave)
+    return tone[..., None] * (1 - 0.12 * grime[..., None] * np.array([0, 0.4, 1])), 9 * crease + 3 * cloud(25, 1, 9, 2) + 0.025 * weave, 0.42 + 0.35 * step(0.35, 0.65, cloud(26, 2, 30))
+
+
+MADE = {"crackle": crackle, "canvas": canvas}
+
+
+def pack_made(name, make):
+    color, height, rough = make()
+    even = color / color.mean() * 0.25
+    lean = [np.roll(height, 1, a) - np.roll(height, -1, a) for a in (1, 0)]
+    long = np.sqrt((8 * lean[0]) ** 2 + (8 * lean[1]) ** 2 + 1)
+    kb = save(name, 255 * np.clip(even, 0, 1) ** (1 / 2.2), 58)
+    kb += save(f"{name}-relief", 255 * np.dstack([0.5 + 4 * lean[0] / long, 0.5 - 4 * lean[1] / long, np.clip(rough, 0, 1)]), 60)
+    return f"{name}: {kb} kB, made here"
+
+
+def pack(name):
+    if name in MADE:
+        return pack_made(name, MADE[name])
+    return pack_material(name, MATERIALS[name]) if name in MATERIALS else pack_sky(name, SKIES[name])
+
+
 if __name__ == "__main__":
-    wanted = sys.argv[1:] or [*MATERIALS, *SKIES]
+    wanted = sys.argv[1:] or [*MATERIALS, *MADE, *SKIES]
     with ThreadPoolExecutor(6) as pool:
-        for line in pool.map(lambda n: pack_material(n, MATERIALS[n]) if n in MATERIALS else pack_sky(n, SKIES[n]), wanted):
+        for line in pool.map(pack, wanted):
             print(line, flush=True)

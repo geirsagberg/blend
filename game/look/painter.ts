@@ -5,9 +5,9 @@ import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js"
 import { FXAAShader } from "three/addons/shaders/FXAAShader.js";
 import { STEAM } from "../world/level";
 import { AIR, LAMPS, direction } from "./air";
-import { view } from "./drift";
+import { RAIN_LAYER, view } from "./drift";
 import { shared, texture } from "./paint";
-import { WEATHERS, type Weather, type WeatherName, between } from "./weather";
+import { type Mood, WEATHERS, type Weather, type WeatherName, between } from "./weather";
 
 const FULLSCREEN = /* glsl */ `out vec2 vUv; void main() { vUv = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }`;
 const pass = (fragmentShader: string, uniforms: Record<string, THREE.IUniform>) =>
@@ -167,11 +167,11 @@ void main() {
     vec3 haze = hazeColor(dir) * mix(1., skyOpen(mix(p.y, uEye.y, .5)), .75);
     col = mix(col, haze, far);
   }
-  // Light hangs around lamps, more so in wet air.
+  // Light hangs around lamps, more so in wet air. One that reaches over 30 m stands for the glow of a whole street, and has none.
   vec3 halo = vec3(0.); float end = min(dist, 200.);
   for (int i = 0; i < ${LAMPS}; i++) {
     vec3 to = uLamp[i].xyz - uEye; float b = dot(to, dir), h = sqrt(max(dot(to, to) - b * b, .09));
-    halo += uLampColor[i] * smoothstep(uLamp[i].w * .7, 0., h) * (atan((end - b) / h) - atan(-b / h)) / h;
+    halo += uLampColor[i] * smoothstep(uLamp[i].w * .7, 0., h) * step(uLamp[i].w, 30.) * (atan((end - b) / h) - atan(-b / h)) / h;
   }
   col += halo * uLampPower * (.005 + .006 * uWet);
   col = col * steam.a + steam.rgb;
@@ -186,9 +186,9 @@ void main() {
   vec3 fall = vec3(1.6, -15., 2.2), box = vec3(26., 18., 26.);
   vec3 at = mod(seed.xyz * box + fall * uTime * (.8 + .4 * seed.w) - uEye, box) - box * .5 + uEye;
   vec3 along = normalize(fall - uFlow), toEye = normalize(uEye - at), side = normalize(cross(along, toEye));
-  float near = distance(at, uEye), long_ = .16 + .012 * length(fall - uFlow);
+  float near = distance(at, uEye), long_ = .09 + .007 * length(fall - uFlow);
   vShow = uRain * smoothstep(.7, 2.2, near) * smoothstep(13., 7., near);
-  at += along * position.y * long_ + side * position.x * (.0022 + .0011 * near);
+  at += along * position.y * long_ + side * position.x * (.0008 + .0014 * near);
   vec4 v = viewMatrix * vec4(at, 1.); vDeep = -v.z; vAt = position.xy * 2.; gl_Position = projectionMatrix * v;
 }`;
 const FALLING_FRAGMENT = /* glsl */ `
@@ -197,7 +197,7 @@ void main() {
   vec2 uv = gl_FragCoord.xy * uPixel;
   float z = texture(uDepth, uv).r * 2. - 1., d = 2. * .12 * 3000. / (3000.12 - z * 2999.88);
   if (d < vDeep || texture(uData, uv).w > 3.5) discard;
-  float a = (1. - vAt.x * vAt.x) * (1. - vAt.y * vAt.y) * vShow * .3;
+  float a = (1. - vAt.x * vAt.x) * (1. - vAt.y * vAt.y) * vShow * .24;
   c = vec4(uTint * a, a * .4);
 }`;
 
@@ -240,7 +240,8 @@ void main() {
   c = vec4(col, 1.);
 }`;
 
-const DROPS = 2600;
+const DROPS = 4200;
+const tint = new THREE.Vector3();
 
 export class Painter {
   readonly renderer: THREE.WebGLRenderer;
@@ -300,7 +301,7 @@ export class Painter {
       uAhead: value(new THREE.Vector3()),
       uPrevious: value(new THREE.Matrix4()), uCarried: value(this.carried), uShutter: value(0.5),
       toneMappingExposure: value(1),
-      uFlow: value(new THREE.Vector3()), uTint: value(new THREE.Vector3()),
+      uTint: value(new THREE.Vector3()),
     };
     this.uniforms = u;
     for (const { sky } of Object.values(WEATHERS)) texture(`sky-${sky}`, false);
@@ -319,6 +320,7 @@ export class Painter {
     drop.setAttribute("seed", new THREE.InstancedBufferAttribute(Float32Array.from({ length: DROPS * 4 }, (_, i) => (Math.sin(i * 127.1 + 3.7) * 43758.5453) % 1).map(Math.abs), 4));
     this.falling = new THREE.Mesh(drop, new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: FALLING_VERTEX.replace("attribute vec4", "in vec4"), fragmentShader: FALLING_FRAGMENT, uniforms: u, depthTest: false, depthWrite: false, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor }));
     this.falling.frustumCulled = false;
+    this.falling.layers.set(RAIN_LAYER);
     air.add(this.falling);
   }
 
@@ -330,8 +332,8 @@ export class Painter {
     }
   }
 
-  /** Shows the weather on its way from one to another. */
-  setWeather(from: WeatherName, to: WeatherName, blend: number) {
+  /** Shows the weather on its way from one to another, in the mood of the place around the eye. */
+  setWeather(from: WeatherName, to: WeatherName, blend: number, mood?: Mood) {
     const u = this.uniforms;
     const weather = between(WEATHERS[from], WEATHERS[to], blend);
     const { sun } = weather;
@@ -341,23 +343,25 @@ export class Painter {
     this.sun.color.setRGB(...sun.color);
     this.sun.intensity = sun.power;
     shared.uSteam.value = weather.steam;
-    shared.uHaze.value = weather.haze;
+    shared.uHaze.value = weather.haze * (mood?.haze ?? 1);
     shared.uWet.value = weather.wet;
     shared.uRain.value = weather.rain;
-    shared.uLampPower.value = weather.lamps;
-    this.exposure = weather.exposure;
+    shared.uLampPower.value = weather.lamps * (mood?.lamps ?? 1);
+    this.exposure = weather.exposure * (mood?.exposure ?? 1);
 
     shared.uBlend.value = blend;
     const hang = ({ sky, turn, drama, skyColor, skyPower }: Weather, picture: THREE.IUniform, shape: THREE.IUniform, color: THREE.IUniform) => {
       picture.value = texture(`sky-${sky}`, false);
-      shape.value.set(turn, drama);
+      shape.value.set(turn, drama * (mood?.drama ?? 1));
       color.value.fromArray(skyColor).multiplyScalar(skyPower);
+      if (mood) color.value.multiply(tint.fromArray(mood.sky));
     };
     hang(WEATHERS[from], u.uSky, u.uSkyShape, u.uSkyColor);
     hang(WEATHERS[to], u.uSkyNext, u.uSkyShapeNext, u.uSkyColorNext);
     u.uTint.value.lerpVectors(u.uSkyColor.value, u.uSkyColorNext.value, blend).multiplyScalar(1.5);
     u.uAirLight.value.copy(u.uTint.value).multiplyScalar(0.6);
     this.scene.environment = this.environments.get(from) ?? null;
+    this.scene.environmentIntensity = mood?.bounce ?? 1;
     shared.uNextLight.value = this.environments.get(to) ?? null;
   }
 
@@ -428,6 +432,10 @@ export class Painter {
     renderer.setRenderTarget(first);
     renderer.render(this.air, eye);
     this.draw(passes.motion, second);
+    const { mask } = eye.layers;
+    eye.layers.set(RAIN_LAYER);
+    renderer.render(this.air, eye);
+    eye.layers.mask = mask;
     this.bloom.render(renderer, first, second, elapsed, false);
     this.draw(passes.develop, this.developed);
     this.draw(passes.smooth, null);

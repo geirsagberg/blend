@@ -65,9 +65,10 @@ async function start() {
     },
     /** What a place looks like from one of its views, and how many milliseconds a frame takes there. */
     async view(place: string, name: string, width: number, height: number) {
-      const { stand, yaw, pitch, weather } = PLACES.find((p) => p.name === place)!.views[name];
+      const { stand, yaw, pitch, weather, at } = PLACES.find((p) => p.name === place)!.views[name];
       game.resize(width, height);
       game.keepWeather(weather);
+      if (at !== undefined) game.player.time = at - 61 / FPS;
       const play = (p: Player): Input => {
         p.position.fromArray(stand);
         p.velocity.set(0, 0, 0);

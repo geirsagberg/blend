@@ -4,7 +4,7 @@ import { createBody } from "./body/body";
 import { drifting } from "./look/drift";
 import { shared, texturesLoaded } from "./look/paint";
 import { Painter } from "./look/painter";
-import { type WeatherName, createForecast } from "./look/weather";
+import { type WeatherName, createForecast, moodAt } from "./look/weather";
 import { Head } from "./movement/camera";
 import { type Event, FEEL, type Input, type Player, STEP, createPlayer, step } from "./movement/player";
 import { STEAM } from "./world/level";
@@ -98,7 +98,6 @@ export async function createGame(canvas: HTMLCanvasElement, keep?: WeatherName, 
       }
       if (!kept) forecast.step(player, elapsed);
       if (!draw) return events;
-      painter.setWeather(forecast.now.from, forecast.now.to, forecast.now.blend);
 
       const t = spare / STEP;
       eye.position.lerpVectors(before.position, head.position, t);
@@ -106,6 +105,7 @@ export async function createGame(canvas: HTMLCanvasElement, keep?: WeatherName, 
       eye.fov = before.fov + (head.fov - before.fov) * t;
       eye.updateProjectionMatrix();
       eye.updateMatrixWorld();
+      painter.setWeather(forecast.now.from, forecast.now.to, forecast.now.blend, moodAt(eye.position));
 
       const above = eye.position.y > STEAM;
       if (above !== wasAbove) {

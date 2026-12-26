@@ -124,14 +124,21 @@ vec3 glowColor = diffuse;
     float kind2 = fract(vOne * 17.);
     vec2 cell = vec2(kind2 < .4 ? 3. : kind2 < .7 ? 1.5 : 6., 3.2), pane2 = kind2 < .4 ? vec2(.62, .85) : kind2 < .7 ? vec2(.38, 1.05) : vec2(2.3, .9);
     vec2 f = vec2(along, vSpot.y), k = floor(f / cell), r = (fract(f / cell) - .5) * cell;
-    float h2 = hash(vec3(k, floor(dot(vSpot, abs(flatN)) * .2)));
-    float hole = max(abs(r.x) - pane2.x, abs(r.y - .1) - pane2.y), ledge = smoothstep(.12, .08, abs(r.y + .17 + pane2.y)) * step(abs(r.x), pane2.x + .23);
+    float side2 = floor(dot(vSpot, abs(flatN)) * .2), h2 = hash(vec3(k, side2));
+    // Every column has its own width and place, every floor its own height, and here and there the wall is blank.
+    float column2 = hash(vec3(k.x, side2, vOne * 90.)), floor2 = hash(vec3(k.y, 9., vOne * 90.));
+    pane2 *= vec2(mix(.62, 1.1, fract(column2 * 7.)), mix(.68, 1.08, floor2)); r.x -= (fract(column2 * 13.) - .5) * (cell.x - pane2.x * 2. - .5) * .6;
+    pane2 *= step(.2, column2); diffuseColor.rgb *= mix(.6, 1.15, fract(vOne * 61.));
+    diffuseColor.rgb *= 1. + .4 * smoothstep(.16, .1, abs(r.y + 1.5)) * step(fract(floor2 * 5.), .35);
+    float hole = pane2.x < .1 ? 1. : max(abs(r.x) - pane2.x, abs(r.y - .1) - pane2.y), ledge = smoothstep(.12, .08, abs(r.y + .17 + pane2.y)) * step(abs(r.x), pane2.x + .23) * step(.1, pane2.x);
     float inside = smoothstep(.02, -.02, hole), rim = smoothstep(.16, .10, hole) - inside;
     diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.35, max(rim, ledge));
     diffuseColor.rgb *= 1. - .35 * smoothstep(.0, -.5, r.y + .9) * (1. - inside);
     vec2 bars = smoothstep(vec2(.03), vec2(.05), abs(vec2(kind2 < .7 ? r.x : (fract(r.x / .66 + .5) - .5) * .66, r.y - .35)));
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.018, .022, .026), inside); roughHere = mix(roughHere, .12, inside);
-    float on = step(.66, h2) * inside * bars.x * bars.y;
+    // Some houses are awake and some sleep, and a blind may be half down.
+    float on = step(mix(.9, .6, fract(vOne * 43.)), h2) * inside * bars.x * bars.y, own2 = fract(h2 * 71.);
+    on *= mix(.35, 1., own2) * mix(1., .3, step(.45, fract(h2 * 37.)) * smoothstep(-.02, .02, r.y - .1 - pane2.y * (fract(h2 * 113.) * 1.6 - .8)));
     glowColor = room(vec2(kind2 < .7 ? r.x : (fract(r.x / 2. + .5) - .5) * 2., r.y - .1), normalize(cameraPosition - vWorld), h2); glowing = on * 1.9;
     bumpN = normalize(mix(bumpN, flatN, inside));
   }
