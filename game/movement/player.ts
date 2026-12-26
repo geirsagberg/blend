@@ -7,6 +7,8 @@ import { overlap, raycast } from "./solid";
 
 export const STEP = 1 / 120;
 export const EYE = 1.64;
+/** Ground that leans more than this is a wall, as the upward part of its normal. */
+const FLOOR = 0.7;
 const RADIUS = 0.34;
 const BODY = [RADIUS, 0.92, 1.5];
 
@@ -473,7 +475,7 @@ function collide(p: Player) {
         if (!depth) continue;
         touched = true;
         const into = scratch.subVectors(p.velocity, groundVelocity(index, p, scratch)).dot(normal);
-        if (normal.y > 0.7) {
+        if (normal.y > FLOOR) {
           // Floors push straight up, so nobody creeps down a slope.
           floor = index;
           p.position.y += depth / normal.y;
@@ -535,14 +537,18 @@ function meetWall(p: Player, { center, half, turn }: Box, facing: Vector3) {
 /** Velocity of the solid where Pim touches it. Only the train moves. */
 const groundVelocity = (index: number, p: Player, out: Vector3) => (index < FIRST_CAR ? out.set(0, 0, 0) : carVelocity(index, p.position, out));
 
-/** Whether the ground rises at once somewhere on the way to a spot `reach` ahead. A slope does not. */
+/** Whether the ground rises at once somewhere on the way to a spot `reach` ahead, and has a top that Pim can stand on. */
 function ledgeAhead(p: Player, heading: Vector3, reach: number, height: number) {
+  const ground = (along: number) => {
+    side.copy(p.position).addScaledVector(heading, along).y += height + 0.5;
+    return side.y - raycast(side, scratch.set(0, -1, 0), height + 0.9);
+  };
+  if (ground(reach + 0.2) - ground(reach) > 0.2 * Math.tan(Math.acos(FLOOR))) return false;
   let last = p.position.y;
   for (let along = 0.2; along < reach + 0.2; along += 0.2) {
-    side.copy(p.position).addScaledVector(heading, Math.min(along, reach)).y += height + 0.1;
-    const ground = side.y - raycast(side, scratch.set(0, -1, 0), height + 0.5);
-    if (ground - last > 0.32) return true;
-    last = Math.max(ground, last - 0.4);
+    const here = ground(Math.min(along, reach));
+    if (here - last > 0.32) return true;
+    last = Math.max(here, last - 0.4);
   }
   return false;
 }

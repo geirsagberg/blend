@@ -223,3 +223,9 @@ test("Pim climbs a wall they already stand against", () => {
   play(p, 0.5, still);
   expect(play(p, 2, press({ move: forward })).some(({ kind }) => kind === "vault")).toBe(true);
 });
+
+test("Pim does not vault again and again up the same steep hillside", () => {
+  const p = createPlayer(new Vector3(212, 12.7, -508));
+  const events = play(p, 2.5, press({ move: forward, yaw: Math.atan2(-0.526, -0.065) }));
+  expect(events.filter((e) => e.kind === "vault").length).toBeLessThan(2);
+});
