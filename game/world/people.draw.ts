@@ -1,0 +1,164 @@
+// Draws the people of the city. The graphics card poses them, from one table of poses for each person.
+import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { paint, posedDepth } from "../look/paint";
+import { SHADOW_LAYER } from "./models";
+import { PEOPLE, along, people } from "./people";
+import { matrixAt } from "./place";
+
+/** How far away each level of detail is used, and how far away people still throw a shadow. */
+const REACH = { near: 14, mid: 32, far: 110 };
+const SHADOW = 65;
+/** Poses a second in the table. */
+const FPS = 12;
+
+type Clip = { start: number; frames: number; speed: number };
+/** How every bone turns away from its rest in one pose, and where the hips are. */
+type Pose = { turns: Map<string, THREE.Quaternion>; hips: THREE.Vector3 };
+
+const loader = new GLTFLoader();
+const model = async (name: string) => {
+  const gltf = await loader.loadAsync(`./models/person-${name}.glb`);
+  gltf.scene.updateMatrixWorld(true);
+  return gltf;
+};
+const HIPS = "Hip";
+
+/** Every pose of every clip. A clip that travels is held in place, and its speed is kept. */
+async function readMoves() {
+  const { scene, animations } = await model("moves");
+  const bones: THREE.Object3D[] = [];
+  scene.traverse((node) => (node as THREE.Bone).isBone && bones.push(node));
+  const rest = new Map(bones.map((bone) => [bone.name, bone.getWorldQuaternion(new THREE.Quaternion()).invert()]));
+  const hip = scene.getObjectByName(HIPS)!;
+  const height = hip.getWorldPosition(new THREE.Vector3()).y;
+  const mixer = new THREE.AnimationMixer(scene);
+  const poses: Pose[] = [];
+  const clips = new Map<string, Clip>();
+  for (const clip of animations) {
+    mixer.stopAllAction();
+    mixer.clipAction(clip).setLoop(THREE.LoopOnce, 1).play();
+    const at = (time: number) => {
+      mixer.setTime(time);
+      scene.updateMatrixWorld(true);
+      return hip.getWorldPosition(new THREE.Vector3());
+    };
+    const last = clip.duration - 1e-4;
+    const first = at(0);
+    const travel = at(last).sub(first).setY(0);
+    const frames = Math.round(clip.duration * FPS);
+    clips.set(clip.name, { start: poses.length, frames, speed: travel.length() / clip.duration });
+    for (let i = 0; i < frames; i++) {
+      const hips = at((last * i) / frames).sub(first.clone().setY(0)).addScaledVector(travel, -i / frames);
+      poses.push({ hips, turns: new Map(bones.map((bone) => [bone.name, bone.getWorldQuaternion(new THREE.Quaternion()).multiply(rest.get(bone.name)!)])) });
+    }
+  }
+  return { poses, clips, height };
+}
+
+/** One matrix for every bone in every pose, for a body of this person's own size. */
+function poseTable(scene: THREE.Object3D, order: THREE.Bone[], { poses, height }: Awaited<ReturnType<typeof readMoves>>) {
+  const rest = new Map<THREE.Object3D, THREE.Vector3>();
+  scene.traverse((node) => rest.set(node, node.getWorldPosition(new THREE.Vector3())));
+  // Parents come before their children.
+  const bones: THREE.Bone[] = [];
+  scene.traverse((node) => (node as THREE.Bone).isBone && bones.push(node as THREE.Bone));
+  const hip = bones.find(({ name }) => name === HIPS)!;
+  const size = rest.get(hip)!.y / height;
+  const width = order.length * 3;
+  const data = new Float32Array(width * poses.length * 4);
+  const column = new Map(order.map((bone, i) => [bone, i]));
+  const matrix = new THREE.Matrix4();
+  const spot = new THREE.Vector3();
+  poses.forEach(({ turns, hips }, row) => {
+    const where = new Map<THREE.Object3D, THREE.Vector3>();
+    for (const bone of bones) {
+      const above = bone.parent!;
+      const at = bone === hip || !where.has(above)
+        ? hips.clone().multiplyScalar(size)
+        : rest.get(bone)!.clone().sub(rest.get(above)!).applyQuaternion(turns.get(above.name)!).add(where.get(above)!);
+      where.set(bone, at);
+      const i = column.get(bone);
+      if (i === undefined) continue;
+      matrix.makeRotationFromQuaternion(turns.get(bone.name)!).setPosition(0, 0, 0);
+      spot.copy(rest.get(bone)!).negate().applyMatrix4(matrix).add(at);
+      const e = matrix.setPosition(spot).elements;
+      data.set([e[0], e[4], e[8], e[12], e[1], e[5], e[9], e[13], e[2], e[6], e[10], e[14]], (row * width + i * 3) * 4);
+    }
+  });
+  const table = new THREE.DataTexture(data, width, poses.length, THREE.RGBAFormat, THREE.FloatType);
+  table.needsUpdate = true;
+  return table;
+}
+
+/** All copies of one person, at three levels of detail and as a light shadow. */
+async function castOf(name: string, most: number, moves: Awaited<ReturnType<typeof readMoves>>) {
+  const { scene } = await model(name);
+  const skins: Record<string, THREE.SkinnedMesh> = {};
+  scene.traverse((node) => (node as THREE.SkinnedMesh).isSkinnedMesh && (skins[node.name] = node as THREE.SkinnedMesh));
+  const { bones, boneInverses } = skins.near.skeleton;
+  const table = poseTable(scene, bones, moves);
+  const upright = bones[0].matrixWorld.clone().multiply(boneInverses[0]);
+  const surface = paint(`person-${name}`, { bones: table });
+  const draw = (source: THREE.BufferGeometry) => {
+    const geometry = source.clone().applyMatrix4(upright);
+    const pose = new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4).setUsage(THREE.DynamicDrawUsage);
+    geometry.setAttribute("aPose", pose);
+    const mesh = new THREE.InstancedMesh(geometry, surface, most);
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    mesh.frustumCulled = false;
+    mesh.receiveShadow = true;
+    return { mesh, pose };
+  };
+  const shadow = draw(skins.far.geometry);
+  shadow.mesh.layers.set(SHADOW_LAYER);
+  shadow.mesh.castShadow = true;
+  shadow.mesh.customDepthMaterial = posedDepth(table);
+  return { near: draw(skins.near.geometry), mid: draw(skins.mid.geometry), far: draw(skins.far.geometry), shadow };
+}
+
+/** Those nearby who stand still turn to watch Pim go by, and some hop when it was close. */
+export async function drawPeople() {
+  const moves = await readMoves();
+  const casts = new Map(await Promise.all(PEOPLE.map(async (who) => [who, await castOf(who, people.filter((p) => p.who === who).length, moves)] as const)));
+  const crews = [...casts.values()].flatMap((cast) => Object.values(cast));
+  const everyone = people.map((person) => ({ ...person, clip: moves.clips.get(person.move)!, now: person.turn, cheer: 0 }));
+  let last = 0;
+  return {
+    group: new THREE.Group().add(...crews.map(({ mesh }) => mesh)),
+    update(time: number, eye: THREE.Vector3, speed: number) {
+      const passed = THREE.MathUtils.clamp(time - last, 0, 0.1);
+      last = time;
+      for (const { mesh } of crews) mesh.count = 0;
+      everyone.forEach((p, index) => {
+        const { clip, round, scale } = p;
+        let { at, now: turn } = p;
+        let hop = 0;
+        if (round) ({ at, turn } = along(round, (time + p.beat) * clip.speed * scale));
+        const distance = Math.hypot(at.x - eye.x, at.y + 1.6 - eye.y, at.z - eye.z);
+        if (distance > REACH.far) return;
+        if (!round) {
+          const near = distance < 16;
+          const wanted = near ? Math.atan2(at.x - eye.x, at.z - eye.z) : p.turn;
+          turn = p.now += Math.atan2(Math.sin(wanted - p.now), Math.cos(wanted - p.now)) * Math.min(1, passed * (near ? 7 : 1.5));
+          // One in three hops, once for every close pass.
+          if (distance > 10) p.cheer = 0;
+          else if (p.cheer || (distance < 6 && speed > 7 && index % 3 === 0)) p.cheer = Math.min(1, p.cheer + passed * 2.4);
+          hop = Math.sin(p.cheer * Math.PI) * 0.14;
+        }
+        const place = matrixAt({ x: at.x, y: at.y + hop, z: at.z, turn, scale });
+        const show = ({ mesh, pose }: (typeof crews)[number]) => {
+          pose.setXYZW(mesh.count, clip.start, clip.frames, FPS, p.beat * FPS);
+          mesh.setMatrixAt(mesh.count++, place);
+        };
+        const cast = casts.get(p.who)!;
+        show(distance < REACH.near ? cast.near : distance < REACH.mid ? cast.mid : cast.far);
+        if (distance < SHADOW) show(cast.shadow);
+      });
+      for (const { mesh, pose } of crews) {
+        mesh.visible = mesh.count > 0;
+        mesh.instanceMatrix.needsUpdate = pose.needsUpdate = mesh.visible;
+      }
+    },
+  };
+}

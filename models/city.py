@@ -163,12 +163,6 @@ def market_stall(seed, awning):
     return part.build()
 
 
-def someone(seed):
-    part = Part(f"person_{seed}")
-    person(part, 0, 0, 0, seed=seed)
-    return part.build()
-
-
 def grapple():
     """The claw at the end of Pom's cable, 9 cm long. The cable meets it at the origin and it flies along +Y."""
     part = Part("grapple")

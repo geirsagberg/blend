@@ -16,6 +16,17 @@ The first part is what worked when [the floating things](floating/README.md) wer
 
 It is weak at rerouting thin cables, where the old one stays, and at exact counts and even rows. A stray thin line is quicker to paint out by hand.
 
+## What works: people
+
+A person is painted by Seedream 5.5, modeled and rigged by Tripo Studio, and packed by `models/person.py`.
+
+1. **Paint.** Give the picture of someone already made as the only reference, and ask for "a new character in the same painting style as image 1, in exactly the same A-pose, framing, plain light gray background and soft even light". Then describe the person, clothes that end at the hip, wear and height. Say "arms held about 40 degrees out", "a clear gap between the legs" and "five clearly separate, relaxed fingers". 37 credits.
+2. **Model.** Image to model with HD v3.5, 20,000 faces, PBR textures and delight. Then rig it as a biped and export a GLB. About 65 Tripo credits.
+3. **Unpack.** Tripo's files are compressed in a way Blender cannot read: `npx @gltf-transform/cli dequantize in.glb out.glb`.
+4. **Pack.** `uv run models/person.py out.glb <name> <height>`, then add the name to `game/world/people.ts` and `game/look/surfaces.ts`.
+
+Model named characters from an A-pose too, and pose them afterwards. Every Tripo rig has the same bones, so the clips in `person-moves.glb` fit everyone. A new clip costs about 10 credits: retarget the preset on the walker and export it with all the others. Retexturing a model smears the face.
+
 # Not tried here
 
 Prices and claims come from makers and from sites that compare models. None of them shows gouache.

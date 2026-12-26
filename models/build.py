@@ -76,7 +76,6 @@ MODELS = {
     "stall-red": lambda: city.market_stall(1, "awning"),
     "stall-gold": lambda: city.market_stall(2, "awning_gold"),
     "stall-purple": lambda: city.market_stall(3, "purple"),
-    **{f"person-{i}": partial(city.someone, seed) for i, seed in enumerate((20, 41, 42, 65, 81, 83))},
     "bird": city.bird,
     "grapple": city.grapple,
     **floats.MODELS,

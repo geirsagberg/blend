@@ -12,6 +12,7 @@ import { drawHouses } from "./houses.draw";
 import { type Box, CARS, TRAINS, orchardLine, placeCar } from "./level";
 import { REACHES } from "./detail";
 import { boxGeometry, load, scatter, shadowOf, stand } from "./models";
+import { drawPeople } from "./people.draw";
 import { matrixAt, random } from "./place";
 import { drawPlaces } from "../places/draw";
 import { drawSea } from "./sea";
@@ -29,9 +30,7 @@ const SHADOWLESS = new Set(["ground", "net"]);
 export async function buildWorld() {
   const world = new THREE.Scene();
   const air = new THREE.Scene();
-  const people = crowd(random(5));
-  for (const { at, room } of city.crowds) people.gather(at.x, at.y, at.z, room);
-  people.match(0, 38, -84);
+  const people = await drawPeople();
 
   const sea = drawSea();
   world.add(sea.mesh, drawHills(), drawFarShores());
@@ -56,8 +55,8 @@ export async function buildWorld() {
   air.add(plumes.mesh);
 
   // ---------------------------------------------------------------- things that move
-  const noses = await scatter("train-nose", Array.from({ length: TRAINS }, () => new THREE.Matrix4()), "moves");
-  const bodies = await scatter("train-car", Array.from({ length: TRAINS * (CARS - 1) }, () => new THREE.Matrix4()), "moves");
+  const noses = await scatter("train-nose", Array.from({ length: TRAINS }, () => new THREE.Matrix4()));
+  const bodies = await scatter("train-car", Array.from({ length: TRAINS * (CARS - 1) }, () => new THREE.Matrix4()));
   const birds = await flock();
   // The orchard line: a bright cable for Pom, and crates that travel slowly along the other.
   const cable = (at: (distance: number, out: THREE.Vector3) => THREE.Vector3, length: number, radius: number, surface: string) => {
@@ -68,9 +67,9 @@ export async function buildWorld() {
   };
   const { ride, crates } = orchardLine;
   const count = Math.floor(crates.length / 34);
-  const carriers = await scatter("fruit-carrier", Array.from({ length: count }, () => new THREE.Matrix4()), "moves");
+  const carriers = await scatter("fruit-carrier", Array.from({ length: count }, () => new THREE.Matrix4()));
   world.add(cable(ride.at, ride.length, 0.07, "rail"), cable(crates.at, crates.length, 0.045, "ink"), carriers.group);
-  world.add(noses.group, bodies.group, birds.mesh, await people.arrive());
+  world.add(noses.group, bodies.group, birds.mesh, people.group);
 
   const floating = await drawFloats();
   world.add(...floating.world);
@@ -201,64 +200,3 @@ async function flock() {
   };
 }
 
-/** People stand and talk, or play football. Those nearby turn to watch Pim go by, and some hop when it was close. */
-function crowd(roll: () => number) {
-  const KINDS = 6;
-  /** Matches the stride drawn for runners, so their feet hold the ground. */
-  const RUN = 3.2;
-  type Person = { x: number; y: number; z: number; turn: number; now: number; cheer: number; laps?: { radius: number; way: number; start: number } };
-  const standing: Person[][] = Array.from({ length: KINDS }, () => []);
-  const running: Person[][] = Array.from({ length: KINDS }, () => []);
-  const crews: { person: Person; index: number; move: (i: number, place: THREE.Matrix4) => void }[] = [];
-  let last = 0;
-  return {
-    gather(x: number, y: number, z: number, room: number) {
-      const count = 3 + Math.floor(roll() * 2);
-      for (let i = 0; i < count; i++) {
-        const a = (i / count) * Math.PI * 2 + roll() * 0.6;
-        const r = room + roll() * 0.5;
-        const turn = a + (roll() - 0.5);
-        standing[Math.floor(roll() * KINDS)].push({ x: x + Math.sin(a) * r, y, z: z + Math.cos(a) * r, turn, now: turn, cheer: 0 });
-      }
-    },
-    match(x: number, y: number, z: number) {
-      for (let i = 0; i < 8; i++) {
-        const side = i % 2 ? 1 : -1;
-        const laps = { radius: 2.2 + roll() * 1.6, way: roll() < 0.5 ? -1 : 1, start: roll() * 6 };
-        running[i % KINDS].push({ x: x + side * (5.2 + roll() * 3), y, z: z + (i - 3.5) * 3.2, turn: 0, now: 0, cheer: 0, laps });
-      }
-    },
-    async arrive() {
-      const group = new THREE.Group();
-      for (const [set, runs] of [[standing, false], [running, true]] as const)
-        for (const [kind, people] of set.entries()) {
-          if (!people.length) continue;
-          const model = await scatter(`person-${kind}`, people.map((p) => matrixAt(p)), runs ? "runs" : "moves");
-          group.add(model.group);
-          people.forEach((person, index) => crews.push({ person, index, move: model.move }));
-        }
-      return group;
-    },
-    update(time: number, eye: THREE.Vector3, speed: number) {
-      const passed = Math.max(0, Math.min(0.1, time - last));
-      last = time;
-      for (const { person: p, index, move } of crews) {
-        const distance = Math.hypot(p.x - eye.x, p.y + 1.6 - eye.y, p.z - eye.z);
-        if (distance > 90) continue;
-        if (p.laps) {
-          const { radius, way, start } = p.laps;
-          const a = start + (time * way * RUN) / radius;
-          move(index, matrixAt({ x: p.x + Math.sin(a) * radius, y: p.y, z: p.z + Math.cos(a) * radius, turn: Math.atan2(-Math.cos(a) * way, Math.sin(a) * way) }));
-          continue;
-        }
-        const near = distance < 16;
-        const wanted = near ? Math.atan2(p.x - eye.x, p.z - eye.z) : p.turn;
-        p.now += Math.atan2(Math.sin(wanted - p.now), Math.cos(wanted - p.now)) * Math.min(1, passed * (near ? 7 : 1.5));
-        // One in three hops, once for every close pass.
-        if (distance > 10) p.cheer = 0;
-        else if (p.cheer || (distance < 6 && speed > 7 && index % 3 === 0)) p.cheer = Math.min(1, p.cheer + passed * 2.4);
-        move(index, matrixAt({ x: p.x, y: p.y + Math.sin(p.cheer * Math.PI) * 0.14, z: p.z, turn: p.now }));
-      }
-    },
-  };
-}

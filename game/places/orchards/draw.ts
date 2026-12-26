@@ -138,7 +138,7 @@ export async function drawOrchards(): Promise<Drawing> {
   }
   /** Copies whose shadows are drawn on the paving or missed by nobody. All of them are left out when `around` is out of view. */
   const copies = async (name: string, spots: Matrix4[], around?: Sphere) => {
-    const { group, move } = await scatter(name, spots, "moves");
+    const { group, move } = await scatter(name, spots);
     const meshes = group.children as InstancedMesh[];
     for (const mesh of meshes) {
       mesh.castShadow = false;

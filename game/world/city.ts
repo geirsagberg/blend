@@ -8,6 +8,7 @@ import { HOUSE_SHAPES, buildHouses } from "./houses";
 import { type Box, GROUND, PYLONS, QUAY, STAIR, STREET, TRACK_LENGTH, TUNNELS, WATER, alongTrack, beams, besideLine, branch, fromBranch, oldStreet, orchardLine, route } from "./level";
 import { AMBER, CITRUS, COVER, DANGER, ESTUARY, GRATE, MOSS, PALE, PATCH, RUNOFF, RUST, SALTS, SEVEN, THREE, TRAIN, TWELVE, type Spot, boxAt, matrixAt, random } from "./place";
 import { PLACES, placeAt } from "../places";
+import type { Round } from "./people";
 import { SHAPES as COMMON, type Shape } from "./shapes";
 import { layYards } from "./yards";
 
@@ -56,6 +57,9 @@ function createTools() {
   /** Where people stand and talk, and how much room they keep between them. */
   const crowds: { at: Vector3; room: number }[] = [];
   const gather = (x: number, y: number, z: number, room = 0.55) => crowds.push({ at: new Vector3(x, y, z), room });
+  /** Where someone walks up and down. */
+  const rounds: Round[] = [];
+  const stroll = (from: Vector3, to: Vector3, wide = 1) => rounds.push({ from, to, wide });
   const light = (x: number, y: number, z: number, reach: number, color: number[], power = 1) =>
     lamps.push({ at: new Vector3(x, y, z), reach, color: new Vector3(...color).multiplyScalar(power) });
 
@@ -164,7 +168,7 @@ function createTools() {
       build("concrete_dark", boxAt(x, foot + 0.4, z, 2, 0.6, 2));
     }
   };
-  return { lamps, vents, crowds, gather, light, solid, spots, place, put, built, trim, build, marks, mark, coping, holds, nextBeam, hold, lineUp, blocks, floorAt, pier, carry, main };
+  return { lamps, vents, crowds, gather, rounds, stroll, light, solid, spots, place, put, built, trim, build, marks, mark, coping, holds, nextBeam, hold, lineUp, blocks, floorAt, pier, carry, main };
 }
 export type Tools = ReturnType<typeof createTools>;
 
@@ -173,7 +177,7 @@ function layOut() {
   /** Chance for wear and tear, apart from the one that lays out the city. */
   const wear = random(77);
   const tools = createTools();
-  const { vents, gather, light, place, put, trim, build, mark, coping, holds, nextBeam, hold, lineUp, blocks, floorAt, pier, carry, main } = tools;
+  const { vents, gather, stroll, light, place, put, trim, build, mark, coping, holds, nextBeam, hold, lineUp, blocks, floorAt, pier, carry, main } = tools;
   const of = (...surfaces: string[]) => route.filter((b) => surfaces.includes(b.surface));
   trim("terrace", ...of("terrace"));
   // Low walls of brick under pale coping stones.
@@ -319,6 +323,8 @@ function layOut() {
     for (const at of [-1.7, 0.2, 1.8]) put("bush", { x, y, z: z + at, turn: Math.PI / 2, scale: 0.8 });
   }
   for (const [x, y, z] of [[5.8, 40, 7], [-5, 40, -13], [11, 40, -12], [-6.8, 39, -44], [5.5, 41, -56]]) gather(x, y, z);
+  stroll(new Vector3(3.6, 40, 16), new Vector3(3.6, 40, -6.5));
+  stroll(new Vector3(-4.6, 39, -46), new Vector3(4.9, 39, -34));
   put("goal", { x: 11.4, y: 38, z: -84, turn: Math.PI / 2 });
   put("goal", { x: -11.4, y: 38, z: -84, turn: -Math.PI / 2 });
   for (const [x, y, z, turn] of [[0, 45.2, -17.5, 0.12], [1, 44.6, -40, -0.2]]) {
@@ -604,7 +610,7 @@ function layOut() {
   trim("tread", boxAt(17, PLATFORM + 0.012, -334, 0.6, 0.02, 29));
   trim("limestone", boxAt(16.62, PLATFORM + 0.012, -334, 0.1, 0.02, 29));
   for (const z of [-331, -336, -346.6]) put("bench", { x: 14.55, y: PLATFORM, z, turn: Math.PI / 2 });
-  for (const z of [-327, -334, -343]) gather(15.5, PLATFORM, z);
+  for (const z of [-327, -334, -343]) gather(16.2, PLATFORM, z, 0.35);
   // On its roof stand a row of roof lights and two chimneys, clear of the side where the trains pass.
   for (let z = -344; z < -326; z += 3) put("roof-light", { x: 10.4, y: -7.4, z });
   for (const z of [-347.2, -324.8]) build("brick", boxAt(9.4, -5, z, 0.9, 2.4, 0.9));

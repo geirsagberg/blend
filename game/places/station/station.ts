@@ -127,7 +127,7 @@ export const station: Place = {
     platform: { stand: at(-5.25, FLOOR, -16).toArray(), yaw: ORIGIN.turn - 0.15, pitch: 0.165, weather: "clear", at: 2.4, fov: 47 },
   },
   shapes,
-  layOut({ put, solid: solids, hold, light, vents, gather }) {
+  layOut({ put, solid: solids, hold, light, vents, gather, stroll }) {
     const roll = random(29);
     for (const name of ["hall", "roof", "floor", "track", "base", "main", "kiosk", "footbridge", "gantry", "gardens"]) put(`station-${name}`, ORIGIN);
     const spot = (x: number, y: number, n: number, turn = 0, scale = 1) => {
@@ -193,6 +193,7 @@ export const station: Place = {
       const here = at(x, FLOOR, n);
       gather(here.x, here.y, here.z);
     }
+    stroll(at(-3.8, FLOOR, 21), at(-4.2, FLOOR, -33));
     for (const n of [-24, -10, 16.4]) put("bench", spot(n > 0 ? -11.2 : -10.2, FLOOR, n, -Math.PI / 2));
   },
 };

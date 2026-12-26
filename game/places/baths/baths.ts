@@ -134,7 +134,7 @@ export const baths: Place = {
     "baths-hut": [solid("dressed", -2.7, 2.7, 0, 8.8, -2.7, 2.7), ...hipRoof(-2.6, 2.6, -2.6, 2.6, 8.85, 1.5, 0.35)],
     "baths-casing": [solid("steel", -1.55, 1.55, 0, 24.6, -1.55, 1.55)],
   },
-  layOut({ build, trim, put, gather, solid: solids, hold, light, vents }) {
+  layOut({ build, trim, put, gather, stroll, solid: solids, hold, light, vents }) {
     const roll = random(61);
     const here = { x: X, y: STREET, z: Z };
     /** A box in the frame of the models. */
@@ -172,6 +172,8 @@ export const baths: Place = {
     }
     gather(X - 25, WALK, Z + 36);
     gather(X + 7, STREET, Z - 47);
+    stroll(new Vector3(X - 33, WALK, Z + 22), new Vector3(X - 2, WALK, Z + 35));
+    stroll(new Vector3(X - 2, STREET, Z - 74), new Vector3(X - 2, STREET, Z - 20));
     // Broad steps go down from the walk to the street.
     for (let k = 1; k < 5; k++) box("limestone", 1.1 + (k - 1) * 0.5, 1.1 + k * 0.5, -0.2, 1.36 - k * 0.27, -40, SQUARE - 1.5);
     box("flagged", -44, -12, -2.2, 0, SQUARE - 0.5, 0);

@@ -250,7 +250,7 @@ def rounded_path(points, radius, steps=6):
     return [*out, pts[-1]]
 
 
-def person(part, x, y, z, rz=0, sitting=False, seed=0, scale=1.0, running=False):
+def person(part, x, y, z, rz=0, sitting=False, seed=0, scale=1.0):
     """A simple painted figure, about 1.75 m tall."""
     rng = random.Random(seed)
     top = rng.choice(["cream", "indigo", "awning", "jacket", "teal_cloth", "awning_gold", "purple", "cream"])
@@ -262,7 +262,7 @@ def person(part, x, y, z, rz=0, sitting=False, seed=0, scale=1.0, running=False)
         if sitting:
             part.tube([(side * 0.1, 0, hip), (side * 0.11, 0.42, hip), (side * 0.11, 0.45, 0.05)], [0.09, 0.08, 0.055], legs, 7)
         else:
-            stride = side * (0.42 if running else 0.05)
+            stride = side * 0.05
             part.tube([(side * 0.09, 0, hip), (side * 0.1, stride * 0.7 + 0.05, 0.48), (side * 0.1, stride, 0.03)], [0.1, 0.08, 0.055], legs, 7)
         reach = rng.uniform(0.1, 0.35)
         part.tube([(side * 0.19, 0, hip + 0.5), (side * 0.26, 0.05, hip + 0.24), (side * 0.2, reach, hip + rng.uniform(0.05, 0.3))], [0.065, 0.055, 0.04], top, 7)

@@ -6,6 +6,25 @@ import { SEA } from "./sea";
 import { HOUSE_HEAD, HOUSE_VERTEX, HOUSE_WALL, SLATES } from "./houses";
 import { SURFACES } from "./surfaces";
 
+const POSED_HEAD = /* glsl */ `
+in vec4 aPose; in vec4 skinIndex; in vec4 skinWeight;
+uniform sampler2D uBones;
+mat4 posedBone(int bone, int row) {
+  vec4 r0 = texelFetch(uBones, ivec2(bone * 3, row), 0);
+  vec4 r1 = texelFetch(uBones, ivec2(bone * 3 + 1, row), 0);
+  vec4 r2 = texelFetch(uBones, ivec2(bone * 3 + 2, row), 0);
+  return mat4(r0.x, r1.x, r2.x, 0., r0.y, r1.y, r2.y, 0., r0.z, r1.z, r2.z, 0., r0.w, r1.w, r2.w, 1.);
+}
+mat4 posedMatrix() {
+  float span = max(1., aPose.y), f = mod(uTime * aPose.z + aPose.w, span);
+  int r0 = int(aPose.x) + int(floor(f)), r1 = int(aPose.x) + int(mod(floor(f) + 1., span));
+  ivec4 idx = ivec4(skinIndex + .5);
+  mat4 m0 = posedBone(idx.x, r0) * skinWeight.x + posedBone(idx.y, r0) * skinWeight.y + posedBone(idx.z, r0) * skinWeight.z + posedBone(idx.w, r0) * skinWeight.w;
+  mat4 m1 = posedBone(idx.x, r1) * skinWeight.x + posedBone(idx.y, r1) * skinWeight.y + posedBone(idx.z, r1) * skinWeight.z + posedBone(idx.w, r1) * skinWeight.w;
+  return m0 * (1. - fract(f)) + m1 * fract(f);
+}
+`;
+
 const VERTEX_HEAD = /* glsl */ `
 #if KIND == 30
 ${SEA}
@@ -27,21 +46,26 @@ uniform float uTime, uLayer; uniform mat4 uArmsLens;
 #ifdef MERGED // many copies in one mesh, each with the number that an instance would have worked out
 in float aOne;
 #endif
+#ifdef POSED // an instanced crowd that shares one table of bone matrices
+${POSED_HEAD}
+#endif
 #if KIND == 25
 ${HOUSE_VERTEX.head}
 #endif
 `;
+const VERTEX_NORMAL = /* glsl */ `
+#ifdef POSED
+  mat4 pose_ = posedMatrix();
+  objectNormal = normalize(mat3(pose_) * objectNormal);
+#endif
+`;
 const VERTEX_MOVE = /* glsl */ `
+#ifdef POSED
+  transformed = (pose_ * vec4(transformed, 1.)).xyz;
+#endif
 #if KIND == 30
   vec2 spot30 = (modelMatrix * vec4(transformed, 1.)).xz, q30 = fromShaft(spot30);
   transformed.y = STILL + seaAt(q30, uTime, runs(q30, chart(spot30).r));
-#endif
-#ifdef RUNS // legs and arms swing from the hips and shoulders
-  float beat = uTime * 10.5 + float(gl_InstanceID) * 1.9, stride = sin(beat) * sign(transformed.x);
-  float back = max(0., -cos(beat) * sign(transformed.x)) * smoothstep(.55, .1, transformed.y); // the leg on its way forward bends
-  float arm = step(.16, abs(transformed.x)) * smoothstep(1.45, 1., transformed.y) * step(.85, transformed.y);
-  transformed.z += stride * (arm > 0. ? -.26 * arm : .46 * smoothstep(.95, .1, transformed.y)) + .3 * back;
-  transformed.y += .035 * abs(cos(beat)) + .22 * back;
 #endif
 #ifdef FLAPS // washing on a line: free at the bottom, pinned at the top
   // The wind leans on it, and waves run down through the cloth towards the hem.
@@ -216,7 +240,7 @@ vec3 glowColor = diffuse; float wetness = max(uWet, uSoaked);
 // Age: broad patches, streaks that run down from ledges, and rust where paint has let go.
 #ifndef HELD
   float along = abs(flatN.x) > abs(flatN.z) ? vSpot.z : vSpot.x;
-#if KIND != 20 && KIND != 21
+#if KIND != 20 && KIND != 21 && KIND != 31
   float patches = fbm(vSpot * .23 + 3.);
   diffuseColor.rgb *= mix(1., .62 + .76 * patches, .65);
   float upright = 1. - smoothstep(.3, .7, abs(flatN.y));
@@ -233,7 +257,15 @@ vec3 glowColor = diffuse; float wetness = max(uWet, uSoaked);
   diffuseColor.rgb = mix(diffuseColor.rgb, rust, gone); roughHere = mix(roughHere, .88, gone); metalHere *= 1. - gone;
 #endif
 
-#if KIND == 1 // a window, sometimes with a light on inside
+#if KIND == 31 // a model with a skin of its own
+  vec2 uv31 = vec2(vCloth.x, 1. - vCloth.y);
+  diffuseColor.rgb *= texture(uMap, uv31).rgb;
+  vec3 skin31 = texture(uRelief, uv31).rgb; roughHere = skin31.b; metalHere = texture(uRustMap, uv31).r;
+  vec3 a31 = dFdx(vSpot), b31 = dFdy(vSpot); vec2 c31 = dFdx(uv31 * vec2(1., -1.)), d31 = dFdy(uv31 * vec2(1., -1.));
+  vec3 e31 = cross(b31, flatN), f31 = cross(flatN, a31), t31 = e31 * c31.x + f31 * d31.x, s31 = e31 * c31.y + f31 * d31.y;
+  float g31 = inversesqrt(max(1e-20, max(dot(t31, t31), dot(s31, s31)))); vec2 h31 = skin31.rg * 2. - 1.;
+  bumpN = normalize(flatN * sqrt(max(.05, 1. - dot(h31, h31))) + (t31 * h31.x + s31 * h31.y) * g31 * sign(dot(cross(a31, b31), flatN)));
+#elif KIND == 1 // a window, sometimes with a light on inside
   float h1 = hash(vec3(floor(vSpot.xz * .7 + .5), 3.) + vOne * 91.);
   vec2 pane = vec2(fract((abs(flatN.x) > .5 ? vSpot.z : vSpot.x) / 1.7 + .5), fract(vSpot.y / 2.1 + .4)) * 2. - 1.;
   float on1 = step(1. - uGlow, h1);
@@ -493,9 +525,9 @@ ${SLATES}
     float puddle = level <= 0. || wetness <= .05 ? 0. : level * smoothstep(.50, .62, fbm(vec3(vWorld.xz * mix(.21, .8, uOpen), 2.)) + (wetness - .5) * .1 - .085 * uOpen);
   #endif
     float damp = min(1., wetness) * mix(max(.55, min(1., uSoaked)), 1., level);
-    diffuseColor.rgb *= mix(1., .55, damp * (1. - metalHere) * step(KIND == 18 ? 0. : glowing, .01));
-    roughHere = mix(roughHere, roughHere * .6, damp);
-    standing = KIND == 4 || KIND == 7 || KIND == 20 || KIND == 21 ? 0. : max(pooled, puddle * smoothstep(.05, .6, wetness) * (1. - uOpen * smoothstep(300., 700., length(vViewPosition))));
+    diffuseColor.rgb *= mix(1., KIND == 31 ? .82 : .55, damp * (1. - metalHere) * step(KIND == 18 ? 0. : glowing, .01));
+    roughHere = mix(roughHere, roughHere * (KIND == 31 ? .85 : .6), damp);
+    standing = KIND == 4 || KIND == 7 || KIND == 20 || KIND == 21 || KIND == 31 ? 0. : max(pooled, puddle * smoothstep(.05, .6, wetness) * (1. - uOpen * smoothstep(300., 700., length(vViewPosition))));
     #if KIND == 13
       standing *= .5 * (1. - joint13) * (1. - .5 * rim13);
     #endif
@@ -503,12 +535,12 @@ ${SLATES}
     roughHere = mix(roughHere, mix(.05, .36, uOpen), standing);
     bumpN = normalize(mix(bumpN, flatN, standing * .92));
     // Drops ring out where water stands.
-    if (uRain * level > 0.) {
+    if (uRain * level > 0. && KIND != 31) {
       vec2 cell_ = vWorld.xz * 3.1; vec2 id_ = floor(cell_); float h_ = hash(vec3(id_, 4.)), age_ = fract(uTime * 1.3 + h_ * 7.);
       float ring_ = length(fract(cell_) - .5) - age_ * .45;
       bumpN = normalize(bumpN + vec3(1., 0., 1.) * sin(ring_ * 60.) * smoothstep(.06, .0, abs(ring_)) * (1. - age_) * .12 * uRain * level * step(.4, h_));
     }
-    wetHere = KIND == 4 || KIND == 7 || KIND == 20 || KIND == 21 ? 0. : level * max(pooled * .8, min(1., wetness) * mix(mix(.12, .25, uOpen), 1., standing));
+    wetHere = KIND == 4 || KIND == 7 || KIND == 20 || KIND == 21 || KIND == 31 ? 0. : level * max(pooled * .8, min(1., wetness) * mix(mix(.12, .25, uOpen), 1., standing));
     #if KIND == 13
       wetHere = level * min(1., wetness) * (.45 + .55 * tone13) * (1. - .8 * joint13); bumpN = normalize(bumpN + lean13);
     #endif
@@ -682,13 +714,13 @@ export function texture(name: string, colors: boolean) {
 }
 export const texturesLoaded = () => Promise.all(loading);
 
-const KINDS = { room: 1, facade: 2, petal: 3, pitch: 4, harlequin: 6, leaf: 7, pool: 8, hall: 9, net: 10, mark: 11, stucco: 12, blocks: 13, parlor: 14, sand: 15, lamplit: 16, swell: 17, wet: 18, citrusLeaf: 19, amberGlass: 19, slope: 20, canopy: 21, house: 25, slates: 26, paved: 27, formed: 28, wires: 29, sea: 30 };
+const KINDS = { room: 1, facade: 2, petal: 3, pitch: 4, harlequin: 6, leaf: 7, pool: 8, hall: 9, net: 10, mark: 11, stucco: 12, blocks: 13, parlor: 14, sand: 15, lamplit: 16, swell: 17, wet: 18, citrusLeaf: 19, amberGlass: 19, slope: 20, canopy: 21, house: 25, slates: 26, paved: 27, formed: 28, wires: 29, sea: 30, baked: 31 };
 /** Kinds that are drawn after the rest: those with holes, and the hillsides, which the city and the woods hide most of. */
 const LATE = new Set(["leaf", "net", "wires", "mark", "swell", "sea", "canopy", "slope"]);
 /** Pom's face is glazed, though the model calls it cream like cloth. */
 const HELD_NAMES: Record<string, string> = { cream: "mask", ceramic: "mask" };
 
-type Options = { held?: boolean; line?: boolean; grain?: number; flaps?: boolean; catch?: boolean; rides?: boolean; runs?: boolean; own?: boolean; merged?: boolean };
+type Options = { held?: boolean; line?: boolean; grain?: number; flaps?: boolean; catch?: boolean; rides?: boolean; own?: boolean; merged?: boolean; bones?: THREE.DataTexture };
 export function paint(name: string, options: Options = {}) {
   const surface = SURFACES[(options.held && HELD_NAMES[name]) || name];
   if (!surface) throw new Error(`No surface called ${name}`);
@@ -697,21 +729,22 @@ export function paint(name: string, options: Options = {}) {
   Object.assign(material.defines!, {
     KIND: kind ? KINDS[kind] : 0,
     THING: options.held ? 4 : options.line ? 3 : options.rides ? 2 : 1,
-    ...(map && kind !== "mark" && { MAPPED: "" }),
+    ...(map && kind !== "mark" && kind !== "baked" && { MAPPED: "" }),
     ...(rust && { RUSTS: "" }),
-    ...((kind === "harlequin" || kind === "petal" || kind === "leaf" || kind === "hall" || kind === "mark" || kind === "lamplit" || kind === "slope" || kind === "parlor" || kind === "wet" || kind === "citrusLeaf" || kind === "amberGlass") && { USE_UV_: "" }),
-    ...((options.held || options.rides || options.runs || options.flaps || options.own) && { OWN_SPACE: "" }),
+    ...((kind === "baked" || kind === "harlequin" || kind === "petal" || kind === "leaf" || kind === "hall" || kind === "mark" || kind === "lamplit" || kind === "slope" || kind === "parlor" || kind === "wet" || kind === "citrusLeaf" || kind === "amberGlass") && { USE_UV_: "" }),
+    ...((options.held || options.rides || options.flaps || options.own || options.bones) && { OWN_SPACE: "" }),
     ...(kind === "amberGlass" && { GLASS: "" }),
     ...(options.held && { HELD: "" }),
     ...(options.flaps && { FLAPS: "" }),
     ...(options.catch && { CATCH: "" }),
-    ...(options.runs && { RUNS: "" }),
     ...(options.merged && { MERGED: "" }),
+    ...(options.bones && { POSED: "" }),
   });
   const own = {
     uMap: { value: map ? texture(map, true) : null },
     uRelief: { value: map && kind !== "mark" ? texture(`${map}-relief`, false) : null },
-    uRustMap: { value: rust ? texture("rust", true) : null },
+    uRustMap: { value: rust ? texture("rust", true) : kind === "baked" ? texture(`${map}-metal`, false) : null },
+    uBones: { value: options.bones ?? null },
     uTile: { value: tile },
     uBump: { value: bump },
     uRust: { value: rust },
@@ -726,7 +759,7 @@ export function paint(name: string, options: Options = {}) {
   if (kind === "mark") Object.assign(material, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, shared, own);
-    shader.vertexShader = VERTEX_HEAD + shader.vertexShader.replace("#include <skinning_vertex>", `#include <skinning_vertex>\n${VERTEX_MOVE}`).replace("#include <shadowmap_vertex>", `#include <shadowmap_vertex>\n${VERTEX_TAIL}`);
+    shader.vertexShader = VERTEX_HEAD + shader.vertexShader.replace("#include <skinnormal_vertex>", `#include <skinnormal_vertex>\n${VERTEX_NORMAL}`).replace("#include <skinning_vertex>", `#include <skinning_vertex>\n${VERTEX_MOVE}`).replace("#include <shadowmap_vertex>", `#include <shadowmap_vertex>\n${VERTEX_TAIL}`);
     const lights = THREE.ShaderChunk.lights_fragment_begin.replace("getSunLightInfo( sunLight, directLight );", "getSunLightInfo( sunLight, directLight );\n directLight.color *= sunThrough(vWorld, uSun) * sunHere;");
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", `#include <common>\nuniform vec3 uSunColor;\n${FRAGMENT_HEAD}`)
@@ -750,7 +783,7 @@ const BUMP = /* glsl */ `
   // Carry the change in the normal over from the model's own space.
   vec3 change = bumpN - flatN;
   vec3 a_ = dFdx(vSpot), b_ = dFdy(vSpot), p_ = dFdx(-vViewPosition), q_ = dFdy(-vViewPosition);
-  float aa = dot(a_, a_), bb = dot(b_, b_), ab = dot(a_, b_), det_ = max(1e-12, aa * bb - ab * ab);
+  float aa = dot(a_, a_), bb = dot(b_, b_), ab = dot(a_, b_), det_ = max(KIND == 31 ? 1e-20 : 1e-12, aa * bb - ab * ab);
   vec2 k_ = vec2(dot(change, a_), dot(change, b_));
   vec2 s_ = vec2(bb * k_.x - ab * k_.y, aa * k_.y - ab * k_.x) / det_;
   normal = normalize(normal + p_ * s_.x + q_ * s_.y);
@@ -758,6 +791,17 @@ const BUMP = /* glsl */ `
   normal = normalize(normal + (viewMatrix * vec4(bumpN - flatN, 0.)).xyz);
 #endif
 `;
+
+/** Depth pass for an instanced crowd that shares a bone-matrix table, so its shadows move with it. */
+export function posedDepth(bones: THREE.DataTexture) {
+  const material = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, { uTime: shared.uTime, uBones: { value: bones } });
+    shader.vertexShader = `uniform float uTime;\n${POSED_HEAD}${shader.vertexShader.replace("#include <skinning_vertex>", "#include <skinning_vertex>\ntransformed = (posedMatrix() * vec4(transformed, 1.)).xyz;")}`;
+  };
+  material.customProgramCacheKey = () => "posed-depth";
+  return material;
+}
 
 /** Repaints every mesh in a loaded model. */
 export function repaint(root: THREE.Object3D, options: Options = {}) {

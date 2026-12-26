@@ -38,14 +38,14 @@ export async function drawFloats() {
   const kinds = await Promise.all(
     KINDS.map(async (kind) => {
       const list = floats.flatMap((float, index) => (float.kind === kind ? [index] : []));
-      const { group, move, stay } = await scatter(`float-${kind}`, blank(list.length), "moves");
+      const { group, move, stay } = await scatter(`float-${kind}`, blank(list.length));
       world.push(group);
       return { list, move, stay };
     }),
   );
   const cords = await Promise.all(
     CORDS.map(async (cord) => {
-      const { group, move, stay } = await scatter(cord.model, blank(cord.ends.length), "moves");
+      const { group, move, stay } = await scatter(cord.model, blank(cord.ends.length));
       world.push(group);
       return { ...cord, move, stay };
     }),

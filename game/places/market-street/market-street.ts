@@ -176,9 +176,12 @@ export const marketStreet: Place = {
   shapes,
   // The bridge stands on two stone piers, clear of the lane.
   carries: ({ x, z }) => z > -160 && x > -13 && x < 9,
-  layOut({ put, place, trim, build, light, mark, hold, lineUp, vents, solid: solids }) {
+  layOut({ put, place, trim, build, light, mark, hold, lineUp, vents, gather, stroll, solid: solids }) {
     const roll = random(41);
     for (const { name, spot } of HOUSES) put(name, spot);
+    // A few people are out in the rain, on their way up or down the street.
+    for (const [x, from, to] of [[-6.2, -160, -214], [-5.4, -262, -200]]) stroll(new Vector3(x, STREET, from), new Vector3(x, STREET, to));
+    gather(-8.6, STREET, -230.5);
 
     // ---------------------------------------------------------------- the paving
     // Slates in courses across the lane. Each lies a little askew, so the wet stone breaks up the light of the lamps.

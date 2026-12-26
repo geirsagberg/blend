@@ -20,7 +20,7 @@ const FEW = 4000;
 /** What only the sun sees. */
 export const SHADOW_LAYER = 3;
 
-type Paint = { flaps: boolean; catch: boolean; rides: boolean; runs: boolean; own: boolean };
+type Paint = { flaps: boolean; catch: boolean; rides: boolean; own: boolean };
 const paints = new Map<string, THREE.Material>();
 /** Meshes with the same paint share it, which saves the graphics card from setting it up again for each. */
 function shade(surface: string, options: Partial<Paint> & { merged?: boolean }) {
@@ -31,7 +31,7 @@ function shade(surface: string, options: Partial<Paint> & { merged?: boolean }) 
 
 const loaded = new Map<string, Promise<THREE.Group>>();
 /** The parts of a model, each with its surface. A name such as `street-bay/plaster` swaps the brick for something else. */
-async function partsOf(variant: string, life?: "moves" | "runs") {
+async function partsOf(variant: string, moves = false) {
   const [name, wall] = variant.split("/");
   const model = await (loaded.get(name) ?? loaded.set(name, load(name)).get(name)!);
   model.updateMatrixWorld(true);
@@ -40,7 +40,7 @@ async function partsOf(variant: string, life?: "moves" | "runs") {
     if (!(node instanceof THREE.Mesh)) return;
     const made = (node.material as THREE.Material).name;
     const surface = wall && made === "brick" ? wall : made;
-    const options = { flaps: name.includes("washing") && CLOTH.has(surface), catch: surface === "rail", rides: name.startsWith("train"), runs: life === "runs", own: !!life || surface === "pane" || surface === "window" };
+    const options = { flaps: name.includes("washing") && CLOTH.has(surface), catch: surface === "rail", rides: name.startsWith("train"), own: moves || surface === "pane" || surface === "window" };
     parts.push({ geometry: node.geometry, local: node.matrixWorld.clone(), surface, options });
   });
   return { name, parts };
@@ -116,10 +116,10 @@ export async function stand(spots: Map<string, THREE.Matrix4[]>) {
   return { group, update: detailed(group.children as THREE.Mesh[]) };
 }
 
-/** Copies of one model that move or run. They are placed again with `move`. */
-export async function scatter(variant: string, places: THREE.Matrix4[], life: "moves" | "runs") {
+/** Copies of one model that move. They are placed again with `move`. */
+export async function scatter(variant: string, places: THREE.Matrix4[]) {
   const group = new THREE.Group();
-  const { parts } = await partsOf(variant, life);
+  const { parts } = await partsOf(variant, true);
   const meshes = parts.map(({ geometry, local, surface, options }) => {
     const mesh = instances(geometry, paint(surface, options), places, local);
     mesh.name = variant;
