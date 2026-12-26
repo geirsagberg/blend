@@ -75,7 +75,7 @@ float swell_(vec2 q, float t, bool fine) {
   float h = 1.05 * pow(ridge(w.y * .21 + w.x * .05 + t * .62), 1.7) + .75 * pow(ridge(w.y * .3 - w.x * .21 + t * .8 + 1.), 1.5) + .45 * pow(ridge(w.x * .42 + w.y * .33 + t * .9), 1.4);
   h += .5 * (cloud(vec3(q * .26 + vec2(0., t * .3), t * .2)).r - .5) * 2.;
   if (fine) h += .5 * (cloud(vec3(q * .8 + vec2(0., t * .8), t * .5)).g - .5) + .17 * (cloud(vec3(q * 2.6 + vec2(t * .7, t), t)).r - .5);
-  return (h - .85) * mix(.75, 1.15, inside);
+  return (h - .85) * mix(.95, 1.15, inside);
 }
 /** The mean level climbs a little where the swell is squeezed into the duct. */
 float level_(float z) { return 2.6 * smoothstep(33., 12., z); }
@@ -130,32 +130,35 @@ void main() {
   float h = swell_(p.xz, uTime, true);
   const float E = .16;
   N = normalize(vec3(h - swell_(p.xz + vec2(E, 0.), uTime, true), E, h - swell_(p.xz + vec2(0., E), uTime, true)));
-  N = normalize(mix(N, vec3(0., 1., 0.), smoothstep(30., 160., away) * .7));
+  N = normalize(mix(N, vec3(0., 1., 0.), smoothstep(18., 120., away) * .82));
   float inside = smoothstep(36., 24., p.z);
   vec3 R = reflect(-V, N); R.y = abs(R.y);
   float fresnel = .03 + .97 * pow(1. - max(0., dot(N, V)), 5.);
   vec2 lace = cloud(vec3(p.xz * .55 + vec2(0., uTime * .25), uTime * .22)), fine = cloud(vec3(p.xz * 2.3 + vec2(0., uTime * .4), uTime * .4)), crumb = cloud(vec3(p.xz * 6.5 + vec2(0., uTime * .5), uTime * .7));
   // Water: nearly black, green where a crest is thin.
   c = vec3(.006, .010, .012) + vec3(.012, .022, .020) * smoothstep(.1, 1.3, h);
-  c += fresnel * mix(uAirLight * 1.5, vec3(.075, .066, .055), inside);
+  c += fresnel * mix(uAirLight * .95, vec3(.075, .066, .055), inside);
   // What the surface mirrors of the mist: gold where the ray finds it between the blades.
   if (R.z < -.02) {
     vec3 hit = p + R * ((-7. - p.z) / R.z);
     if (p.z < -7.) hit = p + R * 6.;
     float d = length((hit.xy - SOURCE.xy) * vec2(.8, .7));
     float past = p.z > 0. ? beam(p + R * (-p.z / R.z)) : 1.;
-    float shown = exp(-d * d / 150.) * smoothstep(-9., 6., p.x) * past * step(length(hit.xy), 32.);
-    c += gold * shown * (.05 + fresnel) * 2.2 * smoothstep(.42, .72, fine.r * .45 + lace.g * .25 + crumb.g * .3);
+    float shown = exp(-d * d / mix(420., 150., inside)) * mix(1., smoothstep(-9., 6., p.x), inside) * past * step(length(hit.xy), 32.);
+    c += gold * shown * (.05 + fresnel) * mix(3.4, 2.4, inside) * smoothstep(.42, .72, fine.r * .45 + lace.g * .25 + crumb.g * .3);
   }
   float lit = glowAt(p + vec3(0., 1., 0.));
   c += gold * lit * .16 * pow(max(0., dot(N, normalize(SOURCE - p))), 6.);
   // Foam lies on the crests, trails down their backs, and piles up along the walls.
   float shore = inside * smoothstep(5.5, .6, sqrt(max(0., 31.7 * 31.7 - p.y * p.y)) - abs(p.x));
   float rim = (1. - inside) * smoothstep(11., 2., p.z - 28. - 27. * smoothstep(33., 47., -p.x) + .33 * max(0., p.x - 46.)) * smoothstep(20., 30., abs(p.x) + 6.);
-  float crest = smoothstep(.05, 1.05, h) + .85 * max(shore, rim);
-    float foam = smoothstep(.72, 1.15, crest * .85 + (lace.r - .5) * 1.2 + (fine.r - .5) * .8 + (crumb.r - .5) * .7);
-  foam = max(foam, .4 * smoothstep(.05, .0, abs(lace.g - .5)) * smoothstep(.3, 1., crest));
-  c = mix(c, vec3(.52, .52, .50) * (.45 + .75 * fine.g) * (uAirLight * mix(3., 1.6, inside) + vec3(.16, .14, .115) * inside) + gold * lit * .45 * (.4 + fine.g), foam * .9);
+  float crest = smoothstep(.10, 1.15, h) * .9 + .8 * max(shore, rim);
+    float long_ = cloud(vec3(p.x * .24, p.z * .9 + uTime * .3, uTime * .15)).g;
+  float torn = long_ * .34 + lace.r * .22 + fine.r * .24 + crumb.r * .20;
+  float foam = smoothstep(.0, .22, crest * .62 + torn - .86);
+  // Thin threads trail behind the crests.
+  foam = max(foam, .45 * smoothstep(.045, .0, abs(long_ * .5 + lace.g * .5 - .5)) * smoothstep(.15, .7, crest) * smoothstep(.35, .6, crumb.g));
+  c = mix(c, vec3(.52, .52, .50) * (.45 + .75 * fine.g) * (uAirLight * mix(2.6, 1.6, inside) + vec3(.34, .31, .26) * inside) + gold * lit * .45 * (.4 + fine.g), foam * .9);
   wet = (1. - inside) * .35 * (1. - foam);
 #else
   float r = length(p.xy);
@@ -205,10 +208,10 @@ void main() {
   #endif
   float near_ = glowAt(p);
   #ifdef CASING
-    near_ *= .45;
+    near_ *= .30;
   #endif
   float facing = max(0., dot(N, lead)), wrap = max(0., dot(N, lead) * .6 + .4);
-  c = base * (dusk * (1.3 + .9 * N.z) + warm * (7. + 5. * N.y));
+  c = base * (dusk * (1.3 + .9 * N.z) + warm * (5.5 + 4. * N.y));
   c += base * gold * near_ * (13. * facing + 4. * wrap);
   c += base * uAirLight * .5 * front * max(0., N.z);
   // Shine: mist mirrored in wet steel, and the long gleam of dusk from the mouth.
@@ -230,7 +233,7 @@ void main() {
   #ifdef CASING
     // Long lamps at the shoulder of the tunnel light the ribs around them.
     float turn_ = atan(p.y, p.x + max(0., -p.z - 52.) * .3) - 2.62; turn_ -= 6.28318 * step(3.14159, abs(turn_)) * sign(turn_);
-    c += base * vec3(1., .84, .56) * (1.7 * exp(-turn_ * turn_ * 1.1) + .30) * smoothstep(-2., -14., p.z) * (.55 + .6 * abs(N.z));
+    c += base * vec3(1., .84, .56) * (1.7 * exp(-turn_ * turn_ * 1.1) + .30) * smoothstep(-2., -14., p.z) * (.45 + 1.1 * abs(N.z)) * 1.5;
   #endif
   for (int i = 0; i < ${LAMPS.length}; i++) {
     vec3 to = uLampAt[i] - p; float d2 = dot(to, to);
@@ -291,7 +294,7 @@ float body(vec3 q, out float spray, out float smoke) {
   float chord = sqrt(max(0., 990. - q.y * q.y));
   float wall = smoothstep(9., 1., chord - abs(q.x));
   float high = smoothstep(-15. + 5. * big.g, -27., q.y);
-  spray = high * (.12 + wall) * smoothstep(.50, .74, mid.r * .6 + big.g * .4) * smoothstep(NEAR_, 27., q.z) * smoothstep(-60., -20., q.z) * .12;
+  spray = high * (.12 + wall) * smoothstep(.53, .72, mid.r * .6 + big.g * .4) * smoothstep(NEAR_, 27., q.z) * smoothstep(-60., -20., q.z) * .12;
   // Smoke that the light does not get through, drifting around the bank and past the edges of the blades.
   smoke = smoothstep(.50, .68, big.g * .55 + mid.g * .45) * smoothstep(.02, .3, bank_) * smoothstep(9., -1., q.z) * .13;
   return d;
@@ -324,10 +327,10 @@ void main() {
     // Billows shade themselves: it is darker where there is more mist on the way to the light.
     vec3 on = q + normalize(SOURCE - q) * 2.6, s_ = on * vec3(.10, .085, .10) + vec3(.05, -.07, .10) * uTime;
     float veil = exp(-2.6 * smoothstep(.42, .72, cloud(s_ * 1.9).r));
-    vec3 f_ = q - vec3(-1., 5., -12.); heart = max(heart, .62 * exp(-dot(f_, f_) / 120.));
+    vec3 f_ = q - vec3(-1., 5., -12.); heart = max(heart, .8 * exp(-dot(f_, f_) / 150.));
     float hot = (glow * 1.2 + heart * 4.4) * (.16 + 1.1 * veil);
     vec3 lit = mix(vec3(1., .30, -.07), gold, smoothstep(.2, 2.6, hot)) * hot + vec3(.02, .017, .013) + uAirLight * .12 * smoothstep(0., 34., q.z);
-    vec3 white = gold * glow * .9 + vec3(.13, .115, .095) + uAirLight * .7 * smoothstep(0., 30., q.z);
+    vec3 white = gold * glow * .9 + vec3(.10, .092, .078) + uAirLight * .55 * smoothstep(0., 30., q.z);
     float total = d + spray + smoke, through = exp(-total * step_);
     light += clear_ * (1. - through) * (lit * d + white * spray + (gold * glow * .06 + vec3(.040, .033, .025)) * smoke) / total;
     clear_ *= through;
@@ -356,7 +359,7 @@ export async function drawFanWorks(): Promise<Drawing> {
   const materials: Record<string, THREE.Material> = {
     fan_plate: material("#3a3536", 0.35, "CASING", "PLATES"), fan_rib: material("#4d4541", 0.4, "CASING"), fan_stone: material("#4a4640", 0.5),
     steel: material("#352d27", 0.8), frame: material("#2a2627", 0.6), brass: material("#2c2119", 1.7), zinc: material("#6b645a", 1),
-    grating: material("#3b3430", 1, "GRATE"), glaze: material("#c9c0ae", 1.6), ceramic: material("#fff", 1, "WHITE"), lamp: material("#fff", 1, "LAMP"),
+    grating: material("#3b3430", 1, "GRATE"), glaze: material("#8b8272", 1.6), ceramic: material("#fff", 1, "WHITE"), lamp: material("#fff", 1, "LAMP"),
   };
   const [blade, edge] = [material("#2b2125", 0.5, "ROTOR"), material("#54402a", 0.8, "ROTOR", "EDGE")];
   const [rotor, ...parts] = await Promise.all(["rotor", "duct", "walks"].map((part) => load(`fan-works-${part}`)));
@@ -370,7 +373,7 @@ export async function drawFanWorks(): Promise<Drawing> {
   }
   const sea = new THREE.PlaneGeometry(230, 180, 500, 400).rotateX(-Math.PI / 2);
   const waves = new THREE.Mesh(sea, material("#000", 1, "WATER"));
-  waves.position.set(60, SEA + 0.8, 15);
+  waves.position.set(60, SEA + 1, 15);
   waves.frustumCulled = false;
   world.add(waves);
   const gull = await load("bird");

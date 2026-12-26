@@ -94,6 +94,9 @@ export const fanWorks: Place = {
       const spot = at(x, y, z);
       light(spot.x, spot.y, spot.z, 6, [1, 0.42, 0.07], 0.35);
     }
+    // What the fan sheds on the rock and the water in front of it.
+    const glow = at(5, -9, 36);
+    light(glow.x, glow.y, glow.z, 62, [1, 0.46, 0.07], 5);
     // The lining, and the guard in front of the moving blades.
     for (let i = 0; i < 40; i++) {
       const radial = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), (i * Math.PI) / 20);
@@ -189,9 +192,9 @@ export const fanWorks: Place = {
     // A stone mole runs out from the quay.
     const mole = (x: number, top: number, z0: number, z1: number, wide: number) => boxAt(x, top, (z0 + z1) / 2, wide, top + 32, z0 - z1);
     build("ashlar_wet", mole(-85.4, -21.9, -476, -505, 8));
-    build("flags", mole(-85.4, -21.5, -476, -504.6, 7.4));
+    build("fan_flags", mole(-85.4, -21.5, -476, -504.6, 7.4));
     const rise = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), Math.atan2(2.5, 9));
-    build("flags", { center: new Vector3(-85.4, -23, -472.5).add(new Vector3(0, -0.4, 0).applyQuaternion(rise)), half: new Vector3(3.7, 0.4, 5), turn: rise, surface: "stair" });
+    build("fan_flags", { center: new Vector3(-85.4, -23, -472.5).add(new Vector3(0, -0.4, 0).applyQuaternion(rise)), half: new Vector3(3.7, 0.4, 5), turn: rise, surface: "stair" });
 
     // The rock is solid in slabs that follow it.
     const [long, high] = [2, 2];

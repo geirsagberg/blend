@@ -170,6 +170,8 @@ export const SURFACES: Record<string, Surface> = {
   // places
   /** The headland of the fan works: dark basalt, wet from the spray. */
   fan_rock: { map: "cliff", tile: 17, color: "#343c46", rough: 0.62, bump: 3.4, kind: "slope" },
+  /** Worn flagstones on the mole, black with spray. */
+  fan_flags: { map: "slabs", tile: 4.2, color: "#4b4a48", rough: 0.3, bump: 1.3, stain: 0.5 },
   net: { color: "#2f3a36", rough: 0.8, kind: "net" },
   pitch: { color: "#4a5b3a", rough: 0.95, kind: "pitch" },
   teal: { color: "#1f6f70", rough: 0.06, kind: "pool" },
