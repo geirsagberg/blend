@@ -71,7 +71,7 @@ if (values.map) {
   await page.goto(address());
   const { views, worst } = await page.evaluate(async ([count, w, h]) => (await window.ready).slowest(count, w, h), [Number(values.slowest), width, height] as const);
   console.log(`The slowest of ${views} views`);
-  for (const { view, each } of worst) console.log(`${each.toFixed(1)} ms  --weather ${view.weather} --stand ${view.stand.map((v) => v.toFixed(1)).join()} --yaw ${view.yaw.toFixed(2)} --pitch ${view.pitch}`);
+  for (const { view, each } of worst) console.log(`${each.toFixed(1)} ms  --weather=${view.weather} --stand=${view.stand.map((v) => v.toFixed(1)).join()} --yaw=${view.yaw.toFixed(2)} --pitch=${view.pitch}`);
 } else if (values.place) {
   const out = values.out ?? scratch;
   await mkdir(out, { recursive: true });
