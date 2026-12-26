@@ -1,0 +1,432 @@
+// The ordinary houses that fill the lower city. Each keeps the footprint and the height it was given, and gets a kind that suits
+// them: workshops are low, warehouses long, homes tall. What stands on a roof is solid, and stays clear of piers, cables and
+// trains. The fronts are painted by `look/houses.ts`, and the models come from `models/houses.py`.
+import { Matrix4, Quaternion, Vector3 } from "three";
+import { BAYS, CORNER, FRONTS, baysIn } from "../look/houses";
+import type { Tools } from "./city";
+import { type Box, GROUND, orchardLine } from "./level";
+import { AMBER, MOSS, boxAt, matrixAt, random } from "./place";
+import { type Shape, part } from "./shapes";
+
+/** A wall with a front on it: its corners from the lower left around, each with its place on the wall in meters. */
+export type Front = { corners: Vector3[]; at: [number, number][]; size: [number, number]; front: number; seed: number; brick: number; awake: number };
+export const fronts: Front[] = [];
+/** Slated faces that are not boxes, such as the sides of a hipped roof. */
+export const slopes: Vector3[][] = [];
+/** Ledges, piers and rainwater pipes on the walls. They stand out too little to be solid, and are only drawn from close by. */
+export const dressing: Box[] = [];
+/** The models on roofs and walls. They are drawn together, because there are many kinds with only a few of each. */
+export const props: { name: string; place: Matrix4 }[] = [];
+
+/** The solid parts of the models. They have to match `models/houses.py`. */
+export const HOUSE_SHAPES: Record<string, Shape[]> = {
+  "house-tank": [part("wood", 0, 3.7, 0, 2.7, 6, 2.7)],
+  "house-chimney": [part("brick", 0, 1.3, 0, 1.3, 2.6, 0.9)],
+  "house-chimney-row": [part("brick", 0, 1.3, 0, 3, 2.6, 0.9)],
+  "house-stack": [part("brick", 0, 1.1, 0, 2.3, 2.2, 2.3), part("brick", 0, 7.5, 0, 1.4, 15, 1.4)],
+  "house-flue": [part("steel", 0, 1.9, 0, 0.45, 3.8, 0.45)],
+  "house-skylight": [part("steel", 0, 0.5, 0, 2, 1, 3.2)],
+  "house-hut": [part("brick", 0, 1.25, 0, 2.8, 2.5, 3.4)],
+  "house-vent": [part("steel", 0, 0.6, 0, 1.1, 1.2, 1.1)],
+  "house-main": [part("ceramic", 0, 0.75, 0, 1.1, 1.3, 5), part("ceramic", 0, -0.4, 2.9, 1.1, 2.4, 1.1)],
+};
+
+/** What the bricks of a house are called, by the number that its front knows them by. */
+export const BRICKS = ["brick_soot", "brick_house", "brick_dark", "brick_blue", "brick_tan"];
+export type Look = Pick<Front, "seed" | "brick" | "awake">;
+
+const UP = new Vector3(0, 1, 0);
+const WALL_TOP = 0.9;
+/** Points along the cable that Pim rides, hanging up to 6 m under it. */
+const cable = Array.from({ length: Math.ceil(orchardLine.ride.length / 3) }, (_, i) => orchardLine.ride.at(i * 3, new Vector3()));
+/** The upright box around a box that may be turned. */
+export function around({ center, half, turn }: Box) {
+  const reach = new Vector3();
+  for (const axis of ["x", "y", "z"] as const) {
+    const side = new Vector3();
+    side[axis] = half[axis];
+    side.applyQuaternion(turn);
+    reach.add(new Vector3(Math.abs(side.x), Math.abs(side.y), Math.abs(side.z)));
+  }
+  return { min: center.clone().sub(reach), max: center.clone().add(reach) };
+}
+
+/** Fronts on the four sides of an upright box, from `foot` to `head`. */
+export function upright(x: number, z: number, w: number, d: number, foot: number, head: number, front: (side: number) => number, look: Look) {
+  for (let side = 0; side < 4; side++) {
+    const a = (side * Math.PI) / 2;
+    const [size, out] = side % 2 ? [d, w / 2] : [w, d / 2];
+    const [across, ahead] = [new Vector3(Math.cos(a), 0, -Math.sin(a)), new Vector3(Math.sin(a), 0, Math.cos(a))];
+    const at = (s: number, y: number) => new Vector3(x, y, z).addScaledVector(ahead, out).addScaledVector(across, (s * size) / 2);
+    const tall = head - foot;
+    fronts.push({ corners: [at(-1, foot), at(1, foot), at(1, head), at(-1, head)], at: [[0, 0], [size, 0], [size, tall], [0, tall]], size: [size, tall], front: front(side), ...look });
+  }
+}
+/** A level coping. From close by it is a row of stones, worn unlike each other. */
+export function coped(box: Box, roll: () => number, { trim }: Pick<Tools, "trim">) {
+  trim(box.surface, box);
+  const along = box.half.x > box.half.z ? "x" : "z";
+  const count = Math.max(1, Math.round((box.half[along] * 2) / 0.95));
+  for (let i = 0; i < count; i++) {
+    // Here and there one is missing.
+    if (roll() < 0.03) continue;
+    const half = box.half.clone();
+    half[along] = box.half[along] / count - 0.012;
+    half[along === "x" ? "z" : "x"] += 0.012 + roll() * 0.022;
+    half.y += 0.012 + roll() * 0.014;
+    const offset = new Vector3();
+    offset[along] = ((i + 0.5) / count - 0.5) * box.half[along] * 2;
+    dressing.push({ ...box, surface: roll() < 0.3 ? "kerb" : box.surface, half, center: offset.applyQuaternion(box.turn).add(box.center) });
+  }
+}
+/** Moss at the foot of a wall. It grows `up` the wall and `out` over the floor. `place` is at the foot and faces away from the wall. */
+export function mossy(place: Matrix4, wide: number, up: number, out: number, { mark }: Pick<Tools, "mark">) {
+  const turn = Math.atan2(place.elements[8], place.elements[10]);
+  const [low, flat] = [new Vector3(0, up / 2, 0.01).applyMatrix4(place), new Vector3(0, 0.004, out / 2).applyMatrix4(place)];
+  mark(MOSS, low.x, low.y, low.z, wide, up, turn);
+  mark(MOSS, flat.x, flat.y, flat.z, wide * 1.1, out, turn + Math.PI, true);
+}
+
+export function buildHouses(tools: Tools, blocks: Box[]) {
+  const standing = tools.solid.map(around);
+  for (const block of blocks) {
+    const { center, half } = block;
+    // A house follows from where it stands, so that a new place does not change the others.
+    const roll = random(Math.round(center.x * 7919 + center.z * 104729));
+    house(tools, block, roll, standing.filter(({ min, max }) => max.y > center.y + half.y + 0.05 && min.x < center.x + half.x + 1 && max.x > center.x - half.x - 1 && min.z < center.z + half.z + 1 && max.z > center.z - half.z - 1));
+  }
+}
+
+function house({ build, trim, solid, vents, light, mark }: Tools, block: Box, roll: () => number, standing: { min: Vector3; max: Vector3 }[]) {
+  const { center, half } = block;
+  const top = center.y + half.y;
+  const storeys = Math.round((top - GROUND - 0.8) / 3.2);
+  const [wide, deep] = [half.x * 2, half.z * 2];
+  const [short, long] = [Math.min(wide, deep), Math.max(wide, deep)];
+  const seed = roll();
+  const put = (name: string, place: Matrix4) => {
+    props.push({ name, place });
+    solid.push(...(HOUSE_SHAPES[name.split("/")[0]] ?? []).map((shape) => shape(place)));
+  };
+  const pick = <T,>(...of: T[]) => of[Math.floor(roll() * of.length)];
+
+  /** The map turned so that x runs along the longer side. */
+  const turn = wide >= deep ? (center.x > 0 ? 0 : Math.PI) : roll() < 0.5 ? Math.PI / 2 : -Math.PI / 2;
+  const frame = matrixAt({ x: center.x, y: top, z: center.z, turn });
+  const here = (x: number, y: number, z: number) => new Vector3(x, y, z).applyMatrix4(frame);
+  const taken: { min: Vector3; max: Vector3 }[] = [...standing];
+  /** Whether nothing stands in a box over the roof, given in the turned map, and Pim can still pass under the cable. */
+  const clear = (x: number, z: number, w: number, h: number, d: number, from = 0.25) => {
+    const { min, max } = around(part("", x, from + h / 2, z, w, h, d)(frame));
+    if (taken.some((b) => b.min.x < max.x && b.max.x > min.x && b.min.y < max.y && b.max.y > min.y && b.min.z < max.z && b.max.z > min.z)) return false;
+    return cable.every((p) => p.x < min.x - 3 || p.x > max.x + 3 || p.z < min.z - 3 || p.z > max.z + 3 || p.y - 8 > max.y);
+  };
+  const claim = (x: number, z: number, w: number, h: number, d: number) => taken.push(around(part("", x, h / 2, z, w, h, d)(frame)));
+
+  // ---------------------------------------------------------------- what kind of house it is
+  const open = (h: number) => clear(0, 0, long, h, short);
+  const small = short < 12 && long < 13;
+  type Roof = "flat" | "gables" | "saw" | "hip" | "mansard";
+  const [kind, roof]: [keyof typeof FRONTS, Roof] = !open(7)
+    ? [pick("homes", "store", "store"), "flat"]
+    : storeys <= 4 && short >= 12
+      ? pick(["workshop", "saw"], ["workshop", "saw"], ["workshop", "gables"], ["store", "flat"])
+      : small
+        ? storeys <= 5 ? pick(["warehouse", "gables"], ["homes", "gables"], ["homes", "hip"]) : pick(["homes", "hip"], ["warehouse", "gables"], ["homes", "flat"], ["blind", "flat"])
+        : long / short >= 1.4
+          ? pick(["warehouse", "gables"], ["warehouse", "gables"], ["homes", "gables"], ["store", "flat"])
+          : pick(["homes", "mansard"], ["homes", "mansard"], ["homes", "flat"], ["store", "flat"], ["warehouse", "gables"], ["homes", "hip"]);
+  const brick = kind === "homes" ? pick(0, 1, 1, 2, 4) : kind === "workshop" ? pick(0, 0, 1) : pick(0, 1, 2, 3);
+  const bricks = BRICKS[brick];
+  /** Few are awake, and some of them are busy. */
+  const awake = roll() < 0.25 ? 0.04 : 0.12 + 0.2 * roll();
+
+  // ---------------------------------------------------------------- walls
+  const wall = (corners: Vector3[], at: [number, number][], size: [number, number], front: number) => fronts.push({ corners, at, size, front, seed: (seed + fronts.length * 0.137) % 1, brick, awake });
+  const look = { seed, brick, awake };
+  // A long house turns its narrow ends to its neighbors, and some of those are blank.
+  const blank = [0, 1, 2, 3].map((side) => kind !== "workshop" && (side % 2 ? deep : wide) <= short + 0.1 && roll() < 0.35);
+  const frontOf = (side: number) => (blank[side] ? FRONTS.blind : FRONTS[kind]);
+  upright(center.x, center.z, wide, deep, GROUND, top, frontOf, look);
+  solid.push({ ...block, surface: "brick" });
+  const stone = kind === "homes" || kind === "store" ? "stone_house" : bricks;
+  /** A ledge all the way around, its top at `y`. */
+  const ledge = (y: number, out: number, thick: number, surface = stone) => {
+    for (const s of [-1, 1]) dressing.push(boxAt(center.x + s * (half.x + out / 2), y, center.z, out, thick, deep + out * 2, surface), boxAt(center.x, y, center.z + s * (half.z + out / 2), wide, thick, out, surface));
+  };
+  const base = GROUND + BAYS[FRONTS[kind]].ground;
+  ledge(base + 0.12, 0.14, 0.26);
+  ledge(top + 0.02, 0.34, 0.24, "stone_house");
+  ledge(top - 0.22, 0.2, 0.3);
+  if (kind === "homes" && storeys > 5) ledge(top - 3.35, 0.12, 0.2);
+  // Piers between the bays carry the ledge. Homes only have them at the corners.
+  for (let side = 0; side < 4; side++) {
+    const a = (side * Math.PI) / 2;
+    const [size, out] = side % 2 ? [deep, half.x] : [wide, half.z];
+    const bays = baysIn(frontOf(side), size);
+    const each = (size - 2 * CORNER) / bays;
+    const places = kind === "homes" ? [] : Array.from({ length: bays - 1 }, (_, i) => (i + 1) * each + CORNER - size / 2);
+    for (const s of [CORNER * 0.42 - size / 2, ...places, size / 2 - CORNER * 0.42]) {
+      const [x, z] = [center.x + Math.sin(a) * (out + 0.1) + Math.cos(a) * s, center.z + Math.cos(a) * (out + 0.1) - Math.sin(a) * s];
+      const w = Math.abs(s) > size / 2 - CORNER ? CORNER * 0.84 : 0.55;
+      dressing.push(boxAt(x, top - 0.4, z, side % 2 ? 0.2 : w, top - 0.4 - GROUND, side % 2 ? w : 0.2, bricks));
+    }
+    // Rain runs down from the gutter beside one of the corners.
+    if (side % 2 === Math.floor(seed * 2)) {
+      const s = size / 2 - CORNER - 0.15;
+      dressing.push(boxAt(center.x + Math.sin(a) * (out + 0.14) + Math.cos(a) * s, top - 0.1, center.z + Math.cos(a) * (out + 0.14) - Math.sin(a) * s, 0.17, top - GROUND, 0.17, "lead"));
+    }
+  }
+
+  /** Puts a model against a wall, `s` meters along it from the middle and with its foot at `y`. */
+  const against = (name: string, side: number, s: number, y: number) => {
+    const a = (side * Math.PI) / 2;
+    const out = side % 2 ? half.x : half.z;
+    put(name, matrixAt({ x: center.x + Math.sin(a) * out + Math.cos(a) * s, y, z: center.z + Math.cos(a) * out - Math.sin(a) * s, turn: a }));
+  };
+  /** The side that looks to the middle of the valley, where the streets are. */
+  const street = center.x > 0 ? 3 : 1;
+  // Steam comes up the wall from the mains under the street.
+  if (kind !== "homes" && roll() < 0.75) {
+    const side = pick(0, 2, street);
+    const size = side % 2 ? deep : wide;
+    const bays = baysIn(frontOf(side), size);
+    const s = size / 2 - CORNER - ((size - 2 * CORNER) / bays) * (bays > 1 ? 1 : 0) - (bays > 1 ? 0 : 0.3);
+    const level = Math.round((top - GROUND) / 3.2 - 0.25);
+    for (let k = 0; k < level; k++) against("house-pipes", side, s, top - (k + 1) * 3.2);
+    if (roof === "flat") against("house-pipes-top", side, s, top);
+  }
+  if (awake > 0.05) {
+    const side = roll() < 0.6 ? street : pick(0, 2);
+    against("house-lamp", side, 0, GROUND + 3.3);
+    const a = (side * Math.PI) / 2;
+    const out = (side % 2 ? half.x : half.z) + 1;
+    light(center.x + Math.sin(a) * out, GROUND + 3, center.z + Math.cos(a) * out, 13, AMBER, 0.9);
+  }
+
+  // ---------------------------------------------------------------- the roof
+  /** Builds a box that is given in the turned map, from the top of the walls. */
+  const raise = (surface: string, x: number, y: number, z: number, w: number, h: number, d: number, tip = 0) => build(surface, part(surface, x, y, z, w, h, d, tip)(frame));
+  const dress = (surface: string, x: number, y: number, z: number, w: number, h: number, d: number, tip = 0) => trim(surface, part(surface, x, y, z, w, h, d, tip)(frame));
+  /** Chance for wear and tear, apart from the one that shapes the house. */
+  const wear = random(Math.round(seed * 1e6));
+  const cope = (x: number, y: number, z: number, w: number, h: number, d: number) => coped(part("house_coping", x, y, z, w, h, d)(frame), wear, { trim });
+  /** Solid, but drawn by something else. */
+  const fill = (surface: string, x: number, y: number, z: number, w: number, h: number, d: number, tip = 0) => solid.push(part(surface, x, y, z, w, h, d, tip)(frame));
+  const smoke = (x: number, y: number, z: number, size: number) => vents.push({ at: here(x, y, z), size, rise: 4 + size });
+  const stand = (name: string, x: number, y: number, z: number, own = 0) => {
+    const p = here(x, y, z);
+    put(name, matrixAt({ x: p.x, y: p.y, z: p.z, turn: turn + own }));
+  };
+  /** Puts something on a level roof where there is room for it. */
+  const settle = (name: string, w: number, h: number, d: number, tries: [number, number][], level = 0.1, own = 0) => {
+    const [across, along] = own % Math.PI ? [d, w] : [w, d];
+    const spot = tries.find(([x, z]) => clear(x, z, across + 0.5, h, along + 0.5, level + 0.2));
+    if (!spot) return;
+    claim(spot[0], spot[1], across, level + h, along);
+    stand(name, spot[0], level, spot[1], own);
+    return spot;
+  };
+
+  /** A level deck of flagstones behind a wall with a stone coping. */
+  const deck = (w: number, d: number, level: number, edge = WALL_TOP) => {
+    raise("slates", 0, level - 0.05, 0, w - 0.4, 0.3, d - 0.4);
+    for (const s of [-1, 1]) {
+      raise(bricks, s * (w / 2 - 0.2), level + edge / 2 - 0.1, 0, 0.4, edge, d);
+      raise(bricks, 0, level + edge / 2 - 0.1, s * (d / 2 - 0.2), w - 0.8, edge, 0.4);
+      cope(s * (w / 2 - 0.2), level + edge - 0.03, 0, 0.6, 0.16, d + 0.2);
+      cope(0, level + edge - 0.03, s * (d / 2 - 0.2), w - 0.6, 0.16, 0.6);
+      for (let n = 1 + Math.floor(w / 5); n > 0; n--) mossy(new Matrix4().makeRotationY(s > 0 ? Math.PI : 0).setPosition((wear() - 0.5) * (w - 2), level + 0.1, s * (d / 2 - 0.4)).premultiply(frame), 0.6 + wear() * 2.4, 0.12 + wear() * 0.25, 0.2 + wear() * 0.6, { mark });
+    }
+  };
+  /** What people put on a level roof: a tank, skylights, chimneys in the wall and a hut over the stair. */
+  const furnish = (w: number, d: number, level: number) => {
+    const [x, z] = [w / 2, d / 2];
+    const corners: [number, number][] = [[x - 2.4, z - 2.4], [2.4 - x, 2.4 - z], [x - 2.4, 2.4 - z], [2.4 - x, z - 2.4]];
+    const first = Math.floor(roll() * 4);
+    const from = (k: number) => [0, 1, 2, 3].map((i) => corners[(first + k + i) % 4]);
+    if (w > 11 && d > 8.5) settle("house-hut/" + bricks, 2.8, 2.6, 3.4, from(0), level);
+    if (roll() < 0.6 || small) settle("house-tank", 3, 6.8, 3, from(1), level);
+    if (kind === "homes") {
+      // A row of chimneys stands in the wall between two homes.
+      for (const at of w > 14 ? [-w / 4, w / 4] : [0]) {
+        const spot = settle(`house-chimney-row/${bricks}`, 3, 3.6, 1, [[at, z - 0.95], [at, 0.95 - z]], level);
+        if (spot && roll() < 0.14) smoke(spot[0], level + 3.3, spot[1], 4);
+      }
+    } else {
+      const spot = settle(`house-chimney/${bricks}`, 1.3, 3.6, 1, [[x - 1.3, 0], [1.3 - x, 0]], level, Math.PI / 2);
+      if (spot && roll() < 0.14) smoke(spot[0], level + 3.3, spot[1], 4);
+      settle("house-flue", 0.5, 4, 0.5, [[x / 3, z - 1], [-x / 3, 1 - z]], level);
+    }
+    if (kind !== "homes" || w > 17) {
+      const lights = Math.floor((w - 7) / 3.4);
+      for (let i = 0; i < lights; i++) settle("house-skylight", 2, 1.2, 3.2, [[(i - (lights - 1) / 2) * 3.4, 0]], level);
+    }
+    for (let i = 0; i < 2; i++) settle("house-vent", 1.2, 1.4, 1.2, [[(roll() - 0.5) * (w - 4), (roll() - 0.5) * (d - 4)], [(roll() - 0.5) * (w - 4), (roll() - 0.5) * (d - 4)]], level);
+  };
+  /** A window with a roof of its own on a slope that faces the side `a`. */
+  const dormer = (x: number, y: number, z: number, a: number) => {
+    const own = new Matrix4().makeRotationY(a).setPosition(x, y, z).premultiply(frame);
+    const at = (px: number, py: number, pz = 0) => new Vector3(px, py, pz).applyMatrix4(own);
+    fronts.push({ corners: [at(-0.75, 0), at(0.75, 0), at(0.75, 1.9), at(-0.75, 1.9)], at: [[0, 0], [1.5, 0], [1.5, 1.9], [0, 1.9]], size: [1.5, 1.9], front: FRONTS.dormer, seed: roll(), brick, awake });
+    build("lead", part("lead", 0, 0.9, -1.02, 1.6, 1.8, 2)(own));
+    for (const s of [-1, 1]) {
+      const tilt = part("slates", 0, 0, 0, 1.05, 0.1, 2.4)(own);
+      tilt.turn.multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), -s * 0.45));
+      tilt.center.copy(at(s * 0.45, 2.02, -0.98));
+      trim("slates", tilt);
+    }
+  };
+
+  if (roof === "gables") {
+    // Ridges run along the house, side by side where it is too deep for one.
+    const count = short > 14 ? 2 : 1;
+    const run = short / count / 2;
+    const rise = run * (count > 1 ? 0.78 : 0.72);
+    const ridge = Math.hypot(run, rise);
+    const pitch = Math.atan2(rise, run);
+    const raised = roll() < 0.6;
+    for (let k = 0; k < count; k++) {
+      const z = -short / 2 + (2 * k + 1) * run;
+      for (const s of [-1, 1]) {
+        raise("slates", 0, rise / 2 + 0.02, z + (s * run) / 2, long + (raised ? -0.3 : 0.5), 0.18, ridge + 0.2, s * pitch);
+        // Every pair of rafters ends in a brick gable. The coping on it stands a little over the slates.
+        const x = (s * long) / 2;
+        const flip = s > 0 ? 1 : -1;
+        const at = (along: number, y: number) => here(x, y, z - flip * along);
+        wall([at(-run, 0), at(run, 0), at(0, rise)], [[0, 0], [run * 2, 0], [run, rise]], [run * 2, rise], kind === "blind" || (k && roll() < 0.5) ? FRONTS.blind : FRONTS.gable);
+        fill("brick", x - s * 0.2, rise * 0.25, z, 0.4, rise * 0.5, run);
+        fill("brick", x - s * 0.2, rise * 0.55, z, 0.4, rise * 0.5, run * 0.4);
+        if (raised) for (const t of [-1, 1]) raise("house_coping", x - s * 0.1, rise / 2 + 0.16, z + (t * run) / 2, 0.5, 0.26, ridge + 0.1, t * pitch);
+        if (raised) dress("house_coping", x - s * 0.1, rise + 0.3, z, 0.56, 0.3, 0.6);
+        if (kind === "warehouse" && !k) raise("steel", x + s * 0.75, rise * 0.72, z, 1.7, 0.24, 0.18);
+      }
+      dress("lead", 0, rise + 0.12, z, long - 0.5, 0.14, 0.42);
+      if (count > 1 && !k) dress("lead", 0, 0.08, 0, long - 0.4, 0.1, 0.8);
+      // Skylights lie in the slope, and chimneys come up through the ridge.
+      const lights = kind === "homes" ? 0 : Math.floor(long / 6);
+      for (let i = 0; i < lights; i++) {
+        const [px, s] = [((i + 0.5) / lights - 0.5) * (long - 3), roll() < 0.5 ? -1 : 1];
+        dress("lead", px, rise * 0.5 + 0.1, z + (s * run) / 2, 1.7, 0.2, ridge * 0.42, s * pitch);
+        dress(roll() < 0.35 ? "skylight" : "night", px, rise * 0.5 + 0.12, z + (s * run) / 2, 1.5, 0.2, ridge * 0.42 - 0.2, s * pitch);
+        for (const m of [-0.25, 0.25]) dress("lead", px + m, rise * 0.5 + 0.14, z + (s * run) / 2, 0.05, 0.2, ridge * 0.42 - 0.2, s * pitch);
+      }
+      if (kind === "homes") for (let i = 0; i < Math.floor(long / 5.5); i++) for (const s of [-1, 1]) if (roll() < 0.7 && (count === 1 || s === (k ? 1 : -1))) dormer(((i + 0.5) / Math.floor(long / 5.5) - 0.5) * (long - 2), rise * 0.2, z + s * run * 0.86, s > 0 ? 0 : Math.PI);
+      const stacks = kind === "homes" ? [-long * 0.36, long * 0.36] : [long * pick(-0.3, 0.3)];
+      for (const px of stacks) {
+        if (!clear(px, z, 3, rise + 3, 1)) continue;
+        stand(`${kind === "homes" ? "house-chimney-row" : "house-chimney"}/${bricks}`, px, rise - 0.7, z, Math.PI / 2);
+        if (roll() < 0.14) smoke(px, rise + 2.6, z, 4);
+      }
+    }
+    for (const s of [-1, 1]) dress("lead", 0, 0.12, s * (short / 2 + 0.24), long + 0.4, 0.14, 0.2);
+  }
+
+  if (roof === "saw") {
+    // The teeth face up the valley, or across it, and never the sea.
+    const along = deep >= wide;
+    const face = along ? 0 : center.x > 0 ? -Math.PI / 2 : Math.PI / 2;
+    const own = matrixAt({ x: center.x, y: top, z: center.z, turn: face });
+    const teeth = Math.max(2, Math.round(long / 5.6));
+    const each = (long - 0.8) / teeth;
+    const rise = Math.min(3.1, each * 0.56);
+    const w = short - 0.8;
+    raise("slates", 0, 0.05, 0, long - 0.4, 0.3, short - 0.4);
+    for (let k = 0; k < teeth; k++) {
+      const z = long / 2 - 0.4 - k * each;
+      const tip = Math.atan2(rise, each - 0.1);
+      build("slates", part("slates", 0, rise / 2 + 0.05, z - each / 2, w, 0.16, Math.hypot(rise, each - 0.1), -tip)(own));
+      solid.push(part("steel", 0, rise / 2, z - 0.1, w, rise, 0.2)(own));
+      const at = (x: number, y: number, back = 0) => new Vector3(x, y, z - back).applyMatrix4(own);
+      wall([at(-w / 2, 0), at(w / 2, 0), at(w / 2, rise), at(-w / 2, rise)], [[0, 0], [w, 0], [w, rise], [0, rise]], [w, rise], FRONTS.sawLight);
+      wall([at(w / 2, 0), at(w / 2, 0, each), at(w / 2, rise)], [[0, 0], [each, 0], [0, rise]], [each, rise], FRONTS.blind);
+      wall([at(-w / 2, 0, each), at(-w / 2, 0), at(-w / 2, rise)], [[0, 0], [each, 0], [each, rise]], [each, rise], FRONTS.blind);
+      trim("house_coping", part("house_coping", 0, rise + 0.1, z + 0.02, w + 0.3, 0.16, 0.36)(own));
+    }
+    for (const s of [-1, 1]) {
+      raise(bricks, 0, 0.35, s * (short / 2 - 0.2), long, 0.7, 0.4);
+      raise(bricks, s * (long / 2 - 0.2), 0.35, 0, 0.4, 0.7, short - 0.8);
+      cope(0, 0.76, s * (short / 2 - 0.2), long + 0.2, 0.13, 0.6);
+      cope(s * (long / 2 - 0.2), 0.76, 0, 0.6, 0.13, short - 0.6);
+    }
+  }
+
+  /** Four slopes that lean in to a ridge, or to a level deck when they stop at `stop` meters. */
+  const lean = (inset: number, rise: number) => {
+    const [x, z] = [long / 2, short / 2];
+    const corners = (y: number, d: number) => [[-x + d, z - d], [x - d, z - d], [x - d, -z + d], [-x + d, -z + d]].map(([a, b]) => here(a, y, b));
+    const [foot, head] = [corners(0, 0), corners(rise, inset)];
+    for (let k = 0; k < 4; k++) slopes.push([foot[k], foot[(k + 1) % 4], head[(k + 1) % 4], head[k]]);
+    // Rows of boxes just under the slates, each as wide as the roof is halfway up it.
+    const rows = Math.max(1, Math.round(inset / 1.6));
+    const slope = Math.hypot(inset, rise) / rows;
+    for (let row = 0; row < rows; row++) {
+      const t = (row + 0.5) / rows;
+      for (const s of [-1, 1]) {
+        fill("slates", 0, rise * t - 0.1, s * (z - inset * t), long - inset * t * 2, 0.2, slope + 0.1, s * Math.atan2(rise, inset));
+        const box = part("slates", 0, 0, 0, Math.max(0.3, short - inset * t * 2), 0.2, slope + 0.1, Math.atan2(rise, inset))(matrixAt({ x: 0, y: 0, z: 0, turn: turn + (s * Math.PI) / 2 }));
+        solid.push({ ...box, center: here(s * (x - inset * t), rise * t - 0.1, 0) });
+      }
+    }
+    // Lead along the hips.
+    for (let k = 0; k < 4; k++) {
+      const [a, b] = [foot[k], head[k]];
+      trim("lead", { center: a.clone().add(b).multiplyScalar(0.5), half: new Vector3(0.14, 0.07, a.distanceTo(b) / 2), turn: new Quaternion().setFromRotationMatrix(new Matrix4().lookAt(b, a, UP)), surface: "lead" });
+    }
+  };
+  if (roof === "hip") {
+    const rise = (short / 2) * 0.78;
+    lean(short / 2, rise);
+    if (long > short) dress("lead", 0, rise + 0.05, 0, long - short + 0.3, 0.16, 0.4);
+    else dress("lead", 0, rise + 0.5, 0, 0.22, 1.2, 0.22);
+    for (const s of [-1, 1]) dormer(0, rise * 0.12, s * (short / 2) * 0.88, s > 0 ? 0 : Math.PI);
+    const [x, y] = [long / 2 - short * 0.27, rise * 0.4];
+    stand(`house-chimney/${bricks}`, pick(-x, x), y, 0, Math.PI / 2);
+  }
+  if (roof === "mansard") {
+    const [inset, rise] = [1.7, 3.1];
+    lean(inset, rise);
+    const [w, d] = [long - inset * 2, short - inset * 2];
+    raise("slates", 0, rise - 0.1, 0, w, 0.3, d);
+    for (const s of [-1, 1]) {
+      dress("lead", 0, rise + 0.16, s * (d / 2 - 0.05), w + 0.3, 0.2, 0.34);
+      dress("lead", s * (w / 2 - 0.05), rise + 0.16, 0, 0.34, 0.2, d);
+    }
+    for (const [side, length, out] of [[0, long, short / 2], [1, short, long / 2]]) {
+      const count = Math.floor((length - 3) / 2.9);
+      for (let i = 0; i < count; i++) for (const s of [-1, 1]) {
+        const at = ((i + 0.5) / count - 0.5) * (length - 3);
+        const reach = s * (out - 0.42);
+        dormer(side ? reach : at, 0.45, side ? at : reach, (side * Math.PI) / 2 + (s < 0 ? Math.PI : 0));
+      }
+    }
+    furnish(w, d, rise + 0.05);
+  }
+  if (roof === "flat") {
+    deck(long, short, 0.1);
+    // Some grew another storey, set back from the street.
+    const [w, d] = [Math.floor(long * 0.5), short - 4];
+    const x = (long - w) / 2 - 1.6;
+    if (!small && d > 7 && kind !== "store" && clear(x, 0, w, 6, d)) {
+      const at = here(x, 0, 0);
+      const [aw, ad] = wide >= deep ? [w, d] : [d, w];
+      upright(at.x, at.z, aw, ad, top, top + 4, () => FRONTS.blind, { ...look, seed: (seed + 0.31) % 1 });
+      claim(x, 0, w, 6, d);
+      fill("brick", x, 2, 0, w, 4, d);
+      raise("slates", x, 4.05, 0, w + 0.5, 0.22, d + 0.5);
+      dress("house_coping", x, 3.86, 0, w + 0.3, 0.2, d + 0.3);
+      stand(`house-chimney-row/${bricks}`, x, 4.1, d / 2 - 0.6);
+    }
+    furnish(long, short, 0.1);
+    if (kind === "store") for (const s of [-1, 1]) if (clear(s * (long / 2 + 0.2), 0, 1.2, 1.5, 4)) { settle("house-main", 1.2, 1.4, 5, [[s * (long / 2 - 3), 0]], 0.1, (s * Math.PI) / 2); break; }
+  }
+  // Workshops and works burn coal, and their smoke goes up a tall chimney.
+  if (kind === "workshop" || (kind === "store" && storeys > 4 && roll() < 0.35)) {
+    const [x, z] = [long / 2 - 1.6, short / 2 - 1.6];
+    const spot = ([[x, -z], [-x, z], [x, z], [-x, -z]] as const).find(([px, pz]) => clear(px, pz, 2.4, 17, 2.4, roof === "saw" ? 4 : 0.3));
+    if (spot && (roll() < 0.62 || kind === "store")) {
+      stand(`house-stack/${bricks}`, spot[0], 0.1, spot[1]);
+      smoke(spot[0], 15, spot[1], 7.5);
+    }
+  }
+}

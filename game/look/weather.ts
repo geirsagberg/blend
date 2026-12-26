@@ -1,6 +1,6 @@
 // The weathers over Saltcourt, as plain values, and how they follow each other along the route.
 import type { Player } from "../movement/player";
-import { STEAM } from "../world/level";
+import { PYLONS, STEAM } from "../world/level";
 import { placeAt } from "../world/places";
 import { FIRST_CAR } from "../world/solids";
 
@@ -24,6 +24,23 @@ export type Weather = {
   wet: number;
   lamps: number;
   exposure: number;
+  /** How far the sky reaches down into the streets, from 0 to 1. The eyes need not get used to the dark where it does. */
+  open?: number;
+  /** How much more soft light the sky gives than its picture shows. */
+  fill?: number;
+  /** How many meters of clear air there are before the haze begins, and the color it has instead of the one of the sky. */
+  veil?: { from: number; color: [number, number, number] };
+  /** The color and strength of the lit windows of the city. */
+  windows?: [number, number, number];
+  /** How bright the sun's disc is. Without it the disc fades with the sun, as behind clouds. */
+  disc?: number;
+};
+
+/** A clear evening by the falling water. Little light and a long exposure keep the low sun from flooding the picture. */
+const spray: Weather = {
+  sky: "spray", turn: 0.1, skyColor: [1, 1, 1], skyPower: 0.13, drama: 1.25,
+  sun: { around: -36, up: 12, color: [1, 0.55, 0.21], power: 0.9 },
+  haze: 0.07, steam: 0, rain: 0, wet: 0.5, lamps: 0.2, exposure: 3.1,
 };
 
 export const WEATHERS = {
@@ -42,6 +59,29 @@ export const WEATHERS = {
     sun: { around: 28, up: 9, color: [1.0, 0.5, 0.25], power: 3.3 },
     haze: 0.65, steam: 0.6, rain: 0, wet: 0.2, lamps: 1.1, exposure: 1.0,
   },
+  /** Early afternoon after a shower, with the sun high behind the towers to the south. */
+  clear: {
+    sky: "afternoon", turn: 0, skyColor: [0.82, 0.97, 1.2], skyPower: 1.5, drama: 1.4,
+    sun: { around: 200, up: 42, color: [1.0, 0.9, 0.75], power: 4.6 },
+    haze: 0.35, steam: 0.1, rain: 0, wet: 0.25, lamps: 0.9, exposure: 0.9,
+  },
+  /** Low tide in the evening, after the rain. The air over the harbor is clear. */
+  ebb: {
+    sky: "ebb", turn: 0.0, skyColor: [1.0, 1.0, 1.0], skyPower: 0.21, drama: 1.1,
+    sun: { around: 28, up: 9, color: [1.0, 0.58, 0.28], power: 3.2 },
+    haze: 0.18, steam: 0.02, rain: 0, wet: 0.12, lamps: 1.1, exposure: 1.0, fill: 1.6, open: 1,
+    veil: { from: 320, color: [0.9, 0.95, 1.25] },
+  },
+  /** The last sun under broken lilac cloud, straight down the estuary. */
+  sunset: {
+    sky: "lilac", turn: 0, skyColor: [1.05, 1.0, 1.06], skyPower: 0.29, drama: 1,
+    sun: { around: -12, up: 10, color: [1.0, 0.46, 0.13], power: 4.5 },
+    haze: 2.4, steam: 0.08, rain: 0, wet: 0.45, lamps: 1.2, exposure: 0.95, fill: 2.6,
+    veil: { from: 85, color: [0.44, 0.4, 0.68] }, windows: [1.5, 0.88, 0.32], disc: 0,
+  },
+  spray,
+  /** The same evening as the harbor sees it, with the sun out over the sea. */
+  swell: { ...spray, turn: -0.058, skyPower: 0.17, sun: { ...spray.sun, around: 21 } },
 } satisfies Record<string, Weather>;
 
 export type WeatherName = keyof typeof WEATHERS;
@@ -72,8 +112,10 @@ const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 /** How hard it rains right now, from 0 to 1. */
 export const rainIn = ({ from, to, blend }: Forecast) => mix(WEATHERS[from].rain, WEATHERS[to].rain, blend);
 const mixed = (a: number[], b: number[], t: number) => a.map((v, i) => mix(v, b[i], t)) as [number, number, number];
+/** A weak sun is one behind clouds, so its disc fades much faster than its light. */
+const discOf = ({ disc, sun }: Weather) => disc ?? Math.min(1, ((sun.power * (sun.color[0] + sun.color[1] + sun.color[2])) / 3) ** 3);
 /** Everything between two weathers but their skies, which are blended as pictures. */
-export function between(a: Weather, b: Weather, t: number): Omit<Weather, "sky" | "turn" | "skyColor" | "skyPower" | "drama"> {
+export function between(a: Weather, b: Weather, t: number) {
   return {
     sun: { around: mix(a.sun.around, b.sun.around, t), up: mix(a.sun.up, b.sun.up, t), color: mixed(a.sun.color, b.sun.color, t), power: mix(a.sun.power, b.sun.power, t) },
     haze: mix(a.haze, b.haze, t),
@@ -82,6 +124,11 @@ export function between(a: Weather, b: Weather, t: number): Omit<Weather, "sky" 
     wet: mix(a.wet, b.wet, t),
     lamps: mix(a.lamps, b.lamps, t),
     exposure: mix(a.exposure, b.exposure, t),
+    open: mix(a.open ?? 0, b.open ?? 0, t),
+    fill: mix(a.fill ?? 1, b.fill ?? 1, t),
+    veil: { from: mix(a.veil?.from ?? 0, b.veil?.from ?? 0, t), color: (b.veil ?? a.veil)?.color ?? [1, 1, 1], much: mix(a.veil ? 0.8 : 0, b.veil ? 0.8 : 0, t) },
+    windows: mixed(a.windows ?? [1, 1, 1], b.windows ?? [1, 1, 1], t),
+    disc: mix(discOf(a), discOf(b), t),
   };
 }
 
@@ -114,11 +161,13 @@ export function createForecast() {
     step({ car, position, rope }: Player, elapsed: number) {
       const riding = car >= FIRST_CAR || (rope?.run?.way ?? 1) < 0;
       if (since >= CHANGE) {
-        const own = riding ? undefined : placeAt(position.x, position.z)?.weather;
+        // The orchard line runs out over the streets, into the weather of the place it leads to.
+        const { x, z } = rope?.run ? PYLONS[PYLONS.length - 1] : position;
+        const own = riding ? undefined : placeAt(x, z)?.weather;
         if (own) {
           if (now.to !== own) turnTo(own);
         } else if (now.to !== "storm" && !riding && (position.z < STORM_LINE || position.y < CLEARING)) turnTo("storm");
-        else if (now.to === "storm" && riding && position.y > CLEARING) turnTo((clear = clear === "dusk" ? "afternoon" : "dusk"));
+        else if (now.to !== clear && riding && position.y > CLEARING) turnTo((clear = clear === "dusk" ? "afternoon" : "dusk"));
       }
       since += elapsed;
       const t = Math.min(1, since / CHANGE);

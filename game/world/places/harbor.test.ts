@@ -1,0 +1,53 @@
+import { expect, test } from "bun:test";
+import { Vector3 } from "three";
+import { type Player, createPlayer, step } from "../../movement/player";
+import { raycast } from "../../movement/solid";
+import { WATER } from "../level";
+import { sandAt } from "./harbor";
+
+/** Runs straight towards a spot on the map, until `done` or for so many seconds. */
+function run(p: Player, [x, z]: number[], seconds: number, done = (_: Player) => false) {
+  const heard: string[] = [];
+  for (let i = 0; i < seconds * 120 && !done(p); i++) {
+    step(p, { move: { x: 0, y: 1 }, yaw: Math.atan2(p.position.x - x, p.position.z - z), pitch: 0, jump: false, hook: false });
+    heard.push(...p.events.map(({ kind }) => kind));
+  }
+  return heard;
+}
+
+test("Pim runs from the quay up the gangway to the deck of the ship, and down again", () => {
+  const [foot, head, deck] = [[-86.6, -441], [-54.6, -481.4], [-53.9, -482.2]];
+  for (const [x, z] of [[-88.5, -438], [-87.6, -437.2], [-90, -441.5]]) {
+    const p = createPlayer(new Vector3(x, -22, z));
+    const close = ([x, z]: number[]) => (p: Player) => Math.hypot(p.position.x - x, p.position.z - z) < 0.6;
+    const heard = [...run(p, foot, 3, close(foot)), ...run(p, head, 12, close(head)), ...run(p, deck, 2, close(deck))];
+    expect(p.position.y).toBeCloseTo(-4.8, 1);
+    heard.push(...run(p, head, 3, close(head)), ...run(p, foot, 12, close(foot)));
+    expect(p.position.y).toBeCloseTo(-22, 0);
+    expect(heard).not.toContain("vault");
+    expect(heard).not.toContain("respawn");
+  }
+});
+
+test("Pim runs up the ramp from the deck of the ship to the fruit house", () => {
+  const p = createPlayer(new Vector3(-14, -4.8, -470));
+  expect(run(p, [-14, -420], 6, (p) => p.position.z > -429)).not.toContain("vault");
+  expect(p.position.y).toBeCloseTo(1.2, 1);
+});
+
+test("Pim wades out from the ship, falls into the deep sea and comes back to firm ground", () => {
+  for (const [x, z] of [[-100, -500], [-70, -505], [-40, -500], [-10, -490], [20, -475], [60, -475]]) {
+    const p = createPlayer(new Vector3(x, sandAt(x, z) + 0.1, z));
+    expect(run(p, [x, -900], 20, (p) => p.events.some(({ kind }) => kind === "respawn"))).toContain("respawn");
+    expect(p.position.z).toBeGreaterThan(-565);
+    expect(p.position.y).toBeGreaterThan(WATER - 1.4);
+  }
+});
+
+test("The jib of the crane is solid all the way to its tip", () => {
+  const [heel, tip] = [new Vector3(-23.17, 0.47, -472.2), new Vector3(-12.9, 9.8, -471)];
+  for (let t = 0.05; t < 1; t += 0.05) {
+    const above = heel.clone().lerp(tip, t).add(new Vector3(0, 4, 0));
+    expect(raycast(above, new Vector3(0, -1, 0), 10)).toBeLessThan(4);
+  }
+});

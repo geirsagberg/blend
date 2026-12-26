@@ -3,16 +3,18 @@
 // drawn and solid, so nothing can look firm and give way. No rendering here.
 import { MathUtils, Matrix4, Quaternion, Vector3 } from "three";
 import { HILL_SHAPES, layOutHills } from "./hills";
+import { HOUSE_SHAPES, buildHouses } from "./houses";
 import { type Box, GROUND, PYLONS, QUAY, STAIR, STREET, TRACK_LENGTH, alongTrack, beams, besideLine, oldStreet, orchardLine, route } from "./level";
 import { AMBER, CITRUS, COVER, DANGER, ESTUARY, GRATE, MOSS, PALE, PATCH, RUNOFF, RUST, SALTS, SEVEN, THREE, TRAIN, TWELVE, type Spot, boxAt, matrixAt, random } from "./place";
 import { PLACES, placeAt } from "./places";
 import { SHAPES as COMMON, type Shape } from "./shapes";
+import { layYards } from "./yards";
 
 /** The ordinary street stands here until a place takes its ground. */
 const ordinary = !placeAt(-5, -240);
 route.push(...(ordinary ? oldStreet : []), ...PLACES.flatMap((place) => place.route ?? []));
 
-const SHAPES: Record<string, Shape[]> = Object.assign({}, COMMON, HILL_SHAPES, ...PLACES.map((place) => place.shapes));
+const SHAPES: Record<string, Shape[]> = Object.assign({}, COMMON, HILL_SHAPES, HOUSE_SHAPES, ...PLACES.map((place) => place.shapes));
 /** A place that Pom can hold on to. `beam` says which beam, pipe or stretch of railway it is on. Those in `beams` come first.
  * On the orchard line, `along` is how far along its cable the place is, and Pom runs on from there. */
 export type Hold = { point: Vector3; beam: number; along?: number };
@@ -258,7 +260,10 @@ function layOut() {
   }
 
   // ---------------------------------------------------------------- the lower city
-  build("ground", boxAt(0, GROUND, (170 + QUAY) / 2, 2 * FOOT + 30, 8, 170 - QUAY));
+  const around = ([x0, x1, z0, z1]: number[], [a, b, c, d]: number[]) =>
+    [[x0, x1, Math.max(z0, d), z1], [x0, x1, z0, Math.min(z1, c)], [x0, Math.min(x1, a), Math.max(z0, c), Math.min(z1, d)], [Math.max(x0, b), x1, Math.max(z0, c), Math.min(z1, d)]].filter(([a, b, c, d]) => a < b && c < d);
+  const ground = PLACES.flatMap(({ dug }) => (dug ? [dug] : [])).reduce((parts, hole) => parts.flatMap((part) => around(part, hole)), [[-FOOT - 15, FOOT + 15, QUAY, 170]]);
+  build("ground", ...ground.map(([x0, x1, z0, z1]) => boxAt((x0 + x1) / 2, GROUND, (z0 + z1) / 2, x1 - x0, 8, z1 - z0)));
   // At the end of the orchard line stands the fruit house, by the water.
   const fruitHouse = boxAt(-13, 1, -428, 20, 25, 26);
   if (!placeAt(-13, -428)) blocks.push(fruitHouse);
@@ -276,21 +281,6 @@ function layOut() {
     const house = boxAt(x, GROUND + FLOOR * (3 + Math.floor(roll() * (Math.abs(x) < 50 ? 4 : 8))) + 0.8, z, wide, 60, deep);
     taken.push(house);
     if (!placeAt(x, z, wide / 2, deep / 2)) blocks.push(house);
-  }
-  /** Chance of their own, so that a new place does not change the rest of the city. */
-  const [huts, stacks] = [random(9), random(10)];
-  blocks.forEach((block, i) => build(facadeOf(WALLS[i % 4]), block));
-  for (const [i, { center, half }] of blocks.entries()) {
-    const top = center.y + half.y;
-    build(i % 3 ? "roof" : "corrugated", boxAt(center.x, top + 0.1, center.z, half.x * 2 - 0.8, 0.3, half.z * 2 - 0.8));
-    for (const s of [-1, 1]) build("brick_dark", boxAt(center.x + s * (half.x - 0.2), top + 0.9, center.z, 0.4, 1, half.z * 2), boxAt(center.x, top + 0.9, center.z + s * (half.z - 0.2), half.x * 2, 1, 0.4));
-    if (huts() < 0.6) build("brick", boxAt(center.x + (huts() - 0.5) * half.x, top + 2.6, center.z + (huts() - 0.5) * half.z, 3, 2.6, 3.6));
-    // Chimneys and flues of every height stand along the parapets, so no two roofs end in the same line.
-    for (let n = Math.floor(stacks() * 4); n > 0; n--) {
-      const [side, along, high, thick] = [stacks() < 0.5 ? -1 : 1, stacks() * 1.6 - 0.8, 1.6 + 4 * stacks() ** 2, stacks() < 0.6 ? 0.8 : 0.3];
-      build(thick > 0.5 ? "brick_dark" : "steel", boxAt(center.x + side * (half.x - 0.3), top + 1 + high, center.z + along * half.z, thick, high, thick * 1.5));
-      trim("concrete_dark", boxAt(center.x + side * (half.x - 0.3), top + 1.15 + high, center.z + along * half.z, thick + 0.25, 0.16, thick * 1.5 + 0.25));
-    }
   }
 
   // Where Pom can hold on is listed in the order of `beams` first, so an index means the same in both.
@@ -613,6 +603,9 @@ function layOut() {
     }
   }
   for (const place of PLACES) place.layOut(tools);
+  // The houses come last, because they make room for everything that stands on them.
+  buildHouses(tools, blocks);
+  layYards(tools, blocks);
   return tools;
 }
 

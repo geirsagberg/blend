@@ -2,11 +2,15 @@
 // weathering, and the light of the steam city.
 import * as THREE from "three";
 import { AIR, LAMPS } from "./air";
+import { HOUSE_HEAD, HOUSE_VERTEX, HOUSE_WALL, SLATES } from "./houses";
 import { SURFACES } from "./surfaces";
 
 const VERTEX_HEAD = /* glsl */ `
 out vec3 vWorld; out vec3 vSpot; out vec3 vSpotNormal; out vec2 vCloth; flat out float vOne;
 uniform float uTime, uLayer; uniform mat4 uArmsLens;
+#if KIND == 25
+${HOUSE_VERTEX.head}
+#endif
 `;
 const VERTEX_MOVE = /* glsl */ `
 #ifdef RUNS // legs and arms swing from the hips and shoulders
@@ -39,6 +43,9 @@ vWorld = (modelMatrix * spot_).xyz;
 #ifdef USE_UV_
   vCloth = uv;
 #endif
+#if KIND == 25
+  ${HOUSE_VERTEX.tail}
+#endif
 #ifdef HELD // Pim's own body is always in front of the world
   // The arms have a narrower lens of their own, and are drawn in front of the body.
   if (uLayer < .5) gl_Position = uArmsLens * mvPosition;
@@ -50,12 +57,27 @@ const FRAGMENT_HEAD = /* glsl */ `
 layout(location = 1) out highp vec4 outData; // normal in the world (octahedral), how wet, and what it is: 1 world, 2 train, 3 the line, 4 Pim
 in vec3 vWorld; in vec3 vSpot; in vec3 vSpotNormal; in vec2 vCloth; flat in float vOne;
 uniform sampler2D uMap, uRelief, uRustMap;
-uniform float uTile, uBump, uRust, uStain, uGlow, uWet, uRain, uLampPower, uLure; uniform vec2 uCatch; uniform vec3 uSun;
+uniform float uTile, uBump, uRust, uStain, uGlow, uWet, uRain, uLampPower, uLure, uFill; uniform vec3 uWindows; uniform vec2 uCatch; uniform vec3 uSun;
 uniform vec4 uLamp[${LAMPS}]; uniform vec3 uLampColor[${LAMPS}];
+uniform float uSoaked; uniform sampler2D uRipples; uniform vec4 uPool; uniform vec3 uPoolGlass;
 ${AIR}
 vec2 oct(vec3 n) { n /= abs(n.x) + abs(n.y) + abs(n.z); return n.z >= 0. ? n.xy : (1. - abs(n.yx)) * vec2(n.x >= 0. ? 1. : -1., n.y >= 0. ? 1. : -1.); }
 vec3 sides(vec3 n) { vec3 w = pow(abs(n), vec3(6.)); return w / (w.x + w.y + w.z); }
 vec3 threeSides(sampler2D t, vec3 p, vec3 w) { return texture(t, p.zy).rgb * w.x + texture(t, p.xz).rgb * w.y + texture(t, p.xy).rgb * w.z; }
+
+/** How high the sea stands at a spot, from 0 to 1. Every wave drags the next ones along, which sharpens the crests. */
+float waves(vec2 p, float fine) {
+  float turn, rate = .36, speed = 1., weight = 1., sum = 0., total = 0.;
+  p += (vec2(noise(vec3(p * .12, 2.)), noise(vec3(p * .12, 9.))) - .5) * 4.; // no wave runs straight for long
+  for (int i = 0; i < 15; i++) {
+    turn = 2.25 + (.25 + .15 * float(i)) * sin(float(i) * 2.4);
+    vec2 way = vec2(sin(turn), cos(turn)); float x = dot(way, p) * rate + uTime * speed, crest = exp(sin(x) - 1.);
+    p -= way * crest * cos(x) * weight * .9 / rate * .35;
+    sum += crest * weight; total += weight;
+    weight *= mix(.62, .84, fine); rate *= 1.29; speed *= 1.09;
+  }
+  return sum / total;
+}
 
 /** A lit room behind a window, seen at the right depth. Some have a curtain, some have someone in them. */
 vec3 room(vec2 at, vec3 view, float h) {
@@ -69,6 +91,43 @@ vec3 room(vec2 at, vec3 view, float h) {
   float curtain = smoothstep(.02, .0, abs(abs(at.x) - .62) - .16 * fract(h * 41.)) * (.7 + .3 * sin(at.x * 60.));
   return lamp * light * (1. - .6 * shelf) * (1. - .88 * there) * (1. - .45 * curtain);
 }
+
+/** The light that a pool with a glass floor throws on what lies below it: soft daylight, and a few patches of ripples that wander. */
+vec3 throughPool(vec3 p, vec3 n, float wet) {
+  float under = uPoolGlass.x - p.y;
+  vec2 out_ = max(max(uPool.xy - p.xz, p.xz - uPool.zw), 0.);
+  float beside = max(out_.x, out_.y);
+  if (uPoolGlass.y <= 0. || beside > uPoolGlass.z || under < -7.) return vec3(0.);
+  // Light leaves the water in every direction. What reaches a wall comes in at a slant, so the ripples lie across it as streaks and keep their shape.
+  float up_ = max(n.y, 0.);
+  vec3 to = normalize(vec3(n.x * .55 + .1, 1., n.z * .55 + mix(.62, .16, up_)));
+  vec2 at = p.xz + to.xz / to.y * max(under, 0.);
+  vec2 edge = min(at - uPool.xy, uPool.zw - at);
+  float inside = smoothstep(-.3 - .22 * under, .3 + .1 * under, min(edge.x, edge.y)) * smoothstep(0., .3, under);
+  // Far away the ripples blend together. Drawn sharp there, they would flicker.
+  float blur = max(.8, log2(distance(p, cameraPosition) * .22) + up_);
+  vec3 light = mix(vec3(.37, .335, .29), vec3(.27, .28, .26), up_) * smoothstep(-1.4, .1, n.y) * inside;
+  #if KIND != 7
+  if (inside > .01) {
+    float gate = smoothstep(mix(.60, .36, up_), mix(.74, .84, up_), noise(vec3(at * .33, uTime * .035)) * .75 + noise(vec3(at * 1.1, uTime * .05 + 4.)) * .25);
+    if (gate > 0.) {
+      float ripple = min(textureLod(uRipples, at / 6.5, blur).r, 3.);
+      light += mix(vec3(1., .43, .09) * 1.45, vec3(.30, .95, .72) * (1.6 + 4.2 * wet), up_) * (ripple * ripple + .12 * up_) * gate * inside;
+    }
+  }
+  // Beside the pool only stray glints get through.
+  float stray = smoothstep(uPoolGlass.z, uPoolGlass.z * .4, beside) * (1. - inside) * smoothstep(-7., -4., under) * .6;
+  if (stray > .01) {
+    vec2 far = p.xz + to.xz / to.y * (under + 9.);
+    float gate = smoothstep(.54, .74, noise(vec3(far * .4, uTime * .03)) * .7 + noise(vec3(far * 1.5, uTime * .05)) * .3);
+    if (gate > 0.) light += vec3(1., .72, .38) * (.35 + pow(textureLod(uRipples, far / 13., max(2.6, blur)).r, 1.8)) * gate * stray;
+  }
+  #endif
+  return light * uPoolGlass.y;
+}
+#if KIND == 25
+${HOUSE_HEAD}
+#endif
 `;
 
 const COLOR = /* glsl */ `
@@ -79,7 +138,7 @@ vec3 flatN = normalize(vSpotNormal), tone = vec3(1.);
 vec3 worldFlat = normalize(inverseTransformDirection(normalize(vNormal) * (gl_FrontFacing ? 1. : -1.), viewMatrix));
 vec3 w3 = sides(flatN), spot = vSpot / uTile;
 vec4 relief = vec4(.5, .5, .5, 1.);
-float lift = 0., glowing = uGlow, wetHere = 0., standing = 0.;
+float lift = 0., sunHere = 1., glowing = uGlow, wetHere = 0., standing = 0., pooled = 0.;
 #ifdef MAPPED
   tone = threeSides(uMap, spot, w3) * 4.;
 #endif
@@ -95,12 +154,12 @@ vec3 bumpN = flatN;
   }
 #endif
 float roughHere = roughness + roughTone, metalHere = metalness;
-vec3 glowColor = diffuse;
+vec3 glowColor = diffuse; float wetness = max(uWet, uSoaked);
 
 // Age: broad patches, streaks that run down from ledges, and rust where paint has let go.
 #ifndef HELD
   float along = abs(flatN.x) > abs(flatN.z) ? vSpot.z : vSpot.x;
-#if KIND < 20
+#if KIND != 20 && KIND != 21
   float patches = fbm(vSpot * .23 + 3.);
   diffuseColor.rgb *= mix(1., .62 + .76 * patches, .65);
   float upright = 1. - smoothstep(.3, .7, abs(flatN.y));
@@ -118,7 +177,7 @@ vec3 glowColor = diffuse;
   float h1 = hash(vec3(floor(vSpot.xz * .7 + .5), 3.) + vOne * 91.);
   vec2 pane = vec2(fract((abs(flatN.x) > .5 ? vSpot.z : vSpot.x) / 1.7 + .5), fract(vSpot.y / 2.1 + .4)) * 2. - 1.;
   float on1 = step(1. - uGlow, h1);
-  glowColor = room(pane * .85, normalize(cameraPosition - vWorld), fract(h1 * 57.)); glowing = on1 * (.5 + 1.3 * fract(h1 * 131.));
+  glowColor = room(pane * .85, normalize(cameraPosition - vWorld), fract(h1 * 57.)); glowColor *= uWindows; glowing = on1 * (.5 + 1.3 * fract(h1 * 131.));
   diffuseColor.rgb = vec3(.015, .018, .02);
 #elif KIND == 2 // a wall of windows for buildings far away, drawn at the right size for its floors
   if (abs(flatN.y) < .5) {
@@ -141,7 +200,7 @@ vec3 glowColor = diffuse;
     // Some houses are awake and some sleep, and a blind may be half down.
     float on = step(mix(.9, .6, fract(vOne * 43.)), h2) * inside * bars.x * bars.y, own2 = fract(h2 * 71.);
     on *= mix(.35, 1., own2) * mix(1., .3, step(.45, fract(h2 * 37.)) * smoothstep(-.02, .02, r.y - .1 - pane2.y * (fract(h2 * 113.) * 1.6 - .8)));
-    glowColor = room(vec2(kind2 < .7 ? r.x : (fract(r.x / 2. + .5) - .5) * 2., r.y - .1), normalize(cameraPosition - vWorld), h2); glowing = on * 1.9;
+    glowColor = room(vec2(kind2 < .7 ? r.x : (fract(r.x / 2. + .5) - .5) * 2., r.y - .1), normalize(cameraPosition - vWorld), h2) * uWindows; glowing = on * 1.9;
     bumpN = normalize(mix(bumpN, flatN, inside));
   }
 #elif KIND == 3 // thin amber glass on a lattice, lit through from behind
@@ -163,7 +222,15 @@ vec3 glowColor = diffuse;
   vec2 roll = vec2(0.);
   for (int i = 0; i < 3; i++) { float s = KIND == 5 ? .12 * exp2(float(i) * 1.6) : .9 * exp2(float(i)); vec3 q = vec3(vWorld.xz * s, uTime * (.35 + .2 * float(i))); roll += (vec2(noise(q), noise(q + 31.)) - .5) / (1. + float(i)); }
   bumpN = normalize(vec3(roll.x, KIND == 5 ? 4.5 : 6., roll.y));
-  roughHere = KIND == 5 ? mix(.06, .3, smoothstep(60., 700., length(vViewPosition))) : .05; wetHere = KIND == 5 ? .8 : .5;
+  #if KIND == 5
+    // Seen from low down under an open sky, the sea is rows of small waves.
+    float ripple5 = noise(vec3(vWorld.x * .16, vWorld.z * .9 + uTime * .5, uTime * .2)) + .6 * noise(vec3(vWorld.x * .5, vWorld.z * 2.3 + uTime * .9, uTime * .3)) - .8;
+    roll = mix(roll, roll * vec2(.1, .35) + vec2((noise(vWorld * vec3(.5, 0., .7) + uTime * .3) - .5) * .2, ripple5 * 1.5) * .55, uOpen);
+  #endif
+  #if KIND == 5
+    glowColor = vec3(.02, .045, .08); glowing = uOpen; // deep water keeps some blue of its own
+  #endif
+  roughHere = KIND == 5 ? mix(.06 + .03 * uOpen, .3 - .2 * uOpen, smoothstep(60., 700., length(vViewPosition))) : .05; wetHere = KIND == 5 ? .8 : .5;
   #if KIND == 8
     float caustic = abs(noise(vWorld * 1.6 + vec3(uTime * .6, 0., uTime * .4)) - .5);
     glowColor = vec3(.05, .42, .42) * (1. + 2.5 * smoothstep(.07, .0, caustic)); glowing = .8;
@@ -214,8 +281,61 @@ vec3 glowColor = diffuse;
 #elif KIND == 12
   float tint12 = fract(vOne * 7.) * 5.;
   diffuseColor.rgb *= tint12 < 1.5 ? vec3(1.08, 1.03, .95) : tint12 < 2.5 ? vec3(1.18, .92, .62) : tint12 < 3.3 ? vec3(1.10, .74, .62) : tint12 < 4. ? vec3(.74, .92, .84) : vec3(.8);
-#elif KIND == 20 // a hillside. vCloth.x says how open the spot is to the sky, and vCloth.y is half the woods on it, or 1 on a far shore.
-  float far20 = step(.75, vCloth.y), steep20 = 1. - flatN.y, broad20 = fbm(vSpot * .031 + 4.), tuft20 = noise(vSpot * vec3(.9, .5, .9)) * .6 + noise(vSpot * vec3(2.7, 1.2, 2.7)) * .4;
+#elif KIND == 16 // in a room with a lamp. The first texture coordinate says how much of its light falls here.
+  glowColor = diffuseColor.rgb * vec3(1., .67, .28); glowing = vCloth.x;
+#elif KIND == 27 // stone floors, where a low sun falls in long streaks between the shadows of leaves and rails
+  vec2 to17 = normalize(uSun.xz + 1e-4), run17 = vec2(dot(vWorld.xz, vec2(-to17.y, to17.x)), dot(vWorld.xz, to17));
+  float gap17 = smoothstep(.48, .6, noise(vec3(run17 * vec2(2.3, .2), 3.)) * .65 + noise(vec3(run17 * vec2(5., .3), 6.)) * .35);
+  sunHere = mix(1., gap17 * mix(1., 18., smoothstep(.5, .1, uSun.y)), smoothstep(.7, .95, flatN.y));
+#elif KIND == 28 // concrete cast in panels: joints, tie holes, and damp that has run down from them
+  if (abs(flatN.y) < .5) {
+    vec2 size18 = vec2(2.4, 1.2), at18 = vec2(along, vSpot.y) / size18, id18 = floor(at18), in18 = (fract(at18) - .5) * size18;
+    float h18 = hash(vec3(id18, 7.)), joint18 = min(size18.x * .5 - abs(in18.x), size18.y * .5 - abs(in18.y));
+    float hole18 = length(vec2(abs(in18.x) - .6, in18.y - .2));
+    diffuseColor.rgb *= .84 + .3 * h18;
+    float wet18 = smoothstep(.52, .72, noise(vec3(along * 5., floor(at18.y) * 3., 4.)) * .6 + noise(vec3(along * 14., vSpot.y * .5, 9.)) * .4) * smoothstep(-.6, .6, in18.y);
+    diffuseColor.rgb *= mix(vec3(1.), vec3(.42, .43, .42), wet18 * .75);
+    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.62, .72, .36), smoothstep(.55, .75, fbm(vSpot * .8 + 20.)) * .6);
+    diffuseColor.rgb *= mix(.5, 1., smoothstep(.004, .02, joint18)) * mix(.35, 1., smoothstep(.022, .03, hole18));
+  }
+#elif KIND == 17 // the open sea in the evening: long swells with thin lines of foam. In a basin, where the tile is small, only ripples.
+  float away17 = length(vViewPosition), fine17 = smoothstep(260., 20., away17), step17 = .06 + away17 * .0025, open17 = step(.9, uTile);
+  vec2 at17 = vWorld.xz / uTile;
+  // It comes on near the weir, and leaves the rest of the estuary its plain water.
+  float near17 = smoothstep(4., 20., cameraPosition.x) * smoothstep(-425., -440., cameraPosition.z);
+  if (open17 * (1. - near17) > fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))))) discard;
+  float high17 = waves(at17, fine17), rise17 = 7. * uTile;
+  vec2 slant17 = (vec2(waves(at17 + vec2(step17, 0.), fine17), waves(at17 + vec2(0., step17), fine17)) - high17) * rise17 / (step17 * uTile);
+  bumpN = normalize(vec3(-slant17.x, 1.7 + 2. * smoothstep(60., 600., away17) + 3. * (1. - open17), -slant17.y));
+  diffuseColor.rgb = mix(vec3(.022, .10, .135), vec3(.035, .19, .225), smoothstep(.2, .66, high17)) * mix(.75, 1., open17);
+  // Foam is drawn out into thin, broken lines, and gathers under the falls.
+  vec2 drift17 = vWorld.xz + (vec2(noise(vec3(vWorld.xz * .11, uTime * .05)), noise(vec3(vWorld.zx * .11, 7. + uTime * .05))) - .5) * 16.;
+  float web17 = min(abs(noise(vec3(drift17 * .085, uTime * .03)) - .5), .02 + .7 * abs(noise(vec3(drift17 * .19, 5. + uTime * .04)) - .5)), lace17 = noise(vec3(vWorld.xz * 1.7, uTime * .3)) * .6 + noise(vec3(vWorld.xz * 5., uTime * .5)) * .4;
+  float foam17 = smoothstep(.045, .0, web17 - (lace17 - .5) * .1) * smoothstep(.24, .44, lace17 + (noise(vec3(vWorld.xz * .05, 3.)) - .5) * .7 + (high17 - .4) * .4) * open17;
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.85, .95, 1.), foam17 * .9);
+  roughHere = mix(mix(.12, .3, smoothstep(50., 600., away17)), .8, foam17); wetHere = .3 * (1. - open17);
+#elif KIND == 18 // concrete that the spray keeps wet. vCloth.x is how far along the path a spot is, and vCloth.y how far across.
+  float level18 = smoothstep(.6, .9, flatN.y);
+  float film18 = fbm(vec3(vCloth.x * .42, vCloth.y * 1.1, 1.)) + .22 * (noise(vec3(vCloth * 4.3, 6.)) - .5) - .05 * smoothstep(1.4, .2, abs(vCloth.y));
+  film18 = smoothstep(.38, .52, film18);
+  float bay18 = abs(fract(vCloth.x / 6.) - .5) * 6., seam18 = smoothstep(2.955, 2.975, bay18), form18 = abs(fract(vCloth.x / 1.5) - .5) * 1.5;
+  vec3 dry18 = diffuseColor.rgb;
+  diffuseColor.rgb *= mix(mix(1.15, 1., level18), .5, film18 * level18) * (1. - .8 * seam18 * level18) * (1. - .35 * smoothstep(.72, .745, form18) * (1. - level18));
+  // A few yellow leaves have stuck to the wet floor along its edges.
+  vec2 cell18 = vCloth * 4.2; float leaf18 = hash(vec3(floor(cell18), 5.)), spin18 = leaf18 * 700.;
+  vec2 at18 = mat2(cos(spin18), sin(spin18), -sin(spin18), cos(spin18)) * (fract(cell18) - .5);
+  float fallen18 = level18 * step(mix(.985, .84, smoothstep(1.5, 2.4, abs(vCloth.y))), leaf18) * smoothstep(.02, -.02, length(at18 * vec2(1., 2.1 + 2. * abs(at18.x))) - .27);
+  diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.42, .22, .03), vec3(.2, .11, .03), fract(leaf18 * 91.)), fallen18); film18 *= 1. - fallen18;
+  // Algae follow the water down the wall, and the tide leaves a green band at its foot.
+  float weed18 = (1. - level18) * smoothstep(-18.5, -23.5, vWorld.y + 6. * (noise(vec3(vCloth.x * .5, 3., vWorld.y * .12)) - .5) + 3. * (noise(vec3(vCloth.x * 2.6, vWorld.y * .3, 1.)) - .5));
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.035, .05, .012) * (.6 + dry18 * 3.), weed18 * .85);
+  roughHere = mix(roughHere, mix(.6, .13, film18), level18);
+  // The low sun lies in the film of water.
+  vec3 ray18 = normalize(vWorld - cameraPosition);
+  float grazing18 = pow(1. - max(0., -dot(ray18, flatN)), 4.), towards18 = max(0., dot(normalize(ray18.xz), normalize(uSun.xz)));
+  glowColor = uSunColor; glowing = level18 * film18 * grazing18 * towards18 * towards18 * 3. * min(1.6, tone.g * tone.g) * smoothstep(.38, .8, noise(vec3(vCloth.x * .5, vCloth.y * 1.1, 4.)) * .3 + noise(vec3(vCloth.x * 1.6, vCloth.y * 7., 2.)) * .35 + noise(vec3(vCloth.x * 6., vCloth.y * 26., 8.)) * .35) * sunThrough(vWorld, uSun);
+#elif KIND == 20 // a hillside. vCloth.x says how open the spot is to the sky, and vCloth.y is half the woods on it, 1 on a far shore, or -1 on bare rock.
+  float far20 = step(.75, vCloth.y), steep20 = 1. - flatN.y + .28 * step(vCloth.y, -.5), broad20 = fbm(vSpot * .031 + 4.), tuft20 = noise(vSpot * vec3(.9, .5, .9)) * .6 + noise(vSpot * vec3(2.7, 1.2, 2.7)) * .4;
   float shore20 = smoothstep(-19., -25., vSpot.y + 5. * broad20) * step(vSpot.z, -470.);
   float rock20 = max(smoothstep(.30, .46, steep20 + (noise(vSpot * .2) - .5) * .4) * (1. - far20), shore20);
   vec3 stone20 = diffuseColor.rgb, green20 = vec3(0.);
@@ -238,6 +358,35 @@ vec3 glowColor = diffuse;
   float tree21 = fract(vOne * 23.);
   diffuseColor.rgb *= mix(vec3(.72, .9, .85), vec3(1.45, 1.22, .75), tree21 * tree21) * (.12 + 1.75 * tuft21) * mix(.32, 1.12, smoothstep(-.7, .75, flatN.y));
   bumpN = normalize(flatN + (vec3(spray21, leaf21, clump21) - .5) * 1.9);
+#elif KIND == 13 // dressed stone in courses, or flags on the ground. Each block has a tone of its own, and damp climbs up from the street.
+  vec2 at13 = abs(flatN.y) > .6 ? vSpot.zx : vec2(along, vSpot.y), size13 = abs(flatN.y) > .6 ? vec2(1.5, 1.05) : vec2(1.06, .5);
+  float soft13 = max(fwidth(at13.x) + fwidth(at13.y), .004), row13 = floor(at13.y / size13.y);
+  at13.x += size13.x * (.5 * mod(row13, 2.) + .22 * hash(vec3(row13, 2., 7.)));
+  vec2 block13 = vec2(floor(at13.x / size13.x), row13), in13 = (fract(at13 / size13) - .5) * size13;
+  float tone13 = hash(vec3(block13, 5.)), worn13 = noise(vSpot * 9.) * .5 + noise(vSpot * 27.) * .5;
+  float gap13 = min(size13.x * .5 - abs(in13.x), size13.y * .5 - abs(in13.y)) - .012 * worn13;
+  float seam13 = abs(flatN.y) > .6 ? .012 : .006, joint13 = smoothstep(seam13 + soft13, seam13, gap13) * min(1., 4.5 * seam13 / soft13), rim13 = smoothstep(.05, .01, gap13) * (1. - joint13);
+  diffuseColor.rgb *= (.87 + .26 * tone13) * mix(vec3(.97, 1., 1.02), vec3(1.05, 1., .93), fract(tone13 * 13.)) * (.80 + .40 * worn13);
+  diffuseColor.rgb *= mix(1., abs(flatN.y) > .6 ? .38 : .46, joint13) * (1. + .16 * rim13 * worn13);
+  diffuseColor.rgb *= 1. - .35 * smoothstep(.66, .78, noise(vSpot * 5.) * .6 + worn13 * .4);
+  bumpN = normalize(bumpN + (worn13 - .5) * .1);
+  // No two flags lie quite level, so each gives back its own piece of a reflection.
+  vec3 lean13 = abs(flatN.y) > .6 ? vec3(fract(tone13 * 7.) - .5, 0., fract(tone13 * 31.) - .5) * .045 + vec3(noise(vSpot * 3.1) - .5, 0., noise(vSpot * 3.1 + 9.) - .5) * .018 : vec3(0.);
+  bumpN = normalize(bumpN + lean13);
+  float foot13 = upright * smoothstep(2.1, .1, vWorld.y - STREET + 1.7 * (fbm(vSpot * .9) - .5));
+  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * mix(vec3(.50, .50, .46), vec3(.46, .56, .26), smoothstep(.4, .62, fbm(vSpot * 2.2 + 4.))), foot13 * .7);
+  roughHere = mix(roughHere, roughHere * (.8 + .4 * tone13), .7);
+#elif KIND == 14 // the back wall of a lit room, brightest by its lamp
+  glowing *= (.28 + 1.25 * exp(-3.2 * length((vCloth - vec2(.5, .72)) * vec2(1., .8)))) * (.75 + .5 * noise(vSpot * vec3(5., 1.3, 5.)));
+#elif KIND == 15 // sand that the tide has left in ripples
+  float bend15 = fbm(vWorld * .35) * 9. + noise(vWorld * 1.7) * 1.6, wave15 = vWorld.z * 13. + vWorld.x * 3.5 + bend15 * 2.;
+  float fade15 = smoothstep(55., 12., length(vViewPosition)) * smoothstep(.25, .6, noise(vWorld * .22 + 9.));
+  bumpN = normalize(bumpN + vec3(.26, 0., .97) * cos(wave15) * .3 * fade15);
+  diffuseColor.rgb *= 1. + .16 * sin(wave15) * fade15;
+#elif KIND == 25 // a house in the lower city
+${HOUSE_WALL}
+#elif KIND == 26
+${SLATES}
 #endif
 
 #ifdef CATCH // the rail Pom looks at catches the light
@@ -245,23 +394,34 @@ vec3 glowColor = diffuse;
 #endif
 
 // Rain darkens, smooths, and stands in the low spots.
-#if KIND != 5 && KIND != 8
+#if KIND != 5 && KIND != 8 && KIND != 17
   float level = smoothstep(.75, .97, flatN.y);
   #ifdef HELD
-    diffuseColor.rgb *= mix(1., .78, uWet); roughHere = mix(roughHere, roughHere * .55, uWet);
+    diffuseColor.rgb *= mix(1., .78, wetness); roughHere = mix(roughHere, roughHere * .55, wetness);
   #else
-    float puddle = level * smoothstep(.50, .62, fbm(vec3(vWorld.xz * .21, 2.)) + (uWet - .5) * .1);
-    float damp = uWet * mix(.55, 1., level);
-    diffuseColor.rgb *= mix(1., .55, damp * (1. - metalHere) * step(glowing, .01));
+  #if KIND == 18
+    float puddle = level * film18 * .8;
+  #else
+    float puddle = level * smoothstep(.50, .62, fbm(vec3(vWorld.xz * mix(.21, .8, uOpen), 2.)) + (wetness - .5) * .1 - .085 * uOpen);
+  #endif
+    float damp = min(1., wetness) * mix(max(.55, min(1., uSoaked)), 1., level);
+    diffuseColor.rgb *= mix(1., .55, damp * (1. - metalHere) * step(KIND == 18 ? 0. : glowing, .01));
     roughHere = mix(roughHere, roughHere * .6, damp);
-    standing = KIND == 4 || KIND == 7 || KIND >= 20 ? 0. : puddle * smoothstep(.05, .6, uWet);
-    roughHere = mix(roughHere, .05, standing);
+    standing = KIND == 4 || KIND == 7 || KIND == 20 || KIND == 21 ? 0. : max(pooled, puddle * smoothstep(.05, .6, wetness) * (1. - uOpen * smoothstep(300., 700., length(vViewPosition))));
+    #if KIND == 13
+      standing *= .5 * (1. - joint13) * (1. - .5 * rim13);
+    #endif
+    // A low sun over open ground draws long glints in standing water.
+    roughHere = mix(roughHere, mix(.05, .36, uOpen), standing);
     bumpN = normalize(mix(bumpN, flatN, standing * .92));
     // Drops ring out where water stands.
     vec2 cell_ = vWorld.xz * 3.1; vec2 id_ = floor(cell_); float h_ = hash(vec3(id_, 4.)), age_ = fract(uTime * 1.3 + h_ * 7.);
     float ring_ = length(fract(cell_) - .5) - age_ * .45;
     bumpN = normalize(bumpN + vec3(1., 0., 1.) * sin(ring_ * 60.) * smoothstep(.06, .0, abs(ring_)) * (1. - age_) * .12 * uRain * level * step(.4, h_));
-    wetHere = KIND == 4 || KIND == 7 || KIND >= 20 ? 0. : level * uWet * mix(.12, 1., standing);
+    wetHere = KIND == 4 || KIND == 7 || KIND == 20 || KIND == 21 ? 0. : level * max(pooled * .8, min(1., wetness) * mix(mix(.12, .25, uOpen), 1., standing));
+    #if KIND == 13
+      wetHere = level * min(1., wetness) * (.45 + .55 * tone13) * (1. - .8 * joint13); bumpN = normalize(bumpN + lean13);
+    #endif
   #endif
 #endif
 `;
@@ -291,12 +451,51 @@ ${THREE.ShaderChunk.envmap_physical_pars_fragment.replaceAll("textureLod( envMap
 const SKY_SHARE = /* glsl */ `
 float open_ = skyOpen(vWorld.y);
 #ifndef HELD
+  if (uPoolGlass.y > 0. && vWorld.y < uPoolGlass.x) { vec2 in_ = min(vWorld.xz - uPool.xy, uPool.zw - vWorld.xz); open_ *= 1. - .3 * smoothstep(-2., 5., min(in_.x + 3., in_.y)); }
+#endif
+#ifndef HELD
   open_ *= mix(.55, 1., smoothstep(-1., .6, worldFlat.y)); // undersides see little of the sky
 #endif
-irradiance *= open_; radiance *= open_ * open_;
+irradiance *= open_ * uFill; radiance *= open_ * open_;
+#if KIND == 17
+  // The backs of the waves hide most of the pale sky near the horizon, and each glint of the sun stays small.
+  radiance = mix(radiance, vec3(dot(radiance, vec3(.33))) * vec3(.68, .98, 1.), .6) * .72;
+  // The gold lies in a path below the sun.
+  float under17 = pow(max(0., dot(normalize(vWorld.xz - cameraPosition.xz), normalize(uSun.xz))), 70.);
+  reflectedLight.directSpecular *= mix(.12, 1.8, under17) * vec3(4.4, 2.7, .85) / (1. + 2.6 * dot(reflectedLight.directSpecular, vec3(.33)));
+#elif KIND == 18
+  reflectedLight.directSpecular /= 1. + 1.4 * dot(reflectedLight.directSpecular, vec3(.33));
+#endif
 #if KIND == 21
   // Leaves at the edge of a crown glow when the sun stands behind them.
   reflectedLight.directDiffuse += diffuseColor.rgb * uSunColor * sunThrough(vWorld, uSun) * pow(max(0., dot(normalize(vWorld - cameraPosition), uSun)), 4.) * smoothstep(-.3, .8, worldFlat.y) * .3;
+#endif
+#ifndef HELD
+  if (uPoolGlass.y > 0. && wetHere > .02 && vWorld.y < uPoolGlass.x) {
+    // Under the pool, wet ground still mirrors the sky at the ends of the street, where the ray gets out before it meets the glass.
+    vec3 ray_ = reflect(normalize(vWorld - cameraPosition), worldFlat);
+    vec2 out_ = vWorld.xz + ray_.xz * (uPoolGlass.x - vWorld.y) / max(ray_.y, .02);
+    // A ray that leans to the side meets a wall first.
+    vec2 ends_ = vWorld.xz + ray_.xz * (mix(uPool.y, uPool.w, step(0., ray_.z)) - vWorld.z) / ray_.z;
+    float free_ = smoothstep(-1., 3., min(ends_.x - uPool.x, uPool.z - ends_.x));
+    vec2 edge_ = min(vWorld.xz - uPool.xy, uPool.zw - vWorld.xz);
+    free_ *= smoothstep(0., 1.5, min(edge_.x + 1.5, edge_.y));
+    radiance *= mix(1., .4 / (open_ * open_), smoothstep(-2., 9., max(uPool.y - out_.y, out_.y - uPool.w)) * free_);
+  }
+#endif
+#ifndef HELD
+  reflectedLight.directDiffuse += diffuseColor.rgb * throughPool(vWorld, worldFlat, wetHere);
+#endif
+// Under an open sky, wet sand and stone send light back up. Little of it gets into the crowns of trees. The sun's own glints stay as soft as in a haze.
+irradiance = mix(irradiance, (irradiance + dot(irradiance, vec3(.33)) * vec3(1.14, 1.22, .86)) * (KIND == 21 ? .8 : 1.5), uOpen);
+reflectedLight.directSpecular *= mix(vec3(1.), vec3(1., .82, .5), uOpen) / (1. + uOpen * dot(reflectedLight.directSpecular, vec3(.33)) * .9);
+#if KIND == 5
+  radiance *= mix(vec3(1.), vec3(.38, .58, .88), uOpen);
+#endif
+#if !defined(HELD) && KIND != 17 && KIND != 18
+  // A low sun lays one narrow column of gold on the open sea and the wet ground.
+  float below_ = pow(max(0., dot(normalize(vWorld.xz - cameraPosition.xz), normalize(uSun.xz))), KIND == 5 ? 900. : 200.);
+  reflectedLight.directSpecular *= mix(vec3(1.), KIND == 5 ? mix(vec3(.05), vec3(3., 1.9, .6), below_) : vec3(mix(.05, .15, below_)), uOpen * smoothstep(.6, .9, worldFlat.y));
 #endif
 #if KIND == 3
   // The sun comes through the glass as color.
@@ -320,8 +519,11 @@ export const shared = {
   uBlend: { value: 0 },
   uNextLight: { value: null as THREE.Texture | null },
   uHaze: { value: 0 },
+  uOpen: { value: 0 },
   uRift: { value: new THREE.Vector4(0, 0, 0, 1) },
   uWet: { value: 0 },
+  uFill: { value: 1 },
+  uWindows: { value: new THREE.Vector3(1, 1, 1) },
   uRain: { value: 0 },
   uLamp: { value: vec4s() },
   uLampColor: { value: Array.from({ length: LAMPS }, () => new THREE.Vector3()) },
@@ -333,6 +535,10 @@ export const shared = {
   uCatch: { value: new THREE.Vector2() },
   uLure: { value: 0 },
   uArmsLens: { value: new THREE.Matrix4() },
+  /** A pool with a glass floor: where it lies on the map (x and z from, then to), and then how high its glass is, how bright its light, and how far stray glints go. */
+  uPool: { value: new THREE.Vector4() },
+  uPoolGlass: { value: new THREE.Vector3() },
+  uRipples: { value: null as THREE.Texture | null },
 };
 
 const loader = new THREE.TextureLoader();
@@ -355,7 +561,7 @@ export function texture(name: string, colors: boolean) {
 }
 export const texturesLoaded = () => Promise.all(loading);
 
-const KINDS = { room: 1, facade: 2, petal: 3, pitch: 4, water: 5, harlequin: 6, leaf: 7, pool: 8, hall: 9, net: 10, mark: 11, stucco: 12, slope: 20, canopy: 21 };
+const KINDS = { room: 1, facade: 2, petal: 3, pitch: 4, water: 5, harlequin: 6, leaf: 7, pool: 8, hall: 9, net: 10, mark: 11, stucco: 12, blocks: 13, parlor: 14, sand: 15, lamplit: 16, swell: 17, wet: 18, slope: 20, canopy: 21, house: 25, slates: 26, paved: 27, formed: 28 };
 /** Pom's face is glazed, though the model calls it cream like cloth. */
 const HELD_NAMES: Record<string, string> = { cream: "mask", ceramic: "mask" };
 
@@ -363,14 +569,14 @@ type Options = { held?: boolean; line?: boolean; grain?: number; flaps?: boolean
 export function paint(name: string, options: Options = {}) {
   const surface = SURFACES[(options.held && HELD_NAMES[name]) || name];
   if (!surface) throw new Error(`No surface called ${name}`);
-  const { color, map, tile = 1, rough = 0.8, metal = 0, bump = 1, rust = 0, stain = 0, glow = 0, kind } = surface;
+  const { color, map, tile = 1, rough = 0.8, metal = 0, bump = 1, rust = 0, stain = 0, glow = 0, soaked = 0, kind } = surface;
   const material = new THREE.MeshStandardMaterial({ name, color, roughness: rough, metalness: metal, side: kind === "slope" || kind === "canopy" ? THREE.FrontSide : THREE.DoubleSide });
   Object.assign(material.defines!, {
     KIND: kind ? KINDS[kind] : 0,
     THING: options.held ? 4 : options.line ? 3 : options.rides ? 2 : 1,
     ...(map && kind !== "mark" && { MAPPED: "" }),
     ...(rust && { RUSTS: "" }),
-    ...((kind === "harlequin" || kind === "petal" || kind === "leaf" || kind === "hall" || kind === "mark" || kind === "slope") && { USE_UV_: "" }),
+    ...((kind === "harlequin" || kind === "petal" || kind === "leaf" || kind === "hall" || kind === "mark" || kind === "lamplit" || kind === "slope" || kind === "parlor" || kind === "wet") && { USE_UV_: "" }),
     ...((options.held || options.rides || options.runs || options.flaps || options.own) && { OWN_SPACE: "" }),
     ...(options.held && { HELD: "" }),
     ...(options.flaps && { FLAPS: "" }),
@@ -385,6 +591,7 @@ export function paint(name: string, options: Options = {}) {
     uBump: { value: bump },
     uRust: { value: rust },
     uStain: { value: stain },
+    uSoaked: { value: soaked },
     // Lamps in a train are seen from close by, so they burn lower.
     uGlow: { value: options.rides ? glow * 0.3 : glow },
     uLayer: { value: 0 },
@@ -395,7 +602,7 @@ export function paint(name: string, options: Options = {}) {
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, shared, own);
     shader.vertexShader = VERTEX_HEAD + shader.vertexShader.replace("#include <skinning_vertex>", `#include <skinning_vertex>\n${VERTEX_MOVE}`).replace("#include <shadowmap_vertex>", `#include <shadowmap_vertex>\n${VERTEX_TAIL}`);
-    const lights = THREE.ShaderChunk.lights_fragment_begin.replace("getSunLightInfo( sunLight, directLight );", "getSunLightInfo( sunLight, directLight );\n directLight.color *= sunThrough(vWorld, uSun);");
+    const lights = THREE.ShaderChunk.lights_fragment_begin.replace("getSunLightInfo( sunLight, directLight );", "getSunLightInfo( sunLight, directLight );\n directLight.color *= sunThrough(vWorld, uSun) * sunHere;");
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", `#include <common>\nuniform vec3 uSunColor;\n${FRAGMENT_HEAD}`)
       .replace("#include <envmap_physical_pars_fragment>", TWO_SKIES)
