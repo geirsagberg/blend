@@ -190,7 +190,7 @@ export const fanWorks: Place = {
       box.half.y = 0.55;
     };
     for (const { from, to, wide, guards } of WALKS) {
-      slab(from, to, wide, from[1] === to[1] ? "steel" : "stair");
+      slab(from, to, wide, from[1] === to[1] ? "steel" : "steel_stair");
       const side = new Vector3(to[2] - from[2], 0, from[0] - to[0]).normalize().multiplyScalar(wide / 2 - 0.08);
       for (const s of guards) guard([from[0] + side.x * s, from[1], from[2] + side.z * s], [to[0] + side.x * s, to[1], to[2] + side.z * s]);
     }
@@ -262,7 +262,7 @@ export const fanWorks: Place = {
 
 export const STAGE: Spot = [1, -22.3, 19];
 type Walk = { from: Spot; to: Spot; wide: number; guards: number[] };
-const CLIFF_STAIR: Walk = { from: [23, -18.6, 31.5], to: [46.8, -7, 31.5], wide: 1.4, guards: [1, -1] };
+export const CLIFF_STAIR: Walk = { from: [23, -18.6, 31.5], to: [46.8, -7, 31.5], wide: 1.4, guards: [1, -1] };
 /** Gangways and stairs between the galleries. `guards` says on which sides a rail stands: 1 is the left on the way there. */
 export const WALKS: Walk[] = [
   // From the mole to the cliff on the left, along it into the mouth, and out to the stage.

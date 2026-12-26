@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { Vector3 } from "three";
 import { STEP, createPlayer, step } from "../../movement/player";
 import { raycast } from "../../movement/solid";
-import { CLIFF_WALK, FACE, HEADLAND, SEA, at, fanWorks, headland } from "./fan-works";
+import { CLIFF_STAIR, CLIFF_WALK, FACE, HEADLAND, SEA, at, fanWorks, headland } from "./fan-works";
 import { sandAt } from "./harbor";
 
 test("The top of the headland is solid where it is drawn", () => {
@@ -55,4 +55,18 @@ test("Pim swings from underneath the gallery along the cliff and stays clear of 
     expect(player.events.some(({ kind }) => kind === "respawn")).toBe(false);
   }
   expect(hung).toBeGreaterThan(1 / STEP);
+});
+
+test("Pim runs up the stair along the cliff without a vault, and it sounds like steel underfoot", () => {
+  const [from, to] = [at(...CLIFF_STAIR.from), at(...CLIFF_STAIR.to)];
+  const way = to.clone().sub(from);
+  const player = createPlayer(from.clone().addScaledVector(way, 0.15).add(new Vector3(0, 0.1, 0)));
+  const steps = new Set<string>();
+  while (player.position.distanceTo(to) > 2 && player.time < 4) {
+    step(player, { move: { x: 0, y: 1 }, yaw: Math.atan2(-way.x, -way.z), pitch: 0, jump: false, hook: false });
+    expect(player.vault === null).toBe(true);
+    for (const event of player.events) if (event.kind === "step") steps.add(event.surface);
+  }
+  expect(player.position.distanceTo(to)).toBeLessThan(2);
+  expect([...steps]).toEqual(["steel_stair"]);
 });

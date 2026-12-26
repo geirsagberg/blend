@@ -265,14 +265,14 @@ void main() {
   #ifdef GRATE
     // Wet bars around dark holes. Light runs down them towards the eye.
     vec2 grid = abs(fract(local.xz * vec2(15., 15.)) - .5);
-    float bars = smoothstep(.35, .43, max(grid.x, grid.y)), fade = smoothstep(4., 16., away);
-    bars = mix(bars, .5, fade);
+    float bars = smoothstep(.35, .43, max(grid.x, grid.y)), fade = smoothstep(.25, .8, max(fwidth(local.x), fwidth(local.z)) * 15.);
+    bars = mix(bars, .22, fade);
     c *= mix(.06, .55, bars);
     vec3 up_ = normalize(vec3((fleck - 1.) * .10, 1., (rust - 1.) * .10));
     vec3 L = reflect(-V, up_), aim = normalize(vec3(mix(p.x, SOURCE.x, -.1), 1., -9.) - p);
     vec2 miss = vec2(atan(L.x, -L.z) - atan(aim.x, -aim.z), 0.);
     float streak = exp(-miss.x * miss.x * 110.) * smoothstep(-.1, .5, L.y + .3);
-    c += gold * streak * bars * (1.4 + 4. * fleck * patchy) * smoothstep(31., 10., p.z) * smoothstep(26., 6., away) * step(.5, N.y);
+    c += gold * streak * bars * (.5 + 1.8 * fleck * patchy) * smoothstep(31., 10., p.z) * smoothstep(26., 6., away) * step(.5, N.y);
     for (int i = 0; i < ${LAMPS.length}; i++) {
       vec3 to = uLampAt[i] - p; if (dot(to, to) > 200.) continue;
       vec3 h_ = normalize(to) + V; vec2 s = h_.xz / h_.y - up_.xz;
@@ -315,9 +315,9 @@ float body(vec3 q, out float spray, out float smoke) {
   vec3 s = q * vec3(.10, .085, .10) + vec3(.05, -.07, .10) * uTime;
   vec2 big = cloud(s * .7), mid = cloud(s * 2.2 + vec3(big.r, big.g, 0.) * 1.6), small = cloud(s * 6.4 + vec3(mid.g, mid.r, big.g) * 1.2);
   float torn = big.r * .40 + mid.r * .38 + small.r * .22;
-  d += bank_ * smoothstep(.47, .64, torn + bank_ * .10) * .32 * smoothstep(-1., -7., q.z);
+  d += bank_ * mix(smoothstep(.44, .78, torn + bank_ * .05) * .18, smoothstep(.47, .64, torn + bank_ * .10) * .32, outside) * smoothstep(-1., -7., q.z);
   // Smoke that the light does not get through, drifting around the bank and past the edges of the blades.
-  smoke = smoothstep(.49, .62, big.g * .40 + mid.g * .38 + small.g * .22) * smoothstep(.02, .3, bank_) * smoothstep(9., -1., q.z) * .20;
+  smoke = smoothstep(.49, .62, big.g * .40 + mid.g * .38 + small.g * .22) * smoothstep(.02, .3, bank_) * smoothstep(9., -1., q.z) * mix(.09, .20, outside);
   // Spray where the swell breaks against the walls.
   float wall = smoothstep(9., 1., sqrt(max(0., 990. - q.y * q.y)) - abs(q.x));
   spray = low * low * (.10 + wall) * smoothstep(.50, .64, mid.r * .42 + big.g * .28 + small.g * .30) * smoothstep(NEAR_, 27., q.z) * smoothstep(-60., -20., q.z) * .30;
@@ -354,14 +354,16 @@ void main() {
     vec3 e = q - SOURCE; float heart = exp(-dot(e, e) / 140.);
     // Billows shade themselves: it is darker where there is more mist on the way to the light.
     vec3 on = q + normalize(SOURCE - q) * 2.6, s_ = on * vec3(.10, .085, .10) + vec3(.05, -.07, .10) * uTime;
-    float veil = d > .004 ? exp(-4.5 * smoothstep(.36, .68, cloud(s_ * 2.2).r)) : .6;
+    float ahead = d > .004 ? cloud(s_ * 2.2).r : 0.;
+    if (d > .004 && outside < 1.) ahead = mix(ahead * .55 + cloud(s_ * 6.4 + .3).r * .45, ahead, outside);
+    float veil = d > .004 ? exp(-mix(5.2, 4.5, outside) * smoothstep(.36, .68, ahead)) : .6;
     vec3 f_ = q - vec3(-4., 6., -13.); heart = max(heart, mix(.3, 1.2, outside) * exp(-dot(f_, f_) / 190.));
-    float hot = (glow * 1.2 + heart * 4.4) * (.06 + 1.2 * veil);
+    float hot = mix(.56, 1., outside) * (glow * 1.2 + heart * mix(1.9, 4.4, outside)) * (.06 + 1.2 * mix(veil * veil * 2.2, veil, outside));
     hot *= 1.25;
-    vec3 lit = mix(mix(vec3(.74, .48, .22), vec3(1., .36, -.04), outside), gold, smoothstep(.1, 1.9, hot)) * hot + vec3(.02, .017, .013) + uAirLight * .12 * smoothstep(0., 34., q.z);
+    vec3 lit = mix(mix(vec3(.90, .36, .04), vec3(1., .36, -.04), outside), mix(vec3(1., .35, -.10), gold, outside), smoothstep(.1, 1.9, hot)) * hot + vec3(.02, .017, .013) + uAirLight * .12 * smoothstep(0., 34., q.z);
     vec3 white = gold * glow * .5 + vec3(.055, .050, .042) + uAirLight * .55 * smoothstep(0., 30., q.z);
     float total = d + spray + smoke, through = exp(-total * step_);
-    light += clear_ * (1. - through) * (lit * d + white * spray + (gold * glow * .06 + vec3(.036, .032, .029)) * smoke) / total;
+    light += clear_ * (1. - through) * (lit * d + white * spray + (mix(vec3(.32, .13, .02), gold * .06, outside) * glow + mix(vec3(.050, .034, .020), vec3(.036, .032, .029), outside)) * smoke) / total;
     clear_ *= through;
     if (clear_ < .02) break;
   }

@@ -3,7 +3,7 @@ import { Quaternion, Vector3 } from "three";
 import { type Hold, city } from "../world/city";
 import { type Box, START_POSITION, WATER, orchardLine, route } from "../world/level";
 import { FIRST_CAR, carVelocity, moveTrains, near, solids } from "../world/solids";
-import { overlap, raycast } from "./solid";
+import { STAIRS, overlap, raycast } from "./solid";
 
 export const STEP = 1 / 120;
 export const EYE = 1.64;
@@ -579,7 +579,7 @@ function startVault(p: Player) {
     height = 0;
   }
   // A stair and the landing at its top are for running up, not for climbing over.
-  if (!height || solids[hit.box].surface === "stair" || (p.grounded && p.surface === "stair") || !ledgeAhead(p, heading, ahead, height)) return false;
+  if (!height || STAIRS.has(solids[hit.box].surface) || (p.grounded && STAIRS.has(p.surface)) || !ledgeAhead(p, heading, ahead, height)) return false;
   if (p.velocity.y - p.ground.y > 5.5 && height < 0.9) return false;
   // The space above the ledge has to be free.
   if (raycast(probe, UP, 1.2) < 1.2) return false;

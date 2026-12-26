@@ -46,19 +46,25 @@ export const fanTour: Tour = {
   length: 17,
   createBot() {
     let leg = 0;
-    const seen = at(-3, -13, 0);
-    const turning = new Vector3();
+    let facing: { yaw: number; pitch: number } | undefined;
+    const turning = { yaw: 0, pitch: 0 };
     return (p) => {
       const now = LEGS[leg];
       if (leg + 1 < LEGS.length && (now.done ? now.done(p) : flat(p.position, now.to) < (now.near ?? 1))) leg++;
       const { to, look, jump, hook, pace = 1 } = LEGS[leg];
       // The eyes move ahead of the feet, and ease from one thing to the next.
-      const pull = look.clone().sub(seen).multiplyScalar(26).addScaledVector(turning, -10.2);
-      seen.addScaledVector(turning.addScaledVector(pull, 1 / 120), 1 / 120);
-      const eye = p.position.clone().setY(p.position.y + 1.64);
-      const way = seen.clone().sub(eye);
-      const yaw = Math.atan2(-way.x, -way.z);
-      const pitch = Math.atan2(way.y, Math.hypot(way.x, way.z));
+      const towards = (spot: Vector3) => {
+        const way = spot.clone().sub(p.position).setY(spot.y - p.position.y - 1.64);
+        return { yaw: Math.atan2(-way.x, -way.z), pitch: Math.atan2(way.y, Math.hypot(way.x, way.z)) };
+      };
+      const wanted = towards(look);
+      facing ??= towards(at(-3, -13, 0));
+      for (const axis of ["yaw", "pitch"] as const) {
+        const off = Math.atan2(Math.sin(wanted[axis] - facing[axis]), Math.cos(wanted[axis] - facing[axis]));
+        turning[axis] += (off * 26 - turning[axis] * 10.2) / 120;
+        facing[axis] += turning[axis] / 120;
+      }
+      const { yaw, pitch } = facing;
       const go = to.clone().sub(p.position).setY(0);
       // In the air Pim leans back in time to come down on the spot.
       if (!p.grounded && !p.rope) go.addScaledVector(p.velocity, -0.4).setY(0);

@@ -68,7 +68,8 @@ def duct():
     flange(p, [(33.1, -28.4), (33.1, -29.5), (32.55, -29.5), (32.5, -29.3)], "frame")
     for i in range(36):
         p.at(ry=-i * tau / 36)
-        bolt(p, 31.5, 0, -29.32, .42)
+        if i != 35:  # The gallery along the cliff passes there.
+            bolt(p, 31.5, 0, -29.32, .42)
         if i % 3 == 1:
             p.box((31.5, -29.36, 1.4), (2.1, .12, .5), "frame")
             for x in (30.9, 32.1):

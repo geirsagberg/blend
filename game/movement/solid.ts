@@ -3,6 +3,9 @@ import { Quaternion, Vector3 } from "three";
 import type { Box } from "../world/level";
 import { near, solids } from "../world/solids";
 
+/** Slopes to run up, never to climb over. */
+export const STAIRS = new Set(["stair", "steel_stair"]);
+
 const local = new Vector3();
 const nearest = new Vector3();
 const inverse = new Quaternion();
@@ -43,7 +46,7 @@ export function obstacleAhead(feet: Vector3, heading: Vector3, reach: number) {
   chest.y += 0.6;
   if (raycast(chest, heading, reach, hit) === Number.POSITIVE_INFINITY) return 0;
   const { surface, center, half } = solids[hit.box];
-  return surface === "stair" ? 0 : center.y + half.y - feet.y;
+  return STAIRS.has(surface) ? 0 : center.y + half.y - feet.y;
 }
 
 /** Distance to the first box along a ray, or Infinity. */

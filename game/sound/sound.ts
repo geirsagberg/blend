@@ -11,7 +11,7 @@ import { type Context, Synth, wav } from "./synth";
 const { clamp, smoothstep } = MathUtils;
 const SAMPLE_RATE = 48000;
 /** What rings when rain hits it, and how far off that is heard. */
-const METAL = new Set(["train", "steel", "zinc"]);
+const METAL = new Set(["train", "steel", "steel_stair", "zinc"]);
 const RINGS = 9;
 const WOOD = new Set(["plank", "pine_board", "harbor_timber"]);
 const UP = new Vector3(0, 1, 0);
