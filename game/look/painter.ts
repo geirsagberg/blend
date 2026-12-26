@@ -151,7 +151,12 @@ void main() {
   float dist = open_ ? 2600. : mine / cosine;
   vec3 p = uEye + dir * dist;
   // A weak sun is one behind clouds, so its disc fades much faster than its light.
-  if (open_) col = sky(dir, 0.) + uSunColor * min(1., pow(dot(uSunColor, vec3(.33)), 3.)) * smoothstep(.99955, .9998, dot(dir, uSun)) * mix(14., 2.5, uOpen);
+  if (open_) {
+    float near = dot(dir, uSun), disc = smoothstep(.99955, .9998, near), strong = min(1., pow(dot(uSunColor, vec3(.33)), 3.));
+    // Low over an open sea, the sun is a gold disc with an orange rim, and it reddens the clouds around it.
+    vec3 low = sky(dir, 0.) + uSunColor * vec3(1., .5, .1) * .4 * exp((near - .9996) * 900.);
+    col = mix(sky(dir, 0.) + uSunColor * strong * disc * 14., mix(low, uSunColor * mix(vec3(1., .5, .06), vec3(1.2, 1.35, .6), smoothstep(.9997, .99995, near)), disc), uOpen);
+  }
   else {
     col *= shade;
     if (data.z > .03) {
@@ -162,8 +167,8 @@ void main() {
       col = mix(col, m.rgb, m.a * data.z * clamp(fresnel * 1.6 + .05 + .28 * uOpen, 0., .85));
       if (uOpen > 0.) {
         // Under an open sky the whole of it lies in the puddles, with a broken path of light towards the sun.
-        float path = pow(max(0., dot(normalize(r.xz), normalize(uSun.xz))), 90.) * smoothstep(.45, .75, noise(p * vec3(2.3, 1., 2.3)) * .7 + noise(p * 9.) * .4);
-        col = mix(col, sky(r, 3.) + uSunColor * vec3(1., .62, .3) * path * mix(6., .8, fresnel), (1. - m.a) * data.z * uOpen * smoothstep(400., 150., dist) * (fresnel + .2));
+        float path = pow(max(0., dot(normalize(r.xz), normalize(uSun.xz))), 260.) * smoothstep(.45, .75, noise(p * vec3(2.3, 1., 2.3)) * .7 + noise(p * 9.) * .4);
+        col = mix(col, sky(r, 3.) + uSunColor * vec3(1., .62, .3) * path * mix(4.5, 1.3, fresnel), (1. - m.a) * data.z * uOpen * smoothstep(400., 150., dist) * (fresnel + .2));
       }
     }
     // Haze is thicker low down.

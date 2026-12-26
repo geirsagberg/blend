@@ -47,8 +47,8 @@ export const WEATHERS = {
   /** Low tide in the evening, after the rain. The air over the harbor is clear. */
   ebb: {
     sky: "ebb", turn: 0.0, skyColor: [1.0, 1.0, 1.0], skyPower: 0.21, drama: 1.1,
-    sun: { around: 28, up: 11, color: [1.0, 0.46, 0.17], power: 3.4 },
-    haze: 0.08, steam: 0.06, rain: 0, wet: 0.35, lamps: 1.1, exposure: 1.0, open: 1,
+    sun: { around: 28, up: 9, color: [1.0, 0.42, 0.14], power: 3.4 },
+    haze: 0.08, steam: 0.06, rain: 0, wet: 0.12, lamps: 1.1, exposure: 1.0, open: 1,
   },
 } satisfies Record<string, Weather>;
 

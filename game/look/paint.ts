@@ -157,12 +157,12 @@ vec3 glowColor = diffuse;
   #if KIND == 5
     // Seen from low down under an open sky, the sea is rows of small waves.
     float ripple5 = noise(vec3(vWorld.x * .16, vWorld.z * .9 + uTime * .5, uTime * .2)) + .6 * noise(vec3(vWorld.x * .5, vWorld.z * 2.3 + uTime * .9, uTime * .3)) - .8;
-    roll = mix(roll, roll * .35 + vec2(noise(vWorld * vec3(.5, 0., .7) + uTime * .3) - .5, ripple5 * 1.5) * .55, uOpen);
+    roll = mix(roll, roll * vec2(.1, .35) + vec2((noise(vWorld * vec3(.5, 0., .7) + uTime * .3) - .5) * .2, ripple5 * 1.5) * .55, uOpen);
   #endif
   #if KIND == 5
     glowColor = vec3(.02, .045, .1); glowing = uOpen; // deep water keeps some blue of its own
   #endif
-  roughHere = KIND == 5 ? mix(.06 + .16 * uOpen, .3, smoothstep(60., 700., length(vViewPosition))) : .05; wetHere = KIND == 5 ? .8 : .5;
+  roughHere = KIND == 5 ? mix(.06 + .03 * uOpen, .3 - .2 * uOpen, smoothstep(60., 700., length(vViewPosition))) : .05; wetHere = KIND == 5 ? .8 : .5;
   #if KIND == 8
     float caustic = abs(noise(vWorld * 1.6 + vec3(uTime * .6, 0., uTime * .4)) - .5);
     glowColor = vec3(.05, .42, .42) * (1. + 2.5 * smoothstep(.07, .0, caustic)); glowing = .8;
@@ -213,11 +213,11 @@ vec3 glowColor = diffuse;
 #elif KIND == 12
   float tint12 = fract(vOne * 7.) * 5.;
   diffuseColor.rgb *= tint12 < 1.5 ? vec3(1.08, 1.03, .95) : tint12 < 2.5 ? vec3(1.18, .92, .62) : tint12 < 3.3 ? vec3(1.10, .74, .62) : tint12 < 4. ? vec3(.74, .92, .84) : vec3(.8);
-#elif KIND == 13 // sand that the tide has left in ripples
-  float bend13 = fbm(vWorld * .35) * 9. + noise(vWorld * 1.7) * 1.6, wave13 = vWorld.z * 13. + vWorld.x * 3.5 + bend13 * 2.;
-  float fade13 = smoothstep(55., 12., length(vViewPosition)) * smoothstep(.25, .6, noise(vWorld * .22 + 9.));
-  bumpN = normalize(bumpN + vec3(.26, 0., .97) * cos(wave13) * .3 * fade13);
-  diffuseColor.rgb *= 1. + .16 * sin(wave13) * fade13;
+#elif KIND == 15 // sand that the tide has left in ripples
+  float bend15 = fbm(vWorld * .35) * 9. + noise(vWorld * 1.7) * 1.6, wave15 = vWorld.z * 13. + vWorld.x * 3.5 + bend15 * 2.;
+  float fade15 = smoothstep(55., 12., length(vViewPosition)) * smoothstep(.25, .6, noise(vWorld * .22 + 9.));
+  bumpN = normalize(bumpN + vec3(.26, 0., .97) * cos(wave15) * .3 * fade15);
+  diffuseColor.rgb *= 1. + .16 * sin(wave15) * fade15;
 #endif
 
 #ifdef CATCH // the rail Pom looks at catches the light
@@ -231,7 +231,7 @@ vec3 glowColor = diffuse;
   #ifdef HELD
     diffuseColor.rgb *= mix(1., .78, soaked); roughHere = mix(roughHere, roughHere * .55, soaked);
   #else
-    float puddle = level * smoothstep(.50, .62, fbm(vec3(vWorld.xz * .21, 2.)) + (soaked - .5) * .1);
+    float puddle = level * smoothstep(.50, .62, fbm(vec3(vWorld.xz * mix(.21, .8, uOpen), 2.)) + (soaked - .5) * .1 - .085 * uOpen);
     float damp = min(1., soaked) * mix(max(.55, min(1., uSoaked)), 1., level);
     diffuseColor.rgb *= mix(1., .55, damp * (1. - metalHere) * step(glowing, .01));
     roughHere = mix(roughHere, roughHere * .6, damp);
@@ -243,7 +243,7 @@ vec3 glowColor = diffuse;
     vec2 cell_ = vWorld.xz * 3.1; vec2 id_ = floor(cell_); float h_ = hash(vec3(id_, 4.)), age_ = fract(uTime * 1.3 + h_ * 7.);
     float ring_ = length(fract(cell_) - .5) - age_ * .45;
     bumpN = normalize(bumpN + vec3(1., 0., 1.) * sin(ring_ * 60.) * smoothstep(.06, .0, abs(ring_)) * (1. - age_) * .12 * uRain * level * step(.4, h_));
-    wetHere = KIND == 4 || KIND == 7 ? 0. : level * min(1., soaked) * mix(mix(.12, .4, uOpen), 1., standing);
+    wetHere = KIND == 4 || KIND == 7 ? 0. : level * min(1., soaked) * mix(mix(.12, .25, uOpen), 1., standing);
   #endif
 #endif
 `;
@@ -278,7 +278,7 @@ float open_ = skyOpen(vWorld.y);
 irradiance *= open_; radiance *= open_ * open_;
 // Under an open sky, wet sand and stone send light back up, warmer than it came. The sun's own glints stay as soft as in a haze.
 irradiance = mix(irradiance, (irradiance + dot(irradiance, vec3(.33)) * vec3(1.12, 1.3, 1.05)) * 1.5, uOpen);
-reflectedLight.directSpecular /= 1. + uOpen * dot(reflectedLight.directSpecular, vec3(.33)) * .9;
+reflectedLight.directSpecular *= mix(vec3(1.), vec3(1., .62, .34), uOpen) / (1. + uOpen * dot(reflectedLight.directSpecular, vec3(.33)) * .9);
 #if KIND == 5
   radiance *= mix(vec3(1.), vec3(.6, .78, 1.), uOpen);
 #endif
@@ -340,7 +340,7 @@ export function texture(name: string, colors: boolean) {
 }
 export const texturesLoaded = () => Promise.all(loading);
 
-const KINDS = { room: 1, facade: 2, petal: 3, pitch: 4, water: 5, harlequin: 6, leaf: 7, pool: 8, hall: 9, net: 10, mark: 11, stucco: 12, sand: 13 };
+const KINDS = { room: 1, facade: 2, petal: 3, pitch: 4, water: 5, harlequin: 6, leaf: 7, pool: 8, hall: 9, net: 10, mark: 11, stucco: 12, sand: 15 };
 /** Pom's face is glazed, though the model calls it cream like cloth. */
 const HELD_NAMES: Record<string, string> = { cream: "mask", ceramic: "mask" };
 

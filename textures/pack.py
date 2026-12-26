@@ -47,7 +47,6 @@ SKIES = {
     "storm": "overcast_soil_puresky",
     "afternoon": "table_mountain_2_puresky",
     "dusk": "belfast_sunset_puresky",
-    "ebb": "citrus_orchard_puresky",
 }
 # The brightest light a sky can hold. The sun itself is a lamp in the game.
 SKY_RANGE = 8.0
@@ -81,45 +80,47 @@ def pack_material(name, source):
     return f"{name}: {kb} kB, one tile is {size:g} m, average color {[round(float(c), 3) for c in linear.mean(axis=(0, 1))]}, roughness {rough.mean() / 255:.2f}"
 
 
-def ebb(light):
-    """The evening of the harbor paintings: one deck of broken violet cloud that runs out to the horizon, with peach light in the gaps."""
-    high, wide = light.shape[:2]
-    # Lay the clouds from overhead out flat, as if on a ceiling 1 m up, 5 m wide.
-    size, half = 2048, 2.5
-    flat = ((np.arange(size) + 0.5) / size * 2 - 1) * half
-    x, z = np.meshgrid(flat, flat)
-    around, up = np.arctan2(x, -z), np.arctan2(1, np.hypot(x, z))
-    level = np.log(light.mean(axis=2).clip(1e-3)).astype(np.float32)
-    look = lambda picture, u, v: cv2.remap(picture, u.astype(np.float32), v.astype(np.float32), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
-    deck = look(level, (around / 2 / np.pi + 0.5) * wide, (0.5 - up / np.pi) * high)
-    deck = deck - cv2.GaussianBlur(deck, (0, 0), 110)
-    deck /= deck.std()
-    # See that ceiling in perspective. Its clouds are longer across than they are deep.
-    around, up = np.meshgrid(((np.arange(wide) + 0.5) / wide * 2 - 1) * np.pi, np.radians((90 - 180 * (np.arange(high // 2 + 8) + 0.5) / high).clip(0)))
-    away = 1.35 / (np.tan(up) ** 0.8 + 0.055)
+def ebb(high, wide):
+    """The evening of the harbor paintings: a few broad, calm bands of violet cloud, with light between them that burns orange near the horizon."""
+    # The clouds lie on a ceiling 1 m up. Those overhead are seen large, and those far out as thin bands.
+    around, up = np.meshgrid(((np.arange(wide) + 0.5) / wide * 2 - 1) * np.pi, np.radians((90 - 180 * (np.arange(high) + 0.5) / (2 * high - 16)).clip(0)))
+    away = 1 / (np.tan(up) ** 0.85 + 0.11)
     x, z = np.sin(around) * away, -np.cos(around) * away
-    turn = 0.3
-    x, z = (x * np.cos(turn) - z * np.sin(turn)) * 1.0 + 0.9, (x * np.sin(turn) + z * np.cos(turn)) * 1.9 + 0.4
-    # Clouds that lean on each other hide where the picture of them is mirrored.
-    x, z = x + 0.8 * np.sin(z * 0.9 + 0.5), z + 0.6 * np.sin(x * 0.7 + 2)
-    fold = lambda v: np.abs(((v / half + 1) / 2 + 1) % 2 - 1) * (size - 1)
-    # Large clouds are broken up by smaller ones, softened far away where they would be too fine to draw.
-    soft = cv2.GaussianBlur(deck, (0, 0), 9)
-    far = (1 - np.degrees(up) / 14).clip(0, 1)
-    seen = lambda u, v, blur: look(deck.astype(np.float32), fold(u), fold(v)) * (1 - blur) + look(soft.astype(np.float32), fold(u), fold(v)) * blur
-    local = (0.6 * seen(x, z, far) + 0.85 * seen(1.5 * x + 1.1, 2.9 * z - 0.6, far ** 0.5))[..., None]
-    # The furthest clouds run together.
-    local = local * ((np.degrees(up) - 1) / 6).clip(0, 1)[..., None] ** 0.7
-    # The gaps are widest around the sun, and along the horizon.
+    roll = np.random.default_rng(41)
+
+    def cloud(u, v):
+        """Smooth noise from about -2 to 2, one lump for every unit."""
+        size, lump = 1024, 16
+        grid = cv2.GaussianBlur(np.pad(roll.standard_normal((size, size)), 32, "wrap").astype(np.float32), (0, 0), 6)[32:-32, 32:-32]
+        return cv2.remap(grid / grid.std(), (u * lump % size).astype(np.float32), (v * lump % size).astype(np.float32), cv2.INTER_CUBIC, borderMode=cv2.BORDER_WRAP)
+
+    # Bands run across the view and lean a little.
+    turn = 0.16
+    x, z = x * np.cos(turn) - z * np.sin(turn) + 40, x * np.sin(turn) + z * np.cos(turn) + 40
+    x, z = x + 0.12 * cloud(x * 1.5, z * 1.5), z + 0.07 * cloud(x * 1.3 + 9, z * 1.6 + 3)
+    calm = np.degrees(up)
+    fine = (calm / 9).clip(0, 1)
+    body = cloud(x * 0.7, z * 2.3) + 0.75 * cloud(x * 1.9, z * 5.4) * fine**0.4 + 0.5 * cloud(x * 5, z * 11) * fine + 0.3 * cloud(x * 13, z * 24) * fine**2
     off = (np.degrees(around) - 28 + 180) % 360 - 180
-    up = np.degrees(up)
-    near = (np.exp(-((off / 42) ** 2)) * np.exp(-up / 20))[..., None]
-    low = np.exp(-up / 5)[..., None]
-    gap = 1 / (1 + np.exp(-(local - 1.75 + 0.8 * near + 0.7 * low) * 2.6))
-    violet = np.array([0.115, 0.152, 0.325]) * np.exp(0.4 * local.clip(-2.5, 1.2)) * (1 + low * [0.7, 0.45, 0.3]) * (1 + near * [0.3, 0.0, -0.15])
-    peach = np.array([1.15, 0.44, 0.2]) * (0.6 + near * [1.5, 1.05, 0.5]) * (0.55 + 0.35 * local.clip(0, 3))
-    halo = np.exp(-((off / 9) ** 2) - ((up - 11) / 7) ** 2)[..., None]
-    return violet * (1 - gap) + peach * gap + halo * [0.45, 0.16, 0.03]
+    near = np.exp(-((off / 38) ** 2)) * np.exp(-calm / 22)
+    low = np.exp(-calm / 6.5)
+    edge = body - 1.5 + 0.45 * near + 0.5 * low + 0.62 * (calm / 26).clip(0, 1)
+    gap = (edge / 0.9).clip(0, 1) * (0.5 + 0.5 * np.exp(-calm / 40))
+    # Right above the sea the bands are too thin to tell apart, and what is left is a glow.
+    haze = np.exp(-((calm / 2.6) ** 2))
+    # The sun itself stands before a cloud.
+    gap *= 1 - 0.85 * np.exp(-((off / 5.5) ** 2) - ((calm - 9.5) / 2.6) ** 2)
+    gap = gap * (1 - haze) + (0.25 + 0.55 * near) * haze
+    body, gap, near, low = (part[..., None] for part in (body, gap, near, low))
+    violet = np.array([0.100, 0.122, 0.290]) * np.exp(0.26 * body.clip(-2, 1.6)) * (1 + low * [1.3, 0.55, 0.05]) * (1 + near * [0.55, 0.12, -0.2]) * (1 + (calm / 40).clip(0, 1)[..., None] * [0.1, 0.3, 0.3])
+    light = np.array([1.05, 0.42, 0.19]) * (0.62 + near * [1.5, 0.8, 0.2]) * (1 + low * [0.5, 0.05, -0.25])
+    halo = np.exp(-((off / 7) ** 2) - ((calm - 9) / 5) ** 2)[..., None]
+    return violet * (1 - gap) + light * gap + halo * [0.5, 0.14, 0.015]
+
+
+def pack_ebb():
+    half = ebb(1032, 4096)
+    return f"sky-ebb: {save('sky-ebb', 255 * np.sqrt(np.clip(half / half.mean() / SKY_RANGE, 0, 1)), 70)} kB"
 
 
 def pack_sky(name, source):
@@ -128,14 +129,14 @@ def pack_sky(name, source):
     high, wide = light.shape[:2]
     level = light.mean(axis=2)
     y, x = np.unravel_index(cv2.GaussianBlur(level, (0, 0), 6).argmax(), level.shape)
-    half = ebb(light) if name == "ebb" else light[: high // 2 + 8]
+    half = light[: high // 2 + 8]
     average = float(half.mean())
     kb = save(f"sky-{name}", 255 * np.sqrt(np.clip(half / average / SKY_RANGE, 0, 1)), 70)
     return f"sky-{name}: {kb} kB, brightest at {(x + 0.5) / wide:.3f} around and {90 - 180 * (y + 0.5) / high:.0f} degrees up"
 
 
 if __name__ == "__main__":
-    wanted = sys.argv[1:] or [*MATERIALS, *SKIES]
+    wanted = sys.argv[1:] or [*MATERIALS, *SKIES, "ebb"]
     with ThreadPoolExecutor(6) as pool:
-        for line in pool.map(lambda n: pack_material(n, MATERIALS[n]) if n in MATERIALS else pack_sky(n, SKIES[n]), wanted):
+        for line in pool.map(lambda n: pack_material(n, MATERIALS[n]) if n in MATERIALS else pack_ebb() if n == "ebb" else pack_sky(n, SKIES[n]), wanted):
             print(line, flush=True)
