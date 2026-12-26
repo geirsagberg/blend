@@ -86,6 +86,13 @@ export const WEATHERS = {
   spray,
   /** The same evening as the harbor sees it, with the sun out over the sea. */
   swell: { ...spray, turn: 0.384, skyPower: 0.17, sun: { ...spray.sun, around: 21 } },
+  /** The orchards on a clear afternoon: a strong warm sun from the side, a deep blue sky, and the estuary blue in the distance. */
+  harvest: {
+    sky: "harvest", turn: -0.204, skyColor: [0.6, 0.86, 1.3], skyPower: 0.4, drama: 1.1,
+    sun: { around: 112, up: 50, color: [1.0, 0.78, 0.43], power: 11 },
+    haze: 0.1, steam: 0.06, rain: 0, wet: 0.05, lamps: 0.8, exposure: 1.4, open: 0.4, fill: 0.3,
+    veil: { from: 200, color: [1.8, 2.3, 3] }, mist: 0.035,
+  },
 } satisfies Record<string, Weather>;
 
 export type WeatherName = keyof typeof WEATHERS;

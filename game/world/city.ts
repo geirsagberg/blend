@@ -280,7 +280,7 @@ function layOut() {
     if (Math.abs(x) + wide / 2 > FOOT - 4 || z - deep / 2 < QUAY + 8 || !clearOfTrack(x, z, 9 + Math.max(wide, deep) * 0.6) || !free(x, z, wide, deep)) continue;
     const house = boxAt(x, GROUND + FLOOR * (3 + Math.floor(roll() * (Math.abs(x) < 50 ? 4 : 8))) + 0.8, z, wide, 60, deep);
     taken.push(house);
-    if (!placeAt(x, z, wide / 2, deep / 2)) blocks.push(house);
+    if (!placeAt(x, z, wide / 2, deep / 2) && !PLACES.some(({ houses: [x0, x1, z0, z1] = [0, 0, 0, 0] }) => x > x0 && x < x1 && z > z0 && z < z1)) blocks.push(house);
   }
 
   // Where Pom can hold on is listed in the order of `beams` first, so an index means the same in both.

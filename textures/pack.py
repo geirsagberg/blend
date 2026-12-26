@@ -51,6 +51,7 @@ SKIES = {
     "ebb": "citrus_orchard_puresky",
     "lilac": "citrus_orchard_road_puresky",
     "spray": "evening_road_01_puresky",
+    "harvest": "kloppenheim_06_puresky",
 }
 # How some skies are developed to look like their paintings.
 GRADES = {
