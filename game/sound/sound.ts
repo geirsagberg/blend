@@ -3,9 +3,9 @@ import { MathUtils, Vector3 } from "three";
 import { EYE, type Event, type Player } from "../movement/player";
 import { overlap, raycast } from "../movement/solid";
 import { type FloatKind, GAP, floats } from "../world/floats";
-import { STEAM, WATER } from "../world/level";
+import { STEAM, TRAIN_SPEED, WATER } from "../world/level";
 import { PLACES } from "../world/places";
-import { FIRST_CAR, near as around, solids } from "../world/solids";
+import { FIRST_CAR, carVelocity, near as around, solids } from "../world/solids";
 import { createMusic } from "./music";
 import { type Context, Synth, wav } from "./synth";
 
@@ -262,28 +262,32 @@ export function createSound<C extends Context>(context: C) {
     ease(crowd.level, (0.2 * (0.7 + 0.3 * Math.sin(at * 5.1) * Math.sin(at * 3.3))) / (1 + (stalls / 14) ** 2), 0.1);
 
     let distance = 1e9;
-    let nearest = p.position;
+    let car = FIRST_CAR;
     for (let i = FIRST_CAR; i < solids.length; i++) {
       const d = solids[i].center.distanceTo(p.position);
-      if (d < distance) [distance, nearest] = [d, solids[i].center];
+      if (d < distance) [distance, car] = [d, i];
     }
+    const nearest = solids[car].center;
+    /** From 0 for a train that stands in the station to 1 at full speed. */
+    const roll = Math.min(1, carVelocity(car, nearest, aside).length() / TRAIN_SPEED);
     const close = riding ? 1 : 1 / (1 + (Math.max(0, distance - 6) / 11) ** 2);
     const side = riding ? 0 : pan(p, nearest) * 0.8;
     const heavy = 0.85 + 0.15 * Math.sin(at * 8.6) * Math.sin(at * 3.1);
-    ease(rumble.level, close * 0.62 * heavy);
-    ease(rumble.frequency, 95 + 70 * close);
-    ease(weight.level, close * 0.075 * heavy);
+    ease(rumble.level, close * 0.62 * heavy * (0.1 + 0.9 * roll));
+    ease(rumble.frequency, 65 + 30 * roll + 70 * close * roll);
+    ease(weight.level, close * 0.075 * heavy * (0.25 + 0.75 * roll));
     ease(weight.frequency, 48 + 3 * Math.sin(at * 1.7));
     ease(rumble.pan, side);
-    ease(rails.level, close * 0.05);
+    ease(rails.level, close * 0.05 * roll);
     ease(rails.pan, side);
     // Wheels cross a joint in the rail in pairs.
-    if (close > 0.06 && at > clack) {
-      clack = Math.max(clack, at - 0.1) + 0.73;
-      for (const [late, loud] of [[0, 1], [0.095, 0.8]]) {
-        synth.burst({ at: at + late, type: "bandpass", from: 340, q: 3, length: 0.07, gain: 0.6 * close * loud, pan: side, out: near });
-        synth.tone({ at: at + late, from: 80, to: 40, bend: 0.1, length: 0.22, gain: 0.55 * close * loud, pan: side, out: near });
-        synth.strike({ at: at + late, note: 41, ratio: 1.73, edge: 2.5, length: 0.3, gain: 0.05 * close * loud, pan: side, out: near });
+    if (close > 0.06 && roll > 0.05 && at > clack) {
+      clack = Math.max(clack, at - 0.1) + Math.min(3, 0.73 / roll);
+      const heft = 0.35 + 0.65 * roll;
+      for (const [late, loud] of [[0, 1], [Math.min(0.5, 0.095 / roll), 0.8]]) {
+        synth.burst({ at: at + late, type: "bandpass", from: 340, q: 3, length: 0.07, gain: 0.6 * close * loud * heft, pan: side, out: near });
+        synth.tone({ at: at + late, from: 80, to: 40, bend: 0.1, length: 0.22, gain: 0.55 * close * loud * heft, pan: side, out: near });
+        synth.strike({ at: at + late, note: 41, ratio: 1.73, edge: 2.5, length: 0.3, gain: 0.05 * close * loud * heft, pan: side, out: near });
       }
     }
 

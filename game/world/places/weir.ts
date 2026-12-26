@@ -2,6 +2,7 @@ import { CatmullRomCurve3, MathUtils, Quaternion, Vector3 } from "three";
 import type { Tools } from "../city";
 import { GRATE, boxAt, matrixAt, noise, random } from "../place";
 import { part } from "../shapes";
+import { fromBranch, shapedLand, tunnelUnder } from "../level";
 import type { Place } from ".";
 
 const { clamp, lerp, smoothstep } = MathUtils;
@@ -91,12 +92,11 @@ function viaduct({ put, solid, hold, build }: Tools) {
       return bridge(center + 18 * Math.cos(a), -8.19 + 10 * Math.sin(a), s * 3);
     }));
   }
-  // A short covered cut carries each end into the hillside.
+  // A short covered cut carries each end into the hillside, with room for someone on the roof of a train.
   for (const s of [-1, 1]) {
     const end = matrixAt({ ...bridge(s * 63, 0), turn: bridgeTurn });
-    build("drystone", part("drystone", s * 2, 1.5, 0, 6, 7, 7)(end), part("drystone", s * 2, 10.2, 0, 6, 1.2, 7)(end));
-    for (const side of [-1, 1]) build("drystone", part("drystone", s * 2, 7.3, side * 2.9, 6, 4.6, 1.2)(end));
-    build("ink", part("ink", s * 2.7, 7.3, 0, 0.2, 4.6, 4.8)(end));
+    build("drystone", part("drystone", s * 2, 1.4, 0, 6, 6.6, 7)(end), part("drystone", s * 2, 12.5, 0, 6, 1.2, 7.6)(end));
+    for (const side of [-1, 1]) build("drystone", part("drystone", s * 2, 8.2, side * 3.1, 6, 7.4, 1.2)(end));
   }
   for (const x of [-63, -21, 21, 63]) {
     const base = matrixAt({ ...bridge(x, 0), turn: bridgeTurn });
@@ -156,7 +156,10 @@ export function ground(x: number, z: number) {
   }
   // Toward the quay the ordinary slope takes over.
   const quay = smoothstep(-z, lerp(480, 455, smoothstep(x, 118, 135)), lerp(490, 494, smoothstep(x, 118, 135)));
-  return lerp(-25.5 + (x - 116) * 0.8, y, quay);
+  y = lerp(-25.5 + (x - 116) * 0.8, y, quay);
+  const shaped = shapedLand(x, z, y);
+  // The land over the tunnel stays behind the rocks along the path.
+  return shaped > y && back < 14 && x > 150 ? lerp(y, shaped, smoothstep(back, 5, 14)) : shaped;
 }
 /** The land the place draws and makes solid. The headland reaches out of its area into the open sea, where there are no hills to meet. */
 export const LAND = { x: [62, 206], z: [-662, -478] } as const;
@@ -173,12 +176,13 @@ function land({ place, put, solid }: Tools) {
     if (Math.max(w, e, n, s) < -27.5 || !isOurs(x, z)) continue;
     const { d, side } = fromPath(x, z);
     if (side < 3.6 && side > -8 && (d < length || x > 88)) continue;
+    const thick = Math.min(3, y - tunnelUnder(x, z, SIZE));
     const normal = new Vector3((w - e) / SIZE, 1, (n - s) / SIZE).normalize();
     const turn = new Quaternion().setFromUnitVectors(up, normal);
-    const half = new Vector3(SIZE / 2 / Math.max(0.35, Math.hypot(normal.y, normal.z)) + 0.1, 1.5, SIZE / 2 / Math.max(0.35, Math.hypot(normal.y, normal.x)) + 0.1);
+    const half = new Vector3(SIZE / 2 / Math.max(0.35, Math.hypot(normal.y, normal.z)) + 0.1, Math.max(0.4, thick / 2), SIZE / 2 / Math.max(0.35, Math.hypot(normal.y, normal.x)) + 0.1);
     solid.push({ center: new Vector3(x, y, z).addScaledVector(normal, -half.y), half, turn, surface: "rock" });
     // A steep slab is thin seen from above, so the rock behind it is filled in.
-    if (normal.y < 0.85) solid.push(boxAt(x, Math.min(w, e, n, s) - 0.05, z, SIZE, 30, SIZE, "rock"));
+    if (normal.y < 0.85 && tunnelUnder(x, z, SIZE) < 0) solid.push(boxAt(x, Math.min(w, e, n, s) - 0.05, z, SIZE, 30, SIZE, "rock"));
   }
   /** A slab of rock that stands `h` meters out of the ground. */
   const rock = (x: number, y: number, z: number, w: number, h: number, d: number, turn = roll() * 6) => {
@@ -189,7 +193,7 @@ function land({ place, put, solid }: Tools) {
   /** Clear of the railway and its arches. */
   const open = (x: number, z: number, room: number) => {
     const from = new Vector3(x - 156.5, 0, z + 579.5).applyAxisAngle(up, -bridgeTurn);
-    return Math.abs(from.z) > room + 3 || Math.abs(from.x) > 72;
+    return (Math.abs(from.z) > room + 3 || Math.abs(from.x) > 72) && fromBranch(x, z) > room + 4;
   };
   // Slabs stand along the foot of the hill, taller and shorter by turns, with flowers and scrub between them.
   for (let d = 62; d < length - 8; d += 2.3 + roll() * 1.6) {
@@ -202,7 +206,7 @@ function land({ place, put, solid }: Tools) {
   // The bend at the crest is thick with flowers.
   for (const [d, side, scale] of [[88, 5, 1.1], [91, 4.7, 1.3], [94, 5.3, 1.5], [97.5, 4.8, 1.2], [101, 5.4, 1.5], [105, 4.9, 1]]) put("weir-shrub", { ...path(d, side, -0.15), turn: d, scale });
   // Bedrock closes around the mouths of the two cuts.
-  for (const s of [-1, 1]) for (const [along, y, side, w, h, deep] of [[65, 3, 5.6, 6, 5, 6], [65, 3, -5.6, 6, 6, 6], [68, 8, 0, 9, 4.5, 11], [71, 6, 6, 8, 5, 8], [71, 6, -6, 8, 5, 8]]) {
+  for (const s of [-1, 1]) for (const [along, y, side, w, h, deep] of [[65, 3, 5.6, 6, 5, 6], [65, 3, -5.6, 6, 6, 6], [68, 13.4, 0, 9, 2, 11], [71, 6, 6, 8, 5, 8], [71, 6, -6, 8, 5, 8]]) {
     const p = bridge(s * along, y, side);
     rock(p.x, y, p.z, w, h, deep, bridgeTurn + (roll() - 0.5) * 0.3);
     if (y > 0 || side) put(roll() < 0.6 ? "weir-oak" : "hill-scrub", { x: p.x, y: y + h - 0.8, z: p.z, turn: roll() * 6, scale: 0.6 + roll() * 0.3 });
@@ -258,11 +262,12 @@ export const weir: Place = {
   area: [80, 204, -640, -480],
   ground,
   weather: "spray",
+  laysRails: ({ x, z }) => Math.hypot(x - 156.5, z + 579.5) < 72,
   // Halfway down the falling water.
   shore: { falls: Array.from({ length: 24 }, (_, i) => crest(i / 23, 110, -19)) },
   views: {
-    crest: { stand: [170, -10, -503], yaw: 0.037, pitch: -0.139, weather: "spray", fov: 49 },
-    "from-the-pier": { stand: [24, -24, -484], yaw: -0.89, pitch: -0.041, weather: "swell", fov: 43 },
+    crest: { stand: [170, -10, -503], yaw: 0.037, pitch: -0.139, weather: "spray", at: 32.7, fov: 49 },
+    "from-the-pier": { stand: [24, -24, -484], yaw: -0.89, pitch: -0.041, weather: "swell", at: 32.7, fov: 43 },
   },
   layOut(tools) {
     road(tools);

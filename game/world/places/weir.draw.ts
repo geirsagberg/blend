@@ -3,12 +3,10 @@ import { view } from "../../look/drift";
 import { AIR } from "../../look/air";
 import { paint, shared } from "../../look/paint";
 import { SEA } from "../../look/sea";
-import { scatter } from "../models";
 import { WATER } from "../level";
-import { matrixAt } from "../place";
 import type { Drawing } from "./draw";
 import { woodsAt } from "../hills";
-import { LAND, RAIL, isOurs, ground, bridge, bridgeTurn, crest, length, path } from "./weir";
+import { LAND, RAIL, isOurs, ground, crest, length, path } from "./weir";
 
 const { Vector3 } = THREE;
 
@@ -199,34 +197,5 @@ export async function drawWeir(): Promise<Drawing> {
   const rock = new THREE.Mesh(hill, paint("slope"));
   rock.receiveShadow = true;
   world.add(rock);
-  const train = new THREE.Group();
-  for (const i of [-1, 0, 1]) {
-    const car = await scatter(i ? "train-nose" : "train-car", [matrixAt({ x: i * 18, y: 0, z: 0, turn: i < 0 ? Math.PI / 2 : -Math.PI / 2 })], "moves");
-    train.add(car.group);
-  }
-  // Stop drawing at the back of the two tunnel mouths, including when seen from the sea.
-  train.traverse((node) => {
-    if (!(node instanceof THREE.Mesh)) return;
-    node.castShadow = false;
-    const material: THREE.MeshStandardMaterial = node.material;
-    const compile = material.onBeforeCompile;
-    const key = material.customProgramCacheKey();
-    material.customProgramCacheKey = () => key + "tunnel";
-    material.onBeforeCompile = (shader, renderer) => {
-      compile.call(material, shader, renderer);
-      shader.fragmentShader = shader.fragmentShader.replace("#include <clipping_planes_fragment>", `
-        if (abs(dot(vWorld.xz - vec2(156.5,-579.5), normalize(vec2(75.,101.)))) > 65.7) discard;
-      `);
-    };
-  });
-  train.rotation.y = bridgeTurn;
-  world.add(train);
-  return {
-    world, air: spray(),
-    update(time) {
-      const along = ((time * 12 + 104) % 320) - 120;
-      train.position.copy(bridge(along, 5.05));
-      train.visible = Math.abs(along) < 95;
-    },
-  };
+  return { world, air: spray() };
 }

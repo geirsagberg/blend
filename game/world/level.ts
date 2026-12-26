@@ -117,7 +117,51 @@ function measured(curve: CatmullRomCurve3, samples: number) {
 }
 const rails = measured(track, 2400);
 export const TRACK_LENGTH = rails.length;
-export const alongTrack = (distance: number, out: Vector3) => rails.at(((distance % TRACK_LENGTH) + TRACK_LENGTH) % TRACK_LENGTH, out);
+const wrap = (distance: number, length: number) => ((distance % length) + length) % length;
+export const alongTrack = (distance: number, out: Vector3) => rails.at(wrap(distance, TRACK_LENGTH), out);
+
+/** Every fourth lap a train takes the branch: into the hill behind the quay, out above the open sea, over the weir and through the station.
+ * `from` and `to` say where on the line it leaves and comes back. */
+const [from, to] = [246, 402];
+const points = [
+  [66, -7.2, -417], [88, -7.2, -425], [112, -7, -432], [146, -7, -441], [185, -6.5, -452], [226, -6, -462], [286, -5, -476], [348, -3, -512], [380, -0.4, -570], [362, 2, -628], [310, 3.6, -662], [250, 4.8, -682], [190, 5.05, -696],
+  // Over the sea, around the headland and straight across the weir's bridge.
+  [160, 5.05, -712], [128, 5.05, -716], [101, 5.05, -700], [91, 5.05, -679], [95.6, 5.05, -661.4], [102.8, 5.05, -651.8], [114.8, 5.05, -635.7], [156.5, 5.05, -579.5], [198.2, 5.05, -523.3], [210.2, 5.05, -507.2],
+  // Through the hill to the station, which is straight and level.
+  [218, 5.7, -486], [213, 6.6, -466], [199, 7.4, -451], [184, 7.9, -440], [173.5, 8, -428], [166.2, 8, -409.2], [159.3, 8, -390.4], [152.5, 8, -371.6], [146.4, 8.2, -358], [132, 9.6, -340], [110, 11.8, -322],
+].map(([x, y, z]) => new Vector3(x, y, z));
+const ends = [from, from + 8, to - 8, to].map((distance) => alongTrack(distance, new Vector3()));
+const siding = new CatmullRomCurve3([...ends.slice(0, 2), ...points, ...ends.slice(2)], false, "centripetal");
+siding.arcLengthDivisions = 1200;
+export const branch = { ...measured(siding, 2400), from, to };
+/** Where the branch runs inside the hill, and how high a tunnel is over the rail: high enough for Pim to ride through on a roof. */
+export const TUNNELS = [[118, 474], [807.5, 825], [957.5, 1081]];
+export const TUNNEL_TOP = 7.2;
+export const inTunnel = (along: number) => TUNNELS.some(([mouth, end]) => along > mouth && along < end);
+
+const SQUARE = 24;
+const squares = new Map<string, { at: Vector3; inside: boolean }[]>();
+for (let along = 0; along <= branch.length; along += 3) {
+  const at = branch.at(along, new Vector3());
+  // Each square of the map lists every spot on the branch that can matter to it.
+  for (const dx of [-1, 0, 1]) for (const dz of [-1, 0, 1]) {
+    const key = `${Math.floor(at.x / SQUARE) + dx},${Math.floor(at.z / SQUARE) + dz}`;
+    squares.set(key, [...(squares.get(key) ?? []), { at, inside: inTunnel(along) }]);
+  }
+}
+const branchBy = (x: number, z: number) => squares.get(`${Math.floor(x / SQUARE)},${Math.floor(z / SQUARE)}`) ?? [];
+/** How far a spot on the map is from the open part of the branch, up to 24 m. */
+export const fromBranch = (x: number, z: number) => branchBy(x, z).reduce((best, { at, inside }) => (inside ? best : Math.min(best, Math.hypot(at.x - x, at.z - z))), SQUARE);
+/** The top of a tunnel below a spot on the map. */
+export const tunnelUnder = (x: number, z: number, reach: number) =>
+  branchBy(x, z).reduce((best, { at, inside }) => (inside && Math.hypot(at.x - x, at.z - z) < reach + 4 ? Math.max(best, at.y + TUNNEL_TOP + 1) : best), -Infinity);
+/** The land closes over a tunnel, and makes way where the branch comes out of it. */
+export function shapedLand(x: number, z: number, y: number) {
+  const spots = branchBy(x, z);
+  for (const { at, inside } of spots) if (inside) y = Math.max(y, at.y + TUNNEL_TOP + 3 - Math.max(0, Math.hypot(at.x - x, at.z - z) - 4) * 1.3);
+  for (const { at, inside } of spots) if (!inside) y = Math.min(y, at.y - 2.2 + Math.max(0, Math.hypot(at.x - x, at.z - z) - 4) * 1.1);
+  return y;
+}
 
 /** The orchard line brings fruit from the gardens to the quay: over the valley, along the roofs and down past the last house.
  * These are the heads of its pylons. */
@@ -144,19 +188,45 @@ const closest = ({ length, at }: typeof ride, point: Vector3) => {
 /** One cable is for Pom to run along, and the crates travel on the other. `pylons` is how far along the ride they stand. */
 export const orchardLine = { ride, crates: cable(-1), pylons: PYLONS.map((head) => closest(ride, head)) };
 export const TRAIN_SPEED = 25;
-export const TRAINS = 5;
+export const TRAINS = 7;
 export const CARS = 5;
 export const CAR_LENGTH = 18;
 export const CAR_HALF = new Vector3(1.5, 1.85, 9.1);
+
+/** The line has room for five trains at even distances. Each goes three laps without the branch and one with it, and `APART` is how far
+ * one runs behind the next, so that those that come back from the branch find an empty place among the others. */
+const APART = (4 * TRACK_LENGTH) / 5;
+const BEFORE = 3 * TRACK_LENGTH;
+const LAPS = BEFORE + TRACK_LENGTH + branch.length - (to - from);
+function onLaps(distance: number, out: Vector3) {
+  const along = wrap(distance, LAPS) - BEFORE - from;
+  if (along < 0) return alongTrack(along + from, out);
+  return along < branch.length ? branch.at(along, out) : alongTrack(along - branch.length + to, out);
+}
+/** Where along the branch the first car stops in the station, how hard a train brakes, and how long it waits so that every train keeps its place. */
+export const STOP = 1129;
+const BRAKE = 3;
+const braking = TRAIN_SPEED / BRAKE;
+export const WAIT = (TRAINS * APART - LAPS) / TRAIN_SPEED - braking;
+/** How far a train has come that would be at `distance` if it never stopped. */
+function withStop(distance: number) {
+  const stop = BEFORE + from + STOP;
+  const since = (distance - stop) / TRAIN_SPEED + braking / 2;
+  if (since < 0) return distance;
+  if (since < braking) return stop - (BRAKE / 2) * (braking - since) ** 2;
+  if (since < braking + WAIT) return stop;
+  if (since < 2 * braking + WAIT) return stop + (BRAKE / 2) * (since - braking - WAIT) ** 2;
+  return distance - (braking + WAIT) * TRAIN_SPEED;
+}
 
 const front = new Vector3();
 const back = new Vector3();
 const basis = new Matrix4();
 /** Places one car at a moment in time. Its origin is on the rail and it faces -z. */
 export function placeCar(train: number, car: number, time: number, position: Vector3, turn: Quaternion) {
-  const middle = START + time * TRAIN_SPEED + (train * TRACK_LENGTH) / TRAINS - car * (CAR_LENGTH + 0.2);
-  alongTrack(middle + 6, front);
-  alongTrack(middle - 6, back);
+  const middle = withStop(wrap(START + time * TRAIN_SPEED + train * APART, TRAINS * APART)) - car * (CAR_LENGTH + 0.2);
+  onLaps(middle + 6, front);
+  onLaps(middle - 6, back);
   position.copy(front).add(back).multiplyScalar(0.5);
   turn.setFromRotationMatrix(basis.lookAt(back, front, new Vector3(0, 1, 0)));
 }

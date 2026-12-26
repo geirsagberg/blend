@@ -70,6 +70,8 @@ PALETTE = {
     "canopy_pink": "#9a5a6c",
     "cliff": "#77736b",
     "limestone": "#b3a68c",
+    "ashlar": "#8f8371",
+    "gravel": "#8a7f6c",
     "drystone": "#7d7565",
     "roof_tiles": "#7c5646",
     "hill_shutter": "#4b5c48",

@@ -5,7 +5,7 @@ import { MathUtils, Matrix4, Quaternion, Vector3 } from "three";
 import { FLOAT_SHAPES, layOutFloats } from "./floats";
 import { HILL_SHAPES, layOutHills } from "./hills";
 import { HOUSE_SHAPES, buildHouses } from "./houses";
-import { type Box, GROUND, PYLONS, QUAY, STAIR, STREET, TRACK_LENGTH, alongTrack, beams, besideLine, oldStreet, orchardLine, route } from "./level";
+import { type Box, GROUND, PYLONS, QUAY, STAIR, STREET, TRACK_LENGTH, TUNNELS, WATER, alongTrack, beams, besideLine, branch, fromBranch, oldStreet, orchardLine, route } from "./level";
 import { AMBER, CITRUS, COVER, DANGER, ESTUARY, GRATE, MOSS, PALE, PATCH, RUNOFF, RUST, SALTS, SEVEN, THREE, TRAIN, TWELVE, type Spot, boxAt, matrixAt, random } from "./place";
 import { PLACES, placeAt } from "./places";
 import { SHAPES as COMMON, type Shape } from "./shapes";
@@ -44,6 +44,9 @@ const track = Array.from({ length: Math.round(TRACK_LENGTH / 6) }, (_, i) => {
   const at = alongTrack(i * 6, new Vector3());
   return { at, next: alongTrack(i * 6 + 6, new Vector3()) };
 });
+/** The open stretches of the branch, from one tunnel to the next. The first begins where its rails are clear of the line, and the last ends there. */
+const branchTrack = [15, ...TUNNELS.flat(), branch.length - 15].flatMap((_, i, stops) => (i % 2 ? [] : [[stops[i], stops[i + 1]]])).map(([a, b]) =>
+  Array.from({ length: Math.ceil((b - a) / 6) }, (_, i) => ({ at: branch.at(a + i * 6, new Vector3()), next: branch.at(a + i * 6 + 6, new Vector3()) })));
 const clearOfTrack = (x: number, z: number, gap: number) => track.every(({ at }) => Math.hypot(at.x - x, at.z - z) > gap);
 
 /** What the city is laid out with. Places use the same tools. */
@@ -116,7 +119,7 @@ function createTools() {
     [...route, ...blocks, ...PLACES.flatMap((place) => place.floors ?? [])].reduce((best, { center, half }) => {
       const top = center.y + half.y;
       return Math.abs(center.x - x) < half.x && Math.abs(center.z - z) < half.z && top < under - 1 ? Math.max(best, top) : best;
-    }, GROUND);
+    }, z < QUAY ? WATER - 8 : GROUND);
   const pier = (surface: string, x: number, top: number, z: number, width: number) => {
     const foot = floorAt(x, z, top);
     build(surface, boxAt(x, top, z, width, top - foot, width), boxAt(x, foot + 0.5, z, width + 0.9, 0.5, width + 0.9));
@@ -282,7 +285,7 @@ function layOut() {
     if (Math.abs(x) + wide / 2 > FOOT - 4 || z - deep / 2 < QUAY + 8 || !clearOfTrack(x, z, 9 + Math.max(wide, deep) * 0.6) || !free(x, z, wide, deep)) continue;
     const house = boxAt(x, GROUND + FLOOR * (3 + Math.floor(roll() * (Math.abs(x) < 50 ? 4 : 8))) + 0.8, z, wide, 60, deep);
     taken.push(house);
-    if (!placeAt(x, z, wide / 2, deep / 2) && !PLACES.some(({ houses: [x0, x1, z0, z1] = [0, 0, 0, 0] }) => x > x0 && x < x1 && z > z0 && z < z1)) blocks.push(house);
+    if (!placeAt(x, z, wide / 2, deep / 2) && fromBranch(x, z) > 5 + Math.max(wide, deep) * 0.6 && !PLACES.some(({ houses: [x0, x1, z0, z1] = [0, 0, 0, 0] }) => x > x0 && x < x1 && z > z0 && z < z1)) blocks.push(house);
   }
 
   // Where Pom can hold on is listed in the order of `beams` first, so an index means the same in both.
@@ -427,37 +430,61 @@ function layOut() {
     if (last) for (const [dx, dz] of [[3.4, 4], [3.8, 5.6], [-3.6, 4.6]]) put("fruit-crates", { x: head.x + dx, y: foot, z: head.z + dz, turn: dx * dz });
   });
   if (blocks.includes(fruitHouse)) gather(-18, 1, -436);
-  const arched = new Set<number>();
-  track.forEach(({ at, next }, i) => {
-    const m = new Matrix4().lookAt(next, at, new Vector3(0, 1, 0)).multiply(new Matrix4().makeRotationY(Math.PI));
-    place("rail-bay", m.setPosition(at.clone().add(next).multiplyScalar(0.5)));
-    if (i % 5 || placeAt(at.x, at.z)?.carries?.(at)) return;
-    build("concrete", boxAt(at.x, at.y - 1.75, at.z, 3.6, 0.9, 3.6));
-    const foot = pier("boards", at.x, at.y - 2.5, at.z, 2);
-    if (i % 3 === 0) mark([THREE, TWELVE, SEVEN][(i / 5) % 3], at.x, at.y - 5.4, at.z + 1, 1.2, 1.1);
-    mark(RUST, at.x + 0.4, at.y - 4.1, at.z + 1, 0.5, 1.4);
-    // High up and where it runs straight, the line is a viaduct.
-    const span = track[i + 5];
-    if (!span) return;
-    const middle = at.clone().add(span.at).multiplyScalar(0.5);
-    const strays = track[i + 2].at.clone().add(track[i + 3].at).multiplyScalar(0.5).sub(middle).setY(0).length();
-    if (at.y - foot < 15 || strays > 1.3) return;
-    for (let k = 0; k < 5; k++) arched.add(i + k);
-    const arch = new Matrix4().lookAt(span.at, at, new Vector3(0, 1, 0)).multiply(new Matrix4().makeRotationY(Math.PI));
-    place("viaduct-arch", arch.scale(new Vector3(1, 1, at.distanceTo(span.at) / 30)).setPosition(middle));
-  });
+  /** The bed of the railway along a row of spots 6 m apart, and what holds it up. */
+  const layRails = (track: { at: Vector3; next: Vector3 }[]) => {
+    const arched = new Set<number>();
+    const laid = track.map(({ at }) => placeAt(at.x, at.z)?.laysRails?.(at));
+    track.forEach(({ at, next }, i) => {
+      const m = new Matrix4().lookAt(next, at, new Vector3(0, 1, 0)).multiply(new Matrix4().makeRotationY(Math.PI));
+      if (laid[i]) return;
+      place("rail-bay", m.setPosition(at.clone().add(next).multiplyScalar(0.5)));
+      if (i % 5 || placeAt(at.x, at.z)?.carries?.(at)) return;
+      build("concrete", boxAt(at.x, at.y - 1.75, at.z, 3.6, 0.9, 3.6));
+      const foot = pier("boards", at.x, at.y - 2.5, at.z, 2);
+      if (i % 3 === 0) mark([THREE, TWELVE, SEVEN][(i / 5) % 3], at.x, at.y - 5.4, at.z + 1, 1.2, 1.1);
+      mark(RUST, at.x + 0.4, at.y - 4.1, at.z + 1, 0.5, 1.4);
+      // High up and where it runs straight, the line is a viaduct.
+      const span = track[i + 5];
+      if (!span) return;
+      const middle = at.clone().add(span.at).multiplyScalar(0.5);
+      const strays = track[i + 2].at.clone().add(track[i + 3].at).multiplyScalar(0.5).sub(middle).setY(0).length();
+      if (at.y - foot < 15 || strays > 1.3) return;
+      for (let k = 0; k < 5; k++) arched.add(i + k);
+      const arch = new Matrix4().lookAt(span.at, at, new Vector3(0, 1, 0)).multiply(new Matrix4().makeRotationY(Math.PI));
+      place("viaduct-arch", arch.scale(new Vector3(1, 1, at.distanceTo(span.at) / 30)).setPosition(middle));
+    });
 
-  // Pom can hold on under both sides of the line, from pier to pier. Under an arch the holds follow the rib.
-  for (let i = 0; i + 5 <= track.length; i += 5)
-    for (const side of [-1, 1])
-      hold(...Array.from({ length: 11 }, (_, k) => {
-        const { at, next } = track[i + Math.min(4, Math.floor(k * 0.4 + 0.5))];
-        const along = k * 2.4 + 3 - 6 * Math.min(4, Math.floor(k * 0.4 + 0.5));
-        const way = next.clone().sub(at).normalize();
-        const point = at.clone().addScaledVector(way, along);
-        point.y -= arched.has(i) ? 3.55 + 7.6 * ((k * 2.4 - 12) / 14.4) ** 2 : 1.95;
-        return point.add(new Vector3(-way.z, 0, way.x).setLength(side * (arched.has(i) ? 1.25 : 1.1)));
-      }));
+    // Pom can hold on under both sides of the line, from pier to pier. Under an arch the holds follow the rib.
+    for (let i = 0; i + 5 <= track.length; i += 5)
+      if (!laid.slice(i, i + 5).some(Boolean)) for (const side of [-1, 1])
+        hold(...Array.from({ length: 11 }, (_, k) => {
+          const { at, next } = track[i + Math.min(4, Math.floor(k * 0.4 + 0.5))];
+          const along = k * 2.4 + 3 - 6 * Math.min(4, Math.floor(k * 0.4 + 0.5));
+          const way = next.clone().sub(at).normalize();
+          const point = at.clone().addScaledVector(way, along);
+          point.y -= arched.has(i) ? 3.55 + 7.6 * ((k * 2.4 - 12) / 14.4) ** 2 : 1.95;
+          return point.add(new Vector3(-way.z, 0, way.x).setLength(side * (arched.has(i) ? 1.25 : 1.1)));
+        }));
+  };
+  layRails(track);
+  branchTrack.forEach(layRails);
+  // Inside the hill the branch runs through concrete rings, with a lamp in every sixth.
+  for (const [mouth, end] of TUNNELS) {
+    const count = Math.ceil((end - mouth) / 3);
+    for (let i = 0; i < count; i++) {
+      const [a, b] = [0, 1].map((k) => branch.at(mouth + ((end - mouth) * (i + k)) / count, new Vector3()));
+      const ring = new Matrix4().lookAt(b, a, new Vector3(0, 1, 0)).multiply(new Matrix4().makeRotationY(Math.PI));
+      place("tunnel-ring", ring.scale(new Vector3(1, 1, (a.distanceTo(b) + 0.3) / 3)).setPosition(a.clone().lerp(b, 0.5)));
+      if (i % 6 !== 2) continue;
+      place("tunnel-lamp", new Matrix4().lookAt(b, a, new Vector3(0, 1, 0)).multiply(new Matrix4().makeRotationY(Math.PI)).setPosition(a));
+      const side = new Vector3(a.z - b.z, 0, b.x - a.x).setLength(2.3);
+      light(a.x + side.x, a.y + 4.4, a.z + side.z, 16, AMBER, 1.3);
+    }
+  }
+  for (const [along, way] of [[TUNNELS[0][0], 1], [TUNNELS[0][1], -1]]) {
+    const [a, b] = [branch.at(along, new Vector3()), branch.at(along + way * 4, new Vector3())];
+    put("tunnel-mouth", { x: a.x, y: a.y, z: a.z, turn: Math.atan2(b.x - a.x, b.z - a.z) });
+  }
 
   // ---------------------------------------------------------------- the street
   for (const [i, { center, half }] of of("tower").entries()) {

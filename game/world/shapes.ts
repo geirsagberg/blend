@@ -78,4 +78,13 @@ export const SHAPES: Record<string, Shape[]> = {
   "main-drop": [part("ceramic", 0, 2, 0, 1.15, 4, 1.15)],
   "rail-bay": [part("steel", 0, -1, 0, 2.5, 1.7, 6)],
   "viaduct-arch": arch,
+  // The arch of a tunnel is made of a flat middle and a slanting piece on each side. The top of a car has room under it.
+  "tunnel-ring": [
+    part("concrete", 0, -0.82, 0, 7, 1, 3),
+    part("concrete", 2.5, 0.1, 0, 1, 0.84, 3),
+    ...[-1, 1].map((s) => part("concrete", s * 3.25, 2.4, 0, 0.5, 5.8, 3)),
+    ...[-1, 1].map((s) => part("concrete", s * 2.9, 6.1, 0, 0.9, 1.8, 3)),
+    part("concrete", 0, 7.6, 0, 6, 0.9, 3),
+  ],
+  "tunnel-mouth": [...[-1, 1].map((s) => part("limestone", s * 4.4, 2.2, 1.4, 2.6, 10.4, 4)), part("limestone", 0, 8.5, 1.4, 11.2, 2.4, 4)],
 };

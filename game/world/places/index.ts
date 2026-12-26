@@ -33,6 +33,8 @@ export type Place = {
   route?: Box[];
   /** Whether it holds up the railway at a spot, instead of the ordinary piers. */
   carries?(at: Vector3): boolean;
+  /** Whether it lays the rails at a spot too, on a bed of its own. */
+  laysRails?(at: Vector3): boolean;
   /** Where the city leaves out its ground, because the place digs deeper: x from and to, then z from and to. */
   dug?: [number, number, number, number];
   /** Where it builds the ordinary houses itself: x from and to, then z from and to. */
