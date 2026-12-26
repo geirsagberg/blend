@@ -71,7 +71,7 @@ PALETTE = {
     "limestone": "#b3a68c",
     "drystone": "#7d7565",
     "roof_tiles": "#7c5646",
-    "shutter": "#4b5c48",
+    "hill_shutter": "#4b5c48",
     "hill_wall": "#c2b294",
     "harlequin": "#ffffff",
 }

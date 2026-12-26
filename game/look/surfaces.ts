@@ -67,7 +67,7 @@ export const SURFACES: Record<string, Surface> = {
   gravel: { map: "render", tile: 2, color: "#8a7f6c", rough: 0.95 },
   rock: { ...concrete, tile: 9, color: "#5a5752", bump: 1.6 },
   roof_tiles: { map: "corrugated", tile: 2, color: "#7a5344", rough: 0.85, stain: 0.6 },
-  shutter: { map: "wood", tile: 0.7, color: "#4b5c48", rough: 0.75, stain: 0.3 },
+  hill_shutter: { map: "wood", tile: 0.7, color: "#4b5c48", rough: 0.75, stain: 0.3 },
   // metal
   steel: { map: "paint", tile: 1.1, color: "#34393d", rough: 0.5, metal: 0.35, rust: 0.5, stain: 0.3 },
   girder: { map: "paint", tile: 1.1, color: "#25464a", rough: 0.42, metal: 0.3, rust: 0.5, stain: 0.25 },

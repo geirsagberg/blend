@@ -146,7 +146,7 @@ def base(part, w, deep=3):
     part.blob((-w / 2 + 0.4, -1.5, -0.6), (1.4, 0.5, 1.8), "canopy", 0.5, 2, 7, 5, 7)
 
 
-def body(part, x, y, w, d, floors, rows, rng, shutters="shutter", door=True):
+def body(part, x, y, w, d, floors, rows, rng, shutters="hill_shutter", door=True):
     """Walls with windows on the front and both sides. `rows` is how many windows the front has."""
     high = floors * 3.1 + 0.4
     part.box((x, y + d / 2, high / 2 - 0.5), (w, d, high + 1), "hill_wall")
