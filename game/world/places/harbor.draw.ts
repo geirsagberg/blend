@@ -1,4 +1,4 @@
-// The sand of the harbor, the water that stands in it and the weed on its banks.
+// The sand of the harbor and the weed on its banks.
 import * as THREE from "three";
 import { paint } from "../../look/paint";
 import { WATER, orchardLine } from "../level";
@@ -13,8 +13,6 @@ export async function drawHarbor(): Promise<Drawing> {
   const at = sand.getAttribute("position");
   for (let i = 0; i < at.count; i++) at.setY(i, sandAt(at.getX(i), at.getZ(i)));
   sand.computeVertexNormals();
-  // The sea of the city starts further out, and this meets it at the same height.
-  const pool = new THREE.PlaneGeometry(161, 45).rotateX(-Math.PI / 2).translate(-5.5, WATER, -447.5);
 
   // Weed grows where the banks stand proud, in clumps of narrow blades.
   const roll = random(17);
@@ -41,7 +39,7 @@ export async function drawHarbor(): Promise<Drawing> {
   const rope = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ropes), 80, 0.065, 6);
 
   const world = new THREE.Group();
-  for (const [geometry, name] of [[sand, "sand"], [pool, "water"], [weed, "weed"], [rope, "rail"]] as const) {
+  for (const [geometry, name] of [[sand, "sand"], [weed, "weed"], [rope, "rail"]] as const) {
     const mesh = new THREE.Mesh(geometry, paint(name));
     mesh.receiveShadow = true;
     world.add(mesh);

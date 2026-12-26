@@ -2,53 +2,19 @@ import * as THREE from "three";
 import { AIR } from "../../look/air";
 import { view } from "../../look/drift";
 import { paint, shared, texture } from "../../look/paint";
+import { SEA as WAVES } from "../../look/sea";
 import { load } from "../models";
-import { WATER } from "../level";
+import { seaShape } from "../sea";
 import type { Drawing } from "./draw";
-import { BASIN, sandAt } from "./harbor";
 import { FACE, HEADLAND, LAMPS, SEA, bearing, headland, shaft } from "./fan-works";
-
-/** Noise in a box that repeats, in two channels. Reading it is much faster than working it out for every step through the mist. */
-function clouds() {
-  const size = 64;
-  const data = new Uint8Array(size ** 3 * 2);
-  let seed = 7;
-  const next = () => ((seed = Math.imul(seed ^ (seed >>> 15), 0x2c1b3c6d) + 0x9e3779b9) >>> 0) / 4294967296;
-  const sum = new Float32Array(size ** 3 * 2);
-  for (const [cells, share] of [[8, 0.56], [16, 0.29], [32, 0.15]]) {
-    const wild = Float32Array.from({ length: cells ** 3 * 2 }, next);
-    const ease = Array.from({ length: size }, (_, i) => {
-      const t = (i * cells) / size;
-      const f = t % 1;
-      return [Math.floor(t), (Math.floor(t) + 1) % cells, f * f * f * (f * (f * 6 - 15) + 10)];
-    });
-    for (let z = 0, at = 0; z < size; z++) for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) for (let c = 0; c < 2; c++, at++) {
-      const [[x0, x1, fx], [y0, y1, fy], [z0, z1, fz]] = [ease[x], ease[y], ease[z]];
-      const row = (yy: number, zz: number) => {
-        const line = (zz * cells + yy) * cells;
-        return wild[(line + x0) * 2 + c] * (1 - fx) + wild[(line + x1) * 2 + c] * fx;
-      };
-      sum[at] += share * ((row(y0, z0) * (1 - fy) + row(y1, z0) * fy) * (1 - fz) + (row(y0, z1) * (1 - fy) + row(y1, z1) * fy) * fz);
-    }
-  }
-  sum.forEach((v, i) => (data[i] = 255 * Math.min(1, Math.max(0, (v - 0.5) * 1.7 + 0.5))));
-  const made = new THREE.Data3DTexture(data, size, size, size);
-  made.format = THREE.RGFormat;
-  made.minFilter = made.magFilter = THREE.LinearFilter;
-  made.wrapS = made.wrapT = made.wrapR = THREE.RepeatWrapping;
-  made.needsUpdate = true;
-  return made;
-}
 
 /** What the mist, the sea and the steel share. All of it is measured from the shaft, and positive z points out of the duct. */
 const CHAMBER = /* glsl */ `
-precision highp sampler3D;
-uniform vec3 shaft; uniform mat3 basis; uniform float angle; uniform sampler3D uClouds;
+${WAVES}
+uniform vec3 shaft; uniform mat3 basis; uniform float angle;
 const vec3 gold = vec3(1., .43, -.15);
 /** The yellow light sits in the mist behind the blades. */
 const vec3 SOURCE = vec3(21.5, -7., -11.);
-/** Noise with one bump in every meter. */
-vec2 cloud(vec3 q) { return texture(uClouds, q / 8.).rg; }
 
 /** How much light gets past the turning blades to a point in front of them. */
 float beam(vec3 q) {
@@ -67,36 +33,17 @@ float glowAt(vec3 q) {
 }
 `;
 
-/** Height of the sea over its mean. Heavy swell rolls into the duct, and its crests sharpen as they go. */
-const WAVES = /* glsl */ `
-float ridge(float a) { return 1. - abs(sin(a)); }
-float swell_(vec2 q, float t, bool fine) {
-  vec2 warp = cloud(vec3(q * .07, t * .06)).rg - .5;
-  vec2 w = q + warp * 9.;
-  float inside = smoothstep(36., 20., q.y);
-  float h = 1.05 * pow(ridge(w.y * .21 + w.x * .05 + t * .62), 1.7) + .75 * pow(ridge(w.y * .3 - w.x * .21 + t * .8 + 1.), 1.5) + .45 * pow(ridge(w.x * .42 + w.y * .33 + t * .9), 1.4);
-  h += .5 * (cloud(vec3(q * .26 + vec2(0., t * .3), t * .2)).r - .5) * 2.;
-  if (fine) h += .5 * (cloud(vec3(q * .8 + vec2(0., t * .8), t * .5)).g - .5) + .17 * (cloud(vec3(q * 2.6 + vec2(t * .7, t), t)).r - .5);
-  return (h - .85) * mix(.95, 1.15, inside);
-}
-/** The mean level climbs a little where the swell is squeezed into the duct. */
-float level_(float z) { return .6 + 2. * smoothstep(33., 12., z); }
-`;
-
 const vertexShader = /* glsl */ `
 ${CHAMBER}
 uniform float uTime;
-${WAVES}
 out vec3 p, n, local;
-#ifdef WATER
-in float deep;
-#endif
 void main() {
   vec4 world = modelMatrix * vec4(position, 1.);
   local = position;
   #ifdef WATER
-    vec2 q = (basis * (world.xyz - shaft)).xz;
-    world.y = mix(${(WATER - 0.3).toFixed(2)}, world.y + level_(q.y) + swell_(q, uTime, false), deep);
+    // The mean level climbs where the swell is squeezed into the duct.
+    vec2 q = fromShaft(world.xz);
+    world.y = STILL + seaAt(q, uTime, runs(q, chart(world.xz).r)) + 2. * smoothstep(33., 12., q.y);
   #endif
   p = basis * (world.xyz - shaft);
   n = basis * mat3(modelMatrix) * normal;
@@ -106,7 +53,6 @@ void main() {
 const fragmentShader = /* glsl */ `
 ${AIR}
 ${CHAMBER}
-${WAVES}
 in vec3 p, n, local;
 layout(location = 0) out vec4 color;
 layout(location = 1) out vec4 data;
@@ -132,20 +78,29 @@ void main() {
   float core = pow(max(0., dot(N, V)), 2.5);
   c = mix(vec3(.9, .26, -.07), vec3(2.6, 1.0, -.16), core * core * core);
 #elif defined(WATER)
-  float h = swell_(p.xz, uTime, true);
+  // Outside the duct lies the sea of the estuary. There this only adds the gold that the fan throws on it.
+  float ours = inDuct(p.xz);
+  #ifdef GILDED
+    if (ours == 1. || length(p.xz - vec2(0., 34.)) > 170.) discard;
+  #else
+    if (ours <= turns(gl_FragCoord.xy)) discard;
+  #endif
+  float high = runs(p.xz, chart((transpose(basis) * p + shaft).xz).r), h = swell_(p.xz, uTime) + chop(p.xz, uTime);
   const float E = .16;
-  N = normalize(vec3(h - swell_(p.xz + vec2(E, 0.), uTime, true), E, h - swell_(p.xz + vec2(0., E), uTime, true)));
+  #define HEIGHT(q) (seaAt(q, uTime, high) + detail(q, uTime, high))
+  float level = HEIGHT(p.xz);
+  N = normalize(vec3(level - HEIGHT(p.xz + vec2(E, 0.)), E, level - HEIGHT(p.xz + vec2(0., E))));
   N = normalize(mix(N, vec3(0., 1., 0.), smoothstep(18., 120., away) * .82));
   float inside = smoothstep(36., 24., p.z);
   vec3 R = reflect(-V, N); R.y = abs(R.y);
   // Far away, glints and foam smaller than a pixel melt together.
   float blur = smoothstep(60., 150., away);
   float fresnel = .03 + .97 * pow(1. - max(0., dot(N, V)), 5.);
-  vec2 lace = cloud(vec3(p.xz * .55 + vec2(0., uTime * .25), uTime * .22)), fine = cloud(vec3(p.xz * 2.3 + vec2(0., uTime * .4), uTime * .4)), crumb = cloud(vec3(p.xz * 6.5 + vec2(0., uTime * .5), uTime * .7));
   // Water: nearly black, green where a crest is thin.
   c = vec3(.005, .008, .011) + vec3(.009, .015, .016) * smoothstep(.1, 1.3, h);
   c += fresnel * mix(uAirLight * mix(.36, .9, blur), vec3(.075, .066, .055), inside);
   float glint = .36 * cloud(vec3(p.x * .7, p.z * 3.2 + uTime * .8, uTime * .5)).r + .34 * cloud(vec3(p.x * 2.6, p.z * 12. + uTime, uTime * .8)).g + .30 * cloud(vec3(p.x * 6., p.z * 27. + uTime, uTime)).r;
+  vec3 shine = vec3(0.);
   // What the surface mirrors of the mist: gold where the ray finds it between the blades.
   if (R.z < -.02) {
     vec3 hit = p + R * ((-7. - p.z) / R.z);
@@ -153,21 +108,28 @@ void main() {
     float d = length((hit.xy - SOURCE.xy) * vec2(.8, .7));
     float past = p.z > 0. ? beam(p + R * (-p.z / R.z)) : 1.;
     float shown = exp(-d * d / mix(620., 170., inside)) * mix(1.9, smoothstep(-9., 6., p.x), inside) * past * step(length(hit.xy), 34.);
-    c += mix(vec3(1., .37, -.12), gold, inside) * shown * mix(.05 + fresnel, .008 + 1.3 * fresnel, inside) * mix(10., 6., inside) * smoothstep(mix(.42, .45, inside) - .3 * blur, mix(.60, .64, inside) + .3 * blur, glint) * mix(1., smoothstep(9., 26., away), inside);
+    shine = mix(vec3(1., .37, -.12), gold, inside) * shown * mix(.05 + fresnel, .008 + 1.3 * fresnel, inside) * mix(10., 6., inside) * smoothstep(mix(.42, .45, inside) - .3 * blur, mix(.60, .64, inside) + .3 * blur, glint) * mix(1., smoothstep(9., 26., away), inside);
   }
+  #ifdef GILDED
+    c = shine;
+  #else
+    c += shine;
+  #endif
   float lit = glowAt(p + vec3(0., 1., 0.));
   c += gold * lit * .16 * pow(max(0., dot(N, normalize(SOURCE - p))), 6.);
   // Foam lies on the crests, trails down their backs, and piles up along the walls.
   float shore = inside * smoothstep(5.5, .6, sqrt(max(0., 31.7 * 31.7 - p.y * p.y)) - abs(p.x));
   float rim = (1. - inside) * smoothstep(11., 2., p.z - 28. - 27. * smoothstep(33., 47., -p.x) + .33 * max(0., p.x - 46.)) * smoothstep(20., 30., abs(p.x) + 6.);
   float crest = smoothstep(mix(.0, -.1, inside), mix(.9, .75, inside), h) * .9 + .8 * max(shore, rim);
-    float long_ = cloud(vec3(p.x * .24, p.z * .9 + uTime * .3, uTime * .15)).g;
-  float torn = long_ * .34 + lace.r * .22 + fine.r * .24 + crumb.r * .20;
-  float foam = smoothstep(.0, .22, crest * .62 + torn - .80);
-  // Thin threads trail behind the crests.
-  foam = max(foam, .45 * smoothstep(.045, .0, abs(long_ * .5 + lace.g * .5 - .5)) * smoothstep(.15, .7, crest) * smoothstep(.35, .6, crumb.g));
-  c = mix(c, vec3(.52, .52, .50) * (.45 + .75 * fine.g) * (mix(vec3(dot(uAirLight, vec3(.33))), uAirLight, .5) * mix(1.9, .5, inside) + vec3(.34, .31, .26) * inside) + gold * lit * .45 * (.4 + fine.g), foam * .9 * (1. - .75 * blur));
+  float grit, foam = foamAt(p.xz, uTime, crest, high, away, grit);
+  #ifndef GILDED
+  c = mix(c, vec3(.52, .52, .50) * (.45 + .75 * grit) * (mix(vec3(dot(uAirLight, vec3(.33))), uAirLight, .5) * mix(1.9, .5, inside) + vec3(.34, .31, .26) * inside) + gold * lit * .45 * (.4 + grit), foam * .9 * (1. - .75 * blur));
+  #endif
   wet = (1. - inside) * .35 * (1. - foam);
+  #ifdef GILDED
+    color = vec4(max(vec3(0.), c * (1. - .9 * foam) * (1. - ours)), 0.); data = vec4(0.);
+    return;
+  #endif
 #else
   float r = length(p.xy);
   vec3 lead = normalize(SOURCE - p);
@@ -380,7 +342,7 @@ export async function drawFanWorks(): Promise<Drawing> {
   const angle = { value: 0 };
   const chamber = {
     basis: { value: new THREE.Matrix3().setFromMatrix4(new THREE.Matrix4().makeRotationY(-bearing)) },
-    shaft: { value: shaft }, angle, uClouds: { value: clouds() },
+    shaft: { value: shaft }, angle, uClouds: shared.uClouds, uChart: shared.uChart, uSea: shared.uSea,
   };
   const material = (tone: string, polish: number, ...kinds: string[]) => new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3, vertexShader, fragmentShader, side: THREE.DoubleSide, defines: Object.fromEntries(kinds.map((kind) => [kind, 1])),
@@ -405,18 +367,14 @@ export async function drawFanWorks(): Promise<Drawing> {
     });
     world.add(part);
   }
-  const sea = new THREE.PlaneGeometry(230, 180, 500, 400).rotateX(-Math.PI / 2);
-  const waves = new THREE.Mesh(sea, material("#000", 1, "WATER"));
-  waves.position.set(60, SEA + 1, 15);
+  const waves = new THREE.Mesh(new THREE.PlaneGeometry(74, 118, 164, 262).rotateX(-Math.PI / 2), material("#000", 1, "WATER"));
+  waves.position.set(0, SEA, -16);
   waves.frustumCulled = false;
-  // Over the sand of the harbor the sea lies still, just under the water that is drawn there.
-  const spot = sea.getAttribute("position");
-  sea.setAttribute("deep", new THREE.Float32BufferAttribute(Array.from({ length: spot.count }, (_, i) => {
-    const { x, z } = new THREE.Vector3().fromBufferAttribute(spot, i).add(waves.position).applyAxisAngle(new THREE.Vector3(0, 1, 0), bearing).add(shaft);
-    const [x0, x1, z0, z1] = BASIN;
-    return x < x0 || x > x1 || z < z0 || z > z1 ? 1 : THREE.MathUtils.smoothstep(WATER - sandAt(x, z), 1.3, 4);
-  }), 1));
   world.add(waves);
+  // The gold lies on the same waves as the sea, so it needs their exact shape.
+  const gild = new THREE.Mesh(seaShape(), material("#000", 1, "WATER", "GILDED"));
+  Object.assign(gild.material, { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -8 });
+  gild.frustumCulled = false;
   const gull = await load("bird");
   const birds = [[-7, -17, -2], [-9, -15, -5], [-12, -19, 2], [15, -9, 3], [17, -10, 4], [13, -6, 4]].map(([x, y, z]) => {
     const body = gull.clone();
@@ -429,7 +387,7 @@ export async function drawFanWorks(): Promise<Drawing> {
   });
 
   const outside = new THREE.Group();
-  outside.add(world, drawHeadland());
+  outside.add(world, gild, drawHeadland());
   const mist = new THREE.Mesh(
     new THREE.CylinderGeometry(31.6, 31.6, 118, 48).rotateX(Math.PI / 2).translate(0, 0, -19),
     new THREE.ShaderMaterial({
@@ -442,7 +400,8 @@ export async function drawFanWorks(): Promise<Drawing> {
   return {
     world: outside,
     air: mist,
-    update(time) {
+    update(time, eye) {
+      gild.position.set(eye.x, 0, eye.z);
       for (const { body, x, y, z } of birds) {
         const a = (time - 1) * 0.57 + x;
         body.position.set(x + 1.2 * Math.sin(a), y + 0.53 * Math.sin(a * 1.9), z + 1.8 * Math.cos(a));

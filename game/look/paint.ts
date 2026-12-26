@@ -2,10 +2,14 @@
 // weathering, and the light of the steam city.
 import * as THREE from "three";
 import { AIR, LAMPS } from "./air";
+import { SEA } from "./sea";
 import { HOUSE_HEAD, HOUSE_VERTEX, HOUSE_WALL, SLATES } from "./houses";
 import { SURFACES } from "./surfaces";
 
 const VERTEX_HEAD = /* glsl */ `
+#if KIND == 30
+${SEA}
+#endif
 out vec3 vWorld; out vec3 vSpot; out vec3 vSpotNormal; out vec2 vCloth; flat out float vOne;
 #if KIND == 19
 out vec3 vCrown;
@@ -19,6 +23,10 @@ ${HOUSE_VERTEX.head}
 #endif
 `;
 const VERTEX_MOVE = /* glsl */ `
+#if KIND == 30
+  vec2 spot30 = (modelMatrix * vec4(transformed, 1.)).xz, q30 = fromShaft(spot30);
+  transformed.y = STILL + seaAt(q30, uTime, runs(q30, chart(spot30).r));
+#endif
 #ifdef RUNS // legs and arms swing from the hips and shoulders
   float beat = uTime * 10.5 + float(gl_InstanceID) * 1.9, stride = sin(beat) * sign(transformed.x);
   float back = max(0., -cos(beat) * sign(transformed.x)) * smoothstep(.55, .1, transformed.y); // the leg on its way forward bends
@@ -77,7 +85,11 @@ in vec3 vCrown;
 uniform sampler2D uMap, uRelief, uRustMap;
 uniform float uTile, uBump, uRust, uStain, uGlow, uWet, uRain, uLampPower, uLure, uFill; uniform vec3 uWindows; uniform float uAwake; uniform vec2 uCatch; uniform vec3 uSun;
 uniform vec4 uLamp[${LAMPS}]; uniform vec3 uLampColor[${LAMPS}];
-uniform float uSoaked; uniform sampler2D uRipples; uniform vec4 uPool; uniform vec3 uPoolGlass;
+uniform float uSoaked;
+#if KIND == 30
+${SEA}
+#endif
+uniform sampler2D uRipples; uniform vec4 uPool; uniform vec3 uPoolGlass;
 ${AIR}
 vec2 oct(vec3 n) { n /= abs(n.x) + abs(n.y) + abs(n.z); return n.z >= 0. ? n.xy : (1. - abs(n.yx)) * vec2(n.x >= 0. ? 1. : -1., n.y >= 0. ? 1. : -1.); }
 vec3 sides(vec3 n) { vec3 w = pow(abs(n), vec3(6.)); return w / (w.x + w.y + w.z); }
@@ -261,23 +273,13 @@ vec3 glowColor = diffuse; float wetness = max(uWet, uSoaked);
     line = max(abs(p.x) - 11.4, abs(p.y) - 15.6) > .1 ? 9. : min(min(line, abs(p.x)), abs(length(p) - 4.));
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.55), smoothstep(.07, .04, line) * smoothstep(.2, .5, blade));
   }
-#elif KIND == 5 || KIND == 8 // open water, and pools with light in them
+#elif KIND == 8 // pools with light in them
   vec2 roll = vec2(0.);
-  for (int i = 0; i < 3; i++) { float s = KIND == 5 ? .12 * exp2(float(i) * 1.6) : .9 * exp2(float(i)); vec3 q = vec3(vWorld.xz * s, uTime * (.35 + .2 * float(i))); roll += (vec2(noise(q), noise(q + 31.)) - .5) / (1. + float(i)); }
-  bumpN = normalize(vec3(roll.x, KIND == 5 ? 4.5 : 6., roll.y));
-  #if KIND == 5
-    // Seen from low down under an open sky, the sea is rows of small waves.
-    float ripple5 = noise(vec3(vWorld.x * .16, vWorld.z * .9 + uTime * .5, uTime * .2)) + .6 * noise(vec3(vWorld.x * .5, vWorld.z * 2.3 + uTime * .9, uTime * .3)) - .8;
-    roll = mix(roll, roll * vec2(.1, .35) + vec2((noise(vWorld * vec3(.5, 0., .7) + uTime * .3) - .5) * .2, ripple5 * 1.5) * .55, uOpen);
-  #endif
-  #if KIND == 5
-    glowColor = vec3(.02, .045, .08); glowing = uOpen; // deep water keeps some blue of its own
-  #endif
-  roughHere = KIND == 5 ? mix(.06 + .03 * uOpen, .3 - .2 * uOpen, smoothstep(60., 700., length(vViewPosition))) : .05; wetHere = KIND == 5 ? .8 : .5;
-  #if KIND == 8
-    float caustic = abs(noise(vWorld * 1.6 + vec3(uTime * .6, 0., uTime * .4)) - .5);
-    glowColor = vec3(.05, .42, .42) * (1. + 2.5 * smoothstep(.07, .0, caustic)); glowing = .8;
-  #endif
+  for (int i = 0; i < 3; i++) { vec3 q = vec3(vWorld.xz * .9 * exp2(float(i)), uTime * (.35 + .2 * float(i))); roll += (vec2(noise(q), noise(q + 31.)) - .5) / (1. + float(i)); }
+  bumpN = normalize(vec3(roll.x, 6., roll.y));
+  roughHere = .05; wetHere = .5;
+  float caustic = abs(noise(vWorld * 1.6 + vec3(uTime * .6, 0., uTime * .4)) - .5);
+  glowColor = vec3(.05, .42, .42) * (1. + 2.5 * smoothstep(.07, .0, caustic)); glowing = .8;
 #elif KIND == 6 // printed cloth: a harlequin of cream and ink
   vec2 g6 = fract(vCloth) - .5;
   float diamond = smoothstep(.485, .515, abs(g6.x) + abs(g6.y));
@@ -343,22 +345,33 @@ vec3 glowColor = diffuse; float wetness = max(uWet, uSoaked);
     diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.62, .72, .36), smoothstep(.55, .75, fbm(vSpot * .8 + 20.)) * .6);
     diffuseColor.rgb *= mix(.5, 1., smoothstep(.004, .02, joint18)) * mix(.35, 1., smoothstep(.022, .03, hole18));
   }
-#elif KIND == 17 // the open sea in the evening: long swells with thin lines of foam. In a basin, where the tile is small, only ripples.
-  float away17 = length(vViewPosition), fine17 = smoothstep(260., 20., away17), step17 = .06 + away17 * .0025, open17 = step(.9, uTile);
+#elif KIND == 17 // ripples in a basin
+  float away17 = length(vViewPosition), fine17 = smoothstep(260., 20., away17), step17 = .06 + away17 * .0025;
   vec2 at17 = vWorld.xz / uTile;
-  // It comes on near the weir, and leaves the rest of the estuary its plain water.
-  float near17 = smoothstep(4., 20., cameraPosition.x) * smoothstep(-425., -440., cameraPosition.z);
-  if (open17 * (1. - near17) > fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))))) discard;
-  float high17 = waves(at17, fine17), rise17 = 7. * uTile;
-  vec2 slant17 = (vec2(waves(at17 + vec2(step17, 0.), fine17), waves(at17 + vec2(0., step17), fine17)) - high17) * rise17 / (step17 * uTile);
-  bumpN = normalize(vec3(-slant17.x, 1.7 + 2. * smoothstep(60., 600., away17) + 3. * (1. - open17), -slant17.y));
-  diffuseColor.rgb = mix(vec3(.022, .10, .135), vec3(.035, .19, .225), smoothstep(.2, .66, high17)) * mix(.75, 1., open17);
-  // Foam is drawn out into thin, broken lines, and gathers under the falls.
-  vec2 drift17 = vWorld.xz + (vec2(noise(vec3(vWorld.xz * .11, uTime * .05)), noise(vec3(vWorld.zx * .11, 7. + uTime * .05))) - .5) * 16.;
-  float web17 = min(abs(noise(vec3(drift17 * .085, uTime * .03)) - .5), .02 + .7 * abs(noise(vec3(drift17 * .19, 5. + uTime * .04)) - .5)), lace17 = noise(vec3(vWorld.xz * 1.7, uTime * .3)) * .6 + noise(vec3(vWorld.xz * 5., uTime * .5)) * .4;
-  float foam17 = smoothstep(.045, .0, web17 - (lace17 - .5) * .1) * smoothstep(.24, .44, lace17 + (noise(vec3(vWorld.xz * .05, 3.)) - .5) * .7 + (high17 - .4) * .4) * open17;
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.85, .95, 1.), foam17 * .9);
-  roughHere = mix(mix(.12, .3, smoothstep(50., 600., away17)), .8, foam17); wetHere = .3 * (1. - open17);
+  float high17 = waves(at17, fine17);
+  vec2 slant17 = (vec2(waves(at17 + vec2(step17, 0.), fine17), waves(at17 + vec2(0., step17), fine17)) - high17) * 7. / step17;
+  bumpN = normalize(vec3(-slant17.x, 4.7 + 2. * smoothstep(60., 600., away17), -slant17.y));
+  diffuseColor.rgb = mix(vec3(.022, .10, .135), vec3(.035, .19, .225), smoothstep(.2, .66, high17)) * .75;
+  roughHere = mix(.12, .3, smoothstep(50., 600., away17)); wetHere = .3;
+#elif KIND == 30 // the sea
+  vec2 q30 = fromShaft(vWorld.xz); vec3 chart30 = chart(vWorld.xz);
+  if (chart30.b < .5 || inDuct(q30) > turns(gl_FragCoord.xy)) discard;
+  float away30 = length(vViewPosition), high30 = runs(q30, chart30.r), near30 = smoothstep(260., 30., away30), step30 = .16 + away30 * .004;
+  #define HEIGHT30(q) (seaAt(q, uTime, high30) + near30 * detail(q, uTime, high30))
+  float level30 = HEIGHT30(q30);
+  vec3 lean30 = normalize(vec3(level30 - HEIGHT30(q30 + vec2(step30, 0.)), step30, level30 - HEIGHT30(q30 + vec2(0., step30))));
+  lean30 = normalize(mix(lean30, vec3(0., 1., 0.), smoothstep(30., 400., away30) * .8));
+  bumpN = vec3(lean30.xz * TO_SHAFT, lean30.y).xzy;
+  // Green where a crest is thin.
+  float crest30 = swell_(q30, uTime);
+  diffuseColor.rgb = mix(vec3(.010, .050, .070), vec3(.030, .155, .180), smoothstep(-.4, 1.3, crest30 * mix(.5, 1., high30)));
+  // The fan works swallow the light as well as the sea.
+  float maw30 = smoothstep(110., 34., q30.y) * smoothstep(75., 30., abs(q30.x));
+  diffuseColor.rgb *= 1. - .75 * maw30;
+  float shore30 = smoothstep(.25, 1., chart30.g) * mix(.35, 1., uSea), grit30, foam30 = foamAt(q30, uTime, smoothstep(0., .9, crest30) * mix(.45, 1., high30) + .7 * shore30, high30, away30, grit30);
+  foam30 *= 1. - .6 * smoothstep(80., 400., away30);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.68, .74, .75) * (.5 + .8 * grit30) * (1. - .3 * maw30), foam30 * .9);
+  roughHere = mix(mix(.10, .32, smoothstep(40., 500., away30)), .8, foam30); wetHere = mix(.7, .15, high30) * (1. - foam30);
 #elif KIND == 18 // concrete that the spray keeps wet. vCloth.x is how far along the path a spot is, and vCloth.y how far across.
   float level18 = smoothstep(.6, .9, flatN.y);
   float film18 = fbm(vec3(vCloth.x * .42, vCloth.y * 1.1, 1.)) + .22 * (noise(vec3(vCloth * 4.3, 6.)) - .5) - .05 * smoothstep(1.4, .2, abs(vCloth.y));
@@ -439,7 +452,7 @@ ${SLATES}
 #endif
 
 // Rain darkens, smooths, and stands in the low spots.
-#if KIND != 5 && KIND != 8 && KIND != 17
+#if KIND != 8 && KIND != 17 && KIND != 30
   float level = smoothstep(.75, .97, flatN.y);
   #ifdef HELD
     diffuseColor.rgb *= mix(1., .78, wetness); roughHere = mix(roughHere, roughHere * .55, wetness);
@@ -504,9 +517,13 @@ float open_ = skyOpen(vWorld.y);
   open_ *= mix(.55, 1., smoothstep(-1., .6, worldFlat.y)); // undersides see little of the sky
 #endif
 irradiance *= open_ * uFill; radiance *= open_ * open_;
-#if KIND == 17
+#if KIND == 17 || KIND == 30
   // The backs of the waves hide most of the pale sky near the horizon, and each glint of the sun stays small.
   radiance = mix(radiance, vec3(dot(radiance, vec3(.33))) * vec3(.68, .98, 1.), .6) * .72;
+  #if KIND == 30
+    irradiance *= 1. + .3 * foam30; // foam scatters light from all around
+    radiance *= mix(1., .55, high30) * (1. - .6 * maw30); // steep waves lean away from the pale sky
+  #endif
   // The gold lies in a path below the sun.
   float under17 = pow(max(0., dot(normalize(vWorld.xz - cameraPosition.xz), normalize(uSun.xz))), 70.);
   reflectedLight.directSpecular *= mix(.12, 1.8, under17) * vec3(4.4, 2.7, .85) / (1. + 2.6 * dot(reflectedLight.directSpecular, vec3(.33)));
@@ -536,13 +553,10 @@ irradiance *= open_ * uFill; radiance *= open_ * open_;
 // Under an open sky, wet sand and stone send light back up. Little of it gets into the crowns of trees. The sun's own glints stay as soft as in a haze.
 irradiance = mix(irradiance, (irradiance + dot(irradiance, vec3(.33)) * vec3(1.14, 1.22, .86)) * (KIND == 21 ? .8 : 1.5), uOpen);
 reflectedLight.directSpecular *= mix(vec3(1.), vec3(1., .82, .5), uOpen) / (1. + uOpen * dot(reflectedLight.directSpecular, vec3(.33)) * .9);
-#if KIND == 5
-  radiance *= mix(vec3(1.), vec3(.38, .58, .88), uOpen);
-#endif
-#if !defined(HELD) && KIND != 17 && KIND != 18
-  // A low sun lays one narrow column of gold on the open sea and the wet ground.
-  float below_ = pow(max(0., dot(normalize(vWorld.xz - cameraPosition.xz), normalize(uSun.xz))), KIND == 5 ? 900. : 200.);
-  reflectedLight.directSpecular *= mix(vec3(1.), KIND == 5 ? mix(vec3(.05), vec3(3., 1.9, .6), below_) : vec3(mix(.05, .15, below_)), uOpen * smoothstep(.6, .9, worldFlat.y));
+#if !defined(HELD) && KIND != 17 && KIND != 18 && KIND != 30
+  // A low sun lays one narrow column of gold on wet ground.
+  float below_ = pow(max(0., dot(normalize(vWorld.xz - cameraPosition.xz), normalize(uSun.xz))), 200.);
+  reflectedLight.directSpecular *= mix(vec3(1.), vec3(mix(.05, .15, below_)), uOpen * smoothstep(.6, .9, worldFlat.y));
 #endif
 #if KIND == 3
   // The sun comes through the glass as color.
@@ -587,6 +601,10 @@ export const shared = {
   uPool: { value: new THREE.Vector4() },
   uPoolGlass: { value: new THREE.Vector3() },
   uRipples: { value: null as THREE.Texture | null },
+  /** What `look/sea.ts` reads: its noise, the chart of the estuary, and how high the sea runs in this weather. */
+  uClouds: { value: null as THREE.Texture | null },
+  uChart: { value: null as THREE.Texture | null },
+  uSea: { value: 0 },
 };
 
 /** Unpacks pictures beside the game, so that the graphics card takes them as they are. It reads them from the bottom up. */
@@ -617,9 +635,9 @@ export function texture(name: string, colors: boolean) {
 }
 export const texturesLoaded = () => Promise.all(loading);
 
-const KINDS = { room: 1, facade: 2, petal: 3, pitch: 4, water: 5, harlequin: 6, leaf: 7, pool: 8, hall: 9, net: 10, mark: 11, stucco: 12, blocks: 13, parlor: 14, sand: 15, lamplit: 16, swell: 17, wet: 18, citrusLeaf: 19, amberGlass: 19, slope: 20, canopy: 21, house: 25, slates: 26, paved: 27, formed: 28 };
+const KINDS = { room: 1, facade: 2, petal: 3, pitch: 4, harlequin: 6, leaf: 7, pool: 8, hall: 9, net: 10, mark: 11, stucco: 12, blocks: 13, parlor: 14, sand: 15, lamplit: 16, swell: 17, wet: 18, citrusLeaf: 19, amberGlass: 19, slope: 20, canopy: 21, house: 25, slates: 26, paved: 27, formed: 28, sea: 30 };
 /** Kinds that are drawn after the rest: those with holes, and the hillsides, which the city and the woods hide most of. */
-const LATE = new Set(["leaf", "net", "mark", "swell", "canopy", "slope"]);
+const LATE = new Set(["leaf", "net", "mark", "swell", "sea", "canopy", "slope"]);
 /** Pom's face is glazed, though the model calls it cream like cloth. */
 const HELD_NAMES: Record<string, string> = { cream: "mask", ceramic: "mask" };
 
@@ -674,7 +692,7 @@ export function paint(name: string, options: Options = {}) {
       .replace("#include <emissivemap_fragment>", "totalEmissiveRadiance = glowColor * glowing;")
       .replace("#include <lights_fragment_begin>", `${lights}\n${LAMPLIGHT}`)
       .replace("#include <lights_fragment_maps>", `#include <lights_fragment_maps>\n${SKY_SHARE}`)
-      .replace("#include <dithering_fragment>", "outData = vec4(oct(inverseTransformDirection(normal, viewMatrix)), wetHere, float(THING));");
+      .replace("#include <dithering_fragment>", "outData = vec4(oct(inverseTransformDirection(normal, viewMatrix)), wetHere, KIND == 30 ? 1.25 : float(THING));");
   };
   material.customProgramCacheKey = () => JSON.stringify(material.defines);
   return material;

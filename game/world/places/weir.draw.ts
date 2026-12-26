@@ -2,8 +2,9 @@ import * as THREE from "three";
 import { view } from "../../look/drift";
 import { AIR } from "../../look/air";
 import { paint, shared } from "../../look/paint";
+import { SEA } from "../../look/sea";
 import { scatter } from "../models";
-import { QUAY, WATER } from "../level";
+import { WATER } from "../level";
 import { matrixAt } from "../place";
 import type { Drawing } from "./draw";
 import { woodsAt } from "../hills";
@@ -93,10 +94,8 @@ function water(world: THREE.Group) {
     return p;
   });
   const basin = new THREE.Mesh(pool, paint("weir_basin"));
-  // The sea in front of the weir lies over the plain water of the estuary.
-  const sea = new THREE.Mesh(new THREE.PlaneGeometry(3600, 2400).rotateX(-Math.PI / 2).translate(0, WATER + 0.03, QUAY - 1200), paint("weir_sea"));
-  basin.receiveShadow = sea.receiveShadow = true;
-  world.add(basin, sea);
+  basin.receiveShadow = true;
+  world.add(basin);
   const fall = grid(320, 48, (i, j) => {
     const h = j / 48;
     return crest(i / 320, 110 - 9 * h / (1 + h * 0.3), -11 - 16.4 * h * h);
@@ -115,10 +114,10 @@ function water(world: THREE.Group) {
       }`,
   })));
   // Lacy wash spreading from the line of impact.
-  const wash = grid(180, 1, (i, j) => crest(i / 180, j ? 50 : 105, WATER + 0.07));
+  const wash = grid(180, 40, (i, j) => crest(i / 180, 105 - (j / 40) * 55, WATER + 0.12));
   world.add(new THREE.Mesh(wash, new THREE.ShaderMaterial({
-    glslVersion: THREE.GLSL3, side: THREE.DoubleSide, uniforms: { ...shared, ...view }, transparent: true, depthWrite: false,
-    vertexShader: "out vec2 vAt; void main(){ vAt = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }",
+    glslVersion: THREE.GLSL3, side: THREE.DoubleSide, uniforms: { ...shared, ...view }, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -200,
+    vertexShader: `out vec2 vAt; uniform float uTime; ${SEA} void main(){ vAt = uv; vec3 p = position; vec2 q = fromShaft(p.xz); p.y += seaAt(q, uTime, runs(q, chart(p.xz).r)); gl_Position = projectionMatrix * modelViewMatrix * vec4(p,1.); }`,
     fragmentShader: /* glsl */ `
       in vec2 vAt;
       layout(location=0) out vec4 color;
@@ -127,11 +126,11 @@ function water(world: THREE.Group) {
       ${AIR}
       void main() {
         vec2 p = vec2(vAt.x * 135., vAt.y * 55.);
-        float mask = smoothstep(0., .025, min(vAt.x, 1. - vAt.x)) * (1. - smoothstep(.2, 1., vAt.y));
+        float mask = smoothstep(0., .2, min(vAt.x, 1. - vAt.x)) * (1. - smoothstep(.2, 1., vAt.y));
         float wave = fbm(vec3(p * vec2(.32,.85) - vec2(0.,uTime), uTime * .21));
         float foam = fbm(vec3(p * vec2(1.4,3.2) + wave * 3. - vec2(0.,uTime*2.), uTime * .53));
         float froth = smoothstep(.58, .78, wave * .56 + foam * .44 + .32 * exp(-.19 * p.y));
-        color = vec4(vec3(.72,.92,1.) * uAirLight * 2.2, mask * (.1 + .9 * froth));
+        color = vec4(vec3(.72,.92,1.) * uAirLight * 2.2, mask * froth);
         data = vec4(0.);
       }`,
   })));

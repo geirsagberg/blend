@@ -7,11 +7,12 @@ import { paint, shared } from "../look/paint";
 import { type Lamp, type Mark, type Vent, city } from "./city";
 import { drawFarShores, drawHills } from "./hills.draw";
 import { drawHouses } from "./houses.draw";
-import { type Box, CARS, QUAY, TRAINS, WATER, orchardLine, placeCar } from "./level";
+import { type Box, CARS, TRAINS, orchardLine, placeCar } from "./level";
 import { REACHES } from "./detail";
 import { boxGeometry, load, scatter, shadowOf, stand } from "./models";
 import { matrixAt, random } from "./place";
 import { drawPlaces } from "./places/draw";
+import { drawSea } from "./sea";
 
 /** One of the 4 by 4 pictures on the sheet of marks, a finger's breadth off the surface. */
 const markGeometry = ({ cell, place }: Mark) => {
@@ -30,8 +31,8 @@ export async function buildWorld() {
   for (const { at, room } of city.crowds) people.gather(at.x, at.y, at.z, room);
   people.match(0, 38, -84);
 
-  const water = new THREE.Mesh(new THREE.PlaneGeometry(5200, 2600).rotateX(-Math.PI / 2).translate(0, WATER, QUAY - 1290), paint("water"));
-  world.add(water, drawHills(), drawFarShores());
+  const sea = drawSea();
+  world.add(sea.mesh, drawHills(), drawFarShores());
 
   for (const [surface, boxes] of city.built) {
     const mesh = new THREE.Mesh(mergeGeometries(boxes.map(boxGeometry)), paint(surface));
@@ -96,6 +97,7 @@ export async function buildWorld() {
       for (const place of places) place.ahead?.(renderer);
     },
     update(time: number, eye: THREE.Vector3, speed: number) {
+      sea.update(eye);
       people.update(time, eye, speed);
       for (let train = 0; train < TRAINS; train++)
         for (let car = 0; car < CARS; car++) {

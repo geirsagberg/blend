@@ -178,8 +178,9 @@ void main() {
         vec3 calm = reflect(dir, normalize(mix(n, vec3(0., 1., 0.), .75 * smoothstep(.8, .95, n.y)))); calm.y = abs(calm.y);
         float seen = (1. - m.a) * uOpen * smoothstep(400., 150., dist);
         float path = pow(max(0., dot(normalize(calm.xz), normalize(uSun.xz))), mix(60., 900., max(smoothstep(.06, .3, fresnel), smoothstep(30., 90., dist))));
-        // Water has the sky in it already.
-        col = mix(col, sky(calm, 1.) * vec3(1.2, 1.08, .88), step(${(WATER + 0.1).toFixed(1)}, p.y) * min(1., data.z * 4.) * film * (fresnel + .5) * seen);
+        // The sea has the sky in it already.
+        bool sea = data.w > 1.1 && data.w < 1.4;
+        col = mix(col, sky(calm, 1.) * vec3(1.2, 1.08, .88), (sea ? 0. : 1.) * min(1., data.z * 4.) * film * (fresnel + .5) * seen);
         col += uSunColor * vec3(1.3, .66, .16) * path * film * mix(1.8, .7, smoothstep(.05, .15, fresnel)) * min(1., data.z * mix(3., 1., smoothstep(30., 90., dist))) * seen;
       }
     }
@@ -416,6 +417,7 @@ export class Painter {
     u.uMist.value = weather.mist;
     shared.uWet.value = weather.wet;
     shared.uRain.value = weather.rain;
+    shared.uSea.value = weather.sea;
     shared.uLampPower.value = weather.lamps * (mood?.lamps ?? 1);
     this.exposure = weather.exposure * (mood?.exposure ?? 1);
 
