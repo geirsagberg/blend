@@ -51,6 +51,14 @@ Pause with P, circle what is wrong, press R and type a line. `bun run play` keep
 
 F shows the passes while playing, and how many pictures came late. What the graphics card needs is only in a profile, since it slows its clock when it has time to spare.
 
+#### M3 Max MacBook
+
+At `9d7bc7d`, Chromium with Metal averaged **8.1 ms per frame** at 1600×900 across three runs of the route. Each run sampled 11 points. The slowest 20-frame sample averaged 11.1 ms. A separate scan of 1,884 stationary views found a high of 9.9 ms using the best of three 24-frame averages for each finalist. Both tests can miss individual stutters.
+
+One run at 800×450 averaged 7.5 ms, within the 7.4–8.6 ms range at 1600×900. Cutting the pixel count by 75% gave no clear win. Profile draw calls before lowering resolution.
+
+The 16 ms target applies to the Mac mini. Separate tests there put the slowest views at 15–17 ms. The two machines need a run on the same revision for a direct comparison.
+
 ## Look and sound
 
 One sky, one light and one set of materials cover the whole city. Sun and gardens above, brick, rain and lit windows below. The steam between them is weather: it drifts in banks, dims the light on the way down and thins where Pim is about to fall.
