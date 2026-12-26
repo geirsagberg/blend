@@ -52,6 +52,9 @@ export function createSound<C extends Context>(context: C) {
   const weight = synth.hold("sine", 0, near);
   const rainfall = synth.stream("bandpass", 3200, 0.4, master);
   const drumming = synth.stream("bandpass", 780, 1.8, near);
+  // Heavy beams let through only the notes they ring with.
+  const timber = synth.filter("bandpass", 430, 1.6);
+  timber.connect(near);
   // Pom's wheel on the orchard line.
   const whirr = synth.stream("bandpass", 700, 5, near);
 
@@ -261,25 +264,33 @@ export function createSound<C extends Context>(context: C) {
 
     // Waves lap against the stone, and old wood creaks under its load.
     if (lapped > 0.05 && at > nextLap) {
-      nextLap = at + 0.8 + synth.random() * 1.7;
+      nextLap = at + 1.1 + synth.random() * 2.2;
       const side = pan(p, lap) * 0.7 + synth.random() * 0.4 - 0.2;
-      const loud = lapped * (0.6 + 0.4 * synth.random());
-      synth.burst({ at, type: "bandpass", from: 340, to: 950, q: 1.1, length: 0.6, attack: 0.13, gain: 1.1 * loud, pan: side, out: near });
-      synth.burst({ at: at + 0.2, type: "bandpass", from: 1900, to: 800, q: 1.4, length: 0.32, attack: 0.05, gain: 0.34 * loud, pan: side, out: near });
-      synth.tone({ at: at + 0.24, from: 260, to: 480, length: 0.08, attack: 0.02, gain: 0.1 * loud, pan: side, out: near });
+      const loud = lapped * (0.4 + 0.6 * synth.random());
+      const long = 0.8 + synth.random() * 0.9;
+      // The wave slaps the stone, runs back over it and leaves a few drops.
+      synth.burst({ at, type: "lowpass", from: 260, to: 900, length: 0.45, attack: 0.16, gain: 0.9 * loud, pan: side, out: near });
+      synth.burst({ at: at + 0.15, type: "bandpass", from: 1500, to: 480, q: 0.8, length: long, attack: long * 0.3, gain: 0.42 * loud, pan: side, out: near });
+      for (let i = Math.floor(synth.random() * 5); i > 0; i--) {
+        const drop = 420 + synth.random() * 700;
+        synth.tone({ at: at + 0.2 + synth.random() * long, from: drop, to: drop * 1.7, length: 0.05, attack: 0.008, gain: 0.05 * loud, pan: side, out: near });
+      }
     }
     const [wood, creaky] = nearestOf(creaks, p.position, 24);
     if (creaky > 0.05 && at > nextCreak) {
       nextCreak = at + 2.5 + synth.random() * 5;
       const side = pan(p, wood);
-      const low = 230 + synth.random() * 160;
-      // It sticks and slips, faster towards the end.
+      // It gives way in one long groan that slides up and down as the load shifts.
+      let low = 38 + synth.random() * 16;
       let late = 0;
-      for (let i = 0; i < 12; i++) {
-        const loud = creaky * (0.5 + 0.5 * synth.random());
-        synth.tone({ at: at + late, type: "sawtooth", from: low * (1 + i * 0.025), to: low * 0.8, length: 0.05, gain: 0.5 * loud, pan: side, out: near });
-        synth.burst({ at: at + late, type: "bandpass", from: low * 2.7, q: 4, length: 0.04, gain: 2.4 * loud, pan: side, out: near });
-        late += 0.075 - i * 0.004 + synth.random() * 0.012;
+      for (let i = 0; i < 4; i++) {
+        const next = low * (0.82 + synth.random() * 0.5);
+        const long = 0.5 + synth.random() * 0.5;
+        synth.tone({ at: at + late, type: "sawtooth", from: low, to: next, length: long * 1.7, bend: long, attack: long * 0.5, gain: creaky * (0.5 + 0.5 * synth.random()), pan: side, out: timber });
+        [low, late] = [next, late + long * 0.6];
+      }
+      for (let i = Math.floor(synth.random() * 4); i > 0; i--) {
+        synth.burst({ at: at + synth.random() * late, type: "bandpass", from: 500 + synth.random() * 500, q: 5, length: 0.07, attack: 0.008, gain: 0.35 * creaky, pan: side, out: near });
       }
     }
 

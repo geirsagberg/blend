@@ -8,6 +8,9 @@ import { SURFACES } from "./surfaces";
 const VERTEX_HEAD = /* glsl */ `
 out vec3 vWorld; out vec3 vSpot; out vec3 vSpotNormal; out vec2 vCloth; flat out float vOne;
 uniform float uTime, uLayer; uniform mat4 uArmsLens;
+#ifdef MERGED // many copies in one mesh, each with the number that an instance would have worked out
+in float aOne;
+#endif
 #if KIND == 25
 ${HOUSE_VERTEX.head}
 #endif
@@ -30,6 +33,9 @@ const VERTEX_MOVE = /* glsl */ `
 const VERTEX_TAIL = /* glsl */ `
 vec4 spot_ = vec4(transformed, 1.); vec3 turned_ = objectNormal;
 vOne = 0.;
+#ifdef MERGED
+  vOne = aOne;
+#endif
 #ifdef USE_INSTANCING
   spot_ = instanceMatrix * spot_; turned_ = mat3(instanceMatrix) * turned_;
   vOne = fract(dot(instanceMatrix[3].xyz, vec3(.317, .731, .173)));
@@ -57,7 +63,7 @@ const FRAGMENT_HEAD = /* glsl */ `
 layout(location = 1) out highp vec4 outData; // normal in the world (octahedral), how wet, and what it is: 1 world, 2 train, 3 the line, 4 Pim
 in vec3 vWorld; in vec3 vSpot; in vec3 vSpotNormal; in vec2 vCloth; flat in float vOne;
 uniform sampler2D uMap, uRelief, uRustMap;
-uniform float uTile, uBump, uRust, uStain, uGlow, uWet, uRain, uLampPower, uLure, uFill; uniform vec3 uWindows; uniform vec2 uCatch; uniform vec3 uSun;
+uniform float uTile, uBump, uRust, uStain, uGlow, uWet, uRain, uLampPower, uLure, uFill; uniform vec3 uWindows; uniform float uAwake; uniform vec2 uCatch; uniform vec3 uSun;
 uniform vec4 uLamp[${LAMPS}]; uniform vec3 uLampColor[${LAMPS}];
 uniform float uSoaked; uniform sampler2D uRipples; uniform vec4 uPool; uniform vec3 uPoolGlass;
 ${AIR}
@@ -163,8 +169,11 @@ vec3 glowColor = diffuse; float wetness = max(uWet, uSoaked);
   float patches = fbm(vSpot * .23 + 3.);
   diffuseColor.rgb *= mix(1., .62 + .76 * patches, .65);
   float upright = 1. - smoothstep(.3, .7, abs(flatN.y));
-  float streak = noise(vec3(along * 2.3, vSpot.y * .11, 5.)) * .6 + noise(vec3(along * 7., vSpot.y * .3, 9.)) * .4;
-  diffuseColor.rgb *= mix(vec3(1.), vec3(.42, .40, .37), smoothstep(.46, .78, streak) * upright * uStain);
+  float streak = 0.;
+  if (KIND == 25 || upright * uStain > 0.) {
+    streak = noise(vec3(along * 2.3, vSpot.y * .11, 5.)) * .6 + noise(vec3(along * 7., vSpot.y * .3, 9.)) * .4;
+    diffuseColor.rgb *= mix(vec3(1.), vec3(.42, .40, .37), smoothstep(.46, .78, streak) * upright * uStain);
+  }
 #endif
 #endif
 #ifdef RUSTS
@@ -402,7 +411,7 @@ ${SLATES}
   #if KIND == 18
     float puddle = level * film18 * .8;
   #else
-    float puddle = level * smoothstep(.50, .62, fbm(vec3(vWorld.xz * mix(.21, .8, uOpen), 2.)) + (wetness - .5) * .1 - .085 * uOpen);
+    float puddle = level <= 0. || wetness <= .05 ? 0. : level * smoothstep(.50, .62, fbm(vec3(vWorld.xz * mix(.21, .8, uOpen), 2.)) + (wetness - .5) * .1 - .085 * uOpen);
   #endif
     float damp = min(1., wetness) * mix(max(.55, min(1., uSoaked)), 1., level);
     diffuseColor.rgb *= mix(1., .55, damp * (1. - metalHere) * step(KIND == 18 ? 0. : glowing, .01));
@@ -415,9 +424,11 @@ ${SLATES}
     roughHere = mix(roughHere, mix(.05, .36, uOpen), standing);
     bumpN = normalize(mix(bumpN, flatN, standing * .92));
     // Drops ring out where water stands.
-    vec2 cell_ = vWorld.xz * 3.1; vec2 id_ = floor(cell_); float h_ = hash(vec3(id_, 4.)), age_ = fract(uTime * 1.3 + h_ * 7.);
-    float ring_ = length(fract(cell_) - .5) - age_ * .45;
-    bumpN = normalize(bumpN + vec3(1., 0., 1.) * sin(ring_ * 60.) * smoothstep(.06, .0, abs(ring_)) * (1. - age_) * .12 * uRain * level * step(.4, h_));
+    if (uRain * level > 0.) {
+      vec2 cell_ = vWorld.xz * 3.1; vec2 id_ = floor(cell_); float h_ = hash(vec3(id_, 4.)), age_ = fract(uTime * 1.3 + h_ * 7.);
+      float ring_ = length(fract(cell_) - .5) - age_ * .45;
+      bumpN = normalize(bumpN + vec3(1., 0., 1.) * sin(ring_ * 60.) * smoothstep(.06, .0, abs(ring_)) * (1. - age_) * .12 * uRain * level * step(.4, h_));
+    }
     wetHere = KIND == 4 || KIND == 7 || KIND == 20 || KIND == 21 ? 0. : level * max(pooled * .8, min(1., wetness) * mix(mix(.12, .25, uOpen), 1., standing));
     #if KIND == 13
       wetHere = level * min(1., wetness) * (.45 + .55 * tone13) * (1. - .8 * joint13); bumpN = normalize(bumpN + lean13);
@@ -523,6 +534,7 @@ export const shared = {
   uRift: { value: new THREE.Vector4(0, 0, 0, 1) },
   uWet: { value: 0 },
   uFill: { value: 1 },
+  uAwake: { value: 1 },
   uWindows: { value: new THREE.Vector3(1, 1, 1) },
   uRain: { value: 0 },
   uLamp: { value: vec4s() },
@@ -565,7 +577,7 @@ const KINDS = { room: 1, facade: 2, petal: 3, pitch: 4, water: 5, harlequin: 6, 
 /** Pom's face is glazed, though the model calls it cream like cloth. */
 const HELD_NAMES: Record<string, string> = { cream: "mask", ceramic: "mask" };
 
-type Options = { held?: boolean; line?: boolean; grain?: number; flaps?: boolean; catch?: boolean; rides?: boolean; runs?: boolean; own?: boolean };
+type Options = { held?: boolean; line?: boolean; grain?: number; flaps?: boolean; catch?: boolean; rides?: boolean; runs?: boolean; own?: boolean; merged?: boolean };
 export function paint(name: string, options: Options = {}) {
   const surface = SURFACES[(options.held && HELD_NAMES[name]) || name];
   if (!surface) throw new Error(`No surface called ${name}`);
@@ -582,6 +594,7 @@ export function paint(name: string, options: Options = {}) {
     ...(options.flaps && { FLAPS: "" }),
     ...(options.catch && { CATCH: "" }),
     ...(options.runs && { RUNS: "" }),
+    ...(options.merged && { MERGED: "" }),
   });
   const own = {
     uMap: { value: map ? texture(map, true) : null },

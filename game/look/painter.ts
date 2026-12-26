@@ -3,7 +3,8 @@ import * as THREE from "three";
 import { SunLight } from "three/addons/lights/SunLight.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { FXAAShader } from "three/addons/shaders/FXAAShader.js";
-import { STEAM, WATER } from "../world/level";
+import { QUAY, STEAM, WATER } from "../world/level";
+import { SHADOW_LAYER } from "../world/models";
 import { AIR, LAMPS, direction } from "./air";
 import { RAIN_LAYER, view } from "./drift";
 import { shared, texture } from "./paint";
@@ -97,7 +98,11 @@ void main() {
       // Steps grow with distance.
       float f = (float(i) + 1.) / float(STEPS), next = t0 + (t1 - t0) * f * f, step_ = next - before;
       vec3 q = uEye + dir * (before + step_ * jitter); before = next;
-      float body_ = bank(q.xz), height = (q.y - STEAM - swell(q.xz)) / HALF;
+      // Most steps end above, below or between the banks, and need no more noise.
+      float height = (q.y - STEAM - swell(q.xz)) / HALF;
+      if (abs(height) >= 1.) continue;
+      float body_ = bank(q.xz);
+      if (body_ <= 0.) continue;
       float rough = noise(q * vec3(.11, .16, .11) + vec3(0., -uTime * .12, uTime * .05)) * .7 + noise(q * .37 + vec3(0., -uTime * .3, 0.)) * .3;
       float d = max(0., (1. - height * height) * body_ - (1. - rough) * 1.05) * 1.5 * uSteam * .13;
       if (d <= 0.) continue;
@@ -115,7 +120,7 @@ void main() {
 /** Puts the air into the lit world and lays reflections on wet ground. */
 const COMPOSE = /* glsl */ `
 precision highp float; in vec2 vUv; out vec4 c;
-uniform sampler2D uColor, uSteamed, uShade; uniform vec4 uLamp[${LAMPS}]; uniform vec3 uLampColor[${LAMPS}]; uniform float uLampPower, uWet, uDisc;
+uniform sampler2D uColor, uSteamed, uShade; uniform vec4 uLamp[${LAMPS}]; uniform vec3 uLampColor[${LAMPS}]; uniform float uLampPower, uWet, uDisc, uMist;
 ${AIR}${SKY}${VIEW}
 /** What a wet surface shows: the scene upside down, found by walking along the reflected ray. */
 vec4 mirrored(vec3 p, vec3 r, float jitter) {
@@ -183,6 +188,13 @@ void main() {
     float far = 1. - exp(-pow(max(0., dist - uVeil.w) * uHaze * mix(.0011, .0024, low), 1.15));
     vec3 haze = hazeColor(dir) * mix(1., skyOpen(mix(p.y, uEye.y, .5)), .75);
     col = mix(col, haze, far);
+    if (uMist > 0.) {
+      // It thins out over a few meters of height, and ends where the city meets the sea.
+      const float THIN = 8.;
+      float rise = max(.5, abs(uEye.y - p.y)), below = exp(-max(0., min(p.y, uEye.y) - STREET) / THIN);
+      float banks = smoothstep(.25, .75, noise(vec3(p.xz * .016 + uTime * .01, 2.)) * .65 + noise(p * vec3(.05, .08, .05) - uTime * .03) * .35);
+      col = mix(haze, col, exp(-uMist * max(0., dist - 40.) * below * min(1., THIN / rise) * (.35 + 1.3 * banks) * smoothstep(${(QUAY - 10).toFixed(1)}, ${(QUAY + 40).toFixed(1)}, p.z)));
+    }
   }
   // Light hangs around lamps, more so in wet air. One that reaches over 30 m stands for the glow of a whole street, and has none.
   vec3 halo = vec3(0.); float end = min(dist, 200.);
@@ -305,6 +317,7 @@ export class Painter {
     this.sun.shadow.bias = -0.0002;
     this.sun.shadow.radius = 2.2;
     this.sun.layers.enableAll();
+    this.sun.shadow.camera.layers.enable(SHADOW_LAYER);
     scene.add(this.sun);
 
     const value = <T>(v: T) => ({ value: v });
@@ -312,7 +325,7 @@ export class Painter {
     view.uData.value = this.world.textures[1];
     const u: Record<string, THREE.IUniform> = {
       ...shared, ...view,
-      uVeil: value(new THREE.Vector4(1, 1, 1, 0)), uVeiled: value(0), uDisc: value(0),
+      uVeil: value(new THREE.Vector4(1, 1, 1, 0)), uVeiled: value(0), uDisc: value(0), uMist: value(0),
       uSky: value(null), uSkyShape: value(new THREE.Vector2()), uSkyColor: value(new THREE.Vector3()),
       uSkyNext: value(null), uSkyShapeNext: value(new THREE.Vector2()), uSkyColorNext: value(new THREE.Vector3()),
       uRay: value(new THREE.Matrix4()), uView: value(new THREE.Matrix4()),
@@ -364,10 +377,12 @@ export class Painter {
     shared.uHaze.value = weather.haze * (mood?.haze ?? 1);
     shared.uOpen.value = weather.open;
     shared.uFill.value = weather.fill;
+    shared.uAwake.value = weather.awake;
     shared.uWindows.value.fromArray(weather.windows);
     u.uVeil.value.set(...weather.veil.color, weather.veil.from);
     u.uVeiled.value = weather.veil.much;
     u.uDisc.value = weather.disc;
+    u.uMist.value = weather.mist;
     shared.uWet.value = weather.wet;
     shared.uRain.value = weather.rain;
     shared.uLampPower.value = weather.lamps * (mood?.lamps ?? 1);

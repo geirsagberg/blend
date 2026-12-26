@@ -270,7 +270,7 @@ export const SURFACES: Record<string, Surface> = {
   soot: { map: "paint", tile: 1.4, color: "#26231f", rough: 0.6, metal: 0.2, rust: 0.35, stain: 0.6 },
   harbor_iron: { map: "paint", tile: 1.1, color: "#5f4d40", rough: 0.46, metal: 0.35, bump: 1.3, rust: 0.7, stain: 0.3 },
   harbor_green: { map: "paint", tile: 1.1, color: "#64705a", rough: 0.34, metal: 0.25, rust: 0.75, stain: 0.5 },
-  harbor_timber: { map: "wood", tile: 1.5, color: "#a07c60", rough: 0.68, bump: 2.2, stain: 0.7 },
+  harbor_timber: { map: "wood", tile: 1.5, color: "#694c39", rough: 0.68, bump: 2.2, stain: 0.7 },
   plank: { map: "wood", tile: 1.2, color: "#856a52", rough: 0.5, bump: 1.2, soaked: 0.5 },
   pine_board: { map: "wood", tile: 0.9, color: "#7d614c", rough: 0.62, bump: 1.8 },
   harbor_slate: { map: "concrete", tile: 1.7, color: "#4c505a", rough: 0.42, bump: 1.4, stain: 0.3, soaked: 0.7 },

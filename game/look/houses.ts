@@ -48,7 +48,7 @@ float workshopGlow(vec2 at, vec2 slant, float seed) {
 export const HOUSE_WALL = /* glsl */ `
 {
   int style = int(vHouse.x + .5);
-  float seed = vHouse.y, awake = vHouse.w;
+  float seed = vHouse.y, awake = vHouse.w * uAwake;
   vec3 out_ = normalize(cameraPosition - vWorld), right = normalize(cross(vec3(0., 1., 0.), flatN));
   vec2 f = vFace.xy, slant = vec2(dot(out_, right), out_.y) / max(.28, dot(out_, flatN));
   float wide = vFace.z, high = vFace.w, soft = max(.012, max(fwidth(f.x), fwidth(f.y)) * .8);
@@ -162,7 +162,7 @@ export const HOUSE_WALL = /* glsl */ `
       bumpN = normalize(mix(bumpN, flatN + (hash(vec3(floor(q / grid + .5), h)) - .5) * .05 * right, inside * glass));
     }
     diffuseColor.rgb = mix(wall, mix(wall * .55 * shade_, behind, glass), inside);
-    glowColor = glow_ * inside; glowing = lit * .95 * inside * glass;
+    glowColor = glow_ * inside * uWindows; glowing = lit * .95 * inside * glass;
   }
 }
 `;
