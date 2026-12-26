@@ -147,10 +147,15 @@ async function start() {
         const weather = placeAt(spot.x, spot.z)?.weather ?? (spot.y > STEAM ? "afternoon" : "storm");
         return Array.from({ length: 6 }, (_, i): View => ({ stand: spot.toArray(), yaw: (i * Math.PI) / 3, pitch: -0.1, weather }));
       });
-      const timed = (list: View[], settle: number, frames: number) => list.map((view) => ({ view, each: look(view, settle, frames) })).sort((a, b) => b.each - a.each);
-      // A quick round finds the ones worth timing well.
-      const worst = timed(views, 2, 4).slice(0, count * 3).map(({ view }) => view);
-      return { views: views.length, worst: timed(worst, 8, 24).slice(0, count) };
+      // Other work on the machine slows down many views in a row, so each is timed in several rounds and its best time counts.
+      const timed = (list: View[], rounds: number, settle: number, frames: number) => {
+        const out = list.map((view) => ({ view, each: Infinity }));
+        for (let round = 0; round < rounds; round++) for (const one of out) one.each = Math.min(one.each, look(one.view, settle, frames));
+        return out.sort((a, b) => b.each - a.each);
+      };
+      // A quick look finds the ones worth timing well.
+      const worst = timed(views, 2, 2, 4).slice(0, count * 5).map(({ view }) => view);
+      return { views: views.length, worst: timed(worst, 3, 8, 24).slice(0, count) };
     },
     /** Milliseconds per frame at some moments. The graphics card slows down when it waits, so frames are timed in a row. */
     async speed(at: number[], width: number, height: number) {
