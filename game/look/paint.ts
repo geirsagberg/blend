@@ -169,8 +169,11 @@ vec3 glowColor = diffuse; float wetness = max(uWet, uSoaked);
   float patches = fbm(vSpot * .23 + 3.);
   diffuseColor.rgb *= mix(1., .62 + .76 * patches, .65);
   float upright = 1. - smoothstep(.3, .7, abs(flatN.y));
-  float streak = noise(vec3(along * 2.3, vSpot.y * .11, 5.)) * .6 + noise(vec3(along * 7., vSpot.y * .3, 9.)) * .4;
-  diffuseColor.rgb *= mix(vec3(1.), vec3(.42, .40, .37), smoothstep(.46, .78, streak) * upright * uStain);
+  float streak = 0.;
+  if (KIND == 25 || upright * uStain > 0.) {
+    streak = noise(vec3(along * 2.3, vSpot.y * .11, 5.)) * .6 + noise(vec3(along * 7., vSpot.y * .3, 9.)) * .4;
+    diffuseColor.rgb *= mix(vec3(1.), vec3(.42, .40, .37), smoothstep(.46, .78, streak) * upright * uStain);
+  }
 #endif
 #endif
 #ifdef RUSTS
@@ -408,7 +411,7 @@ ${SLATES}
   #if KIND == 18
     float puddle = level * film18 * .8;
   #else
-    float puddle = level * smoothstep(.50, .62, fbm(vec3(vWorld.xz * mix(.21, .8, uOpen), 2.)) + (wetness - .5) * .1 - .085 * uOpen);
+    float puddle = level <= 0. || wetness <= .05 ? 0. : level * smoothstep(.50, .62, fbm(vec3(vWorld.xz * mix(.21, .8, uOpen), 2.)) + (wetness - .5) * .1 - .085 * uOpen);
   #endif
     float damp = min(1., wetness) * mix(max(.55, min(1., uSoaked)), 1., level);
     diffuseColor.rgb *= mix(1., .55, damp * (1. - metalHere) * step(KIND == 18 ? 0. : glowing, .01));
@@ -421,9 +424,11 @@ ${SLATES}
     roughHere = mix(roughHere, mix(.05, .36, uOpen), standing);
     bumpN = normalize(mix(bumpN, flatN, standing * .92));
     // Drops ring out where water stands.
-    vec2 cell_ = vWorld.xz * 3.1; vec2 id_ = floor(cell_); float h_ = hash(vec3(id_, 4.)), age_ = fract(uTime * 1.3 + h_ * 7.);
-    float ring_ = length(fract(cell_) - .5) - age_ * .45;
-    bumpN = normalize(bumpN + vec3(1., 0., 1.) * sin(ring_ * 60.) * smoothstep(.06, .0, abs(ring_)) * (1. - age_) * .12 * uRain * level * step(.4, h_));
+    if (uRain * level > 0.) {
+      vec2 cell_ = vWorld.xz * 3.1; vec2 id_ = floor(cell_); float h_ = hash(vec3(id_, 4.)), age_ = fract(uTime * 1.3 + h_ * 7.);
+      float ring_ = length(fract(cell_) - .5) - age_ * .45;
+      bumpN = normalize(bumpN + vec3(1., 0., 1.) * sin(ring_ * 60.) * smoothstep(.06, .0, abs(ring_)) * (1. - age_) * .12 * uRain * level * step(.4, h_));
+    }
     wetHere = KIND == 4 || KIND == 7 || KIND == 20 || KIND == 21 ? 0. : level * max(pooled * .8, min(1., wetness) * mix(mix(.12, .25, uOpen), 1., standing));
     #if KIND == 13
       wetHere = level * min(1., wetness) * (.45 + .55 * tone13) * (1. - .8 * joint13); bumpN = normalize(bumpN + lean13);
