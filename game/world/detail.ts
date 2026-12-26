@@ -14,6 +14,8 @@ const LEVELS = [
 ];
 /** A shadow is blurred by more than this. */
 const SHADOW_OFF = 1 / 32;
+/** From here on, shadows would hardly get simpler. */
+const SHADOW_FAR = 200;
 /** Rounds down to a half, a quarter and so on, so that copies of different sizes share their lists. */
 const round = (off: number) => 2 ** Math.floor(Math.log2(off) + 0.1);
 
@@ -99,7 +101,7 @@ export function detailed(meshes: THREE.Mesh[]) {
     }
     const level = (from: number, off: number) => ({ from, geometry: simpler(geometry, round(off / scale)) });
     const near = mesh.castShadow ? level(0, SHADOW_OFF) : { from: 0, geometry };
-    return { mesh, room, levels: [near, ...LEVELS.map(({ from, off }) => level(from, off))].reverse() };
+    return { mesh, room, levels: [near, ...LEVELS.filter(({ from }) => !mesh.castShadow || from < SHADOW_FAR).map(({ from, off }) => level(from, off))].reverse() };
   });
   return (from: THREE.Vector3 | number) => {
     for (const { mesh, room, levels } of all) {
