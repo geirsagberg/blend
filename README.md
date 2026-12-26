@@ -59,6 +59,10 @@ One run at 800×450 averaged 7.5 ms, within the 7.4–8.6 ms range at 1600×900.
 
 The 16 ms target applies to the Mac mini. There the slowest of 2,106 views takes 15.1 ms. The two machines need a run on the same revision for a direct comparison.
 
+## Quality
+
+[The quality table](concepts/quality.md) ranks everything by how good it looks up close. The lowest rows come first.
+
 ## Look and sound
 
 One sky, one light and one set of materials cover the whole city. Sun and gardens above, brick, rain and lit windows below. The steam between them is weather: it drifts in banks, dims the light on the way down and thins where Pim is about to fall.
