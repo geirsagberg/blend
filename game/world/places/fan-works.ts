@@ -86,8 +86,8 @@ export const fanWorks: Place = {
   shore: { laps: [[-15, 62], [-20, 30], [0, 19], [22, 29], [46, 32]].map(([x, z]) => at(x, 0, z)).map(({ x, z }) => [x, z]) },
   views: {
     mouth: { stand: at(-14, -23.5, 77).toArray(), yaw: bearing - 0.52, pitch: 0.15, weather: "dusk", at: 2 },
-    catwalk: { stand: at(27.8, -7, 16.4).toArray(), yaw: bearing + 0.1, pitch: -0.17, weather: "dusk", at: 16.7 },
-    pressure: { stand: at(-3, -22.3, 18.6).toArray(), yaw: bearing - 0.4, pitch: 0.14, weather: "dusk", at: 7.5 },
+    catwalk: { stand: at(27.8, -7, 16.4).toArray(), yaw: bearing + 0.35, pitch: -0.1, weather: "dusk", at: 13 },
+    pressure: { stand: at(-3, -22.3, 18.6).toArray(), yaw: bearing - 0.4, pitch: 0.14, weather: "dusk", at: 10 },
   },
   layOut(tools: Tools) {
     const { solid, build, hold, light, put } = tools;
@@ -211,10 +211,11 @@ export const fanWorks: Place = {
     build("fan_flags", { center: new Vector3(-85.4, -23, -472.5).add(new Vector3(0, -0.4, 0).applyQuaternion(rise)), half: new Vector3(3.7, 0.4, 5), turn: rise, surface: "stair" });
 
     // The rock is solid in slabs that follow it.
-    const [long, high] = [2, 2];
     const { from, to, step, rows } = HEADLAND;
-    for (let i = 0; from + (i + long) * step <= to; i += long) for (let row = 0; row + 1 < rows; row += high) {
-      const next = Math.min(rows - 1, row + high);
+    const long = 2;
+    // On top, where Pim can walk, each row has its own slabs, so none of them sticks out over the next.
+    for (let i = 0; from + (i + long) * step <= to; i += long) for (let row = 0; row + 1 < rows; row += row < FACE ? 2 : 1) {
+      const next = row < FACE ? row + 2 : row + 1;
       const [x0, x1] = [from + i * step, from + (i + long) * step];
       const corners = [headland(x0, row), headland(x1, row), headland(x0, next), headland(x1, next)];
       const middle = corners.reduce((sum, c) => sum.add(c), new Vector3()).divideScalar(4);
