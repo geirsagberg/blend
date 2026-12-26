@@ -2,6 +2,7 @@
 import { MathUtils, Vector3 } from "three";
 import { EYE, type Event, type Player } from "../movement/player";
 import { overlap, raycast } from "../movement/solid";
+import { type FloatKind, GAP, floats } from "../world/floats";
 import { STEAM, WATER } from "../world/level";
 import { PLACES } from "../world/places";
 import { FIRST_CAR, near as around, solids } from "../world/solids";
@@ -20,6 +21,8 @@ const aside = new Vector3();
 const laps = PLACES.flatMap(({ shore }) => shore?.laps?.map(([x, z]) => new Vector3(x, WATER, z)) ?? []);
 const creaks = PLACES.flatMap(({ shore }) => shore?.creaks ?? []);
 const falls = PLACES.flatMap(({ shore }) => shore?.falls ?? []);
+/** The mouths of the chimneys that hold the lids up. */
+const mouths = floats.flatMap(({ kind, at }) => (kind === "lid" ? [at.clone().setY(at.y - GAP)] : []));
 const market = solids.filter((s) => s.surface === "stall").map((s) => s.center);
 
 export function createSound<C extends Context>(context: C) {
@@ -58,6 +61,9 @@ export function createSound<C extends Context>(context: C) {
   const drumming = synth.stream("bandpass", 780, 1.8, near);
   // Pom's wheel on the orchard line.
   const whirr = synth.stream("bandpass", 700, 5, near);
+
+  // The steam that the lids dance on.
+  const vapor = synth.stream("bandpass", 2400, 0.7, near);
 
   let energy = 0;
   let last = -1;
@@ -98,6 +104,46 @@ export function createSound<C extends Context>(context: C) {
   };
   const cloth = (at: number, gain: number, seconds: number) => synth.burst({ at, type: "bandpass", from: 700, to: 1700, q: 0.7, length: seconds, attack: seconds * 0.35, gain, out: near });
 
+  /** What floats sounds hollow when the hook bites: a lid like a cracked bell, a lamp like a drum, a comb like a gutter. */
+  function answer(kind: FloatKind, at: number, pan: number) {
+    if (kind === "lid") {
+      synth.strike({ at, note: 38, ratio: 2.76, edge: 2.2, length: 1.5, gain: 0.3, pan, out: near });
+      synth.strike({ at: at + 0.01, note: 45, ratio: 1.51, edge: 1.4, length: 0.9, gain: 0.16, pan, out: near });
+    }
+    if (kind === "lamp") {
+      synth.tone({ at, from: 130, to: 62, bend: 0.1, length: 0.35, gain: 0.4, pan, out: near });
+      synth.burst({ at, type: "lowpass", from: 700, to: 200, length: 0.2, gain: 0.3, pan, out: near });
+    }
+    if (kind === "comb") {
+      synth.strike({ at, note: 57, ratio: 1.41, edge: 1.6, length: 0.8, gain: 0.2, pan, out: near });
+      // The wires over the gutter ring after it.
+      for (let i = 0; i < 5; i++) synth.strike({ at: at + 0.03 + i * 0.035, note: 81 + i * 2, ratio: 2, edge: 0.6, length: 0.9, gain: 0.05, pan, out: near });
+    }
+  }
+  /** What is heard when it gives under the weight of Pim. */
+  function give(kind: FloatKind, at: number, pan: number) {
+    if (kind === "lid") {
+      // The steam is squeezed out, the iron groans, and the chains rattle as they fall slack.
+      synth.burst({ at, type: "bandpass", from: 1500, to: 3300, q: 0.6, length: 0.95, attack: 0.09, gain: 0.4, pan, out: near });
+      synth.tone({ at: at + 0.04, type: "triangle", from: 92, to: 66, bend: 0.4, length: 0.7, attack: 0.08, gain: 0.26, pan, out: near });
+      let late = 0.06;
+      for (let i = 0; i < 9; i++) {
+        synth.strike({ at: at + late, note: 74 + synth.random() * 12, ratio: 1.83, edge: 2, length: 0.09, gain: 0.17 * (1 - i / 11), pan, out: near });
+        late += 0.03 + synth.random() * 0.07;
+      }
+    } else {
+      // Rope and canvas, or wet copper, take the load in a few creaks.
+      const [from, q] = kind === "lamp" ? [420, 4] : [760, 4];
+      for (let i = 0; i < 4; i++) synth.burst({ at: at + 0.05 + i * (0.09 + synth.random() * 0.07), type: "bandpass", from: from * (1 + i * 0.12), to: from * (1.25 + i * 0.12), q, length: 0.1, attack: 0.03, gain: 0.75 - i * 0.12, pan, out: near });
+      if (kind === "lamp") synth.burst({ at: at + 0.1, type: "highpass", from: 2200, to: 3600, length: 0.6, attack: 0.08, gain: 0.2, pan, out: near });
+      else
+        for (let i = 0; i < 12; i++) {
+          const drop = 700 + synth.random() * 1100;
+          synth.tone({ at: at + 0.25 + synth.random() * 1.2, from: drop, to: drop * 1.6, length: 0.04, attack: 0.006, gain: 0.1, pan, out: near });
+        }
+    }
+  }
+
   function hear(p: Player, event: Event, at: number) {
     if (event.kind === "step") {
       foot(event.surface, at, 0.45 + event.speed * 0.045, event.foot ? -0.16 : 0.16);
@@ -130,14 +176,18 @@ export function createSound<C extends Context>(context: C) {
       // The bite, out where the beam is.
       synth.strike({ at: at + flight, note: 66, ratio: 2.76, edge: 3, length: 0.34, gain: 0.13, pan: side, out: near });
       synth.strike({ at: at + flight + 0.018, note: 74, ratio: 1.83, edge: 2, length: 0.2, gain: 0.07, pan: side, out: near });
+      if (p.rope?.float) answer(floats[p.rope.float.index].kind, at + flight, side);
       music.bite(at + flight, event.beam);
     }
     if (event.kind === "taut") {
-      synth.strike({ at, note: 53, ratio: 1.41, edge: 3.5, length: 0.11, gain: 0.26, pan: 0.2, out: near });
-      synth.tone({ at, type: "sawtooth", from: 196, to: 98, bend: 0.08, length: 0.42, gain: 0.07, out: near });
-      synth.tone({ at, from: 72, to: 40, bend: 0.2, length: 0.5, gain: 0.4, out: near });
-      synth.burst({ at, type: "bandpass", from: 480, to: 260, q: 5, length: 0.2, gain: 0.35, pan: 0.2, out: near });
+      // What floats gives way, so the line lands on it softer.
+      const hard = p.rope?.float ? 0.45 : 1;
+      synth.strike({ at, note: 53, ratio: 1.41, edge: 3.5, length: 0.11, gain: 0.26 * hard, pan: 0.2, out: near });
+      synth.tone({ at, type: "sawtooth", from: 196, to: 98, bend: 0.08, length: 0.42, gain: 0.07 * hard, out: near });
+      synth.tone({ at, from: 72, to: 40, bend: 0.2, length: 0.5, gain: 0.4 * hard, out: near });
+      synth.burst({ at, type: "bandpass", from: 480, to: 260, q: 5, length: 0.2, gain: 0.35 * hard, pan: 0.2, out: near });
     }
+    if (event.kind === "taut" && p.rope?.float) give(floats[p.rope.float.index].kind, at + 0.05, pan(p, p.rope.point) * 0.6);
     if (event.kind === "pylon") {
       synth.strike({ at, note: 50, ratio: 2.41, edge: 3, length: 0.22, gain: 0.2, pan: 0.15, out: near });
       synth.tone({ at, from: 120, to: 55, length: 0.12, gain: 0.4, out: near });
@@ -201,6 +251,12 @@ export function createSound<C extends Context>(context: C) {
     ease(froth.frequency, 900 + 1100 * falling, 0.2);
     for (const water of [roar, froth]) ease(water.pan, pan(p, fall) * 0.6, 0.2);
     ease(city.level, 0.03 + 0.37 * depth, 0.3);
+    // The steam under the lids hisses softly, and harder while one is pulled down.
+    const [mouth, blowing] = nearestOf(mouths, p.position, 18);
+    const pulled = Math.max(0, ...p.buoys.map(({ shift }, i) => (floats[i].kind === "lid" ? -shift.y : 0)));
+    ease(vapor.level, blowing ** 1.5 * (0.2 + 0.25 * Math.min(1, pulled)) * (0.85 + 0.15 * Math.sin(at * 7.3) * Math.sin(at * 4.1)), 0.1);
+    ease(vapor.frequency, 2100 + 1500 * Math.min(1, pulled), 0.1);
+    ease(vapor.pan, pan(p, mouth) * 0.7, 0.1);
 
     const stalls = Math.min(...market.map((m) => m.distanceTo(p.position)));
     ease(crowd.level, (0.2 * (0.7 + 0.3 * Math.sin(at * 5.1) * Math.sin(at * 3.3))) / (1 + (stalls / 14) ** 2), 0.1);

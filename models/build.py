@@ -16,6 +16,7 @@ HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE))
 
 import city  # noqa: E402
+import floats  # noqa: E402
 import hills  # noqa: E402
 import houses  # noqa: E402
 import pim  # noqa: E402
@@ -75,6 +76,7 @@ MODELS = {
     **{f"person-{i}": partial(city.someone, seed) for i, seed in enumerate((20, 41, 42, 65, 81, 83))},
     "bird": city.bird,
     "grapple": city.grapple,
+    **floats.MODELS,
     **hills.MODELS,
     **houses.MODELS,
     **yards.MODELS,

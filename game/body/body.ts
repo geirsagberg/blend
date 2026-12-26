@@ -232,7 +232,7 @@ export async function createBody() {
     left.solve(shoulders.left, chest, shake, dt);
 
     // ---------------------------------------------------------------- Pom
-    if (line && p.rope?.run) line.point.copy(p.rope.point);
+    if (line && p.rope) line.point.copy(p.rope.point);
     pom.guide(line ? toArms(line.point) : null, dt);
     arms.updateMatrixWorld(true);
     const at = right.rig.find("pom").getWorldPosition(new THREE.Vector3());

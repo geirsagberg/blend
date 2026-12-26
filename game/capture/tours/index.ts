@@ -1,6 +1,7 @@
 // Runs through the places, played by a bot. They are for clips and tests, and the game does not load them.
 import { harborTour } from "./harbor";
 import type { Input, Player } from "../../movement/player";
+import { combs, lamps } from "./floats";
 import { fanTour } from "./fan-works";
 import { hillsideHomes } from "./hillside-homes";
 import { marketStreet } from "./market-street";
@@ -18,4 +19,6 @@ export const TOURS: Record<string, Tour> = {
   weir: weirTour,
   "fan-works": fanTour,
   harbor: harborTour,
+  combs,
+  lamps,
 };

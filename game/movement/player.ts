@@ -1,6 +1,7 @@
 // Pim's movement at a fixed step. Everything the picture and the sound need is in the state and its events.
 import { Quaternion, Vector3 } from "three";
 import { type Hold, city } from "../world/city";
+import { type Buoy, FLOAT_LINE, chimneyUnder, createBuoys, floats, jolt, onFloat, stepBuoy } from "../world/floats";
 import { type Box, START_POSITION, WATER, orchardLine, route } from "../world/level";
 import { FIRST_CAR, carVelocity, moveTrains, near, solids } from "../world/solids";
 import { STAIRS, overlap, raycast } from "./solid";
@@ -41,6 +42,8 @@ export const FEEL = {
   swingDrive: 11,
   takeUp: 20,
   reelIn: 9,
+  /** How fast the line can draw Pim to the side of a chimney, in radians per second. */
+  lidTurn: 0.9,
   releaseBoost: 1.04,
   releaseLift: 3.2,
   /** Wind resistance starts here, so swings settle at about the speed of the train. */
@@ -75,9 +78,11 @@ export type Event =
 
 type Vault = { time: number; length: number; from: Vector3; direction: Vector3; distance: number; edge: number; rise: number; over: boolean; speed: number; car: number };
 /** `arrives` is when the hook, thrown at age 0, bites the beam. */
-type Rope = { point: Vector3; beam: number; length: number; target: number; taut: boolean; age: number; arrives: number; run: Run | null };
+type Rope = { point: Vector3; beam: number; length: number; target: number; taut: boolean; age: number; arrives: number; run: Run | null; float: Hung | null };
 /** Running along the orchard line: how far along it the hook is, which way it goes, and how fast. */
 type Run = { along: number; way: number; speed: number };
+/** Hanging from something that floats: which one, where on it, how fast that spot moves, and how hard Pim pulls, in times their weight. */
+type Hung = { index: number; grip: Vector3; drift: Vector3; pull: Vector3 };
 const castTime = (distance: number) => 0.05 + distance / 330;
 export type Target = Hold;
 
@@ -109,6 +114,8 @@ export type Player = {
   held: { jump: boolean; hook: boolean };
   /** The last place with firm footing. A long fall returns here. */
   safe: Vector3;
+  /** How what floats over the city moves under the weight of Pim. */
+  buoys: Buoy[];
   events: Event[];
 };
 
@@ -132,6 +139,7 @@ export const createPlayer = (start = START_POSITION): Player => ({
   reaching: false,
   held: { jump: false, hook: false },
   safe: start.clone(),
+  buoys: createBuoys(),
   events: [],
 });
 
@@ -163,6 +171,7 @@ export function step(p: Player, input: Input) {
   if (!p.rope) p.target = findTarget(p);
   if (p.reaching && p.target && !p.rope && !p.vault) catchBeam(p, p.target);
   if (p.rope && hookReleased) letGo(p);
+  floatOn(p);
 
   if (p.vault) stepVault(p, jumpPressed);
   else {
@@ -309,7 +318,8 @@ function findTarget(p: Player): Target | null {
   let bestScore = 0.62;
   const to = new Vector3();
   for (const hold of city.holds) {
-    const { point } = hold;
+    // What floats may have been pulled away from where it rests.
+    const point = hold.float === undefined ? hold.point : onFloat(hold.float, p.buoys[hold.float], p.time, hold.grip!, spot);
     if (point.y < eye.y + 3 || Math.abs(point.z - eye.z) > FEEL.ropeReach) continue;
     to.copy(point).sub(eye);
     const distance = to.length();
@@ -324,8 +334,10 @@ function findTarget(p: Player): Target | null {
     if (score >= bestScore) continue;
     if (raycast(eye, to, distance - 1.5) < distance - 1.5) continue;
     if (hold.along !== undefined && !clearToHang(p, point)) continue;
+    const found = hold.float === undefined ? hold : { ...hold, point: point.clone() };
+    if (hold.float !== undefined && !clearToSwing(p, found, distance)) continue;
     bestScore = score;
-    best = hold;
+    best = found;
   }
   return best;
 }
@@ -338,13 +350,69 @@ function clearToHang(p: Player, point: Vector3) {
   return raycast(feet, way.divideScalar(distance), distance) >= distance;
 }
 
+/** How long a line may be, so that it clears whatever lies under the arc. */
+function lineFor({ point, float }: Hold, length: number) {
+  const drop = raycast(point, new Vector3(0, -1, 0), 90);
+  const clear = Math.min(drop, point.y - WATER, 60) - 3.1;
+  return Math.max(FEEL.ropeMin, Math.min(length, clear, float === undefined ? clear : FLOAT_LINE[floats[float].kind]));
+}
+
+const besides = new Vector3();
+/** On the way in, the line draws Pim to the side of the lid that it holds, so that they pass its chimney. Speed stays as it is. */
+function passBeside(velocity: Vector3, position: Vector3, hook: Vector3, chimney: { x: number; z: number }, dt: number) {
+  besides.set(hook.x - chimney.x, 0, hook.z - chimney.z).setLength(0.8);
+  besides.x += hook.x - position.x;
+  besides.z += hook.z - position.z;
+  if (besides.lengthSq() < 9 || besides.x * velocity.x + besides.z * velocity.z < 0) return;
+  const angle = signedAngle(velocity, besides);
+  velocity.applyAxisAngle(UP, Math.max(-FEEL.lidTurn * dt, Math.min(FEEL.lidTurn * dt, angle)));
+}
+
+const later = new Vector3();
+const swung = new Vector3();
+/** Whether Pim swings clear of the chimney under a lid, if they catch it here and do not steer. */
+function clearToSwing(p: Player, hold: Hold, distance: number) {
+  const { point, float } = hold;
+  const chimney = chimneyUnder(float!);
+  if (!chimney) return true;
+  const DT = 1 / 24;
+  const length = lineFor(hold, distance);
+  later.copy(p.position).addScaledVector(UP, EYE);
+  swung.copy(p.velocity);
+  let reach = distance;
+  for (let t = 0; t < 2; t += DT) {
+    swung.y -= FEEL.swingGravity * DT;
+    if (t > castTime(distance)) passBeside(swung, later, point, chimney, DT);
+    later.addScaledVector(swung, DT);
+    reach = Math.max(length, reach - FEEL.takeUp * DT);
+    const out = scratch.subVectors(later, point);
+    const far = out.length();
+    if (far > reach) {
+      out.divideScalar(far);
+      swung.addScaledVector(out, -Math.max(0, swung.dot(out)));
+      later.addScaledVector(out, reach - far);
+    }
+    if (later.y - EYE < chimney.top && Math.hypot(later.x - chimney.x, later.z - chimney.z) < chimney.radius + RADIUS + 0.5) return false;
+  }
+  return true;
+}
+
+const spot = new Vector3();
+/** Moves everything that floats, and the end of the line with it. */
+function floatOn(p: Player) {
+  const hung = p.rope?.float;
+  p.buoys.forEach((buoy, i) => (hung?.index === i ? stepBuoy(i, buoy, STEP, p.rope!.point, hung.pull) : stepBuoy(i, buoy, STEP)));
+  if (!p.rope || !hung) return;
+  onFloat(hung.index, p.buoys[hung.index], p.time, hung.grip, spot);
+  hung.drift.subVectors(spot, p.rope.point).divideScalar(STEP);
+  p.rope.point.copy(spot);
+}
+
 function catchBeam(p: Player, target: Target) {
   const hand = scratch.copy(p.position).addScaledVector(UP, EYE);
   const length = hand.distanceTo(target.point);
-  // Take up enough line to clear whatever lies under the arc.
-  const drop = raycast(target.point, new Vector3(0, -1, 0), 90);
-  const clear = Math.min(drop, target.point.y - WATER, 60) - 3.1;
-  p.rope = { point: target.point.clone(), beam: target.beam, length, target: Math.max(FEEL.ropeMin, Math.min(length, clear)), taut: false, age: 0, arrives: castTime(length), run: null };
+  p.rope = { point: target.point.clone(), beam: target.beam, length, target: lineFor(target, length), taut: false, age: 0, arrives: castTime(length), run: null, float: null };
+  if (target.float !== undefined) p.rope.float = { index: target.float, grip: target.grip!, drift: new Vector3(), pull: new Vector3() };
   if (target.along !== undefined) {
     const way = lineWay(target.along, scratch).dot(lookDirection(p.yaw, 0, look)) < 0 ? -1 : 1;
     p.rope.run = { along: target.along, way, speed: Math.max(0, p.velocity.dot(scratch) * way) };
@@ -420,6 +488,10 @@ function swing(p: Player, reel: boolean) {
   p.grounded = false;
   p.velocity.y -= FEEL.swingGravity * STEP;
   p.velocity.addScaledVector(wish, FEEL.swingDrive * STEP);
+  const chimney = rope.float && chimneyUnder(rope.float.index);
+  // Steering to the side wins over the line.
+  const steers = Math.abs(wish.x * p.velocity.z - wish.z * p.velocity.x) > 0.5 * Math.hypot(p.velocity.x, p.velocity.z);
+  if (chimney && !steers && rope.age > rope.arrives) passBeside(p.velocity, p.position, rope.point, chimney, STEP);
   const from = rope.length;
   if (rope.age < rope.arrives) rope.length = scratch.copy(p.position).addScaledVector(UP, EYE).distanceTo(rope.point);
   else if (rope.length > rope.target) rope.length = Math.max(rope.target, rope.length - FEEL.takeUp * STEP);
@@ -432,6 +504,7 @@ function holdRope(p: Player, rope: Rope) {
   if (rope.age < rope.arrives) return;
   const out = normal.copy(p.position).addScaledVector(UP, EYE).sub(rope.point);
   const distance = out.length();
+  rope.float?.pull.set(0, 0, 0);
   if (distance < rope.length) {
     if (rope.taut && distance < rope.length - 0.6) rope.taut = false;
     return;
@@ -441,13 +514,20 @@ function holdRope(p: Player, rope: Rope) {
     rope.taut = true;
     p.events.push({ kind: "taut" });
   }
-  const outward = p.velocity.dot(out);
+  const { float } = rope;
+  const outward = p.velocity.dot(out) - (float ? float.drift.dot(out) : 0);
+  if (float) {
+    // The weight along the line, and what it takes to bend the path into an arc.
+    const load = FEEL.swingGravity * Math.max(0, -out.y) + (p.velocity.lengthSq() - p.velocity.dot(out) ** 2) / rope.length;
+    float.pull.copy(out).multiplyScalar(load / FEEL.swingGravity);
+    if (outward > 1) jolt(float.index, p.buoys[float.index], spot.copy(out).multiplyScalar(outward));
+  }
   if (outward > 0) {
     // The catch turns a fall into a swing: some of the lost speed comes back along the arc.
     const speed = p.velocity.length();
     p.velocity.addScaledVector(out, -outward);
     const kept = p.velocity.length();
-    if (kept > 1) p.velocity.setLength(kept + (speed - kept) * 0.4);
+    if (kept > 1) p.velocity.setLength(kept + Math.max(0, speed - kept) * 0.4);
   }
   p.position.addScaledVector(out, rope.length - distance);
 }
