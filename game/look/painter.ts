@@ -4,6 +4,7 @@ import { SunLight } from "three/addons/lights/SunLight.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { FXAAShader } from "three/addons/shaders/FXAAShader.js";
 import { STEAM } from "../world/level";
+import { SHADOW_LAYER } from "../world/models";
 import { AIR, LAMPS, direction } from "./air";
 import { RAIN_LAYER, view } from "./drift";
 import { shared, texture } from "./paint";
@@ -301,6 +302,7 @@ export class Painter {
     this.sun.shadow.bias = -0.0002;
     this.sun.shadow.radius = 2.2;
     this.sun.layers.enableAll();
+    this.sun.shadow.camera.layers.enable(SHADOW_LAYER);
     scene.add(this.sun);
 
     const value = <T>(v: T) => ({ value: v });

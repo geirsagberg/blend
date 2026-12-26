@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { paint } from "../look/paint";
 import type { Box } from "./level";
 import { PLACES } from "./places";
@@ -13,40 +14,119 @@ const CLOTH = new Set(["linen", "sheet_red", "awning", "awning_gold", "indigo", 
 
 /** Copies further apart than this are drawn separately, so that those out of view cost nothing. */
 const CELL = 130;
+/** Parts with fewer triangles than this in a cell are merged by surface. More would cost memory, and are drawn as instances. */
+const FEW = 4000;
+/** What only the sun sees. */
+export const SHADOW_LAYER = 3;
 
-/** Many copies of one model, drawn as instances. A name such as `street-bay/plaster` swaps the brick for something else. Those that move or run can be placed again later with `move`. */
-export async function scatter(variant: string, places: THREE.Matrix4[], life?: "moves" | "runs") {
-  const group = new THREE.Group();
+type Paint = { flaps: boolean; catch: boolean; rides: boolean; runs: boolean; own: boolean };
+const paints = new Map<string, THREE.Material>();
+/** Meshes with the same paint share it, which saves the graphics card from setting it up again for each. */
+function shade(surface: string, options: Partial<Paint> & { merged?: boolean }) {
+  const key = `${surface} ${JSON.stringify(options)}`;
+  if (!paints.has(key)) paints.set(key, paint(surface, options));
+  return paints.get(key)!;
+}
+
+const loaded = new Map<string, Promise<THREE.Group>>();
+/** The parts of a model, each with its surface. A name such as `street-bay/plaster` swaps the brick for something else. */
+async function partsOf(variant: string, life?: "moves" | "runs") {
   const [name, wall] = variant.split("/");
-  const model = await load(name);
+  const model = await (loaded.get(name) ?? loaded.set(name, load(name)).get(name)!);
   model.updateMatrixWorld(true);
-  const cells = new Map<string, THREE.Matrix4[]>();
-  // Shadows on the hillsides are too far away to see. The models of a place cast them everywhere, unless it says otherwise.
-  const nearRoute = (key: string) => (!name.startsWith("hill-") && (key === "" || key.startsWith("0,"))) || PLACES.some((place) => name.startsWith(`${place.name}-`));
-  const shadowless = PLACES.some((place) => place.shadowless?.includes(name));
-  for (const place of places) {
-    const key = life ? "" : `${Math.round(place.elements[12] / CELL)},${Math.round(place.elements[14] / CELL)}`;
-    cells.set(key, [...(cells.get(key) ?? []), place]);
-  }
-  const parts: { mesh: THREE.InstancedMesh; local: THREE.Matrix4 }[] = [];
+  const parts: { geometry: THREE.BufferGeometry; local: THREE.Matrix4; surface: string; options: Paint }[] = [];
   model.traverse((node) => {
     if (!(node instanceof THREE.Mesh)) return;
     const made = (node.material as THREE.Material).name;
     const surface = wall && made === "brick" ? wall : made;
-    const material = paint(surface, { flaps: name.includes("washing") && CLOTH.has(surface), catch: surface === "rail", rides: name.startsWith("train"), runs: life === "runs", own: !!life || surface === "pane" || surface === "window" });
-    for (const [cell, spots] of cells) {
-      const mesh = new THREE.InstancedMesh(node.geometry, material, spots.length);
-      spots.forEach((place, i) => mesh.setMatrixAt(i, place.clone().multiply(node.matrixWorld)));
-      mesh.computeBoundingSphere();
-      mesh.castShadow = !shadowless && nearRoute(cell);
-      mesh.receiveShadow = true;
-      parts.push({ mesh, local: node.matrixWorld.clone() });
-      group.add(mesh);
+    const options = { flaps: name.includes("washing") && CLOTH.has(surface), catch: surface === "rail", rides: name.startsWith("train"), runs: life === "runs", own: !!life || surface === "pane" || surface === "window" };
+    parts.push({ geometry: node.geometry, local: node.matrixWorld.clone(), surface, options });
+  });
+  return { name, parts };
+}
+
+const instances = (geometry: THREE.BufferGeometry, material: THREE.Material, places: THREE.Matrix4[], local: THREE.Matrix4) => {
+  const mesh = new THREE.InstancedMesh(geometry, material, places.length);
+  places.forEach((place, i) => mesh.setMatrixAt(i, place.clone().multiply(local)));
+  mesh.computeBoundingSphere();
+  return mesh;
+};
+const triangles = (geometry: THREE.BufferGeometry) => (geometry.index ?? geometry.getAttribute("position")).count / 3;
+/** A copy of only the attributes in `keep`, moved into place. */
+function moved(geometry: THREE.BufferGeometry, matrix: THREE.Matrix4, keep: string[]) {
+  const out = new THREE.BufferGeometry().setIndex(geometry.index ?? Array.from({ length: geometry.getAttribute("position").count }, (_, i) => i));
+  for (const name of keep) out.setAttribute(name, geometry.getAttribute(name)?.clone() ?? new THREE.Float32BufferAttribute(geometry.getAttribute("position").count * 2, 2));
+  return out.applyMatrix4(matrix);
+}
+
+/** Thin things throw a shadow from both sides. */
+const unseen = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+/** A mesh that throws a shadow and is never seen itself. One can stand in for many surfaces. */
+export function shadowOf(mesh: THREE.Mesh) {
+  mesh.material = unseen;
+  mesh.layers.set(SHADOW_LAYER);
+  mesh.castShadow = true;
+  return mesh;
+}
+
+/** Everything that stands still, in as few draws as possible. */
+export async function stand(spots: Map<string, THREE.Matrix4[]>) {
+  const group = new THREE.Group();
+  const merged = new Map<string, { surface: string; catch: boolean; pieces: THREE.BufferGeometry[] }>();
+  const shadows = new Map<string, THREE.BufferGeometry[]>();
+  const models = await Promise.all([...spots].map(async ([variant, places]) => ({ places, ...(await partsOf(variant)) })));
+  for (const { name, parts, places } of models) {
+    const cells = Map.groupBy(places, ({ elements }) => `${Math.round(elements[12] / CELL)},${Math.round(elements[14] / CELL)}`);
+    // Shadows on the hillsides are too far away to see. The models of a place cast them everywhere, unless it says otherwise.
+    const ofPlace = PLACES.some((place) => name.startsWith(`${place.name}-`));
+    const shadowless = PLACES.some((place) => place.shadowless?.includes(name));
+    const whole = mergeGeometries(parts.map(({ geometry, local }) => moved(geometry, local, ["position"])));
+    for (const [cell, here] of cells) {
+      for (const { geometry, local, surface, options } of parts) {
+        if (options.flaps || options.own || triangles(geometry) * here.length > FEW) {
+          const mesh = instances(geometry, shade(surface, options), here, local);
+          mesh.receiveShadow = true;
+          group.add(mesh);
+          continue;
+        }
+        const key = `${surface} ${cell}`;
+        const { pieces } = merged.get(key) ?? merged.set(key, { surface, catch: options.catch, pieces: [] }).get(key)!;
+        for (const place of here) {
+          const matrix = place.clone().multiply(local);
+          const piece = moved(geometry, matrix, ["position", "normal", "uv"]);
+          const [x, y, z] = matrix.elements.slice(12);
+          const one = x * 0.317 + y * 0.731 + z * 0.173;
+          piece.setAttribute("aOne", new THREE.Float32BufferAttribute(new Float32Array(piece.getAttribute("position").count).fill(one - Math.floor(one)), 1));
+          pieces.push(piece);
+        }
+      }
+      if (shadowless || !(ofPlace || (!name.startsWith("hill-") && cell.startsWith("0,")))) continue;
+      if (triangles(whole) * here.length > FEW) group.add(shadowOf(instances(whole, unseen, here, new THREE.Matrix4())));
+      else shadows.set(cell, [...(shadows.get(cell) ?? []), ...here.map((place) => whole.clone().applyMatrix4(place))]);
     }
+  }
+  for (const { surface, catch: lures, pieces } of merged.values()) {
+    const mesh = new THREE.Mesh(mergeGeometries(pieces), shade(surface, { catch: lures, merged: true }));
+    mesh.receiveShadow = true;
+    group.add(mesh);
+  }
+  for (const pieces of shadows.values()) group.add(shadowOf(new THREE.Mesh(mergeGeometries(pieces))));
+  return group;
+}
+
+/** Copies of one model that move or run. They are placed again with `move`. */
+export async function scatter(variant: string, places: THREE.Matrix4[], life: "moves" | "runs") {
+  const group = new THREE.Group();
+  const { parts } = await partsOf(variant, life);
+  const meshes = parts.map(({ geometry, local, surface, options }) => {
+    const mesh = instances(geometry, paint(surface, options), places, local);
+    mesh.castShadow = mesh.receiveShadow = true;
+    group.add(mesh);
+    return { mesh, local };
   });
   const scratch = new THREE.Matrix4();
   const move = (i: number, place: THREE.Matrix4) => {
-    for (const { mesh, local } of parts) {
+    for (const { mesh, local } of meshes) {
       mesh.frustumCulled = false;
       mesh.setMatrixAt(i, scratch.multiplyMatrices(place, local));
       mesh.instanceMatrix.needsUpdate = true;

@@ -8,6 +8,9 @@ import { SURFACES } from "./surfaces";
 const VERTEX_HEAD = /* glsl */ `
 out vec3 vWorld; out vec3 vSpot; out vec3 vSpotNormal; out vec2 vCloth; flat out float vOne;
 uniform float uTime, uLayer; uniform mat4 uArmsLens;
+#ifdef MERGED // many copies in one mesh, each with the number that an instance would have worked out
+in float aOne;
+#endif
 #if KIND == 25
 ${HOUSE_VERTEX.head}
 #endif
@@ -30,6 +33,9 @@ const VERTEX_MOVE = /* glsl */ `
 const VERTEX_TAIL = /* glsl */ `
 vec4 spot_ = vec4(transformed, 1.); vec3 turned_ = objectNormal;
 vOne = 0.;
+#ifdef MERGED
+  vOne = aOne;
+#endif
 #ifdef USE_INSTANCING
   spot_ = instanceMatrix * spot_; turned_ = mat3(instanceMatrix) * turned_;
   vOne = fract(dot(instanceMatrix[3].xyz, vec3(.317, .731, .173)));
@@ -560,7 +566,7 @@ const KINDS = { room: 1, facade: 2, petal: 3, pitch: 4, water: 5, harlequin: 6, 
 /** Pom's face is glazed, though the model calls it cream like cloth. */
 const HELD_NAMES: Record<string, string> = { cream: "mask", ceramic: "mask" };
 
-type Options = { held?: boolean; line?: boolean; grain?: number; flaps?: boolean; catch?: boolean; rides?: boolean; runs?: boolean; own?: boolean };
+type Options = { held?: boolean; line?: boolean; grain?: number; flaps?: boolean; catch?: boolean; rides?: boolean; runs?: boolean; own?: boolean; merged?: boolean };
 export function paint(name: string, options: Options = {}) {
   const surface = SURFACES[(options.held && HELD_NAMES[name]) || name];
   if (!surface) throw new Error(`No surface called ${name}`);
@@ -577,6 +583,7 @@ export function paint(name: string, options: Options = {}) {
     ...(options.flaps && { FLAPS: "" }),
     ...(options.catch && { CATCH: "" }),
     ...(options.runs && { RUNS: "" }),
+    ...(options.merged && { MERGED: "" }),
   });
   const own = {
     uMap: { value: map ? texture(map, true) : null },

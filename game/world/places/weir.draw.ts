@@ -202,7 +202,7 @@ export async function drawWeir(): Promise<Drawing> {
   world.add(rock);
   const train = new THREE.Group();
   for (const i of [-1, 0, 1]) {
-    const car = await scatter(i ? "train-nose" : "train-car", [matrixAt({ x: i * 18, y: 0, z: 0, turn: i < 0 ? Math.PI / 2 : -Math.PI / 2 })]);
+    const car = await scatter(i ? "train-nose" : "train-car", [matrixAt({ x: i * 18, y: 0, z: 0, turn: i < 0 ? Math.PI / 2 : -Math.PI / 2 })], "moves");
     train.add(car.group);
   }
   // Stop drawing at the back of the two tunnel mouths, including when seen from the sea.
