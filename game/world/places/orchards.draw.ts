@@ -1,46 +1,98 @@
-import { CanvasTexture, CatmullRomCurve3, Group, Matrix4, Mesh, PlaneGeometry, TubeGeometry, Vector3 } from "three";
+import { BoxGeometry, type BufferGeometry, CanvasTexture, CatmullRomCurve3, Group, Matrix4, Mesh, PlaneGeometry, TubeGeometry, Vector3 } from "three";
 import { direction } from "../../look/air";
 import { WEATHERS } from "../../look/weather";
-import { paint, shared } from "../../look/paint";
-import { scatter } from "../models";
+import { paint } from "../../look/paint";
+import { city } from "../city";
+import { load, scatter } from "../models";
 import { matrixAt } from "../place";
 import type { Drawing } from "./draw";
-import { feeder, heading, trees } from "./orchards";
+import { feeder, heading, hedges, pots, trees } from "./orchards";
 
-// The city shadow map is coarser than a leaf. Bake the afternoon light between the
-// leaves onto the paving once, using the very same triangles as the moving crowns.
-function paving(groves: { spots: Matrix4[]; grove: Awaited<ReturnType<typeof scatter>> }[]) {
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 2048;
-  const ctx = canvas.getContext("2d")!;
-  ctx.scale(canvas.width / 42, canvas.height / 46);
-  ctx.translate(110, 22);
-  ctx.fillStyle = "#ffbb78";
-  ctx.fillRect(-110, -22, 42, 46);
-  ctx.fillStyle = "#100e09";
-  ctx.fillRect(-85, -4, 12, 9);
+type Grove = { spots: Matrix4[]; grove: Awaited<ReturnType<typeof scatter>> };
+const SHEET = 2048;
+/** The deck on the map: x, z, width and depth. */
+const DECK = [-110, -22, 42, 46] as const;
+
+/** The city shadow map is coarser than a leaf, and takes the glass of the next fan for a wall. So the shadows on the paving
+ * are drawn once, by the afternoon sun, from the models themselves. One tree of each kind is a stamp for the others. */
+async function shadows(groves: Grove[]) {
+  const scale = SHEET / DECK[2];
+  const picture = () => {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = SHEET;
+    return canvas.getContext("2d")!;
+  };
   const { around, up } = WEATHERS.afternoon.sun;
   const sun = direction(around, up);
-  const point = new Vector3();
-  for (const { spots, grove } of groves) for (const mesh of grove.group.children) {
-    if (!(mesh instanceof Mesh) || !mesh.material.name.startsWith("orchards_")) continue;
-    const positions = mesh.geometry.getAttribute("position");
-    const index = mesh.geometry.index;
-    for (const spot of spots) {
-      for (let i = 0; i < index.count; i++) {
-        point.fromBufferAttribute(positions, index.getX(i)).applyMatrix4(spot);
-        point.addScaledVector(sun, (40 - point.y) / sun.y);
-        if (i % 3 === 0) ctx.beginPath();
-        ctx.lineTo(point.x, point.z);
-        if (i % 3 === 2) ctx.fill();
-      }
+  const corners = [new Vector3(), new Vector3(), new Vector3()];
+  /** Lets every triangle throw its shadow on the paving, `floor` above the ground of the model. */
+  const cast = (pen: CanvasRenderingContext2D, geometry: BufferGeometry, place: Matrix4, floor: number, x: number, z: number) => {
+    const positions = geometry.getAttribute("position");
+    const index = geometry.index!;
+    pen.beginPath();
+    for (let i = 0; i < index.count; i += 3) {
+      const [a, b, c] = corners.map((corner, k) => {
+        corner.fromBufferAttribute(positions, index.getX(i + k)).applyMatrix4(place);
+        return corner.addScaledVector(sun, -Math.max(0, corner.y - floor) / sun.y);
+      });
+      // Overlapping shadows add up only when they all turn the same way.
+      const [d, e] = (b.x - a.x) * (c.z - a.z) > (b.z - a.z) * (c.x - a.x) ? [b, c] : [c, b];
+      pen.moveTo((a.x - x) * scale, (a.z - z) * scale);
+      pen.lineTo((d.x - x) * scale, (d.z - z) * scale);
+      pen.lineTo((e.x - x) * scale, (e.z - z) * scale);
     }
+    pen.fill();
+  };
+  const sheet = picture();
+  sheet.fillStyle = "#fff";
+  sheet.fillRect(0, 0, SHEET, SHEET);
+  sheet.setTransform(1, 0, 0, DECK[2] / DECK[3], 0, 0);
+  sheet.fillStyle = "#000";
+  const here = ({ x, y, z }: Vector3) => x > -111 && x < -66 && z > -23 && z < 25 && y > 39.5 && y < 48;
+  for (const [, boxes] of city.built) for (const { center, half, turn } of boxes) {
+    if (here(center) && center.y + half.y > 40.1) cast(sheet, new BoxGeometry(half.x * 2, half.y * 2, half.z * 2), new Matrix4().compose(center, turn, new Vector3(1, 1, 1)), 40, DECK[0], DECK[1]);
   }
+  for (const [name, places] of city.spots) {
+    if (!/^orchards-(shed|frame|bin|fan|post|rail)$/.test(name)) continue;
+    const model = await load(name);
+    model.updateMatrixWorld(true);
+    model.traverse((node) => {
+      if (!(node instanceof Mesh) || node.material.name === "orchards_amber") return;
+      for (const place of places) if (here(new Vector3().setFromMatrixPosition(place))) cast(sheet, node.geometry, place.clone().multiply(node.matrixWorld), 40, DECK[0], DECK[1]);
+    });
+  }
+  const middle = SHEET / 2 / scale;
+  for (const { spots, grove } of groves) {
+    const stamp = picture();
+    for (const mesh of grove.group.children) {
+      if (mesh instanceof Mesh && /_(citrus|shoot|bark|fruit)$/.test(mesh.material.name)) cast(stamp, mesh.geometry, new Matrix4(), -.67, -middle, -middle);
+    }
+    for (const { elements: e } of spots) sheet.drawImage(stamp.canvas, (e[12] - DECK[0] - middle) * scale, (e[14] - DECK[1] - middle) * scale);
+  }
+  const map = new CanvasTexture(sheet.canvas);
+  map.flipY = false;
+  map.anisotropy = 8;
+  return map;
+}
+
+/** The paving, which lets the sun through where the leaves do. */
+function paving(map: CanvasTexture) {
   const stone = paint("orchards_stone");
-  stone.lightMap = new CanvasTexture(canvas);
-  const path = new Mesh(new PlaneGeometry(42, 46).rotateX(-Math.PI / 2).translate(-89, 40, 1), stone);
-  path.receiveShadow = true;
-  return path;
+  const compile = stone.onBeforeCompile;
+  const sway = { value: 0 };
+  stone.onBeforeCompile = (shader, renderer) => {
+    compile.call(stone, shader, renderer);
+    Object.assign(shader.uniforms, { uDapples: { value: map }, uSway: sway });
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", "#include <common>\nuniform sampler2D uDapples; uniform float uSway;")
+      .replace("#include <aomap_fragment>", `
+        vec2 leafy = (vWorld.xz - vec2(${DECK[0]}., ${DECK[1]}.)) / vec2(${DECK[2]}., ${DECK[3]}.);
+        float sunny = texture(uDapples, leafy + vec2(.0010, .0006) * vec2(sin(uSway), sin(uSway * 1.6 + vWorld.x))).r;
+        reflectedLight.directDiffuse *= sunny; reflectedLight.directSpecular *= sunny;`);
+  };
+  stone.customProgramCacheKey = () => "orchards paving";
+  const path = new Mesh(new PlaneGeometry(DECK[2], DECK[3]).rotateX(-Math.PI / 2).translate(-89, 40, 1), stone);
+  return { path, sway };
 }
 
 export async function drawOrchards(): Promise<Drawing> {
@@ -54,24 +106,23 @@ export async function drawOrchards(): Promise<Drawing> {
   const rail = new CatmullRomCurve3([[-104, 21], [-84, 21], [-76, 20], [-72.96, 16], [-72.58, 10], [-77, 6], [-77, 1]].map(([x, z]) => new Vector3(x, 40, z)));
   for (const side of [-.3, .3]) {
     const points = rail.getPoints(64).map((point, i) => point.addScaledVector(rail.getTangent(i / 64).cross(new Vector3(0, 1, 0)), side));
-    tube(points.map(p => p.setY(39.962)), .068, "steel");
-    tube(points.map(p => p.setY(40.005)), .035, "zinc");
+    tube(points.map(p => p.setY(39.962)), .068, "orchards_track");
+    tube(points.map(p => p.setY(40.005)), .04, "orchards_track");
   }
   const carrier = await scatter("orchards-carrier", [new Matrix4()], "moves");
   world.add(carrier.group);
-  const groves = await Promise.all([0, 1, 2].map(async kind => {
-    const spots = trees.filter(tree => tree.kind === kind).map(matrixAt);
-    const grove = await scatter(`orchards-tree-${kind}`, spots, "moves");
+  const groves = await Promise.all([0, 1, 2, 3].map(async kind => {
+    const spots = (kind === 3 ? hedges : [...trees, ...pots].filter(tree => tree.kind === kind)).map(matrixAt);
+    const grove = await scatter(kind === 3 ? "orchards-hedge" : `orchards-tree-${kind}`, spots, "moves");
     for (const mesh of grove.group.children) mesh.castShadow = false;
     world.add(grove.group);
     return { spots, grove };
   }));
-  const path = paving(groves);
+  const { path, sway: breeze } = paving(await shadows(groves.slice(0, 3)));
   world.add(path);
   const sway = new Matrix4(), bend = new Matrix4();
   return { world, update(time) {
-    path.material.lightMapIntensity = shared.uSunColor.value.x * 1.35;
-    path.material.lightMap!.offset.set(.001 * Math.sin(time * 1.7), .0005 * Math.sin(time * 2.8));
+    breeze.value = time * 1.7;
     for (const { grove, spots } of groves) spots.forEach((spot, i) => {
       const phase = time * 1.7 + spot.elements[12] + spot.elements[14] * .6;
       grove.move(i, sway.copy(spot).multiply(bend.makeRotationZ(.018 * Math.sin(phase))));

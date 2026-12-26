@@ -150,14 +150,26 @@ vec3 glowColor = diffuse;
   float pane3 = hash(vec3(floor(vec2(vCloth.x * 45., vCloth.y * 9.)), vOne * 50.));
   diffuseColor.rgb = mix(diffuseColor.rgb * (.30 + .30 * pane3) * mix(.7, 1.15, fbm(vWorld * .4)), vec3(.05), bar);
   roughHere = mix(.18, .6, bar);
-  glowColor = diffuseColor.rgb * (1. - .78 * bar) * (.6 + 1.05 * fbm(vWorld * 2.)) * uSunColor;
-#elif KIND == 19 // light comes through the thin blade of a leaf, less through the central vein
-  float rib = abs(vCloth.y - .5);
-  float grain = noise(vSpot * 35.);
-  diffuseColor.rgb *= (.73 + .54 * grain) + .42 * smoothstep(.035, .0, rib);
-  glowColor = diffuseColor.rgb * uSunColor * vec3(1., .93, .65);
-  glowing = (.04 + .36 * abs(dot(worldFlat, uSun))) * smoothstep(.9, 2.8, vSpot.y) * (.6 + .4 * grain);
-  roughHere += .23 * (grain - .5);
+#elif KIND == 19 // the orchards: leaves and thin amber glass, both lit through from behind
+  #ifdef GLASS
+    vec2 pane = vec2(vCloth.x * 45., vCloth.y * 13.), line = fwidth(pane);
+    vec2 cut = smoothstep(line * 1.4 + .02, line * .4, .5 - abs(fract(pane) - .5)) * min(vec2(1.), .16 / line);
+    float seam = max(cut.x * smoothstep(.08, .3, vCloth.y), cut.y);
+    float tint = hash(vec3(floor(pane * vec2(2., 3.)), 3.)) * .45 + fbm(vec3(vCloth * vec2(60., 14.), 2.)) * .8;
+    diffuseColor.rgb *= mix(vec3(.92, .72, .5), vec3(1.12, 1.16, 1.3), smoothstep(.2, .95, tint)) * (1. - .5 * seam);
+    glowColor = diffuseColor.rgb * uSunColor * (.55 + .5 * tint);
+  #else
+    float rib = abs(vCloth.y - .5), grain = noise(vSpot * 35.), depth = 1.;
+    #ifdef OWN_SPACE // in a crown: dark inside, and rounded by the light as a whole
+      vec3 out_ = (vSpot - vec3(0., 1.72, 0.)) * vec3(1., 1.15, 1.);
+      depth = smoothstep(.45, 1.3, length(out_)) * mix(.55, 1., smoothstep(-.9, .5, out_.y));
+      bumpN = normalize(mix(flatN * sign(dot(flatN, out_) + .001), normalize(out_), .55));
+    #endif
+    diffuseColor.rgb *= ((.76 + .48 * grain) + .5 * smoothstep(.05, .0, rib) * smoothstep(14., 5., length(vViewPosition))) * mix(.26, 1.08, depth);
+    glowColor = diffuseColor.rgb * uSunColor * vec3(1.05, 1., .5);
+    glowing = (.05 + .42 * abs(dot(worldFlat, uSun))) * depth;
+    roughHere += .2 * (grain - .5);
+  #endif
 #elif KIND == 4 // a football pitch: mown bands and painted lines
   if (flatN.y > .5) {
     float blade = noise(vSpot * vec3(38., 1., 38.)) * .5 + noise(vSpot * vec3(9., 1., 9.)) * .5;
@@ -363,7 +375,7 @@ export function texture(name: string, colors: boolean) {
 }
 export const texturesLoaded = () => Promise.all(loading);
 
-const KINDS = { room: 1, facade: 2, petal: 3, pitch: 4, water: 5, harlequin: 6, leaf: 7, pool: 8, hall: 9, net: 10, mark: 11, stucco: 12, citrusLeaf: 19, slope: 20, canopy: 21 };
+const KINDS = { room: 1, facade: 2, petal: 3, pitch: 4, water: 5, harlequin: 6, leaf: 7, pool: 8, hall: 9, net: 10, mark: 11, stucco: 12, citrusLeaf: 19, amberGlass: 19, slope: 20, canopy: 21 };
 /** Pom's face is glazed, though the model calls it cream like cloth. */
 const HELD_NAMES: Record<string, string> = { cream: "mask", ceramic: "mask" };
 
@@ -378,8 +390,9 @@ export function paint(name: string, options: Options = {}) {
     THING: options.held ? 4 : options.line ? 3 : options.rides ? 2 : 1,
     ...(map && kind !== "mark" && { MAPPED: "" }),
     ...(rust && { RUSTS: "" }),
-    ...((kind === "harlequin" || kind === "petal" || kind === "leaf" || kind === "citrusLeaf" || kind === "hall" || kind === "mark" || kind === "slope") && { USE_UV_: "" }),
+    ...((kind === "harlequin" || kind === "petal" || kind === "leaf" || kind === "citrusLeaf" || kind === "amberGlass" || kind === "hall" || kind === "mark" || kind === "slope") && { USE_UV_: "" }),
     ...((options.held || options.rides || options.runs || options.flaps || options.own) && { OWN_SPACE: "" }),
+    ...(kind === "amberGlass" && { GLASS: "" }),
     ...(options.held && { HELD: "" }),
     ...(options.flaps && { FLAPS: "" }),
     ...(options.catch && { CATCH: "" }),
