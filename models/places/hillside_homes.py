@@ -13,7 +13,7 @@ kit.PALETTE |= {
     "cast": "#a3988a", "room_wall": "#b99a72", "room_wood": "#6b452c", "room_cloth": "#c9b594", "room_dark": "#3a2a20", "room_leaf": "#a08a2c",
     "foliage": "#4d5b26", "foliage_dark": "#2a361b", "foliage_gold": "#8d8332",
     "petal_white": "#d8d0c0", "petal_violet": "#7a6496", "petal_pink": "#b06a7c",
-    "terracotta": "#a35a3a", "tomato": "#b4311a", "door_teal": "#3d6a6c", "door_blue": "#46647c", "shutter": "#40513f", "iron": "#3b3432",
+    "terracotta": "#a35a3a", "tomato": "#b4311a", "door_teal": "#3d6a6c", "door_blue": "#46647c", "homes_shutter": "#40513f", "homes_iron": "#3b3432",
 }
 
 
@@ -90,7 +90,7 @@ def table_lamp(part, x, y, z):
 
 
 def pendant(part, x, y, top, drop):
-    part.beam((x, y, top), (x, y, top - drop), 0.015, "iron")
+    part.beam((x, y, top), (x, y, top - drop), 0.015, "homes_iron")
     part.tube([(x, y, top - drop + 0.12), (x, y, top - drop + 0.04), (x, y, top - drop - 0.06)], [0.04, 0.12, 0.25], "brass", 14, caps=False)
     part.tube([(x, y, top - drop - 0.03), (x, y, top - drop - 0.055)], 0.2, "lamp", 12)
     return ((x, y - 0.05, top - drop - 0.2), 1.9)
@@ -470,14 +470,14 @@ kit.PALETTE["limestone"] = "#b3a68c"
 def wall_lamp():
     """An enamel lamp on a bent arm, 0.45 m out from a wall at y = 0. It faces -Y, and its bulb is at z = 0."""
     part = Part("wall_lamp")
-    part.tube([(0, 0, 0.32), (0, -0.03, 0.32)], 0.075, "iron", 14)
-    part.tube(bezier((0, -0.02, 0.34), (0, -0.1, 0.62), (0, -0.42, 0.66), (0, -0.44, 0.3), 14), 0.014, "iron", 8)
-    part.tube([(0, -0.44, 0.33), (0, -0.44, 0.25), (0, -0.44, 0.19), (0, -0.44, 0.13)], [0.035, 0.05, 0.07, 0.17], "iron", 18, caps=False)
+    part.tube([(0, 0, 0.32), (0, -0.03, 0.32)], 0.075, "homes_iron", 14)
+    part.tube(bezier((0, -0.02, 0.34), (0, -0.1, 0.62), (0, -0.42, 0.66), (0, -0.44, 0.3), 14), 0.014, "homes_iron", 8)
+    part.tube([(0, -0.44, 0.33), (0, -0.44, 0.25), (0, -0.44, 0.19), (0, -0.44, 0.13)], [0.035, 0.05, 0.07, 0.17], "homes_iron", 18, caps=False)
     part.tube([(0, -0.44, 0.14), (0, -0.44, 0.0), (0, -0.44, -0.05)], [0.06, 0.055, 0.03], "lamp", 12)
     for i in range(6):
         a = TAU * i / 6
-        part.tube([(math.cos(a) * 0.075, -0.44 + math.sin(a) * 0.075, 0.14), (math.cos(a) * 0.07, -0.44 + math.sin(a) * 0.07, -0.05)], 0.004, "iron", 4)
-    part.tube([(0, -0.44, -0.05), (0, -0.44, -0.065)], 0.072, "iron", 12)
+        part.tube([(math.cos(a) * 0.075, -0.44 + math.sin(a) * 0.075, 0.14), (math.cos(a) * 0.07, -0.44 + math.sin(a) * 0.07, -0.05)], 0.004, "homes_iron", 4)
+    part.tube([(0, -0.44, -0.05), (0, -0.44, -0.065)], 0.072, "homes_iron", 12)
     return part.build()
 
 
@@ -485,14 +485,14 @@ def shutter():
     """One louvred shutter 0.55 m wide and 2.6 m high, standing open. It faces -Y with its hinge at the origin and reaches along +X."""
     part = Part("shutter")
     for x in (0.035, 0.515):
-        part.box((x, 0, 1.3), (0.07, 0.05, 2.6), "shutter")
+        part.box((x, 0, 1.3), (0.07, 0.05, 2.6), "homes_shutter")
     for z in (0.05, 1.3, 2.55):
-        part.box((0.275, 0, z), (0.5, 0.05, 0.1), "shutter")
+        part.box((0.275, 0, z), (0.5, 0.05, 0.1), "homes_shutter")
     for i in range(44):
         z = 0.13 + i * 0.0545
         if abs(z - 1.3) < 0.07:
             continue
-        part.add([(0.07, -0.02, z), (0.48, -0.02, z), (0.48, 0.02, z + 0.045), (0.07, 0.02, z + 0.045)], [(0, 1, 2, 3)], "shutter")
+        part.add([(0.07, -0.02, z), (0.48, -0.02, z), (0.48, 0.02, z + 0.045), (0.07, 0.02, z + 0.045)], [(0, 1, 2, 3)], "homes_shutter")
     return part.build()
 
 
@@ -535,7 +535,7 @@ def greenhouse():
         shrub(part, (-w / 2 + 0.5 + i * 0.56, 0, 1.75 + rng.uniform(-0.25, 0.2)), (0.32, 0.6, 0.6), 80, rng, 0.24, mat_of=lambda *_: rng.choice(("room_leaf", "room_leaf", "room_leaf", "foliage")))
     lamps = []
     for x in (-1.1, 1.1):
-        part.beam((x, 0, ridge), (x, 0, 1.95), 0.015, "iron")
+        part.beam((x, 0, ridge), (x, 0, 1.95), 0.015, "homes_iron")
         part.blob((x, 0, 1.85), (0.1, 0.1, 0.11), "lamp", rings=8, sides=10)
         lamps.append(((x, 0, 1.8), 1.0))
     sheet(part, (-w / 2 + 0.05, -d / 2 + 0.05, 0.25), (w - 0.1, 0, 0), (0, d - 0.1, 0), "room_wood")
@@ -621,13 +621,13 @@ def washing(long, rise, sag, items, calm=1):
 def post(high):
     """A steel post on a bolted plate, with a cap and a hook."""
     part = Part("post")
-    part.box((0, 0, 0.012), (0.3, 0.3, 0.025), "iron")
+    part.box((0, 0, 0.012), (0.3, 0.3, 0.025), "homes_iron")
     for x in (-0.11, 0.11):
         for y in (-0.11, 0.11):
-            part.tube([(x, y, 0.02), (x, y, 0.055)], 0.018, "iron", 6)
-    part.tube([(0, 0, 0.02), (0, 0, 0.07), (0, 0, 0.08), (0, 0, high)], [0.062, 0.058, 0.04, 0.04], "iron", 14)
-    part.tube([(0, 0, high - 0.1), (0, 0, high - 0.08), (0, 0, high - 0.03), (0, 0, high - 0.01)], [0.045, 0.062, 0.062, 0.045], "iron", 14)
-    part.blob((0, 0, high + 0.01), (0.05, 0.05, 0.04), "iron", rings=6, sides=12)
+            part.tube([(x, y, 0.02), (x, y, 0.055)], 0.018, "homes_iron", 6)
+    part.tube([(0, 0, 0.02), (0, 0, 0.07), (0, 0, 0.08), (0, 0, high)], [0.062, 0.058, 0.04, 0.04], "homes_iron", 14)
+    part.tube([(0, 0, high - 0.1), (0, 0, high - 0.08), (0, 0, high - 0.03), (0, 0, high - 0.01)], [0.045, 0.062, 0.062, 0.045], "homes_iron", 14)
+    part.blob((0, 0, high + 0.01), (0.05, 0.05, 0.04), "homes_iron", rings=6, sides=12)
     return part.build()
 
 

@@ -79,24 +79,24 @@ function createMason({ build, trim, put, solid, mark, light }: Tools, roll: () =
   /** A bar from one point to another. */
   const barOf = (a: Vector3, b: Vector3, wide: number, high = wide): Box => ({
     center: a.clone().add(b).multiplyScalar(0.5), half: new Vector3(wide / 2, high / 2, a.distanceTo(b) / 2),
-    turn: new Quaternion().setFromRotationMatrix(new Matrix4().lookAt(b, a, UP)), surface: "iron",
+    turn: new Quaternion().setFromRotationMatrix(new Matrix4().lookAt(b, a, UP)), surface: "homes_iron",
   });
   const lift = (p: Vector3, up: number) => p.clone().setY(p.y + up);
   /** An iron guard along the line from `a` to `b`, which may slope. */
   const rail = (a: Vector3, b: Vector3, high = 1.05, apart = 0.13) => {
     const long = Math.hypot(b.x - a.x, b.z - a.z);
-    trim("iron", barOf(lift(a, high), lift(b, high), 0.055), barOf(lift(a, 0.12), lift(b, 0.12), 0.035));
+    trim("homes_iron", barOf(lift(a, high), lift(b, high), 0.055), barOf(lift(a, 0.12), lift(b, 0.12), 0.035));
     const posts = Math.max(1, Math.round(long / 1.7));
     for (let i = 0; i <= posts; i++) {
       const p = a.clone().lerp(b, i / posts);
-      trim("iron", boxAt(p.x, p.y + high, p.z, 0.05, high, 0.05), boxAt(p.x, p.y + 0.02, p.z, 0.14, 0.02, 0.14));
+      trim("homes_iron", boxAt(p.x, p.y + high, p.z, 0.05, high, 0.05), boxAt(p.x, p.y + 0.02, p.z, 0.14, 0.02, 0.14));
     }
     const bars = Math.round(long / apart);
     for (let i = 1; i < bars; i++) {
       const p = a.clone().lerp(b, i / bars);
-      trim("iron", boxAt(p.x, p.y + high, p.z, 0.018, high - 0.1, 0.018));
+      trim("homes_iron", boxAt(p.x, p.y + high, p.z, 0.018, high - 0.1, 0.018));
     }
-    solid.push({ ...barOf(lift(a, high / 2 + 0.02), lift(b, high / 2 + 0.02), 0.06, high), surface: "iron" });
+    solid.push({ ...barOf(lift(a, high / 2 + 0.02), lift(b, high / 2 + 0.02), 0.06, high), surface: "homes_iron" });
   };
   /** Rain leaves streaks under every ledge, and moss where it stops. `long` is along the wall. */
   const weather = (c: ReturnType<typeof corner>, u: number, top: number, w: number, long: number, high: number, more = 0, much = 1, holes: Hole[] = []) => {
@@ -223,15 +223,15 @@ function createMason({ build, trim, put, solid, mark, light }: Tools, roll: () =
       build("cast", slant(u, 1, 0.32, 0.26));
       if (walls.includes("h")) {
         const hand = (w: number, up: number) => c.point(u - s * 0.22, up - (w / tread) * rise, w);
-        trim("iron", barOf(hand(-0.1, 0.8), hand(run + 0.1, 0.8), 0.045));
-        for (const t of [0.15, 0.5, 0.85]) trim("iron", barOf(hand(run * t, 0.78), c.point(u, 0.7 - fall * t, run * t), 0.025));
+        trim("homes_iron", barOf(hand(-0.1, 0.8), hand(run + 0.1, 0.8), 0.045));
+        for (const t of [0.15, 0.5, 0.85]) trim("homes_iron", barOf(hand(run * t, 0.78), c.point(u, 0.7 - fall * t, run * t), 0.025));
       }
     }
     return c;
   };
   /** A small lamp let into a wall, to light the steps. */
   const stepLamp = (c: ReturnType<typeof corner>, u: number, v: number, w: number, power = 0.8) => {
-    trim("iron", c.box(u, v + 0.11, w + 0.02, 0.26, 0.24, 0.05));
+    trim("homes_iron", c.box(u, v + 0.11, w + 0.02, 0.26, 0.24, 0.05));
     trim("lamp", c.box(u, v + 0.075, w + 0.035, 0.17, 0.16, 0.05));
     c.light(u, v, w + 0.4, 5, AMBER, power);
   };
@@ -328,7 +328,7 @@ function layOut(tools: Tools) {
   mine("washing-far", 153.3, DOOR + 2.18, -38.35, 1.752);
   mine("post-far", 152.25, DOOR - 0.3, -44.07);
   // The hand rail follows the steps down and along the wall behind them.
-  trim("iron", barOf(at(155.2, HIGH_WALL + 0.3, -39.4), at(155.2, HIGH_WALL + 0.3, -40.98), 0.045));
+  trim("homes_iron", barOf(at(155.2, HIGH_WALL + 0.3, -39.4), at(155.2, HIGH_WALL + 0.3, -40.98), 0.045));
 
   // ---------------------------------------------------------------- the stair down
   const [HIGH, MID, LOW, LANE] = [0, 2.04, 4.08, 6.12].map((down) => DOOR - 0.85 - down);
@@ -341,7 +341,7 @@ function layOut(tools: Tools) {
   const behind = corner(154.15, HIGH, -41.1, 0);
   stepLamp(behind, 0, 0.55, 0, 1);
   weather(behind, 0, 0.9, 0.012, 2.2, 0.88);
-  trim("iron", boxAt(154.15, HIGH + 0.8, -40.98, 2.3, 0.045, 0.045));
+  trim("homes_iron", boxAt(154.15, HIGH + 0.8, -40.98, 2.3, 0.045, 0.045));
   flight(153, HIGH, -40.25, VALLEY, 12, { walls: "lh", body: 5 });
   stepLamp(corner(150.6, MID, -41.1, 0), 0, 0.75, 0, 0.8);
   weather(corner(151.4, MID, -39.4, 0), 0, -0.3, 0.012, 2.8, 3);
@@ -454,7 +454,7 @@ function layOut(tools: Tools) {
   const [low, high] = [at(69, 47, -117), at(163.5, 38, -48)];
   build("concrete", boxAt(low.x, low.y + 0.6, low.z, 1.5, low.y - GROUND + 1, 1.5));
   build("steel", boxAt(high.x, high.y + 0.4, high.z, 0.24, 16.4, 0.24));
-  for (const end of [low, high]) trim("iron", boxAt(end.x, end.y + 0.2, end.z, 1, 0.5, 1));
+  for (const end of [low, high]) trim("homes_iron", boxAt(end.x, end.y + 0.2, end.z, 1, 0.5, 1));
   // It sags a little.
   const line = Array.from({ length: 13 }, (_, i) => low.clone().lerp(high, i / 12).add(at(0, -0.22 * i * (12 - i) * 0.4, 0)));
   for (let i = 1; i < line.length; i++) trim("steel", barOf(line[i - 1], line[i], 0.08));
@@ -585,8 +585,8 @@ function layOut(tools: Tools) {
 const shapes: Record<string, Shape[]> = {
   "hillside-homes-greenhouse": [part("glass", 0, 0.9, 0, 4.4, 1.8, 3), part("glass", 0, 2.1, 0, 4.4, 0.7, 1.4)],
   "hillside-homes-pergola": [part("wood", 0, 2.45, 0, 4.4, 0.16, 3.2), part("wood", 0.2, 0.38, 0, 1.5, 0.76, 0.8)],
-  "hillside-homes-post-near": [part("iron", 0, 1.13, 0, 0.08, 2.26, 0.08)],
-  "hillside-homes-post-far": [part("iron", 0, 1.45, 0, 0.08, 2.9, 0.08)],
+  "hillside-homes-post-near": [part("homes_iron", 0, 1.13, 0, 0.08, 2.26, 0.08)],
+  "hillside-homes-post-far": [part("homes_iron", 0, 1.45, 0, 0.08, 2.9, 0.08)],
   "hillside-homes-tomatoes": [part("cast", 0, 0.23, 0, 0.5, 0.46, 0.5)],
   "hillside-homes-citrus": [part("wood", 0, 0.8, 0, 0.18, 1.6, 0.18)],
   "hillside-homes-olive": [part("wood", 0, 0.8, 0, 0.18, 1.6, 0.18)],

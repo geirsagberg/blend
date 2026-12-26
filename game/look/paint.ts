@@ -50,7 +50,7 @@ const FRAGMENT_HEAD = /* glsl */ `
 layout(location = 1) out highp vec4 outData; // normal in the world (octahedral), how wet, and what it is: 1 world, 2 train, 3 the line, 4 Pim
 in vec3 vWorld; in vec3 vSpot; in vec3 vSpotNormal; in vec2 vCloth; flat in float vOne;
 uniform sampler2D uMap, uRelief, uRustMap;
-uniform float uTile, uBump, uRust, uStain, uGlow, uWet, uRain, uLampPower, uLure; uniform vec2 uCatch; uniform vec3 uSun;
+uniform float uTile, uBump, uRust, uStain, uGlow, uWet, uRain, uLampPower, uLure, uFill, uWindows; uniform vec2 uCatch; uniform vec3 uSun;
 uniform vec4 uLamp[${LAMPS}]; uniform vec3 uLampColor[${LAMPS}];
 ${AIR}
 vec2 oct(vec3 n) { n /= abs(n.x) + abs(n.y) + abs(n.z); return n.z >= 0. ? n.xy : (1. - abs(n.yx)) * vec2(n.x >= 0. ? 1. : -1., n.y >= 0. ? 1. : -1.); }
@@ -79,7 +79,7 @@ vec3 flatN = normalize(vSpotNormal), tone = vec3(1.);
 vec3 worldFlat = normalize(inverseTransformDirection(normalize(vNormal) * (gl_FrontFacing ? 1. : -1.), viewMatrix));
 vec3 w3 = sides(flatN), spot = vSpot / uTile;
 vec4 relief = vec4(.5, .5, .5, 1.);
-float lift = 0., glowing = uGlow, wetHere = 0., standing = 0.;
+float lift = 0., sunHere = 1., glowing = uGlow, wetHere = 0., standing = 0.;
 #ifdef MAPPED
   tone = threeSides(uMap, spot, w3) * 4.;
 #endif
@@ -116,7 +116,7 @@ vec3 glowColor = diffuse;
   float h1 = hash(vec3(floor(vSpot.xz * .7 + .5), 3.) + vOne * 91.);
   vec2 pane = vec2(fract((abs(flatN.x) > .5 ? vSpot.z : vSpot.x) / 1.7 + .5), fract(vSpot.y / 2.1 + .4)) * 2. - 1.;
   float on1 = step(1. - uGlow, h1);
-  glowColor = room(pane * .85, normalize(cameraPosition - vWorld), fract(h1 * 57.)); glowing = on1 * (.5 + 1.3 * fract(h1 * 131.));
+  glowColor = room(pane * .85, normalize(cameraPosition - vWorld), fract(h1 * 57.)); glowing = on1 * (.5 + 1.3 * fract(h1 * 131.)) * uWindows;
   diffuseColor.rgb = vec3(.015, .018, .02);
 #elif KIND == 2 // a wall of windows for buildings far away, drawn at the right size for its floors
   if (abs(flatN.y) < .5) {
@@ -132,7 +132,7 @@ vec3 glowColor = diffuse;
     vec2 bars = smoothstep(vec2(.03), vec2(.05), abs(vec2(kind2 < .7 ? r.x : (fract(r.x / .66 + .5) - .5) * .66, r.y - .35)));
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.018, .022, .026), inside); roughHere = mix(roughHere, .12, inside);
     float on = step(.66, h2) * inside * bars.x * bars.y;
-    glowColor = room(vec2(kind2 < .7 ? r.x : (fract(r.x / 2. + .5) - .5) * 2., r.y - .1), normalize(cameraPosition - vWorld), h2); glowing = on * 1.9;
+    glowColor = room(vec2(kind2 < .7 ? r.x : (fract(r.x / 2. + .5) - .5) * 2., r.y - .1), normalize(cameraPosition - vWorld), h2); glowing = on * 1.9 * uWindows;
     bumpN = normalize(mix(bumpN, flatN, inside));
   }
 #elif KIND == 3 // thin amber glass on a lattice, lit through from behind
@@ -205,8 +205,23 @@ vec3 glowColor = diffuse;
 #elif KIND == 12
   float tint12 = fract(vOne * 7.) * 5.;
   diffuseColor.rgb *= tint12 < 1.5 ? vec3(1.08, 1.03, .95) : tint12 < 2.5 ? vec3(1.18, .92, .62) : tint12 < 3.3 ? vec3(1.10, .74, .62) : tint12 < 4. ? vec3(.74, .92, .84) : vec3(.8);
-#elif KIND == 13 // in a room with a lamp. The first texture coordinate says how much of its light falls here.
+#elif KIND == 16 // in a room with a lamp. The first texture coordinate says how much of its light falls here.
   glowColor = diffuseColor.rgb * vec3(1., .61, .24); glowing = vCloth.x;
+#elif KIND == 17 // stone floors, where a low sun falls in long streaks between the shadows of leaves and rails
+  vec2 to17 = normalize(uSun.xz + 1e-4), run17 = vec2(dot(vWorld.xz, vec2(-to17.y, to17.x)), dot(vWorld.xz, to17));
+  float gap17 = smoothstep(.50, .60, noise(vec3(run17 * vec2(1.6, .28), 2.)) * .62 + noise(vec3(run17 * vec2(6., .7), 6.)) * .38);
+  sunHere = mix(1., gap17 * mix(1., 9., smoothstep(.5, .1, uSun.y)), smoothstep(.7, .95, flatN.y));
+#elif KIND == 18 // concrete cast in panels: joints, tie holes, and damp that has run down from them
+  if (abs(flatN.y) < .5) {
+    vec2 size18 = vec2(2.4, 1.2), at18 = vec2(along, vSpot.y) / size18, id18 = floor(at18), in18 = (fract(at18) - .5) * size18;
+    float h18 = hash(vec3(id18, 7.)), joint18 = min(size18.x * .5 - abs(in18.x), size18.y * .5 - abs(in18.y));
+    float hole18 = length(vec2(abs(in18.x) - .6, in18.y - .2));
+    diffuseColor.rgb *= .84 + .3 * h18;
+    float wet18 = smoothstep(.52, .72, noise(vec3(along * 5., floor(at18.y) * 3., 4.)) * .6 + noise(vec3(along * 14., vSpot.y * .5, 9.)) * .4) * smoothstep(-.6, .6, in18.y);
+    diffuseColor.rgb *= mix(vec3(1.), vec3(.42, .43, .42), wet18 * .75);
+    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.62, .72, .36), smoothstep(.55, .75, fbm(vSpot * .8 + 20.)) * .6);
+    diffuseColor.rgb *= mix(.5, 1., smoothstep(.004, .02, joint18)) * mix(.35, 1., smoothstep(.022, .03, hole18));
+  }
 #endif
 
 #ifdef CATCH // the rail Pom looks at catches the light
@@ -262,7 +277,7 @@ float open_ = skyOpen(vWorld.y);
 #ifndef HELD
   open_ *= mix(.55, 1., smoothstep(-1., .6, worldFlat.y)); // undersides see little of the sky
 #endif
-irradiance *= open_; radiance *= open_ * open_;
+irradiance *= open_ * uFill; radiance *= open_ * open_;
 #if KIND == 3
   // The sun comes through the glass as color.
   float through = pow(max(0., dot(normalize(vWorld - cameraPosition), uSun)), 3.) * .8 + .2;
@@ -287,6 +302,8 @@ export const shared = {
   uHaze: { value: 0 },
   uRift: { value: new THREE.Vector4(0, 0, 0, 1) },
   uWet: { value: 0 },
+  uFill: { value: 1 },
+  uWindows: { value: 1 },
   uRain: { value: 0 },
   uLamp: { value: vec4s() },
   uLampColor: { value: Array.from({ length: LAMPS }, () => new THREE.Vector3()) },
@@ -320,7 +337,7 @@ export function texture(name: string, colors: boolean) {
 }
 export const texturesLoaded = () => Promise.all(loading);
 
-const KINDS = { room: 1, facade: 2, petal: 3, pitch: 4, water: 5, harlequin: 6, leaf: 7, pool: 8, hall: 9, net: 10, mark: 11, stucco: 12, lamplit: 13 };
+const KINDS = { room: 1, facade: 2, petal: 3, pitch: 4, water: 5, harlequin: 6, leaf: 7, pool: 8, hall: 9, net: 10, mark: 11, stucco: 12, lamplit: 16, paved: 17, formed: 18 };
 /** Pom's face is glazed, though the model calls it cream like cloth. */
 const HELD_NAMES: Record<string, string> = { cream: "mask", ceramic: "mask" };
 
@@ -360,7 +377,7 @@ export function paint(name: string, options: Options = {}) {
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, shared, own);
     shader.vertexShader = VERTEX_HEAD + shader.vertexShader.replace("#include <skinning_vertex>", `#include <skinning_vertex>\n${VERTEX_MOVE}`).replace("#include <shadowmap_vertex>", `#include <shadowmap_vertex>\n${VERTEX_TAIL}`);
-    const lights = THREE.ShaderChunk.lights_fragment_begin.replace("getSunLightInfo( sunLight, directLight );", "getSunLightInfo( sunLight, directLight );\n directLight.color *= sunThrough(vWorld, uSun);");
+    const lights = THREE.ShaderChunk.lights_fragment_begin.replace("getSunLightInfo( sunLight, directLight );", "getSunLightInfo( sunLight, directLight );\n directLight.color *= sunThrough(vWorld, uSun) * sunHere;");
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", `#include <common>\nuniform vec3 uSunColor;\n${FRAGMENT_HEAD}`)
       .replace("#include <envmap_physical_pars_fragment>", TWO_SKIES)

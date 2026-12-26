@@ -16,7 +16,7 @@ export type Surface = {
   /** Light of its own. */
   glow?: number;
   /** A surface with a pattern of its own, drawn in `paint.ts`. */
-  kind?: "room" | "facade" | "petal" | "pitch" | "water" | "harlequin" | "leaf" | "pool" | "hall" | "net" | "mark" | "stucco" | "lamplit";
+  kind?: "room" | "facade" | "petal" | "pitch" | "water" | "harlequin" | "leaf" | "pool" | "hall" | "net" | "mark" | "stucco" | "lamplit" | "paved" | "formed";
 };
 
 const concrete = { map: "concrete", tile: 2.6, rough: 0.86, stain: 0.7 };
@@ -118,15 +118,15 @@ export const SURFACES: Record<string, Surface> = {
   mark: { map: "marks", color: "#ffffff", rough: 0.8, kind: "mark" },
   // places
   /** Homes on the hill: concrete cast against boards, stained by every winter, and stairs worn by feet. */
-  cast: { map: "boards", tile: 2.4, color: "#9b9a82", rough: 0.9, stain: 0.9, bump: 1.3 },
-  steps: { ...concrete, tile: 1.7, color: "#6d6656", rough: 0.6, bump: 1.4 },
+  cast: { map: "boards", tile: 2.4, color: "#959c8c", rough: 0.9, stain: 0.45, bump: 1.6, kind: "formed" },
+  steps: { ...concrete, tile: 1.7, color: "#6d6a5e", rough: 0.6, bump: 1.4, kind: "paved" },
   nosing: { ...concrete, color: "#b0a58c", rough: 0.6 },
-  iron: { ...painted, tile: 0.8, color: "#3d332e", rough: 0.5, metal: 0.3, rust: 0.55 },
+  homes_iron: { ...painted, tile: 0.8, color: "#3d332e", rough: 0.5, metal: 0.3, rust: 0.55 },
   terracotta: { map: "render", tile: 0.7, color: "#a6735a", rough: 0.85, stain: 0.5 },
   clouded: { color: "#8d877c", rough: 0.3 },
   door_teal: { map: "peeling", tile: 0.9, color: "#527577", rough: 0.6, stain: 0.4 },
   door_blue: { map: "peeling", tile: 0.9, color: "#3d566a", rough: 0.6, stain: 0.4 },
-  shutter: { map: "wood", tile: 0.7, color: "#4b5c48", rough: 0.75, stain: 0.3 },
+  homes_shutter: { map: "wood", tile: 0.7, color: "#4b5c48", rough: 0.75, stain: 0.3 },
   foliage: { color: "#64801f", rough: 0.6 },
   foliage_dark: { color: "#1f2c0c", rough: 0.7 },
   foliage_gold: { color: "#b8b030", rough: 0.55 },
