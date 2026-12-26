@@ -17,8 +17,9 @@ const WOOD = new Set(["plank", "pine_board", "harbor_timber"]);
 const UP = new Vector3(0, 1, 0);
 const ear = new Vector3();
 const aside = new Vector3();
-const laps = PLACES.flatMap(({ shore }) => shore?.laps.map(([x, z]) => new Vector3(x, WATER, z)) ?? []);
+const laps = PLACES.flatMap(({ shore }) => shore?.laps?.map(([x, z]) => new Vector3(x, WATER, z)) ?? []);
 const creaks = PLACES.flatMap(({ shore }) => shore?.creaks ?? []);
+const falls = PLACES.flatMap(({ shore }) => shore?.falls ?? []);
 const market = solids.filter((s) => s.surface === "stall").map((s) => s.center);
 
 export function createSound<C extends Context>(context: C) {
@@ -43,6 +44,9 @@ export function createSound<C extends Context>(context: C) {
   const wind = synth.stream("bandpass", 400, 0.5, master);
   const rush = synth.stream("bandpass", 1600, 1.4, master);
   const sea = synth.stream("lowpass", 420, 0.4, master);
+  // Falling water: the weight of it, and the froth where it lands.
+  const roar = synth.stream("lowpass", 200, 0.5, master);
+  const froth = synth.stream("bandpass", 1400, 0.6, master);
   const city = synth.stream("lowpass", 95, 1.1, master);
   const crowd = synth.stream("bandpass", 520, 1.6, near);
   const rumble = synth.stream("lowpass", 150, 1.2, near);
@@ -189,6 +193,13 @@ export function createSound<C extends Context>(context: C) {
     const [lap, lapped] = nearestOf(laps, p.position, 20);
     const breath = 0.5 + 0.5 * Math.sin(at * 0.8 + Math.sin(at * 0.31));
     ease(sea.level, 0.02 * depth + (0.05 + 0.1 * smoothstep(eye - STEAM, 30, 0)) * (1 - depth) + 0.75 * lapped * (0.3 + 0.7 * breath * breath), 0.3);
+    // Falling water roars up close. From afar only the low part of it carries.
+    const [fall, falling] = nearestOf(falls, p.position, 24);
+    ease(roar.level, 0.5 * falling * (0.92 + 0.08 * Math.sin(at * 1.3) * Math.sin(at * 0.47)), 0.2);
+    ease(roar.frequency, 160 + 260 * falling, 0.2);
+    ease(froth.level, 0.15 * falling * falling * (0.85 + 0.15 * Math.sin(at * 2.1 + 1) * Math.sin(at * 0.73)), 0.2);
+    ease(froth.frequency, 900 + 1100 * falling, 0.2);
+    for (const water of [roar, froth]) ease(water.pan, pan(p, fall) * 0.6, 0.2);
     ease(city.level, 0.03 + 0.37 * depth, 0.3);
 
     const stalls = Math.min(...market.map((m) => m.distanceTo(p.position)));

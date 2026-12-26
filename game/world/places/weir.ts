@@ -258,6 +258,8 @@ export const weir: Place = {
   area: [80, 204, -640, -480],
   ground,
   weather: "spray",
+  // Halfway down the falling water.
+  shore: { falls: Array.from({ length: 24 }, (_, i) => crest(i / 23, 110, -19)) },
   views: {
     crest: { stand: [170, -10, -503], yaw: 0.037, pitch: -0.139, weather: "spray", fov: 49 },
     "from-the-pier": { stand: [24, -24, -484], yaw: -0.89, pitch: -0.041, weather: "swell", fov: 43 },
