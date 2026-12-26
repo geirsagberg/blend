@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { AIR, LAMPS } from "../../look/air";
 import { RAIN_LAYER, view } from "../../look/drift";
 import { shared } from "../../look/paint";
-import { STREET } from "../level";
+import { GROUND, STREET } from "../level";
 import { random } from "../place";
 import type { Drawing } from "./draw";
 import { EDGES, FLAMES, HEMS, LANE, LANTERNS, POTS, SHAFT, SHEETS, SLATE } from "./market-street";
@@ -166,15 +166,25 @@ void main() {
   c = vec4(vec3(.92, .95, .95) * uAirLight * 4. * (1. - vAt.x * vAt.x) * (1. - vAt.y * vAt.y) * vShow, 0.);
 }`;
 
-/** Drops that break on the paving around the eye, each with a small crown. */
+/** Drops that break on the paving around the eye, each with a small crown. They land on the street or on the lower ground around it, whichever is seen there. */
 const HIT_VERTEX = /* glsl */ `
-in vec3 seed; uniform float uTime, uRain, uDeep; uniform vec3 uEye; out vec2 vAt; out float vDeep, vShow;
+in vec3 seed; uniform highp sampler2D uDepth; uniform float uTime, uRain, uDeep; uniform vec3 uEye; out vec2 vAt; out float vDeep, vShow;
+bool lands(vec3 at) {
+  vec4 v = viewMatrix * vec4(at, 1.), p = projectionMatrix * v;
+  if (p.w <= 0. || max(abs(p.x), abs(p.y)) > p.w) return false;
+  float z = texture(uDepth, p.xy / p.w * .5 + .5).r * 2. - 1.;
+  // The lower the eye looks across the paving, the farther behind the drop its ray meets it.
+  return abs(2. * .12 * 3000. / (3000.12 - z * 2999.88) + v.z) < .1 + .12 * distance(at, uEye) / max(.3, uEye.y - at.y);
+}
 void main() {
   float beat = uTime * (2.4 + seed.z) + seed.z * 61., age = fract(beat), turn = floor(beat);
   vec2 box = vec2(26.), at2 = mod(fract(seed.xy + vec2(.37, .71) * turn) * box - uEye.xz, box) - box * .5 + uEye.xz;
-  vec3 at = vec3(at2.x, ${(STREET + 0.05).toFixed(2)}, at2.y), side = normalize(cross(vec3(0., 1., 0.), uEye - at));
+  vec3 at = vec3(at2.x, ${(STREET + 0.05).toFixed(2)}, at2.y);
+  bool lies = lands(at);
+  if (!lies) { at.y += ${(GROUND - STREET).toFixed(1)}; lies = lands(at); }
+  vec3 side = normalize(cross(vec3(0., 1., 0.), uEye - at));
   float near = distance(at, uEye);
-  vShow = uRain * uDeep * (1. - age) * smoothstep(1., 2.5, near) * smoothstep(13., 6., near);
+  vShow = (lies ? 1. : 0.) * uRain * uDeep * (1. - age) * smoothstep(1., 2.5, near) * smoothstep(13., 6., near);
   at += side * position.x * (.016 + .04 * age + .001 * near) + vec3(0., (position.y + .5) * (.012 + .045 * sin(3.14 * age) * (.4 + .6 * seed.z)), 0.);
   vec4 v = viewMatrix * vec4(at, 1.); vDeep = -v.z; vAt = position.xy * 2.; gl_Position = projectionMatrix * v;
 }`;
