@@ -159,18 +159,25 @@ export function layOutHills({ build, trim, put, solid }: Tools) {
   const garden = (side: number, z0: number, z1: number, y: number, rows: number) => {
     for (let row = 0; row < rows; row++) {
       const cut = roll() * 7;
-      const wall = trace(side, z0 - cut * roll(), z1 + cut, y + row * 5.6);
       const high = 1.1 + roll() * 0.7;
-      along(wall, "drystone", 5.4, 8, high, 1);
-      along(wall, "limestone", 0.5, 0.35, high + 0.3, 3.5, true);
-      line(wall, 3.4);
-      for (const { x, z } of wall) if (wild(x, z, 14)) {
-        if (roll() < 0.62) put("hill-scrub", { x: x - side * 1.4, y: y + row * 5.6 + high - 0.5, z: z + roll() * 2, turn: roll() * 6, scale: 0.42 + roll() * 0.25 });
-        if (roll() < 0.5) {
+      // The wall stops where the hill falls away under it.
+      const runs: Vector3[][] = [[]];
+      for (const point of trace(side, z0 - cut * roll(), z1 + cut, y + row * 5.6)) {
+        if (point.y + high - groundAt(point.x - side * 4.2, point.z) < 4.2) runs[runs.length - 1].push(point);
+        else runs.push([]);
+      }
+      for (const wall of runs) if (wall.length > 2) {
+        along(wall, "drystone", 5.4, 8, high, 1);
+        along(wall, "limestone", 0.5, 0.35, high + 0.3, 3.5, true);
+        line(wall, 3.4);
+        for (const { x, y: level, z } of wall) if (wild(x, z, 14)) {
+          const top = level + high;
           const foot = x - side * (4.6 + roll());
-          put("hill-scrub", { x: foot, y: groundAt(foot, z) - 0.3, z: z + roll() * 3, turn: roll() * 6, scale: 0.35 + roll() * 0.3 });
+          if (roll() < 0.62) put("hill-scrub", { x: x - side * 1.4, y: top - 0.5, z: z + roll() * 2, turn: roll() * 6, scale: 0.42 + roll() * 0.25 });
+          if (roll() < 0.4) put("hill-scrub", { x: x - side * 3.7, y: top - 0.9, z: z + roll() * 3, turn: roll() * 6, scale: 0.26 + roll() * 0.16 });
+          if (roll() < 0.6) put("hill-scrub", { x: foot, y: groundAt(foot, z) - 0.3, z: z + roll() * 3, turn: roll() * 6, scale: 0.35 + roll() * 0.3 });
+          if (roll() < 0.34) put("hill-oak-1", { x: x + side * 0.6, y: top - 0.4, z, turn: roll() * 6, scale: 0.42 + roll() * 0.18 });
         }
-        if (roll() < 0.34) put("hill-oak-1", { x: x + side * 0.6, y: y + row * 5.6 + high - 0.4, z, turn: roll() * 6, scale: 0.42 + roll() * 0.18 });
       }
     }
   };
