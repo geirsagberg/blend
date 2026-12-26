@@ -280,7 +280,7 @@ function layOut() {
     if (Math.abs(x) + wide / 2 > FOOT - 4 || z - deep / 2 < QUAY + 8 || !clearOfTrack(x, z, 9 + Math.max(wide, deep) * 0.6) || !free(x, z, wide, deep)) continue;
     const house = boxAt(x, GROUND + FLOOR * (3 + Math.floor(roll() * (Math.abs(x) < 50 ? 4 : 8))) + 0.8, z, wide, 60, deep);
     taken.push(house);
-    if (!placeAt(x, z, wide / 2, deep / 2)) blocks.push(house);
+    if (!placeAt(x, z, wide / 2, deep / 2) && !PLACES.some(({ houses: [x0, x1, z0, z1] = [0, 0, 0, 0] }) => x > x0 && x < x1 && z > z0 && z < z1)) blocks.push(house);
   }
 
   // Where Pom can hold on is listed in the order of `beams` first, so an index means the same in both.
@@ -327,7 +327,7 @@ function layOut() {
   }
   put("solar-fan", { x: 12, y: 40, z: -16, turn: 0.35, scale: 0.72 });
   // More of the upper city, each deck with a garden and a fan.
-  for (const [x, top, z, wide, deep, fan] of [[-40, 33, -34, 24, 30, 0], [52, 27, -26, 24, 26, 1], [-40, 27, -118, 22, 34, 1.05], [40, 25, -128, 20, 26, 0.95], [-58, 24, -200, 24, 40, 1.2], [58, 31, 40, 26, 34, 1.1], [-58, 38, 60, 0, 0, 0]]) {
+  for (const [x, top, z, wide, deep, fan] of [[-40, 33, -34, 24, 30, 1.1], [52, 27, -26, 24, 26, 1], [-40, 27, -118, 22, 34, 1.05], [40, 25, -128, 20, 26, 0.95], [-58, 24, -200, 24, 40, 1.2], [58, 31, 40, 26, 34, 1.1], [-58, 38, 60, 0, 0, 0]]) {
     if (!wide) continue;
     const slab = boxAt(x, top, z, wide, 2.6, deep);
     build("terrace", slab);
@@ -337,7 +337,7 @@ function layOut() {
       for (let along = 2 - wide / 2; along < wide / 2; along += 3 + wear() * 5) mark(RUNOFF, x + along, top - 0.6, z + (s * deep) / 2, 1.6 + wear(), 2.6, s < 0 ? Math.PI : 0);
     }
     carry(slab);
-    if (fan) put("solar-fan", { x: x * 1.04, y: top, z: z + deep * 0.22, turn: Math.atan2(-x, 120) * 0.6, scale: fan });
+    put("solar-fan", { x: x * 1.04, y: top, z: z + deep * 0.22, turn: Math.atan2(-x, 120) * 0.6, scale: fan });
     for (let i = 0; i < 9; i++) put("tree", { x: x + (roll() - 0.5) * (wide - 5), y: top, z: z + (roll() - 0.5) * (deep - 5), turn: roll() * 6, scale: 0.8 + roll() * 0.5 });
     for (let i = 0; i < deep / 2 - 1; i++) for (const s of [-1, 1]) put("bush", { x: x + s * (wide / 2 - 0.3), y: top + 1, z: z - deep / 2 + 1.5 + i * 2, turn: (s * Math.PI) / 2, scale: 0.9 + roll() * 0.4 });
   }

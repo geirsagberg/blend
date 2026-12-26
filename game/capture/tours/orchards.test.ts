@@ -25,5 +25,5 @@ test("Pim runs up the steps from the beds to the top of the cistern", () => {
   for (let i = 0; i < 4 / STEP && pim.position.x < -52; i++) {
     step(pim, { yaw: -Math.PI / 2, pitch: 0, move: { x: 0, y: 1 }, jump: false, hook: false });
   }
-  expect(pim.position.y).toBeCloseTo(48.6, 1);
+  expect(pim.position.y).toBeCloseTo(43.6, 1);
 });

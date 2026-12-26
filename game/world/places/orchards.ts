@@ -2,6 +2,7 @@ import { Quaternion, Vector3 } from "three";
 import type { Place } from ".";
 import { type Box, GROUND } from "../level";
 import { AMBER, CITRUS, GRATE, MOSS, RUNOFF, RUST, boxAt, matrixAt, random } from "../place";
+import { buildHouses } from "../houses";
 import { part } from "../shapes";
 
 const start = new Vector3(-71, 46, 4);
@@ -10,13 +11,13 @@ export const heading = -Math.atan2(end.x - start.x, start.z - end.z);
 /** The landing above the railway where the feeder ends: x, top, z, width and depth. */
 const LANDING = { x: -47.2, top: 42, z: 1, wide: 8.4, deep: 16 };
 /** The cistern that waters the beds, on a pier of its own. */
-const CISTERN = { x: -51.5, top: 48.6, z: 23.6, wide: 4.6 };
+const CISTERN = { x: -51.5, top: 43.6, z: 23.6, wide: 4.6 };
 export const feeder = (t: number, side = 0) =>
   start.clone().lerp(end, t).add(new Vector3(side * Math.cos(heading), -3 * t * (1 - t), -side * Math.sin(heading)));
 
 const beds = [
-  [-74.94, 13.54, 7.9],
-  [-81.4, 12.9, 10], [-86, 15.1, 5.6], [-91, 15, 8], [-96, 15, 8], [-101, 15, 8],
+  [-76.7, 13.3, 7.8],
+  [-82, 11.9, 11], [-86, 15.1, 5.6], [-91, 15, 8], [-96, 15, 8], [-101, 15, 8],
   [-106, 6, 24], [-87, -13.2, 10.6], [-82, -13.2, 10.6], [-77, -13.2, 10.6],
   [-92, -13, 12], [-97, -13, 12], [-106, -10, 8],
 ];
@@ -25,7 +26,7 @@ export const trees = beds.flatMap(([x, z, length], row) => {
   const count = Math.round(length / 2.15);
   return Array.from({ length: count }, (_, i) => ({
     x: x + .4 * (roll() - .5), y: 40.67, z: z + length * ((i + .5) / count - .5),
-    turn: roll() * 6.28, scale: .89 + roll() * .2, kind: (i + row) % 3,
+    turn: roll() * 6.28, scale: (row ? .89 : .74) + roll() * .2, kind: (i + row) % 3,
   }));
 });
 
@@ -41,9 +42,23 @@ const shed = [
 ];
 
 /** Low citrus that leans over the railing above the valley. */
-export const hedges = Array.from({ length: 7 }, (_, i) => ({ x: -67.35, y: 39.7, z: 6.6 + i * 2.35, turn: Math.PI / 2 + (i % 2) * Math.PI, scale: .95 + .1 * (i % 3) })).concat([-1.3, .9].map(x => ({ x: CISTERN.x + x, y: CISTERN.top - .8, z: CISTERN.z - CISTERN.wide / 2 - .5, turn: 0, scale: .8 })));
+const hedges = Array.from({ length: 7 }, (_, i) => ({ x: -67.35, y: 39.7, z: 6.6 + i * 2.35, turn: Math.PI / 2 + (i % 2) * Math.PI, scale: .95 + .1 * (i % 3) })).concat([-1.3, .9].map(x => ({ x: CISTERN.x + x, y: CISTERN.top - .8, z: CISTERN.z - CISTERN.wide / 2 - .5, turn: 0, scale: .8 })));
 /** Trees in the trough at the corner of the cistern. */
 export const pots = [-3.1, -1.95].map((z, i) => ({ x: CISTERN.x - 3.4, y: CISTERN.top - 1.75, z: CISTERN.z + z, turn: 2.2 * i, scale: .66, kind: i }));
+
+/** The houses below: x, z, width, depth and storeys. */
+const TOWN = [
+  [-71, -38, 10, 11, 4], [-84, -36, 12, 9, 5], [-98, -38, 10, 12, 4],
+  [-69, -53, 9, 11, 3], [-81, -52, 11, 10, 5], [-95, -54, 12, 10, 6],
+  [-66, -68, 10, 11, 4], [-78, -67, 9, 12, 6], [-91, -69, 12, 11, 5],
+  [-63, -84, 11, 10, 5], [-76, -83, 12, 11, 4], [-90, -85, 10, 12, 6],
+  [-58, -101, 11, 11, 4], [-71, -99, 10, 10, 6], [-85, -101, 12, 11, 5],
+];
+/** Tall trees between them, and around the piers: x, z and scale. */
+const GREEN = [
+  [-64, -30], [-70, -28], [-76, -44], [-90, -45], [-74, -60], [-86, -60], [-62, -59], [-84, -76], [-70, -76], [-58, -77], [-83, -92], [-69, -91], [-56, -92], [-98, -62], [-98, -77],
+  [-66, -20], [-81, -23], [-96, -26], [-67, -7], [-81, -7], [-67, 9], [-55, -20], [-53, -33], [-50, -60], [-81, 9],
+].map(([x, z], i) => [x, z, 1.7 + .9 * ((i * .618) % 1)]);
 
 /** A solid bar between two points. */
 const strut = (a: Vector3, b: Vector3, thick: number, surface: string): Box => {
@@ -53,12 +68,13 @@ const strut = (a: Vector3, b: Vector3, thick: number, surface: string): Box => {
 
 export const orchards: Place = {
   name: "orchards",
-  area: [-112, -43, -30, 90],
-  weather: "afternoon",
-  mood: { above: true, sky: [1.2, 1.4, 1.65], bounce: .95, drama: .85, haze: .4, lamps: 1, exposure: 1.42 },
+  // The deck runs a little further west, but the hill beyond it keeps its houses where they are.
+  area: [-98, -43, -30, 90],
+  weather: "harvest",
+  shadowless: ["orchards-post", "orchards-rail", "orchards-vine", "orchards-rim", "orchards-hedge"],
   views: {
-    eye: { stand: [-71.38, 40, 12.2], yaw: .305, pitch: .04, weather: "afternoon", at: 1.45 },
-    wide: { stand: [-51.1, 48.6, 21.6], yaw: .64, pitch: -.18, weather: "afternoon", at: 3.9 },
+    eye: { stand: [-71.4, 40, 14.5], yaw: .27, pitch: .04, weather: "harvest", at: 1.45, fov: 57 },
+    wide: { stand: [-51.1, 43.6, 21.6], yaw: .6, pitch: -.24, weather: "harvest", at: 5.4 },
   },
   shapes: {
     "orchards-shed": shed,
@@ -69,21 +85,33 @@ export const orchards: Place = {
     ],
     "orchards-receiver": [part("girder", 0, 2.3, -.6, .95, 3.9, .95), part("steel", 0, 3.7, 0, 1.3, .94, .94)],
   },
-  layOut({ build, trim, solid, put, place, mark, light, hold }) {
-    build("boards", boxAt(-89, 39.83, 1, 42, 2.43, 46));
+  houses: [-112, -44, -112, 90],
+  layOut(tools) {
+    const { build, trim, solid, put, place, mark, light, hold } = tools;
+    // Below lies a quarter of low houses in pale brick, open enough for the sun to reach its streets.
+    const roofed = (add: typeof build): typeof build => (surface, ...boxes) => add(surface === "slates" ? "orchards_roof" : surface, ...boxes);
+    buildHouses({ ...tools, build: roofed(build), trim: roofed(trim) }, TOWN.map(([x, z, wide, deep, storeys]) => boxAt(x, GROUND + .8 + 3.2 * storeys, z, wide, 60, deep)), "brick_pale");
+    for (const [x, z, scale] of GREEN) put("tree", { x, y: GROUND, z, turn: x * 7, scale });
+
+    build("orchards_concrete", boxAt(-89, 39.83, 1, 42, 2.43, 46));
     trim("concrete", boxAt(-89, 39.99, 1, 42, .16, 46));
     solid.push(boxAt(-89, 40, 1, 42, .17, 46, "terrace"));
-    /** A concrete pier that flares out under a deck. */
+    /** A concrete pier under a deck. Half a vault sweeps up from it on both sides and meets the next one after 8 m. */
     const pillar = (x: number, top: number, z: number, scale = 1) => {
-      const foot = top - 7.74 * scale;
-      build("boards", boxAt(x, foot, z, 4 * scale, foot - GROUND, 4 * scale));
       put("orchards-pier", { x, y: top, z, scale });
-      for (let i = 0; i < 9; i++) {
-        const width = (4 + 10 * ((i + .5) / 9) ** 3) * scale;
-        solid.push(boxAt(x, top - (8 - i) * .86 * scale, z, width, .86 * scale, width, "boards"));
+      build("orchards_concrete", boxAt(x, top - 12 * scale, z, 4.4 * scale, top - 12 * scale - GROUND, 3.2 * scale));
+      const bend = (t: number) => 1 - Math.sqrt(1 - Math.max(0, t) ** 2);
+      const block = (out: number, wide: number, from: number, to: number) => {
+        const across = 4.4 + 4.6 * bend(1 - (from + to) / 12);
+        solid.push(boxAt(x, top - from * scale, z + out * scale, across * scale, (to - from) * scale, wide * scale, "boards"));
+      };
+      for (let i = 0; i < 6; i++) block(0, 3.2, i * 2, i * 2 + 2);
+      for (let i = 0; i < 7; i++) {
+        const out = 1.6 + 6.4 * (i + .5) / 7, low = .5 + 11.5 * bend((out - 1.6) / 6.4 * -1 + 1);
+        for (const s of [-1, 1]) for (let from = 0; from < low; from += 3) block(s * out, 6.4 / 7, from, Math.min(low, from + 3));
       }
     };
-    for (const x of [-103, -89, -75]) for (const z of [-15, 1, 17]) pillar(x, 37.4, z);
+    for (const x of [-105, -89, -73]) for (const z of [-15, 1, 17]) pillar(x, 37.4, z);
     // Guard the edge except for the jump towards the line and the steps to the cistern.
     const fence = (x: number, z: number, dx: number, dz: number, y = 40, drains = true) => {
       const length = Math.hypot(dx, dz);
@@ -108,6 +136,7 @@ export const orchards: Place = {
     fence(-68.2, -13, 0, 35.2);
 
     // Low citrus grows in a trough hung outside the railing.
+    for (const hedge of hedges) put("orchards-hedge", hedge);
     build("orchards_concrete", boxAt(-67.35, 39.72, 13.6, 1.1, .9, 17.4));
     trim("orchards_soil", boxAt(-67.35, 39.74, 13.6, .86, .06, 17.1));
     for (const [x, y, z, turn] of [
@@ -119,10 +148,10 @@ export const orchards: Place = {
     // The landing. A goods train waits below for the bins, and a ladder leads down to it.
     {
       const { x, top, z, wide, deep } = LANDING;
-      build("boards", boxAt(x, top - .1, z, wide, 2.2, deep));
+      build("orchards_concrete", boxAt(x, top - .1, z, wide, 2.2, deep));
       build("orchards_stone", boxAt(x, top, z, wide, .12, deep));
       for (const s of [-1, 1]) {
-        pillar(x, top - 2.3, z + s * 4, .6);
+        pillar(x, top - 2.3, z + s * 4, .5);
         fence(x - wide / 2 + .2, z + s * (deep / 2 - .2), wide - .4, 0, top, false);
       }
       fence(x - wide / 2 + .2, z - deep / 2 + .2, 0, deep - .4, top, false);

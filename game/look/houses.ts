@@ -31,7 +31,7 @@ float opening(vec2 p, vec4 o) {
   return p.y > o.z ? (o.w > 50. ? p.y - o.z : length(p - vec2(0., middle)) - length(vec2(o.x, o.w))) : max(abs(p.x) - o.x, o.y - p.y);
 }
 vec3 bricks(float t) {
-  return t < .5 ? vec3(.040, .026, .022) : t < 1.5 ? vec3(.092, .041, .031) : t < 2.5 ? vec3(.051, .039, .042) : t < 3.5 ? vec3(.045, .047, .050) : vec3(.095, .066, .040);
+  return t < .5 ? vec3(.040, .026, .022) : t < 1.5 ? vec3(.092, .041, .031) : t < 2.5 ? vec3(.051, .039, .042) : t < 3.5 ? vec3(.045, .047, .050) : t < 4.5 ? vec3(.095, .066, .040) : vec3(.42, .32, .21);
 }
 /** Lamps, columns and machines in warm haze, a few meters behind the glass. */
 float workshopGlow(vec2 at, vec2 slant, float seed) {

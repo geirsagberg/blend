@@ -73,7 +73,7 @@ export const WEATHERS = {
   ebb: {
     sky: "ebb", turn: 0.0, skyColor: [1.0, 1.0, 1.0], skyPower: 0.21, drama: 1.1,
     sun: { around: 28, up: 9, color: [1.0, 0.58, 0.28], power: 3.2 },
-    haze: 0.18, steam: 0.02, rain: 0, wet: 0.12, lamps: 1.1, exposure: 1.0, fill: 1.6, open: 1,
+    haze: 0.1, steam: 0.02, rain: 0, wet: 0.12, lamps: 1.1, exposure: 1.0, fill: 1.6, open: 1,
     veil: { from: 320, color: [0.9, 0.95, 1.25] },
   },
   /** The last sun under broken lilac cloud, straight down the estuary. */
@@ -81,7 +81,14 @@ export const WEATHERS = {
     sky: "lilac", turn: 0, skyColor: [1.05, 1.0, 1.06], skyPower: 0.26, drama: 1,
     sun: { around: -12, up: 10, color: [1.0, 0.46, 0.13], power: 4.5 },
     haze: 0.6, steam: 0, rain: 0, wet: 0.35, lamps: 1.2, exposure: 0.85, open: 0.12, fill: 2.6,
-    veil: { from: 85, color: [0.27, 0.33, 0.75] }, windows: [5, 2.6, 0.75], awake: 3.5, mist: 0.05, disc: 0,
+    veil: { from: 85, color: [0.27, 0.33, 0.75] }, windows: [5, 2.6, 0.75], awake: 3.5, mist: 0.035, disc: 0,
+  },
+  /** The orchards on a clear afternoon: a strong warm sun from the side, a deep blue sky, and the estuary blue in the distance. */
+  harvest: {
+    sky: "harvest", turn: 0, skyColor: [1, 1, 1], skyPower: 0.36, drama: 1.1,
+    sun: { around: 112, up: 50, color: [1.0, 0.78, 0.43], power: 9.5 },
+    haze: 0.1, steam: 0.06, rain: 0, wet: 0.05, lamps: 0.8, exposure: 1.1, open: 0.4, fill: 0.45,
+    veil: { from: 200, color: [1.8, 2.3, 3] }, mist: 0.035,
   },
   spray,
   /** The same evening as the harbor sees it, with the sun out over the sea. */
@@ -93,15 +100,15 @@ export type Forecast = { from: WeatherName; to: WeatherName; blend: number };
 
 /** What a deep street does to the weather, as factors: how much sky it sees and in what color, how hard the clouds stand out,
  * how much light its walls throw back, how thick the haze is, and how bright the lamps and the picture are. */
-export type Mood = { sky: [number, number, number]; bounce: number; drama: number; haze: number; lamps: number; exposure: number; above?: true };
+export type Mood = { sky: [number, number, number]; bounce: number; drama: number; haze: number; lamps: number; exposure: number };
 const OPEN: Mood = { sky: [1, 1, 1], bounce: 1, drama: 1, haze: 1, lamps: 1, exposure: 1 };
-/** The mood at a spot. It comes on over the first meters into a place, and below its roofs. A mood `above` holds on the decks over the steam instead. */
+/** The mood at a spot. It comes on over the first meters into a place, and below its roofs. */
 export function moodAt({ x, y, z }: { x: number; y: number; z: number }): Mood {
   const place = placeAt(x, z);
   if (!place?.mood) return OPEN;
   const { area: [x0, x1, z0, z1], mood } = place;
   const ease = (t: number) => Math.max(0, Math.min(1, t)) ** 2 * (3 - 2 * Math.max(0, Math.min(1, t)));
-  const deep = ease(Math.min(x - x0, x1 - x, z - z0, z1 - z) / (mood.above ? 10 : 16)) * ease((mood.above ? y - STEAM : STEAM - 2 - y) / 20);
+  const deep = ease(Math.min(x - x0, x1 - x, z - z0, z1 - z) / 16) * ease((STEAM - 2 - y) / 20);
   const part = (key: "bounce" | "drama" | "haze" | "lamps" | "exposure") => mix(1, mood[key], deep);
   return { sky: mixed(OPEN.sky, mood.sky, deep), bounce: part("bounce"), drama: part("drama"), haze: part("haze"), lamps: part("lamps"), exposure: part("exposure") };
 }

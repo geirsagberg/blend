@@ -7,6 +7,9 @@ import { SURFACES } from "./surfaces";
 
 const VERTEX_HEAD = /* glsl */ `
 out vec3 vWorld; out vec3 vSpot; out vec3 vSpotNormal; out vec2 vCloth; flat out float vOne;
+#if KIND == 19
+out vec3 vCrown;
+#endif
 uniform float uTime, uLayer; uniform mat4 uArmsLens;
 #ifdef MERGED // many copies in one mesh, each with the number that an instance would have worked out
 in float aOne;
@@ -41,6 +44,12 @@ vOne = 0.;
   vOne = fract(dot(instanceMatrix[3].xyz, vec3(.317, .731, .173)));
 #endif
 vWorld = (modelMatrix * spot_).xyz;
+#if KIND == 19 // from the middle of the crown, turned with the tree
+  vCrown = position - vec3(0., 1.72, 0.);
+  #ifdef USE_INSTANCING
+    vCrown = mat3(instanceMatrix) * vCrown;
+  #endif
+#endif
 #ifdef OWN_SPACE // things that move carry their texture with them
   vSpot = position; vSpotNormal = normal;
 #else
@@ -62,6 +71,9 @@ vWorld = (modelMatrix * spot_).xyz;
 const FRAGMENT_HEAD = /* glsl */ `
 layout(location = 1) out highp vec4 outData; // normal in the world (octahedral), how wet, and what it is: 1 world, 2 train, 3 the line, 4 Pim
 in vec3 vWorld; in vec3 vSpot; in vec3 vSpotNormal; in vec2 vCloth; flat in float vOne;
+#if KIND == 19
+in vec3 vCrown;
+#endif
 uniform sampler2D uMap, uRelief, uRustMap;
 uniform float uTile, uBump, uRust, uStain, uGlow, uWet, uRain, uLampPower, uLure, uFill; uniform vec3 uWindows; uniform float uAwake; uniform vec2 uCatch; uniform vec3 uSun;
 uniform vec4 uLamp[${LAMPS}]; uniform vec3 uLampColor[${LAMPS}];
@@ -228,14 +240,16 @@ vec3 glowColor = diffuse; float wetness = max(uWet, uSoaked);
     glowColor = diffuseColor.rgb * uSunColor * (.55 + .5 * tint);
   #else
     float rib = abs(vCloth.y - .5), grain = noise(vSpot * 35.), depth = 1.;
-    #ifdef OWN_SPACE // in a crown: dark inside, and rounded by the light as a whole
+    #ifdef OWN_SPACE // in a crown: dark inside and on the side away from the sun, and rounded by the light as a whole
       vec3 out_ = (vSpot - vec3(0., 1.72, 0.)) * vec3(1., 1.15, 1.);
       depth = smoothstep(.45, 1.3, length(out_)) * mix(.55, 1., smoothstep(-.9, .5, out_.y));
-      bumpN = normalize(mix(flatN * sign(dot(flatN, out_) + .001), normalize(out_), .55));
+      bumpN = normalize(mix(flatN * sign(dot(flatN, out_) + .001), normalize(out_), .45));
+      sunHere = smoothstep(-.35, .45, dot(normalize(vCrown), uSun)) * smoothstep(.2, .8, depth);
     #endif
-    diffuseColor.rgb *= ((.76 + .48 * grain) + .5 * smoothstep(.05, .0, rib) * smoothstep(14., 5., length(vViewPosition))) * mix(.26, 1.08, depth);
-    glowColor = diffuseColor.rgb * uSunColor * vec3(1.05, 1., .5);
-    glowing = (.05 + .58 * abs(dot(worldFlat, uSun))) * depth;
+    diffuseColor.rgb *= ((.76 + .48 * grain) + .5 * smoothstep(.05, .0, rib) * smoothstep(14., 5., length(vViewPosition))) * mix(.4, 1.08, depth);
+    // A leaf between the eye and the sun lets the light through.
+    glowColor = diffuseColor.rgb * uSunColor * vec3(1.1, 1., .35);
+    glowing = .42 * max(0., -dot(worldFlat, uSun)) * sunHere;
     roughHere += .2 * (grain - .5);
   #endif
 #elif KIND == 4 // a football pitch: mown bands and painted lines

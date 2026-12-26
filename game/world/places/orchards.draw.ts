@@ -1,24 +1,23 @@
-import { BackSide, BoxGeometry, type BufferGeometry, CustomBlending, GLSL3, MathUtils, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, SphereGeometry, CanvasTexture, CatmullRomCurve3, Group, Matrix4, Mesh, PlaneGeometry, TubeGeometry, Vector3 } from "three";
-import { AIR, direction } from "../../look/air";
+import { BoxGeometry, type BufferGeometry, CanvasTexture, CatmullRomCurve3, Group, type InstancedMesh, type Material, Matrix4, Mesh, PlaneGeometry, Sphere, TubeGeometry, Vector3 } from "three";
+import { direction } from "../../look/air";
 import { WEATHERS } from "../../look/weather";
-import { view } from "../../look/drift";
-import { paint, shared } from "../../look/paint";
+import { paint } from "../../look/paint";
 import { city } from "../city";
 import { load, scatter } from "../models";
 import { matrixAt, random } from "../place";
 import type { Drawing } from "./draw";
-import { feeder, heading, hedges, pots, trees } from "./orchards";
+import { feeder, heading, pots, trees } from "./orchards";
 
-type Grove = { spots: Matrix4[]; grove: Awaited<ReturnType<typeof scatter>> };
+type Grove = { spots: Matrix4[]; shapes: Mesh[] };
 const SHEET = 2048;
 /** The deck on the map: x, z, width and depth. */
 const DECK = [-110, -22, 42, 46] as const;
 
 /** Where more leafy shadows start, in whole meters. */
-const LOADING = [[-65, 1], [-66, 5], [-65, 8], [-67, 11], [-65, 14], [-66, 17], [-70, 19], [-69, 9], [-70, 13]];
+const LOADING = [[-66, 4], [-69, 5], [-67, 7], [-70, 8], [-68, 10], [-71, 11], [-66, 12], [-69, 13], [-72, 14], [-67, 15], [-70, 17], [-67, 19], [-73, 8], [-74, 12], [-73, 17]];
 
-/** The city shadow map is coarser than a leaf, and takes the glass of the next fan for a wall. So the shadows on the paving
- * are drawn once, by the afternoon sun, from the models themselves. One tree of each kind is a stamp for the others. */
+/** The city shadow map is coarser than a leaf. So the shadows on the paving
+ * are drawn once, by the sun of `harvest`, from the models themselves. One tree of each kind is a stamp for the others. */
 async function shadows(groves: Grove[]) {
   const scale = SHEET / DECK[2];
   const picture = () => {
@@ -26,7 +25,7 @@ async function shadows(groves: Grove[]) {
     canvas.width = canvas.height = SHEET;
     return canvas.getContext("2d")!;
   };
-  const { around, up } = WEATHERS.afternoon.sun;
+  const { around, up } = WEATHERS.harvest.sun;
   const sun = direction(around, up);
   const corners = [new Vector3(), new Vector3(), new Vector3()];
   /** Lets every triangle throw its shadow on the paving, `floor` above the ground of the model. */
@@ -54,11 +53,11 @@ async function shadows(groves: Grove[]) {
   sheet.fillStyle = "#000";
   const middle = SHEET / 2 / scale;
   const stamps: HTMLCanvasElement[] = [];
-  for (const { spots, grove } of groves) {
+  for (const { spots, shapes } of groves) {
     const stamp = picture();
     stamps.push(stamp.canvas);
-    for (const mesh of grove.group.children) {
-      if (mesh instanceof Mesh && /_(citrus|shoot|bark|fruit)$/.test(mesh.material.name)) cast(stamp, mesh.geometry, new Matrix4(), -.67, -middle, -middle);
+    for (const { geometry, material } of shapes) {
+      if (/_(citrus|shoot|bark|fruit)$/.test((material as Material).name)) cast(stamp, geometry, new Matrix4(), -.67, -middle, -middle);
     }
     for (const { elements: e } of spots) sheet.drawImage(stamp.canvas, (e[12] - DECK[0] - middle) * scale, (e[14] - DECK[1] - middle) * scale);
   }
@@ -69,11 +68,11 @@ async function shadows(groves: Grove[]) {
   sheet.fillStyle = "#fff";
   const roll = random(12);
   const slant = Math.atan2(sun.z, sun.x);
-  for (let i = 0; i < 9000; i++) {
-    const [x, z] = [-77 + 9 * roll(), 5.5 + 18 * roll()];
+  for (let i = 0; i < 16000; i++) {
+    const [x, z] = [-77 + 9 * roll(), 4 + 16 * roll()];
     // Flecks gather in drifts, as leaves do.
     if (Math.sin(x * 2.3 + 2 * Math.sin(z * 1.9)) + Math.sin(z * 3.1 - x * 1.7) < roll() * 2.2 - .75) continue;
-    const size = .02 + .06 * roll() ** 2;
+    const size = .015 + .05 * roll() ** 2;
     sheet.beginPath();
     sheet.ellipse((x - DECK[0]) * scale, (z - DECK[1]) * scale, size * 2.4 * scale, size * scale, slant + 1.1 * (roll() - .5), 0, 7);
     sheet.fill();
@@ -111,47 +110,21 @@ function paving(map: CanvasTexture) {
       .replace("#include <aomap_fragment>", `
         vec2 leafy = (vWorld.xz - vec2(${DECK[0]}., ${DECK[1]}.)) / vec2(${DECK[2]}., ${DECK[3]}.);
         float sunny = texture(uDapples, leafy + vec2(.0010, .0006) * vec2(sin(uSway), sin(uSway * 1.6 + vWorld.x))).r;
-        reflectedLight.directDiffuse *= sunny * vec3(4.1, 3.4, 2.6); reflectedLight.directSpecular *= sunny; reflectedLight.indirectDiffuse *= vec3(.74, .62, .52);`);
+        reflectedLight.directDiffuse *= sunny * vec3(1.7, 1.5, 1.2); reflectedLight.directSpecular *= sunny; reflectedLight.indirectDiffuse *= vec3(.7, .76, .95);`);
   };
   stone.customProgramCacheKey = () => "orchards paving";
   const path = new Mesh(new PlaneGeometry(DECK[2], DECK[3]).rotateX(-Math.PI / 2).translate(-89, 40, 1), stone);
   return { path, sway };
 }
 
-/** High streaks of cloud in the afternoon sky, as long as Pim is near the orchards. */
-function streaks() {
-  const show = { value: 0 };
-  const material = new ShaderMaterial({
-    glslVersion: GLSL3, uniforms: { ...shared, ...view, uShow: show }, side: BackSide,
-    depthTest: false, depthWrite: false, transparent: true, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor,
-    vertexShader: "out vec3 vWay; void main() { vWay = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
-    fragmentShader: /* glsl */ `
-precision highp float; in vec3 vWay; out vec4 c;
-uniform sampler2D uData; uniform vec2 uPixel; uniform vec3 uAirLight, uSunColor, uSun; uniform float uShow;
-${AIR}
-void main() {
-  vec3 d = normalize(vWay);
-  if (texture(uData, gl_FragCoord.xy * uPixel).w > .5 || d.y < .02) discard;
-  // Seen on a high, flat layer, combed by the wind from the sea.
-  vec2 at = d.xz / (d.y + .22);
-  at = mat2(.82, -.57, .57, .82) * at + uTime * .0012;
-  at += .35 * vec2(noise(vec3(at * 1.6, 4.)), noise(vec3(at * 1.6, 9.)));
-  float banks = smoothstep(.36, .66, noise(vec3(at * vec2(1.1, 1.9), 2.)));
-  float combed = fbm(vec3(at * vec2(2.4, 11.), 6.)) * .6 + fbm(vec3(at * vec2(7., 19.), 1.)) * .4;
-  float a = banks * smoothstep(.40, .68, combed) * smoothstep(.02, .16, d.y) * .82 * uShow;
-  c = vec4((uAirLight * 1.35 + uSunColor * (.15 + .25 * pow(max(0., dot(d, uSun)), 6.))) * a, a);
-}`,
-  });
-  const mesh = new Mesh(new SphereGeometry(900, 32, 12, 0, Math.PI * 2, 0, Math.PI / 2), material);
-  mesh.frustumCulled = false;
-  return { mesh, show };
-}
+/** From this close, trees get all their leaves, and the leaves sway. */
+const NEAR = 24;
 
 export async function drawOrchards(): Promise<Drawing> {
   const world = new Group();
   const tube = (points: Vector3[], radius: number, surface: string) => {
     const mesh = new Mesh(new TubeGeometry(new CatmullRomCurve3(points), 64, radius, 6), paint(surface));
-    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.receiveShadow = true;
     world.add(mesh);
   };
   for (const side of [-.5, .5]) tube(Array.from({ length: 17 }, (_, i) => feeder(i / 16.5 - .02, side)), .036, "cable");
@@ -161,31 +134,42 @@ export async function drawOrchards(): Promise<Drawing> {
     tube(points.map(p => p.setY(39.962)), .068, "orchards_track");
     tube(points.map(p => p.setY(40.005)), .04, "orchards_track");
   }
-  const carrier = await scatter("orchards-carrier", [new Matrix4()], "moves");
-  world.add(carrier.group);
-  const groves = await Promise.all([0, 1, 2, 3].map(async kind => {
-    const spots = (kind === 3 ? hedges : [...trees, ...pots].filter(tree => tree.kind === kind)).map(matrixAt);
-    const grove = await scatter(kind === 3 ? "orchards-hedge" : `orchards-tree-${kind}`, spots, "moves");
-    for (const mesh of grove.group.children) mesh.castShadow = false;
-    world.add(grove.group);
-    return { spots, grove };
+  /** Copies whose shadows are drawn on the paving or missed by nobody. All of them are left out when `around` is out of view. */
+  const copies = async (name: string, spots: Matrix4[], around?: Sphere) => {
+    const { group, move } = await scatter(name, spots, "moves");
+    const meshes = group.children as InstancedMesh[];
+    for (const mesh of meshes) {
+      mesh.castShadow = false;
+      if (around) mesh.boundingSphere = around;
+    }
+    world.add(group);
+    return { group, meshes, move(i: number, place: Matrix4) {
+      move(i, place);
+      for (const mesh of meshes) mesh.frustumCulled = true;
+    } };
+  };
+  const carrier = await copies("orchards-carrier", [new Matrix4()], new Sphere(feeder(.5), 14));
+  const groves = await Promise.all([0, 1, 2].map(async kind => {
+    const spots = [...trees, ...pots].filter(tree => tree.kind === kind).map(matrixAt);
+    const [tree, crown] = await Promise.all([copies(`orchards-tree-${kind}`, spots), copies(`orchards-crown-${kind}`, spots)]);
+    return { spots, crown, shapes: [...tree.meshes, ...crown.meshes] };
   }));
-  const { path, sway: breeze } = paving(await shadows(groves.slice(0, 3)));
+  const { path, sway: breeze } = paving(await shadows(groves));
   world.add(path);
   const sway = new Matrix4(), bend = new Matrix4();
-  const sky = streaks();
-  return { world, air: sky.mesh, update(time, eye) {
-    sky.mesh.position.copy(eye);
-    // Only a full sun, as in the afternoon, has them.
-    const near = MathUtils.smoothstep(170 - Math.hypot(eye.x + 80, eye.z - 5), 0, 60) * MathUtils.smoothstep(eye.y, 14, 30);
-    sky.show.value = near * MathUtils.smoothstep(shared.uSunColor.value.y / Math.max(.01, shared.uSunColor.value.x), .55, .7) * MathUtils.smoothstep(shared.uSunColor.value.x, 1.5, 3);
-    sky.mesh.visible = sky.show.value > .01;
+  return { world, update(time, eye) {
     breeze.value = time * 1.7;
-    for (const { grove, spots } of groves) spots.forEach((spot, i) => {
-      const phase = time * 1.7 + spot.elements[12] + spot.elements[14] * .6;
-      grove.move(i, sway.copy(spot).multiply(bend.makeRotationZ(.018 * Math.sin(phase))));
-    });
+    for (const { spots, crown } of groves) {
+      let count = 0;
+      for (const spot of spots) {
+        const [x, y, z] = spot.elements.slice(12);
+        if (Math.hypot(x - eye.x, y - eye.y, z - eye.z) > NEAR) continue;
+        crown.move(count++, sway.copy(spot).multiply(bend.makeRotationZ(.018 * Math.sin(time * 1.7 + x + z * .6))));
+      }
+      crown.group.visible = count > 0;
+      for (const mesh of crown.meshes) mesh.count = count;
+    }
     const t = .5 - .46 * Math.cos(time * .28 + .36);
-    carrier.move(0, new Matrix4().makeRotationY(heading).setPosition(feeder(t)));
+    carrier.move(0, sway.makeRotationY(heading).setPosition(feeder(t)));
   } };
 }

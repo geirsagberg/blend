@@ -51,21 +51,24 @@ def fan():
     return p.build()
 
 
-def leaf(p, at, out, rng, size, mat):
-    """One blade from `at` towards `out`, folded along the midrib with its tip hanging."""
+def leaf(p, at, out, rng, size, mat, fine=False):
+    """One blade from `at` towards `out`, folded along the midrib with its tip hanging. A fine one has a round outline."""
     out = out.normalized()
     side = out.cross(Vector((rng.uniform(-.5, .5), rng.uniform(-.5, .5), 1))).normalized()
     up = side.cross(out)
-    def point(along, across, lift):
-        return at + (out * along + side * across + up * lift) * size
-    p.add([point(0, 0, 0), point(.34, .25, .09), point(.42, 0, 0), point(.34, -.25, .09), point(.72, .19, .0), point(.72, -.19, .0), point(1, 0, -.2)],
-          [(0, 2, 1), (0, 3, 2), (1, 2, 4), (4, 2, 6), (2, 3, 5), (2, 5, 6)], mat, True,
-          [(0, .5), (.34, 1), (.42, .5), (.34, 0), (.72, .92), (.72, .08), (1, .5)])
+    # Along the midrib: how far, how wide on each side, and how high the rib and the edges are.
+    rows = [(.16, .13, .02, .06), (.42, .2, .03, .09), (.72, .15, 0, .05)] if fine else [(.38, .25, 0, .09), (.72, .19, -.03, 0)]
+    spots = [(0, 0, 0)] + [spot for along, wide, rib, edge in rows for spot in ((along, 0, rib), (along, wide, edge), (along, -wide, edge))] + [(1, 0, -.18)]
+    last = len(spots) - 1
+    faces = [(0, 1, 2), (0, 3, 1), (last - 3, last, last - 2), (last - 3, last - 1, last)]
+    for k in range(1, last - 3, 3):
+        faces += [(k, k + 3, k + 4, k + 1), (k, k + 2, k + 5, k + 3)]
+    p.add([at + (out * along + side * across + up * lift) * size for along, across, lift in spots], faces, mat, True, [(along, .5 + across * 2) for along, across, _ in spots])
 
 
-def crown(p, rng, lobes, leaves, fruit, size=.27):
-    """Leaves in rosettes around dark cores, so that a crown is full without a leaf in every place."""
-    for c, r in lobes:
+def crown(p, rng, lobes, leaves, fruit, size=.27, fine=False):
+    """Leaves in rosettes around dark cores, so that a crown is full without a leaf in every place. Fine leaves go around cores that are there already."""
+    for c, r in [] if fine else lobes:
         p.blob(c, (r * .66, r * .66, r * .6), "orchards_shade", bumps=.35, freq=2, seed=int(c.x * 50), rings=6, sides=9)
     total = sum(r * r for _, r in lobes)
     for c, r in lobes:
@@ -77,12 +80,12 @@ def crown(p, rng, lobes, leaves, fruit, size=.27):
             tip = c + d * r * rng.uniform(.68, 1.06)
             if hidden(tip):
                 continue
-            young = rng.random() < .17 + .22 * max(0, z)
+            young = rng.random() < .24 + .3 * max(0, z)
             axis = (d + Vector((0, 0, .55))).normalized()
             for k in range(5):
                 b = a + k * 2.4
                 spread = Vector((math.cos(b), math.sin(b), rng.uniform(-.25, .35)))
-                leaf(p, tip - axis * .05 * k, axis * rng.uniform(.35, .95) + spread * .8, rng, size * rng.uniform(.7, 1.2), "orchards_shoot" if young and k < 3 else "orchards_citrus")
+                leaf(p, tip - axis * .05 * k, axis * rng.uniform(.35, .95) + spread * .8, rng, size * rng.uniform(.7, 1.2), "orchards_shoot" if young and k < 3 else "orchards_citrus", fine)
         for i in range(round(fruit * r * r / total)):
             z = rng.uniform(-.75, .5)
             a = rng.uniform(0, math.tau)
@@ -90,24 +93,28 @@ def crown(p, rng, lobes, leaves, fruit, size=.27):
             q = c + d * r * 1.05
             if not hidden(q):
                 for k in range(rng.choice([1, 1, 2, 3])):
-                    p.blob(q + Vector((.1 * math.cos(2.4 * k + a), .1 * math.sin(2.4 * k + a), -.06 * k)), (.088, .088, .085), "orchards_fruit", rings=6, sides=8)
+                    p.blob(q + Vector((.1 * math.cos(2.4 * k + a), .1 * math.sin(2.4 * k + a), -.06 * k)), (.088, .088, .085), "orchards_fruit", rings=8 if fine else 5, sides=12 if fine else 7)
 
 
-def tree(seed):
-    """Pruned to a round head 3 m high, on a short scarred trunk."""
+def tree(seed, fine=False):
+    """Pruned to a round head 3 m high, on a short scarred trunk. The fine leaves and fruit are a model of their own, for the trees nearby."""
     p = Part("orchards_tree")
     rng = random.Random(seed)
     rand = rng.uniform
     fork = Vector((rand(-.1, .1), rand(-.1, .1), .72))
-    p.tube(bezier((0, 0, -.1), (rand(-.15, .15), .1, .2), (-.1, rand(-.1, .1), .5), fork, 4), [.19, .14, .12, .12, .13], "orchards_bark", 8)
+    trunk = bezier((0, 0, -.1), (rand(-.15, .15), .1, .2), (-.1, rand(-.1, .1), .5), fork, 4)
     lobes = [(Vector((rand(-.1, .1), rand(-.1, .1), 2.28)), .72)]
     for i in range(5):
         a = i * math.tau / 5 + rand(-.25, .25)
         r = rand(.62, .82)
-        lobes.append((Vector((r * math.cos(a), r * math.sin(a), rand(1.4, 1.85))), rand(.56, .7)))
+        lobes.append((Vector((r * math.cos(a), r * math.sin(a), rand(1.2, 1.65))), rand(.6, .74)))
+    if fine:
+        crown(p, rng, lobes, 3000, 24, .21, fine)
+        return p.build()
+    p.tube(trunk, [.19, .14, .12, .12, .13], "orchards_bark", 8)
     for c, _ in lobes:
         p.tube(bezier(fork - Vector((0, 0, .1)), fork + Vector((c.x * .5, c.y * .5, .1)), fork.lerp(c, .6), c, 3), [.085, .065, .045, .02], "orchards_bark", 6, caps=False)
-    crown(p, rng, lobes, 2600, 22)
+    crown(p, rng, lobes, 460, 26, .36)
     return p.build()
 
 
@@ -213,11 +220,24 @@ def rim():
 
 
 def pier():
+    """The head of a pier, 12 m high, with half a vault on both sides. It reaches 8 m each way, where the next one takes over."""
     p = Part("orchards_pier")
-    for i in range(9):
-        t, u = i / 9, (i + 1) / 9
-        w = 4 + 10 * t**3
-        p.box((0, 0, (i - 8.5) * .86), (w, w, .86), "concrete", (4 + 10 * u**3) / w)
+    steps, levels = 18, 8
+    wide = lambda down: 2.2 + 2.3 * (1 - math.sqrt(1 - max(0, 1 - down / 6) ** 2))
+    for s in SIDES:
+        curve = []
+        for i in range(steps + 1):
+            # Even steps around the ellipse.
+            a = i / steps * math.pi / 2
+            curve.append((s * (8 - 6.4 * math.sin(a)), 12 - 11.5 * math.cos(a)))
+        curve.append((0, 12))
+        for d in SIDES:
+            verts = [(d * wide(down * k / levels), y, -down * k / levels) for y, down in curve for k in range(levels + 1)]
+            n = levels + 1
+            p.add(verts, [(i * n + k, i * n + k + 1, (i + 1) * n + k + 1, (i + 1) * n + k)[::s * d] for i in range(steps + 1) for k in range(levels)], "orchards_concrete", True)
+        soffit = [(d * wide(down), y, -down) for y, down in curve for d in SIDES]
+        p.add(soffit, [(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2)[::s] for i in range(steps)], "orchards_concrete", True)
+        p.add([(-4.5, s * 8, 0), (4.5, s * 8, 0), (4.5, s * 8, -.5), (-4.5, s * 8, -.5)], [(0, 1, 2, 3)], "orchards_concrete")
     return p.build()
 
 
@@ -387,4 +407,5 @@ MODELS = {
     "orchards-rail": rail,
     "orchards-vine": vine,
     **{f"orchards-tree-{i}": partial(tree, i) for i in range(3)},
+    **{f"orchards-crown-{i}": partial(tree, i, True) for i in range(3)},
 }
