@@ -271,6 +271,7 @@ void main() {
 
 const DROPS = 4200;
 const tint = new THREE.Vector3();
+const sphere = new THREE.Sphere();
 
 export class Painter {
   readonly renderer: THREE.WebGLRenderer;
@@ -292,16 +293,22 @@ export class Painter {
   private previous: THREE.Matrix4 | null = null;
   private adapted = -1;
   private shaded = false;
+  private aways = new Map<THREE.Mesh, number>();
   /** How far the nearest train moved since the last frame. */
   readonly carried = new THREE.Vector3();
 
-  /** `air` holds what is see-through and drawn over the world. */
-  constructor(canvas: HTMLCanvasElement, private scene: THREE.Scene, private air: THREE.Scene) {
+  /** `air` holds what is see-through and drawn over the world. `ahead` draws pictures that the world shows. In the middle of the world they would make the graphics card put it aside and fetch it again. */
+  constructor(canvas: HTMLCanvasElement, private scene: THREE.Scene, private air: THREE.Scene, private ahead: (renderer: THREE.WebGLRenderer) => void) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance", preserveDrawingBuffer: true });
     this.renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
     this.renderer.autoClear = false;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.autoUpdate = false;
+    // The graphics card skips what is hidden behind something solid that is drawn already. So solid things come first, and then woods and hillsides, from near to far.
+    this.renderer.setOpaqueSort((a, b) => {
+      const late = a.material.userData.late ?? 0;
+      return a.renderOrder - b.renderOrder || late - (b.material.userData.late ?? 0) || (late && this.away(a.object) - this.away(b.object)) || a.material.id - b.material.id || a.id - b.id;
+    });
     const target = (more = {}) => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false, ...more });
     this.world = target({ count: 2, depthBuffer: true, depthTexture: new THREE.DepthTexture(1, 1, THREE.FloatType) });
     this.world.textures[1].minFilter = this.world.textures[1].magFilter = THREE.NearestFilter;
@@ -353,6 +360,28 @@ export class Painter {
     this.falling.frustumCulled = false;
     this.falling.layers.set(RAIN_LAYER);
     air.add(this.falling);
+  }
+
+  /** Starts on the shaders. The browser works on many of them at once, while the rest loads. */
+  compile(eye: THREE.Camera) {
+    this.renderer.setRenderTarget(this.world);
+    return Promise.all([this.scene, this.air].map((scene) => this.renderer.compileAsync(scene, eye)));
+  }
+
+  /** Draws every version of the world once with nothing left out, so that no frame has to wait for something to reach the graphics card. */
+  warmUp(eye: THREE.PerspectiveCamera, armsEye: THREE.PerspectiveCamera, versions: Iterable<void>) {
+    const all: THREE.Object3D[] = [];
+    for (const scene of [this.scene, this.air]) scene.traverse((node) => void all.push(node));
+    const before = all.map(({ visible, frustumCulled }) => ({ visible, frustumCulled }));
+    for (const node of all) Object.assign(node, { visible: true, frustumCulled: false });
+    for (const _ of versions) {
+      this.shaded = false;
+      this.render(eye, armsEye, new THREE.Vector3(), 1);
+    }
+    all.forEach((node, i) => Object.assign(node, before[i]));
+    this.shaded = false;
+    this.previous = null;
+    this.settle();
   }
 
   /** Makes the light of every sky ahead of time, so that no frame has to wait for one. */
@@ -437,10 +466,22 @@ export class Painter {
   }
 
   /** The arms are drawn with the lens of `armsEye`, and everything else with that of `eye`. */
+  /** How far from the eye a mesh begins. Its own place says little, since the city is merged into meshes that all lie at zero. */
+  private away(mesh: THREE.Mesh) {
+    let away = this.aways.get(mesh);
+    if (away === undefined) {
+      if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere();
+      const { center, radius } = sphere.copy((mesh instanceof THREE.InstancedMesh && mesh.boundingSphere) || mesh.geometry.boundingSphere!).applyMatrix4(mesh.matrixWorld);
+      this.aways.set(mesh, (away = Math.max(0, center.distanceTo(this.uniforms.uEye.value) - radius)));
+    }
+    return away;
+  }
+
   render(eye: THREE.PerspectiveCamera, armsEye: THREE.PerspectiveCamera, velocity: THREE.Vector3, elapsed: number) {
     const { renderer, passes, scene, uniforms: u } = this;
     eye.updateMatrixWorld();
     u.uEye.value.setFromMatrixPosition(eye.matrixWorld);
+    this.aways.clear();
     u.uAhead.value.copy(eye.getWorldDirection(new THREE.Vector3()));
     u.uFlow.value.copy(velocity);
     // Eyes get used to the darker streets over a second or so.
@@ -448,6 +489,7 @@ export class Painter {
     this.adapted = this.adapted < 0 ? deep : this.adapted + (deep - this.adapted) * Math.min(1, elapsed * 1.6);
     u.toneMappingExposure.value = this.exposure * (1 + 0.45 * this.adapted * (1 - shared.uOpen.value));
 
+    this.ahead(renderer);
     renderer.setRenderTarget(this.world);
     renderer.setClearColor(0, 0);
     renderer.clear();

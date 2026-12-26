@@ -287,7 +287,9 @@ vec3 glowColor = diffuse; float wetness = max(uWet, uSoaked);
   for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) {
     vec2 c7 = floor(q7) + vec2(x, y); if (any(lessThan(c7, vec2(0.))) || any(greaterThan(c7, vec2(2.)))) continue;
     float h7 = hash(vec3(c7, floor(vSpot.x * .3) + vOne * 9.)), a7 = h7 * 6.28318;
-    vec2 d7 = mat2(cos(a7), sin(a7), -sin(a7), cos(a7)) * (q7 - c7 - .5 - (vec2(fract(h7 * 13.), fract(h7 * 29.)) - .5) * .5);
+    vec2 off7 = q7 - c7 - .5 - (vec2(fract(h7 * 13.), fract(h7 * 29.)) - .5) * .5;
+    if (dot(off7, off7) > .4356) continue; // no leaf reaches further than .66
+    vec2 d7 = mat2(cos(a7), sin(a7), -sin(a7), cos(a7)) * off7;
     float in7 = 1. - length(vec2(d7.x / .66, d7.y / (.30 * (1. - .5 * d7.x))));
     if (in7 > 0.) { leafed = 1.; rib = vec2(d7.y, h7); }
   }
@@ -587,7 +589,8 @@ export const shared = {
   uRipples: { value: null as THREE.Texture | null },
 };
 
-const loader = new THREE.TextureLoader();
+/** Unpacks pictures beside the game, so that the graphics card takes them as they are. It reads them from the bottom up. */
+const loader = new THREE.ImageBitmapLoader().setOptions({ imageOrientation: "flipY", premultiplyAlpha: "none" });
 const textures = new Map<string, THREE.Texture>();
 const loading: Promise<unknown>[] = [];
 export function texture(name: string, colors: boolean) {
@@ -595,10 +598,17 @@ export function texture(name: string, colors: boolean) {
   if (known) return known;
   let done = () => {};
   loading.push(new Promise<void>((ready) => (done = ready)));
-  const made = loader.load(`./textures/${name}.avif`, done, undefined, () => {
+  const made = new THREE.Texture();
+  loader.load(`./textures/${name}.avif`, (picture) => {
+    made.image = picture;
+    made.needsUpdate = true;
+    done();
+  }, undefined, () => {
     console.error(`Texture ${name} is missing`);
     done();
   });
+  // The graphics card has its own copy.
+  made.onUpdate = () => (made.image as ImageBitmap).close();
   made.wrapS = made.wrapT = THREE.RepeatWrapping;
   made.anisotropy = 8;
   made.colorSpace = colors ? THREE.SRGBColorSpace : THREE.NoColorSpace;
@@ -608,6 +618,8 @@ export function texture(name: string, colors: boolean) {
 export const texturesLoaded = () => Promise.all(loading);
 
 const KINDS = { room: 1, facade: 2, petal: 3, pitch: 4, water: 5, harlequin: 6, leaf: 7, pool: 8, hall: 9, net: 10, mark: 11, stucco: 12, blocks: 13, parlor: 14, sand: 15, lamplit: 16, swell: 17, wet: 18, citrusLeaf: 19, amberGlass: 19, slope: 20, canopy: 21, house: 25, slates: 26, paved: 27, formed: 28 };
+/** Kinds that are drawn after the rest: those with holes, and the hillsides, which the city and the woods hide most of. */
+const LATE = new Set(["leaf", "net", "mark", "swell", "canopy", "slope"]);
 /** Pom's face is glazed, though the model calls it cream like cloth. */
 const HELD_NAMES: Record<string, string> = { cream: "mask", ceramic: "mask" };
 
@@ -644,7 +656,7 @@ export function paint(name: string, options: Options = {}) {
     uGlow: { value: options.rides ? glow * 0.3 : glow },
     uLayer: { value: 0 },
   };
-  material.userData.uLayer = own.uLayer;
+  material.userData = { uLayer: own.uLayer, late: Number(!!kind && LATE.has(kind)) };
   // Marks lie flat on what they are painted on.
   if (kind === "mark") Object.assign(material, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   material.onBeforeCompile = (shader) => {

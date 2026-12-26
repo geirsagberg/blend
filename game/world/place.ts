@@ -15,7 +15,8 @@ export function random(seed: number) {
 /** Smooth noise over the map, from 0 to 1. */
 export function noise(x: number, z: number) {
   const [i, k] = [Math.floor(x), Math.floor(z)];
-  const [f, g] = [x - i, z - k].map((t) => t * t * (3 - 2 * t));
+  const ease = (t: number) => t * t * (3 - 2 * t);
+  const [f, g] = [ease(x - i), ease(z - k)];
   const at = (a: number, b: number) => {
     let h = Math.imul(a, 374761393) + Math.imul(b, 668265263);
     h = Math.imul(h ^ (h >>> 13), 1274126177);
