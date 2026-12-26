@@ -96,7 +96,7 @@ export function createSound<C extends Context>(context: C) {
 
   function hear(p: Player, event: Event, at: number) {
     if (event.kind === "step") {
-      foot(event.surface, at, 0.45 + event.speed * 0.045, event.foot ? 0.16 : -0.16);
+      foot(event.surface, at, 0.45 + event.speed * 0.045, event.foot ? -0.16 : 0.16);
       music.step(at, event.speed);
     }
     if (event.kind === "jump") {
