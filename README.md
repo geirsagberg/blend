@@ -143,4 +143,4 @@ Each study tries a different scene.
 
 ![Four character studies, from left to right, Ama Rask, Brother Halibut, Pim and Pom, and Oma Quill](concepts/characters.webp)
 
-The lineup pairs each trade with a way to climb. Ama Rask listens for leaks and carries a plumber’s hook. Brother Halibut clears canals with a mechanical eel. Pim handles Pom with a puppeteer’s touch. Oma Quill repairs chandeliers with a crystal plumb line. Pim and Pom are the pair to keep exploring.
+The lineup pairs each trade with a way to climb. Ama Rask listens for leaks and carries a plumber’s hook. Brother Halibut clears canals with a mechanical eel. Pim handles Pom with a puppeteer’s touch. Oma Quill repairs chandeliers with a crystal plumb line. Ama stands by the water main in the station, Halibut on the harbor quay, and Oma in the court of the baths. Pim and Pom are the pair to keep exploring.

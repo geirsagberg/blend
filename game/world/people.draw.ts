@@ -1,9 +1,9 @@
 // Draws the people of the city. The graphics card poses them, from one table of poses for each person.
 import * as THREE from "three";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { type GLTF, GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { paint, posedDepth } from "../look/paint";
 import { SHADOW_LAYER } from "./models";
-import { PEOPLE, along, people } from "./people";
+import { NAMED, PEOPLE, along, people } from "./people";
 import { matrixAt } from "./place";
 
 /** How far away each level of detail is used, and how far away people still throw a shadow. */
@@ -18,15 +18,14 @@ type Pose = { turns: Map<string, THREE.Quaternion>; hips: THREE.Vector3 };
 
 const loader = new GLTFLoader();
 const model = async (name: string) => {
-  const gltf = await loader.loadAsync(`./models/person-${name}.glb`);
+  const gltf = await loader.loadAsync(`./models/${name}.glb`);
   gltf.scene.updateMatrixWorld(true);
   return gltf;
 };
 const HIPS = "Hip";
 
-/** Every pose of every clip. A clip that travels is held in place, and its speed is kept. */
-async function readMoves() {
-  const { scene, animations } = await model("moves");
+/** Every pose of every clip in a file. A clip that travels is held in place, and its speed is kept. */
+function readMoves({ scene, animations }: GLTF) {
   const bones: THREE.Object3D[] = [];
   scene.traverse((node) => (node as THREE.Bone).isBone && bones.push(node));
   const rest = new Map(bones.map((bone) => [bone.name, bone.getWorldQuaternion(new THREE.Quaternion()).invert()]));
@@ -53,11 +52,16 @@ async function readMoves() {
       poses.push({ hips, turns: new Map(bones.map((bone) => [bone.name, bone.getWorldQuaternion(new THREE.Quaternion()).multiply(rest.get(bone.name)!)])) });
     }
   }
+  // Back to rest, since gear in the same file is measured there.
+  mixer.stopAllAction();
+  scene.updateMatrixWorld(true);
   return { poses, clips, height };
 }
 
+type Moves = ReturnType<typeof readMoves>;
+
 /** One matrix for every bone in every pose, for a body of this person's own size. */
-function poseTable(scene: THREE.Object3D, order: THREE.Bone[], { poses, height }: Awaited<ReturnType<typeof readMoves>>) {
+function poseTable(scene: THREE.Object3D, order: THREE.Bone[], { poses, height }: Moves) {
   const rest = new Map<THREE.Object3D, THREE.Vector3>();
   scene.traverse((node) => rest.set(node, node.getWorldPosition(new THREE.Vector3())));
   // Parents come before their children.
@@ -91,17 +95,15 @@ function poseTable(scene: THREE.Object3D, order: THREE.Bone[], { poses, height }
   return table;
 }
 
-/** All copies of one person, at three levels of detail and as a light shadow. */
-async function castOf(name: string, most: number, moves: Awaited<ReturnType<typeof readMoves>>) {
-  const { scene } = await model(name);
-  const skins: Record<string, THREE.SkinnedMesh> = {};
-  scene.traverse((node) => (node as THREE.SkinnedMesh).isSkinnedMesh && (skins[node.name] = node as THREE.SkinnedMesh));
-  const { bones, boneInverses } = skins.near.skeleton;
+/** What it takes to draw copies of the skins in a file, posed by one table. */
+function crew(scene: THREE.Object3D, moves: Moves, most: number) {
+  const skins: THREE.SkinnedMesh[] = [];
+  scene.traverse((node) => (node as THREE.SkinnedMesh).isSkinnedMesh && skins.push(node as THREE.SkinnedMesh));
+  const { bones, boneInverses } = skins[0].skeleton;
   const table = poseTable(scene, bones, moves);
   const upright = bones[0].matrixWorld.clone().multiply(boneInverses[0]);
-  const surface = paint(`person-${name}`, { bones: table });
-  const draw = (source: THREE.BufferGeometry) => {
-    const geometry = source.clone().applyMatrix4(upright);
+  const draw = (source: THREE.SkinnedMesh, surface: THREE.Material) => {
+    const geometry = source.geometry.clone().applyMatrix4(upright);
     const pose = new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4).setUsage(THREE.DynamicDrawUsage);
     geometry.setAttribute("aPose", pose);
     const mesh = new THREE.InstancedMesh(geometry, surface, most);
@@ -110,19 +112,42 @@ async function castOf(name: string, most: number, moves: Awaited<ReturnType<type
     mesh.receiveShadow = true;
     return { mesh, pose };
   };
-  const shadow = draw(skins.far.geometry);
-  shadow.mesh.layers.set(SHADOW_LAYER);
-  shadow.mesh.castShadow = true;
-  shadow.mesh.customDepthMaterial = posedDepth(table);
-  return { near: draw(skins.near.geometry), mid: draw(skins.mid.geometry), far: draw(skins.far.geometry), shadow };
+  const shade = (source: THREE.SkinnedMesh, surface: THREE.Material) => {
+    const shadow = draw(source, surface);
+    shadow.mesh.layers.set(SHADOW_LAYER);
+    shadow.mesh.castShadow = true;
+    shadow.mesh.customDepthMaterial = posedDepth(table);
+    return shadow;
+  };
+  return { skins, table, draw, shade };
+}
+type Crew = ReturnType<ReturnType<typeof crew>["draw"]>;
+
+/** All copies of one person, at three levels of detail and as a light shadow. Those with a name bring their own pose and gear. */
+async function castOf(name: string, most: number, common: Moves) {
+  const [{ scene }, own] = await Promise.all([model(`person-${name}`), NAMED.includes(name) ? model(`cast-${name}`) : null]);
+  const moves = own ? readMoves(own) : common;
+  const { skins, table, draw, shade } = crew(scene, moves, most);
+  const surface = paint(`person-${name}`, { bones: table });
+  const level = (detail: string) => skins.find((skin) => skin.name === detail)!;
+  const cast = { clips: moves.clips, near: [draw(level("near"), surface)], mid: [draw(level("mid"), surface)], far: [draw(level("far"), surface)], shadow: [shade(level("far"), surface)] };
+  if (own) {
+    const gear = crew(own.scene, moves, most);
+    for (const skin of gear.skins) {
+      const material = paint((skin.material as THREE.Material).name, { bones: gear.table });
+      for (const detail of [cast.near, cast.mid]) detail.push(gear.draw(skin, material));
+      cast.shadow.push(gear.shade(skin, material));
+    }
+  }
+  return cast;
 }
 
 /** Those nearby who stand still turn to watch Pim go by, and some hop when it was close. */
 export async function drawPeople() {
-  const moves = await readMoves();
+  const moves = readMoves(await model("person-moves"));
   const casts = new Map(await Promise.all(PEOPLE.map(async (who) => [who, await castOf(who, people.filter((p) => p.who === who).length, moves)] as const)));
-  const crews = [...casts.values()].flatMap((cast) => Object.values(cast));
-  const everyone = people.map((person) => ({ ...person, clip: moves.clips.get(person.move)!, now: person.turn, cheer: 0 }));
+  const crews = [...casts.values()].flatMap(({ near, mid, far, shadow }) => [...near, ...mid, ...far, ...shadow]);
+  const everyone = people.map((person) => ({ ...person, clip: casts.get(person.who)!.clips.get(person.move)!, now: person.turn, cheer: 0 }));
   let last = 0;
   return {
     group: new THREE.Group().add(...crews.map(({ mesh }) => mesh)),
@@ -143,13 +168,15 @@ export async function drawPeople() {
           turn = p.now += Math.atan2(Math.sin(wanted - p.now), Math.cos(wanted - p.now)) * Math.min(1, passed * (near ? 7 : 1.5));
           // One in three hops, once for every close pass.
           if (distance > 10) p.cheer = 0;
-          else if (p.cheer || (distance < 6 && speed > 7 && index % 3 === 0)) p.cheer = Math.min(1, p.cheer + passed * 2.4);
+          else if (p.cheer || (distance < 6 && speed > 7 && index % 3 === 0 && p.move !== "stand")) p.cheer = Math.min(1, p.cheer + passed * 2.4);
           hop = Math.sin(p.cheer * Math.PI) * 0.14;
         }
         const place = matrixAt({ x: at.x, y: at.y + hop, z: at.z, turn, scale });
-        const show = ({ mesh, pose }: (typeof crews)[number]) => {
-          pose.setXYZW(mesh.count, clip.start, clip.frames, FPS, p.beat * FPS);
-          mesh.setMatrixAt(mesh.count++, place);
+        const show = (crews: Crew[]) => {
+          for (const { mesh, pose } of crews) {
+            pose.setXYZW(mesh.count, clip.start, clip.frames, FPS, p.beat * FPS);
+            mesh.setMatrixAt(mesh.count++, place);
+          }
         };
         const cast = casts.get(p.who)!;
         show(distance < REACH.near ? cast.near : distance < REACH.mid ? cast.mid : cast.far);

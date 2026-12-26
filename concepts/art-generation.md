@@ -25,7 +25,9 @@ A person is painted by Seedream 5.5, modeled and rigged by Tripo Studio, and pac
 3. **Unpack.** Tripo's files are compressed in a way Blender cannot read: `npx @gltf-transform/cli dequantize in.glb out.glb`.
 4. **Pack.** `uv run models/person.py out.glb <name> <height>`, then add the name to `game/world/people.ts` and `game/look/surfaces.ts`.
 
-Model named characters from an A-pose too, and pose them afterwards. Every Tripo rig has the same bones, so the clips in `person-moves.glb` fit everyone. A new clip costs about 10 credits: retarget the preset on the walker and export it with all the others. Retexturing a model smears the face.
+For a named character, the only reference is a crop of their portrait. List what to keep and what to take away, and take away everything they carry. `models/cast.py` poses them as in the portrait and builds what they carry, and `meet` in a place's `layOut` says where they stand. Check the texture before packing: Tripo gave one of them red nails.
+
+Every Tripo rig has the same bones, so the clips in `person-moves.glb` fit everyone. A new clip costs about 10 credits: retarget the preset on the walker and export it with all the others. Retexturing a model smears the face.
 
 # Not tried here
 

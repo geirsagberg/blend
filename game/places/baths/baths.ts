@@ -134,7 +134,7 @@ export const baths: Place = {
     "baths-hut": [solid("dressed", -2.7, 2.7, 0, 8.8, -2.7, 2.7), ...hipRoof(-2.6, 2.6, -2.6, 2.6, 8.85, 1.5, 0.35)],
     "baths-casing": [solid("steel", -1.55, 1.55, 0, 24.6, -1.55, 1.55)],
   },
-  layOut({ build, trim, put, gather, stroll, solid: solids, hold, light, vents }) {
+  layOut({ build, trim, put, gather, meet, stroll, solid: solids, hold, light, vents }) {
     const roll = random(61);
     const here = { x: X, y: STREET, z: Z };
     /** A box in the frame of the models. */
@@ -170,6 +170,9 @@ export const baths: Place = {
       put("street-lamp", { x: X + x, y: WALK, z: Z - n });
       light(X + x + 0.9, WALK + 4.7, Z - n, 14, PALE, 0.8);
     }
+    // Oma Quill holds her plumb line up to the lamp in the court.
+    meet("oma", new Vector3(X - 17.6, WALK, Z + 26.4), new Vector3(X - 10, WALK, Z + 34));
+    light(X - 17.3, WALK + 1.25, Z + 27.2, 5, AMBER, 0.5);
     gather(X - 25, WALK, Z + 36);
     gather(X + 7, STREET, Z - 47);
     stroll(new Vector3(X - 33, WALK, Z + 22), new Vector3(X - 2, WALK, Z + 35));

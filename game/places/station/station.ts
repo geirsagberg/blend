@@ -127,7 +127,7 @@ export const station: Place = {
     platform: { stand: at(-5.25, FLOOR, -16).toArray(), yaw: ORIGIN.turn - 0.15, pitch: 0.165, weather: "clear", at: 2.4, fov: 47 },
   },
   shapes,
-  layOut({ put, solid: solids, hold, light, vents, gather, stroll }) {
+  layOut({ put, solid: solids, hold, light, vents, gather, meet, stroll }) {
     const roll = random(29);
     for (const name of ["hall", "roof", "floor", "track", "base", "main", "kiosk", "footbridge", "gantry", "gardens"]) put(`station-${name}`, ORIGIN);
     const spot = (x: number, y: number, n: number, turn = 0, scale = 1) => {
@@ -188,6 +188,11 @@ export const station: Place = {
     light(far.x, far.y, far.z, 14, PALE, 0.7);
     for (const [x, y, n, size, rise] of [[-9.05, FLOOR + 6.4, 2.6, 3.6, 9], [-8.6, FLOOR + 7.4, 3.2, 4.6, 11], [2.1, -0.4, 7, 2.4, 2.6], [-4, 0, 27, 5, 6], [6, -3, 31, 6, 8], [12, -4, 33, 6, 9], [-7, 3, 36, 12, 14], [2, 2, 38, 13, 12], [11, 0, 34, 12, 14]]) vents.push({ at: at(x, y, n), size, rise });
 
+    // Ama Rask listens for leaks along the main.
+    meet("ama", at(-7.9, FLOOR, -23.6), at(-5, FLOOR, -14));
+    put("tunnel-lamp", spot(-7.9, FLOOR - 1.8, -21.6, Math.PI));
+    const lamp = at(-9.2, FLOOR + 2.2, -21.5);
+    light(lamp.x, lamp.y, lamp.z, 7, AMBER, 1.6);
     // Travelers wait for the next train.
     for (const [x, n] of [[-4.6, 17], [-7.6, 19.5], [-5.2, -28]]) {
       const here = at(x, FLOOR, n);

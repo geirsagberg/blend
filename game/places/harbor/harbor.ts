@@ -256,7 +256,7 @@ export const harbor: Place = {
     "harbor-crate-1": crate(1.4, 0.8, 0.92), "harbor-crate-2": crate(1.05, 0.68, 0.86),
   },
   layOut(tools) {
-    const { put, build, trim, hold, light, solid, vents, gather, stroll } = tools;
+    const { put, build, trim, hold, light, solid, vents, gather, meet, stroll } = tools;
     for (const name of ["harbor-ship", "harbor-weed", "harbor-cradles"]) put(name, SHIP);
     put("harbor-ferry", { x: 6.3, y: QUAY_TOP, z: -453.6, turn: -1.047 });
     for (const name of ["harbor-house", "harbor-ramp", "harbor-shore"]) put(name, { x: 0, y: 0, z: 0 });
@@ -290,6 +290,8 @@ export const harbor: Place = {
     light(8.4, QUAY_TOP + 1.9, -452.6, 11, AMBER, 0.6);
     light(-95.3, -18, -432, 12, AMBER, 1);
     light(-8.6, -19.2, -445.6, 8, AMBER, 0.8);
+    // Brother Halibut has pulled his eel out of the water.
+    meet("halibut", new Vector3(6.4, QUAY_TOP, -447.8), new Vector3(3, QUAY_TOP, -440));
     gather(12.4, QUAY_TOP, -454.3);
     gather(-92, QUAY_TOP, -430);
     stroll(new Vector3(40, QUAY_TOP, -449.8), new Vector3(11, QUAY_TOP, -449.8));

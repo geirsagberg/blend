@@ -58,6 +58,9 @@ function createTools() {
   const crowds: { at: Vector3; room: number }[] = [];
   const gather = (x: number, y: number, z: number, room = 0.55) => crowds.push({ at: new Vector3(x, y, z), room });
   /** Where someone walks up and down. */
+  const known: { who: string; at: Vector3; turn: number }[] = [];
+  /** One of the named people stands here, and looks toward a spot. */
+  const meet = (who: string, at: Vector3, toward: Vector3) => known.push({ who, at, turn: Math.atan2(at.x - toward.x, at.z - toward.z) });
   const rounds: Round[] = [];
   const stroll = (from: Vector3, to: Vector3, wide = 1) => rounds.push({ from, to, wide });
   const light = (x: number, y: number, z: number, reach: number, color: number[], power = 1) =>
@@ -168,7 +171,7 @@ function createTools() {
       build("concrete_dark", boxAt(x, foot + 0.4, z, 2, 0.6, 2));
     }
   };
-  return { lamps, vents, crowds, gather, rounds, stroll, light, solid, spots, place, put, built, trim, build, marks, mark, coping, holds, nextBeam, hold, lineUp, blocks, floorAt, pier, carry, main };
+  return { lamps, vents, crowds, gather, known, meet, rounds, stroll, light, solid, spots, place, put, built, trim, build, marks, mark, coping, holds, nextBeam, hold, lineUp, blocks, floorAt, pier, carry, main };
 }
 export type Tools = ReturnType<typeof createTools>;
 

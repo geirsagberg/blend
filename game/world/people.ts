@@ -6,7 +6,10 @@ import { random } from "./place";
 /** Dressed for the terraces, and for the wet streets under them. */
 const SOLAR = ["keeper", "striker", "walker", "bather"];
 const STEAM = ["docker", "stoker", "walker", "bather"];
-export const PEOPLE = [...new Set([...SOLAR, ...STEAM])];
+
+/** Those with a name. Each has a pose of their own and things to carry, from `models/cast.py`. */
+export const NAMED = ["ama", "halibut", "oma"];
+export const PEOPLE = [...new Set([...SOLAR, ...STEAM, ...NAMED])];
 
 /** Up one side of a line and down the other, `wide` meters apart. */
 export type Round = { from: Vector3; to: Vector3; wide: number };
@@ -17,7 +20,7 @@ export type Person = {
   scale: number;
   /** Shifts the clip, so that no two move in step. */
   beat: number;
-  move: "walk" | "run" | "standing_relax" | "fold_arms";
+  move: "walk" | "run" | "standing_relax" | "fold_arms" | "stand";
   round?: Round;
 };
 
@@ -70,6 +73,7 @@ function invite() {
     const round = { from: new Vector3(-end, 38, z - skew), to: new Vector3(roll() * end, 38, z + skew), wide: 1.6 };
     add({ who: i % 2 ? "walker" : "striker", at: round.from, move: "run", round });
   }
+  for (const { who, at, turn } of city.known) people.push({ who, at, turn, scale: 1, beat: 0, move: "stand" });
   return people;
 }
 export const people = invite();
