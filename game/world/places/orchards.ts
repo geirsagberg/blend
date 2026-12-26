@@ -5,12 +5,12 @@ import { AMBER, CITRUS, GRATE, MOSS, RUNOFF, RUST, boxAt, matrixAt, random } fro
 import { part } from "../shapes";
 
 const start = new Vector3(-71, 46, 4);
-const end = new Vector3(-53, 45.7, -1);
+const end = new Vector3(-48, 45.7, -1);
 export const heading = -Math.atan2(end.x - start.x, start.z - end.z);
 /** The landing above the railway where the feeder ends: x, top, z, width and depth. */
-const LANDING = { x: -52.2, top: 42, z: 1, wide: 8.4, deep: 16 };
+const LANDING = { x: -47.2, top: 42, z: 1, wide: 8.4, deep: 16 };
 /** The cistern that waters the beds, on a pier of its own. */
-const CISTERN = { x: -57.1, top: 47, z: 20.4, wide: 4.6 };
+const CISTERN = { x: -51.5, top: 48.6, z: 23.6, wide: 4.6 };
 export const feeder = (t: number, side = 0) =>
   start.clone().lerp(end, t).add(new Vector3(side * Math.cos(heading), -3 * t * (1 - t), -side * Math.sin(heading)));
 
@@ -41,18 +41,18 @@ const shed = [
 ];
 
 /** Low citrus that leans over the railing above the valley. */
-export const hedges = Array.from({ length: 7 }, (_, i) => ({ x: -67.35, y: 39.7, z: 6.6 + i * 2.35, turn: Math.PI / 2 + (i % 2) * Math.PI, scale: .95 + .1 * (i % 3) }));
+export const hedges = Array.from({ length: 7 }, (_, i) => ({ x: -67.35, y: 39.7, z: 6.6 + i * 2.35, turn: Math.PI / 2 + (i % 2) * Math.PI, scale: .95 + .1 * (i % 3) })).concat([-1.3, .9].map(x => ({ x: CISTERN.x + x, y: CISTERN.top - .8, z: CISTERN.z - CISTERN.wide / 2 - .5, turn: 0, scale: .8 })));
 /** Trees in the trough at the corner of the cistern. */
-export const pots = [16.9, 18.7].map((z, i) => ({ x: CISTERN.x - 3.1, y: 45.55, z, turn: 2.2 * i, scale: .74, kind: i }));
+export const pots = [-2.9, -1.3].map((z, i) => ({ x: CISTERN.x - 3.4, y: CISTERN.top - 1.75, z: CISTERN.z + z, turn: 2.2 * i, scale: .66, kind: i }));
 
 export const orchards: Place = {
   name: "orchards",
-  area: [-112, -47.8, -30, 90],
+  area: [-112, -43, -30, 90],
   weather: "afternoon",
-  mood: { above: true, sky: [1.12, 1.24, 1.42], bounce: 1.25, drama: 1.25, haze: .8, lamps: 1, exposure: 1.22 },
+  mood: { above: true, sky: [1.2, 1.4, 1.65], bounce: .95, drama: .85, haze: .55, lamps: 1, exposure: 1.42 },
   views: {
-    eye: { stand: [-71.38, 40, 12.2], yaw: .305, pitch: .04, weather: "afternoon" },
-    wide: { stand: [-56.6, 47, 18.4], yaw: .72, pitch: -.21, weather: "afternoon" },
+    eye: { stand: [-71.38, 40, 12.2], yaw: .305, pitch: .04, weather: "afternoon", at: 1.45 },
+    wide: { stand: [-51.1, 48.6, 21.6], yaw: .64, pitch: -.18, weather: "afternoon", at: 3.9 },
   },
   shapes: {
     "orchards-shed": shed,
@@ -100,16 +100,16 @@ export const orchards: Place = {
     fence(-109.8, 23.8, 41.6, 0);
     fence(-109.8, -21.8, 0, 45.6);
     fence(-68.2, -21.8, 0, 3.8);
-    fence(-68.2, -13, 0, 34.6);
+    fence(-68.2, -13, 0, 37);
 
     // Low citrus grows in a trough hung outside the railing.
     build("orchards_concrete", boxAt(-67.35, 39.72, 13.6, 1.1, .9, 17.4));
     trim("orchards_soil", boxAt(-67.35, 39.74, 13.6, .86, .06, 17.1));
     for (const [x, y, z, turn] of [
       [-67.98, 39.6, -20, 1], [-67.98, 39.6, -10.4, 1], [-67.98, 39.6, -3.2, 1], [-67.98, 39.6, 2.6, 1], [-66.79, 39.6, 9, 1], [-66.79, 39.6, 18.4, 1],
-      [-56.42, 41.7, 6.6, -1], [-56.42, 41.7, 4.4, -1], [-56.42, 41.7, 1.1, -1], [-56.42, 41.7, -3.7, -1],
+      [-51.42, 41.7, 6.6, -1], [-51.42, 41.7, 5.1, -1], [-51.42, 41.7, 1.1, -1], [-51.42, 41.7, -3.7, -1],
     ]) put("orchards-vine", { x, y, z, turn: turn * Math.PI / 2 });
-    for (const [x, z] of [[-55, 9.02], [-52.5, 9.02], [-50, 9.02]]) put("orchards-vine", { x, y: 41.7, z });
+    for (const [x, z] of [[-50.6, 9.02], [-49.2, 9.02], [-46, 9.02]]) put("orchards-vine", { x, y: 41.7, z });
 
     // The landing. A goods train waits below for the bins, and a ladder leads down to it.
     {
@@ -126,7 +126,7 @@ export const orchards: Place = {
       const side = x + wide / 2 + .1;
       for (const s of [-1, 1]) trim("orchards_steel", boxAt(side, top + 1.1, z - .4 + s * .3, .06, top - GROUND, .06));
       for (let y = GROUND + .4; y < top; y += .5) trim("orchards_steel", boxAt(side, y, z - .4, .04, .04, .6));
-      for (const [a, b, turn] of [[-50.4, -4.4, .3], [-49.4, -3.1, -.5]]) put("orchards-bin", { x: a, y: top, z: b, turn });
+      for (const [a, b, turn] of [[-45.4, -4.4, .3], [-44.4, -3.1, -.5]]) put("orchards-bin", { x: a, y: top, z: b, turn });
       for (const at of [-4.5, 2, 6]) mark(RUNOFF, x - wide / 2, top - 1.4, at, 1.6, 2.2, -Math.PI / 2);
     }
 
@@ -138,15 +138,14 @@ export const orchards: Place = {
       build("boards", boxAt(x, top - 3.2, z, wide + .5, .4, wide + .5));
       build("corrugated", boxAt(x, top - .1, z, wide - .1, 3.1, wide - .1));
       build("orchards_timber", boxAt(x, top, z, wide, .14, wide));
-      for (const y of [44, 45.2, 46.4]) trim("orchards_steel", boxAt(x, y, z, wide, .09, wide));
-      fence(west + .1, z - wide / 2 + .1, wide - .2, 0, top, false);
+      for (const y of [top - 3, top - 1.8, top - .6]) trim("orchards_steel", boxAt(x, y, z, wide, .09, wide));
       fence(x + wide / 2 - .1, z - wide / 2 + .1, 0, wide - .2, top, false);
       fence(west + .1, south - .1, wide - .2, 0, top, false);
-      fence(west + .1, z - wide / 2 + .1, 0, wide - 2, top, false);
-      build("orchards_concrete", boxAt(west - .8, 45.6, 17.8, 1.4, .8, 3.8));
-      trim("orchards_soil", boxAt(west - .8, 45.62, 17.8, 1.15, .06, 3.55));
-      for (const b of [17, 18.8]) trim("orchards_steel", boxAt(west, 44.8, b, 3, .16, .16));
-      const foot = new Vector3(-68.3, 40, 22.6), head = new Vector3(west, top, 21.9 - .1);
+      // A trough of citrus guards the two sides towards the valley.
+      build("orchards_concrete", boxAt(west - .85, top - 1.7, z - 2, 1.7, .8, 3.4), boxAt(x, top - .75, z - wide / 2 - .5, wide, .8, 1));
+      trim("orchards_soil", boxAt(west - .85, top - 1.68, z - 2, 1.45, .06, 3.15), boxAt(x, top - .73, z - wide / 2 - .5, wide - .24, .06, .76));
+      for (const b of [z - 3.2, z - .8]) trim("orchards_steel", boxAt(west - .1, top - 2.5, b, 3.2, .16, .16));
+      const foot = new Vector3(-68.3, 40, 0), head = new Vector3(west, top, z + 1.2);
       foot.z = head.z;
       const run = head.x - foot.x, slope = Math.atan2(top - 40, run), long = Math.hypot(run, top - 40);
       const turn = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), slope);
@@ -158,9 +157,9 @@ export const orchards: Place = {
         trim("orchards_enamel", tilted(.05, s * .78, .36, .08));
         trim("orchards_steel", tilted(1.05, s * .78, .06, .06), tilted(.55, s * .78, .04, .04));
         solid.push({ ...tilted(1.05, s * .78, 1, .08), surface: "steel" });
-        for (let i = 0; i <= 5; i++) trim("orchards_steel", boxAt(foot.x + run * i / 5, 41 + (top - 40) * i / 5, foot.z + s * .78, .06, 1.05, .06));
+        for (let i = 0; i <= 8; i++) trim("orchards_steel", boxAt(foot.x + run * i / 8, 41 + (top - 40) * i / 8, foot.z + s * .78, .06, 1.05, .06));
       }
-      for (let i = 0; i < 28; i++) trim("orchards_steel", boxAt(foot.x + run * (i + .5) / 28, 40 + (top - 40) * (i + .75) / 28, foot.z, .33, .05, 1.5));
+      for (let i = 0; i < 40; i++) trim("orchards_steel", boxAt(foot.x + run * (i + .5) / 40, 40 + (top - 40) * (i + .75) / 40, foot.z, .33, .05, 1.5));
       trim("orchards_concrete", tilted(-.4, -.5, .34, .34));
     }
 

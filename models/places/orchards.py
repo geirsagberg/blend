@@ -171,6 +171,18 @@ def shed():
         for s in SIDES:
             p.beam((x, s * 4.42, 3.9), (x, -2, 5.45), .16, "orchards_timber")
             p.beam((x, s * 4.42, 2.45), (x, s * 3, 3.91), .14, "orchards_timber")
+    rng = random.Random(8)
+    for i in range(80):
+        x, y = rng.uniform(-1.3, 3.2), 1 + rng.gauss(0, .2)
+        p.blob((x, y, 1.07 + .13 * rng.random() * max(0, 1 - abs(y - 1) * 2)), (.085, .085, .085), "orchards_fruit", rings=5, sides=7)
+    for z in (1.1, 1.75, 2.4):
+        p.box((1.2, 4.12, z), (6.5, .5, .05), "orchards_timber")
+        for i in range(7):
+            if (i * 3 + round(z * 4)) % 4:
+                p.box((-1.6 + i * .92, 4.1, z + .2), (.62, .4, .34), "orchards_pine")
+                p.box((-1.6 + i * .92, 4.1, z + .38), (.54, .33, .04), "orchards_fruit")
+    for x in (-2, 1.2, 4.4):
+        p.box((x, 4.1, 1.35), (.08, .5, 2.7), "orchards_timber")
     for x, y in ((3.6, -3.9), (0, .8), (3.6, 2)):
         p.tube([(x, y, 3.9), (x, y, 2.7)], .018, "orchards_steel", 6)
         p.tube([(x, y, 2.65), (x, y, 2.85)], [.32, .09], "brass")
@@ -179,22 +191,20 @@ def shed():
 
 
 def rim():
-    """Trailing ground cover and windfall at the bed edge, soil on the +Y side."""
+    """Ivy over the edge of a bed, fallen leaves on the soil and the path. The soil is on the +Y side."""
     p = Part("orchards_rim")
     rng = random.Random(506)
-    for i in range(13):
-        x = rng.uniform(-.84, .84)
-        length = rng.uniform(.14, .54)
-        vine = bezier((x, .36, -.12), (x, -.28, .24), (x, -.05, -.24), (x + rng.uniform(-.17, .17), -.04, -length), 6)
-        p.tube(vine, .008, "orchards_citrus", 4, caps=False)
-        for j, point in enumerate(vine):
-            p.at(*point, rz=rng.uniform(-2, 2), ry=rng.uniform(-.92, 1))
-            p.add([(0, 0, 0), (.047, .038, .03), (.11, 0, -.012), (.047, -.038, .03)], [(0, 3, 2, 1)], "orchards_citrus" if j % 3 else "orchards_shoot")
-        p.at()
-    for i in range(60):
+    for i in range(12):
+        x = rng.gauss(-.35, .3)
+        at = Vector((x, .3, .02))
+        length = rng.uniform(.1, .62) * math.exp(-((x + .35) * 1.6) ** 2)
+        while at.z > -length:
+            leaf(p, at, Vector((rng.uniform(-1, 1), -rng.uniform(.1, .7), rng.uniform(-.7, .5))), rng, rng.uniform(.07, .13), "orchards_shoot" if rng.random() < .3 else "orchards_citrus")
+            at += Vector((rng.uniform(-.05, .05), -.07 if at.y > -.02 else 0, 0 if at.y > -.02 else -.04))
+    for i in range(70):
         soil = i < 46
-        y = rng.uniform(.25, .96) if soil else rng.uniform(-.44, -.03)
-        p.at(rng.uniform(-.94, .94), y, -.095 if soil else -.793, rz=rng.uniform(0, math.tau), scale=rng.uniform(.5, 1.2))
+        y = rng.uniform(.25, .96) if soil else -.03 - abs(rng.gauss(0, .3))
+        p.at(rng.uniform(-.94, .94), y, -.095 if soil else -.793, rz=rng.uniform(0, math.tau), scale=rng.uniform(.4, 1))
         p.add([(0, 0, 0), (.065, .038, .011), (.14, 0, 0), (.065, -.038, .01)], [(0, 3, 2, 1)], rng.choice(["orchards_shoot", "orange", "wood"]))
     return p.build()
 
@@ -237,29 +247,28 @@ def footing(p, x, y, z, wide, deep):
             p.tube([(x + dx * (wide / 2 - .1), y + dy * (deep / 2 - .09), z + .1), (x + dx * (wide / 2 - .1), y + dy * (deep / 2 - .09), z + .2)], .055, "orchards_steel", 6)
 
 
-TURN = math.atan2(18, 5)  # the way the cable leaves, from `feeder` in orchards.ts
+TURN = math.atan2(23, 5)  # the way the cable leaves, from `feeder` in orchards.ts
 
 
 def frame():
     p = Part("orchards_frame")
-    across = Vector((math.cos(TURN), -math.sin(TURN), 0))
+    across, along = Vector((math.cos(TURN), -math.sin(TURN), 0)), Vector((math.sin(TURN), math.cos(TURN), 0))
+    ends = []
     for s in SIDES:
         foot = Vector((s * 1.6, s * 1.2 - .7, .8))
-        top = -s * .5 * across + Vector((0, 0, 5.55))
+        top = -s * .5 * across + s * .42 * along + Vector((0, 0, 5.5))
+        ends.append(foot.lerp(top, .74))
         p.box((foot.x, foot.y, .4), (1.34, 1.34, .8), "orchards_concrete", .84)
         footing(p, foot.x, foot.y, .8, 1.06, .96)
-        girder(p, foot + Vector((0, 0, .06)), top, .56, .5)
-        # Cheeks hold the axle where the leg ends.
+        girder(p, foot + Vector((0, 0, .06)), top, .58, .5)
+        # Cheeks hold the axle where the leg ends, and the wheel turns beside them.
         p.at(top.x, top.y, 0, rz=-TURN)
-        for d in SIDES:
-            p.tube([(d * .2, 0, 5.55), (d * .27, 0, 5.55)], .56, "orchards_enamel", 24)
+        p.tube([(-.3, 0, 5.5), (-.2, 0, 5.5)], .47, "orchards_enamel", 24)
+        p.tube([(.2, 0, 5.5), (.3, 0, 5.5)], .47, "orchards_enamel", 24)
+        p.tube([(-.36, 0, 5.5), (.36, 0, 5.5)], .15, "orchards_steel", 6)
+        wheel(p, 0, 0, 5.5, 1.62)
         p.at()
-    a, b = [foot.lerp(top, .76) for foot, top in ((Vector((s * 1.6, s * 1.2 - .7, .8)), -s * .5 * across + Vector((0, 0, 5.55))) for s in SIDES)]
-    girder(p, a, b, .34, .3)
-    p.at(rz=-TURN)
-    for s in SIDES:
-        wheel(p, s * .5, 0, 5.55, 1.45)
-    p.at()
+    girder(p, *ends, .34, .3)
     return p.build()
 
 
@@ -268,7 +277,7 @@ def receiver():
     footing(p, 0, .6, .5, 1.3, 1.3)
     for s in SIDES:
         for d in SIDES:
-            girder(p, (s * .42, .6 + d * .42, .56), (s * .24, .6 + d * .2, 4.15), .2, .24)
+            girder(p, (s * .5, .6 + d * .5, .56), (s * .28, .6 + d * .24, 4.15), .26, .3)
     for z, w in ((1.5, .82), (2.7, .66), (3.75, .6)):
         for s in SIDES:
             p.box((0, .6 + s * w * .48, z), (w, .06, .2), "orchards_enamel")
@@ -349,11 +358,14 @@ def bin_slats(p, base):
 def carrier():
     p = Part("orchards_carrier")
     for s in SIDES:
-        p.box((s * .5, 0, .04), (.09, .96, .12), "orchards_enamel")
+        p.box((s * .5, 0, .1), (.09, 1.25, .16), "orchards_enamel")
+        p.box((0, s * .42, .06), (1.1, .1, .1), "orchards_enamel")
         for d in SIDES:
-            y = d * .38
+            y = d * .46
             p.tube([(s * .5 - .07, y, .17), (s * .5 + .07, y, .17)], .19, "orchards_track", 14)
-            p.beam((s * .5, y, 0), (s * .55, y, -1), .05, "orchards_track")
+            p.tube([(s * .5 - .1, y, .17), (s * .5 + .1, y, .17)], .06, "orchards_steel", 8)
+            p.beam((s * .5, d * .42, .05), (s * .36, d * .5, -.98), .05, "orchards_track")
+    p.at(rz=math.pi / 2)
     bin_slats(p, -1.76)
     return p.build()
 

@@ -1,7 +1,6 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { paint } from "../look/paint";
-import { PLACES } from "./places";
 
 const loader = new GLTFLoader();
 export const load = async (name: string) => (await loader.loadAsync(`./models/${name}.glb`)).scene;
@@ -18,8 +17,8 @@ export async function scatter(variant: string, places: THREE.Matrix4[], life?: "
   const model = await load(name);
   model.updateMatrixWorld(true);
   const cells = new Map<string, THREE.Matrix4[]>();
-  // Shadows on the hillsides are too far away to see. The models of a place always cast them.
-  const nearRoute = (key: string) => !name.startsWith("hill-") && (key === "" || key.startsWith("0,") || PLACES.some((place) => name.startsWith(`${place.name}-`)));
+  // Shadows on the hillsides are too far away to see.
+  const nearRoute = (key: string) => !name.startsWith("hill-") && (key === "" || key.startsWith("0,"));
   for (const place of places) {
     const key = life ? "" : `${Math.round(place.elements[12] / CELL)},${Math.round(place.elements[14] / CELL)}`;
     cells.set(key, [...(cells.get(key) ?? []), place]);

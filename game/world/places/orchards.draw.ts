@@ -13,6 +13,9 @@ const SHEET = 2048;
 /** The deck on the map: x, z, width and depth. */
 const DECK = [-110, -22, 42, 46] as const;
 
+/** Where more leafy shadows start, in whole meters. */
+const LOADING = [[-65, 1], [-66, 5], [-65, 8], [-67, 11], [-65, 14], [-66, 17], [-70, 19]];
+
 /** The city shadow map is coarser than a leaf, and takes the glass of the next fan for a wall. So the shadows on the paving
  * are drawn once, by the afternoon sun, from the models themselves. One tree of each kind is a stamp for the others. */
 async function shadows(groves: Grove[]) {
@@ -62,12 +65,20 @@ async function shadows(groves: Grove[]) {
     });
   }
   const middle = SHEET / 2 / scale;
+  const stamps: HTMLCanvasElement[] = [];
   for (const { spots, grove } of groves) {
     const stamp = picture();
+    stamps.push(stamp.canvas);
     for (const mesh of grove.group.children) {
       if (mesh instanceof Mesh && /_(citrus|shoot|bark|fruit)$/.test(mesh.material.name)) cast(stamp, mesh.geometry, new Matrix4(), -.67, -middle, -middle);
     }
     for (const { elements: e } of spots) sheet.drawImage(stamp.canvas, (e[12] - DECK[0] - middle) * scale, (e[14] - DECK[1] - middle) * scale);
+  }
+  // The hedge outside the railing breaks the light over the loading bay a little further than its height would.
+  sheet.globalAlpha = .82;
+  for (const [x, z] of LOADING) {
+    const stamp = stamps[(x + z) & 1];
+    sheet.drawImage(stamp, (x - DECK[0] - middle) * scale, (z - DECK[1] - middle) * scale);
   }
   const map = new CanvasTexture(sheet.canvas);
   map.flipY = false;
@@ -88,7 +99,7 @@ function paving(map: CanvasTexture) {
       .replace("#include <aomap_fragment>", `
         vec2 leafy = (vWorld.xz - vec2(${DECK[0]}., ${DECK[1]}.)) / vec2(${DECK[2]}., ${DECK[3]}.);
         float sunny = texture(uDapples, leafy + vec2(.0010, .0006) * vec2(sin(uSway), sin(uSway * 1.6 + vWorld.x))).r;
-        reflectedLight.directDiffuse *= sunny; reflectedLight.directSpecular *= sunny;`);
+        reflectedLight.directDiffuse *= sunny * 3.1; reflectedLight.directSpecular *= sunny; reflectedLight.indirectDiffuse *= .62;`);
   };
   stone.customProgramCacheKey = () => "orchards paving";
   const path = new Mesh(new PlaneGeometry(DECK[2], DECK[3]).rotateX(-Math.PI / 2).translate(-89, 40, 1), stone);
@@ -102,7 +113,7 @@ export async function drawOrchards(): Promise<Drawing> {
     mesh.castShadow = mesh.receiveShadow = true;
     world.add(mesh);
   };
-  for (const side of [-.5, .5]) tube(Array.from({ length: 17 }, (_, i) => feeder(i / 16, side)), .036, "cable");
+  for (const side of [-.5, .5]) tube(Array.from({ length: 17 }, (_, i) => feeder(i / 16.5 - .02, side)), .036, "cable");
   const rail = new CatmullRomCurve3([[-104, 21], [-84, 21], [-76, 20], [-72.96, 16], [-72.58, 10], [-77, 6], [-77, 1]].map(([x, z]) => new Vector3(x, 40, z)));
   for (const side of [-.3, .3]) {
     const points = rail.getPoints(64).map((point, i) => point.addScaledVector(rail.getTangent(i / 64).cross(new Vector3(0, 1, 0)), side));
