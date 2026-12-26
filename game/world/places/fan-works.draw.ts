@@ -118,14 +118,14 @@ void main() {
   // Dusk from the mouth, and what little light the walls throw back.
   float front = smoothstep(4., 33., p.z);
   vec3 dusk = mix(vec3(1.2, 1., .8) * dot(uAirLight, vec3(.33)), uAirLight, .35) * mix(.02, .26, front);
-  vec3 warm = vec3(.040, .031, .022) * exp(-max(0., -p.z) * .012);
+  vec3 warm = vec3(.032, .029, .031) * exp(-max(0., -p.z) * .012);
 
 #ifdef WHITE
   c = vec3(2.1, 1.75, 1.05) * mix(1., .55, smoothstep(60., 160., -p.z));
 #elif defined(LAMP)
   // A bright thread inside, and glass that glows amber around it.
   float core = pow(max(0., dot(N, V)), 2.5);
-  c = mix(vec3(1., .30, -.06), vec3(2.4, 1.15, -.02), core * core * core);
+  c = mix(vec3(.9, .26, -.07), vec3(2.6, 1.0, -.16), core * core * core);
 #elif defined(WATER)
   float h = swell_(p.xz, uTime, true);
   const float E = .16;
@@ -145,15 +145,15 @@ void main() {
     if (p.z < -7.) hit = p + R * 6.;
     float d = length((hit.xy - SOURCE.xy) * vec2(.8, .7));
     float past = p.z > 0. ? beam(p + R * (-p.z / R.z)) : 1.;
-    float shown = exp(-d * d / mix(420., 150., inside)) * mix(1.9, smoothstep(-9., 6., p.x), inside) * past * step(length(hit.xy), 34.);
-    c += gold * shown * mix(.05 + fresnel, .008 + 1.3 * fresnel, inside) * mix(6., 3.6, inside) * smoothstep(.45, .64, glint) * mix(1., smoothstep(9., 26., away), inside);
+    float shown = exp(-d * d / mix(620., 170., inside)) * mix(1.9, smoothstep(-9., 6., p.x), inside) * past * step(length(hit.xy), 34.);
+    c += mix(vec3(1., .37, -.12), gold, inside) * shown * mix(.05 + fresnel, .008 + 1.3 * fresnel, inside) * mix(9., 5.2, inside) * smoothstep(.45, .64, glint) * mix(1., smoothstep(9., 26., away), inside);
   }
   float lit = glowAt(p + vec3(0., 1., 0.));
   c += gold * lit * .16 * pow(max(0., dot(N, normalize(SOURCE - p))), 6.);
   // Foam lies on the crests, trails down their backs, and piles up along the walls.
   float shore = inside * smoothstep(5.5, .6, sqrt(max(0., 31.7 * 31.7 - p.y * p.y)) - abs(p.x));
   float rim = (1. - inside) * smoothstep(11., 2., p.z - 28. - 27. * smoothstep(33., 47., -p.x) + .33 * max(0., p.x - 46.)) * smoothstep(20., 30., abs(p.x) + 6.);
-  float crest = smoothstep(mix(.0, -.05, inside), .9, h) * .9 + .8 * max(shore, rim);
+  float crest = smoothstep(mix(.0, -.1, inside), mix(.9, .75, inside), h) * .9 + .8 * max(shore, rim);
     float long_ = cloud(vec3(p.x * .24, p.z * .9 + uTime * .3, uTime * .15)).g;
   float torn = long_ * .34 + lace.r * .22 + fine.r * .24 + crumb.r * .20;
   float foam = smoothstep(.0, .22, crest * .62 + torn - .80);
@@ -219,7 +219,10 @@ void main() {
   #endif
   float near_ = glowAt(p);
   #ifdef CASING
-    near_ *= mix(.30, .75, smoothstep(-34., -8., p.z) * smoothstep(-14., 4., p.y));
+    near_ *= mix(.16, .75, smoothstep(-34., -8., p.z) * smoothstep(-14., 4., p.y));
+  #endif
+  #ifdef WALL
+    near_ *= .6;
   #endif
   float facing = max(0., dot(N, lead)), wrap = max(0., dot(N, lead) * .6 + .4);
   c = base * (dusk * (1.3 + .9 * N.z) + warm * (5.5 + 4. * N.y));
@@ -244,7 +247,7 @@ void main() {
   #ifdef CASING
     // Long lamps at the shoulder of the tunnel light the ribs around them.
     float turn_ = atan(p.y, p.x + max(0., -p.z - 52.) * .3) - 2.62; turn_ -= 6.28318 * step(3.14159, abs(turn_)) * sign(turn_);
-    c += base * vec3(1., .84, .56) * (.9 * exp(-turn_ * turn_ * 1.6) + .08) * smoothstep(-2., -14., p.z) * (.45 + 1.1 * abs(N.z)) * 1.5;
+    c += base * vec3(1., .92, .82) * (.9 * exp(-turn_ * turn_ * 1.6) + .08) * smoothstep(-2., -14., p.z) * (.45 + 1.1 * abs(N.z)) * 1.5;
   #endif
   for (int i = 0; i < ${LAMPS.length}; i++) {
     vec3 to = uLampAt[i] - p; float d2 = dot(to, to);
@@ -257,12 +260,12 @@ void main() {
     vec2 grid = abs(fract(local.xz * vec2(15., 15.)) - .5);
     float bars = smoothstep(.35, .43, max(grid.x, grid.y)), fade = smoothstep(4., 16., away);
     bars = mix(bars, .5, fade);
-    c *= mix(.08, .8, bars);
+    c *= mix(.06, .55, bars);
     vec3 up_ = normalize(vec3((fleck - 1.) * .10, 1., (rust - 1.) * .10));
     vec3 L = reflect(-V, up_), aim = normalize(vec3(mix(p.x, SOURCE.x, -.1), 1., -9.) - p);
     vec2 miss = vec2(atan(L.x, -L.z) - atan(aim.x, -aim.z), 0.);
-    float streak = exp(-miss.x * miss.x * 34.) * smoothstep(-.1, .5, L.y + .3);
-    c += gold * streak * bars * (1. + 3. * fleck * patchy) * smoothstep(31., 10., p.z) * smoothstep(26., 6., away) * step(.5, N.y);
+    float streak = exp(-miss.x * miss.x * 110.) * smoothstep(-.1, .5, L.y + .3);
+    c += gold * streak * bars * (1.4 + 4. * fleck * patchy) * smoothstep(31., 10., p.z) * smoothstep(26., 6., away) * step(.5, N.y);
     for (int i = 0; i < ${LAMPS.length}; i++) {
       vec3 to = uLampAt[i] - p; if (dot(to, to) > 200.) continue;
       vec3 h_ = normalize(to) + V; vec2 s = h_.xz / h_.y - up_.xz;
@@ -273,7 +276,7 @@ void main() {
   // The tunnel fades into gray damp air.
   float deep = max(0., -p.z);
   #ifndef WHITE
-    c = mix(c, vec3(.046, .041, .034), (1. - exp(-deep * .012)) * .45);
+    c = mix(c, vec3(.040, .038, .039), (1. - exp(-deep * .012)) * .45);
   #endif
   color = vec4(c, 1.);
   N = N * basis;
@@ -327,6 +330,8 @@ void main() {
   float z0 = (NEAR_ - eye.z) / dir.z, z1 = (FAR_ - eye.z) / dir.z;
   t0 = max(t0, min(z0, z1)); t1 = min(t1, max(z0, z1));
   if (t1 <= t0) discard;
+  // Seen from the harbor, the damp air on the way turns the glow amber and fills the whole ring with it.
+  float outside = smoothstep(34., 62., eye.z);
   float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));
   const int STEPS = 30;
   float step_ = (t1 - t0) / float(STEPS), clear_ = 1.; vec3 light = vec3(0.);
@@ -334,6 +339,7 @@ void main() {
     vec3 q = eye + dir * (t0 + (float(i) + jitter) * step_);
     float spray, smoke, d = body(q, spray, smoke);
     if (d + spray + smoke < .0004) continue;
+    d += .0045 * outside * smoothstep(30., 6., q.z); spray *= 1. + 1.6 * outside;
     float glow = glowAt(q);
     vec3 e = q - SOURCE; float heart = exp(-dot(e, e) / 190.);
     // Billows shade themselves: it is darker where there is more mist on the way to the light.
@@ -341,13 +347,14 @@ void main() {
     float veil = exp(-3. * smoothstep(.42, .70, cloud(s_ * 2.2).r));
     vec3 f_ = q - vec3(-4., 6., -13.); heart = max(heart, .8 * exp(-dot(f_, f_) / 190.));
     float hot = (glow * 1.2 + heart * 4.4) * (.16 + 1.1 * veil);
-    vec3 lit = mix(vec3(1., .30, -.07), gold, smoothstep(.2, 2.6, hot)) * hot + vec3(.02, .017, .013) + uAirLight * .12 * smoothstep(0., 34., q.z);
+    vec3 lit = mix(mix(vec3(.74, .48, .22), vec3(1., .36, -.04), outside), gold, smoothstep(.1, 1.9, hot)) * hot + vec3(.02, .017, .013) + uAirLight * .12 * smoothstep(0., 34., q.z);
     vec3 white = gold * glow * .5 + vec3(.055, .050, .042) + uAirLight * .55 * smoothstep(0., 30., q.z);
     float total = d + spray + smoke, through = exp(-total * step_);
-    light += clear_ * (1. - through) * (lit * d + white * spray + (gold * glow * .06 + vec3(.040, .033, .025)) * smoke) / total;
+    light += clear_ * (1. - through) * (lit * d + white * spray + (gold * glow * .06 + vec3(.036, .032, .029)) * smoke) / total;
     clear_ *= through;
     if (clear_ < .02) break;
   }
+  light *= mix(vec3(1.), vec3(1.1, .86, 1.5), outside);
   // Bright yellow stays yellow instead of bleaching.
   light /= 1. + .6 * max(0., light.r - .9);
   c = vec4(light, 1. - clear_);
@@ -371,7 +378,7 @@ export async function drawFanWorks(): Promise<Drawing> {
     },
   });
   const materials: Record<string, THREE.Material> = {
-    fan_plate: material("#3a3536", 0.35, "CASING", "PLATES"), fan_rib: material("#4d4541", 0.4, "CASING"), fan_wall: material("#4b433c", 0.8, "WALL"), fan_stone: material("#4a4640", 0.5),
+    fan_plate: material("#3a3536", 0.35, "CASING", "PLATES"), fan_rib: material("#4d4541", 0.4, "CASING"), fan_wall: material("#484543", 0.8, "WALL"), fan_stone: material("#4a4640", 0.5),
     steel: material("#352d27", 0.8), frame: material("#2a2627", 0.6), brass: material("#2c2119", 1.7), zinc: material("#6b645a", 1),
     grating: material("#3b3430", 1, "GRATE"), glaze: material("#8b8272", 1.6), ceramic: material("#fff", 1, "WHITE"), lamp: material("#fff", 1, "LAMP"),
   };

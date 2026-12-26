@@ -2,8 +2,8 @@
 
 Feet in meters (x, y, z).
 
-- [Mouth](mouth.webp) (−73, −24, −468). Look across the water at the left headland.
-- [Catwalk](catwalk.webp) (−111, −5, −562). Look into the duct along the right wall.
+- [Mouth](mouth.webp) (−82, −21, −501). Look across the water at the left headland.
+- [Catwalk](catwalk.webp) (−110, −5, −562). Look into the duct along the right wall.
 
 The bore runs from (−120, 2, −535) to (−215, 2, −582.5). Both points lie on its axis.
 Measure depth from the mouth. The floor dips to y −28. Sea at y −27 rolls in under the fan.
@@ -24,5 +24,5 @@ One yellow light in a shaft 45 m in catches the steam behind the blades. Keep th
 
 ## Run
 
-Vault the shore rail onto the gallery. Leap the 3 m gap. Climb the fixed ring flange at the side bore.
+Take the gangway from the mole into the mouth. Swing under the crane rail to the broken lower gallery at y −17 and leap its break. Follow the wall out, climb the stair up the cliff and come back in along the upper gallery. Leap the 3 m gap there.
 Leave out walkways on moving parts, a bridge across the blades and lights of any other color.
