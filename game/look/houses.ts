@@ -74,7 +74,7 @@ export const HOUSE_WALL = /* glsl */ `
   float rise = f.y - base - (onStair ? 1.6 : 0.), storey = ground ? 0. : 1. + floor(rise / 3.2), foot = ground ? 0. : base + (onStair ? 1.6 : 0.) + (storey - 1.) * 3.2;
   float tall = ground ? base : 3.2, y = f.y - foot;
   float h = hash(vec3(column + 7. * side, storey, seed * 77.)), hc = hash(vec3(column, 5. + side, seed * 31.));
-  vec4 o = vec4(0., 9., 9., 99.); vec2 grid = vec2(.5, .62); float lit = 0., power = 1.; bool works = false, planks = false;
+  vec4 o = vec4(0., 9., 9., 99.); vec2 grid = vec2(.5, .62); float lit = 0., power = 1.; bool works = false, planks = false, sealed = style == 0;
   float topStorey = 1. + floor((high - base - .5) / 3.2) - 1.;
   if (style == 1) {
     if (ground) { o = vec4(each * .5 - .42, .95, 2.75, 99.); grid = vec2(.75, 3.); lit = step(1. - awake * 1.4, h); planks = h < .3; }
@@ -102,6 +102,8 @@ export const HOUSE_WALL = /* glsl */ `
       if (column == stair) { o = vec4(1.2, .1, 2.6, 99.); planks = true; }
       else { o = vec4(.72, .9, 1.95, .5); grid = vec2(.36, .45); lit = step(.45, h); }
     }
+    // The other floors only need air. Some of their small windows were bricked up when the walls grew warm.
+    else if (!ground && count > 1.) { o = vec4(.42, 1.25, 2.05, .5); grid = vec2(.42, .4); sealed = h < .34; lit = step(1. - awake * .5, fract(h * 31.)); }
   } else if (style == 5) {
     x = f.x - wide * .5; y = f.y; foot = 0.; tall = high; h = fract(seed * 91. + side * .3);
     float r = clamp(high * .17, .45, .95);
@@ -113,11 +115,19 @@ export const HOUSE_WALL = /* glsl */ `
   else if (hc < .4 && !ground) { o = vec4(1.1, .7, 2.2, 1.4); }
   if (style < 5 && foot + tall > high + .1) o.x = 0.;
 
+  // Between its piers a plain wall is thinner, in tall panels under a row of small arches.
+  if (style == 0 || style == 4) {
+    float crest = high - (style == 4 ? 4.6 : 1.7), arches = abs(fract(x / .8 + .5) - .5) * .8;
+    vec2 panel = vec2(each * .5 - .5 - abs(x), min(f.y - base - .35, crest + sqrt(max(0., .14 - arches * arches)) - .37 - f.y));
+    float sunk = min(panel.x, panel.y), in_ = smoothstep(-soft, soft, sunk);
+    wall *= mix(1.12, .74, in_) * (1. - .55 * in_ * smoothstep(.22 + soft, .0, sunk));
+  }
+
   float hole = o.x < .05 ? 9. : opening(vec2(x, y), o);
   if (style == 5 && o.w < .01) hole = length(vec2(x, y - o.z)) - o.x;
   float inside = smoothstep(soft, -soft, hole);
   // Dressed stone around it, bright where rain runs off the sill, and a stain under that.
-  float trim_ = style == 6 ? 0. : smoothstep(.17 + soft, .17 - soft, hole) * (style == 2 || style == 0 ? .35 : 1.);
+  float trim_ = style == 6 ? 0. : smoothstep(.17 + soft, .17 - soft, hole) * (style == 2 || sealed ? .35 : 1.);
   wall = mix(wall, stone * 1.25, trim_ * step(y, o.y + tall));
   if (o.x > .05 && style < 5) {
     float sill = smoothstep(soft, -soft, max(abs(y - o.y + .09) - .08, abs(x) - o.x - .24)) * step(.1, o.y);
@@ -127,7 +137,7 @@ export const HOUSE_WALL = /* glsl */ `
   diffuseColor.rgb = wall;
   if (hole < soft) {
     // Look into the opening: the brick beside it first, then the glass or the boards at its back.
-    float deep = style == 6 ? .1 : style == 0 ? .1 : .26; vec2 q = vec2(x, y) - slant * deep;
+    float deep = style == 6 ? .1 : sealed ? .1 : .26; vec2 q = vec2(x, y) - slant * deep;
     float back = opening(q, o); if (style == 5 && o.w < .01) back = length(q - vec2(0., o.z)) - o.x;
     float glass = smoothstep(soft, -soft, back), rimmed = smoothstep(-.075 - soft, -.075 + soft, back);
     vec2 bars = abs(fract(q / grid + .5) - .5) * grid;
@@ -135,7 +145,7 @@ export const HOUSE_WALL = /* glsl */ `
     float shade_ = mix(.35, 1., smoothstep(0., .5, o.z - q.y + .3));
     vec3 behind = brick * .8;
     vec3 glow_ = vec3(0.);
-    if (style == 0) behind = brick * .7 * shade_;
+    if (sealed) behind = brick * .7 * shade_;
     else if (planks) {
       float plank = smoothstep(.015 + soft, 0., abs(fract(q.x / .24 + .5) - .5) * .24);
       vec3 dye = fract(seed * 29.) < .65 ? vec3(.040, .092, .076) : vec3(.098, .062, .038);
@@ -169,14 +179,20 @@ export const SLATES = /* glsl */ `
   float h = hash(vec3(k, 7.)), h2 = fract(h * 57.);
   float gap = smoothstep(.02 + soft, .004, min(r.x, size.x - r.x)), lip = smoothstep(.03 + soft, .005, r.y), lit_ = smoothstep(.10 + soft, .04, r.y) - lip;
   vec3 slate = mix(vec3(.024, .030, .040), vec3(.054, .061, .072), h) * mix(1., .8 + .5 * h2, .6);
-  // Broad stains, and moss where the water lingers.
+  // Broad stains, and moss where the water lingers. It starts in the joints and creeps out over the slates.
   slate *= mix(.65, 1.35, patches);
-  slate = mix(slate, vec3(.040, .044, .018), smoothstep(.56, .70, 1. - patches) * .55);
+  float damp_ = smoothstep(.46, .66, 1. - patches), tuft = noise(vSpot * 7.) * .6 + noise(vSpot * 23.) * .4;
+  float moss = damp_ * smoothstep(.62, .40, tuft + .55 * smoothstep(0., .16, min(min(r.x, size.x - r.x), min(r.y, size.y - r.y))) - .25 * damp_);
   diffuseColor.rgb = slate * mix(1., tone.g, .7) * (1. - show * .7 * max(gap, lip)) * (1. + show * 1.5 * lit_);
+  diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.030, .036, .010), vec3(.085, .090, .024), noise(vSpot * 31.)), moss * .85);
   bumpN = normalize(bumpN + show * (across * (h - .5) * .16 + up_ * ((h2 - .5) * .16 - lit_ * .5)));
   roughHere = mix(.26, .5, fract(h * 13.)) + roughTone * .5;
+  // A few slates are worn as smooth as glass, and flash when the sun is low.
+  float sleek = step(.92, fract(h * 91.)) * (1. - moss) * (1. - show * max(gap, lip));
+  roughHere = mix(roughHere, .13, sleek); metalHere = mix(metalHere, .35, sleek); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.12, .125, .13), sleek * .6);
+  roughHere = mix(roughHere, .9, moss);
   // It rains so often here that water always lies on the level roofs.
-  pooled = level_ ? smoothstep(.49, .55, patches + (h - .5) * .10) * (1. - show * .7 * lip) : 0.;
+  pooled = level_ ? smoothstep(.55, .60, patches + (h - .5) * .10) * (1. - show * .7 * lip) * (1. - moss) : 0.;
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.42, .44, .47), pooled * .55); metalHere = mix(metalHere, 1., pooled * .8);
 }
 `;

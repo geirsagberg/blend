@@ -31,12 +31,16 @@ export const HOUSE_SHAPES: Record<string, Shape[]> = {
   "house-main": [part("ceramic", 0, 0.75, 0, 1.1, 1.3, 5), part("ceramic", 0, -0.4, 2.9, 1.1, 2.4, 1.1)],
 };
 
+/** What the bricks of a house are called, by the number that its front knows them by. */
+export const BRICKS = ["brick_soot", "brick_house", "brick_dark", "brick_blue", "brick_tan"];
+export type Look = Pick<Front, "seed" | "brick" | "awake">;
+
 const UP = new Vector3(0, 1, 0);
 const WALL_TOP = 0.9;
 /** Points along the cable that Pim rides, hanging up to 6 m under it. */
 const cable = Array.from({ length: Math.ceil(orchardLine.ride.length / 3) }, (_, i) => orchardLine.ride.at(i * 3, new Vector3()));
 /** The upright box around a box that may be turned. */
-function around({ center, half, turn }: Box) {
+export function around({ center, half, turn }: Box) {
   const reach = new Vector3();
   for (const axis of ["x", "y", "z"] as const) {
     const side = new Vector3();
@@ -46,6 +50,37 @@ function around({ center, half, turn }: Box) {
   }
   return { min: center.clone().sub(reach), max: center.clone().add(reach) };
 }
+
+/** Fronts on the four sides of an upright box, from `foot` to `head`. */
+export function upright(x: number, z: number, w: number, d: number, foot: number, head: number, front: (side: number) => number, look: Look) {
+  for (let side = 0; side < 4; side++) {
+    const a = (side * Math.PI) / 2;
+    const [size, out] = side % 2 ? [d, w / 2] : [w, d / 2];
+    const [across, ahead] = [new Vector3(Math.cos(a), 0, -Math.sin(a)), new Vector3(Math.sin(a), 0, Math.cos(a))];
+    const at = (s: number, y: number) => new Vector3(x, y, z).addScaledVector(ahead, out).addScaledVector(across, (s * size) / 2);
+    const tall = head - foot;
+    fronts.push({ corners: [at(-1, foot), at(1, foot), at(1, head), at(-1, head)], at: [[0, 0], [size, 0], [size, tall], [0, tall]], size: [size, tall], front: front(side), ...look });
+  }
+}
+/** A level coping. From close by it is a row of stones, worn unlike each other. */
+export function coped(box: Box, roll: () => number, { trim }: Pick<Tools, "trim">) {
+  trim(box.surface, box);
+  const along = box.half.x > box.half.z ? "x" : "z";
+  const count = Math.max(1, Math.round((box.half[along] * 2) / 0.95));
+  for (let i = 0; i < count; i++) {
+    // Here and there one is missing.
+    if (roll() < 0.03) continue;
+    const half = box.half.clone();
+    half[along] = box.half[along] / count - 0.012;
+    half[along === "x" ? "z" : "x"] += 0.012 + roll() * 0.022;
+    half.y += 0.012 + roll() * 0.014;
+    const offset = new Vector3();
+    offset[along] = ((i + 0.5) / count - 0.5) * box.half[along] * 2;
+    dressing.push({ ...box, half, center: offset.applyQuaternion(box.turn).add(box.center) });
+  }
+}
+/** A cushion of moss at the foot of a wall. */
+export const mossy = (place: Matrix4, wide: number, deep: number) => dressing.push(part("moss", 0, 0.01, deep / 2 - 0.08, wide, 0.06, deep)(place), part("moss", wide * 0.12, 0.03, deep / 4 - 0.08, wide * 0.6, 0.1, deep / 2)(place));
 
 export function buildHouses(tools: Tools, blocks: Box[]) {
   const standing = tools.solid.map(around);
@@ -97,27 +132,17 @@ function house({ build, trim, solid, vents, light }: Tools, block: Box, roll: ()
           ? pick(["warehouse", "gables"], ["warehouse", "gables"], ["homes", "gables"], ["store", "flat"])
           : pick(["homes", "mansard"], ["homes", "mansard"], ["homes", "flat"], ["store", "flat"], ["warehouse", "gables"], ["homes", "hip"]);
   const brick = kind === "homes" ? pick(0, 1, 1, 2, 4) : kind === "workshop" ? pick(0, 0, 1) : pick(0, 1, 2, 3);
-  const bricks = ["brick_soot", "brick_house", "brick_dark", "brick_blue", "brick_tan"][brick];
+  const bricks = BRICKS[brick];
   /** Few are awake, and some of them are busy. */
   const awake = roll() < 0.25 ? 0.04 : 0.12 + 0.2 * roll();
 
   // ---------------------------------------------------------------- walls
   const wall = (corners: Vector3[], at: [number, number][], size: [number, number], front: number) => fronts.push({ corners, at, size, front, seed: (seed + fronts.length * 0.137) % 1, brick, awake });
-  /** The four sides of an upright box, from `foot` to `head`. */
-  const walls = (x: number, z: number, w: number, d: number, foot: number, head: number, front: (side: number) => number, own = seed) => {
-    for (let side = 0; side < 4; side++) {
-      const a = (side * Math.PI) / 2;
-      const [size, out] = side % 2 ? [d, w / 2] : [w, d / 2];
-      const [across, ahead] = [new Vector3(Math.cos(a), 0, -Math.sin(a)), new Vector3(Math.sin(a), 0, Math.cos(a))];
-      const at = (s: number, y: number) => new Vector3(x, y, z).addScaledVector(ahead, out).addScaledVector(across, (s * size) / 2);
-      const tall = head - foot;
-      fronts.push({ corners: [at(-1, foot), at(1, foot), at(1, head), at(-1, head)], at: [[0, 0], [size, 0], [size, tall], [0, tall]], size: [size, tall], front: front(side), seed: own, brick, awake });
-    }
-  };
+  const look = { seed, brick, awake };
   // A long house turns its narrow ends to its neighbors, and some of those are blank.
   const blank = [0, 1, 2, 3].map((side) => kind !== "workshop" && (side % 2 ? deep : wide) <= short + 0.1 && roll() < 0.35);
   const frontOf = (side: number) => (blank[side] ? FRONTS.blind : FRONTS[kind]);
-  walls(center.x, center.z, wide, deep, GROUND, top, frontOf);
+  upright(center.x, center.z, wide, deep, GROUND, top, frontOf, look);
   solid.push({ ...block, surface: "brick" });
   const stone = kind === "homes" || kind === "store" ? "stone_house" : bricks;
   /** A ledge all the way around, its top at `y`. */
@@ -178,6 +203,9 @@ function house({ build, trim, solid, vents, light }: Tools, block: Box, roll: ()
   /** Builds a box that is given in the turned map, from the top of the walls. */
   const raise = (surface: string, x: number, y: number, z: number, w: number, h: number, d: number, tip = 0) => build(surface, part(surface, x, y, z, w, h, d, tip)(frame));
   const dress = (surface: string, x: number, y: number, z: number, w: number, h: number, d: number, tip = 0) => trim(surface, part(surface, x, y, z, w, h, d, tip)(frame));
+  /** Chance for wear and tear, apart from the one that shapes the house. */
+  const wear = random(Math.round(seed * 1e6));
+  const cope = (x: number, y: number, z: number, w: number, h: number, d: number) => coped(part("house_coping", x, y, z, w, h, d)(frame), wear, { trim });
   /** Solid, but drawn by something else. */
   const fill = (surface: string, x: number, y: number, z: number, w: number, h: number, d: number, tip = 0) => solid.push(part(surface, x, y, z, w, h, d, tip)(frame));
   const smoke = (x: number, y: number, z: number, size: number) => vents.push({ at: here(x, y, z), size, rise: 4 + size });
@@ -201,8 +229,9 @@ function house({ build, trim, solid, vents, light }: Tools, block: Box, roll: ()
     for (const s of [-1, 1]) {
       raise(bricks, s * (w / 2 - 0.2), level + edge / 2 - 0.1, 0, 0.4, edge, d);
       raise(bricks, 0, level + edge / 2 - 0.1, s * (d / 2 - 0.2), w - 0.8, edge, 0.4);
-      dress("house_coping", s * (w / 2 - 0.2), level + edge - 0.13, 0, 0.6, 0.13, d + 0.2);
-      dress("house_coping", 0, level + edge - 0.13, s * (d / 2 - 0.2), w - 0.6, 0.13, 0.6);
+      cope(s * (w / 2 - 0.2), level + edge - 0.03, 0, 0.6, 0.16, d + 0.2);
+      cope(0, level + edge - 0.03, s * (d / 2 - 0.2), w - 0.6, 0.16, 0.6);
+      for (let n = 1 + Math.floor(w / 5); n > 0; n--) mossy(new Matrix4().makeRotationY(s > 0 ? Math.PI : 0).setPosition((wear() - 0.5) * (w - 2), level + 0.1, s * (d / 2 - 0.4)).premultiply(frame), 0.5 + wear() * 2.4, 0.16 + wear() * 0.4);
     }
   };
   /** What people put on a level roof: a tank, skylights, chimneys in the wall and a hut over the stair. */
@@ -312,8 +341,8 @@ function house({ build, trim, solid, vents, light }: Tools, block: Box, roll: ()
     for (const s of [-1, 1]) {
       raise(bricks, 0, 0.35, s * (short / 2 - 0.2), long, 0.7, 0.4);
       raise(bricks, s * (long / 2 - 0.2), 0.35, 0, 0.4, 0.7, short - 0.8);
-      dress("house_coping", 0, 0.76, s * (short / 2 - 0.2), long + 0.2, 0.13, 0.6);
-      dress("house_coping", s * (long / 2 - 0.2), 0.76, 0, 0.6, 0.13, short - 0.6);
+      cope(0, 0.76, s * (short / 2 - 0.2), long + 0.2, 0.13, 0.6);
+      cope(s * (long / 2 - 0.2), 0.76, 0, 0.6, 0.13, short - 0.6);
     }
   }
 
@@ -376,7 +405,7 @@ function house({ build, trim, solid, vents, light }: Tools, block: Box, roll: ()
     if (!small && d > 7 && kind !== "store" && clear(x, 0, w, 6, d)) {
       const at = here(x, 0, 0);
       const [aw, ad] = wide >= deep ? [w, d] : [d, w];
-      walls(at.x, at.z, aw, ad, top, top + 4, () => FRONTS.blind, (seed + 0.31) % 1);
+      upright(at.x, at.z, aw, ad, top, top + 4, () => FRONTS.blind, { ...look, seed: (seed + 0.31) % 1 });
       claim(x, 0, w, 6, d);
       fill("brick", x, 2, 0, w, 4, d);
       raise("slates", x, 4.05, 0, w + 0.5, 0.22, d + 0.5);
