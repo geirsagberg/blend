@@ -208,7 +208,7 @@ function land({ place, put, solid }: Tools) {
     if (y > 0 || side) put(roll() < 0.6 ? "weir-oak" : "hill-scrub", { x: p.x, y: y + h - 0.8, z: p.z, turn: roll() * 6, scale: 0.6 + roll() * 0.3 });
   }
   // Rock breaks out of the water along the headland.
-  for (let x = 65; x < 90; x += 2.6) {
+  for (let x = 65; x < 86; x += 2.6) {
     const z = -610.5 - (90 - x) * 0.13 + roll();
     const y = ground(x, z);
     rock(x, Math.max(-28, y), z, 3.4 + roll() * 2.4, 0.8 + roll() * 2.4, 3.2 + roll() * 2);
