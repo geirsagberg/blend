@@ -1,11 +1,12 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { paint } from "../look/paint";
+import { PLACES } from "./places";
 
 const loader = new GLTFLoader();
 export const load = async (name: string) => (await loader.loadAsync(`./models/${name}.glb`)).scene;
 
-const CLOTH = new Set(["awning", "awning_gold", "indigo", "coral", "teal_cloth", "purple", "cream"]);
+const CLOTH = new Set(["linen", "sheet_red", "awning", "awning_gold", "indigo", "coral", "teal_cloth", "purple", "cream"]);
 
 /** Copies further apart than this are drawn separately, so that those out of view cost nothing. */
 const CELL = 130;
@@ -17,8 +18,8 @@ export async function scatter(variant: string, places: THREE.Matrix4[], life?: "
   const model = await load(name);
   model.updateMatrixWorld(true);
   const cells = new Map<string, THREE.Matrix4[]>();
-  // Shadows on the hillsides are too far away to see.
-  const nearRoute = (key: string) => key === "" || key.startsWith("0,");
+  // Shadows on the hillsides are too far away to see. The models of a place always cast them.
+  const nearRoute = (key: string) => key === "" || key.startsWith("0,") || PLACES.some((place) => name.startsWith(`${place.name}-`));
   for (const place of places) {
     const key = life ? "" : `${Math.round(place.elements[12] / CELL)},${Math.round(place.elements[14] / CELL)}`;
     cells.set(key, [...(cells.get(key) ?? []), place]);
@@ -28,7 +29,7 @@ export async function scatter(variant: string, places: THREE.Matrix4[], life?: "
     if (!(node instanceof THREE.Mesh)) return;
     const made = (node.material as THREE.Material).name;
     const surface = wall && made === "brick" ? wall : made;
-    const material = paint(surface, { flaps: name === "washing" && CLOTH.has(surface), catch: surface === "rail", rides: name.startsWith("train"), runs: life === "runs", own: !!life || surface === "pane" || surface === "window" });
+    const material = paint(surface, { flaps: name.includes("washing") && CLOTH.has(surface), catch: surface === "rail", rides: name.startsWith("train"), runs: life === "runs", own: !!life || surface === "pane" || surface === "window" });
     for (const [cell, spots] of cells) {
       const mesh = new THREE.InstancedMesh(node.geometry, material, spots.length);
       spots.forEach((place, i) => mesh.setMatrixAt(i, place.clone().multiply(node.matrixWorld)));

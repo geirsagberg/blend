@@ -205,6 +205,8 @@ vec3 glowColor = diffuse;
 #elif KIND == 12
   float tint12 = fract(vOne * 7.) * 5.;
   diffuseColor.rgb *= tint12 < 1.5 ? vec3(1.08, 1.03, .95) : tint12 < 2.5 ? vec3(1.18, .92, .62) : tint12 < 3.3 ? vec3(1.10, .74, .62) : tint12 < 4. ? vec3(.74, .92, .84) : vec3(.8);
+#elif KIND == 13 // in a room with a lamp. The first texture coordinate says how much of its light falls here.
+  glowColor = diffuseColor.rgb * vec3(1., .61, .24); glowing = vCloth.x;
 #endif
 
 #ifdef CATCH // the rail Pom looks at catches the light
@@ -318,7 +320,7 @@ export function texture(name: string, colors: boolean) {
 }
 export const texturesLoaded = () => Promise.all(loading);
 
-const KINDS = { room: 1, facade: 2, petal: 3, pitch: 4, water: 5, harlequin: 6, leaf: 7, pool: 8, hall: 9, net: 10, mark: 11, stucco: 12 };
+const KINDS = { room: 1, facade: 2, petal: 3, pitch: 4, water: 5, harlequin: 6, leaf: 7, pool: 8, hall: 9, net: 10, mark: 11, stucco: 12, lamplit: 13 };
 /** Pom's face is glazed, though the model calls it cream like cloth. */
 const HELD_NAMES: Record<string, string> = { cream: "mask", ceramic: "mask" };
 
@@ -333,7 +335,7 @@ export function paint(name: string, options: Options = {}) {
     THING: options.held ? 4 : options.line ? 3 : options.rides ? 2 : 1,
     ...(map && kind !== "mark" && { MAPPED: "" }),
     ...(rust && { RUSTS: "" }),
-    ...((kind === "harlequin" || kind === "petal" || kind === "leaf" || kind === "hall" || kind === "mark") && { USE_UV_: "" }),
+    ...((kind === "harlequin" || kind === "petal" || kind === "leaf" || kind === "hall" || kind === "mark" || kind === "lamplit") && { USE_UV_: "" }),
     ...((options.held || options.rides || options.runs || options.flaps || options.own) && { OWN_SPACE: "" }),
     ...(options.held && { HELD: "" }),
     ...(options.flaps && { FLAPS: "" }),

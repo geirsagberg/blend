@@ -3,6 +3,7 @@ import type { WeatherName } from "../../look/weather";
 import type { Tools } from "../city";
 import type { Box } from "../level";
 import type { Shape } from "../shapes";
+import { hillsideHomes } from "./hillside-homes";
 
 /** A spot to look from. `stand` is where the feet are, and the angles are in radians. */
 export type View = { stand: [number, number, number]; yaw: number; pitch: number; weather: WeatherName };
@@ -21,7 +22,7 @@ export type Place = {
   layOut(tools: Tools): void;
 };
 
-export const PLACES: Place[] = [];
+export const PLACES: Place[] = [hillsideHomes];
 
 /** The place at a spot on the map, or one within `wide` and `deep` of it. */
 export const placeAt = (x: number, z: number, wide = 0, deep = 0) =>
