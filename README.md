@@ -42,9 +42,13 @@ One sky, one light and one set of materials cover the whole city. Sun and garden
 
 ![Pim leaps from the gardens above the steam towards the lit streets below](concepts/prototype-between.webp)
 
-![A wet market lane between brick workshops, with steam mains crossing overhead](concepts/prototype-below.webp)
+![A wet market lane between brick workshops, with a train crossing overhead](concepts/prototype-below.webp)
 
-![Pom runs home along the orchard line at dusk, past the football pitch](concepts/prototype-line.webp)
+![The orchard line carries Pim over the roof of the fruit house to the harbor, with the weir behind](concepts/prototype-line.webp)
+
+![Fruit crates on a cable outside the packing house, under solar fans](concepts/prototype-orchards.webp)
+
+![Broken galleries hang between the blades of a giant fan, above a rough sea](concepts/prototype-fan-works.webp)
 
 **The weather follows the route.** It is afternoon on the terraces, a storm rolls in for the leap, and the train climbs out of the steam into dusk. Some places have a light of their own. Add `?place=harbor` to the address to start in one; `market-street`, `baths`, `hillside-homes`, `weir`, `fan-works` and `orchards` work too. The next lap comes back up to an afternoon.
 
@@ -53,7 +57,7 @@ All of them share the same city and materials. Each weather sets its own sky, li
 - Keys 1–9 keep one weather, also in a pause, and 0 lets it change again. `?weather=dusk` in the address keeps one from the start.
 - `bun run capture --compare terrace,leap,street,train --out folder` renders every weather from the same spots.
 
-![The same swing in a storm, in the afternoon and at dusk](concepts/prototype-weathers.webp)
+![The same swing in all nine weathers](concepts/prototype-weathers.webp)
 
 **Movement plays the music.** Every step, catch and landing is a note. An eighth note lasts one stride at a sprint, so the feet fall on the beat. In flight a voice rises and falls with Pim. One song plays through both cities. On the way down its bells turn into warm keys, and the same notes land on a darker bass.
 
