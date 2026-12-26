@@ -18,7 +18,7 @@ export type Surface = {
   /** How wet it stays when the weather is dry. Above 1, water stands on more of it. */
   soaked?: number;
   /** A surface with a pattern of its own, drawn in `paint.ts`. */
-  kind?: "room" | "facade" | "petal" | "pitch" | "water" | "harlequin" | "leaf" | "pool" | "hall" | "net" | "mark" | "stucco" | "slope" | "canopy" | "blocks" | "parlor" | "sand";
+  kind?: "room" | "facade" | "petal" | "pitch" | "water" | "harlequin" | "leaf" | "pool" | "hall" | "net" | "mark" | "stucco" | "slope" | "canopy" | "blocks" | "parlor" | "sand" | "house" | "slates";
 };
 
 const concrete = { map: "concrete", tile: 2.6, rough: 0.86, stain: 0.7 };
@@ -169,6 +169,18 @@ export const SURFACES: Record<string, Surface> = {
   night: { color: "#0e1517", rough: 0.12 },
   greens: { color: "#4c6b2c", rough: 0.6 },
   apple: { color: "#9c2f1c", rough: 0.4 },
+  // the houses of the lower city, painted in `houses.ts`
+  house: { map: "brick", tile: 1.6, color: "#ffffff", rough: 0.8, stain: 0.3, kind: "house" },
+  slates: { map: "concrete", tile: 1.9, color: "#ffffff", rough: 0.45, bump: 0.7, kind: "slates" },
+  brick_house: { map: "brick", tile: 1.6, color: "#563b33", rough: 0.75, bump: 1.2, stain: 0.8 },
+  brick_blue: { map: "brick", tile: 1.6, color: "#3c3d3f", rough: 0.7, bump: 1.2, stain: 0.8 },
+  brick_tan: { map: "brick", tile: 1.6, color: "#574938", rough: 0.78, bump: 1.2, stain: 0.9 },
+  stone_house: { map: "ashlar", tile: 2.2, color: "#5a5850", rough: 0.6, stain: 0.8 },
+  house_coping: { map: "concrete", tile: 1.7, color: "#777469", rough: 0.5, stain: 0.6 },
+  lead: { map: "paint", tile: 1.8, color: "#4a4f55", rough: 0.38, metal: 0.4, stain: 0.4 },
+  skylight: { color: "#d07f28", rough: 0.15, glow: 0.7 },
+  /** Chimney pots, black with soot at the top. */
+  clay: { map: "render", tile: 0.9, color: "#6d4231", rough: 0.85, bump: 1.4, stain: 1 },
   // places
   /** Large blocks of pale stone, and the flags that go with them. */
   dressed: { map: "render", tile: 2.3, color: "#aaa396", rough: 0.82, bump: 1.8, stain: 0.6, kind: "blocks" },

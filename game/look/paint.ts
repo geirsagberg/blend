@@ -2,11 +2,15 @@
 // weathering, and the light of the steam city.
 import * as THREE from "three";
 import { AIR, LAMPS } from "./air";
+import { HOUSE_HEAD, HOUSE_VERTEX, HOUSE_WALL, SLATES } from "./houses";
 import { SURFACES } from "./surfaces";
 
 const VERTEX_HEAD = /* glsl */ `
 out vec3 vWorld; out vec3 vSpot; out vec3 vSpotNormal; out vec2 vCloth; flat out float vOne;
 uniform float uTime, uLayer; uniform mat4 uArmsLens;
+#if KIND == 25
+${HOUSE_VERTEX.head}
+#endif
 `;
 const VERTEX_MOVE = /* glsl */ `
 #ifdef RUNS // legs and arms swing from the hips and shoulders
@@ -38,6 +42,9 @@ vWorld = (modelMatrix * spot_).xyz;
 #endif
 #ifdef USE_UV_
   vCloth = uv;
+#endif
+#if KIND == 25
+  ${HOUSE_VERTEX.tail}
 #endif
 #ifdef HELD // Pim's own body is always in front of the world
   // The arms have a narrower lens of their own, and are drawn in front of the body.
@@ -104,6 +111,9 @@ vec3 throughPool(vec3 p, vec3 n, float wet) {
   #endif
   return light * uPoolGlass.y;
 }
+#if KIND == 25
+${HOUSE_HEAD}
+#endif
 `;
 
 const COLOR = /* glsl */ `
@@ -114,7 +124,7 @@ vec3 flatN = normalize(vSpotNormal), tone = vec3(1.);
 vec3 worldFlat = normalize(inverseTransformDirection(normalize(vNormal) * (gl_FrontFacing ? 1. : -1.), viewMatrix));
 vec3 w3 = sides(flatN), spot = vSpot / uTile;
 vec4 relief = vec4(.5, .5, .5, 1.);
-float lift = 0., glowing = uGlow, wetHere = 0., standing = 0.;
+float lift = 0., glowing = uGlow, wetHere = 0., standing = 0., pooled = 0.;
 #ifdef MAPPED
   tone = threeSides(uMap, spot, w3) * 4.;
 #endif
@@ -135,7 +145,7 @@ vec3 glowColor = diffuse; float wetness = max(uWet, uSoaked);
 // Age: broad patches, streaks that run down from ledges, and rust where paint has let go.
 #ifndef HELD
   float along = abs(flatN.x) > abs(flatN.z) ? vSpot.z : vSpot.x;
-#if KIND < 20
+#if KIND != 20 && KIND != 21
   float patches = fbm(vSpot * .23 + 3.);
   diffuseColor.rgb *= mix(1., .62 + .76 * patches, .65);
   float upright = 1. - smoothstep(.3, .7, abs(flatN.y));
@@ -306,6 +316,10 @@ vec3 glowColor = diffuse; float wetness = max(uWet, uSoaked);
   float fade15 = smoothstep(55., 12., length(vViewPosition)) * smoothstep(.25, .6, noise(vWorld * .22 + 9.));
   bumpN = normalize(bumpN + vec3(.26, 0., .97) * cos(wave15) * .3 * fade15);
   diffuseColor.rgb *= 1. + .16 * sin(wave15) * fade15;
+#elif KIND == 25 // a house in the lower city
+${HOUSE_WALL}
+#elif KIND == 26
+${SLATES}
 #endif
 
 #ifdef CATCH // the rail Pom looks at catches the light
@@ -322,7 +336,7 @@ vec3 glowColor = diffuse; float wetness = max(uWet, uSoaked);
     float damp = min(1., wetness) * mix(max(.55, min(1., uSoaked)), 1., level);
     diffuseColor.rgb *= mix(1., .55, damp * (1. - metalHere) * step(glowing, .01));
     roughHere = mix(roughHere, roughHere * .6, damp);
-    standing = KIND == 4 || KIND == 7 || KIND >= 20 ? 0. : puddle * smoothstep(.05, .6, wetness) * (1. - uOpen * smoothstep(300., 700., length(vViewPosition)));
+    standing = KIND == 4 || KIND == 7 || KIND == 20 || KIND == 21 ? 0. : max(pooled, puddle * smoothstep(.05, .6, wetness) * (1. - uOpen * smoothstep(300., 700., length(vViewPosition))));
     #if KIND == 13
       standing *= .5 * (1. - joint13) * (1. - .5 * rim13);
     #endif
@@ -333,7 +347,7 @@ vec3 glowColor = diffuse; float wetness = max(uWet, uSoaked);
     vec2 cell_ = vWorld.xz * 3.1; vec2 id_ = floor(cell_); float h_ = hash(vec3(id_, 4.)), age_ = fract(uTime * 1.3 + h_ * 7.);
     float ring_ = length(fract(cell_) - .5) - age_ * .45;
     bumpN = normalize(bumpN + vec3(1., 0., 1.) * sin(ring_ * 60.) * smoothstep(.06, .0, abs(ring_)) * (1. - age_) * .12 * uRain * level * step(.4, h_));
-    wetHere = KIND == 4 || KIND == 7 || KIND >= 20 ? 0. : level * min(1., wetness) * mix(mix(.12, .25, uOpen), 1., standing);
+    wetHere = KIND == 4 || KIND == 7 || KIND == 20 || KIND == 21 ? 0. : level * max(pooled * .8, min(1., wetness) * mix(mix(.12, .25, uOpen), 1., standing));
     #if KIND == 13
       wetHere = level * min(1., wetness) * (.45 + .55 * tone13) * (1. - .8 * joint13); bumpN = normalize(bumpN + lean13);
     #endif
@@ -460,7 +474,7 @@ export function texture(name: string, colors: boolean) {
 }
 export const texturesLoaded = () => Promise.all(loading);
 
-const KINDS = { room: 1, facade: 2, petal: 3, pitch: 4, water: 5, harlequin: 6, leaf: 7, pool: 8, hall: 9, net: 10, mark: 11, stucco: 12, blocks: 13, parlor: 14, sand: 15, slope: 20, canopy: 21 };
+const KINDS = { room: 1, facade: 2, petal: 3, pitch: 4, water: 5, harlequin: 6, leaf: 7, pool: 8, hall: 9, net: 10, mark: 11, stucco: 12, blocks: 13, parlor: 14, sand: 15, slope: 20, canopy: 21, house: 25, slates: 26 };
 /** Pom's face is glazed, though the model calls it cream like cloth. */
 const HELD_NAMES: Record<string, string> = { cream: "mask", ceramic: "mask" };
 

@@ -17,6 +17,7 @@ sys.path.insert(0, str(HERE))
 
 import city  # noqa: E402
 import hills  # noqa: E402
+import houses  # noqa: E402
 import pim  # noqa: E402
 
 MODELS = {
@@ -74,6 +75,7 @@ MODELS = {
     "bird": city.bird,
     "grapple": city.grapple,
     **hills.MODELS,
+    **houses.MODELS,
 }
 
 # Each place has its models in a file of its own, listed there in `MODELS`.

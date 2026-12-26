@@ -1,0 +1,95 @@
+// Draws the ordinary houses: their fronts and hipped roofs, and the models on them, merged so that they cost few draws.
+import * as THREE from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { paint } from "../look/paint";
+import { type Front, dressing, fronts, props, slopes } from "./houses";
+import { boxGeometry, load } from "./models";
+
+/** What shapes the skyline. The rest is too small to see from afar, or to cast a shadow that anyone notices. */
+const BIG = new Set(["house-tank", "house-stack", "house-chimney", "house-chimney-row", "house-hut"]);
+/** Parts are drawn together in squares, `wide` on the map, and only when the eye is within `reach` of one. */
+const SMALL = { wide: 70, reach: 80 };
+const LARGE = { wide: 140, reach: 220 };
+
+/** Houses are closed, so the backs of their walls are never drawn. */
+const outside = (surface: string) => Object.assign(paint(surface), { side: THREE.FrontSide, shadowSide: THREE.DoubleSide });
+
+/** Splits a flat outline into triangles that share its first corner. */
+const fan = (count: number) => Array.from({ length: count - 2 }, (_, i) => [0, i + 1, i + 2]).flat();
+
+function mesh(outlines: THREE.Vector3[][], surface: string, extra?: (geometry: THREE.BufferGeometry) => void) {
+  const [position, normal, index]: number[][] = [[], [], []];
+  for (const corners of outlines) {
+    const first = position.length / 3;
+    const out = corners[1].clone().sub(corners[0]).cross(corners[2].clone().sub(corners[0])).normalize();
+    for (const corner of corners) {
+      position.push(...corner);
+      normal.push(...out);
+    }
+    index.push(...fan(corners.length).map((i) => first + i));
+  }
+  const geometry = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(position, 3)).setAttribute("normal", new THREE.Float32BufferAttribute(normal, 3)).setIndex(index);
+  geometry.setAttribute("uv", new THREE.Float32BufferAttribute(new Float32Array((position.length / 3) * 2), 2));
+  extra?.(geometry);
+  const made = new THREE.Mesh(geometry, outside(surface));
+  // Drawn before the rest of the city, the walls hide most of what stands behind them, which then costs nothing.
+  made.renderOrder = -1;
+  made.castShadow = made.receiveShadow = true;
+  return made;
+}
+
+/** Every model and ledge in its place, with one mesh for each material and square of the map. */
+async function drawParts() {
+  const names = [...new Set(props.map(({ name }) => name.split("/")[0]))];
+  const models = new Map(await Promise.all(names.map(async (name) => [name, await load(name)] as const)));
+  const parts = new Map<string, THREE.BufferGeometry[]>();
+  const add = (surface: string, big: boolean, x: number, z: number, geometry: THREE.BufferGeometry) => {
+    const { wide } = big ? LARGE : SMALL;
+    const key = [surface, big ? "big" : "small", Math.round(x / wide), Math.round(z / wide)].join("/");
+    const known = parts.get(key);
+    if (known) known.push(geometry);
+    else parts.set(key, [geometry]);
+  };
+  for (const { name, place } of props) {
+    const [kind, bricks] = name.split("/");
+    const model = models.get(kind)!;
+    model.updateMatrixWorld(true);
+    model.traverse((node) => {
+      if (!(node instanceof THREE.Mesh)) return;
+      const made = (node.material as THREE.Material).name;
+      const geometry = (node.geometry as THREE.BufferGeometry).clone().applyMatrix4(place.clone().multiply(node.matrixWorld));
+      add(made === "brick" ? bricks : made, BIG.has(kind), place.elements[12], place.elements[14], geometry);
+    });
+  }
+  for (const box of dressing) add(box.surface, false, box.center.x, box.center.z, boxGeometry(box));
+  const materials = new Map<string, THREE.Material>();
+  return [...parts].map(([key, geometries]) => {
+    const [surface, size] = key.split("/");
+    if (!materials.has(surface)) materials.set(surface, outside(surface));
+    const made = new THREE.Mesh(mergeGeometries(geometries), materials.get(surface));
+    made.geometry.computeBoundingSphere();
+    made.castShadow = size === "big";
+    made.receiveShadow = true;
+    return made;
+  });
+}
+
+export async function drawHouses() {
+  const each = (values: (front: Front, corner: number) => number[]) => new THREE.Float32BufferAttribute(fronts.flatMap((front) => front.corners.flatMap((_, i) => values(front, i))), 4);
+  const walls = mesh(fronts.map(({ corners }) => corners), "house", (geometry) => {
+    geometry.setAttribute("aFace", each(({ at, size }, i) => [...at[i], ...size]));
+    geometry.setAttribute("aHouse", each(({ front, seed, brick, awake }) => [front, seed, brick, awake]));
+  });
+  const parts = await drawParts();
+  const squares = parts.map((part) => ({ part, big: part.castShadow, ...part.geometry.boundingSphere! }));
+  return {
+    world: [walls, mesh(slopes, "slates"), ...parts],
+    update(eye: THREE.Vector3) {
+      for (const { part, big, center, radius } of squares) {
+        const gap = center.distanceTo(eye) - radius;
+        part.visible = gap < (big ? LARGE : SMALL).reach;
+        part.castShadow = big && gap < SMALL.reach;
+      }
+    },
+  };
+}

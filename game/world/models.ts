@@ -1,10 +1,13 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { paint } from "../look/paint";
+import type { Box } from "./level";
 import { PLACES } from "./places";
 
 const loader = new GLTFLoader();
 export const load = async (name: string) => (await loader.loadAsync(`./models/${name}.glb`)).scene;
+
+export const boxGeometry = ({ center, half, turn }: Box) => new THREE.BoxGeometry(half.x * 2, half.y * 2, half.z * 2).applyQuaternion(turn).translate(center.x, center.y, center.z);
 
 const CLOTH = new Set(["awning", "awning_gold", "indigo", "coral", "teal_cloth", "purple", "cream"]);
 
