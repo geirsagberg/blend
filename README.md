@@ -18,7 +18,7 @@ To play locally, run `bun install`, then `bun run play` and open the address it 
 | Hold a mouse button | Pom catches whatever gives a good arc: beams, girders, pipes, cranes and the railway. A worn golden rail shows where. Let go to fly. On the orchard line Pom runs along the cable, the way you look. Hold W for full speed and S to slow down. |
 | 1–8 | Keep one weather, in the order of `WEATHERS` in [`weather.ts`](game/look/weather.ts) |
 | 0 | Let the weather change along the route |
-| P | Pause. The mouse draws on the picture, C clears the drawing and S saves a screenshot. |
+| P | Pause. The mouse draws on the picture, C clears the drawing, S saves a screenshot and R [reports to an agent](#reports). |
 | H | Show or hide the help on screen |
 
 The route starts on a terrace above the steam. Leap off, swing down through it, land on the train below and ride back up. The orchard line, on green pylons to the left of the pitch, is the fast way to the quay and home again.
@@ -27,6 +27,14 @@ The route starts on a terrace above the steam. Leap off, swing down through it, 
 - [`game/world`](game/world) holds the route and the city, [`game/body`](game/body) Pim and Pom, [`game/look`](game/look) the picture and [`game/sound`](game/sound) the sound.
 - [`models`](models) holds the models as `.glb` files. They are built in Blender by [`build.py`](models/build.py), so edit the scripts rather than the files. Rebuild all with `bun run models`, or name the ones you want.
 - `bun run capture` films the bot. [`capture.ts`](game/capture/capture.ts) lists the options. It needs `ffmpeg` and Playwright's Chromium (`bunx playwright-core install chromium`).
+
+### Reports
+
+Pause with P, circle what is wrong, press R and type a line. `bun run play` keeps the report in `reports/` and prints its folder, so an agent can wait for that line. The public page downloads the same files instead.
+
+- `picture.png` is the picture with the drawing on it.
+- `report.json` says where Pim is, and which material, solid box and models are behind each stroke. `again` is the command that takes the picture again.
+- `replay.json` holds the last ten seconds of input. `bun run replay reports/<report>` plays them again step for step, and `replay` in [`replay.ts`](game/replay.ts) does the same in a test.
 
 ## Look and sound
 

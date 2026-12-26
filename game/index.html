@@ -26,6 +26,11 @@
       color: #f3e6cf; opacity: 0.6; font: 500 0.8rem/1.5 ui-rounded, system-ui, sans-serif; text-shadow: 0 0 4px #0c1a1a, 0 0 1px #0c1a1a;
     }
     dd { margin: 0; }
+    form { position: fixed; inset: auto 0 1.25rem; margin: auto; width: 24rem; }
+    input {
+      box-sizing: border-box; width: 100%; padding: 0.6rem 0.9rem; border: 0; border-radius: 0.5rem; outline: 0;
+      color: #f3e6cf; background: #0c1a1acc; font: 500 1rem/1.5 ui-rounded, system-ui, sans-serif;
+    }
     body:is([data-mode="playing"], [data-mode="paused"]) button, body:not([data-mode="playing"]) .playing, body:not([data-mode="paused"]) .paused, body.quiet dl { display: none; }
   </style>
   <canvas id="picture"></canvas>
@@ -43,11 +48,13 @@
     <dt>Mouse</dt><dd>Draw</dd>
     <dt>C</dt><dd>Clear</dd>
     <dt>S</dt><dd>Save screenshot</dd>
+    <dt>R</dt><dd>Report to an agent</dd>
     <dt>1–8</dt><dd>Keep one weather</dd>
     <dt>0</dt><dd>Let the weather change</dd>
     <dt>P</dt><dd>Play on</dd>
     <dt>H</dt><dd>Hide help</dd>
   </dl>
+  <form class="paused" hidden><input autocomplete="off" aria-label="Report" /></form>
   <button disabled>
     <h1>Blend</h1>
     <progress aria-label="Loading"></progress>
