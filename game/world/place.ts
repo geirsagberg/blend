@@ -1,5 +1,5 @@
 // Small helpers for placing things in the city. No rendering here.
-import { Matrix4, Quaternion, Vector3 } from "three";
+import { MathUtils, Matrix4, Quaternion, Vector3 } from "three";
 import type { Box } from "./level";
 
 /** A stream of numbers from 0 to 1 that is the same every time. */
@@ -10,6 +10,19 @@ export function random(seed: number) {
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
+}
+
+/** Smooth noise over the map, from 0 to 1. */
+export function noise(x: number, z: number) {
+  const [i, k] = [Math.floor(x), Math.floor(z)];
+  const [f, g] = [x - i, z - k].map((t) => t * t * (3 - 2 * t));
+  const at = (a: number, b: number) => {
+    let h = Math.imul(a, 374761393) + Math.imul(b, 668265263);
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  };
+  const { lerp } = MathUtils;
+  return lerp(lerp(at(i, k), at(i + 1, k), f), lerp(at(i, k + 1), at(i + 1, k + 1), f), g);
 }
 
 export const AMBER = [1, 0.55, 0.22];

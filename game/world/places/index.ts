@@ -16,6 +16,8 @@ export type Place = {
   area: [number, number, number, number];
   /** The spots its paintings are seen from. `?place=` starts a game at the first. */
   views: Record<string, View>;
+  /** How high its land lies, also a little beyond its area, where the hills run on from it. Without this they meet it with a plain slope. */
+  ground?(x: number, z: number): number;
   /** The weather that comes when Pim arrives on foot or by cable. */
   weather?: WeatherName;
   /** What its streets do to any weather. It gathers on the way down between the houses. */

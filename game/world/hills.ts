@@ -1,9 +1,9 @@
 // The hills on both sides of the valley, as plain data: the shape of the land, and the homes, walls, roads and woods on it. No rendering here.
-// Around a place the ground returns to a plain slope, so that a place can bring land of its own. `hills.draw.ts` draws the ground.
+// Around a place the ground returns to a plain slope, or runs on from the place's own land. `hills.draw.ts` draws the ground.
 import { MathUtils, Matrix4, Quaternion, Vector3 } from "three";
 import type { Tools } from "./city";
 import { type Box, GROUND, QUAY, WATER } from "./level";
-import { matrixAt, random } from "./place";
+import { matrixAt, noise, random } from "./place";
 import { PLACES, placeAt } from "./places";
 import { type Shape, part } from "./shapes";
 
@@ -12,7 +12,7 @@ const { lerp, smoothstep } = MathUtils;
 const FOOT = 116;
 const SLOPE = 0.8;
 const plain = (out: number) => GROUND - 1.5 + (out - FOOT) * SLOPE;
-/** Within this distance of a place the ground is the plain slope. */
+/** Within this distance of a place the ground is the plain slope, or the land the place brings. */
 const REACH = 12;
 /** Up the valley the two hills meet from here on. */
 export const HEAD = 168;
@@ -21,26 +21,18 @@ const TIP = [-880, -830];
 /** The land that is drawn and solid: how far out it goes, and how far up and down the valley. */
 export const LAND = { out: 400, up: 400, down: -900 };
 
-/** Smooth noise over the map, from 0 to 1. */
-function noise(x: number, z: number) {
-  const [i, k] = [Math.floor(x), Math.floor(z)];
-  const [f, g] = [x - i, z - k].map((t) => t * t * (3 - 2 * t));
-  const at = (a: number, b: number) => {
-    let h = Math.imul(a, 374761393) + Math.imul(b, 668265263);
-    h = Math.imul(h ^ (h >>> 13), 1274126177);
-    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-  };
-  return lerp(lerp(at(i, k), at(i + 1, k), f), lerp(at(i, k + 1), at(i + 1, k + 1), f), g);
-}
 const rough = (x: number, z: number) => noise(x, z) * 0.55 + noise(x * 2.1 + 7, z * 2.1) * 0.29 + noise(x * 4.3 + 19, z * 4.3) * 0.16;
 /** The lower of two heights, rounded where they meet. */
 const lower = (a: number, b: number, round: number) => {
   const t = Math.max(0, round - Math.abs(a - b)) / round;
   return Math.min(a, b) - (t * t * round) / 4;
 };
-/** How far a spot is from the nearest place. */
-const fromPlaces = (x: number, z: number) =>
-  PLACES.reduce((best, { area: [x0, x1, z0, z1] }) => Math.min(best, Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1))), 1000);
+/** The nearest place, and how far away it is. */
+const nearestPlace = (x: number, z: number) =>
+  PLACES.map((place) => {
+    const [x0, x1, z0, z1] = place.area;
+    return { place, away: Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1)) };
+  }).reduce((best, next) => (next.away < best.away ? next : best));
 
 /** Where the hill breaks off into bare rock, from 0 to 1. */
 function bare(x: number, z: number) {
@@ -74,7 +66,9 @@ export function groundAt(x: number, z: number) {
   y += smoothstep(u, 0, 20) * 3.4 * (rough(x / 13, z / 13) - 0.5);
   if (u < 0) y = Math.max(-60, plain(out) + u * 2);
   if (z > HEAD - 40) y = -lower(-y, -Math.min(75, GROUND - 1 + 0.55 * (z - HEAD) + 14 * (noise(x / 40, z / 40) - 0.5)), 14);
-  return lerp(plain(out), y, smoothstep(fromPlaces(x, z), REACH, REACH + 26));
+  const { place, away } = nearestPlace(x, z);
+  const wild = smoothstep(away, REACH, REACH + 26);
+  return wild < 1 ? lerp(place.ground?.(x, z) ?? plain(out), y, wild) : y;
 }
 
 /** How thick the woods stand, from 0 to 1. They fill the gullies and cover the crest. */
