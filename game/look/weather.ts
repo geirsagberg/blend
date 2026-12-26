@@ -54,12 +54,12 @@ export const WEATHERS = {
     haze: 0.75, steam: 0.6, rain: 1, wet: 1, lamps: 1.25, exposure: 1.1,
   },
   afternoon: {
-    sky: "afternoon", turn: 0.0, skyColor: [1.0, 0.97, 0.95], skyPower: 0.8, drama: 1,
+    sky: "afternoon", turn: -0.007, disc: 0, skyColor: [1.0, 0.97, 0.95], skyPower: 0.8, drama: 1,
     sun: { around: 52, up: 24, color: [1.0, 0.76, 0.5], power: 3.6 },
     haze: 0.5, steam: 0.5, rain: 0, wet: 0.12, lamps: 0.8, exposure: 0.8,
   },
   dusk: {
-    sky: "dusk", turn: 0.0, skyColor: [1.05, 0.9, 1.0], skyPower: 0.55, drama: 1.1,
+    sky: "dusk", turn: 0.067, skyColor: [1.05, 0.9, 1.0], skyPower: 0.55, drama: 1.1,
     sun: { around: 28, up: 9, color: [1.0, 0.5, 0.25], power: 3.3 },
     haze: 0.65, steam: 0.6, rain: 0, wet: 0.2, lamps: 1.1, exposure: 1.0,
   },
