@@ -26,6 +26,14 @@ export type Weather = {
   exposure: number;
   /** How far the sky reaches down into the streets, from 0 to 1. The eyes need not get used to the dark where it does. */
   open?: number;
+  /** How much more soft light the sky gives than its picture shows. */
+  fill?: number;
+  /** How many meters of clear air there are before the haze begins, and the color it has instead of the one of the sky. */
+  veil?: { from: number; color: [number, number, number] };
+  /** The color and strength of the lit windows of the city. */
+  windows?: [number, number, number];
+  /** How bright the sun's disc is. Without it the disc fades with the sun, as behind clouds. */
+  disc?: number;
 };
 
 export const WEATHERS = {
@@ -55,6 +63,13 @@ export const WEATHERS = {
     sky: "ebb", turn: 0.0, skyColor: [1.0, 1.0, 1.0], skyPower: 0.21, drama: 1.1,
     sun: { around: 28, up: 9, color: [1.0, 0.42, 0.14], power: 3.4 },
     haze: 0.08, steam: 0.06, rain: 0, wet: 0.12, lamps: 1.1, exposure: 1.0, open: 1,
+  },
+  /** The last sun under broken lilac cloud, straight down the estuary. */
+  sunset: {
+    sky: "lilac", turn: 0, skyColor: [1.05, 1.0, 1.06], skyPower: 0.29, drama: 1,
+    sun: { around: -12, up: 10, color: [1.0, 0.46, 0.13], power: 4.5 },
+    haze: 2.4, steam: 0.08, rain: 0, wet: 0.45, lamps: 1.2, exposure: 0.95, fill: 2.6,
+    veil: { from: 85, color: [0.44, 0.4, 0.68] }, windows: [1.5, 0.88, 0.32], disc: 0,
   },
 } satisfies Record<string, Weather>;
 
@@ -86,8 +101,10 @@ const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 /** How hard it rains right now, from 0 to 1. */
 export const rainIn = ({ from, to, blend }: Forecast) => mix(WEATHERS[from].rain, WEATHERS[to].rain, blend);
 const mixed = (a: number[], b: number[], t: number) => a.map((v, i) => mix(v, b[i], t)) as [number, number, number];
+/** A weak sun is one behind clouds, so its disc fades much faster than its light. */
+const discOf = ({ disc, sun }: Weather) => disc ?? Math.min(1, ((sun.power * (sun.color[0] + sun.color[1] + sun.color[2])) / 3) ** 3);
 /** Everything between two weathers but their skies, which are blended as pictures. */
-export function between(a: Weather, b: Weather, t: number): Required<Omit<Weather, "sky" | "turn" | "skyColor" | "skyPower" | "drama">> {
+export function between(a: Weather, b: Weather, t: number) {
   return {
     sun: { around: mix(a.sun.around, b.sun.around, t), up: mix(a.sun.up, b.sun.up, t), color: mixed(a.sun.color, b.sun.color, t), power: mix(a.sun.power, b.sun.power, t) },
     haze: mix(a.haze, b.haze, t),
@@ -97,6 +114,10 @@ export function between(a: Weather, b: Weather, t: number): Required<Omit<Weathe
     lamps: mix(a.lamps, b.lamps, t),
     exposure: mix(a.exposure, b.exposure, t),
     open: mix(a.open ?? 0, b.open ?? 0, t),
+    fill: mix(a.fill ?? 1, b.fill ?? 1, t),
+    veil: { from: mix(a.veil?.from ?? 0, b.veil?.from ?? 0, t), color: (b.veil ?? a.veil)?.color ?? [1, 1, 1], much: mix(a.veil ? 0.8 : 0, b.veil ? 0.8 : 0, t) },
+    windows: mixed(a.windows ?? [1, 1, 1], b.windows ?? [1, 1, 1], t),
+    disc: mix(discOf(a), discOf(b), t),
   };
 }
 

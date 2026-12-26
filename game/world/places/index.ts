@@ -5,6 +5,7 @@ import { harbor } from "./harbor";
 import type { Tools } from "../city";
 import type { Box } from "../level";
 import type { Shape } from "../shapes";
+import { hillsideHomes } from "./hillside-homes";
 import { marketStreet } from "./market-street";
 import { baths } from "./baths";
 
@@ -27,15 +28,20 @@ export type Place = {
   carries?(at: Vector3): boolean;
   /** Where the city leaves out its ground, because the place digs deeper: x from and to, then z from and to. */
   dug?: [number, number, number, number];
+  /** How high its land is. The hills around it take over from there. Without it the land is the plain slope. */
+  ground?(x: number, z: number): number;
   /** Boxes that piers of the rest of the city may stand on here. */
   floors?: Box[];
   /** The solid parts of its own models. */
   shapes?: Record<string, Shape[]>;
+  /** Models of its own whose shadows nobody would miss, such as creepers and distant trees. */
+  shadowless?: string[];
   layOut(tools: Tools): void;
 };
 
 export const PLACES: Place[] = [
   marketStreet,
+  hillsideHomes,
   baths,
   harbor,
 ];

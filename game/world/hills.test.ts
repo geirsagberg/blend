@@ -7,15 +7,21 @@ import type { Box } from "./level";
 import { PLACES } from "./places";
 
 const plain = (x: number) => -25.5 + 0.8 * (Math.abs(x) - 116);
-const area: [number, number, number, number] = [104, 200, -170, -20];
+const area: [number, number, number, number] = [-200, -104, -170, -20];
 const settle = () => PLACES.push({ name: "test", area, views: {}, layOut() {} });
 const before = PLACES.length;
 afterEach(() => void PLACES.splice(before));
 
 test("The ground returns to the plain slope within 12 m of a place", () => {
   settle();
-  for (let x = 118; x <= 200; x += 4) for (const z of [-182, -170, -20, -8]) expect(groundAt(x, z)).toBeCloseTo(plain(x), 5);
-  for (let z = -170; z <= -20; z += 10) for (const x of [200, 212]) expect(groundAt(x, z)).toBeCloseTo(plain(x), 5);
+  for (let x = -200; x <= -118; x += 4) for (const z of [-182, -170, -20, -8]) expect(groundAt(x, z)).toBeCloseTo(plain(x), 5);
+  for (let z = -170; z <= -20; z += 10) for (const x of [-200, -212]) expect(groundAt(x, z)).toBeCloseTo(plain(x), 5);
+});
+
+test("The hills take over from the land of a place that has its own", () => {
+  PLACES.push({ name: "test", area, views: {}, ground: () => 7, layOut() {} });
+  for (const z of [-182, -95, -8]) expect(groundAt(-150, z)).toBe(7);
+  expect(groundAt(-150, 40)).not.toBe(7);
 });
 
 test("Nothing on the hills stands inside a place", () => {

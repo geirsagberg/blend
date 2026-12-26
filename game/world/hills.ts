@@ -4,7 +4,7 @@ import { MathUtils, Matrix4, Quaternion, Vector3 } from "three";
 import type { Tools } from "./city";
 import { type Box, GROUND, QUAY, WATER } from "./level";
 import { matrixAt, random } from "./place";
-import { PLACES, placeAt } from "./places";
+import { PLACES, type Place, placeAt } from "./places";
 import { type Shape, part } from "./shapes";
 
 const { lerp, smoothstep } = MathUtils;
@@ -12,7 +12,7 @@ const { lerp, smoothstep } = MathUtils;
 const FOOT = 116;
 const SLOPE = 0.8;
 const plain = (out: number) => GROUND - 1.5 + (out - FOOT) * SLOPE;
-/** Within this distance of a place the ground is the plain slope. */
+/** Within this distance of a place the ground is that of the place, or the plain slope. */
 const REACH = 12;
 /** Up the valley the two hills meet from here on. */
 export const HEAD = 168;
@@ -38,9 +38,16 @@ const lower = (a: number, b: number, round: number) => {
   const t = Math.max(0, round - Math.abs(a - b)) / round;
   return Math.min(a, b) - (t * t * round) / 4;
 };
-/** How far a spot is from the nearest place. */
-const fromPlaces = (x: number, z: number) =>
-  PLACES.reduce((best, { area: [x0, x1, z0, z1] }) => Math.min(best, Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1))), 1000);
+/** The nearest place, and how far away it is. */
+function nearestPlace(x: number, z: number) {
+  let [nearest, away]: [Place | undefined, number] = [undefined, 1000];
+  for (const place of PLACES) {
+    const { area: [x0, x1, z0, z1] } = place;
+    const distance = Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1));
+    if (distance < away) [nearest, away] = [place, distance];
+  }
+  return { nearest, away };
+}
 
 /** Where the hill breaks off into bare rock, from 0 to 1. */
 function bare(x: number, z: number) {
@@ -74,7 +81,8 @@ export function groundAt(x: number, z: number) {
   y += smoothstep(u, 0, 20) * 3.4 * (rough(x / 13, z / 13) - 0.5);
   if (u < 0) y = Math.max(-60, plain(out) + u * 2);
   if (z > HEAD - 40) y = -lower(-y, -Math.min(75, GROUND - 1 + 0.55 * (z - HEAD) + 14 * (noise(x / 40, z / 40) - 0.5)), 14);
-  return lerp(plain(out), y, smoothstep(fromPlaces(x, z), REACH, REACH + 26));
+  const { nearest, away } = nearestPlace(x, z);
+  return lerp(nearest?.ground?.(x, z) ?? plain(out), y, smoothstep(away, REACH, REACH + 26));
 }
 
 /** How thick the woods stand, from 0 to 1. They fill the gullies and cover the crest. */

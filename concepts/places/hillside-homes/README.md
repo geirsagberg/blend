@@ -1,15 +1,23 @@
 # Hillside homes
 
-Build into the hill from x 114 to 198, between z −20 and −170.
-Start at y −17.8. Step back 4 for each 3.2 rise. Each roof carries the next garden.
-Break the rows at z −55, −88 and −131. Leave trees in two cuts.
-Run the public stair down the middle cut. Turn each flight along the slope to fit.
-Put the teal door at (168, 23.8, −85) and the greenhouse two levels below at (158, 17.4, −96).
+The homes stand in the hill from x 111, between z −18 and −172, with the stair and the washing line around (154, 17, −38).
+The hill keeps the slope of the ordinary one. Its ridge dips behind the homes, so the woods show over the roofs as in the painting.
+A gully runs up between the homes at z −61: a court with a pool, terraces with a channel of water and a stair beside it, and a lookout on the ridge at (196, 35.5, −61).
+The homes by the stair are built one by one. Those further along are put together from nine fronts, each with its own width, turn, roof and garden.
 
-## Views at dusk
+## Ways in and out
 
-- [Across the roofs](wide.webp) from (106, 25, −35), yaw −0.6, pitch −0.12.
-- [Top landing](eye.webp) from (166, 23.8, −84), yaw 0.48, pitch −0.18.
+- Swing in from the railway on the old goods cable. It also lifts Pim from the brick roofs up through the gully to the lookout.
+- Walk up the public stair from the street at (112, −24, −58).
+- Take the stair from the lane at (139, 8, −54) down to the court, and climb the gully to the woods.
+- Run down over the roofs, from the top one at (168, 27, −31) across the stair and the gangway to the brick house.
+
+## Views at sunset
+
+- [Across the roofs](wide.webp) from (140.4, 16.8, −28.6), yaw −0.39, pitch −0.12.
+- [Top landing](eye.webp) from (153.6, 17.4, −35.8), yaw −0.32, pitch −0.14.
+
+The two paintings do not fit one world exactly. The house with the loggias stands where the landing sees it, so from across the roofs it is further right than painted.
 
 ## Build in metres
 
