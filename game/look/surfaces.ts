@@ -184,6 +184,10 @@ export const SURFACES: Record<string, Surface> = {
   /** Chimney pots, black with soot at the top. */
   clay: { map: "render", tile: 0.9, color: "#6d4231", rough: 0.85, bump: 1.4, stain: 1 },
   // places
+  /** The headland of the fan works: dark basalt, wet from the spray. */
+  fan_rock: { map: "cliff", tile: 17, color: "#171e27", rough: 0.6, bump: 3.4, kind: "slope" },
+  /** Worn flagstones on the mole, black with spray. */
+  fan_flags: { map: "slabs", tile: 4.2, color: "#4b4a48", rough: 0.3, bump: 1.3, stain: 0.5 },
   /** Large blocks of pale stone, and the flags that go with them. */
   dressed: { map: "render", tile: 2.3, color: "#aaa396", rough: 0.82, bump: 1.8, stain: 0.6, kind: "blocks" },
   /** The blocks that carry steel, each cut from one stone. */

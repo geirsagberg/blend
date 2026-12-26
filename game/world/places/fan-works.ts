@@ -1,0 +1,276 @@
+import { MathUtils, Matrix4, Quaternion, Vector3 } from "three";
+import { boxAt, random } from "../place";
+import type { Place } from ".";
+import type { Tools } from "../city";
+
+const { lerp, smoothstep } = MathUtils;
+const up = new Vector3(0, 1, 0);
+export const bearing = Math.atan2(2, 1);
+const turn = new Quaternion().setFromAxisAngle(up, bearing);
+export const shaft = new Vector3(0, 0, -28).applyQuaternion(turn).add(new Vector3(-120, 2, -535));
+/** Coordinates from the shaft, with z running out of the duct towards the harbor. The sea lies at y −29. */
+export const at = (x: number, y: number, z: number) => new Vector3(x, y, z).applyQuaternion(turn).add(shaft);
+const back = turn.clone().invert();
+const area: Place["area"] = [-250, -76, -704, -484];
+export const SEA = -29;
+
+// ---------------------------------------------------------------- the headland
+/** How far the cliff comes forward at a spot along it. On the left it runs out to meet the hill, and on the right it draws back into it. */
+export const cliffAt = (x: number) => 28 + 27 * smoothstep(-x, 33, 47) - 0.33 * Math.max(0, x - 46);
+const wave = (a: number, b: number) => Math.sin(a) * Math.cos(b);
+/** Buttresses and clefts, from about -1 to 1. */
+const crags = (x: number, y: number) =>
+  0.75 * (1 - 2 * Math.abs(Math.sin(x * 0.125 + y * 0.028 + 0.5 * Math.sin(y * 0.09) + 1.1))) + 0.45 * wave(x * 0.31 + y * 0.16, x * 0.09 - y * 0.23) + 0.26 * (1 - 2 * Math.abs(Math.sin(x * 0.36 + y * 0.21 + 0.8 * Math.sin(x * 0.17)))) + 0.14 * wave(x * 1.1 + y * 0.7, y * 0.5 - x * 0.4);
+/** Rows of the headland: up the cliff first, and then inland over the top. */
+const FACE = 34;
+const INLAND = [2.5, 6, 10, 15, 21, 28, 36, 45, 55, 66, 78, 91, 105, 120, 136, 152, 170];
+export const HEADLAND = { from: -102, to: 184, step: 1.6, rows: FACE + 1 + INLAND.length };
+/** Where the plain slope of the hill is, or the slope that meets it from inside the place. */
+const slope = (x: number) => -25.5 + 0.8 * (Math.abs(x) - 116);
+const inside = (x: number, z: number) => Math.min(x - area[0], area[1] - x, z - area[2], area[3] - z);
+
+/** A point on the headland, measured from the shaft: `x` along the cliff and `row` up and over it. */
+export function headland(x: number, row: number) {
+  const top = 47 + 5 * Math.sin(x * 0.09 + 1) + 2 * Math.sin(x * 0.31) - 36 * smoothstep(x, 34, 160) + 9 * smoothstep(-x, 30, 60);
+  const s = Math.min(1, row / FACE);
+  // The rock lies in steps, each with a small shelf.
+  const level = s * 9 + 0.35 * Math.sin(x * 0.5);
+  const y = lerp(SEA - 5, top, (Math.floor(level) + smoothstep(level % 1, 0.12, 0.8) - 0.35 * Math.sin(x * 0.5)) / 9 * 0.35 + s * 0.65);
+  const near = smoothstep(Math.hypot(x, y), 33, 44);
+  const foot = smoothstep(-y, 17, 30);
+  let z = cliffAt(x) - s * s * 9 * near + (2.7 * crags(x, y) + 3.6 * foot) * near - 0.6 * (1 - near);
+  // A shelf is cut for the gallery and its stair.
+  const cut = smoothstep(x, 26, 30) * smoothstep(-x, -98, -88);
+  // It drops away below the stair, and stays closer under the rest of the gallery.
+  if (y > lerp(-31, -16, smoothstep(x, 46, 62)) && y < 2) z = Math.min(z, lerp(z, cliffAt(x) - 0.5, cut));
+  if (row <= FACE) return settle(new Vector3(x, y, z), row / FACE);
+  const deep = INLAND[row - FACE - 1];
+  return settle(new Vector3(x, top + deep * 0.16 + 1.5 * wave(x * 0.2, deep * 0.23), z - deep), 1, 26 + 0.6 * deep);
+}
+/** Lets the land come down to the plain slope along the edge of the place, where the hills take over. Inland it takes a wider stretch, so the slope stays green. */
+function settle(point: Vector3, high: number, wide = 26) {
+  const { x, y, z } = at(point.x, point.y, point.z);
+  const room = inside(x, z);
+  const ours = smoothstep(room, 0, wide);
+  const hill = slope(x);
+  const height = Math.max(lerp(hill, y, ours), high < 1 ? -60 : hill);
+  return new Vector3(x, room < 0 ? height - 0.2 : height, z);
+}
+export { FACE };
+
+// ---------------------------------------------------------------- the walks
+type Spot = [number, number, number];
+/** The broken lower gallery crosses in front of the blades, from the frame of the bearing to the wall. */
+export const LOWER = { x: 10, y: -18.6, z: 6.8, turn: 0.36, left: [-8.5, -2], right: [2, 12.6] } as const;
+const lowerTurn = new Quaternion().setFromAxisAngle(up, bearing - LOWER.turn);
+export const lower = (along: number, y = 0, across = 0) => new Vector3(along, y, across).applyQuaternion(lowerTurn).add(at(LOWER.x, LOWER.y, LOWER.z));
+/** The gallery outside, from the mouth along the cliff. */
+export const CLIFF_WALK = Array.from({ length: 16 }, (_, i): Spot => [27.3 + i * 4, -7, cliffAt(27.3 + i * 4) + 1.9]);
+/** Everything that has a caged lamp, measured from the shaft. The models hang them there. */
+export const LAMPS: Spot[] = [
+  [29.1, -4.75, 27], [29.1, -4.75, 21], [29.1, -4.75, 16.4], [29.1, -4.75, 11], [29.1, -4.75, 6.4],
+  [35.1, -4.75, 7.4], [35.1, -4.75, 1.4], [35.1, -4.75, -4.6],
+  [24.2, -16.3, 14], [23.9, -16.3, 21],
+  ...CLIFF_WALK.filter((_, i) => i % 2).map(([x, y, z]): Spot => [x, y + 2.2, z - 1.15]),
+];
+
+const steel = (x: number, top: number, z: number, long: number, high: number, wide: number) =>
+  ({ center: at(x, top - high / 2, z), half: new Vector3(long / 2, high / 2, wide / 2), turn, surface: "steel" });
+
+export const fanWorks: Place = {
+  name: "fan-works",
+  area,
+  weather: "dusk",
+  mood: { sky: [0.22, 0.32, 0.56], bounce: 0.7, drama: 1.35, haze: 0.8, lamps: 1, exposure: 1 },
+  edge: 7,
+  shore: { laps: [[-15, 62], [-20, 30], [0, 19], [22, 29], [46, 32]].map(([x, z]) => at(x, 0, z)).map(({ x, z }) => [x, z]) },
+  views: {
+    mouth: { stand: at(-14, -23.5, 77).toArray(), yaw: bearing - 0.52, pitch: 0.15, weather: "dusk", at: 2 },
+    catwalk: { stand: at(27.8, -7, 16.4).toArray(), yaw: bearing + 0.1, pitch: -0.17, weather: "dusk", at: 16.7 },
+    pressure: { stand: at(-3, -22.3, 18.6).toArray(), yaw: bearing - 0.4, pitch: 0.14, weather: "dusk", at: 7.5 },
+  },
+  layOut(tools: Tools) {
+    const { solid, build, hold, light, put } = tools;
+    for (const [x, y, z] of LAMPS) {
+      const spot = at(x, y, z);
+      light(spot.x, spot.y, spot.z, 6, [1, 0.42, 0.07], 0.35);
+    }
+    // What the fan sheds on the rock and the water in front of it.
+    const glow = at(5, -9, 36);
+    light(glow.x, glow.y, glow.z, 62, [1, 0.46, 0.07], 2);
+    // The lining, and the guard in front of the moving blades.
+    for (let i = 0; i < 40; i++) {
+      const radial = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), (i * Math.PI) / 20);
+      const center = new Vector3(0, 32.2, 14).applyQuaternion(radial).applyQuaternion(turn).add(shaft);
+      if (center.y < -28) continue;
+      // The turn into the side bore is open.
+      const bored = i === 28 || i === 29;
+      const spans = bored ? [[-0.5, 6.3], [9.7, 29.3]] : [[-0.5, 29.3]];
+      for (const [a, b] of spans) {
+        // Beside the passage around the rotor the lining is thin.
+        const thick = bored && a < 0 ? 0.6 : 2;
+        const slab = center.clone().add(new Vector3(0, thick - 2, 0).applyQuaternion(radial).applyQuaternion(turn)).add(new Vector3(0, 0, (a + b) / 2 - 14).applyQuaternion(turn));
+        solid.push({ center: slab, half: new Vector3(2.6, thick, (b - a) / 2), turn: turn.clone().multiply(radial), surface: "steel" });
+      }
+    }
+    solid.push(steel(0, 32, 1, 64, 66, 1));
+    // The bearing and the three arms that hold it.
+    solid.push(steel(0, 2.4, 3.6, 4.8, 4.8, 3.4));
+    for (const i of [0, 1, 2]) {
+      const arm = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), (i * Math.PI * 2) / 3);
+      solid.push({ center: new Vector3(0, 16, 4).applyQuaternion(arm).applyQuaternion(turn).add(shaft), half: new Vector3(0.57, 14.5, 0.62), turn: turn.clone().multiply(arm), surface: "steel" });
+    }
+
+    for (const [a, b] of [LOWER.left, LOWER.right]) {
+      const m = (a + b) / 2;
+      solid.push({ center: lower(m, -0.27), half: new Vector3((b - a) / 2, 0.27, 1.5), turn: lowerTurn, surface: "steel" });
+      // The rail towards the mouth ends where the gallery along the wall begins.
+      for (const s of [-1, 1]) {
+        const end = s > 0 && b > 5 ? b - 3 : b;
+        solid.push({ center: lower((a + end) / 2, 0.55, s * 1.4), half: new Vector3((end - a) / 2, 0.55, 0.04), turn: lowerTurn, surface: "steel" });
+      }
+    }
+    solid.push({ center: lower(LOWER.left[0], 0.55), half: new Vector3(0.04, 0.55, 1.4), turn: lowerTurn, surface: "steel" });
+    // Along the wall to the mouth.
+    solid.push(steel(21.9, -18.6, 20.5, 3, 0.24, 19.4), steel(20.5, -17.5, 22.7, 0.08, 1.1, 19));
+
+    // Upper gallery and the three metre break before the way into the side bore.
+    for (const [a, b] of [[-3, 15.4], [18.4, 23]]) {
+      const z = 28 - (a + b) / 2;
+      solid.push(steel(28.15, -7, z, 1.8, 0.25, b - a), steel(27.31, -5.9, z, 0.08, 1.1, b - a));
+    }
+    solid.push(
+      steel(29.85, 1, 19, 1.4, 12, 19),
+      // The wall over, under and behind the way into the side bore.
+      steel(29.85, 1, 7, 1.4, 4.6, 5),
+      steel(29.85, -7.1, 7, 1.4, 4.3, 5),
+      steel(29.85, -3.6, 5.5, 1.4, 3.6, 2),
+      steel(28.15, -3.75, 5, 2.7, 3.25, 1.4),
+      steel(32.23, -7, 8, 6.36, 0.25, 3),
+      steel(32.23, -3.6, 8, 6.36, 0.4, 3),
+      steel(32.23, -4, 9.6, 6.36, 3, 0.2),
+      steel(30.73, -4, 6.4, 3.36, 3, 0.2),
+      steel(33.9, -7, 0.25, 3, 0.25, 12.5),
+      steel(33.9, -3.6, 0.25, 3, 0.4, 12.5),
+      steel(32.3, -4, 0.25, 0.2, 3, 12.5),
+      steel(35.5, -4, 1.75, 0.2, 3, 15.5),
+      steel(33.9, -4, -6, 3.4, 3, 0.2),
+    );
+    // The gallery along the cliff.
+    CLIFF_WALK.slice(1).forEach((to, i) => {
+      const [a, b] = [at(...CLIFF_WALK[i]), at(...to)];
+      const way = b.clone().sub(a);
+      const along = new Quaternion().setFromAxisAngle(up, Math.atan2(-way.z, way.x));
+      const middle = a.lerp(b, 0.5);
+      const box = (y: number, off: number, high: number, wide: number) => ({ center: middle.clone().add(new Vector3(0, y, off).applyQuaternion(along)), half: new Vector3(way.length() / 2 + 0.1, high / 2, wide / 2), turn: along, surface: "steel" });
+      solid.push(box(-0.125, 0, 0.25, 1.8));
+      const [low, wall] = [i < 6 ? -22 : -13, box(0, -3.4, 0, 2)];
+      wall.half.y = (2 - low) / 2;
+      wall.center.y += (low + 2) / 2 + 7;
+      if (i) solid.push({ ...wall, surface: "hillside" });
+      // The stair comes up through a gap in the rail.
+      if (i !== 5) solid.push(box(0.55, 0.86, 1.1, 0.08));
+    });
+    const last = CLIFF_WALK[CLIFF_WALK.length - 1];
+    solid.push(steel(last[0], last[1] + 1.1, last[2], 0.1, 1.1, 1.8));
+
+    /** A slab from one spot to another, for gangways and stairs. */
+    const slab = (from: Spot, to: Spot, wide: number, surface = "stair") => {
+      const [a, b] = [at(...from), at(...to)];
+      const path = b.clone().sub(a);
+      const rotation = new Quaternion().setFromAxisAngle(up, Math.atan2(path.x, path.z)).multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -Math.asin(path.y / path.length())));
+      const box = { center: a.lerp(b, 0.5).add(new Vector3(0, -0.15, 0).applyQuaternion(rotation)), half: new Vector3(wide / 2, 0.15, path.length() / 2), turn: rotation, surface };
+      solid.push(box);
+      return box;
+    };
+    /** A rail beside such a slab. */
+    const guard = (from: Spot, to: Spot) => {
+      const box = slab([from[0], from[1] + 1.1, from[2]], [to[0], to[1] + 1.1, to[2]], 0.08, "steel");
+      box.center.y -= 0.4;
+      box.half.y = 0.55;
+    };
+    for (const { from, to, wide, guards } of WALKS) {
+      slab(from, to, wide, from[1] === to[1] ? "steel" : "stair");
+      const side = new Vector3(to[2] - from[2], 0, from[0] - to[0]).normalize().multiplyScalar(wide / 2 - 0.08);
+      for (const s of guards) guard([from[0] + side.x * s, from[1], from[2] + side.z * s], [to[0] + side.x * s, to[1], to[2] + side.z * s]);
+    }
+    // The stage in the middle of the channel stands on a block of concrete.
+    const [x, y, z] = STAGE;
+    solid.push(steel(x, y, z, 3.4, 9, 3), steel(x + 1.62, y + 1.1, z, 0.08, 1.1, 3), steel(x, y + 1.1, z + 1.42, 3.4, 1.1, 0.08));
+
+    // The crane rail in the crown, hung on two rods.
+    for (const x of [-6.6, 0.6]) solid.push(steel(x, 32, 12, 0.13, 33, 0.13));
+    solid.push(steel(-3, -1, 12, 8, 0.9, 0.4));
+    hold(at(-7, -2.03, 12), at(1, -2.03, 12));
+
+    // A stone mole runs out from the quay.
+    const mole = (x: number, top: number, z0: number, z1: number, wide: number) => boxAt(x, top, (z0 + z1) / 2, wide, top + 32, z0 - z1);
+    build("ashlar_wet", mole(-85.4, -21.9, -476, -505, 8));
+    build("fan_flags", mole(-85.4, -21.5, -476, -504.6, 7.4));
+    const rise = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), Math.atan2(2.5, 9));
+    build("fan_flags", { center: new Vector3(-85.4, -23, -472.5).add(new Vector3(0, -0.4, 0).applyQuaternion(rise)), half: new Vector3(3.7, 0.4, 5), turn: rise, surface: "stair" });
+
+    // The rock is solid in slabs that follow it.
+    const [long, high] = [2, 2];
+    const { from, to, step, rows } = HEADLAND;
+    for (let i = 0; from + (i + long) * step <= to; i += long) for (let row = 0; row + 1 < rows; row += high) {
+      const next = Math.min(rows - 1, row + high);
+      const [x0, x1] = [from + i * step, from + (i + long) * step];
+      const corners = [headland(x0, row), headland(x1, row), headland(x0, next), headland(x1, next)];
+      const middle = corners.reduce((sum, c) => sum.add(c), new Vector3()).divideScalar(4);
+      const here = middle.clone().sub(shaft).applyQuaternion(back);
+      if (inside(middle.x, middle.z) < -2 || Math.max(...corners.map((c) => c.y)) < -30) continue;
+      if (row < FACE && Math.hypot(here.x, here.y) < 35) continue;
+      // The shelf for the gallery has a flat wall of its own.
+      if (row < FACE && here.x > 28 && here.x < 88 && here.y > (here.x < 52 ? -26 : -15) && here.y < -1) continue;
+      const across = corners[1].clone().sub(corners[0]).add(corners[3]).sub(corners[2]).normalize();
+      const over = corners[2].clone().sub(corners[0]).add(corners[3]).sub(corners[1]).normalize();
+      const out = across.clone().cross(over).normalize();
+      over.crossVectors(out, across).normalize();
+      const wide = Math.max(...corners.map((c) => Math.abs(c.clone().sub(middle).dot(across))));
+      const tall = Math.max(...corners.map((c) => Math.abs(c.clone().sub(middle).dot(over))));
+      solid.push({ center: middle.addScaledVector(out, -1.5), half: new Vector3(wide, 1.5, tall), turn: new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(across, out, over.negate())), surface: "hillside" });
+    }
+
+    // Wind-bent pines and scrub on the top, and broken rock at the foot.
+    const roll = random(61);
+    for (let x = -96; x < 176; x += 2.6) {
+      for (const row of [FACE - 3, FACE, FACE + 1, FACE + 2, FACE + 4, FACE + 6, FACE + 8, FACE + 10, FACE + 12]) {
+        const spot = headland(x + roll() * 2.4, row);
+        if (inside(spot.x, spot.z) < 3 || spot.y < -20) continue;
+        const luck = roll();
+        const place = { x: spot.x, y: spot.y - 0.5, z: spot.z, turn: roll() * 6 };
+        if (row >= FACE && luck < (row < FACE + 3 ? 0.09 : 0.06)) put("hill-pine", { ...place, scale: 0.55 + roll() * 0.4 });
+        else if (luck < 0.62) put("hill-scrub", { ...place, scale: 0.35 + roll() * 0.55 });
+        else if (row > FACE + 3 && luck < 0.8) put("hill-oak-1", { ...place, scale: 0.45 + roll() * 0.4 });
+      }
+      const foot = at(x, SEA, cliffAt(x) + 3.4 + roll() * 2.5);
+      if (Math.abs(x) > 34 && roll() < 0.8 && inside(foot.x, foot.z) > 4) put("hill-crag", { x: foot.x, y: foot.y - 1.6, z: foot.z, turn: roll() * 6, scale: 0.45 + roll() ** 2 * 0.8 });
+    }
+  },
+};
+
+export const STAGE: Spot = [1, -22.3, 19];
+/** Gangways and stairs between the galleries. `guards` says on which sides a rail stands: 1 is the left on the way there. */
+export const WALKS: { from: Spot; to: Spot; wide: number; guards: number[] }[] = [
+  // From the mole to the cliff on the left, along it into the mouth, and out to the stage.
+  { from: [-14.2, -23.46, 70.2], to: [-34.5, -23.5, 51.98], wide: 2, guards: [1, -1] },
+  { from: [-34.5, -23.5, 51.98], to: [-35.1, -23.5, 51.44], wide: 2, guards: [1] },
+  { from: [-35, -23.5, 52], to: [-34.65, -23.48, 51], wide: 1.8, guards: [1] },
+  { from: [-34.65, -23.48, 51], to: [-28.43, -23.22, 33.6], wide: 1.8, guards: [1, -1] },
+  { from: [-28.43, -23.22, 33.6], to: [-28.1, -23.2, 32.7], wide: 1.8, guards: [1] },
+  { from: [-28.6, -23.2, 33.2], to: [-27.3, -23.09, 32.91], wide: 1.8, guards: [1] },
+  { from: [-27.3, -23.09, 32.91], to: [-19.4, -22.4, 31.17], wide: 1.8, guards: [1, -1] },
+  { from: [-19.4, -22.4, 31.17], to: [-18.2, -22.3, 30.9], wide: 1.8, guards: [-1] },
+  { from: [-18.2, -22.3, 31.8], to: [-18.2, -22.3, 30.3], wide: 1.8, guards: [-1] },
+  { from: [-18.2, -22.3, 30.3], to: [-18.2, -22.3, 20], wide: 1.8, guards: [1, -1] },
+  { from: [-18.2, -22.3, 20], to: [-18.2, -22.3, 18.2], wide: 1.8, guards: [1] },
+  { from: [-19.1, -22.3, 19], to: [-17.3, -22.3, 19], wide: 1.6, guards: [1] },
+  { from: [-17.3, -22.3, 19], to: [-10, -22.3, 19], wide: 1.6, guards: [1, -1] },
+  { from: [-10, -22.3, 19], to: [0, -22.3, 19], wide: 1.6, guards: [-1] },
+  // Up the cliff on the right, from the lower gallery to the upper.
+  { from: [20.4, -18.6, 31.2], to: [23.4, -18.6, 31.2], wide: 2, guards: [-1] },
+  { from: [23, -18.6, 31.5], to: [46.8, -7, 31.5], wide: 1.4, guards: [1, -1] },
+  { from: [46.85, -7, 31.5], to: [49.4, -7, 31.5], wide: 1.4, guards: [-1] },
+  { from: [49, -7, 31.5], to: [52.2, -7, 28.6], wide: 1.4, guards: [-1] },
+];

@@ -101,7 +101,7 @@ export function moodAt({ x, y, z }: { x: number; y: number; z: number }): Mood {
   if (!place?.mood) return OPEN;
   const { area: [x0, x1, z0, z1], mood } = place;
   const ease = (t: number) => Math.max(0, Math.min(1, t)) ** 2 * (3 - 2 * Math.max(0, Math.min(1, t)));
-  const deep = ease(Math.min(x - x0, x1 - x, z - z0, z1 - z) / 16) * ease((STEAM - 2 - y) / 20);
+  const deep = ease(Math.min(x - x0, x1 - x, z - z0, z1 - z) / (place.edge ?? 16)) * ease((STEAM - 2 - y) / 20);
   const part = (key: "bounce" | "drama" | "haze" | "lamps" | "exposure") => mix(1, mood[key], deep);
   return { sky: mixed(OPEN.sky, mood.sky, deep), bounce: part("bounce"), drama: part("drama"), haze: part("haze"), lamps: part("lamps"), exposure: part("exposure") };
 }

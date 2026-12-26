@@ -4,7 +4,7 @@ import { raycast } from "../movement/solid";
 import type { Tools } from "./city";
 import { groundAt, layOutHills } from "./hills";
 import type { Box } from "./level";
-import { PLACES } from "./places";
+import { PLACES, placeAt } from "./places";
 
 const plain = (x: number) => -25.5 + 0.8 * (Math.abs(x) - 116);
 const area: [number, number, number, number] = [-200, -104, -170, -20];
@@ -41,7 +41,8 @@ test("The hills are solid close to where they are drawn", () => {
   let [checked, off] = [0, 0];
   for (const side of [-1, 1]) for (let out = 126; out < 180; out += 5.3) for (let z = 150; z > -640; z -= 7.7) {
     const [x, y] = [side * out, groundAt(side * out, z)];
-    if (y < -20) continue;
+    // A place brings its own land.
+    if (y < -20 || placeAt(x, z)) continue;
     // From high up, whatever is hit first is the ground or something that stands on it.
     const top = y + 40 - raycast(new Vector3(x, y + 40, z), down, 80);
     expect(top).toBeGreaterThan(y - 7);
