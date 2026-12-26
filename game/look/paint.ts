@@ -88,10 +88,10 @@ vec3 throughPool(vec3 p, vec3 n, float wet) {
   vec3 light = mix(vec3(.37, .335, .29), vec3(.27, .28, .26), up_) * smoothstep(-1.4, .1, n.y) * inside;
   #if KIND != 7
   if (inside > .01) {
-    float gate = smoothstep(mix(.60, .49, up_), mix(.74, .72, up_), noise(vec3(at * .33, uTime * .035)) * .75 + noise(vec3(at * 1.1, uTime * .05 + 4.)) * .25);
+    float gate = smoothstep(mix(.60, .36, up_), mix(.74, .84, up_), noise(vec3(at * .33, uTime * .035)) * .75 + noise(vec3(at * 1.1, uTime * .05 + 4.)) * .25);
     if (gate > 0.) {
       float ripple = min(textureLod(uRipples, at / 6.5, blur).r, 3.);
-      light += mix(vec3(1., .43, .09) * 1.45, vec3(.30, .95, .72) * (2. + 7. * wet), up_) * (ripple * ripple + .12 * up_) * gate * inside;
+      light += mix(vec3(1., .43, .09) * 1.45, vec3(.30, .95, .72) * (1.6 + 4.2 * wet), up_) * (ripple * ripple + .12 * up_) * gate * inside;
     }
   }
   // Beside the pool only stray glints get through.
@@ -333,6 +333,8 @@ irradiance *= open_; radiance *= open_ * open_;
     // A ray that leans to the side meets a wall first.
     vec2 ends_ = vWorld.xz + ray_.xz * (mix(uPool.y, uPool.w, step(0., ray_.z)) - vWorld.z) / ray_.z;
     float free_ = smoothstep(-1., 3., min(ends_.x - uPool.x, uPool.z - ends_.x));
+    vec2 edge_ = min(vWorld.xz - uPool.xy, uPool.zw - vWorld.xz);
+    free_ *= smoothstep(0., 1.5, min(edge_.x + 1.5, edge_.y));
     radiance *= mix(1., .4 / (open_ * open_), smoothstep(-2., 9., max(uPool.y - out_.y, out_.y - uPool.w)) * free_);
   }
 #endif

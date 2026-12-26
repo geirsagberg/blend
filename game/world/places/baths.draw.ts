@@ -63,6 +63,7 @@ void main() { float before = length(cross(vec3(dFdx(vFrom), 0.), vec3(dFdy(vFrom
 
 const [X0, X1, Z0, Z1] = POOL;
 const f = (v: number) => v.toFixed(3);
+const OCT = "vec2 oct(vec3 n) { n /= abs(n.x) + abs(n.y) + abs(n.z); return n.z >= 0. ? n.xy : (1. - abs(n.yx)) * vec2(n.x >= 0. ? 1. : -1., n.y >= 0. ? 1. : -1.); }";
 /** The pool is one block of water. Every ray is bent at the glass or the surface and followed to where it leaves. */
 const WATER_FRAGMENT = /* glsl */ `
 precision highp float; precision highp int;
@@ -70,13 +71,14 @@ layout(location = 0) out vec4 c; layout(location = 1) out highp vec4 outData;
 in vec3 vAt, vFace; uniform sampler2D uRipples; uniform vec3 uSun, uSunColor;
 ${AIR}${SLOPE}
 const vec3 LOW = vec3(${f(X0)}, ${f(GLASS)}, ${f(Z0)}), HIGH = vec3(${f(X1)}, ${f(WATER_TOP)}, ${f(Z1)});
-vec2 oct(vec3 n) { n /= abs(n.x) + abs(n.y) + abs(n.z); return n.z >= 0. ? n.xy : (1. - abs(n.yx)) * vec2(n.x >= 0. ? 1. : -1., n.y >= 0. ? 1. : -1.); }
+${OCT}
 /** Daylight that has come down through the water, seen from below. */
 vec3 daylight(vec2 at, float bright) { return mix(vec3(.003, .115, .125), vec3(.012, .27, .25), bright) * (.25 + 1.3 * noise(vec3(at * .23, uTime * .06))); }
 void main() {
   vec3 dir = normalize(vAt - cameraPosition), face = normalize(vFace), n = face;
-  bool top = face.y > .5;
-  if (top) { vec2 g = slope(vAt.xz) * 1.6; n = normalize(vec3(-g.x, 1., -g.y)); }
+  bool top = face.y > .5, front = abs(face.y) < .5;
+  // Swimmers have just left: long waves with short ones on their backs. Far away the short ones would only flicker.
+  if (top) { vec2 g = slope(vAt.xz) * 2.2 + slope(vAt.zx * 1.9 + uTime * .12).yx * 1.7 / (1. + distance(vAt, cameraPosition) * .06); n = normalize(vec3(-g.x, 1., -g.y)); }
   vec3 ray = refract(dir, n, 1. / 1.33);
   vec3 way = 1. / (ray + step(abs(ray), vec3(1e-5)) * 1e-5), ends = max((LOW - vAt) * way, (HIGH - vAt) * way);
   float t = min(ends.x, min(ends.y, ends.z));
@@ -101,19 +103,28 @@ void main() {
   }
   col = mix(vec3(.010, .165, .17), col, exp(-t * .09));
   // The ropes between the lanes: blue floats on a line, bleached on top.
+  // From above they are models that lie in the surface, and through the ends of the pool only the nearest shows.
   float close = 1e9;
   float rope = 0.;
-  for (int i = 0; i < ${ROPES.length}; i++) {
+  if (!top) for (int i = 0; i < ${ROPES.length}; i++) {
     float z = float[${ROPES.length}](${ROPES.map(f).join(", ")})[i], y = HIGH.y - .16;
     vec2 from = vec2(vAt.y - y, vAt.z - z), along = ray.yz; float l = dot(along, along);
-    float near = -dot(from, along) / max(l, 1e-6); if (near < 0. || near > t + .5 || near > close) continue;
+    float near = -dot(from, along) / max(l, 1e-6); if (near < 0. || near > t + .5 || near > close || front && near > 4.5) continue;
     vec2 off = from + along * near; float x = vAt.x + ray.x * near;
     float part_ = fract(x / .46 + .13 * hash(vec3(floor(x / .46), z, 1.))), bead = smoothstep(.0, .05, part_) * smoothstep(.80, .75, part_), r = mix(.08, .21, bead), d = length(off);
     if (d > r) continue;
-    close = near; float veil = exp(-near * (abs(face.y) > .5 ? .03 : .30)); float side = off.x / r, round_ = sqrt(max(0., 1. - d * d / (r * r)));
+    close = near; float veil = exp(-near * (front ? .12 : .03)); float side = off.x / r, round_ = sqrt(max(0., 1. - d * d / (r * r)));
     vec3 blue = mix(vec3(.0, .022, .06), vec3(.0, .05, .16), bead);
+    if (front) blue = mix(vec3(.01, .05, .10), vec3(.01, .11, .50), bead);
     blue *= .55 + .75 * round_; blue += vec3(.06, .26, .42) * smoothstep(.45, .85, side) * bead * .45;
     col = mix(col, blue, veil); rope = veil;
+  }
+  if (front) {
+    // Daylight fills the water behind the glass. Above the waterline there is only air.
+    float line = vAt.y - HIGH.y + .24 + .025 * sin(vAt.x * 2.1 + uTime * 1.1) + .015 * sin(vAt.x * 5.3 - uTime * 1.7);
+    col = col * mix(1.35, 1.9, smoothstep(-1.4, 0., line));
+    col = mix(col, vec3(.42, .56, .60), smoothstep(0., .02, line) * (1. - .8 * rope));
+    col += vec3(.55, .75, .66) * smoothstep(.05, .0, abs(line));
   }
   if (!top) {
     // What lies on the glass catches the light: a bright net of ripples, and chalk along the seals.
@@ -127,10 +138,40 @@ void main() {
   } else {
     float fresnel = .02 + .98 * pow(1. - max(0., dot(-dir, n)), 5.);
     vec3 r = reflect(dir, n);
-    col = mix(col * 1.1, vec3(.50, .60, .70), fresnel) + uSunColor * pow(max(0., dot(r, uSun)), 500.) * 3.;
+    // The waves mirror bright clouds on one side and deeper sky on the other.
+    vec3 above = mix(vec3(.27, .40, .55), vec3(.72, .78, .82), smoothstep(-.10, .14, n.x + n.z * .6));
+    col = mix(col * (1.1 + 2.2 * (n.x + n.z)), above, fresnel) + uSunColor * pow(max(0., dot(r, uSun)), 500.) * 3.;
   }
   c = vec4(col, 1.); outData = vec4(oct(top ? n : face), top ? .5 : 0., 1.);
 }`;
+
+/** One float with the bit of line beside it, as rings along x: where each lies, and how wide it is. */
+const FLOAT = [[-0.23, 0.035], [-0.19, 0.035], [-0.185, 0.1], [-0.165, 0.135], [-0.13, 0.15], [0.13, 0.15], [0.165, 0.135], [0.185, 0.1], [0.19, 0.035], [0.23, 0.035]];
+function floats() {
+  const long = 0.46;
+  const count = Math.floor((X1 - X0) / long);
+  const shape = new THREE.LatheGeometry(FLOAT.map(([along, wide]) => new THREE.Vector2(wide, along)), 14).rotateZ(-Math.PI / 2);
+  const mesh = new THREE.InstancedMesh(shape, new THREE.ShaderMaterial({
+    glslVersion: THREE.GLSL3, uniforms: { ...shared, ...view }, side: THREE.DoubleSide,
+    vertexShader: `out vec3 vAt, vN; uniform float uTime;
+void main() { vec4 p = instanceMatrix * vec4(position, 1.); p.y += .03 * sin(p.x * .8 + p.z * 1.7 + uTime * 1.2) + .015 * sin(p.x * 2.3 - uTime * 1.9); vAt = p.xyz; vN = normal; gl_Position = projectionMatrix * viewMatrix * p; }`,
+    fragmentShader: `precision highp float; layout(location = 0) out vec4 c; layout(location = 1) out highp vec4 outData;
+in vec3 vAt, vN; uniform vec3 uSun, uSunColor, uAirLight;
+${OCT}
+void main() {
+  vec3 n = normalize(vN), to = normalize(cameraPosition - vAt);
+  float shine = max(0., dot(n, normalize(to + uSun)));
+  vec3 col = vec3(.012, .085, .36) * (uAirLight * (.5 + .45 * n.y) + uSunColor * .28 * max(0., dot(n, uSun)));
+  col += uAirLight * (.012 + .22 * pow(1. - max(0., dot(n, to)), 4.)) + uSunColor * (.35 * pow(shine, 90.) + .02 * pow(shine, 12.));
+  c = vec4(col, 1.); outData = vec4(oct(n), .4, 1.);
+}`,
+  }), count * ROPES.length);
+  ROPES.forEach((z, i) => {
+    for (let k = 0; k < count; k++) mesh.setMatrixAt(i * count + k, new THREE.Matrix4().makeTranslation(X0 + (k + 0.65) * long, WATER_TOP + 0.02, z));
+  });
+  mesh.computeBoundingSphere();
+  return mesh;
+}
 
 /** Mist from the sea fills the far end of the street, so that its houses fade the farther off they stand. */
 const MIST = [Z0 - 38, 60, 26];
@@ -180,7 +221,7 @@ export async function drawBaths(): Promise<Drawing> {
     light.draw(renderer);
   };
   return {
-    world: new THREE.Group().add(first, water),
+    world: new THREE.Group().add(first, water, floats()),
     air: mist,
     update(_, eye) {
       const away = Math.hypot(eye.x - (X0 + X1) / 2, eye.z - (Z0 + Z1) / 2);

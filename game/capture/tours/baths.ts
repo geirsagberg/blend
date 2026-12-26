@@ -17,8 +17,11 @@ const LEGS: Leg[] = [
   { look: [103.5, -20, -302], until: (p) => p.grounded },
   { look: [104.5, -20, -270], until: (p) => p.position.z > -272 },
   { look: [108.5, -13, -262], jump: true, until: (_, since) => since > 0.2 },
-  { look: [108.5, -13, -262], hook: true, until: (p) => !!p.rope && p.position.z > -266 && p.position.y > -17.8 && p.velocity.y > 3 },
-  { look: [112.4, -15, -262], until: (p) => p.grounded },
+  { look: [106, -13, -258], hook: true, until: (p) => !!p.rope && p.position.z > -266 && p.position.y > -17.8 && p.velocity.y > 3 },
+  // Over the rail onto the outer half of the balcony, with the eyes already on the railway.
+  { look: [108, -15, -265], until: (_, since) => since > 0.28 },
+  { look: [88, 10, -280], until: (_, since) => since > 0.6 },
+  { look: [88, 10, -280], run: false, until: (p) => p.grounded },
   // From the balcony, a line on the railway's bridge carries Pim over the front of the pool.
   { look: [88, 10, -280], run: false, until: (_, since) => since > 0.6 },
   { look: [88, 10, -280], jump: true, until: (_, since) => since > 0.2 },
