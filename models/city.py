@@ -71,16 +71,30 @@ def train_car(nose):
     bays = 6 if not nose else 5
     bay = (y1 - y0) / bays
     for s in (-1, 1):
+        # Red wall stands between the windows, lined on the inside like the rest of the car.
         for b in range(bays + 1):
-            y = y0 + b * bay
-            part.box((s * (half - 0.04), max(y0 + 0.16, min(y1 - 0.16, y)), (low + high) / 2), (0.1, 0.32, high - low), "steel")
+            a, z = max(y0, y0 + b * bay - 0.42), min(y1, y0 + b * bay + 0.42)
+            part.box((s * (half - 0.03), (a + z) / 2, (low + high) / 2), (0.06, z - a, high - low), "livery")
+            part.box((s * (half - 0.08), (a + z) / 2, (low + high) / 2), (0.04, z - a, high - low), "lining")
+            for edge in (a, z):
+                if y0 < edge < y1:
+                    part.box((s * (half - 0.02), edge, (low + high) / 2), (0.1, 0.06, high - low), "steel")
+        part.box((s * (half - 0.08), (y0 + y1) / 2, (1.0 + low) / 2), (0.04, y1 - y0, low - 1.0), "lining")
+        part.box((s * (half - 0.1), (y0 + y1) / 2, high + 0.12), (0.04, y1 - y0, 0.26), "lining")
         part.box((s * (half + 0.012), (y0 + y1) / 2, low), (0.05, y1 - y0, 0.07), "steel")
         part.box((s * (half + 0.012), (y0 + y1) / 2, high), (0.05, y1 - y0, 0.07), "steel")
         # One pale line runs under the windows.
         part.box((s * (half + 0.004), (y0 + y1) / 2, 1.36), (0.02, y1 - y0, 0.07), "livery_line")
+        # Sliding doors of bare metal, each leaf with a tall window.
         for y in (y0 + bay * 1.5, y1 - bay * 1.5):
-            for edge in (-0.75, 0.75):
-                part.box((s * (half + 0.004), y + edge, 1.95), (0.03, 0.05, 1.9), "livery_dark")
+            for leaf in (-1, 1):
+                part.box((s * (half + 0.012), y + leaf * 0.37, 1.35), (0.05, 0.7, 0.72), "zinc")
+                for edge in (0.07, 0.67):
+                    part.box((s * (half + 0.012), y + leaf * edge, 2.22), (0.05, 0.1, 1.06), "zinc")
+            for edge in (-0.9, 0.9):
+                part.box((s * (half - 0.03), y + edge, (low + high) / 2), (0.06, 0.36, high - low), "livery")
+                part.box((s * (half - 0.08), y + edge, (low + high) / 2), (0.04, 0.36, high - low), "lining")
+            part.box((s * (half + 0.03), y, 1.88), (0.03, 0.03, 1.78), "ink")
     part.box((0, (y0 + y1) / 2, 0.98), (2.8, y1 - y0, 0.08), "wood")
     # Folded bellows close the gap to the next car, high enough to walk over.
     for end, out in ((y0, -1),) if nose else ((y0, -1), (y1, 1)):
@@ -89,6 +103,7 @@ def train_car(nose):
     part.box((0, (y0 + y1) / 2, 3.0), (2.5, y1 - y0, 0.06), "carriage")
     for y in (y0, y1):
         part.box((0, y, 2.0), (2.94, 0.12, 2.3), "livery")
+        part.box((0, y + (0.08 if y == y0 else -0.08), 2.0), (2.8, 0.04, 2.0), "lining")
         part.add([(s * x, y, z) for s, points in ((-1, crown), (1, crown[-2::-1])) for x, z in points], [tuple(range(len(crown) * 2 - 1))], "livery")
     part.box((0, (y0 + y1) / 2, 3.72), (1.0, (y1 - y0) * 0.6, 0.22), "roof")
     for y in (y0 + 1.4, y1 - 1.4):

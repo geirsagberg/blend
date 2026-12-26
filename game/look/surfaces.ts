@@ -52,7 +52,7 @@ export const COMMON: Record<string, Surface> = {
   frame: { map: "paint", tile: 1.1, color: "#2b2f33", rough: 0.5, metal: 0.3, rust: 0.2 },
   rail: { map: "rust", tile: 0.8, color: "#a8793f", rough: 0.36, metal: 0.8 },
   brass: { map: "paint", tile: 0.7, color: "#9a7136", rough: 0.32, metal: 0.9 },
-  livery: { ...painted, tile: 3, color: "#8f1d1c", rough: 0.28, rust: 0.12 },
+  livery: { ...painted, tile: 3, color: "#7a1a19", rough: 0.4, rust: 0.12 },
   livery_dark: { ...painted, tile: 3, color: "#3b1213", rough: 0.35, rust: 0.2 },
   livery_line: { ...painted, tile: 3, color: "#cbb994", rough: 0.35, rust: 0.1 },
   roof: { ...painted, tile: 2, color: "#5a5d5e", rough: 0.5, rust: 0.2, stain: 0.7 },
@@ -125,6 +125,8 @@ export const COMMON: Record<string, Surface> = {
   amber_dim: { color: "#b8741e", rough: 0.15, glow: 0.8 },
   /** The light inside a train, seen through its windows. */
   carriage: { color: "#ff8f2e", glow: 2.8 },
+  /** Walls inside a train, bright with that light. */
+  lining: { color: "#a8652f", rough: 0.7, glow: 0.42 },
   /** Dark glass with nobody home. */
   night: { color: "#0e1517", rough: 0.12 },
   // the houses of the lower city, painted in `houses.ts`

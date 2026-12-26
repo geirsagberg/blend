@@ -136,6 +136,11 @@ uniform float uSoaked;
 ${SEA}
 #endif
 uniform sampler2D uRipples; uniform vec4 uPool; uniform vec3 uPoolGlass; uniform vec4 uHall, uHallOut;
+// How many meters into the hall of the station a spot lies.
+float insideHall(vec3 spot) {
+  vec3 q = spot - uHall.xyz; float deep = -dot(q.xz, uHallOut.xy);
+  return deep < uHallOut.w && q.y < uHall.w && abs(dot(q.xz, vec2(-uHallOut.y, uHallOut.x))) < uHallOut.z ? max(0., deep) : 0.;
+}
 ${AIR}
 vec2 oct(vec3 n) { n /= abs(n.x) + abs(n.y) + abs(n.z); return n.z >= 0. ? n.xy : (1. - abs(n.yx)) * vec2(n.x >= 0. ? 1. : -1., n.y >= 0. ? 1. : -1.); }
 vec3 sides(vec3 n) { vec3 w = pow(abs(n), vec3(6.)); return w / (w.x + w.y + w.z); }
@@ -581,14 +586,14 @@ float open_ = skyOpen(vWorld.y);
 irradiance *= open_ * uFill; radiance *= open_ * open_;
 #ifndef HELD
   // Inside a hall only what faces the opening mirrors the sky, and the city outside hides most of that.
-  vec3 hall_ = vWorld - uHall.xyz;
-  float in_ = -dot(hall_.xz, uHallOut.xy);
-  if (in_ > 0. && in_ < uHallOut.w && hall_.y < uHall.w && abs(dot(hall_.xz, vec2(-uHallOut.y, uHallOut.x))) < uHallOut.z) {
+  float in_ = insideHall(vWorld);
+  if (in_ > 0.) {
     vec3 ray_ = reflect(normalize(vWorld - cameraPosition), worldFlat);
     float leaves_ = dot(ray_.xz, uHallOut.xy);
-    float free_ = leaves_ <= 0. ? 0. : smoothstep(uHall.w, uHall.w - 4., hall_.y + ray_.y * in_ / leaves_);
+    float free_ = leaves_ <= 0. ? 0. : smoothstep(uHall.w, uHall.w - 4., vWorld.y - uHall.y + ray_.y * in_ / leaves_);
     float deep_ = smoothstep(0., 3., in_);
-    radiance *= mix(1., mix(.12, .4, free_), deep_);
+    irradiance *= mix(1., .55, deep_);
+    radiance *= mix(1., mix(.08, .26, free_), deep_);
     wetHere *= mix(1., .6, deep_); // the painter lays the sky on what is wet
   }
 #endif
@@ -760,7 +765,7 @@ export function paint(name: string, options: Options = {}) {
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, shared, own);
     shader.vertexShader = VERTEX_HEAD + shader.vertexShader.replace("#include <skinnormal_vertex>", `#include <skinnormal_vertex>\n${VERTEX_NORMAL}`).replace("#include <skinning_vertex>", `#include <skinning_vertex>\n${VERTEX_MOVE}`).replace("#include <shadowmap_vertex>", `#include <shadowmap_vertex>\n${VERTEX_TAIL}`);
-    const lights = THREE.ShaderChunk.lights_fragment_begin.replace("getSunLightInfo( sunLight, directLight );", "getSunLightInfo( sunLight, directLight );\n directLight.color *= sunThrough(vWorld, uSun) * sunHere;");
+    const lights = THREE.ShaderChunk.lights_fragment_begin.replace("getSunLightInfo( sunLight, directLight );", "getSunLightInfo( sunLight, directLight );\n directLight.color *= sunThrough(vWorld, uSun) * sunHere * (1. - .85 * smoothstep(3., 11., insideHall(vWorld)));");
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", `#include <common>\nuniform vec3 uSunColor;\n${FRAGMENT_HEAD}`)
       .replace("#include <envmap_physical_pars_fragment>", TWO_SKIES)
