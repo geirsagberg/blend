@@ -1,4 +1,4 @@
-import { Vector3 } from "three";
+import { DefaultLoadingManager, Vector3 } from "three";
 import { createGame } from "./game";
 import type { Input } from "./movement/player";
 import { createInk } from "./pause";
@@ -8,10 +8,13 @@ import { PLACES } from "./world/places";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#picture")!;
 const cover = document.querySelector("button")!;
+const bar = document.querySelector("progress")!;
 const ink = createInk(canvas, document.querySelector<HTMLCanvasElement>("#ink")!);
 /** `?place=harbor` starts the game there. */
 const asked = PLACES.find(({ name }) => name === new URLSearchParams(location.search).get("place"));
 const start = asked && Object.values(asked.views)[0];
+// More files turn up while the first ones load, so the line waits instead of moving back.
+DefaultLoadingManager.onProgress = (_, loaded, total) => (bar.value = Math.max(bar.value, loaded / total));
 const game = await createGame(canvas, weatherFrom(location.search), start && new Vector3(...start.stand));
 
 const input: Input = { move: { x: 0, y: 0 }, yaw: start?.yaw ?? 0, pitch: start?.pitch ?? 0, jump: false, hook: false };
@@ -50,6 +53,8 @@ cover.addEventListener("click", () => {
   sound ??= createSound(new AudioContext());
   lock();
 });
+cover.disabled = false;
+cover.focus();
 document.addEventListener("pointerlockchange", () => {
   if (document.pointerLockElement === canvas) enter("playing");
   else if (mode === "playing") enter("cover");

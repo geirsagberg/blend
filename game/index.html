@@ -8,11 +8,18 @@
     html, body { margin: 0; height: 100%; background: #10201f; overflow: hidden; }
     canvas { display: block; width: 100vw; height: 100vh; }
     button {
-      position: fixed; inset: 0; border: 0; cursor: pointer; color: #f3e6cf; background: linear-gradient(#0c1a1a33, #0c1a1a99 35% 65%, #0c1a1a33);
+      position: fixed; inset: 0; border: 0; outline: 0; cursor: pointer; color: #f3e6cf; background: linear-gradient(#0c1a1a33, #0c1a1a99 35% 65%, #0c1a1a33);
       display: grid; place-content: center; justify-items: center; gap: 1.2rem; font: 500 1rem/1.5 ui-rounded, system-ui, sans-serif;
     }
     h1 { margin: 0; font-size: clamp(4rem, 14vw, 11rem); font-weight: 800; letter-spacing: -0.06em; line-height: 0.9; }
     p { margin: 0; }
+    progress { appearance: none; width: 12rem; height: 2px; margin: calc(0.75rem - 1px); background: #f3e6cf33; }
+    ::-webkit-progress-bar { background: none; }
+    ::-webkit-progress-value { background: #f3e6cf; transition: width 0.3s; }
+    ::-moz-progress-bar { background: #f3e6cf; }
+    progress:indeterminate::-moz-progress-bar { background: none; }
+    button:disabled { cursor: progress; }
+    button:disabled p, button:enabled progress { display: none; }
     #ink { position: fixed; inset: 0; cursor: crosshair; touch-action: none; }
     dl {
       position: fixed; left: 1.5rem; bottom: 1.25rem; margin: 0; display: grid; grid-template-columns: auto auto; gap: 0.15rem 0.9rem; pointer-events: none;
@@ -41,8 +48,9 @@
     <dt>P</dt><dd>Play on</dd>
     <dt>H</dt><dd>Hide help</dd>
   </dl>
-  <button autofocus>
+  <button disabled>
     <h1>Blend</h1>
+    <progress aria-label="Loading"></progress>
     <p>WASD to run · Space to jump · Hold the mouse button to swing</p>
   </button>
   <script type="module" src="./main.ts"></script>
