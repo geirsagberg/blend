@@ -16,7 +16,7 @@ export type Surface = {
   /** Light of its own. */
   glow?: number;
   /** A surface with a pattern of its own, drawn in `paint.ts`. */
-  kind?: "room" | "facade" | "petal" | "pitch" | "water" | "harlequin" | "leaf" | "pool" | "hall" | "net" | "mark" | "stucco";
+  kind?: "room" | "facade" | "petal" | "pitch" | "water" | "harlequin" | "leaf" | "pool" | "hall" | "net" | "mark" | "stucco" | "house" | "slates";
 };
 
 const concrete = { map: "concrete", tile: 2.6, rough: 0.86, stain: 0.7 };
@@ -152,6 +152,16 @@ export const SURFACES: Record<string, Surface> = {
   night: { color: "#0e1517", rough: 0.12 },
   greens: { color: "#4c6b2c", rough: 0.6 },
   apple: { color: "#9c2f1c", rough: 0.4 },
+  // the houses of the lower city, painted in `houses.ts`
+  house: { map: "brick", tile: 1.6, color: "#ffffff", rough: 0.8, stain: 0.3, kind: "house" },
+  slates: { map: "concrete", tile: 1.9, color: "#ffffff", rough: 0.45, bump: 0.7, kind: "slates" },
+  brick_house: { map: "brick", tile: 1.6, color: "#51342d", rough: 0.75, bump: 1.2, stain: 0.8 },
+  brick_blue: { map: "brick", tile: 1.6, color: "#3c3d3f", rough: 0.7, bump: 1.2, stain: 0.8 },
+  brick_tan: { map: "brick", tile: 1.6, color: "#574938", rough: 0.78, bump: 1.2, stain: 0.9 },
+  stone_house: { map: "ashlar", tile: 2.2, color: "#5a5850", rough: 0.6, stain: 0.8 },
+  coping: { map: "concrete", tile: 1.7, color: "#777469", rough: 0.5, stain: 0.6 },
+  lead: { map: "paint", tile: 1.8, color: "#4a4f55", rough: 0.38, metal: 0.4, stain: 0.4 },
+  skylight: { color: "#d98a35", rough: 0.15, glow: 0.8 },
   // places
   net: { color: "#2f3a36", rough: 0.8, kind: "net" },
   pitch: { color: "#4a5b3a", rough: 0.95, kind: "pitch" },

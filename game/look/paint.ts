@@ -2,11 +2,15 @@
 // weathering, and the light of the steam city.
 import * as THREE from "three";
 import { AIR, LAMPS } from "./air";
+import { HOUSE_HEAD, HOUSE_VERTEX, HOUSE_WALL, SLATES } from "./houses";
 import { SURFACES } from "./surfaces";
 
 const VERTEX_HEAD = /* glsl */ `
 out vec3 vWorld; out vec3 vSpot; out vec3 vSpotNormal; out vec2 vCloth; flat out float vOne;
 uniform float uTime, uLayer; uniform mat4 uArmsLens;
+#if KIND == 13
+${HOUSE_VERTEX.head}
+#endif
 `;
 const VERTEX_MOVE = /* glsl */ `
 #ifdef RUNS // legs and arms swing from the hips and shoulders
@@ -39,6 +43,9 @@ vWorld = (modelMatrix * spot_).xyz;
 #ifdef USE_UV_
   vCloth = uv;
 #endif
+#if KIND == 13
+  ${HOUSE_VERTEX.tail}
+#endif
 #ifdef HELD // Pim's own body is always in front of the world
   // The arms have a narrower lens of their own, and are drawn in front of the body.
   if (uLayer < .5) gl_Position = uArmsLens * mvPosition;
@@ -69,6 +76,9 @@ vec3 room(vec2 at, vec3 view, float h) {
   float curtain = smoothstep(.02, .0, abs(abs(at.x) - .62) - .16 * fract(h * 41.)) * (.7 + .3 * sin(at.x * 60.));
   return lamp * light * (1. - .6 * shelf) * (1. - .88 * there) * (1. - .45 * curtain);
 }
+#if KIND == 13
+${HOUSE_HEAD}
+#endif
 `;
 
 const COLOR = /* glsl */ `
@@ -212,6 +222,10 @@ vec3 glowColor = diffuse;
 #elif KIND == 12
   float tint12 = fract(vOne * 7.) * 5.;
   diffuseColor.rgb *= tint12 < 1.5 ? vec3(1.08, 1.03, .95) : tint12 < 2.5 ? vec3(1.18, .92, .62) : tint12 < 3.3 ? vec3(1.10, .74, .62) : tint12 < 4. ? vec3(.74, .92, .84) : vec3(.8);
+#elif KIND == 13 // a house in the lower city
+${HOUSE_WALL}
+#elif KIND == 14
+${SLATES}
 #endif
 
 #ifdef CATCH // the rail Pom looks at catches the light
@@ -325,7 +339,7 @@ export function texture(name: string, colors: boolean) {
 }
 export const texturesLoaded = () => Promise.all(loading);
 
-const KINDS = { room: 1, facade: 2, petal: 3, pitch: 4, water: 5, harlequin: 6, leaf: 7, pool: 8, hall: 9, net: 10, mark: 11, stucco: 12 };
+const KINDS = { room: 1, facade: 2, petal: 3, pitch: 4, water: 5, harlequin: 6, leaf: 7, pool: 8, hall: 9, net: 10, mark: 11, stucco: 12, house: 13, slates: 14 };
 /** Pom's face is glazed, though the model calls it cream like cloth. */
 const HELD_NAMES: Record<string, string> = { cream: "mask", ceramic: "mask" };
 

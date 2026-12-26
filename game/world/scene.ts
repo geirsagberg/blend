@@ -5,6 +5,7 @@ import { LAMPS } from "../look/air";
 import { drifting } from "../look/drift";
 import { paint, shared } from "../look/paint";
 import { type Lamp, type Mark, type Vent, city } from "./city";
+import { drawHouses } from "./houses.draw";
 import { type Box, CARS, QUAY, TRAINS, WATER, orchardLine, placeCar } from "./level";
 import { load, scatter } from "./models";
 import { matrixAt, random } from "./place";
@@ -41,6 +42,8 @@ export async function buildWorld() {
   marks.receiveShadow = true;
   world.add(marks);
   world.add(...(await Promise.all([...city.spots].map(([name, places]) => scatter(name, places)))).map((made) => made.group));
+
+  world.add(...drawHouses());
 
   const plumes = steam(city.vents);
   air.add(plumes.mesh);
