@@ -5,22 +5,21 @@ const { clamp } = MathUtils;
 /** Where Pim runs after the orchard line, as points on the map: over a crate, down the ramp and across to the ship. */
 const WAY = [[-15.5, -422.5], [-14.9, -427.2], [-14.1, -431.5], [-14, -450], [-14, -490]];
 /** Pim jumps for the crane here, swings out over the sea and back, and lets go for the quay. Times are in seconds from the jump. */
-const CRANE = { from: -462.7, out: [-0.46, -0.66], turn: 0.41, back: [0.9, 0.39], reel: [0.16, 0.88], off: 2.32 };
-/** Where Pim lands on the quay, and runs to from there. */
-const [LANDING, PIER] = [[8, -451.8], [60, -450.8]];
+const CRANE = { from: -459.95, out: [-0.27, -1.04], turn: 0.61, back: [1.89, 0.86], off: 2.81 };
+/** Pim lands on the pier with the head already turned this way, and runs on. */
+const PIER = [60, -449.5];
 
 export const harborTour: Tour = {
   start: [-20, 10.6, -371],
   length: 14.4,
   createBot() {
     let [leg, jumped, yaw, pitch, last] = [0, -1, -0.2, 0.3, 0];
-    return ({ time, position: { x, z }, rope, grounded }) => {
+    return ({ time, position: { x, z }, rope }) => {
       const line = z > -404;
       if (jumped < 0 && z < CRANE.from) jumped = time;
       const since = jumped < 0 ? -1 : time - jumped;
       while (!line && leg < WAY.length - 1 && z < WAY[leg][1]) leg++;
-      const [endX, endZ] = grounded ? PIER : LANDING;
-      const [dx, dz] = line ? [0.2, -1] : since < 0 ? [WAY[leg][0] - x, WAY[leg][1] - z] : since < CRANE.turn ? CRANE.out : since < CRANE.off ? CRANE.back : [endX - x, endZ - z];
+      const [dx, dz] = line ? [0.2, -1] : since < 0 ? [WAY[leg][0] - x, WAY[leg][1] - z] : since < CRANE.turn ? CRANE.out : since < CRANE.off ? CRANE.back : [PIER[0] - x, PIER[1] - z];
       // The head turns smoothly to where Pim is going, while the feet and the swing answer at once.
       const passed = time - last;
       last = time;
@@ -36,7 +35,7 @@ export const harborTour: Tour = {
         yaw,
         pitch,
         move: { x: -Math.sin(turned) * push, y: Math.cos(turned) * push },
-        jump: since > CRANE.reel[0] && since < CRANE.reel[1],
+        jump: false,
         hook: (line && time > 0.1) || (since >= 0 && since < CRANE.off),
       };
     };

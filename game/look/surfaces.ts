@@ -136,7 +136,7 @@ export const SURFACES: Record<string, Surface> = {
   pine_board: { map: "wood", tile: 0.9, color: "#7a573c", rough: 0.62, bump: 1.8 },
   harbor_slate: { map: "concrete", tile: 1.7, color: "#4c505a", rough: 0.42, bump: 1.4, stain: 0.3, wet: 0.7 },
   /** Stone that the tide and the rain keep wet: flags, setts and quay walls. */
-  wet_flag: { map: "concrete", tile: 1.1, color: "#5a5148", rough: 0.72, bump: 3, wet: 1.7 },
+  wet_flag: { map: "peeling", tile: 2.3, color: "#5a4f45", rough: 0.44, bump: 4.5, wet: 0.55 },
   sett: { map: "concrete", tile: 1.1, color: "#68655f", rough: 0.36, bump: 1.8, wet: 1.5 },
   setts_far: { map: "setts", tile: 3, color: "#5e5b55", rough: 0.42, bump: 1.8, wet: 1 },
   granite: { map: "concrete", tile: 1.6, color: "#6f6757", rough: 0.66, bump: 2, stain: 0.75, wet: 0.6 },
@@ -144,12 +144,12 @@ export const SURFACES: Record<string, Surface> = {
   granite_dark: { map: "concrete", tile: 1.3, color: "#4d483d", rough: 0.6, bump: 2.2, stain: 0.8, wet: 0.7 },
   granite_moss: { map: "render", tile: 0.9, color: "#5a5538", rough: 0.75, bump: 2.6, stain: 0.6, wet: 0.5 },
   sett_dark: { map: "concrete", tile: 0.9, color: "#464440", rough: 0.4, bump: 2, wet: 1.5 },
-  wet_flag_dark: { map: "concrete", tile: 1.1, color: "#443e38", rough: 0.72, bump: 3, wet: 1.7 },
+  wet_flag_dark: { map: "peeling", tile: 1.5, color: "#463d34", rough: 0.4, bump: 4.5, wet: 0.55 },
   harbor_seam: { map: "render", tile: 0.7, color: "#3a3a20", rough: 0.9, bump: 2.4 },
   sand: { map: "render", tile: 2.4, color: "#625648", rough: 0.5, bump: 1.6, wet: 0.75, kind: "sand" },
   weed: { ...leaf, color: "#505322", rough: 0.42 },
   citrus_leaf: { map: "render", tile: 0.6, color: "#6c7030", rough: 0.4 },
-  /** The panes of the ferry shelter, with a lamp behind them. */
-  milk_glass: { color: "#c98a4a", rough: 0.3, glow: 0.9 },
+  /** The old panes of the ferry shelter, with a lamp behind them. */
+  milk_glass: { color: "#1c1a15", rough: 0.2, glow: 0.5 },
   blossom_white: { color: "#cfd0cc", rough: 0.7 },
 };

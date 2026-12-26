@@ -1,6 +1,6 @@
 // The harbor at low tide: the orchard line ends on a fruit house, from where a ramp leads aboard a ship on timber cradles. The numbers
 // match `models/places/harbor.py`. Apart from the ship and its cradles, the models stand where they belong on the map.
-import { MathUtils, Vector3 } from "three";
+import { MathUtils, Matrix4, Quaternion, Vector3 } from "three";
 import type { Tools } from "../city";
 import { GROUND, WATER } from "../level";
 import { AMBER, boxAt } from "../place";
@@ -47,40 +47,55 @@ const offHard = (x: number, z: number) => {
   const outside = (a: number, b: number) => Math.hypot(Math.max(0, a), Math.max(0, b));
   return Math.min(outside(Math.abs(along + 2.5) - 30, Math.abs(across - 0.3) - 9.3), outside(Math.abs(x + 9.7) - 9.1, Math.abs(z + 456) - 10)) + 0.35 * swell(x * 6, z * 6);
 };
-/** How high the sand lies. It slopes down from the hard, and beyond the ship and in the creeks it dips under the water. */
+/** How high the sand lies. It slopes down from the hard and dips under the water in the creeks and beyond the ship. There it is shallow at first, and then falls away. */
 export function sandAt(x: number, z: number) {
   // To the right the basin holds water, with banks near the houses.
   const pool = smoothstep(x, 8, 22) * smoothstep(-z, 434, 449);
-  const shore = -471 + Math.min(0, x + 4) * 0.92;
+  const shore = -471 + MathUtils.clamp(x + 4, -66, 0) * 0.92;
   const out = Math.max(0, shore - z);
   const bank = swell(x, z);
   let y = -26.36 + 0.24 * bank - 0.045 * out - pool * (0.75 - 0.35 * bank) - 0.5 * smoothstep(-x, 86, 100) * smoothstep(-z, 451, 465);
   y = MathUtils.lerp(HARD - 0.2, y, smoothstep(offHard(x, z), 0.2, 11));
   const creek = (1 - smoothstep(nearCreek(x, z), 0.2, 4.5)) * (1 - smoothstep(-z, 545, 585)) * smoothstep(offHard(x, z), 0.5, 3);
-  return MathUtils.lerp(y, Math.min(y, WATER - 0.35), creek);
+  y = MathUtils.lerp(y, Math.min(y, WATER - 0.35), creek);
+  return Math.max(y, WATER - 1.2) - 0.012 * Math.max(0, out - 22) ** 2 - 3 * smoothstep(x, 64, 75) * smoothstep(-z, 458, 470);
 }
 
 /** A solid part of a model that stands where it belongs, written like `boxAt`. */
 const fixed = (surface: string, x: number, top: number, z: number, wide: number, high: number, deep: number): Shape => () => boxAt(x, top, z, wide, high, deep, surface);
-/** The ramp is steep down to its bend, and almost level from there to the deck: z and y. */
-const RAMP = { x: -14, from: -430.5, line: [[-430.5, ROOF], [-446.5, -3.6], [-466.4, DECK + 0.03]] };
-/** A long box that follows one stretch of the ramp, `up` above its planks. */
-const sloped = (stretch: number, surface: string, x: number, up: number, wide: number, high: number) => {
-  const [[z0, y0], [z1, y1]] = [RAMP.line[stretch], RAMP.line[stretch + 1]];
-  return part(surface, x, (y0 + y1) / 2 + up - high / 2, (z0 + z1) / 2, wide, high, Math.hypot(z0 - z1, y0 - y1), -Math.atan2(y0 - y1, z0 - z1));
+type Point = [x: number, y: number, z: number];
+/** A solid beam from one point to another. Its top lies `up` above the line between them, and `aside` to the right of it. */
+const beam = (surface: string, a: Point, b: Point, wide: number, high: number, up = 0, aside = 0): Shape => (place) => {
+  const [from, to] = [new Vector3(...a).applyMatrix4(place), new Vector3(...b).applyMatrix4(place)];
+  const back = from.clone().sub(to).normalize();
+  const right = new Vector3(0, 1, 0).cross(back).normalize();
+  const top = back.clone().cross(right);
+  const center = from.clone().lerp(to, 0.5).addScaledVector(top, up - high / 2).addScaledVector(right, aside);
+  return { center, half: new Vector3(wide / 2, high / 2, from.distanceTo(to) / 2), turn: new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(right, top, back)), surface };
 };
-const GANGWAY = [new Vector3(-86.6, QUAY_TOP, -441), new Vector3(-51.6, DECK + 0.05, -480.2)];
-/** The gangway climbs across the map, so its floor is a row of short steps. */
-const gangway = Array.from({ length: 90 }, (_, i) => {
-  const { x, y, z } = GANGWAY[0].clone().lerp(GANGWAY[1], (i + 0.5) / 90);
-  return fixed("plank", x, y, z, 1.4, 0.3, 2.2);
-});
+/** A sloping walk with a rail on both sides, `half` as wide from the middle to a rail. */
+const walk = (surface: string, a: Point, b: Point, half: number) => [beam(surface, a, b, half * 2 + 0.2, 0.5), ...[-1, 1].map((s) => beam("stair", a, b, 0.3, 1.3, 1.27, s * half))];
+/** The ramp is steep down to its bend, and almost level from there to the deck. */
+const RAMP = { x: -14, from: -430.5, bend: -446.5, to: -466.4 };
+const GANGWAY: Point[] = [[-86.6, QUAY_TOP, -441], [-54.6, DECK + 0.05, -481.4]];
+/** A leaning leg of a trestle or a cradle, and the pad of stone it stands on. */
+const leg = (foot: Point, head: Point, thick: number, pad: number) => [beam("harbor_timber", foot, head, thick, thick, thick / 2), part("granite", foot[0], (HARD + foot[1]) / 2, foot[2], pad, foot[1] - HARD, pad)];
+const gangway = () => {
+  const [a, b] = GANGWAY.map((at) => new Vector3(...at));
+  const side = new Vector3(b.z - a.z, 0, a.x - b.x).normalize();
+  const trestles = [0.2, 0.42, 0.64, 0.84].flatMap((t) => {
+    const top = a.clone().lerp(b, t).add(new Vector3(0, -0.6, 0));
+    return [-1, 1].flatMap((s) => leg(top.clone().setY(HARD + 1).addScaledVector(side, s * 1.7).toArray(), top.clone().addScaledVector(side, s * 1.05).toArray(), 0.42, 1.64));
+  });
+  return [...walk("stair", GANGWAY[0], GANGWAY[1], 1.3), ...trestles];
+};
 
 const hull = [
   // The deck in stretches that follow the plating: from, to, half as wide.
-  ...[[-34.4, -31, 3.6], [-31, -27, 6.2], [-27, 23.4, 7.45]].map(([a, b, half]) => part("plank", (a + b) / 2, DECK - 2, 0, b - a, 4, half * 2)),
-  ...[[23.4, 25, 6.4], [25, 28.5, 5.2], [28.5, 31.5, 3.6], [31.5, 34.2, 1.8]].map(([a, b, half]) => part("plank", (a + b) / 2, FORE - 3, 0, b - a, 6, half * 2)),
+  ...[[-34.4, -31, 3.6], [-31, -27, 6.2], [-27, 23.4, 7.45]].map(([a, b, half]) => part("plank", (a + b) / 2, DECK - 3.8, 0, b - a, 7.6, half * 2)),
+  ...[[23.4, 25, 6.4], [25, 28.5, 5.2], [28.5, 31.5, 3.6], [31.5, 34.2, 1.8]].map(([a, b, half]) => part("plank", (a + b) / 2, FORE - 4.2, 0, b - a, 8.4, half * 2)),
   part("hull", -1, -12.5, 0, 52, 11.5, 13),
+  part("hull", -4, -14, 0, 36, 5, 15),
   part("hull", -1, -19.2, 0, 46, 2.4, 6),
   // Rails, with the gates open.
   part("harbor_iron", -0.65, DECK + 0.6, 7.45, 39.1, 1.2, 0.12),
@@ -104,9 +119,14 @@ function angled(surface: string, x: number, y: number, z: number, wide: number, 
     return { ...box, turn: box.turn.clone().multiply(box.turn.clone().setFromAxisAngle(new Vector3(0, 1, 0), turn)) };
   };
 }
-const cradles = [[24, 1.1], [13.6, 5.4], [2.8, 6.3], [-7.9, 6.3], [-18.4, 6.3], [-26.6, 1.1]].flatMap(([s, w]) => [
+/** The cradles: where along the keel, how far out their legs reach, and how high. */
+const cradles = [[24, 2.2, -16.5], [13.6, 5.4, -17.7], [2.8, 6.3, -18.6], [-7.9, 6.3, -18.6], [-18.4, 6.3, -17.8], [-26.6, 3, -16.6]].flatMap(([s, w, top]) => [
   part("granite", s, (HARD - 20.8) / 2, 0, 2.6, 4.2, 2.6),
-  ...[-1, 1].map((side) => part("harbor_timber", s, (HARD - 17) / 2, side * (w + 0.5), 5.6, 8, 1.4)),
+  ...[-1, 1].flatMap((side) => [
+    ...[-1, 1].flatMap((d) => leg([s + d * 2.45, HARD + 1.18, side * (w + 1)], [s + d * 1.75, top, side * w], 1.05, 2.9)),
+    part("harbor_timber", s, top, side * w, 6.4, 0.9, 1),
+    beam("harbor_timber", [s - 2, (top + HARD) / 2, side * (w + 0.5)], [s + 2, (top + HARD) / 2, side * (w + 0.5)], 0.5, top - HARD - 2.4, (top - HARD - 2.4) / 2),
+  ]),
 ]);
 
 const [x0, x1, z0, z1] = [-29.5, -6.5, -434.5, -414];
@@ -136,7 +156,8 @@ const house = [
 
 const [near, far] = [-453.8, -459];
 const ramp = [
-  ...[0, 1].flatMap((k) => [sloped(k, "plank", RAMP.x, 0, 3.8, 0.5), ...[-1, 1].map((s) => sloped(k, "harbor_iron", RAMP.x + s * 1.8, 1.27, 0.3, 1.3))]),
+  ...walk("stair", [RAMP.x, ROOF, RAMP.from], [RAMP.x, -3.6, RAMP.bend], 1.8),
+  ...walk("plank", [RAMP.x, -3.6, RAMP.bend], [RAMP.x, DECK + 0.03, RAMP.to], 1.8),
   // Its trestles. The last carries it over the hard.
   ...[-1, 1].flatMap((s) => [
     fixed("harbor_timber", RAMP.x + s * 1.7, -3.2, -443, 0.8, -3.2 - QUAY_TOP, 0.6),
@@ -157,7 +178,7 @@ const STEPS = { x: -4.9, count: 15, rise: 0.2, tread: 0.36, deep: 3.2 };
 /** Bollards: x, z and size. */
 const BOLLARDS = [
   [1.9, -445.5, 0.78], [5.8, -449, 0.76], [4.25, -454.9, 0.73], [3.55, -452.3, 0.65], ...[17.5, 30, 43, 57, 70].map((x) => [x, -454.8, 0.97]),
-  [-22, -446.7, 0.97], [-29.8, -431, 0.97], [-29.8, -440, 0.97], [9.9, -430, 0.97], [9.9, -438, 0.97], ...[-430, -439].map((z) => [SHORE.x - 1, z, 1.1]),
+  [-22, -446.7, 0.97], [-29.8, -431, 0.97], [-29.8, -440, 0.97], [9.9, -430, 0.97], [9.9, -438, 0.97], ...[-429, -435].map((z) => [SHORE.x - 1, z, 1.1]),
   ...[-40, -51, -62, -73, 20, 32, 44, 56, 68].map((x) => [x, -424, 1.1]),
 ];
 const quay = [
@@ -170,6 +191,7 @@ const quay = [
   // The landing and its steps, which are low enough to run up and down.
   fixed("granite", STEPS.x - 0.9, QUAY_TOP, EDGE - STEPS.deep / 2, 1.8, 4, STEPS.deep),
   ...Array.from({ length: STEPS.count }, (_, i) => fixed("granite", STEPS.x + STEPS.tread * (i + 0.5), QUAY_TOP - STEPS.rise * (i + 1), EDGE - STEPS.deep / 2, STEPS.tread, 3, STEPS.deep)),
+  beam("granite", [STEPS.x, QUAY_TOP + 0.25, EDGE - STEPS.deep], [STEPS.x + STEPS.count * STEPS.tread, QUAY_TOP + 0.25 - STEPS.count * STEPS.rise, EDGE - STEPS.deep], 0.5, 0.5),
   ...BOLLARDS.map(([x, z, size]) => fixed("harbor_iron", x, QUAY_TOP + size, z, 0.7 * size, size, 0.7 * size)),
 ];
 /** Crates of oranges: which, x, z and turn, and how much larger than built. Two stand on top of others. */
@@ -183,10 +205,12 @@ const ferry = [
   part("pine_board", 2.05, 0.24, -2, 1.6, 0.48, 0.5),
 ];
 const shore = [
-  fixed("brick_red", -96.5, -11.5, -440, 13, 11.4, 13),
+  fixed("brick_red", -96.5, -14.2, -440, 13, 8, 13),
+  fixed("brick_red", -96.5, -12.7, -440, 6, 2, 13),
+  ...[-1, 1].map((s) => beam("harbor_slate", [-96.5 + s * 6.9, -14.2, -440], [-96.5, -10.8, -440], 13.9, 0.3)),
   fixed("ceramic", -105, -16.6, -429.9, 18, 2, 2),
   fixed("ceramic", -96.4, -16.6, -429.9, 2, 7.4, 2),
-  ...gangway,
+  ...gangway(),
 ];
 
 /** The jib of the crane, from its heel to the wheel at its tip. */
@@ -219,19 +243,25 @@ export const harbor: Place = {
     trim("setts_far", boxAt(-10, QUAY_TOP - 0.05, (EDGE - 425) / 2, 41.4, 0.5, -EDGE - 425.4), boxAt(39.05, QUAY_TOP - 0.05, (EDGE + PIER.out) / 2, 71.3, 0.5, 7.8), boxAt(-100, QUAY_TOP - 0.05, (SHORE.out - 425) / 2, 27.4, 0.5, -SHORE.out - 425.4));
     // Broad steps lead up to the mole from the street.
     for (let i = 0; i < 4; i++) build("granite", boxAt(2.4, GROUND + 0.4 * (i + 1), -424.7 + (3 - i) * 0.55, 17, 0.4 * (i + 1), 0.6));
-    // The sand is solid in flat pieces, small enough that no edge between them stops a foot.
-    const flat = (x: number, z: number, size: number) => solid.push(boxAt(x + size / 2, Math.max(sandAt(x + size / 2, z + size / 2), WATER - 0.4), z + size / 2, size, 3, size, "sand"));
-    for (let x = BASIN[0]; x < BASIN[1]; x += 4)
-      for (let z = BASIN[2]; z < BASIN[3]; z += 4) {
-        const sloping = offHard(x + 2, z + 2) < 13;
-        for (let i = 0; i < 4; i += sloping ? 1 : 4) for (let k = 0; k < 4; k += sloping ? 1 : 4) flat(x + i, z + k, sloping ? 1 : 4);
+    // The sand is solid in patches that lean with it, smaller where it bends. Where the water is deep there are none, and Pim falls in.
+    const patch = (x: number, z: number, size: number) => {
+      const half = size / 2;
+      const [west, east, north, south] = [sandAt(x - half, z), sandAt(x + half, z), sandAt(x, z - half), sandAt(x, z + half)];
+      const y = (west + east + north + south) / 4;
+      const bends = [[-1, -1], [-1, 1], [1, -1], [1, 1], [0, 0]].some(([a, b]) => Math.abs(sandAt(x + a * half, z + b * half) - y - (a * (east - west) + b * (south - north)) / 2) > 0.04);
+      if (bends && size > 0.5) for (const [a, b] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) patch(x + (a * size) / 4, z + (b * size) / 4, half);
+      else if (y > WATER - 1.3) {
+        const up = new Vector3(west - east, size, north - south).normalize();
+        solid.push({ center: new Vector3(x, y, z).addScaledVector(up, -1), half: new Vector3(half + 0.03, 1, half + 0.03), turn: new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), up), surface: "sand" });
       }
+    };
+    for (let x = BASIN[0]; x < BASIN[1]; x += 4) for (let z = BASIN[2]; z < BASIN[3]; z += 4) patch(x + 2, z + 2, 4);
     hold(JIB[0].clone().lerp(JIB[1], 0.45), JIB[1]);
     vents.push({ at: new Vector3(-53.2, 5, -489), size: 5, rise: 14 });
-    light(8.4, QUAY_TOP + 1.9, -452.6, 11, AMBER, 1.3);
+    light(8.4, QUAY_TOP + 1.9, -452.6, 11, AMBER, 0.6);
     light(-95.3, -18, -432, 12, AMBER, 1);
     light(-8.6, -19.2, -445.6, 8, AMBER, 0.8);
-    gather(20, QUAY_TOP, -451.5);
+    gather(12.4, QUAY_TOP, -454.3);
     gather(-92, QUAY_TOP, -430);
   },
 };

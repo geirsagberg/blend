@@ -28,15 +28,15 @@ export function mason({ place }: Tools, seed: number) {
 
   /** Courses across an area, given as x from and to, then z from and to. */
   const paved = (kind: "sett" | "flag", surface: string, [x0, x1, z0, z1]: number[], top: number, long: number, deep: number, keep?: (x: number, z: number) => boolean) => {
-    const gap = kind === "sett" ? 0.012 : 0.03;
+    const gap = kind === "sett" ? 0.012 : 0.018;
     for (let z = z1, row = 0; z - 0.15 > z0; row++) {
-      let d = Math.min(deep * between(0.82, 1.18), z - z0);
+      let d = Math.min(deep * (kind === "sett" ? between(0.82, 1.18) : between(0.7, 1.35)), z - z0);
       if (z - d - z0 < deep * 0.4) d = z - z0;
       for (let x = x0 - (row % 2) * long * between(0.3, 0.6); x < x1 - 0.05; ) {
         const wide = long * between(0.66, 1.34);
         const [a, b] = [Math.max(x, x0), x1 - x - wide < long * 0.3 ? x1 : x + wide];
         if (b - a > 0.12 && (!keep || keep((a + b) / 2, z - d / 2)))
-          stone(kind, surface, new Vector3((a + b) / 2, top - 0.075 + between(-0.008, 0.005), z - d / 2), UP, EAST, [b - a - gap, d - gap, 0.15], kind === "sett" ? 0.008 : 0.0015);
+          stone(kind, surface, new Vector3((a + b) / 2, top - 0.075 + between(-0.008, 0.005), z - d / 2), UP, EAST, [b - a - gap * between(0.6, 1.6), d - gap * between(0.6, 1.6), 0.15], kind === "sett" ? 0.008 : 0.006);
         x = b;
       }
       z -= d;

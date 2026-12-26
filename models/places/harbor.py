@@ -1057,7 +1057,7 @@ def ferry():
         for y in (low + (head - low) * 0.45, head):
             box(c, y, w, 0.035, 0.05, g)
 
-    # The lamp shines on milky panes.
+    # The panes are old and dark, and catch a little of the lamp.
     part.box(((x0 + 0.8 + x1) / 2, 1.4, z0 - 0.012), (x1 - x0 - 0.8, 1.06, 0.012), "milk_glass")
     part.box((x1 + 0.012, 1.4, mid), (0.012, 1.06, z1 - z0), "milk_glass")
     glazed(x0 + 0.8, x1, "x", z0, 9)
@@ -1068,7 +1068,7 @@ def ferry():
     lx, lz, ly = LAMP
     part.rod((lx, eave + 0.1, lz), (lx, ly + 0.15, lz), 0.016, "harbor_iron")
     part.tube([(lx, ly + 0.17, lz), (lx, ly + 0.12, lz), (lx, ly + 0.02, lz), (lx, ly, lz)], [0.04, 0.08, 0.22, 0.23], "harbor_iron", 24)
-    part.blob((lx, ly - 0.01, lz), (0.09, 0.07, 0.09), "lamp", rings=8, sides=14)
+    part.blob((lx, ly - 0.07, lz), (0.13, 0.13, 0.13), "lamp", rings=8, sides=14)
     part.tube([(lx, ly + 0.02, lz), (lx, ly + 0.025, lz)], 0.2, "lamp", 20)
     # The bench: seven slats on two cast ends.
     bx, bz = 2.05, z0 + 0.55
@@ -1146,12 +1146,12 @@ def shore():
     return part.build()
 
 
-GANGWAY = ((-86.6, QUAY, -441.0), (-51.6, -4.75, -480.2))
+GANGWAY = ((-86.6, QUAY, -441.0), (-54.6, -4.75, -481.4))
 
 MODELS = {
     "harbor-ship": ship, "harbor-weed": weed, "harbor-cradles": cradles, "harbor-ramp": ramp, "harbor-house": house, "harbor-ferry": ferry, "harbor-shore": shore,
     **{f"harbor-sett-{k}": lambda k=k: worn(f"harbor_sett_{k}", k, 0.12, 0.05, 0.05, 0.05) for k in (1, 2, 3)},
-    **{f"harbor-flag-{k}": lambda k=k: worn(f"harbor_flag_{k}", 10 + k, 0.03, 0.013, 0.014, 0.012) for k in (1, 2, 3)},
+    **{f"harbor-flag-{k}": lambda k=k: worn(f"harbor_flag_{k}", 10 + k, 0.035, 0.014, 0.02, 0.012) for k in (1, 2, 3)},
     "harbor-tuft": tuft, "harbor-bollard": bollard,
     "harbor-crate-1": lambda: fruit_crate("harbor_crate_1", 2, (1.35, 0.72, 0.85), 0.11),
     "harbor-crate-2": lambda: fruit_crate("harbor_crate_2", 8, (1.0, 0.6, 0.8), 0.09),

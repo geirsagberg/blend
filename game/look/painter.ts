@@ -168,7 +168,8 @@ void main() {
       if (uOpen > 0.) {
         // Under an open sky the whole of it lies in the puddles, with a broken path of light towards the sun.
         float path = pow(max(0., dot(normalize(r.xz), normalize(uSun.xz))), 260.) * smoothstep(.45, .75, noise(p * vec3(2.3, 1., 2.3)) * .7 + noise(p * 9.) * .4);
-        col = mix(col, sky(r, 3.) + uSunColor * vec3(1., .62, .3) * path * mix(4.5, 1.3, fresnel), (1. - m.a) * data.z * uOpen * smoothstep(400., 150., dist) * (fresnel + .2));
+        float seen = (1. - m.a) * uOpen * smoothstep(400., 150., dist) * (fresnel + .2);
+        col = mix(col, sky(r, 3.), data.z * seen) + uSunColor * vec3(1., .62, .3) * path * mix(4.5, 1.3, fresnel) * min(1., data.z * mix(3., 1., smoothstep(30., 90., dist))) * seen;
       }
     }
     // Haze is thicker low down.
