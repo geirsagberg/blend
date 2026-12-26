@@ -261,6 +261,7 @@ export class Painter {
   private exposure = 1;
   private previous: THREE.Matrix4 | null = null;
   private adapted = -1;
+  private shaded = false;
   /** How far the nearest train moved since the last frame. */
   readonly carried = new THREE.Vector3();
 
@@ -407,7 +408,8 @@ export class Painter {
     renderer.setRenderTarget(this.world);
     renderer.setClearColor(0, 0);
     renderer.clear();
-    renderer.shadowMap.needsUpdate = true;
+    // The shadow map takes a fifth of a frame. In every other frame the old one will do, since it holds where it was made.
+    renderer.shadowMap.needsUpdate = this.shaded = !this.shaded;
     shared.uArmsLens.value.copy(armsEye.projectionMatrix);
     renderer.render(scene, eye);
 
