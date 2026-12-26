@@ -18,6 +18,7 @@ PALETTE |= {
     "stone_dark": "#55544f",
     "timber": "#3b2e26",
     "oak": "#5a3d29",
+    "oak_worn": "#8a6a48",
     "iron": "#23272b",
     "shingle": "#30373c",
     "canvas_gold": "#a8742a",
@@ -285,6 +286,12 @@ def flat_roof(part, w, h, d, seed=0, tank=False):
     for i in range(2 + seed % 2):
         x, y = rng.uniform(-w * 0.35, w * 0.35), rng.uniform(d * 0.35, d * 0.8)
         chimney(part, x, y, h, rng.uniform(2.2, 3.6), 2 + i % 2)
+    # The front rises to a step in the middle, or at one end, and a great stack stands at the back.
+    x, wide, rise = rng.choice((0, -w * 0.28, w * 0.28)), w * rng.uniform(0.26, 0.4), rng.uniform(1.0, 2.2)
+    for k, up in ((1, rise * 0.55), (0.6, rise)):
+        part.box((x, 0.2, h + 0.9 + up / 2), (wide * k, 0.4, up), "brick")
+        part.box((x, 0.2, h + 0.96 + up), (wide * k + 0.3, 0.6, 0.14), "stone_dark")
+    chimney(part, w * 0.4 * (-1 if seed % 2 else 1), d * 0.86, h, rng.uniform(5, 8), 3)
     if tank:
         for x, y in ((-1.2, -1.2), (1.2, -1.2), (-1.2, 1.2), (1.2, 1.2)):
             part.beam((w * 0.2 + x, d * 0.35 + y, h), (w * 0.2 + x, d * 0.35 + y, h + 2.6), 0.18, "iron")
@@ -539,9 +546,18 @@ def house(name, w, h, seed, roof, ground="stone", floors=None, d=17, lit=0.3, do
             for i in range(8):
                 part.box((x, -0.05, 0.9 + i * 0.6), (0.7, 0.24, 0.5), "stone_dark")
     pipe_down(part, -w / 2 + 0.25, h)
-    # A few windows in the ends, above the neighbors.
+    # The flue of a stove climbs the front and ends well over the roof.
+    x = columns[len(columns) // 2][0] - columns[len(columns) // 2][1] / 2 - 0.4
+    part.tube([(x, -0.2, first), (x, -0.2, h + 3)], 0.16, "iron", 10)
+    part.tube([(x, -0.2, h + 3), (x, -0.2, h + 3.25)], [0.3, 0.06], "iron", 10)
+    for z in range(int(first) + 1, int(h) + 1, 3):
+        part.box((x, -0.1, z), (0.44, 0.24, 0.08), "iron")
+    # A few windows in the ends, above the neighbors, on both sides of the chimney breast.
     for s in (-1, 1):
         part.at(s * w / 2, d / 2, 0, rz=s * math.pi / 2)
+        part.box((0, -0.12, h / 2), (2.2, 0.3, h), "brick")
+        for z in (first, h * 0.62):
+            part.box((0, -0.16, z), (d - 0.6, 0.36, 0.22), "stone_dark")
         for f, (z, high) in enumerate(levels):
             for k in range(2):
                 if rng.random() < 0.45:
@@ -675,31 +691,34 @@ def main_in(side):
 
 # ---------------------------------------------------------------- stalls
 def canvas(part, x0, x1, back, front, drop, mats, seed, scallop=0.0, belly=0.07, stripe=0.36):
-    """Wet canvas from a bar at `back` (y, z) down to one at `front`, with a hem that hangs over it. It sags between its ribs, and creases run down it."""
+    """Wet canvas from a bar at `back` (y, z) down to one at `front`, with a hem that hangs over it. It sags between its ribs, heavy folds run down it, and its lengths are sewn together."""
     rng = random.Random(seed)
     w = x1 - x0
     ribs = max(2, round(w / 1.6))
-    nx, ny = round(w / (stripe / 8 if scallop else 0.07)), 16
-    creases = [(rng.uniform(0, w), rng.uniform(-0.5, 0.5), rng.uniform(0.05, 0.14), rng.uniform(-0.04, 0.05)) for _ in range(round(w * 3))]
+    nx, ny = round(w / (stripe / 8 if scallop else 0.08)), 14
+    # Broad folds first, and then sharp ones between them.
+    folds = [(rng.uniform(0, w), rng.uniform(-0.6, 0.6), rng.uniform(0.12, 0.26), rng.uniform(-0.03, 0.07)) for _ in range(round(w * 1.3))]
+    folds += [(rng.uniform(0, w), rng.uniform(-0.8, 0.8), rng.uniform(0.04, 0.07), rng.uniform(-0.028, 0.018)) for _ in range(round(w * 1.6))]
     phase = [rng.uniform(0, TAU) for _ in range(4)]
+
+    def spot(x, t):
+        u = x / w
+        sag = 1.35 * belly * math.sin(math.pi * u * ribs) ** 2 * math.sin(math.pi * min(1, t * 1.05)) ** 0.7
+        fold = sum(high * math.exp(-(((x - at - lean * t) / wide) ** 2)) for at, lean, wide, high in folds) * (0.35 + 0.65 * t)
+        # Water has pulled it down in slack bands across.
+        slack = 0.01 * math.sin(t * 21 + 1.6 * math.sin(x * 1.3 + phase[1]) + phase[2]) * math.sin(math.pi * t)
+        return (x0 + x, back[0] + (front[0] - back[0]) * t, back[1] + (front[1] - back[1]) * t - 0.05 * math.sin(math.pi * t) - sag - fold + slack)
+
     verts, faces, colors = [], [], []
     for j in range(ny + 1):
-        t = j / ny
-        for i in range(nx + 1):
-            u = i / nx
-            x = w * u
-            sag = belly * math.sin(math.pi * u * ribs) ** 2 * math.sin(math.pi * min(1, t * 1.05)) ** 0.7
-            fold = sum(high * math.exp(-(((x - at - lean * t) / wide) ** 2)) for at, lean, wide, high in creases) * (0.3 + 0.7 * t)
-            y = back[0] + (front[0] - back[0]) * t
-            z = back[1] + (front[1] - back[1]) * t - 0.05 * math.sin(math.pi * t)
-            verts.append((x0 + x, y, z - sag - fold))
+        verts += [spot(w * i / nx, j / ny) for i in range(nx + 1)]
     hem = 5
     for j in range(1, hem + 1):
         t = j / hem
         for i in range(nx + 1):
             x = w * i / nx
-            wave = math.sin(x * 5.2 + phase[2]) * 0.05 * t + math.sin(x * 11 + phase[3]) * 0.025 * t
-            cut = scallop * abs(math.sin(math.pi * x / stripe)) ** 0.6 * t if scallop else (0.05 * math.sin(x * 2.1 + phase[1]) + 0.02 * math.sin(x * 7 + phase[0])) * t
+            wave = (math.sin(x * 5.2 + phase[2]) * 0.12 + math.sin(x * 13 + phase[3]) * 0.07) * drop * t
+            cut = scallop * abs(math.sin(math.pi * x / stripe)) ** 0.6 * t if scallop else (0.05 * math.sin(x * 2.1 + phase[1]) + 0.025 * math.sin(x * 7 + phase[0])) * t
             verts.append((x0 + x, front[0] - 0.07 * math.sin(math.pi * t / 2) + wave, verts[ny * (nx + 1) + i][2] - (drop - scallop) * t - cut))
     cols = nx + 1
     for j in range(ny + hem):
@@ -708,12 +727,17 @@ def canvas(part, x0, x1, back, front, drop, mats, seed, scallop=0.0, belly=0.07,
             faces.append((a, a + 1, a + cols + 1, a + cols))
             colors.append(mats[int((i + 0.5) / nx * w / stripe) % len(mats)])
     part.add(verts, faces, colors, True)
+    # A seam stands up where two lengths meet, and one runs along the hem.
+    for k in range(1, max(2, round(w / 1.15))):
+        x = w * k / max(2, round(w / 1.15))
+        part.tube([Vector(spot(x, j / 14)) + Vector((0, 0, 0.004)) for j in range(15)], 0.012, mats[int(x / stripe) % len(mats)], 3, caps=False)
+    part.tube([Vector(spot(w * i / nx, 1)) + Vector((0, -0.004, 0.004)) for i in range(0, nx + 1, 2)], 0.012, mats[0], 3, caps=False)
     # The bars and ribs lie under the cloth.
-    for (y, z), low in ((back, -0.02), (front, 0.13)):
+    for (y, z), low in ((back, -0.02), (front, 0.16)):
         part.tube([(x0 + 0.03, y + low * 0.6, z - low), (x1 - 0.03, y + low * 0.6, z - low)], 0.03, "iron", 8)
     for i in range(ribs + 1):
         x = x0 + w * i / ribs
-        part.tube([(x, back[0], back[1] - 0.1), (x, (back[0] + front[0]) / 2, (back[1] + front[1]) / 2 - 0.22), (x, front[0] + 0.08, front[1] - 0.13)], 0.022, "iron", 6)
+        part.tube([(x, back[0], back[1] - 0.12), (x, (back[0] + front[0]) / 2, (back[1] + front[1]) / 2 - 0.26), (x, front[0] + 0.08, front[1] - 0.16)], 0.022, "iron", 6)
 
 
 def post(part, x, y, top, arm=0.0, thick=1.0):
@@ -742,7 +766,7 @@ def crate(part, x, y, z, w, d, h, fruit, seed, turn=0.0):
     part.box((0, 0, h - 0.14), (w - 0.04, d - 0.04, 0.04), "timber")
     if fruit == "greens":
         for i in range(round(w * d * 26)):
-            part.blob((rng.uniform(-0.42, 0.42) * w, rng.uniform(-0.4, 0.4) * d, h + rng.uniform(-0.03, 0.14)), (0.12, 0.12, 0.09), "greens", 0.9, 3.0, seed + i, 5, 8, smooth=False)
+            part.blob((rng.uniform(-0.42, 0.42) * w, rng.uniform(-0.4, 0.4) * d, h + rng.uniform(-0.03, 0.14)), (0.12, 0.12, 0.09), "greens", 0.9, 3.0, seed + i, 4, 6, smooth=False)
     elif fruit:
         step = 0.13 if fruit != "bread" else 0.2
         for i in range(int(w / step)):
@@ -750,7 +774,7 @@ def crate(part, x, y, z, w, d, h, fruit, seed, turn=0.0):
                 px, py = (i + 0.5) * step - w / 2 + rng.uniform(-0.02, 0.05), (j + 0.5) * step - d / 2 + rng.uniform(-0.02, 0.05)
                 heap = 0.13 * math.cos(px / w * 2.6) * math.cos(py / d * 2.6)
                 r = 0.068 if fruit != "bread" else 0.11
-                part.blob((px, py, h - 0.06 + heap + rng.uniform(-0.01, 0.03)), (r, r, r * 0.92), rng.choice(FRUIT[fruit]), rings=5, sides=7)
+                part.blob((px, py, h - 0.06 + heap + rng.uniform(-0.01, 0.03)), (r, r, r * 0.92), rng.choice(FRUIT[fruit]), rings=4, sides=6)
     part.at()
 
 
@@ -982,8 +1006,10 @@ def soup_stall():
     planks(part, w / 2, 0.16, 0, w, top - 0.09, 0.12)
     planks(part, 0.06, 0.55, 0, 0.12, top - 0.09, 0.8)
     for y in (0.1, 0.32, 0.54, 0.76):
-        part.box((w / 2, y + 0.0, top - 0.045), (w + 0.1, 0.212, 0.09), "oak")
-    part.tube([(-0.05, -0.0, top - 0.045), (w + 0.05, -0.0, top - 0.045)], 0.045, "oak", 10)
+        part.box((w / 2, y, top - 0.045), (w + 0.1, 0.212, 0.09), "oak")
+        part.box((-0.053, y, top - 0.012), (0.012, 0.2, 0.026), "oak_worn")
+    # Elbows have worn the front edge round and pale.
+    part.tube([(-0.05, 0, top - 0.045), (w + 0.05, 0, top - 0.045)], 0.045, "oak_worn", 10)
     # The post stands through it in an iron shoe.
     px, py = 1.38, 0.62
     part.box((px, py, 1.07), (0.2, 0.2, 1.94), "oak")
@@ -993,7 +1019,6 @@ def soup_stall():
             part.blob((px + s * 0.08, py - 0.14, top + 0.07 + t * 0.03), (0.018, 0.014, 0.018), "iron", rings=4, sides=6)
             part.blob((px - 0.14, py + s * 0.08, top + 0.07 + t * 0.03), (0.014, 0.018, 0.018), "iron", rings=4, sides=6)
     part.box((3.9, py, 1.05), (0.18, 0.18, 1.9), "oak")
-    part.box((-0.02, d - 0.4, 1.45), (0.16, 0.16, 2.9), "oak")
     # A curved arm holds the lantern over the pot.
     part.tube(bezier((px - 0.1, py, 1.44), (px - 0.13, py, 1.86), (px - 0.24, py, 2.02), (px - 0.5, py, 1.98), 12), [0.036 - 0.0008 * i for i in range(13)], "iron", 10)
     part.tube([(px - 0.5, py, 1.94), (px - 0.5, py, 2.03)], 0.05, "iron", 10)
@@ -1002,26 +1027,28 @@ def soup_stall():
         part.blob((px - 0.15, py, z), (0.02, 0.026, 0.026), "zinc", rings=4, sides=8)
     # The pot on its burner.
     x, y = 1.0, 0.33
-    part.tube([(x, y, top), (x, y, top + 0.018)], 0.31, "iron", 28, smooth=False)
-    part.tube([(x, y, top + 0.018), (x, y, top + 0.05)], 0.225, "amber", 28, caps=False)
+    k = 0.9
+    part.tube([(x, y, top), (x, y, top + 0.018)], 0.285, "iron", 28, smooth=False)
+    part.tube([(x, y, top + 0.018), (x, y, top + 0.05)], 0.2, "amber", 28, caps=False)
     for i in range(14):
         a = TAU * i / 14
-        part.box((x + math.cos(a) * 0.235, y + math.sin(a) * 0.235, top + 0.034), (0.03, 0.03, 0.034), "iron")
+        part.box((x + math.cos(a) * 0.21, y + math.sin(a) * 0.21, top + 0.034), (0.03, 0.03, 0.034), "iron")
     shape = [(0.05, 0.235), (0.062, 0.25), (0.262, 0.252), (0.27, 0.268), (0.285, 0.268), (0.285, 0.243), (0.2, 0.24)]
-    part.tube([(x, y, top + z) for z, _ in shape], [r for _, r in shape], "pewter", 32, caps=False)
-    part.tube([(x, y, top + 0.235), (x, y, top + 0.24)], 0.243, "canvas_gold", 24)
+    part.tube([(x, y, top + z * k) for z, _ in shape], [r * k for _, r in shape], "pewter", 32, caps=False)
+    part.tube([(x, y, top + 0.235 * k), (x, y, top + 0.24 * k)], 0.243 * k, "canvas_gold", 24)
     for s in (-1, 1):
-        part.tube(rounded_path([(x + s * 0.24, y - 0.05, top + 0.21), (x + s * 0.33, y - 0.05, top + 0.215), (x + s * 0.33, y + 0.05, top + 0.215), (x + s * 0.24, y + 0.05, top + 0.21)], 0.04, 4), 0.014, "pewter", 8)
+        part.tube(rounded_path([(x + s * dx * k, y + dy, top + 0.21 * k) for dx, dy in ((0.24, -0.05), (0.33, -0.05), (0.33, 0.05), (0.24, 0.05))], 0.04, 4), 0.014, "pewter", 8)
     # Bowls, stacked and single.
     for bx, by, n in ((0.12, 0.5, 1), (0.38, 0.4, 1), (1.45, 0.17, 1), (2.2, 0.3, 3), (2.6, 0.5, 2)):
         for i in range(n):
             bowl(part, bx, by, top + 0.035 * i, 0.95)
     # The hood: deep canvas in worn stripes, on iron arms.
-    canvas(part, -0.28, w + 0.25, (d - 0.25, 3.1), (-0.14, 2.13), 0.27, ["canvas_gold", "canvas_cream"], 9, scallop=0.08, belly=0.06, stripe=0.235)
-    for x in (0.0, 3.9):
-        part.tube(bezier((x, d - 0.4, 1.9), (x, d * 0.5, 2.0), (x, 0.5, 2.02), (x, -0.04, 1.9), 8), 0.03, "iron", 6)
-    # Boards behind, with ladles and shelves.
-    planks(part, w / 2 + 0.6, d, 0, w - 1.2, 2.9, 0.1)
+    canvas(part, -0.05, w + 0.25, (1.25, 2.95), (-0.14, 2.14), 0.27, ["canvas_gold", "canvas_cream"], 9, scallop=0.08, belly=0.05, stripe=0.235)
+    for x in (0.05, 3.9):
+        part.tube(bezier((x, d - 0.1, 2.0), (x, d * 0.6, 2.5), (x, 0.7, 2.4), (x, -0.04, 1.92), 8), 0.03, "iron", 6)
+    # An old wall behind keeps the wind out, with a ladle rack and shelves on it.
+    wall(part, -1.5, w, 0, 2.75, [], "brick_soot", 0.3, d)
+    part.box((w / 2 - 0.75, d + 0.15, 2.81), (w + 1.66, 0.46, 0.13), "stone_dark")
     planks(part, w, d / 2 + 0.3, 0, 0.1, 2.6, d - 0.7)
     for z in (1.3, 1.75):
         part.box((w / 2 + 0.8, d - 0.2, z), (w - 1.8, 0.3, 0.05), "oak")
@@ -1039,15 +1066,8 @@ def lantern():
     ring = [(0.03 * math.cos(TAU * i / 12), 0, -0.05 + 0.03 * math.sin(TAU * i / 12)) for i in range(13)]
     part.tube(ring, 0.007, "iron", 6, caps=False)
     part.tube([(0, 0, -0.08), (0, 0, -0.12), (0, 0, -0.13), (0, 0, -0.2), (0, 0, -0.215)], [0.025, 0.03, 0.07, 0.15, 0.155], "iron", 6, smooth=False)
+    # Frosted panes. The glow of the flame behind them is drawn with the air.
     part.tube([(0, 0, -0.215), (0, 0, -0.44)], [0.128, 0.095], "amber", 6, smooth=False, caps=False)
-    for i in range(6):
-        # The flame shows as a bright heart in every pane, with a glow around it.
-        a = TAU * (i + 0.5) / 6
-        part.at(0, 0, 0, rz=a)
-        for out, k, mat in ((0.0, 1.55, "lantern"), (0.002, 0.8, "lamp")):
-            lean = 0.123 + out
-            part.add([(lean + 0.143 * (z + 0.29), y * k, -0.345 + (z + 0.345) * k) for y, z in ((0, -0.41), (0.02, -0.385), (0.026, -0.35), (0.018, -0.31), (0, -0.27), (-0.018, -0.31), (-0.026, -0.35), (-0.02, -0.385))], [tuple(range(8))], mat)
-        part.at()
     for i in range(6):
         a = TAU * i / 6
         # The panes lie between the same six corners.

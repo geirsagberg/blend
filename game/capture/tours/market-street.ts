@@ -1,4 +1,4 @@
-// Along the service walk, over its rail and down into the lane, then up the street and under the railway into the light.
+// Along the service walk, over its rail and down into the lane, then up the street under the railway into the light, and there a look back.
 import { Vector3 } from "three";
 import { EYE, type Input, type Player, STEP } from "../../movement/player";
 import { STREET } from "../../world/level";
@@ -8,7 +8,7 @@ const [WALK, RAILWAY] = [-16, -139.2];
 
 export const marketStreet: Tour = {
   start: [-15.2, WALK, -189.4],
-  length: 7,
+  length: 9,
   createBot() {
     const input: Input = { move: { x: 0, y: 1 }, yaw: -1.01, pitch: -0.08, jump: false, hook: false };
     const goal = new Vector3();
@@ -37,10 +37,17 @@ export const marketStreet: Tour = {
         turn(p, x < -13.4 ? 6 : 9);
         return input;
       }
-      goal.set(-5, z > -168 && !swung ? -13 : STREET + 2.2, Math.max(z + 14, swung ? z + 14 : RAILWAY));
+      if (swung) {
+        // In the light, turn back towards the bridge and slow down.
+        const left = Math.atan2(5 + x, 165 + z) - input.yaw;
+        input.yaw += Math.max(-3, Math.min(3, Math.atan2(Math.sin(left), Math.cos(left)) * 4)) * STEP;
+        input.pitch += (0.07 - input.pitch) * 3 * STEP;
+        input.move.y = Math.abs(Math.sin(left)) > 0.5 || Math.cos(left) < 0 ? 0 : !p.grounded ? 1 : z > -114 ? 0.6 : 0;
+        return input;
+      }
+      goal.set(-5, z > -168 ? -13 : STREET + 2.2, Math.max(z + 14, RAILWAY));
       turn(p, 5);
-      if (!swung && z > -160) input.hook = true;
-      if (swung && p.grounded && z > -112) input.move.y = 0;
+      if (z > -160) input.hook = true;
       return input;
     };
   },

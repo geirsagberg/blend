@@ -12,8 +12,9 @@ export const LANE = { x: -5, wide: 9.4, from: -84, to: -394 };
 export const SLATE = { wide: 1.02, deep: 0.62 };
 /** Where daylight comes down between the decks, from the gap in the sky to the paving. */
 export const SHAFT = { top: new Vector3(-20, 34, -122), foot: new Vector3(-4.4, STREET, -125) };
-/** Every lamp and lit window that the paving mirrors. */
+/** Every lamp and lit window that the paving mirrors, and the lamps among them. */
 export const LANTERNS: Vector3[] = [];
+export const FLAMES: Vector3[] = [];
 /** Edges that the rain breaks on, and hems that it drips from: from, to, and how wide the edge is. */
 export const EDGES: [Vector3, Vector3, number][] = [];
 /** Wet sheets that glisten: a corner, the side along it and the way the water runs. */
@@ -120,7 +121,7 @@ const route: Box[] = [
     if (kind.counter) shapes.push(canvas(w, kind), part("stall", 0, h / 2, 0.06 - d, w, h, 0.2));
     return solid(stallSpot(stall), ...shapes);
   }),
-  ...solid(SOUP, part("stall", 2.15, 0.45, -0.43, 4.3, 0.9, 0.86), part("stall", 2.15, 2.62, -1.15, 4.9, 0.14, 2.5, 0.38), part("stall", 2.75, 1.45, -2.5, 3.1, 2.9, 0.12), part("stall", 4.3, 1.3, -1.5, 0.1, 2.6, 2)),
+  ...solid(SOUP, part("stall", 2.15, 0.45, -0.43, 4.3, 0.9, 0.86), part("stall", 2.25, 2.54, -0.55, 4.6, 0.12, 1.65, 0.53), part("brick_soot", 1.4, 1.4, -2.65, 5.8, 2.8, 0.3), part("stall", 4.3, 1.3, -1.5, 0.1, 2.6, 2)),
 ];
 
 /** A ridge that runs from the street to the back of a house: two slopes that meet at `rise` over the eaves. */
@@ -168,7 +169,7 @@ export const marketStreet: Place = {
     wide: { stand: [-8.6, -16, -193], yaw: -3.06, pitch: -0.16, weather: "storm", at: 1.05 },
     eye: { stand: [-7.8, STREET, -172], yaw: -3.03, pitch: 0.08, weather: "storm", at: 1.33 },
   },
-  mood: { sky: [0.17, 0.26, 0.29], bounce: 2.1, drama: 0.6, haze: 3.6, lamps: 0.85, exposure: 1.2 },
+  mood: { sky: [0.17, 0.26, 0.29], bounce: 1.35, drama: 0.6, haze: 5, lamps: 0.85, exposure: 1.3 },
   route,
   shapes,
   // The bridge stands on two stone piers, clear of the lane.
@@ -198,6 +199,7 @@ export const marketStreet: Place = {
       put("market-street-lantern", { ...at });
       const flame = at.clone().setY(at.y - 0.34);
       LANTERNS.push(flame);
+      FLAMES.push(flame);
       light(flame.x, flame.y, flame.z, 9.5, AMBER, power);
     };
     for (const stall of STALLS) {
@@ -221,10 +223,13 @@ export const marketStreet: Place = {
     }
     put("market-street-soup", SOUP);
     const corner = (along: number, high: number, out: number) => new Vector3(along, high, out).applyMatrix4(matrixAt(SOUP));
-    HEMS.push([corner(-0.38, 1.84, 0.2), corner(4.5, 1.84, 0.2)]);
-    SHEETS.push([corner(-0.28, 3.05, -2.25), corner(4.5, 0, 0).sub(corner(-0.28, 0, 0)), corner(0, 2.04, 0.14).sub(corner(0, 3.05, -2.25))]);
-    EDGES.push([corner(-0.38, 2.14, 0.14), corner(4.5, 2.14, 0.14), 0.1], [corner(0, 0.92, -0.05), corner(4.3, 0.92, -0.05), 0.12]);
-    hang(new Vector3(0.88, 1.96, -0.62).applyMatrix4(matrixAt(SOUP)));
+    HEMS.push([corner(-0.05, 1.85, 0.2), corner(4.5, 1.85, 0.2)]);
+    SHEETS.push([corner(-0.05, 2.9, -1.25), corner(4.5, 0, 0).sub(corner(-0.05, 0, 0)), corner(0, 2.1, 0.14).sub(corner(0, 2.9, -1.25))]);
+    EDGES.push([corner(-1.5, 2.88, -2.65), corner(4.3, 2.88, -2.65), 0.4], [corner(-0.05, 2.14, 0.14), corner(4.5, 2.14, 0.14), 0.1], [corner(0, 0.92, -0.05), corner(4.3, 0.92, -0.05), 0.12]);
+    hang(corner(0.88, 1.96, -0.62));
+    // The fire under the pot, on its side.
+    const fire = corner(1.1, 1.02, 0.12);
+    light(fire.x, fire.y, fire.z, 1.6, AMBER, 0.5);
     STALLS.forEach(({ x, z, side }, i) => {
       if (i % 5 === 1) vents.push({ at: new Vector3(x - side * 2.6, STREET + 3.2, z), size: 2.2, rise: 6 });
     });
@@ -302,7 +307,7 @@ export const marketStreet: Place = {
     // Daylight on the paving under the well, and warm light out of the great windows.
     light(-6.5, STREET + 9, -125.5, 44, [0.55, 0.95, 0.95], 5);
     // The glow of all the windows, on the rain and the roofs between them.
-    for (const lz of [-164, -186, -210, -236, -264, -294]) light(-4.6, STREET + 13, lz, 38, [1, 0.78, 0.62], 3.8);
+    for (const lz of [-164, -186, -210, -236, -264, -294]) light(-4.6, STREET + 13, lz, 38, [1, 0.72, 0.5], 5);
     light(FACE + 1.6, -10, -167.5, 12, AMBER, 0.6);
     light(3.6, -11.6, -180, 10, AMBER, 0.6);
     for (const [lx, lz] of [[-15.6, -231], [22, -181], [30, -205], [30, -250], [30, -272], [30, -297], [29, -345]]) light(lx, STREET + 3.4, lz, 13, AMBER, 0.9);

@@ -1,15 +1,17 @@
 // The air of market street: a shaft of daylight, rain between the houses, steam from the soup, and what the wet slates mirror.
 import * as THREE from "three";
-import { AIR } from "../../look/air";
-import { view } from "../../look/drift";
+import { AIR, LAMPS } from "../../look/air";
+import { RAIN_LAYER, view } from "../../look/drift";
 import { shared } from "../../look/paint";
 import { STREET } from "../level";
 import { random } from "../place";
 import type { Drawing } from "./draw";
-import { EDGES, HEMS, LANE, LANTERNS, POTS, SHAFT, SHEETS, SLATE } from "./market-street";
+import { EDGES, FLAMES, HEMS, LANE, LANTERNS, POTS, SHAFT, SHEETS, SLATE } from "./market-street";
 
 /** How many lanterns the slates mirror at once. */
 const NEAR = 30;
+/** Drops that fall around the eye at once, and splashes on the paving there. */
+const [RAIN, HITS] = [30000, 3600];
 /** How wide the shaft is where it meets the paving, and up between the decks. */
 const [FOOT, HEAD] = [8, 5];
 
@@ -107,21 +109,21 @@ void main() {
 
 /** Longer and closer drops than the open sky has, because the houses keep the wind out. */
 const RAIN_VERTEX = /* glsl */ `
-in vec4 seed; uniform float uTime, uRain, uDeep; uniform vec3 uEye; out vec2 vAt; out float vDeep, vShow, vOne;
+in vec4 seed; uniform float uTime, uRain, uDeep; uniform vec3 uEye, uFlow; out vec2 vAt; out float vDeep, vShow, vOne;
 void main() {
-  vec3 fall = vec3(.9, -17., .5), box = vec3(30., 20., 30.);
+  vec3 fall = vec3(.9, -17., .5), box = vec3(32., 20., 32.);
   vec3 at = mod(seed.xyz * box + fall * uTime * (.8 + .4 * seed.w) - uEye, box) - box * .5 + uEye;
-  vec3 along = normalize(fall), side = normalize(cross(along, normalize(uEye - at)));
+  vec3 along = normalize(fall - uFlow), side = normalize(cross(along, normalize(uEye - at)));
   float near = distance(at, uEye);
-  vShow = uRain * uDeep * smoothstep(1.2, 3.5, near) * smoothstep(15., 9., near); vOne = seed.w;
-  at += along * position.y * (.55 + .5 * seed.w) + side * position.x * (.002 + .0016 * near);
+  vShow = uRain * uDeep * smoothstep(1.2, 3.5, near) * smoothstep(16., 10., near); vOne = seed.w;
+  at += along * position.y * (.2 + .22 * seed.w) + side * position.x * (.0008 + .0016 * near);
   vec4 v = viewMatrix * vec4(at, 1.); vDeep = -v.z; vAt = position.xy * 2.; gl_Position = projectionMatrix * v;
 }`;
 const RAIN_FRAGMENT = /* glsl */ `
 in vec2 vAt; in float vDeep, vShow, vOne;
 void main() {
   if (vShow < .01 || gap(vDeep) < 0.) discard;
-  float a = (1. - vAt.x * vAt.x) * (1. - vAt.y * vAt.y) * vShow * (.1 + .32 * vOne * vOne);
+  float a = (1. - vAt.x * vAt.x) * (1. - vAt.y * vAt.y) * vShow * (.10 + .30 * vOne * vOne);
   c = vec4(vec3(.95, .92, .88) * uAirLight * 5.2 * a, a * .25);
 }`;
 
@@ -131,11 +133,11 @@ in vec3 aSpot; in vec2 aFall; uniform float uTime, uRain, uDeep; uniform vec3 uE
 void main() {
   bool drip = aFall.x > 0.; float near = distance(aSpot, uEye), beat = fract(uTime * (drip ? .9 : 2.2 + aFall.y) + aFall.y * 61.);
   vec3 at = aSpot, side = normalize(cross(vec3(0., 1., 0.), uEye - at));
-  float fall = 4.9 * beat * beat / .81, tall = drip ? .05 + .16 * beat : .03 + .05 * aFall.y;
+  float fall = 4.9 * beat * beat / .81, tall = drip ? .03 + .08 * beat : .015 + .035 * aFall.y;
   if (drip) at.y -= fall; else at.y += .02 + .05 * beat;
   tall *= smoothstep(-1., 7., near);
   vShow = uRain * uDeep * smoothstep(60., 20., near) * (drip ? step(fall, aFall.x) * .4 : (1. - beat) * step(.35, fract(sin(aFall.y * 97. + floor(uTime * (2.2 + aFall.y) + aFall.y * 61.) * 7.3) * 437.5)));
-  at += side * position.x * (drip ? .003 + .0017 * near : .003 + .0022 * near) + vec3(0., position.y * (tall + .001 * near), 0.);
+  at += side * position.x * (.001 + .0016 * near) + vec3(0., position.y * (tall + .0008 * near), 0.);
   vec4 v = viewMatrix * vec4(at, 1.); vDeep = -v.z; vAt = position.xy * 2.; gl_Position = projectionMatrix * v;
 }`;
 const SPLASH_FRAGMENT = /* glsl */ `
@@ -143,7 +145,7 @@ in vec2 vAt; in float vDeep, vShow;
 void main() {
   if (vShow < .01 || gap(vDeep) < -.15) discard;
   float a = (1. - vAt.x * vAt.x) * (1. - vAt.y * vAt.y) * vShow;
-  c = vec4(vec3(.95, .95, .92) * uAirLight * 6. * a, a * .3);
+  c = vec4(vec3(.95, .95, .92) * uAirLight * 4.6 * a, a * .25);
 }`;
 
 /** Glints where water runs over canvas and glaze. `aRun` is the way it runs. */
@@ -154,14 +156,90 @@ void main() {
   vec3 to = normalize(uEye - aSpot), at = aSpot + aRun * (move * .25 - .12) + to * .03, side = normalize(cross(aRun, to));
   float twinkle = .35 + .65 * fract(sin(aOne * 911. + floor(uTime * 5. + aOne * 40.)) * 437.5);
   vShow = uWet * uDeep * smoothstep(45., 12., near) * smoothstep(0., .2, move) * smoothstep(1., .7, move) * smoothstep(1.5, 4., near) * twinkle * (.12 + .88 * pow(aOne, 4.));
-  at += side * position.x * (.001 + .0017 * near) + aRun * position.y * (.03 + .13 * aOne * aOne);
+  at += side * position.x * (.001 + .0015 * near) + aRun * position.y * (.012 + .0016 * near + .05 * aOne * aOne);
   vec4 v = viewMatrix * vec4(at, 1.); vDeep = -v.z; vAt = position.xy * 2.; gl_Position = projectionMatrix * v;
 }`;
 const GLINT_FRAGMENT = /* glsl */ `
 in vec2 vAt; in float vDeep, vShow;
 void main() {
   if (vShow < .01 || gap(vDeep) < -.12) discard;
-  c = vec4(vec3(.92, .95, .95) * uAirLight * 6. * (1. - vAt.x * vAt.x) * (1. - vAt.y * vAt.y) * vShow, 0.);
+  c = vec4(vec3(.92, .95, .95) * uAirLight * 4. * (1. - vAt.x * vAt.x) * (1. - vAt.y * vAt.y) * vShow, 0.);
+}`;
+
+/** Drops that break on the paving around the eye, each with a small crown. */
+const HIT_VERTEX = /* glsl */ `
+in vec3 seed; uniform float uTime, uRain, uDeep; uniform vec3 uEye; out vec2 vAt; out float vDeep, vShow;
+void main() {
+  float beat = uTime * (2.4 + seed.z) + seed.z * 61., age = fract(beat), turn = floor(beat);
+  vec2 box = vec2(26.), at2 = mod(fract(seed.xy + vec2(.37, .71) * turn) * box - uEye.xz, box) - box * .5 + uEye.xz;
+  vec3 at = vec3(at2.x, ${(STREET + 0.05).toFixed(2)}, at2.y), side = normalize(cross(vec3(0., 1., 0.), uEye - at));
+  float near = distance(at, uEye);
+  vShow = uRain * uDeep * (1. - age) * smoothstep(1., 2.5, near) * smoothstep(13., 6., near);
+  at += side * position.x * (.016 + .04 * age + .001 * near) + vec3(0., (position.y + .5) * (.012 + .045 * sin(3.14 * age) * (.4 + .6 * seed.z)), 0.);
+  vec4 v = viewMatrix * vec4(at, 1.); vDeep = -v.z; vAt = position.xy * 2.; gl_Position = projectionMatrix * v;
+}`;
+const HIT_FRAGMENT = /* glsl */ `
+in vec2 vAt; in float vDeep, vShow;
+void main() {
+  if (vShow < .01 || gap(vDeep) < -.1) discard;
+  // Two arms that lean out from where it fell.
+  float up = vAt.y * .5 + .5, arm = smoothstep(.34, .05, abs(abs(vAt.x) - .25 - .55 * up)) * smoothstep(1., .3, up);
+  float a = max(arm, smoothstep(.8, .0, length(vec2(vAt.x, up * 3.))) * .7) * vShow;
+  c = vec4(vec3(.95, .95, .92) * uAirLight * 1.7 * a, a * .15);
+}`;
+
+/** The glow of a flame behind frosted glass. */
+const FLAME_VERTEX = /* glsl */ `
+in vec3 aSpot; uniform vec3 uEye; out vec2 vAt; out float vDeep, vShow;
+void main() {
+  vec3 to = normalize(uEye - aSpot), side = normalize(cross(vec3(0., 1., 0.), to));
+  float near = distance(uEye, aSpot); vShow = smoothstep(90., 40., near);
+  vec4 v = viewMatrix * vec4(aSpot + (side * position.x + cross(to, side) * position.y) * .9, 1.); vDeep = -v.z; vAt = position.xy * .9; gl_Position = projectionMatrix * v;
+}`;
+const FLAME_FRAGMENT = /* glsl */ `
+in vec2 vAt; in float vDeep, vShow;
+void main() {
+  if (gap(vDeep) < -.22) discard;
+  vec2 q = vAt / vec2(1., 1.25); q.y += .01;
+  float d = length(q), edge = smoothstep(.45, .2, d), waver = .95 + .05 * sin(uTime * 9. + vDeep);
+  vec3 glow = vec3(1., .74, .38) * 2.2 * exp(-d * d / .0012) + vec3(1., .46, .10) * (.8 * exp(-d * d / .007) + .12 * exp(-d * 9.));
+  c = vec4(glow * edge * waver * uLampPower * vShow, 0.);
+}`;
+
+/** Wet edges are never quite sharp, so some of each one always faces the nearest lamp. This finds them in what is already drawn. */
+const RIM_VERTEX = /* glsl */ `
+out vec3 vRay;
+void main() {
+  vec4 p = inverse(projectionMatrix) * vec4(position.xy * 2., 1., 1.); vec3 v = p.xyz / p.w;
+  vRay = transpose(mat3(viewMatrix)) * (v / -v.z); gl_Position = vec4(position.xy * 2., 0., 1.);
+}`;
+const RIM_FRAGMENT = /* glsl */ `
+in vec3 vRay; uniform vec4 uLamp[${LAMPS}]; uniform vec3 uLampColor[${LAMPS}];
+float deep(vec2 uv) { return 2. * .12 * 3000. / (3000.12 - (texture(uDepth, uv).r * 2. - 1.) * 2999.88); }
+vec3 way(vec2 o) { vec3 n = vec3(o, 1. - abs(o.x) - abs(o.y)); if (n.z < 0.) n.xy = (1. - abs(n.yx)) * vec2(n.x >= 0. ? 1. : -1., n.y >= 0. ? 1. : -1.); return normalize(n); }
+void main() {
+  vec2 uv = gl_FragCoord.xy * uPixel; vec4 here = texture(uData, uv);
+  if (here.w < .5 || here.w > 2.5) discard;
+  float z = deep(uv); if (z > 60. || z < .6) discard;
+  vec3 dx = dFdx(vRay), dy = dFdy(vRay); float rim = 0., wide = clamp(.0055 / (z * 1.4 * uPixel.y), 1., 3.);
+  for (int i = 0; i < 2; i++) {
+    vec2 step_ = (i == 0 ? vec2(1., 0.) : vec2(0., 1.)) * wide; vec3 turn = (i == 0 ? dx : dy) * wide;
+    vec2 ua = uv - step_ * uPixel, ub = uv + step_ * uPixel; float za = deep(ua), zb = deep(ub);
+    vec3 a = (vRay - turn) * za, b = (vRay + turn) * zb; float jump = .03 * z + .05;
+    // A corner that turns towards the eye, or the end of something with nothing close behind it.
+    if (abs(za + zb - 2. * z) < jump) rim = max(rim, smoothstep(.45, 1.1, dot(way(texture(uData, ub).xy) - way(texture(uData, ua).xy), normalize(b - a))));
+    else if (zb - z > jump) rim = max(rim, i == 0 ? .5 : 1.);
+    else if (za - z > jump) rim = max(rim, i == 0 ? .5 : .1);
+  }
+  if (rim < .02) discard;
+  vec3 at = uEye + vRay * z, sum = uAirLight * .35;
+  for (int i = 0; i < ${LAMPS}; i++) {
+    vec3 to = uLamp[i].xyz - at; float d2 = dot(to, to), reach = uLamp[i].w; if (d2 > reach * reach) continue;
+    float fall = 1. - d2 / (reach * reach); sum += uLampColor[i] * uLampPower * fall * fall * 26. / (d2 + 1.6);
+  }
+  float broken = smoothstep(.42, .74, noise(at * 2.3) * .6 + noise(at * 19.) * .4);
+  float thin = min(1., .018 / (z * 1.4 * uPixel.y)) * smoothstep(60., 25., z);
+  c = vec4(min(sum, vec3(4.)) * rim * (.05 + .95 * broken) * thin * uDeep * mix(.4, 1., uWet) * (way(here.xy).y > .8 ? .13 : .29) / (.6 + .4 * wide), 0.);
 }`;
 
 const STEAM_VERTEX = /* glsl */ `
@@ -205,10 +283,18 @@ export async function drawMarketStreet(): Promise<Drawing> {
     steam.uniforms.uPot = { value: pot };
     add(many(9), steam, -1);
   }
-  const drops = many(14000);
+  const drops = many(RAIN);
   const roll = random(8);
-  drops.setAttribute("seed", new THREE.InstancedBufferAttribute(Float32Array.from({ length: 14000 * 4 }, roll), 4));
-  add(drops, see(RAIN_VERTEX, RAIN_FRAGMENT), 1);
+  drops.setAttribute("seed", new THREE.InstancedBufferAttribute(Float32Array.from({ length: RAIN * 4 }, roll), 4));
+  add(drops, see(RAIN_VERTEX, RAIN_FRAGMENT), 1).layers.set(RAIN_LAYER);
+
+  const hits = many(HITS);
+  hits.setAttribute("seed", new THREE.InstancedBufferAttribute(Float32Array.from({ length: HITS * 3 }, roll), 3));
+  add(hits, see(HIT_VERTEX, HIT_FRAGMENT), 1);
+  const flames = many(FLAMES.length);
+  flames.setAttribute("aSpot", new THREE.InstancedBufferAttribute(new Float32Array(FLAMES.flatMap((at) => at.toArray())), 3));
+  add(flames, see(FLAME_VERTEX, FLAME_FRAGMENT, true), 0);
+  add(sheet(), see(RIM_VERTEX, RIM_FRAGMENT, true), -4);
 
   const spots: number[] = [];
   const falls: number[] = [];
@@ -230,7 +316,7 @@ export async function drawMarketStreet(): Promise<Drawing> {
   const runs: number[] = [];
   const ones: number[] = [];
   for (const [corner, along, down] of SHEETS)
-    for (let n = Math.round(along.length() * down.length() * 90); n > 0; n--) {
+    for (let n = Math.round(along.length() * down.length() * 70); n > 0; n--) {
       // Water gathers in the same few folds.
       const [u, v] = [roll(), roll()];
       const at = corner.clone().addScaledVector(along, u + 0.03 * Math.sin(u * along.length() * 9 + v * 2)).addScaledVector(down, v);

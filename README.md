@@ -49,7 +49,7 @@ All three share the same city and materials. Each weather sets its own sky, ligh
 
 **Movement plays the music.** Every step, catch and landing is a note. An eighth note lasts one stride at a sprint, so the feet fall on the beat. In flight a voice rises and falls with Pim. One song plays through both cities. On the way down its bells turn into warm keys, and the same notes land on a darker bass.
 
-The materials and skies come from [Poly Haven](https://polyhaven.com) under CC0. [`pack.py`](textures/pack.py) fetches and packs them, with `bun run textures`. The posters, numbers and stains on `textures/marks.avif` were painted by Astra.
+The materials and skies come from [Poly Haven](https://polyhaven.com) under CC0. [`pack.py`](textures/pack.py) fetches and packs them, with `bun run textures`, and also draws the crackled glaze and the wet canvas. The posters, numbers and stains on `textures/marks.avif` were painted by Astra.
 
 ## Direction
 
