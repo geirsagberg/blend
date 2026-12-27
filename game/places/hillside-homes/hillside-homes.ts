@@ -392,25 +392,25 @@ function layOut(tools: Tools) {
   weather(corner(151.4, MID, -39.4, 0), 0, -0.3, 0.012, 2.8, 3);
   // Open towards the valley, so the steps show from the roofs.
   for (const [a, b] of [[at(153, HIGH, -39.46), at(149.88, MID, -39.46)], [at(149.88, MID, -39.46), at(148.6, MID, -39.46)], [at(148.6, MID, -39.46), at(145.48, LOW, -39.46)]]) rail(a, b, 1);
-  block(148.6, 149.9, -41.1, -39.4, MID, 5);
+  block(148.6, 149.9, -41.1, -39.4, MID);
   paved(148.6, 149.9, -41.1, -39.4, MID);
   build("cast", boxAt(149.24, MID + 0.98, -41.25, 1.36, 4, 0.3));
   weather(corner(147.2, LOW, -39.4, 0), 0, -0.3, 0.012, 2.8, 3);
   flight(148.6, MID, -40.25, VALLEY, 12, { walls: "l", body: 5 });
-  block(143.1, 145.5, -41.5, -39.2, LOW, 3);
+  block(143.1, 145.5, -41.5, -39.2, LOW);
   paved(143.1, 145.5, -41.5, -39.2, LOW);
   rail(at(143.2, LOW, -41.4), at(143.2, LOW, -39.3));
   flight(144.4, LOW, -39.2, 0, 12, { walls: "", body: 6 });
   for (const x of [143.5, 145.3]) rail(at(x, LOW, -39.2), at(x, LOW - 2.04, -36.08));
-  block(137, 146, -36.1, -33.6, LANE, -4);
+  block(137, 146, -36.1, -33.6, LANE);
   paved(137, 146, -36.1, -33.6, LANE);
   rail(at(137.05, LANE, -33.7), at(137.05, LANE, -36));
   rail(at(139.5, LANE, -36.05), at(143.4, LANE, -36.05));
   rail(at(145.95, LANE, -33.7), at(145.95, LANE, -36));
   // What lies between the stair and the houses is garden too, so nobody falls into a hole.
-  bed(146, 150.5, -39.1, -33.6, LANE - 1.3, -2);
+  bed(146, 150.5, -39.1, -33.6, LANE - 1.3);
   grow(146.8, 150, -38.4, -34.2, LANE - 1.3, 9, 0.9);
-  block(150.4, 153.1, -39.2, -37.7, 12.9, 0);
+  block(150.4, 153.1, -39.2, -37.7, 12.9);
   block(139.4, 146.1, -39.3, -36, 8.4);
   block(139.4, 143.3, -41.5, -39.2, 8.4);
   bed(158, 162, -46.1, -38.5, HIGH_WALL - 0.4, 8);
@@ -439,7 +439,7 @@ function layOut(tools: Tools) {
   // ---------------------------------------------------------------- the terrace that looks out over it all
   home({ x: 140, y: 13.6, z: -23.9, wide: 9.8, deep: 6, floors: [[["parlor", 0.5]]], roof: "bare" });
   // A garden between it and the house with the tall windows.
-  bed(140.2, 149.2, -33.5, -28.8, LANE - 0.4, -6);
+  bed(140.2, 149.2, -33.5, -28.8, LANE - 0.4);
   grow(140.8, 148.6, -33, -29.4, LANE - 0.4, 16, 0.9);
   mine("olive", 146.5, LANE - 0.5, -31, 2, 1);
 

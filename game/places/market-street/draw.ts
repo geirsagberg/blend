@@ -74,7 +74,7 @@ float glint(vec3 to, vec3 eye, vec2 lean, float spread) {
   return exp(-dot(s, s) / spread);
 }
 void main() {
-  if (gap(vDeep) < -.06) discard;
+  if (uEye.y < vAt.y || gap(vDeep) < -.06) discard;
   vec3 eye = normalize(uEye - vAt); float away = distance(uEye, vAt);
   // Every slate leans its own way, and water shivers on top of it.
   bool lane = abs(vAt.x - ${LANE.x.toFixed(1)}) < ${(LANE.wide / 2).toFixed(1)};
@@ -304,8 +304,9 @@ export async function drawMarketStreet(): Promise<Drawing> {
     geometry.instanceCount = count;
     return geometry;
   };
-  const floor = new THREE.PlaneGeometry(57, 316).rotateX(-Math.PI / 2).translate(6.5, STREET + 0.045, -238);
-  add(floor, see(MIRROR_VERTEX, MIRROR_FRAGMENT, true), -3);
+  // Down the street, and up past the bridge where it narrows.
+  const wetFloor = see(MIRROR_VERTEX, MIRROR_FRAGMENT, true);
+  for (const [wide, deep, x, z] of [[57, 254, 6.5, -267], [23, 60, -2.5, -110]]) add(new THREE.PlaneGeometry(wide, deep).rotateX(-Math.PI / 2).translate(x, STREET + 0.045, z), wetFloor, -3);
   const shaft = add(sheet().translate(0, 0.5, 0), see(SHAFT_VERTEX, SHAFT_FRAGMENT, true), -2);
   const steams: { mesh: THREE.Mesh; pot: THREE.Vector3 }[] = [];
   for (const pot of POTS) {

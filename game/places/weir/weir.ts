@@ -75,7 +75,7 @@ function road({ solid, put, mark, build, trim }: Tools) {
   const end = path(length, 0.2);
   solid.push(part("steel", 0, 0.54, 0, 0.13, 1.07, 5.9)(matrixAt(end)));
   for (const side of [-0.9, 0.95]) put("weir-post", { ...path(length, side, 0), turn: 0 });
-  build("weir_kerb", part("weir_kerb", 0.1, -9.4, 0, 0.5, 19.2, 6)(matrixAt(path(length))));
+  build("weir_kerb", part("weir_kerb", 0.1, -9.4, 0, 0.5, 19.2, 5.94)(matrixAt(path(length))));
 }
 
 function viaduct({ put, solid, hold, build }: Tools) {
