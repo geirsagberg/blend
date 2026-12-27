@@ -819,6 +819,159 @@ def casing():
     return part.build()
 
 
+def draped(part, x0, x1, y, z, front, back, mat, rng):
+    """A towel over a rail that runs along X, with folds that open towards both hems."""
+    cols, turn = 10, rng.uniform(0, TAU)
+    rows = [(-1, back, 1.0), (-1, back * 0.55, 0.6), (-1, 0.03, 0.15), (0, -0.022, 0), (1, 0.03, 0.15), (1, front * 0.55, 0.6), (1, front, 1.0)]
+    verts, uvs = [], []
+    for s, drop, loose in rows:
+        for c in range(cols + 1):
+            u = c / cols
+            fold = 0.02 * math.sin(TAU * u * 2 + turn) * loose
+            verts.append((x0 + (x1 - x0) * u, y + s * 0.03 + fold, z - drop - 0.012 * loose * math.sin(TAU * u + turn)))
+            uvs.append((u * (x1 - x0), z - drop * s))
+    faces = [(r * (cols + 1) + c, r * (cols + 1) + c + 1, (r + 1) * (cols + 1) + c + 1, (r + 1) * (cols + 1) + c) for r in range(len(rows) - 1) for c in range(cols)]
+    part.add(verts, faces, mat, True, uvs)
+
+
+def towels():
+    """An iron stand along X, 1.9 m wide, where bathers hang their towels to dry."""
+    part = Part("baths_towels")
+    rng = random.Random(4)
+    for x in (-0.95, 0.95):
+        part.tube([(x, 0, 0.04), (x, 0, 1.42)], 0.022, "riveted", 8)
+        part.tube([(x, -0.3, 0.02), (x, -0.27, 0.05), (x, 0, 0.12), (x, 0.27, 0.05), (x, 0.3, 0.02)], 0.02, "riveted", 6)
+        part.tube([(x, 0, 1.42), (x, 0, 1.47)], [0.034, 0.02], "brass", 8)
+    for y, z in ((0, 1.36), (-0.14, 0.88)):
+        part.tube([(-0.95, y, z), (0.95, y, z)], 0.017, "brass", 8)
+        for x in (-0.95, 0.95):
+            part.tube([(x, 0, z), (x, y, z)], 0.017, "riveted", 6)
+    for x0, x1, y, z, front, back, mat in ((-0.86, -0.3, 0, 1.36, 0.72, 0.5, "linen"), (-0.2, 0.22, 0, 1.36, 0.46, 0.61, "teal_cloth"), (0.36, 0.84, 0, 1.36, 0.66, 0.44, "coral"), (-0.55, 0.05, -0.14, 0.88, 0.5, 0.36, "cream")):
+        draped(part, x0, x1, y, z, front, back, mat, rng)
+    return part.build()
+
+
+def clogs():
+    """A low shelf along X with the bathers' wooden clogs in pairs, its back at y = 0. One pair was kicked off in front."""
+    part = Part("baths_clogs")
+    rng = random.Random(9)
+    for x in (-0.8, 0.8):
+        part.box((x, -0.17, 0.25), (0.045, 0.32, 0.5), "wood")
+    for z in (0.1, 0.36):
+        for y in (-0.06, -0.17, -0.28):
+            part.box((0, y, z), (1.6, 0.095, 0.022), "wood")
+    part.box((0, -0.17, 0.505), (1.7, 0.36, 0.03), "wood")
+
+    def clog(strap):
+        part.box((0, 0, 0.035), (0.095, 0.25, 0.026), "wood", 0.96)
+        for y in (-0.065, 0.075):
+            part.box((0, y, 0.012), (0.085, 0.03, 0.026), "wood")
+        arc = [(0.048 * math.cos(a), 0.035 + 0.055 * math.sin(a)) for a in (math.pi * k / 6 for k in range(7))]
+        verts = [(x, y, 0.045 + (z - 0.035)) for x, z in arc for y in (-0.085, -0.02)]
+        part.add(verts, [(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) for i in range(6)], strap, True)
+
+    for z in (0.112, 0.372):
+        for i in range(6):
+            if rng.random() < 0.3:
+                continue
+            strap = rng.choice(["indigo", "coral", "canvas", "ink"])
+            for s in (-0.055, 0.055):
+                part.at(-0.62 + i * 0.25 + s, -0.17 + rng.uniform(-0.02, 0.02), z, rz=rng.uniform(-0.12, 0.12))
+                clog(strap)
+    for x, y, rz in ((0.3, -0.62, 0.5), (0.46, -0.55, 0.15)):
+        part.at(x, y, 0, rz=rz)
+        clog("indigo")
+    part.at()
+    return part.build()
+
+
+def foot_tap():
+    """Where bathers rinse the street off their feet: a brass tap over a worn basin with a grating. Its back is at y = 0."""
+    part = Part("baths_tap")
+    stone(part, -0.42, 0.42, -0.26, 0, 0, 1.12, "dressed", 0.03)
+    stone(part, -0.48, 0.48, -0.31, 0, 1.12, 1.22, "coping", 0.03)
+    # The rim of the basin, and the water that stands in it.
+    for x0, x1, y0, y1 in ((-0.62, 0.62, -1.15, -1.0), (-0.62, -0.47, -1.0, -0.26), (0.47, 0.62, -1.0, -0.26)):
+        stone(part, x0, x1, y0, y1, 0, 0.2, "coping", 0.03)
+    part.box((0, -0.63, 0.03), (0.94, 0.74, 0.06), "dressed")
+    part.tube([(0, -0.63, 0.06), (0, -0.63, 0.068)], 0.13, "riveted", 14)
+    for i in range(5):
+        part.box((-0.08 + i * 0.04, -0.63, 0.0695), (0.014, 0.19, 0.004), "ink")
+    for x in (-0.2, 0.2):
+        part.tube([(x, -0.26, 0.74), (x, -0.27, 0.74)], 0.05, "brass", 12)
+        part.tube(rounded_path([(x, -0.26, 0.74), (x, -0.46, 0.74), (x, -0.46, 0.62)], 0.06), 0.018, "brass", 8)
+        part.tube([(x, -0.36, 0.74), (x, -0.36, 0.82)], 0.012, "brass", 6)
+        for a in (0, math.pi / 2):
+            part.beam((x - 0.05 * math.cos(a), -0.36 - 0.05 * math.sin(a), 0.82), (x + 0.05 * math.cos(a), -0.36 + 0.05 * math.sin(a), 0.82), 0.014, "brass")
+    # A brush on a hook, and a cake of soap in its dish.
+    part.box((0.3, -0.285, 0.93), (0.05, 0.03, 0.22), "wood")
+    part.box((0.3, -0.31, 0.88), (0.05, 0.03, 0.1), "rope")
+    part.box((-0.28, -0.32, 0.95), (0.15, 0.11, 0.02), "riveted")
+    part.box((-0.28, -0.32, 0.975), (0.085, 0.055, 0.03), "cream", 0.85)
+    return part.build()
+
+
+def hamper():
+    """The laundry cart of the attendants: a canvas bag in an iron frame on four wheels, full of used towels."""
+    part = Part("baths_hamper")
+    rng = random.Random(15)
+    w, d = 0.5, 0.34
+    ring = [(-w, -d), (w, -d), (w, d), (-w, d)]
+    for x, y in ring:
+        part.tube([(x, y, 0.14), (x, y, 0.9)], 0.016, "riveted", 6)
+        part.tube([(x - 0.018, y, 0.07), (x + 0.018, y, 0.07)], 0.07, "ink", 12)
+        part.box((x, y, 0.12), (0.055, 0.04, 0.06), "riveted")
+    for z in (0.17, 0.9):
+        for (x0, y0), (x1, y1) in zip(ring, ring[1:] + ring[:1]):
+            part.tube([(x0, y0, z), (x1, y1, z)], 0.014, "riveted", 6)
+    # The bag sags between its corners.
+    n, rows = 24, [(0.9, 1.0, 0), (0.86, 1.02, 0), (0.6, 1.0, 0.03), (0.32, 0.94, 0.05), (0.2, 0.8, 0)]
+    verts = []
+    for z, wide, sag in rows:
+        for i in range(n):
+            t = i / n * 4
+            (x0, y0), (x1, y1) = ring[int(t)], ring[(int(t) + 1) % 4]
+            f = t % 1
+            out = 1 - sag + sag * 2.4 * math.sin(math.pi * f)
+            verts.append(((x0 + (x1 - x0) * f) * wide * out, (y0 + (y1 - y0) * f) * wide * out, z))
+    part.add(verts, [(r * n + i, r * n + (i + 1) % n, (r + 1) * n + (i + 1) % n, (r + 1) * n + i) for r in range(len(rows) - 1) for i in range(n)], "linen", True)
+    for x, y, z, size, mat, seed in ((-0.2, 0.02, 0.84, (0.27, 0.27, 0.15), "cream", 1), (0.2, -0.05, 0.86, (0.26, 0.23, 0.16), "teal_cloth", 2), (0.02, 0.12, 0.92, (0.24, 0.17, 0.11), "linen", 3)):
+        part.blob((x, y, z), size, mat, 0.35, 2.6, seed)
+    draped(part, 0.12, 0.4, -d, 0.915, 0.3, 0.14, "cream", rng)
+    return part.build()
+
+
+def lounger(name, towel):
+    """A deck chair of wood and canvas that looks along -Y, with somebody's things beside it."""
+    part = Part(name)
+    rng = random.Random(len(towel))
+    foot, seat, head = (0, -0.62, 0.3), (0, 0.08, 0.2), (0, 0.72, 0.94)
+    for x in (-0.31, 0.31):
+        part.beam((x, -0.66, 0.34), (x, 0.42, 0.03), 0.04, "wood")
+        part.beam((x * 1.12, -0.5, 0.03), (x * 1.12, 0.76, 0.98), 0.04, "wood")
+        part.beam((x * 1.2, 0.36, 0.6), (x * 1.2, 0.7, 0.05), 0.032, "wood")
+    for y, z in ((-0.66, 0.34), (0.76, 0.98), (0.42, 0.04), (-0.5, 0.04)):
+        part.tube([(-0.36, y, z), (0.36, y, z)], 0.018, "wood", 8)
+    # The canvas hangs between the first and the last bar.
+    rows, cols = 14, 6
+    path = bezier((0, -0.66, 0.34), (0, -0.1, 0.02), (0, 0.3, 0.1), (0, 0.76, 0.98), rows)
+    verts, uvs = [], []
+    for r, (_, y, z) in enumerate(path):
+        for c in range(cols + 1):
+            u = c / cols
+            verts.append(((u - 0.5) * 0.56, y, z - 0.03 * math.sin(math.pi * u) * math.sin(math.pi * r / (len(path) - 1))))
+            uvs.append((u, r / rows * 2))
+    part.add(verts, [(r * (cols + 1) + c, r * (cols + 1) + c + 1, (r + 1) * (cols + 1) + c + 1, (r + 1) * (cols + 1) + c) for r in range(len(path) - 1) for c in range(cols)], towel, True, uvs)
+    draped(part, -0.24, 0.2, 0.76, 1.005, 0.42, 0.5, "linen", rng)
+    # A glass and a book on the stone.
+    part.tube([(0.56, -0.05, 0), (0.56, -0.05, 0.13)], [0.03, 0.037], "teal_cloth", 10)
+    part.at(0.58, 0.2, 0, rz=0.4)
+    part.box((0, 0, 0.018), (0.15, 0.21, 0.036), "canvas")
+    part.box((0.004, 0, 0.018), (0.146, 0.2, 0.026), "cream")
+    part.at()
+    return part.build()
+
+
 MODELS = {
     "baths-pool": pool,
     "baths-arch": arch,
@@ -839,4 +992,10 @@ MODELS = {
     "baths-trail": trail,
     "baths-casing": casing,
     "baths-hut": hut,
+    "baths-towels": towels,
+    "baths-clogs": clogs,
+    "baths-tap": foot_tap,
+    "baths-hamper": hamper,
+    "baths-lounger": lambda: lounger("baths_lounger", "awning_gold"),
+    "baths-lounger-blue": lambda: lounger("baths_lounger_blue", "indigo"),
 }

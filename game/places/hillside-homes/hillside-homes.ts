@@ -3,6 +3,7 @@ import { Matrix4, Quaternion, Vector3 } from "three";
 import type { Place } from "../place";
 import { surfaces } from "./surfaces";
 import type { Tools } from "../../world/city";
+import { buildHouses } from "../../world/houses";
 import { type Box, GROUND } from "../../world/level";
 import { AMBER, MOSS, RUNOFF, boxAt, random } from "../../world/place";
 import { type Shape, part } from "../../world/shapes";
@@ -726,25 +727,7 @@ function layOut(tools: Tools) {
   }
 
   // ---------------------------------------------------------------- brick houses at the foot
-  const brick = (x: number, z: number, wide: number, deep: number, top: number, wall: string, smokes = false) => {
-    build(wall, boxAt(x, top, z, wide, top - GROUND, deep));
-    build("roof", boxAt(x, top + 0.08, z, wide - 0.7, 0.2, deep - 0.7));
-    for (const s of [-1, 1]) {
-      build("brick_dark", boxAt(x + s * (wide / 2 - 0.2), top + 0.75, z, 0.4, 0.8, deep), boxAt(x, top + 0.75, z + s * (deep / 2 - 0.2), wide, 0.8, 0.4));
-      trim("concrete_dark", boxAt(x + s * (wide / 2 - 0.2), top + 0.85, z, 0.52, 0.1, deep + 0.1), boxAt(x, top + 0.85, z + s * (deep / 2 - 0.2), wide + 0.1, 0.1, 0.52));
-    }
-    for (const [dx, dz, w, h] of [[0.28, -0.3, 1.5, 2.6], [0.1, 0.02, 1.9, 1.3], [-0.25, 0.25, 1.3, 1.9]]) {
-      const [cx, cz] = [x + dx * wide, z + dz * deep];
-      build("brick", boxAt(cx, top + h, cz, w, h, w * 0.8));
-      trim("concrete_dark", boxAt(cx, top + h + 0.12, cz, w + 0.2, 0.14, w * 0.8 + 0.2));
-      if (h > 2) trim("terracotta", boxAt(cx - 0.3, top + h + 0.6, cz, 0.3, 0.5, 0.3), boxAt(cx + 0.3, top + h + 0.6, cz, 0.3, 0.5, 0.3));
-      if (smokes && h > 2) vents.push({ at: at(cx, top + h + 0.75, cz), size: 2.5, rise: 8 });
-    }
-  };
-  brick(127.6, -50, 13, 13, 5.6, "facade", true);
-  brick(127, -74, 12, 14, 6.4, "facade", true);
-  brick(121.5, -91, 12, 14, 1.8, "facade_plaster");
-  brick(119, -30, 13, 16, 1.5, "facade");
+  buildHouses(tools, [[127.6, -50, 13, 13, 9], [127, -74, 12, 14, 9], [121.5, -91, 12, 14, 7], [119, -30, 13, 16, 8]].map(([x, z, wide, deep, storeys]) => boxAt(x, GROUND + 0.8 + 3.2 * storeys, z, wide, 60, deep)));
 
   // ---------------------------------------------------------------- the public stair, down to the street
   const CUT = -57.2;

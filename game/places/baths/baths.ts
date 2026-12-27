@@ -3,6 +3,7 @@ import { Matrix4, Quaternion, Vector3 } from "three";
 import { AMBER, PALE, boxAt, random } from "../../world/place";
 import { GROUND, STREET } from "../../world/level";
 import { type Shape, leaning, part, solid } from "../../world/shapes";
+import { buildHouses } from "../../world/houses";
 import type { Place } from "../place";
 import { surfaces } from "./surfaces";
 
@@ -124,6 +125,10 @@ export const baths: Place = {
         ...(hood ? [awning(-7.95, from + long * 0.08, to - long * 0.08, 4, 2.95, 1.7)] : []),
       ];
     }),
+    "baths-tap": [solid("stone", -0.48, 0.48, 0, 1.22, -0.31, 0), solid("stone", -0.62, 0.62, 0, 0.2, -1.15, -0.31)],
+    "baths-clogs": [solid("wood", -0.85, 0.85, 0, 0.52, -0.35, 0)],
+    "baths-hamper": [solid("steel", -0.52, 0.52, 0, 0.95, -0.36, 0.36)],
+    ...Object.fromEntries(["baths-lounger", "baths-lounger-blue"].map((name) => [name, [solid("wood", -0.36, 0.36, 0, 0.45, -0.66, 0.76)]])),
     "baths-pot": [solid("stone", -0.45, 0.45, 0, 1.16, -0.45, 0.45)],
     "baths-retaining": [
       // The wall climbs a little on its way to the sea.
@@ -134,7 +139,8 @@ export const baths: Place = {
     "baths-hut": [solid("dressed", -2.7, 2.7, 0, 8.8, -2.7, 2.7), ...hipRoof(-2.6, 2.6, -2.6, 2.6, 8.85, 1.5, 0.35)],
     "baths-casing": [solid("steel", -1.55, 1.55, 0, 24.6, -1.55, 1.55)],
   },
-  layOut({ build, trim, put, gather, meet, stroll, solid: solids, hold, light, vents }) {
+  layOut(tools) {
+    const { build, trim, put, gather, meet, stroll, solid: solids, hold, light, vents } = tools;
     const roll = random(61);
     const here = { x: X, y: STREET, z: Z };
     /** A box in the frame of the models. */
@@ -196,25 +202,36 @@ export const baths: Place = {
     // Plates and rivets around the railway's pier.
     put("baths-casing", { x: 87.1, y: DECK, z: -273, turn: 0.05 });
     put("baths-hut", { x: X - 12.6, y: DECK, z: Z - 14.5 });
-    // Brick houses behind the west bathhouse, each with a roof of its own.
-    for (const [surface, x, top, z, wide, deep, roof, turn] of [["facade", 61, 16, -280, 10, 11, "roof-top", 0], ["facade", 69, 5, -294, 13, 14, "roof-gable", Math.PI / 2], ["facade_ochre", 64, -6, -312, 15, 18, "roof-gable", Math.PI / 2], ["facade", 75, -9, -328, 12, 16, "roof-saw", 0], ["facade_plaster", 63, -11, -334, 11, 14, "roof-top", 0]] as const) {
-      build(surface, boxAt(x, top, z, wide, top - STREET + 2, deep));
-      build("slab", boxAt(x, top + 0.02, z, wide + 0.7, 0.45, deep + 0.7));
-      put(roof, { x, y: top, z, turn, scale: Math.min(turn ? deep / 18 : wide / 18, turn ? wide / 21 : deep / 21) });
-    }
+    /** A block for a house: its middle on the map, its size, and how many storeys it has over the ground it stands on. */
+    const block = (x: number, z: number, wide: number, deep: number, storeys: number, ground: number) => boxAt(x, ground + 0.8 + 3.2 * storeys, z, wide, 60, deep);
+    // Brick houses behind the west bathhouse.
+    buildHouses(tools, [[61, -280, 10, 11, 12], [69, -294, 13, 14, 9], [64, -312, 15, 18, 5], [75, -328, 12, 16, 4], [63, -334, 11, 14, 4]].map(([x, z, wide, deep, storeys]) => block(x, z, wide, deep, storeys, GROUND)));
 
     // The street goes on as an avenue between houses and trees. Where it bends towards the quay, more houses close the view.
     box("flagged", -12, 26, -2.2, -0.02, 79, 141);
-    for (const [surface, x, n, wide, long, high, roof] of [
-      ["facade_plaster", -13.5, 84.5, 13, 13, 11, "roof-gable"], ["facade_ochre", -13.5, 99, 13, 14, 14, "roof-top"], ["facade_plaster", -13.5, 115, 13, 16, 12, "roof-gable"],
-      ["facade_plaster", -7, 133, 13, 14, 15, "roof-gable"], ["facade_ochre", 4.5, 136, 9, 10, 11.5, "roof-gable"], ["facade_plaster", 21, 131, 12, 15, 13, "roof-top"],
-    ] as const) {
-      const at = { x: X + x, y: STREET + high, z: Z - n };
-      build(surface, boxAt(at.x, at.y, at.z, wide, high + 2, long));
-      build("slab", boxAt(at.x, at.y + 0.02, at.z, wide + 0.7, 0.45, long + 0.7));
-      put(roof, { ...at, turn: Math.PI / 2, scale: Math.min(long / 18, wide / 21) });
+    buildHouses(tools, [[-13.5, 84.5, 13, 13, 3], [-13.5, 99, 13, 14, 4], [-13.5, 115, 13, 16, 3], [-7, 133, 13, 14, 4], [4.5, 136, 9, 10, 3], [21, 131, 12, 15, 4]]
+      .map(([x, n, wide, long, storeys]) => block(X + x, Z - n, wide, long, storeys, STREET)), undefined, STREET);
+    // Carts keep to the setts in the middle. A gutter runs along each kerb, and the trees stand in beds in the pavements.
+    trim("setts_dark", boxAt(X + 4.8, STREET + 0.005, Z - 101.5, 14.2, 0.05, 45));
+    for (const s of [-1, 1]) {
+      trim("kerb", boxAt(X + 4.8 + s * 7.3, STREET + 0.07, Z - 101.5, 0.32, 0.2, 45.3));
+      trim("kerb", boxAt(X + 4.8 + s * 6.9, STREET + 0.012, Z - 101.5, 0.36, 0.05, 45));
+      for (let n = 84; n < 123; n += 9) trim("grating", boxAt(X + 4.8 + s * 6.9, STREET + 0.02, Z - n, 0.3, 0.03, 0.5));
     }
-    for (let n = 82; n < 124; n += 6.5) for (const x of [-4.2, 13.5]) put("tree", { x: X + x + roll(), y: STREET, z: Z - n - roll() * 2, turn: roll() * 6, scale: 0.85 + roll() * 0.35 });
+    for (let n = 82; n < 124; n += 6.5) for (const x of [-4.2, 13.5]) {
+      const [tx, tz] = [X + x + roll(), Z - n - roll() * 2];
+      put("tree", { x: tx, y: STREET, z: tz, turn: roll() * 6, scale: 0.85 + roll() * 0.35 });
+      trim("soil", boxAt(tx, STREET + 0.04, tz, 1.5, 0.12, 1.5));
+      for (const s of [-1, 1]) trim("limestone", boxAt(tx + s * 0.83, STREET + 0.09, tz, 0.16, 0.2, 1.82), boxAt(tx, STREET + 0.09, tz + s * 0.83, 1.5, 0.2, 0.16));
+    }
+    for (const [x, n, turn] of [[-5.9, 86.4, 1], [-5.9, 106, 1], [15.6, 92.6, -1], [15.6, 112.2, -1]]) put("bench", { x: X + x, y: STREET, z: Z - n, turn: (turn * Math.PI) / 2 });
+    for (const [x, n] of [[-3.5, 92.2], [13.1, 105.6]]) {
+      put("street-lamp", { x: X + x, y: STREET, z: Z - n });
+      light(X + x + 0.9, STREET + 4.7, Z - n, 14, PALE, 0.8);
+    }
+    // The oranges are ripe, and somebody is halfway through picking a tree.
+    put("fruit-crates", { x: X - 5.6, y: STREET, z: Z - 97.2, turn: 0.2 });
+    put("cycle", { x: X - 6.4, y: STREET, z: Z - 112.6, turn: 0.1 });
 
     // Pom can hold on under the crown of every arch, and along the bars between them.
     for (const n of ARCHES) hold(new Vector3(X - 5, GLASS - 0.12, Z - n), new Vector3(X + 8, GLASS - 0.12, Z - n));
@@ -225,6 +242,17 @@ export const baths: Place = {
 
     // White flowers in pots, by the doors and along the street.
     for (const [x, n, scale] of [[-9.5, -9.35, 1.3], [-9.6, -2.55, 0.92], [-7, 34.2, 0.9], [-7.05, 40, 0.8], [-7.05, 46.3, 0.95], [-7.05, 50.4, 1], [-7.05, 58.4, 0.85], [-7.05, 65.6, 0.95], [-7.05, 72, 0.8]] as const) put("baths-pot", { x: X + x, y: STREET, z: Z - n, turn: n, scale });
+    // Bathers leave their clogs by the door, rinse the street off their feet at the tap, and dry their towels in the court.
+    put("baths-clogs", { x: X - 10.5, y: STREET, z: Z + 7.55, turn: Math.PI / 2 });
+    put("baths-tap", { x: X - 9.2, y: STREET, z: Z - SQUARE - 0.05, turn: Math.PI });
+    for (const [x, n, turn] of [[-15.9, -10.1, 0.08], [-23.6, -9.9, -0.05]] as const) put("baths-towels", { x: X + x, y: STREET, z: Z - n, turn });
+    put("baths-hamper", { x: X - 18.2, y: STREET, z: Z + 9.2, turn: 0.2 });
+    // The roof of the changing rooms is where they lie in the sun afterwards, with a view of the sea.
+    for (const [x, n, turn, blue] of [[-11, 19.4, 2.9, 0], [-11.1, 20.8, 3.05, 1], [-11, 23.6, 3.2, 1], [-11.2, 25.1, 3.35, 0], [-13.4, 26.6, 2.7, 0], [14.1, 12.2, 3.5, 1], [14.2, 13.7, 3.3, 0], [14, 18.4, 3.1, 0]] as const) {
+      put(blue ? "baths-lounger-blue" : "baths-lounger", { x: X + x, y: DECK, z: Z - n, turn });
+    }
+    for (const [x, n, turn] of [[-14.2, 21.6, 1.5], [14.9, 15.9, 1.62]] as const) put("baths-towels", { x: X + x, y: DECK, z: Z - n, turn });
+    put("baths-hamper", { x: X - 14.4, y: DECK, z: Z - 18.2, turn: -0.3 });
     // The garden spills over both of its walls.
     for (const [x, y, wild] of [[14.75, 4.1, 0.75], [18.3, 8, 0.6]]) {
       for (let n = -39; n < -6.3; n += 1.35 + roll() * 0.6) {
