@@ -5,6 +5,7 @@
 //   bun run capture --still 1.2,3.5 --out folder [--yaw 0 --pitch -1] [--stand 0,40,10]
 //   bun run capture --speed 2,12,18          frame times
 //   bun run capture --slowest 10             the views in the whole game that take longest
+//   bun run capture --missing 24             solid things that are not drawn, seen from spots this many meters apart, the widest first
 //   bun run capture --profile --stand 0,40,10 --yaw 0 --pitch 0    what each pass and model costs there. With --place, in every view of a place.
 //   bun run capture --compare leap,street --out folder   every weather side by side, one sheet per view
 //   bun run capture --place harbor --out folder   every view of a place, beside its painting, with its frame time. `--place all` goes through every place.
@@ -27,7 +28,7 @@ import { serve } from "../serve";
 import { TOURS } from "./tours";
 
 const text = { type: "string" } as const;
-const { values } = parseArgs({ options: { from: text, to: text, out: text, still: text, speed: text, slowest: text, compare: text, weather: text, yaw: text, pitch: text, stand: text, size: text, place: text, tour: text, map: text, around: text, views: text, profile: { type: "boolean" } } });
+const { values } = parseArgs({ options: { from: text, to: text, out: text, still: text, speed: text, slowest: text, compare: text, weather: text, yaw: text, pitch: text, stand: text, size: text, place: text, tour: text, map: text, around: text, missing: text, views: text, profile: { type: "boolean" } } });
 const [width, height] = (values.size ?? (values.still || values.speed || values.slowest || values.compare || values.place || values.around || values.views || values.profile ? "1600x900" : "1920x1080")).split("x").map(Number);
 const address = () => `${server.url}capture?${new URLSearchParams({ ...(values.weather && { weather: values.weather }), ...(values.tour && { tour: values.tour }) })}`;
 /** Moments on the route that show what a weather has to handle. */
@@ -103,6 +104,10 @@ if (values.map) {
       await $`ffmpeg -y -loglevel error -i ${still} -i ${painting} -filter_complex ${`[0]${fill}[a];[1]${fill}[b];[a][b]hstack`} -frames:v 1 ${`${picture}-beside.jpg`}`;
     }
   }
+} else if (values.missing) {
+  await page.goto(address());
+  const found = await page.evaluate(async (gap) => (await window.ready).missing(gap), Number(values.missing));
+  for (const { surface, size, best, rays, at, view } of found.slice(0, 80)) console.log(`${String(best).padStart(4)} ${String(rays).padStart(5)}  ${surface.padEnd(14)} ${size.map((v) => v.toFixed(1)).join(" x ").padEnd(22)} at ${at.map((v) => v.toFixed(1)).join()}  --stand=${view.stand.map((v) => v.toFixed(1)).join()} --yaw=${view.yaw.toFixed(2)}`);
 } else if (values.around) {
   const out = values.out ?? scratch;
   await mkdir(out, { recursive: true });

@@ -562,6 +562,18 @@ export class Painter {
     costs.endFrame();
   }
 
+  /** How far ahead of the eye things are in the last picture, for a grid of spots in it, row by row from the bottom. */
+  depths(across: number, up: number) {
+    const target = new THREE.WebGLRenderTarget(across, up, { type: THREE.FloatType, depthBuffer: false });
+    const material = pass(`precision highp float; in vec2 vUv; out vec4 c;${VIEW}void main() { c = vec4(metres(vUv)); }`, this.uniforms);
+    this.draw(material, target);
+    const out = new Float32Array(across * up * 4);
+    this.renderer.readRenderTargetPixels(target, 0, 0, across, up, out);
+    target.dispose();
+    material.dispose();
+    return out.filter((_, k) => k % 4 === 0);
+  }
+
   /** What a frame costs: in all, with hardly any pixels, with plain materials and pass by pass. Then what in it has the most triangles. `draw` draws the frame. */
   profile(draw: () => void) {
     const { width, height } = this.renderer.getSize(new THREE.Vector2());

@@ -104,6 +104,18 @@ export async function createGame(canvas: HTMLCanvasElement, keep?: WeatherName, 
         solid: hit.box < 0 ? null : { index: hit.box, away, ...solids[hit.box] },
       };
     },
+    /** Where the last picture shows nothing in front of something solid: the solid box, how far off it is, and how far off what is drawn there is. */
+    missing(across: number, up: number) {
+      const ahead = eye.getWorldDirection(new THREE.Vector3());
+      const hit = { box: -1 };
+      return [...painter.depths(across, up)].flatMap((depth, i) => {
+        caster.setFromCamera(new THREE.Vector2(((i % across) + 0.5) / across, (Math.floor(i / across) + 0.5) / up).multiplyScalar(2).subScalar(1), eye);
+        const { origin, direction } = caster.ray;
+        const away = raycast(origin, direction, 45, hit);
+        const drawn = depth / direction.dot(ahead);
+        return away > 0.05 && away < 45 && drawn > away * 1.08 + 0.7 ? [{ box: hit.box, at: origin.clone().addScaledVector(direction, away).toArray(), away, drawn }] : [];
+      });
+    },
     resize(width: number, height: number, fov?: number) {
       fixedFov = fov;
       painter.resize(width, height);
