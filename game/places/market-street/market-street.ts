@@ -197,6 +197,7 @@ const shapes: Record<string, Shape[]> = {
   "market-street-house-f": parapet(23, 40, 17, 1),
   "market-street-house-g": saw(22, 21, 17),
   "market-street-main": [part("ceramic", 0, 0, 0, 6, 1.8, 1.7)],
+  "market-street-main-mended": [part("ceramic", 0, 0, 0, 6, 1.8, 1.7)],
   "market-street-rise": [part("ceramic", 0, 4, 0, 1.8, 9.6, 1.8), part("ceramic", 1.4, 0, 0, 1.2, 1.8, 1.7)],
   "market-street-socket-up": [part("ceramic", -0.5, 0, 0, 3, 1.8, 1.7)],
   "market-street-socket-down": [part("ceramic", 0.5, 0, 0, 3, 1.8, 1.7)],

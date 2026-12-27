@@ -112,6 +112,8 @@ function createTools() {
       for (let k = i ? 1 : 0; k <= count; k++) holds.push({ point: line[i].clone().lerp(b, k / count), beam });
     });
   };
+  /** Mains that have a model with a repair on it, which takes the place of every fourth length or so. */
+  const MENDS = new Set(["truss-main", "market-street-main"]);
   /** Rows of one model along a line from `a` to `b`, each stretched a little so that they meet. `long` is how long one is along its own x axis. */
   const lineUp = (name: string, a: Vector3, b: Vector3, long = 4) => {
     const along = b.clone().sub(a);
@@ -119,7 +121,7 @@ function createTools() {
     const turn = Math.atan2(-along.z, along.x);
     for (let i = 0; i < count; i++) {
       const { x, y, z } = a.clone().addScaledVector(along, (i + 0.5) / count);
-      place(name, matrixAt({ x, y, z, turn }).scale(new Vector3(along.length() / count / long, 1, 1)));
+      place(MENDS.has(name) && random(Math.round(x * 71 + z * 13))() < 0.25 ? `${name}-mended` : name, matrixAt({ x, y, z, turn }).scale(new Vector3(along.length() / count / long, 1, 1)));
     }
   };
   /** The houses that fill the city. A pier can stand on them. */

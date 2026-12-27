@@ -20,8 +20,8 @@ export const COMMON: Record<string, Surface> = {
   /** Pale stone for copings and rims, worn smooth. */
   limestone: { map: "render", tile: 1.3, color: "#b3a68c", rough: 0.6, bump: 1.4, stain: 0.35 },
   /** Ash, clinker and coal dust, swept together. */
-  cinders: { map: "render", tile: 0.5, color: "#4a4642", rough: 0.96, bump: 1.6 },
-  sand_heap: { map: "render", tile: 0.6, color: "#7d6d56", rough: 0.95, bump: 1.4 },
+  cinders: { map: "render", tile: 0.35, color: "#2f2c2a", rough: 0.96, bump: 3 },
+  sand_heap: { map: "render", tile: 0.6, color: "#5c4f3e", rough: 0.95, bump: 2 },
   soil: { map: "concrete", tile: 0.9, color: "#3a2c20", rough: 0.95, kind: "earth" },
   brick: { map: "brick", tile: 1.6, color: "#7d5445", rough: 0.82, stain: 0.6 },
   brick_dark: { map: "brick", tile: 1.6, color: "#40383a", rough: 0.78, stain: 0.6 },
@@ -172,8 +172,8 @@ export const COMMON: Record<string, Surface> = {
   iron: { map: "paint", tile: 0.9, color: "#303437", rough: 0.3, metal: 0.3, bump: 2, rust: 0.3 },
   shutter: { map: "paint", tile: 0.9, color: "#5b5248", rough: 0.32, metal: 0.35, stain: 0.5 },
   /** The glaze of the old main has crazed and grayed, and its collars are kept bright. */
-  glazed: { map: "crackle", tile: 0.48, color: "#b1aa9c", rough: 0.24, bump: 0.23, stain: 1 },
-  collar: { map: "paint", tile: 0.7, color: "#c48a38", rough: 0.24, metal: 0.6, stain: 0.3 },
+  glazed: { map: "crackle", tile: 0.48, color: "#b1aa9c", rough: 0.24, bump: 0.23 },
+  collar: { map: "paint", tile: 0.7, color: "#a9762f", rough: 0.32, metal: 0.6, stain: 0.75 },
   canvas_red: { map: "canvas", tile: 2.2, color: "#682224", rough: 0.86, bump: 0.22, stain: 0.3, kind: "canvas" },
   canvas_moss: { map: "canvas", tile: 2.2, color: "#434d2c", rough: 0.86, bump: 0.22, stain: 0.3, kind: "canvas" },
   canvas_ochre: { map: "canvas", tile: 2.2, color: "#9c712c", rough: 0.86, bump: 0.22, stain: 0.3, kind: "canvas" },

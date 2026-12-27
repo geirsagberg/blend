@@ -17,12 +17,9 @@ PALETTE |= {
     "burlap": "#7d6a4a",
     "canvas_red": "#5a1c20",
     "glaze": "#557468",
-    "stone_house": "#5a5850",
-    "tar": "#2b2521",
     "polished": "#a8a49b",
     "cinders": "#6b6660",
     "sand_heap": "#6f6254",
-    "straw": "#7b7036",
 }
 
 
@@ -190,9 +187,9 @@ def run(mend=None):
             for k in range(6):
                 part.tube([(-1.3 + k * 0.1, y + s * 0.345, z - 0.045), (-1.3 + k * 0.1, y + s * 0.345, z + 0.045)], 0.014, "iron", 6)
     elif mend == "straps":
-        # Tarred canvas wound around a leak and held by three straps.
+        # Canvas wound around a leak and held by three straps.
         part.main([(-2, y, z), (2, y, z)], 0.3, "glazed", [joint, (1.0, y, z)])
-        part.tube([(0.62, y, z), (0.68, y, z), (0.9, y, z), (1.1, y, z), (1.32, y, z), (1.38, y, z)], [0.3, 0.325, 0.33, 0.322, 0.33, 0.3], "tar", 20, caps=False)
+        part.tube([(0.62, y, z), (0.68, y, z), (0.9, y, z), (1.1, y, z), (1.32, y, z), (1.38, y, z)], [0.3, 0.325, 0.33, 0.322, 0.33, 0.3], "burlap", 20, caps=False)
         for x in (0.74, 1.0, 1.26):
             clamp(part, x, y, z, 0.328, 0.03)
     else:
@@ -295,13 +292,13 @@ def ash():
     """Ash and clinker swept into a heap, with the broom left on it."""
     part = Part("yard_ash")
     rng = random.Random(9)
-    part.blob((0, 0, -0.02), (0.62, 0.5, 0.3), "cinders", bumps=0.35, freq=3.2, seed=6, rings=9, sides=18)
-    part.blob((0.5, -0.22, -0.03), (0.36, 0.28, 0.15), "cinders", bumps=0.4, freq=4, seed=2, rings=7, sides=14)
+    part.blob((0, 0, -0.04), (0.6, 0.5, 0.44), "cinders", bumps=0.3, freq=6, seed=6, rings=14, sides=26)
+    part.blob((0.5, -0.22, -0.03), (0.34, 0.28, 0.24), "cinders", bumps=0.35, freq=8, seed=2, rings=10, sides=20)
     for _ in range(26):
         a, d, r = rng.uniform(0, TAU), rng.uniform(0.45, 0.95), rng.uniform(0.014, 0.045)
         part.blob((d * math.cos(a), d * 0.8 * math.sin(a), r * 0.4), (r, r * 0.8, r * 0.7), rng.choice(["soot", "cinders"]), rings=3, sides=5, smooth=False)
-    part.beam((-0.15, 0.1, 0.32), (-1.35, 0.55, 0.05), 0.032, "wood")
-    part.box((-0.13, 0.09, 0.31), (0.1, 0.42, 0.08), "straw", 0.8)
+    part.beam((-0.35, 0.2, 0.36), (-1.45, 0.62, 0.04), 0.032, "wood")
+    part.box((-0.33, 0.19, 0.36), (0.1, 0.42, 0.08), "burlap", 0.8)
     return part.build()
 
 
@@ -309,8 +306,9 @@ def setts():
     """A repair in the paving, half done: a bed of sand, the first new rows, and the rest of the stones in a stack."""
     part = Part("yard_setts")
     rng = random.Random(12)
-    part.blob((0, 0, -0.015), (1.02, 0.72, 0.05), "sand_heap", bumps=0.25, freq=2.2, seed=3, rings=6, sides=20)
-    stone = lambda x, y, z, turn=0.0: (part.at(x, y, z, rz=turn, rx=rng.uniform(-0.04, 0.04), ry=rng.uniform(-0.04, 0.04)), part.box((0, 0, 0), (0.27, 0.16, 0.13), "stone_house", 0.9))
+    for k in range(9):
+        part.blob((-0.7 + (k % 3) * 0.6, -0.42 + (k // 3) * 0.38, -0.02), (0.46, 0.34, 0.055), "sand_heap", bumps=0.3, freq=5, seed=k, rings=6, sides=18)
+    stone = lambda x, y, z, turn=0.0: (part.at(x, y, z, rz=turn, rx=rng.uniform(-0.04, 0.04), ry=rng.uniform(-0.04, 0.04)), part.box((0, 0, 0), (0.27, 0.16, 0.13), "house_coping", 0.9))
     for row in range(3):
         for k in range(5 - row):
             stone(-0.72 + k * 0.285 + (row % 2) * 0.14, -0.42 + row * 0.175, 0.012)
@@ -338,7 +336,7 @@ def planks():
         part.box((0, y, 0.03), (1.6, 0.1, 0.06), "wood")
     for x, y in ((-0.5, 0.72), (0.55, -0.7)):
         part.at(x, y, 0.16, rz=rng.uniform(0, 3))
-        part.box((0, 0, 0), (0.28, 0.17, 0.13), "stone_house", 0.9)
+        part.box((0, 0, 0), (0.28, 0.17, 0.13), "house_coping", 0.9)
     part.at()
     for x in (-0.6, 0.6):
         for s in (-1, 1):

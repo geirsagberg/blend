@@ -893,10 +893,12 @@ def takeoff():
     return part.build()
 
 
-def main_length():
+def main_length(mended=False):
     """6 m of the main along +X, its middle at the origin, on one bracket."""
     part = Part("market_street_main")
-    part.main([(-3, 0, 0), (3, 0, 0)], MAIN, "glazed", [(-3, 0, 0), (0, 0, 0), (3, 0, 0)], 36)
+    if mended:
+        steam.sleeve(part, (0.55, 0, 0), (1.45, 0, 0), MAIN, "iron")
+    part.main([(-3, 0, 0), (3, 0, 0)], MAIN, "glazed", [(0, 0, 0)], 36)
     for x in (-3, -1.5, 1.7):
         part.tube([(x - 0.012, 0, 0), (x + 0.012, 0, 0)], MAIN + 0.006, "timber", 36, smooth=False, caps=False)
     collar(part, (-0.27, 0, 0), (0.27, 0, 0))
@@ -1386,6 +1388,7 @@ MODELS = {
     "market-street-cottage-c": partial(cottage, 3, 13, 5.0, 8),
     "market-street-cottage-d": partial(cottage, 4, 12, 7.6, 9, 3),
     "market-street-main": main_length,
+    "market-street-main-mended": lambda: main_length(True),
     "market-street-takeoff": takeoff,
     "market-street-rise": main_rise,
     "market-street-socket-up": partial(main_in, -1),

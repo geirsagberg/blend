@@ -393,10 +393,10 @@ float roof = roofed(vWorld + worldFlat * .4), falling = uRain * (1. - roof), wet
   {
     // The model says how far it is to the nearest joint. Soot lies on top, thickest where steam leaks out, and rain washes it down the sides.
     // Iron and lime weep from the joint and run down under it.
-    float joint31 = vCloth.x < 1. ? 9. : vCloth.x - 1., leak31 = exp(-joint31 * 2.6);
+    float joint31 = vCloth.x < 1. ? 9. : vCloth.x - 1., leak31 = exp(-2.6 * max(0., joint31 - .2));
     float run31 = noise(vec3(along * 11., flatN.y * .8 + vSpot.y * .5, 3.)) * .65 + noise(vec3(along * 31., flatN.y * 1.7, 8.)) * .35;
-    float dust31 = smoothstep(-.25, .85, flatN.y + .9 * (run31 - .5)) * (.42 + .5 * patches + .55 * leak31);
-    float weep31 = smoothstep(.40, .66, run31 + .34 * leak31 - .10) * smoothstep(.9, -.2, flatN.y) * smoothstep(.12, .5, leak31);
+    float dust31 = smoothstep(-.35, .85, flatN.y + 1.1 * (run31 - .5) * smoothstep(-1., .4, flatN.y) + 1.3 * (patches - .5) + .55 * exp(-joint31 * 1.3)) * (.6 + .5 * patches + .35 * leak31);
+    float weep31 = smoothstep(.52, .78, run31 * (.75 + .5 * noise(vSpot * 1.3)) + .32 * leak31) * smoothstep(.75, .1, flatN.y) * smoothstep(.2, .7, leak31);
     float lime31 = smoothstep(.56, .70, noise(vec3(along * 17., flatN.y * .6, 21.)) + .25 * leak31) * smoothstep(.3, -.6, flatN.y) * leak31;
     bool below31 = vWorld.y < 0.;
     diffuseColor.rgb = mix(diffuseColor.rgb, below31 ? vec3(.034, .031, .029) : vec3(.20, .175, .135), min(.86, dust31 * (below31 ? .95 : .55)));
@@ -442,7 +442,7 @@ vec2 wearDx = dFdx(vWorld.xz), wearDz = dFdy(vWorld.xz);
     grown /= mix(vec3(1.), max(tone, vec3(.25)), .35 * trod);
     grown = mix(grown, below_ ? vec3(.036, .050, .017) : vec3(.085, .096, .040), (below_ ? .85 : .5) * joint_ * (1. - trod) * (.3 + .7 * smoothstep(.02, .4, max(ragged.b, ragged.r))));
     // Silt dries to a crust with grit in it. Coal dust makes it black.
-    vec3 mud = (below_ ? vec3(.098, .076, .052) : vec3(.27, .235, .165)) * (.3 + 1.2 * grit + .5 * edge);
+    vec3 mud = (below_ ? vec3(.083, .069, .051) : vec3(.27, .235, .165)) * (.3 + 1.2 * grit + .5 * edge);
     if (below_) mud *= mix(1., .4, smoothstep(.58, .72, grit));
     grown = mix(grown, mud, silt * .9);
     grown = mix(grown, below_ ? vec3(.017, .016, .015) * (.6 + grit) : grown, work * (.72 + .2 * silt));
@@ -458,11 +458,11 @@ vec2 wearDx = dFdx(vWorld.xz), wearDz = dFdy(vWorld.xz);
     if (silt > .1 && away_ < 26.) for (float layer_ = 0.; layer_ < 2.; layer_++) {
       vec2 q_ = mat2(.8, .6, -.6, .8) * g_ * (5.2 + 2.3 * layer_) + 9. * layer_; vec3 id_ = vec3(floor(q_), 61. + layer_);
       float s_ = hash(id_), a_ = s_ * 251.;
-      if (s_ > 1. - silt * (below_ ? .5 : .4)) {
+      if (s_ > 1. - silt * (below_ ? .3 : .4)) {
         vec2 b_ = mat2(cos(a_), sin(a_), -sin(a_), cos(a_)) * (fract(q_) - .5);
         float kind_ = fract(s_ * 733.);
-        float out_ = below_ && kind_ < .5 ? (kind_ < .44 ? max(abs(b_.x) - .42, abs(b_.y) * 9. - .2) : max(abs(b_.x) - .3 + .07 * sin(b_.y * 31. + a_), abs(b_.y + .22 * b_.x) - .2 + .05 * sin(b_.x * 23. + a_ * 3.))) : length(b_ * vec2(1., 2.2 + 3. * abs(b_.x))) - .33;
-        vec3 what_ = below_ && kind_ < .5 ? (kind_ < .44 ? vec3(.15, .112, .055) : vec3(.125, .110, .085)) : mix(vec3(.17, .078, .024), vec3(.105, .092, .032), fract(kind_ * 17.)) * (below_ ? .7 : 1.4);
+        float out_ = below_ && kind_ < .72 ? (kind_ < .64 ? max(abs(b_.x) - .42, abs(b_.y) * 9. - .2) : max(abs(b_.x) - .3 + .07 * sin(b_.y * 31. + a_), abs(b_.y + .22 * b_.x) - .2 + .05 * sin(b_.x * 23. + a_ * 3.))) : length(b_ * vec2(1., 2.2 + 3. * abs(b_.x))) - .33;
+        vec3 what_ = below_ && kind_ < .72 ? (kind_ < .64 ? vec3(.15, .112, .055) : vec3(.125, .110, .085)) : mix(vec3(.17, .078, .024), vec3(.105, .092, .032), fract(kind_ * 17.)) * (below_ ? .7 : 1.4);
         grown = mix(grown, what_ * (.8 + .4 * smoothstep(.0, .04, abs(b_.y))), smoothstep(.02 + soft_ * 3., -.02, out_) * smoothstep(26., 14., away_));
       }
     }
@@ -993,7 +993,7 @@ ${SLATES}
       float splash_ = smoothstep(1., .1, high_ / (.12 + .85 * foot_.r + .3 * foot_.b) + .9 * rag_) * smoothstep(0., .25, foot_.r + foot_.b);
       float moss_ = smoothstep(.7, .1, high_ / (.1 + .5 * foot_.b) + 1.2 * rag_) * smoothstep(.2, .5, foot_.b) * (1. - foot_.g);
       float crust_ = smoothstep(.16, .02, high_ - .22 * foot_.r * (1. + rag_) + .05) * smoothstep(.1, .5, foot_.r) * (1. - .7 * foot_.g);
-      vec3 mud_ = below_ ? vec3(.098, .076, .052) : vec3(.27, .235, .165);
+      vec3 mud_ = below_ ? vec3(.083, .069, .051) : vec3(.27, .235, .165);
       diffuseColor.rgb *= mix(vec3(1.), below_ ? vec3(.46, .42, .35) : vec3(.66, .58, .46), splash_ * wall_ * .85);
       diffuseColor.rgb = mix(diffuseColor.rgb, below_ ? vec3(.034, .044, .017) : vec3(.080, .092, .034), moss_ * wall_ * .7);
       diffuseColor.rgb = mix(diffuseColor.rgb, mud_ * (.75 + .6 * rag_), crust_ * wall_ * .85);

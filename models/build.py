@@ -52,6 +52,7 @@ MODELS = {
     "street-lamp": city.street_lamp,
     "beam-bay": city.beam_bay,
     "truss-main": city.truss_main,
+    "truss-main-mended": lambda: city.truss_main(True),
     "truss-main-end": city.truss_main_end,
     "main-drop": city.main_drop,
     "main-frame": city.main_frame,

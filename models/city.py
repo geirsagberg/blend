@@ -521,9 +521,11 @@ def ring(part, a, b, radius):
     part.tube([a, b], radius, "brass", 20, smooth=False)
 
 
-def truss_main():
+def truss_main(mended=False):
     """4 m of steam main along +X, resting on top of a truss whose rail is at z = 0."""
     part = Part("truss_main")
+    if mended:
+        steam.sleeve(part, (0.5, 0, 2.45), (1.1, 0, 2.45), 0.6)
     for x in (-1.25, 1.25):
         part.tube([(x, 0, 2.45), (x + 0.045, 0, 2.45)], 0.611, "steel", 20, caps=False)
     part.tube([(0, -0.77, 1.84), (0, 0.77, 1.84)], 0.12, "brass", 10)

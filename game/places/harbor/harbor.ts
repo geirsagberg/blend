@@ -272,8 +272,8 @@ export const harbor: Place = {
     for (const [kind, x, z, turn, scale, up = 0] of CRATES) put(`harbor-crate-${kind}`, { x, y: ROOF + up, z, turn, scale });
     for (const [x, z, scale] of BOLLARDS) put("harbor-bollard", { x, y: QUAY_TOP, z, turn: x, scale });
     layStones(tools);
-    // Setts, in between the ones that stand close enough to be stones of their own.
-    trim("setts_far", boxAt(-10, QUAY_TOP - 0.05, (EDGE - 425) / 2, 41.4, 0.5, -EDGE - 425.4), boxAt(39.05, QUAY_TOP - 0.05, (EDGE + PIER.out) / 2, 71.3, 0.5, 7.8), boxAt(-100, QUAY_TOP - 0.05, (SHORE.out - 425) / 2, 27.4, 0.5, -SHORE.out - 425.4));
+    // Setts, in between the ones that stand close enough to be stones of their own. They also fill the joints between those.
+    trim("setts_far", boxAt(-10, QUAY_TOP - 0.022, (EDGE - 425) / 2, 41.4, 0.5, -EDGE - 425.4), boxAt(39.05, QUAY_TOP - 0.022, (EDGE + PIER.out) / 2, 71.3, 0.5, 7.8), boxAt(-100, QUAY_TOP - 0.022, (SHORE.out - 425) / 2, 27.4, 0.5, -SHORE.out - 425.4));
     // Broad steps lead up to the mole from the street.
     for (let i = 0; i < 4; i++) build("granite", boxAt(2.4, GROUND + 0.4 * (i + 1), -424.7 + (3 - i) * 0.55, 17, 0.4 * (i + 1), 0.6));
     // The sand is solid in patches that lean with it, smaller where it bends. Where the water is deep there are none, and Pim falls in.
@@ -332,7 +332,7 @@ function layStones(tools: Tools) {
 
   // The mole: setts of their own near the edge, where the eye comes close.
   paved("sett", "sett", [-9.7, 10.6, EDGE + 0.5, -435.5], QUAY_TOP, 0.5, 0.29, (x, z) => !(x < -4.1 && z > -444.3) && !(x > 1 && x < 4.5 && z > -444.3));
-  paved("sett", "sett", [3.4, 16.5, PIER.out + 0.5, EDGE + 0.5], QUAY_TOP, 0.62, 0.36);
+  paved("sett", "sett", [3.4, 16.5, PIER.out + 0.5, EDGE + 0.5], QUAY_TOP, 0.44, 0.27);
   const foot = -27.6;
   const runs: [number[], number[], [number, number]][] = [
     [[-31, EDGE], [-31, -425], [-1, 0]], [[STEPS.x - 1.8, EDGE], [-31, EDGE], [0, -1]], [[PIER.from, EDGE], [STEPS.x, EDGE], [0, -1]],

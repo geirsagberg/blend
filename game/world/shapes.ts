@@ -110,6 +110,7 @@ export const SHAPES: Record<string, Shape[]> = {
   "main-end": [part("ceramic", 0, 6, 0.4, 1.7, 1.8, 3.2), part("ceramic", 0, 3, -1.2, 1.7, 6, 1.7)],
   "beam-bay": [part("steel", 0, 1.1, 0, 4, 1.4, 1.2)],
   "truss-main": [part("ceramic", 0, 2.45, 0, 4, 1.15, 1.15)],
+  "truss-main-mended": [part("ceramic", 0, 2.45, 0, 4, 1.15, 1.15)],
   "truss-main-end": [part("ceramic", 1, 2.45, 0, 2.2, 1.15, 1.15), part("ceramic", 2.1, 1.2, 0, 1.15, 2.4, 1.15)],
   "girder-bay": [part("steel", 0, -0.5, 0, 4, 1, 0.46)],
   "hung-main": [part("ceramic", 0, 2.4, 0, 4, 1.3, 1.15)],

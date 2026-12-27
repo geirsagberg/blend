@@ -230,9 +230,9 @@ class Part:
         points = [path[0]]
         for a, b in zip(path, path[1:]):
             way = b - a
-            stops = sorted(t for t in ((j - a).dot(way) / way.dot(way) for j in joints) if 0.02 < t < 0.98)
+            stops = sorted((j - a).dot(way) / way.dot(way) for j in joints if (j - a).cross(way).length < 0.01 * way.length)
             stops += [(s + t) / 2 for s, t in zip(stops, stops[1:])]
-            points += [a + way * t for t in sorted(stops)] + [b]
+            points += [a + way * t for t in sorted(stops) if 0.02 < t < 0.98] + [b]
         self.tube(points, radius, mat, sides, caps=False)
         near = [1 + min((p - j).length for j in joints) for p in points]
         for n in range(len(points) - 1):

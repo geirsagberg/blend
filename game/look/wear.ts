@@ -94,7 +94,7 @@ export function buildWear({ solid, marks, spots, vents, rounds }: Tools) {
     const [u, v] = [half.x, half.z];
     for (const [a, b] of [[at(u, -v), at(u, v)], [at(-u, v), at(u, v)], [at(-u, -v), at(-u, v)], [at(-u, -v), at(u, -v)]]) {
       const lee = a.clone().add(b).multiplyScalar(.5).sub(center).setY(0).normalize().dot(LEE);
-      const wide = Math.min(1, .35 + .25 * Math.min(u, v)) * (1 + .3 * lee);
+      const wide = Math.min(1.2, .3 + .52 * Math.min(u, v)) * (1 + .3 * lee);
       const count = Math.ceil(a.distanceTo(b) / 1.6);
       for (let i = 0; i < count; i++) {
         const p = a.clone().lerp(b, i / count), q = a.clone().lerp(b, (i + 1) / count);
@@ -156,7 +156,7 @@ export function buildWear({ solid, marks, spots, vents, rounds }: Tools) {
       let prev = a;
       for (let k = 1; k <= 8; k++) {
         const p = a.clone().lerp(b, k / 8).addScaledVector(bend, Math.sin(k / 8 * Math.PI));
-        stroke(FEET, prev, p, .95, 105 + 70 * noise(p.x * .3, p.z * .3));
+        stroke(FEET, prev, p, .95, 130 + 70 * noise(p.x * .3, p.z * .3));
         prev = p;
       }
     }
@@ -206,8 +206,8 @@ export function buildWear({ solid, marks, spots, vents, rounds }: Tools) {
       stroke(WATER, at(0, -1.2), at(.2, 1.6), 1.62, 234);
     }
     if (/^market-street-(booth|counter|fruit|grocer)|^door-bay/.test(name)) stroke(FEET, at(0, .7), at(0, 3), 1.5, 190);
-    if (name.endsWith("-main")) {
-      const span = name === "market-street-main" ? 3 : 2;
+    if (/-main(-mended)?$/.test(name)) {
+      const span = name.startsWith("market") ? 3 : 2;
       stroke(WATER, at(-span, 0).setY(GROUND), at(span, 0), .67, 163);
     }
   }

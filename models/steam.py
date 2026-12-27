@@ -20,6 +20,18 @@ def flange(part, a, b, radius):
         part.tube([a + d - axis * 0.035, b + d + axis * 0.035], 0.033, "close_steel", 6, smooth=False)
 
 
+def sleeve(part, a, b, radius, mat="steel"):
+    """Two half shells of plate over a crack, riveted along their edges. The pipe lies along X."""
+    a, b = Vector(a), Vector(b)
+    part.tube([a, b], radius + 0.025, mat, 28, smooth=False)
+    count = max(3, round((b - a).length / 0.13))
+    for s in (-1, 1):
+        part.box((a + b) / 2 + Vector((0, s * (radius + 0.06), 0)), ((b - a).length, 0.12, 0.07), mat)
+        for k in range(count):
+            at = a.lerp(b, (k + 0.5) / count) + Vector((0, s * (radius + 0.075), 0))
+            part.tube([at - Vector((0, 0, 0.06)), at + Vector((0, 0, 0.06))], 0.022, mat, 6)
+
+
 def valve(part, radius, wall):
     """An isolating valve on a takeoff, with a dial on the supply side."""
     z = radius + 0.43
