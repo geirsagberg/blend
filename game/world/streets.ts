@@ -92,6 +92,7 @@ export function streets({ build, mark, put, light, pool, lamps, solid, trim, spo
         boxAt(e[12], GROUND + 0.21, e[14] + s * 1.2, 2.22, 0.24, 0.18, "kerb"));
     }
   }
+  const jobs: { name: string; at: Vector3 }[] = [];
   for (const [x, z, w, d] of lanes) {
     const width = Math.min(w, d), length = Math.max(w, d);
     const turn = w > d ? Math.PI / 2 : 0;
@@ -142,13 +143,20 @@ export function streets({ build, mark, put, light, pool, lamps, solid, trim, spo
     // Someone is always in the middle of something. Each yard has its own job lying about, close to the other rim.
     if (!road && !grove && length >= 14) {
       const roll = random(x * 131 + z * 17);
-      const job = pumped ? "yard-hose" : ["yard-ash", "yard-setts", "yard-planks", ""][Math.floor(roll() * 4)];
-      const place = frame.clone().multiply(new Matrix4().makeTranslation(pumped ? width / 2 - 1.9 : -width / 2 + 1.5, PAVING, pumped ?? (roll() - 0.5) * (length - 9)))
-        .multiply(new Matrix4().makeRotationY(Math.PI / 2 + (roll() - 0.5) * 0.5));
-      if (job) {
+      const things = [...route.filter(({ surface }) => surface !== "ground" && surface !== "street"), ...solid].map(around).filter(({ min, max }) => max.y > GROUND + 0.3 && min.y < GROUND + 1);
+      // The job that is farthest from another of its kind. A hose only lies by a pump.
+      const apart = (job: string) => Math.min(...jobs.filter(({ name }) => name === job).map(({ at }) => Math.hypot(at.x - x, at.z - z)), 1e3);
+      const job = pumped && apart("yard-hose") > 40 ? "yard-hose" : ["yard-setts", "yard-ash", "yard-planks"].sort((a, b) => apart(b) - apart(a))[0];
+      const hose = job === "yard-hose";
+      for (let attempt = 0; attempt < (hose ? 1 : 6); attempt++) {
+        const side = attempt % 2 && !pumped ? 1 : -1;
+        const place = frame.clone().multiply(new Matrix4().makeTranslation(hose ? width / 2 - 1.9 : side * (width / 2 - 1.5), PAVING, hose ? pumped! : (roll() - 0.5) * (length - 6)))
+          .multiply(new Matrix4().makeRotationY((hose ? 1 : -side) * Math.PI / 2 + (roll() - 0.5) * 0.5));
         const { min, max } = around(part("", 0, 0.6, 0, 3.4, 1, 2.6)(place));
-        const taken = [...route.filter(({ surface }) => surface !== "ground" && surface !== "street"), ...solid].map(around).some((b) => b.max.y > GROUND + 0.3 && b.min.y < GROUND + 1 && b.min.x < max.x && b.max.x > min.x && b.min.z < max.z && b.max.z > min.z);
-        if (!taken) goods(job, place);
+        if (things.some((b) => b.min.x < max.x && b.max.x > min.x && b.min.z < max.z && b.max.z > min.z)) continue;
+        goods(job, place);
+        jobs.push({ name: job, at: new Vector3().setFromMatrixPosition(place) });
+        break;
       }
     }
     if (road) for (let along = 6; along < length - 3; along += 24) lamp(along % 48 === 6 ? -1 : 1, along - length / 2, 13, 0.9);
