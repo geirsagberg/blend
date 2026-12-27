@@ -110,7 +110,12 @@ void main() {
       float d = max(0., (1. - height * height) * body_ - (1. - rough) * 1.05) * 1.5 * uSteam * .13;
       if (d <= 0.) continue;
       float high = smoothstep(-1., 1., height);
-      vec3 lit = uSunColor * mix(vec3(1.), uVeil.rgb * .5, uVeiled) * phase * (.06 + .34 * high * high) * .5 + mix(haze * .55, above * .6, .4) * mix(skyOpen(q.y), 1., high) ;
+      // Steam a few meters closer to the sun takes light from this spot, so every billow has a bright side and a dark one.
+      vec3 s = q + uSun * 18.;
+      float upSun = (s.y - STEAM - swell(s.xz)) / HALF;
+      float ahead = max(0., (1. - upSun * upSun) * bank(s.xz) - (1. - noise(s * vec3(.11, .16, .11) + vec3(0., -uTime * .12, uTime * .05))) * 1.05);
+      float shaded = exp(-ahead * 6.);
+      vec3 lit = uSunColor * mix(vec3(1.), uVeil.rgb * .5, uVeiled) * phase * (.04 + .8 * high * high * shaded) * .5 + mix(haze * .55, above * .6, .4) * mix(skyOpen(q.y), 1., high) * mix(.38, 1.2, shaded);
       for (int k = 0; k < 5; k++) { vec3 to = uLamp[k].xyz - q; float r2 = dot(to, to), R = uLamp[k].w * 1.6; if (r2 < R * R) lit += uLampColor[k] * uLampPower * .9 * (1. - r2 / (R * R)) / (r2 * .1 + 1.5); }
       float through = exp(-d * step_);
       light += clear_ * (1. - through) * lit; clear_ *= through;
