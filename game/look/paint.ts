@@ -6,7 +6,7 @@ import { ROOFS } from "./roofs";
 import { SEA } from "./sea";
 import { HOUSE_HEAD, HOUSE_VERTEX, HOUSE_WALL, SLATES } from "./houses";
 import { SURFACES } from "./surfaces";
-import { MOUTHS } from "../world/level";
+import { MOUTHS, WATER } from "../world/level";
 
 const POSED_HEAD = /* glsl */ `
 in vec4 aPose; in vec4 skinIndex; in vec4 skinWeight;
@@ -506,28 +506,48 @@ ${LEAVES}  #ifndef NO_DISCARD
   }
 #elif KIND == 17 // ripples in a basin
   float away17 = length(vViewPosition), fine17 = smoothstep(260., 20., away17), step17 = .06 + away17 * .0025;
-  vec2 at17 = vWorld.xz / uTile;
+  float bank17 = smoothstep(3., 0., abs(vCloth.x));
+  vec2 at17 = vWorld.xz / uTile + uTime * vec2(.13, -.06);
   float high17 = waves(at17, fine17);
   vec2 slant17 = (vec2(waves(at17 + vec2(step17, 0.), fine17), waves(at17 + vec2(0., step17), fine17)) - high17) * 7. / step17;
-  bumpN = normalize(vec3(-slant17.x, 4.7 + 2. * smoothstep(60., 600., away17), -slant17.y));
+  bumpN = normalize(vec3(-slant17.x, 4.7 - 2. * bank17 + 2. * smoothstep(60., 600., away17), -slant17.y));
   diffuseColor.rgb = mix(vec3(.022, .10, .135), vec3(.035, .19, .225), smoothstep(.2, .66, high17)) * .75;
-  roughHere = mix(.12, .3, smoothstep(50., 600., away17)); wetHere = .3;
+  roughHere = mix(.12, .3, smoothstep(50., 600., away17)) + .16 * bank17; wetHere = .3 - .18 * bank17;
+  if (bank17 > 0. && away17 < 55.) {
+    vec2 drift = vWorld.xz + vec2(.055, -.023) * uTime;
+    vec2 leaf = fract(drift * 2.) - .5;
+    float seed = hash(vec3(floor(drift * 2.), 3.));
+    float oil = sin(18. * noise(vec3(drift * .65, 3.)) + high17 * 11.);
+    diffuseColor.rgb += bank17 * smoothstep(.53, .75, high17) * vec3(.055 + .04 * oil, .028, .06 - .04 * oil);
+    leaf.y += leaf.x * (fract(seed * 43.) - .5) * 3.;
+    float afloat = bank17 * step(.91, seed) * smoothstep(.19, .13, length(leaf * vec2(1., 2.5)));
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.37, .16, .025), afloat);
+    wetHere *= 1. - afloat;
+  }
 #elif KIND == 30 // the sea
-  vec2 q30 = fromShaft(vWorld.xz); vec3 chart30 = chart(vWorld.xz);
+  vec2 q30 = fromShaft(vWorld.xz); vec4 chart30 = chart(vWorld.xz);
   if (chart30.b < .5 || inDuct(q30) > turns(gl_FragCoord.xy)) discard;
   float away30 = length(vViewPosition), high30 = runs(q30, chart30.r), near30 = smoothstep(260., 30., away30), step30 = .16 + away30 * .004;
   #define HEIGHT30(q) (seaAt(q, uTime, high30) + (near30 > 0. ? near30 * detail(q, uTime, high30) : 0.))
+  float crest30 = swell_(q30, uTime);
   float level30 = HEIGHT30(q30);
   vec3 lean30 = normalize(vec3(level30 - HEIGHT30(q30 + vec2(step30, 0.)), step30, level30 - HEIGHT30(q30 + vec2(0., step30))));
   lean30 = normalize(mix(lean30, vec3(0., 1., 0.), smoothstep(30., 400., away30) * .8));
   bumpN = vec3(lean30.xz * TO_SHAFT, lean30.y).xzy;
   // Green where a crest is thin.
-  float crest30 = swell_(q30, uTime);
   diffuseColor.rgb = mix(vec3(.010, .050, .070), vec3(.030, .155, .180), smoothstep(-.4, 1.3, crest30 * mix(.5, 1., high30)));
   // The fan works swallow the light as well as the sea.
   float maw30 = smoothstep(110., 34., q30.y) * smoothstep(75., 30., abs(q30.x));
   diffuseColor.rgb *= 1. - .75 * maw30;
   float shore30 = smoothstep(.25, 1., chart30.g) * mix(.35, 1., uSea), grit30, foam30 = foamAt(q30, uTime, smoothstep(0., .9, crest30) * mix(.45, 1., high30) + .7 * shore30, high30, away30, grit30);
+  float depth30 = (chart30.a * 255. - 32.) / 64. + vWorld.y - STILL;
+  float wash30 = smoothstep(.17, -.02, depth30 + .11 * crest30 + .24 * (grit30 - .5));
+  float break30 = max(wash30, smoothstep(.12, .86, chart30.g) * (.72 + .28 * crest30));
+  foam30 = max(foam30, smoothstep(.84, 1.33, break30 * .8 + .78 * grit30) * (.26 + .63 * uSea));
+  float shoal30 = smoothstep(2., 0., depth30);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.075, .19, .155), shoal30 * .68);
+  // Let the real bed show through between glints, chiefly when looking down.
+  if (turns(gl_FragCoord.xy) < shoal30 * (1. - foam30) * .42 * max(0., (cameraPosition.y - vWorld.y) / away30) * smoothstep(66., 12., away30)) discard;
   foam30 *= 1. - .6 * smoothstep(80., 400., away30);
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.68, .74, .75) * (.5 + .8 * grit30) * (1. - .3 * maw30), foam30 * .9);
   roughHere = mix(mix(.10, .32, smoothstep(40., 500., away30)), .8, foam30); wetHere = mix(.7, .15, high30) * (1. - foam30);
@@ -546,6 +566,10 @@ ${LEAVES}  #ifndef NO_DISCARD
   // Algae follow the water down the wall, and the tide leaves a green band at its foot.
   float weed18 = (1. - level18) * smoothstep(-18.5, -23.5, vWorld.y + 6. * (noise(vec3(vCloth.x * .5, 3., vWorld.y * .12)) - .5) + 3. * (noise(vec3(vCloth.x * 2.6, vWorld.y * .3, 1.)) - .5));
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.035, .05, .012) * (.6 + dry18 * 3.), weed18 * .85);
+  if (vCloth.x > 60. && vCloth.y < -2.9 && level18 < .5) {
+    float mark = vWorld.y + 10.72 + .1 * noise(vWorld * 8.);
+    diffuseColor.rgb *= mix(vec3(.29, .4, .28), vec3(1.), smoothstep(-.09, .04, mark));
+  }
   roughHere = mix(roughHere, mix(.6, .13, film18), level18);
   // The low sun lies in the film of water.
   vec3 ray18 = normalize(vWorld - cameraPosition);
@@ -657,6 +681,16 @@ ${SLATES}
   #ifdef HELD
     diffuseColor.rgb *= mix(1., .78, wetness); roughHere = mix(roughHere, roughHere * .55, wetness);
   #else
+  #if KIND == 0 || KIND == 15 || KIND == 20
+    float tide = vWorld.y - ${WATER.toFixed(1)};
+    if (tide < 1.55 && vWorld.z < -424.) {
+      float stain = noise(vWorld * 3.) + .35 * noise(vWorld * 19.);
+      float line = tide + .37 * stain - 1.04;
+      diffuseColor.rgb *= mix(vec3(.32, .41, .27), vec3(1.), smoothstep(-.18, .04, line));
+      diffuseColor.rgb += vec3(.09, .085, .067) * smoothstep(.09, .01, abs(line)) * stain;
+      roughHere *= mix(.48, 1., smoothstep(-.46, 0., line));
+    }
+  #endif
   #if KIND == 18
     float puddle = level * film18 * .8;
   #elif KIND == 4 || KIND == 7 || KIND == 20 || KIND == 21 || KIND == 31
@@ -1060,7 +1094,7 @@ export function paint(name: string, options: Options = {}) {
     ...(map && kind !== "mark" && kind !== "baked" && { MAPPED: "" }),
     ...(laid && { LAID: "" }),
     ...(rust && { RUSTS: "" }),
-    ...((kind === "baked" || kind === "harlequin" || kind === "petal" || kind === "leaf" || kind === "hall" || kind === "mark" || kind === "lamplit" || kind === "slope" || kind === "parlor" || kind === "wet" || kind === "citrusLeaf" || kind === "amberGlass" || laid) && { USE_UV_: "" }),
+    ...((kind === "baked" || kind === "harlequin" || kind === "petal" || kind === "leaf" || kind === "hall" || kind === "mark" || kind === "lamplit" || kind === "slope" || kind === "parlor" || kind === "wet" || kind === "swell" || kind === "citrusLeaf" || kind === "amberGlass" || laid) && { USE_UV_: "" }),
     ...((options.held || options.rides || options.flaps || options.own || options.bones) && { OWN_SPACE: "" }),
     ...(kind === "amberGlass" && { GLASS: "" }),
     ...(options.held && { HELD: "" }),

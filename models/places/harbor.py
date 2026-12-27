@@ -12,7 +12,7 @@ from mathutils import Matrix, Vector, noise
 
 TAU = 2 * math.pi
 PALETTE |= {
-    "hull": "#96392a", "belly": "#4a4a42", "cream_paint": "#c9b893", "buff": "#c08a3a", "soot": "#26231f", "harbor_iron": "#6b4a38",
+    "red_lead": "#ce4224", "hull": "#96392a", "belly": "#4a4a42", "cream_paint": "#c9b893", "buff": "#c08a3a", "soot": "#26231f", "harbor_iron": "#6b4a38",
     "harbor_green": "#33594a", "harbor_timber": "#7d6047", "plank": "#7a5a42", "pine_board": "#96683f", "harbor_slate": "#4c505a", "wet_flag": "#77716c",
     "sett": "#6d6865", "setts_far": "#66615e", "granite": "#8b8173", "harbor_seam": "#3a3a20", "weed": "#5c5c22", "citrus_leaf": "#6f7a2c",
     "blossom_white": "#cfd0cc", "milk_glass": "#c98a4a", "dark_stone": "#4b4742",
@@ -78,7 +78,7 @@ class Piece(Part):
     def build(self):
         """Only leaves are drawn with the coordinates of their pictures, so other models leave them out."""
         made = super().build()
-        if not {"weed", "citrus_leaf"} & set(self.mats):
+        if not {"weed", "citrus_leaf", "solar"} & set(self.mats):
             made.data.uv_layers.remove(made.data.uv_layers[0])
         return made
 
@@ -187,6 +187,72 @@ def weed():
     return part.build()
 
 
+def repairs(part, start, end):
+    # A plate out on the quay side. Floor beams carry the stage from the frames.
+    left, right = skin(end, -9).x, skin(start, -9).x
+    mid = (left + right) / 2
+    for x in (left, right):
+        part.rod((x, -10.4, 9.56), (x, -4.65, 7.49), .03, "rope")
+    part.box((mid, -9, 6.6), (right - left + 2, 4, .12), "ink")
+    for i in range(7):
+        x = left + (right - left) * i / 6
+        part.box((x, -9, 7.15), (.1, 3, .92), "harbor_iron")
+        part.box((x, -9, 7.63), (.23, 3, .08), "hull")
+        if i % 2 == 0:
+            part.box((x, -10.38, 8.3), (.14, .18, 2.85), "harbor_iron")
+            part.bar((x, -11.8, 7.55), (x, -10.42, 9.55), .1, .12, "harbor_iron")
+            part.rod((x, -10.4, 9.56), (x, -9.15, 9.56), .045, "harbor_iron")
+    for i in range(6):
+        part.box((mid, -10.23, 7.98 + i * .28), (right - left + .7 - .04 * i, .11, .265), "pine_board")
+    for y in (-9.22, -9.7):
+        part.rod((left, y, 9.56), (right, y, 9.56), .035, "rope")
+    x = left + .6
+    part.tube([(x, -10.18, 8.75), (x, -9.61, 8.75)], [.24, .35], "soot", 12)
+    for i in range(9):
+        a = TAU * i / 9
+        part.blob((x + .21 * math.sin(a), -9.59, 8.75 + .21 * math.cos(a)), (.12, .085, .1), "amber", rings=3, sides=5)
+    part.box((right + 1.7, -9, 7.79), (3.36, 2.15, .06), "red_lead")
+    for i in range(12):
+        for y in (-9.96, -8.04):
+            part.rivet((right + .18 + .28 * i, y, 7.82), (0, 0, 1), .044, "soot")
+    # Scupper mouths and tapered rust trails.
+    for x in (-13, -6, 5, 10):
+        part.box((x, -5.2, 7.78), (.54, .22, .13), "soot")
+        for i, drop in enumerate((1.3, 2.14, .83)):
+            a = x - .2 + .15 * i
+            part.add([(a, -5.3, 7.81), (a + .06, -5.3 - drop, 7.8), (a + .13, -5.3, 7.81)], [(0, 1, 2)], "harbor_iron")
+    for side in (-1, 1):
+        for u in (.13, .89):
+            for i in range(21):
+                y = -17 + .36 * i
+                a = skin(u, y) + outward(u, y) * .064
+                b = skin(u + (.009 if i % 5 == 0 else .005), y) + outward(u, y) * .064
+                a.z *= side
+                b.z *= side
+                part.bar(a, b, .042, .085, "cream_paint")
+        for x in range(-14, 15, 4):
+            part.box((x, -15.92, side * 7.45), (.65, .19, .32), "zinc")
+    # Tail shaft, pitched blades and the stock under the counter.
+    part.tube([(-26, -18.4, 0), (-30.8, -18.4, 0)], .29, "belly", 12)
+    part.tube([(-30, -18.4, 0), (-31, -18.4, 0)], [.53, .32], "buff", 14)
+    # The blade broadens as it sweeps aft, with less pitch at the tip.
+    blade = []
+    for r, chord, sweep in ((.24, .18, 0), (.68, .28, .02), (1.23, .51, .13), (1.62, .47, .29), (1.84, .29, .37), (1.92, .02, .4)):
+        pitch = math.atan(.79 / r)
+        for j in range(10):
+            u, v = chord * math.cos(j * TAU / 10), .056 * math.sin(j * TAU / 10)
+            blade.append((u * math.sin(pitch) + v * math.cos(pitch), r, sweep + u * math.cos(pitch) - v * math.sin(pitch)))
+    faces = [(k, k + 10, k + 10 + d, k + d) for k in range(len(blade) - 10) for d in [1 if k % 10 < 9 else -9]]
+    for i in range(4):
+        part.at(-30.45, -18.4, 0, tip=i * TAU / 4 + .21)
+        part.add(blade, faces, "buff", True)
+    part.at()
+    part.rod((-32, -20, 0), (-32, -10, 0), .23, "harbor_iron")
+    part.box((-33, -17.59, 0), (2.19, 4.84, .24), "belly")
+    for y in (-19.5, -18, -16):
+        part.box((-33, y, 0), (2.38, .15, .4), "harbor_iron")
+
+
 def ship():
     """A coaster 70 m long and 16 m wide, hauled out for repair."""
     part = Piece("harbor_ship")
@@ -201,6 +267,7 @@ def ship():
         middle = (low + high) / 2
         low, high = (middle, high) if x_at(middle) > FORE else (low, middle)
     us[near] = low
+    first, last = 34, 38  # stations on either side of the missing plate
     below = [KEEL + (WATERLINE - KEEL) * t for t in (0, 0.012, 0.04, 0.085, 0.15, 0.24, 0.35, 0.48, 0.62, 0.8, 1)]
     for side in (1, -1):
         flip = lambda f: f if side > 0 else f[::-1]
@@ -211,11 +278,12 @@ def ship():
         def shell(rows_at, mat):
             rows = len(rows_at(us[0]))
             verts = [dent(point(u, y)) if 0 < u < 1 else point(u, y) for u in us for y in rows_at(u)]
-            faces = [flip((i * rows + j, i * rows + j + 1, (i + 1) * rows + j + 1, (i + 1) * rows + j)) for i in range(len(us) - 1) for j in range(rows - 1)]
+            faces = [flip((i * rows + j, i * rows + j + 1, (i + 1) * rows + j + 1, (i + 1) * rows + j)) for i in range(len(us) - 1) for j in range(rows - 1)
+                     if not (side == 1 and mat == "hull" and first <= i < last and j == 1)]
             part.add(verts, faces, mat, True)
 
         shell(lambda u: below, "belly")
-        shell(lambda u: [WATERLINE + (DECK + 0.12 - WATERLINE) * t for t in (0, 0.2, 0.4, 0.6, 0.8, 1)], "hull")
+        shell(lambda u: [WATERLINE, -10.1, -7.6, -6.2, DECK + .12], "hull")
         # The forecastle, whose foot is the top of the plating amidships.
         fore = [u for u in us if x_at(u) >= FORE - 1e-3]
         rows = 5
@@ -255,7 +323,7 @@ def ship():
             while u < 0.97:
                 lift = rise(u)
                 a, b = y0 + lift, min(y1 + lift, sheer(x_at(u)) - 0.1)
-                if b - a > 0.6:
+                if b - a > 0.6 and not (side == 1 and k == 2 and us[first] < u < us[last]):
                     points = [point(u, a + (b - a) * j / 5) + Vector((1, 1, side)) * outward(u, a + (b - a) * j / 5) * 0.006 for j in range(6)]
                     part.tube(points, 0.022, mat, 4, caps=False)
                     if side > 0 and u < 0.55:
@@ -416,8 +484,7 @@ def ship():
     for z in (-1.0, 0, 1.0):
         part.tube([(27.6, y + 0.75, z - 0.09), (27.6, y + 0.75, z + 0.09)], 0.55, "harbor_iron", 16, smooth=False)
 
-    # The rudder and the propeller are left out under the counter: they are in the workshop.
-    part.tube([(-26.2, -18.4, 0), (-27.4, -18.4, 0)], [0.5, 0.3], "belly", 14)
+    repairs(part, us[first], us[last])
     crane(part)
     return part.build()
 
@@ -443,6 +510,11 @@ def crane(part):
             part.rivet(Vector((x, foot + y, z)) + d * r, d, 0.05, "soot")
         if i % 4 == 0:
             part.bar(Vector((x, foot + 0.50, z)) + d * 1.5, Vector((x, foot + 3.74, z)) + d * 1.44, 0.16, 0.05, "soot", d)
+    # Steam chest, lagged feed and brass unions.
+    part.tube([(x - 2, foot, z), (x - 2, foot + 2.9, z)], .59, "harbor_green", 14)
+    for h in (.2, 1.9, 2.76):
+        part.tube([(x - 2, foot + h, z), (x - 2, foot + h + .12, z)], .63, "buff", 14)
+    part.tube(rounded_path([(x - 2, foot + 2.9, z), (x - 2, foot + 4.75, z), (x, foot + 4.75, z)], .4, 6), .16, "ceramic", 10)
     # The jib starts at the slewing head and points along the game's +x, which is a turn of 0.38 in the frame of the ship.
     out = Vector((math.cos(0.3805), 0, math.sin(-0.3805)))
     across = Vector((-out.z, 0, out.x))
@@ -917,6 +989,54 @@ def store(part, area, top, side):
         part.box((mid - 3.1, foot + 1.25, z0 - 0.06), (1.3, 2.5, 0.12), "harbor_green")
         part.box((mid - 3.1, foot + 2.6, z0 - 0.1), (1.7, 0.22, 0.2), "granite")
 
+    # The chandler opens onto the lane. Shelves of rope and brass sit behind the counter.
+    wall = x1 if side == "left" else x0
+    part.at(wall, foot, (z0 + z1) / 2, turn=-math.pi / 2 if side == "left" else math.pi / 2)
+    for i in range(5 if side == "left" else 2):
+        x = (i - (2 if side == "left" else .5)) * 3.25
+        if i == 0:
+            for j in range(10):
+                part.box((x + (j - 4.5) * .19, 1.29, -.17), (.182, 2.58, .16), "harbor_green")
+            for y in (.39, 2.16):
+                part.box((x, y, -.27), (2, .13, .05), "soot")
+            part.box((x, 2.7, -.23), (2.46, .23, .5), "granite")
+            for dx in (-.11, .11):
+                flat_ring(part, (x + dx, 1.1, -.29), (0, 0, -1), .064, .085, .03, "buff", 10)
+        else:
+            arched(part, x, 1.28, -.13, -1, 2.22, 2.24, "window")
+        if side == "left":
+            arched(part, x, 4.84, -.03, -1, 1.92, 2.76, "window")
+    if side == "right":
+        part.box((1.63, 1.13, -.4), (2.58, .17, .78), "pine_board")
+        for dx in (.61, 2.64):
+            part.bar((dx, .35, -.1), (dx, 1.04, -.69), .1, .11, "harbor_iron")
+            for i in range(5):
+                flat_ring(part, (dx, 2.1, -.34 - i * .047), (0, 0, -1), .26, .36, .046, "rope", 16)
+            part.rod((dx, 2.4, -.11), (dx, 2.4, -.65), .038, "harbor_iron")
+        for i in range(6):
+            part.tube([(.97 + i * .25, 1.2, -.55), (.97 + i * .25, 1.41, -.55)], [.1, .067], "buff", 8)
+    part.at()
+    if side == "right":
+        arched(part, mid, 1.3 + foot, z0 - .08, -1, 2.15, 2.19, "window")
+    else:
+        for x in (mid - 3, mid, mid + 3):
+            arched(part, x, foot + 5, z0 - .04, -1, 1.65, 2.47, "window")
+        x = mid + 2.65
+        part.box((x, foot + 4.4, z0 - 1), (.21, .32, 2.42), "harbor_iron")
+        part.bar((x, foot + 2.57, z0), (x, foot + 4.3, z0 - 1.65), .16, .16, "harbor_iron")
+        flat_ring(part, (x - .14, foot + 4.21, z0 - 2), (1, 0, 0), .08, .26, .28, "buff")
+        part.rod((x, foot + 4.17, z0 - 2.18), (x, foot + 1.45, z0 - 2.18), .022, "rope")
+        flat_ring(part, (x, foot + 1.36, z0 - 2.18), (1, 0, 0), .09, .12, .045, "soot")
+        for j in range(3):
+            cx, y = x + (j % 2) * 1.03, foot + (j // 2) * .45
+            part.box((cx, y + .05, z0 - .8), (.92, .1, .61), "pine_board")
+            for sign in (-1, 1):
+                for h in (.16, .35):
+                    part.box((cx, y + h, z0 - .8 + sign * .31), (.94, .17, .04), "pine_board")
+                    part.box((cx + sign * .45, y + h, z0 - .8), (.05, .17, .61), "pine_board")
+            for k in range(5):
+                part.blob((cx + (k - 2) * .16, y + .37, z0 - .8), (.077, .065, .27), "zinc", rings=4, sides=6)
+
 
 # ---------------------------------------------------------------- what the game lays piece by piece
 QUAY = -22.0
@@ -1086,6 +1206,91 @@ LAMP = (1.9, -1.3, 1.98)
 
 
 # ---------------------------------------------------------------- the shore on the left
+def skiff():
+    part = Piece("harbor_skiff")
+    for side in (-1, 1):
+        def edge(t):
+            return [(-3.7 + i * .5, -.4 + t * (1.1 + .003 * (i - 6)**2),
+                     side * (.63 + .57 * t) * (1 - ((i - 6) / 9)**4)) for i in range(16)]
+        for i in range(5):
+            a, b = edge(i / 5), edge((i + 1) / 5)
+            part.add(a + b, [(k, k + 1, k + 17, k + 16)[::side] for k in range(15)], "cream_paint" if i == 3 else "harbor_green")
+            part.tube(b, .055 if i == 4 else .019, "pine_board" if i == 4 else "harbor_green", 5)
+        for i in range(1, 15, 2):
+            part.bar(edge(.36)[i], edge(1)[i], .09, .085, "pine_board")
+        for i in (3, 8, 11):
+            x, y, z = edge(1)[i]
+            part.rod((x, y, z), (x, .48, z + side * .12), .028, "rope")
+            flat_ring(part, (x, .31, z), (0, 0, side), .14, .29, .18, "soot", 14)
+        part.rod((-2.8, .63, side * .76), (1.3, .64, side * .76), .037, "pine_board")
+        part.box((-2.74, .63, side * .76), (.69, .05, .17), "cream_paint")
+    for x in (-3.3, 3.3):
+        part.box((x, .7, 0), (.51, .14, 1.91 if x < 0 else .88), "pine_board")
+        part.rod((x, .74, 0), (x, .99, 0), .084, "soot")
+        part.box((x, .97, 0), (.32, .06, .11), "soot")
+    part.box((-3.7, .25, 0), (.11, 1.11, 1.89), "harbor_green")
+    for i in range(9):
+        part.box((-.42, .09, (i - 4) * .17), (6.49, .12, .163), "pine_board")
+    for x in (-2.55, -.48, 1.26):
+        part.box((x, .54, 0), (.38, .11, 2.03), "pine_board")
+    part.box((-1.6, .45, 0), (1.1, .63, .8), "harbor_green")
+    part.box((-1.6, .79, 0), (1.17, .08, .86), "cream_paint")
+    for i in range(6):
+        part.box((-1.94 + i * .13, .84, 0), (.064, .03, .46), "soot")
+    for i in range(5):
+        part.tube([(.4 + (.19 + i * .033) * math.cos(a * TAU / 16), .18 + .008 * i, .32 * math.sin(a * TAU / 16)) for a in range(17)], .021, "rope", 5)
+    # A net over the stern bench, a row of corks and a tied canvas cover forward.
+    for sign in (-1, 1):
+        for i in range(12):
+            part.tube([(-2.98 + i * .069 + sign * .18 * math.sin(j * .54), .65 - .46 * (j / 8)**2, (j - 4) * .19) for j in range(9)], .012, "soot", 4)
+    for i in range(8):
+        part.blob((-2.25, .65, (i - 4) * .18), (.09, .075, .071), "buff", rings=4, sides=6)
+    part.blob((2.12, .52, 0), (1.06, .4, .77), "harbor_green", bumps=.08, rings=6, sides=12)
+    for x in (1.76, 2.31):
+        part.tube([(x, .49, -.99), (x, .94, -.22), (x, .94, .22), (x, .49, .99)], .024, "rope", 5)
+    return part.build()
+
+
+def sail():
+    part = Piece("harbor_sail")
+    part.rod((1.26, .52, 0), (1.26, 5.72, 0), .071, "pine_board")
+    part.rod((-2.83, 1.34, 0), (1.26, 1.34, 0), .058, "pine_board")
+    for i in range(7):
+        t = i / 7
+        def rib(h):
+            return [(1.26 - 4 * (1 - h) * j / 8, 1.36 + 4.27 * h, .61 * (1 - h) * math.sin(j * math.pi / 8)) for j in range(9)]
+        part.add(rib(t) + rib(t + .14), [(j, j + 1, j + 10, j + 9) for j in range(8)], "solar", True, [(j / 8, h) for h in (t, t + .14) for j in range(9)])
+        part.tube(rib(t), .025, "buff", 4)
+    for x in (-3.5, 3.6):
+        part.rod((x, .79, 0), (1.26, 5.7, 0), .015, "rope")
+    return part.build()
+
+
+def landing(part):
+    for x in (9, 21, 40, 61, 72):
+        for dx in (-.33, .33):
+            part.tube([(x + dx, -27.45, -456.22), (x + dx, -21.72, -456.22), (x + dx, -21.72, -455.63), (x + dx, -22, -455.63)], .049, "harbor_iron", 7)
+            for y in (-23, -25, -27):
+                part.rod((x + dx, y, -456.22), (x + dx, y, -455.72), .045, "harbor_iron")
+        for i in range(17):
+            y = -22.22 - .31 * i
+            part.rod((x - .33, y, -456.22), (x + .33, y, -456.22), .036, "soot" if y < -26 else "harbor_iron")
+    for x in (24, 32, 33, 41, 64, 72):
+        part.box((x, -24.7, -455.98), (.34, .39, .23), "harbor_iron")
+        flat_ring(part, (x, -24.88, -456.13), (0, 0, -1), .14, .19, .06, "soot", 12)
+        end = x + (.7 if x in (24, 33, 64) else -.7)
+        part.tube([(x + (end - x) * t, -25 - 1.2 * t - 1.45 * t * (1 - t), -456.16 - 2.84 * t) for t in [j / 10 for j in range(11)]], .038, "rope", 6)
+    # Greased ways from the hard into the creek.
+    for i in range(12):
+        part.box((3.96, -25.05 - i * .19, -456 - i * .85), (3.5, .21, .3), "harbor_timber")
+        if i % 2 == 0:
+            for x in (2.95, 4.97):
+                part.slab(x, -25.23 - i * .19, -456 - i * .85, .38, 2.55, .39, "harbor_timber")
+    for x in (2.95, 4.97):
+        part.bar((x, -24.96, -456), (x, -27.05, -465.35), .32, .22, "harbor_timber")
+        part.bar((x, -24.84, -456), (x, -26.93, -465.35), .19, .03, "soot")
+
+
 def shore():
     """The engine house that pumps the dock, with its steam main, and the long gangway up to the stern of the ship."""
     part = Piece("harbor_shore")
@@ -1119,6 +1324,7 @@ def shore():
         part.tube([(*a, -429.9), (*b, -429.9)], 1.14, "harbor_iron", 26, smooth=False)
     for x in (-110.85, -104.85):
         part.box((x, (-18.6 + floor) / 2, -429.9), (0.5, -18.6 - floor, 1.1), "harbor_iron")
+    landing(part)
     # The gangway.
     a, b = Vector(GANGWAY[0]), Vector(GANGWAY[1])
     way = (b - a)
@@ -1154,6 +1360,7 @@ def shore():
 GANGWAY = ((-86.6, QUAY, -441.0), (-54.6, -4.75, -481.4))
 
 MODELS = {
+    "harbor-skiff": skiff, "harbor-sail": sail,
     "harbor-ship": ship, "harbor-weed": weed, "harbor-cradles": cradles, "harbor-ramp": ramp, "harbor-house": house, "harbor-ferry": ferry, "harbor-shore": shore,
     **{f"harbor-sett-{k}": lambda k=k: worn(f"harbor_sett_{k}", k, 0.07, 0.03, 0.05, 0.03) for k in (1, 2, 3)},
     **{f"harbor-flag-{k}": lambda k=k: worn(f"harbor_flag_{k}", 10 + k, 0.035, 0.014, 0.02, 0.012) for k in (1, 2, 3)},

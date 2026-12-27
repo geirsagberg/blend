@@ -92,6 +92,23 @@ function water(world: THREE.Group) {
     if (j) p.x = 202;
     return p;
   });
+  // Distance to the inside of the inspection path, measured along each row.
+  const bank = Array.from({ length: length - 59 }, (_, i) => path(i + 60, -3));
+  const uv = pool.getAttribute("uv");
+  for (let i = 0; i <= 320; i++) {
+    const p = crest(i / 320);
+    const k = bank.findIndex((b) => b.z <= p.z);
+    if (k < 1) {
+      uv.setX(2 * i, 10);
+      uv.setX(2 * i + 1, 10);
+      continue;
+    }
+    const a = bank[k - 1], b = bank[k];
+    const dx = b.x - a.x, dz = b.z - a.z;
+    const gap = (x: number) => ((x - a.x) * dz - (p.z - a.z) * dx) / Math.hypot(dx, dz);
+    uv.setX(2 * i, gap(p.x));
+    uv.setX(2 * i + 1, gap(202));
+  }
   const basin = new THREE.Mesh(pool, paint("weir_basin"));
   basin.receiveShadow = true;
   world.add(basin);
