@@ -25,6 +25,9 @@ const held = new Set<string>();
 const tapped = new Set<string>();
 const recorder = createRecorder();
 let mode: "cover" | "playing" | "paused" = "cover";
+/** How fast the game runs. Slowed down, moments that are over in a blink can be paused on and reported. */
+const SPEEDS = ["1", "½", "¼"];
+let slowed = 0;
 let sound: ReturnType<typeof createSound<AudioContext>> | undefined;
 
 // The picture is drawn at up to 900 lines and scaled, which keeps it quick on every screen.
@@ -138,6 +141,9 @@ document.addEventListener("keydown", (event) => {
     document.exitPointerLock();
   } else if (event.code === "KeyM") {
     sound?.toggleMusic();
+  } else if (event.code === "KeyT") {
+    slowed = (slowed + 1) % SPEEDS.length;
+    document.querySelector("#speed")!.textContent = SPEEDS[slowed];
   } else {
     held.add(event.code);
     tapped.add(event.code);
@@ -166,7 +172,7 @@ const frame = (now: number) => {
   input.move.y = axis(["KeyS", "ArrowDown"], ["KeyW", "ArrowUp"]);
   input.jump = held.has("Space") || tapped.has("Space");
   tapped.clear();
-  const events = game.frame(elapsed, (player) => {
+  const events = game.frame(elapsed / 2 ** slowed, (player) => {
     recorder.note(player, input);
     return input;
   });
