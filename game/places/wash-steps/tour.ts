@@ -26,10 +26,11 @@ export const intoTheWashrooms = (release = 0.56): Leg[] => [
   ...onward,
 ];
 
-const ARCH: [number, number, number] = [41.5, 9, -141];
+/** Left of the arch, so that the swing curves out through its middle and stays clear of the stair. */
+const ARCH: [number, number, number] = [28, 9, -141];
 const TRUSS: [number, number, number] = [31, 19.4, -116.4];
 /** `first` and `second` are how many seconds Pim holds on to the truss and to the beam under the floor. */
-export const throughTheArch = (first = 0.55, second = 0.8): Leg[] => [
+export const throughTheArch = (first = 0.55, second = 0.6): Leg[] => [
   ...leap,
   { look: [32, 25, -118], until: (p) => p.position.y < 20 },
   { look: TRUSS, until: (p) => p.position.y < 14 },
@@ -39,7 +40,7 @@ export const throughTheArch = (first = 0.55, second = 0.8): Leg[] => [
   { look: ARCH, hook: true, until: (p, since) => !!p.rope || since > 0.5 },
   { look: ARCH, hook: true, until: (_, since) => since > 0.45 },
   { look: STREET_BEAM, hook: true, until: (_, since) => since > second - 0.45 },
-  { look: STREET_BEAM, until: (_, since) => since > 0.15 },
+  { look: STREET_BEAM, until: (_, since) => since > 0.5 },
   ...onward,
 ];
 
