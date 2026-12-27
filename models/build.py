@@ -18,6 +18,7 @@ sys.path.insert(0, str(HERE))
 import city  # noqa: E402
 import floats  # noqa: E402
 import hills  # noqa: E402
+import doors  # noqa: E402
 import houses  # noqa: E402
 import pim  # noqa: E402
 import railway  # noqa: E402
@@ -77,6 +78,7 @@ MODELS = {
     **floats.MODELS,
     **hills.MODELS,
     **houses.MODELS,
+    **doors.MODELS,
     **railway.MODELS,
     **train.MODELS,
     **yards.MODELS,

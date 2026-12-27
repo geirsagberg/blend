@@ -52,7 +52,7 @@ export async function drawFloats() {
   );
   const lids = kinds[0].list;
   const combs = kinds[2].list;
-  const steam = drifting("puff", lids.length * PUFFS).mesh;
+  const { mesh: steam, setInfo: setSteam } = drifting("puff", lids.length * PUFFS);
   const { mesh: drops, show } = drifting("streak", combs.length * DROPS);
   // Falling water is thicker than wind.
   show.value = 3.5;
@@ -115,6 +115,7 @@ export async function drawFloats() {
         spot.x += spread * spread * 1.2;
         const wide = big * (2 + rise * 1.3 + spread * 1.8) * (1 - spread ** 4) * Math.min(1, life * 8) * (1 + pressed[index] * 0.5);
         steam.setMatrixAt(slot, matrix.lookAt(eye, spot, UP).scale(size.setScalar(wide)).setPosition(spot));
+        setSteam(slot, life, angle + l);
       }
     });
     steam.instanceMatrix.needsUpdate = true;

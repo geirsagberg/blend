@@ -13,6 +13,8 @@ import { orchardLine } from "./level";
 import { REACHES } from "./detail";
 import { boxGeometry, load, scatter, shadowOf, stand } from "./models";
 import { drawPeople } from "./people.draw";
+import { plantings } from "./plantings";
+import { drawPlants } from "./plants.draw";
 import { matrixAt, random } from "./place";
 import { drawPlaces } from "../places/draw";
 import { drawSea } from "./sea";
@@ -49,7 +51,7 @@ export async function buildWorld() {
   marks.receiveShadow = true;
   world.add(marks);
   const isTrain = ([name]: [string, unknown]) => name.startsWith("train-");
-  const still = await stand(new Map([...city.spots].filter((entry) => !isTrain(entry))));
+  const still = await stand(new Map([...city.spots, ...plantings].filter((entry) => !isTrain(entry))));
   world.add(still.group);
 
   const houses = await drawHouses();
@@ -86,6 +88,7 @@ export async function buildWorld() {
     if (place.air) air.add(place.air);
   }
 
+  const plants = await drawPlants(world);
   const roofs = [hills, ...built, still.group, ...houses.world, ...places.flatMap((place) => place.world ?? [])];
 
   const position = new THREE.Vector3();
@@ -108,6 +111,7 @@ export async function buildWorld() {
     update(time: number, camera: THREE.Camera, player: Player) {
       const eye = camera.position;
       sea.update(eye);
+      plants(camera);
       people.update(time, eye, player.velocity.length());
       floating.update(time, eye, player);
       trains.update(time, camera);
@@ -146,25 +150,37 @@ function chooseLamps(lamps: Lamp[], eye: THREE.Vector3) {
   shared.uLampBounds.value.set(eye.x, eye.y, eye.z, reach * reach);
 }
 
-/** Puffs that swell as they rise, and always face Pim. */
+/** Puffs that curl, swell and thin as they rise from each vent, and always face Pim. */
 function steam(vents: Vent[]) {
-  const each = 4;
-  const { mesh } = drifting("puff", vents.length * each);
+  const each = 7;
+  const { mesh, setInfo } = drifting("puff", vents.length * each);
   const matrix = new THREE.Matrix4();
+  const none = new THREE.Matrix4().makeScale(0, 0, 0);
   const at = new THREE.Vector3();
+  const scale = new THREE.Vector3();
   const up = new THREE.Vector3(0, 1, 0);
   return {
     mesh,
     update(time: number, eye: THREE.Vector3) {
       vents.forEach((vent, v) => {
+        const near = vent.at.distanceTo(eye) < 190;
         for (let i = 0; i < each; i++) {
-          const life = (time * 0.11 + v * 0.37 + i / each) % 1;
+          const slot = v * each + i;
+          if (!near) {
+            mesh.setMatrixAt(slot, none);
+            continue;
+          }
+          const life = (time * 0.13 + v * 0.37 + i / each) % 1;
+          const swirl = life * 5.2 + v * 2.1 + i * 0.9;
+          const drift = life * life * (1.5 + vent.size * 0.35);
           at.copy(vent.at);
-          at.y += life * vent.rise;
-          at.x += life * (1.2 + Math.sin(life * 4 + v) * 1.6);
-          const size = vent.size * Math.sin(Math.min(1, life * 1.1) * Math.PI) ** 0.6 * (0.4 + life * 1.1);
-          matrix.lookAt(eye, at, up).scale(new THREE.Vector3(size, size, size)).setPosition(at);
-          mesh.setMatrixAt(v * each + i, matrix);
+          at.y += Math.pow(life, 0.82) * vent.rise;
+          at.x += drift + Math.sin(swirl) * life * (0.35 + vent.size * 0.18);
+          at.z += drift * 0.45 + Math.cos(swirl * 0.85) * life * (0.3 + vent.size * 0.14);
+          const wide = vent.size * (0.28 + Math.pow(life, 0.85) * 1.15);
+          matrix.lookAt(eye, at, up).scale(scale.setScalar(wide)).setPosition(at);
+          mesh.setMatrixAt(slot, matrix);
+          setInfo(slot, life, v * 1.7 + i * 2.4);
         }
       });
       mesh.instanceMatrix.needsUpdate = true;

@@ -6,10 +6,12 @@ import type { Tools } from "./city";
 import { BRICKS, type Look, around, coped, dressing, fronts, mossy, props, upright } from "./houses";
 import { type Box, GROUND, STREET, route } from "./level";
 import { AMBER, COVER, GRATE, boxAt, matrixAt, random } from "./place";
+import { byBaths, streets } from "./streets";
 import { type Shape, part } from "./shapes";
 
 /** The solid parts of the models. They have to match `models/yards.py`. */
 const SHAPES: Record<string, Shape[]> = {
+  "yard-pump": [part("stone_house", 0, 0.32, 0.53, 1.94, 0.64, 1), part("iron", 0.71, 1.16, 0.53, 0.3, 1.04, 0.3)],
   "yard-crates": [part("wood", -0.02, 0.43, 0.63, 2.5, 0.85, 0.95), part("wood", -0.5, 1.2, 0.62, 1, 0.7, 0.8), part("wood", 1.75, 0.3, 0.7, 0.9, 0.6, 0.9)],
   "yard-barrels": [part("wood", -0.09, 0.48, 0.46, 2.1, 0.95, 0.7), part("wood", -0.4, 0.48, 1.1, 0.68, 0.95, 0.68)],
   "yard-coal": [part("wood", 0, 0.45, 0.95, 3.1, 0.9, 1.9)],
@@ -80,13 +82,14 @@ export function layYards(tools: Tools, blocks: Box[]) {
 
   for (const box of route) if (box.surface === "house" && box.half.y > 7) back(tools, put, box);
   longHouse(tools, put);
+  streets(tools, put);
 }
 
 /** The back of a house on the market street. Its model has bare brick there, so it gets a front in the way of the other houses. */
 function back({ light }: Tools, put: (name: string, place: Matrix4) => void, { center, half, turn }: Box) {
   const roll = random(Math.round(center.x * 13 + center.z * 61));
   const place = new Matrix4().compose(center, turn, new Vector3(1, 1, 1)).multiply(new Matrix4().makeRotationY(Math.PI));
-  const [foot, head] = [GROUND - center.y, half.y];
+  const [foot, head] = [(byBaths(center) ? STREET : GROUND) - center.y, half.y];
   const [wide, tall] = [half.x * 2, head - foot];
   const kind = roll() < 0.45 ? "warehouse" : roll() < 0.5 ? "store" : "homes";
   const brick = Math.floor(roll() * 3);
@@ -170,4 +173,69 @@ function longHouse(tools: Tools, put: (name: string, place: Matrix4) => void) {
   build("wood", boxAt(26.3, GROUND + 1.1, -409.5, 0.5, 0.5, 2.6), ...[-0.72, 0.72].map((s) => boxAt(26.5, GROUND + 0.9, -409.5 + s, 0.3, 0.9, 0.3)));
   for (const [name, px] of [["yard-coal", 24], ["yard-spares", 30], ["yard-crates", 15.5], ["yard-barrels", 36.5], ["yard-crates", 44], ["yard-coal", 52], ["yard-cart", 40.5], ["yard-spares", -38], ["yard-coal", -46], ["yard-barrels", -43], ["yard-crates", -56], ["yard-spares", -66]] as const) put(name, matrixAt({ x: px, y: GROUND, z: -423.9 }));
   for (const [name, px] of [["yard-crates", -64], ["yard-barrels", -33], ["yard-cart", -20], ["yard-coal", 6]] as const) put(name, matrixAt({ x: px, y: GROUND, z: z - deep / 2 - 0.2, turn: Math.PI }));
+}
+
+/** Fit the ground floors after the pavements, mains and goods have taken their places. */
+export function groundFloors({ solid, light, lamps }: Tools) {
+  const pipes = props.filter(({ name, place }) => name === "house-pipes" && place.elements[13] < STREET + 1)
+    .map(({ place }) => part("iron", 0, 1.6, 0.36, 1.18, 3.2, 0.42)(place));
+  const low = [...route, ...solid, ...pipes].map((box) => ({ ...around(box), surface: box.surface }))
+    .filter(({ min, max }) => min.y < STREET + 3 && max.y >= GROUND - 0.01);
+  const floors = new Set(["pavement", "ground", "street", "setts", "flagged"]);
+  for (const wall of fronts) {
+    const { corners: [start, end], size: [wide], front, seed } = wall;
+    if (start.y > STREET || front > FRONTS.store) continue;
+    const along = end.clone().sub(start).normalize();
+    const frame = matrixAt({ x: start.x, y: start.y, z: start.z, turn: Math.atan2(-along.z, along.x) });
+    const count = baysIn(front, wide);
+    const each = (wide - 2 * CORNER) / count;
+    const bounds = around(part("", wide / 2, 1.5, 1, wide, 3, 2)(frame));
+    const near = low.filter(({ min, max }) => min.x < bounds.max.x && max.x > bounds.min.x && min.z < bounds.max.z && max.z > bounds.min.z).sort((a, b) => b.max.y - a.max.y);
+    const stone = (x: number, y: number, w: number, h: number, depth: number) =>
+      dressing.push(part("stone_house", x, y, depth / 2 - 0.01, w, h, depth)(frame));
+    let left = 0;
+    const base = (right: number) => {
+      if (right <= left) return;
+      const middle = (left + right) / 2;
+      stone(middle, 0.21, right - left, 0.7, 0.13);
+      stone(middle, 0.59, right - left, 0.09, 0.18);
+    };
+    // Keep a clear landing across the whole opening. A raised street can bury a ground-floor bay.
+    for (let i = 0; i < count; i++) {
+      const x = CORNER + (i + 0.5) * each;
+      const room = around(part("", x, 1.5, 0.8, each - 0.48, 3, 1.48)(frame));
+      const touching = near.filter(({ min, max }) => min.x < room.max.x && max.x > room.min.x && min.z < room.max.z && max.z > room.min.z);
+      const floor = touching.find(({ min, max, surface }) => floors.has(surface) && max.y >= start.y && max.y <= start.y + 0.2 &&
+        min.x <= room.min.x && max.x >= room.max.x && min.z <= room.min.z && max.z >= room.max.z);
+      const clear = floor && !touching.some(({ min, max }) => max.y > floor.max.y + 0.04 && min.y < floor.max.y + 3);
+      if (clear && left === 0 && i >= Math.floor(count / 2) && each >= 2.1) {
+        const kind = front === FRONTS.blind ? "cellar" : front === FRONTS.homes || each < 3 ? "home" :
+          each >= 3.45 && (front === FRONTS.store || seed < 0.35) ? "shutter" : "works";
+        const [w, h] = { home: [1.2, 2.62], works: [2.1, 2.75], shutter: [2.4, 2.9], cellar: [1.35, 1.25] }[kind];
+        const place = frame.clone().multiply(new Matrix4().makeTranslation(x, floor.max.y - start.y, 0));
+        const layout = Math.floor(seed * 3);
+        const finish = ["red", "green", "tar", "blue", "gray"][Math.floor(seed * 5)];
+        props.push({ name: kind === "shutter" ? "entry-shutter" : `entry-${kind}${layout ? "-" + layout : ""}/door_${finish}`, place });
+        const lamp = new Vector3(0, 3.05, 0.95).applyMatrix4(place);
+        if (kind !== "cellar" && !lamps.some(({ at }) => at.distanceToSquared(lamp) < 9)) {
+          props.push({ name: "house-lamp", place: place.clone().multiply(new Matrix4().makeTranslation(0, 3.38, 0)) });
+          light(lamp.x, lamp.y, lamp.z, 12, AMBER, 0.85);
+        }
+        solid.push(part(kind === "shutter" ? "iron" : "wood", 0, h / 2, 0.075, w + 0.32, h, 0.15)(place),
+          part("stone_house", 0, 0.06, 0.17, w + 0.38, 0.12, 0.34)(place));
+        base(x - w / 2 - 0.15);
+        left = x + w / 2 + 0.15;
+      } else if (front !== FRONTS.blind && front !== FRONTS.store && !touching.some(({ max }) => max.y > start.y + 0.7 && max.y <= STREET + 0.3)) {
+        const half = front === FRONTS.homes ? each / 2 - 0.42 : front === FRONTS.warehouse ? 0.55 : Math.min(1.85, each / 2 - 0.6);
+        const bottom = front === FRONTS.homes ? 0.95 : front === FRONTS.warehouse ? 1.05 : 1.3;
+        const head = front === FRONTS.homes ? 2.75 : front === FRONTS.warehouse ? 2.1 : 4.3;
+        if (front === FRONTS.homes) stone(x, head + 0.08, half * 2 + 0.36, 0.16, 0.14);
+        stone(x, bottom - 0.08, half * 2 + 0.45, 0.16, 0.24);
+        for (const s of [-1, 1]) stone(x + s * (half + 0.06), (bottom + head) / 2, 0.12, head - bottom, 0.11);
+        continue;
+      }
+      wall.closed = (wall.closed ?? 0) | (1 << i);
+    }
+    base(wide);
+  }
 }

@@ -62,6 +62,9 @@ const VERTEX_NORMAL = /* glsl */ `
 #endif
 `;
 const VERTEX_MOVE = /* glsl */ `
+#ifdef COVER
+  transformed *= 1. - smoothstep(9., 14., distance(cameraPosition, instanceMatrix[3].xyz));
+#endif
 #ifdef POSED
   transformed = (pose_ * vec4(transformed, 1.)).xyz;
 #endif
@@ -230,6 +233,15 @@ ${HOUSE_HEAD}
 
 const digits = (...all: number[]) => all.map((n) => n.toFixed(3)).join(", ");
 const COLOR = /* glsl */ `
+#if defined(SPROUT) || defined(CROWN)
+  float farPlant = smoothstep(27., 44., length(vViewPosition));
+  float fleck = fract(52.982 * fract(dot(gl_FragCoord.xy, vec2(.06711, .005837))));
+  #ifdef SPROUT
+    if (fleck < farPlant) discard;
+  #else
+    if (fleck >= farPlant) discard;
+  #endif
+#endif
 #ifdef DUG // the land makes way for the mouths of the tunnels
   ${MOUTHS.map(({ at, out }) => `{ vec3 p = vWorld - vec3(${digits(at.x, at.y, at.z)}); float a = dot(p.xz, vec2(${digits(out.x, out.z)}));
     if (abs(a) < 9. && p.y > -.5 && length(vec2(dot(p.xz, vec2(${digits(-out.z, out.x)})), max(0., p.y - 4.5))) < 3.6) discard; }`).join("\n  ")}
@@ -275,6 +287,16 @@ vec3 bumpN = flatN;
 #endif
 float roughHere = roughness + roughTone, metalHere = metalness;
 float away_ = length(vViewPosition);
+#ifdef BARK
+  float closeBark = 1. - smoothstep(6., 22., away_);
+  if (closeBark > 0.) {
+    vec3 grain = vWorld * vec3(21., 2.2, 21.);
+    float furrow = noise(grain + noise(grain * .24) * 2.), ridge = smoothstep(.25, .54, furrow);
+    float moss = smoothstep(.48, .72, noise(vWorld * 3.) + .17 * (1. - ridge) - .28 * dot(worldFlat, uSun));
+    diffuseColor.rgb *= mix(vec3(1.), mix(vec3(.34 + 1.08 * ridge), vec3(.66, 1.23, .36), moss), closeBark);
+    bumpN = normalize(bumpN + closeBark * vec3(furrow - .5, .05, noise(grain + 1.) - .5));
+  }
+#endif
 vec3 glowColor = diffuse; float roof = roofed(vWorld + worldFlat * .4), falling = uRain * (1. - roof), wetness = max(uWet * (1. - .85 * roof), uSoaked);
 
 // Age: broad patches, streaks that run down from ledges, and rust where paint has let go.
@@ -380,20 +402,33 @@ vec3 glowColor = diffuse; float roof = roofed(vWorld + worldFlat * .4), falling 
   vec2 g6 = fract(vCloth) - .5;
   float diamond = smoothstep(.485, .515, abs(g6.x) + abs(g6.y));
   diffuseColor.rgb = mix(vec3(.56, .49, .38), vec3(.024, .021, .032), diamond) * tone;
-#elif KIND == 7 // leaves, cut out of cards
-  vec2 q7 = vCloth * 3.; float leafed = 0.; vec2 rib = vec2(0.);
-  for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) {
-    vec2 c7 = floor(q7) + vec2(x, y); if (any(lessThan(c7, vec2(0.))) || any(greaterThan(c7, vec2(2.)))) continue;
-    float h7 = hash(vec3(c7, floor(vSpot.x * .3) + vOne * 9.)), a7 = h7 * 6.28318;
-    vec2 off7 = q7 - c7 - .5 - (vec2(fract(h7 * 13.), fract(h7 * 29.)) - .5) * .5;
-    if (dot(off7, off7) > .4356) continue; // no leaf reaches further than .66
-    vec2 d7 = mat2(cos(a7), sin(a7), -sin(a7), cos(a7)) * off7;
-    float in7 = 1. - length(vec2(d7.x / .66, d7.y / (.30 * (1. - .5 * d7.x))));
-    if (in7 > 0.) { leafed = 1.; rib = vec2(d7.y, h7); }
-  }
-  if (leafed < .5) discard;
-  diffuseColor.rgb *= .55 + .8 * rib.y + .25 * smoothstep(.03, .0, abs(rib.x));
-  bumpN = normalize(flatN + vec3(rib.x * 2., .4, rib.x));
+#elif KIND == 7 // Opposite leaves meet a fine stem. The two sides are staggered.
+  #ifdef SPROUT
+    // Sprigs alternate along the stem. Each carries four pairs of leaves.
+    float across7 = abs(vCloth.x), branch7 = 1. - vCloth.y - .13 * across7;
+    float shoot7 = hash(vec3(floor(branch7), sign(vCloth.x), vOne));
+    vec2 sprig = vec2(fract(branch7) * 2. - 1., across7 / (3.8 + .7 * shoot7));
+    bool twig7 = across7 < .034;
+  #else
+    vec2 sprig = vec2(vCloth.x * 2. - 1., 1. - vCloth.y);
+    bool twig7 = false;
+  #endif
+  float side7 = sign(sprig.x), x7 = abs(sprig.x);
+  float row7 = sprig.y * 5. - x7 * (.85 - .18 * x7) + .14 * side7;
+  float seed7 = hash(vec3(floor(row7), side7, vOne));
+  float u7 = x7 / (.72 + .28 * seed7), v7 = fract(row7) - .5;
+  float width7 = 4. * u7 * (1. - u7) * (.38 + .11 * seed7);
+  bool stem7 = twig7 || x7 < .024 * (1.25 - sprig.y);
+  if (!stem7 && (row7 < 0. || row7 >= 4. || abs(v7) > width7)) discard;
+  sprig.y = min(1., sprig.y);
+  float vein7 = abs(fract(u7 * 7. - abs(v7) * 1.5) - .5);
+  float rib7 = smoothstep(.044, .005, abs(v7)) + .38 * smoothstep(.09, .01, vein7);
+  diffuseColor.rgb *= mix(vec3(.58, .71, .64), vec3(1.58, 1.32, .78), seed7) * (.55 + .6 * sprig.y);
+  diffuseColor.rgb *= stem7 ? .48 : .88 + .45 * rib7 + .36 * abs(v7);
+  diffuseColor.rgb *= .72 + .52 * noise(vWorld * 1.7);
+  bumpN = normalize(flatN + vec3(side7 * v7, .25, v7));
+  glowColor = diffuseColor.rgb * uSunColor * vec3(1.18, 1., .38);
+  glowing = .42 * max(0., -dot(worldFlat, uSun)) * sprig.y;
 #elif KIND == 9 // into a workshop: a row of lamps, columns and flywheels in warm haze
   vec3 to9 = normalize(cameraPosition - vWorld);
   vec2 slant9 = vec2(abs(flatN.x) > abs(flatN.z) ? to9.z : to9.x, to9.y) / max(.3, abs(dot(to9, flatN)));
@@ -508,10 +543,34 @@ vec3 glowColor = diffuse; float roof = roofed(vWorld + worldFlat * .4), falling 
   }
   diffuseColor.rgb = mix(green20, stone20, rock20) * mix(.35, 1.15, vCloth.x);
   bumpN = normalize(mix(flatN + (vec3(tuft20, 0., broad20) - .5) * .7 * (1. - far20), bumpN, rock20));
+  float close20 = 1. - smoothstep(9., 32., length(vViewPosition));
+  if (close20 > 0.) {
+    float grit = noise(vSpot * 94.), bed = noise(vSpot * 12.), moss = smoothstep(.47, .64, tuft20 + .24 * (bed - .5));
+    vec3 earth = mix(vec3(.108, .064, .034), vec3(.073, .108, .025), moss);
+    earth = mix(earth, vec3(.185, .153, .084), smoothstep(.64, .78, bed + .18 * (grit - .5)));
+    // Dry leaves settle under the trees, catching light along their midribs.
+    vec2 fallen = vSpot.xz * 5.7;
+    float turn = hash(vec3(floor(fallen), 7.));
+    vec2 blade = mat2(cos(turn * 86.), sin(turn * 86.), -sin(turn * 86.), cos(turn * 86.)) * (fract(fallen) - .5);
+    float outline = length(blade * vec2(1., 2.3 + 3. * abs(blade.x)));
+    float litter = smoothstep(.34, .29, outline) * smoothstep(.93 - .62 * vCloth.y, .98 - .62 * vCloth.y, turn);
+    earth = mix(earth, vec3(.24, .123, .026) * (.75 + .5 * grit + .4 * smoothstep(.02, .0, abs(blade.y))), litter);
+    float seam = abs(fract(vSpot.y * 2.1 + .7 * tuft20 + .09 * bed) - .5);
+    vec3 ledge = stone20 * (.65 + .65 * bed) * (.45 + .55 * smoothstep(.012, .09, seam));
+    vec3 soil = mix(earth, ledge, rock20) * (.42 + 1.12 * grit) * mix(.35, 1.15, vCloth.x);
+    diffuseColor.rgb = mix(diffuseColor.rgb, soil, .74 * close20);
+    bumpN = normalize(bumpN + close20 * (vec3(bed, grit, noise(vSpot * 35.)) - .5) * .84);
+  }
 #elif KIND == 21 // foliage seen from afar. Leaves gather in clumps with shade between them, and break up the edge.
   float clump21 = noise(vSpot * 1.15), spray21 = noise(vSpot * 3.1 + 5.), away21 = length(vViewPosition);
   float leaf21 = away21 > 220. ? .5 : mix(noise(vSpot * 6.5), .5, smoothstep(90., 220., away21)), tuft21 = clump21 * .36 + spray21 * .34 + leaf21 * .3;
-  if (abs(dot(worldFlat, normalize(cameraPosition - vWorld))) < (tuft21 - .3) * .95) discard;
+  float edge21 = abs(dot(worldFlat, normalize(cameraPosition - vWorld)));
+  if (away21 < 85.) {
+    float detail21 = (noise(vSpot * 18.) - .5) * (1. - smoothstep(44., 85., away21));
+    tuft21 += detail21 * .62;
+    if (tuft21 < .29 || edge21 < .36 + detail21 * .84) discard;
+  }
+  if (edge21 < (tuft21 - .3) * .95) discard;
   float tree21 = fract(vOne * 23.);
   diffuseColor.rgb *= mix(vec3(.72, .9, .85), vec3(1.45, 1.22, .75), tree21 * tree21) * (.12 + 1.75 * tuft21) * mix(.32, 1.12, smoothstep(-.7, .75, flatN.y));
   bumpN = normalize(flatN + (vec3(spray21, leaf21, clump21) - .5) * 1.9);
@@ -587,10 +646,13 @@ ${SLATES}
     roughHere = mix(roughHere, mix(.05, .36, uOpen), standing);
     bumpN = normalize(mix(bumpN, flatN, standing * .92));
     // Drops ring out where water stands.
-    if (falling * level > 0. && away_ < 40. && KIND != 4 && KIND != 7 && KIND != 20 && KIND != 21 && KIND != 31) {
-      vec2 cell_ = vWorld.xz * 3.1; vec2 id_ = floor(cell_); float h_ = hash(vec3(id_, 4.)), age_ = fract(uTime * 1.3 + h_ * 7.);
-      float ring_ = length(fract(cell_) - .5) - age_ * .45;
-      bumpN = normalize(bumpN + vec3(1., 0., 1.) * sin(ring_ * 60.) * smoothstep(.06, .0, abs(ring_)) * (1. - age_) * .12 * falling * level * step(.4, h_));
+    if (falling * standing > .02 && away_ < 40. && KIND != 31) {
+      vec2 cell_ = vWorld.xz * 3.4; vec2 id_ = floor(cell_);
+      float h_ = hash(vec3(id_, 4.)), beat_ = uTime * (1.1 + .65 * h_) + h_ * 11., age_ = fract(beat_), turn_ = floor(beat_);
+      vec2 center_ = .24 + .52 * vec2(hash(vec3(id_, turn_ + 2.)), hash(vec3(id_, turn_ + 9.)));
+      vec2 off_ = fract(cell_) - center_; float r_ = length(off_), wave_ = r_ - age_ * .44;
+      float crest_ = sin(wave_ * 55.) * smoothstep(.075, .0, abs(wave_)) * (1. - age_);
+      bumpN = normalize(bumpN + vec3(off_.x, 0., off_.y) / max(r_, 1e-3) * crest_ * .16 * falling * smoothstep(.04, .32, standing) * step(.32, hash(vec3(id_, turn_ + 5.))));
     }
     wetHere = KIND == 4 || KIND == 7 || KIND == 20 || KIND == 21 || KIND == 31 ? 0. : level * max(pooled * .8, min(1., wetness) * mix(mix(.12, .25, uOpen), 1., standing));
     #if KIND == 13
@@ -784,11 +846,12 @@ const LATE = new Set(["leaf", "net", "wires", "mark", "swell", "sea", "canopy", 
 /** Pom's face is glazed, though the model calls it cream like cloth. */
 const HELD_NAMES: Record<string, string> = { cream: "mask", ceramic: "mask" };
 
-type Options = { held?: boolean; line?: boolean; grain?: number; flaps?: boolean; catch?: boolean; rides?: boolean; own?: boolean; merged?: boolean; dug?: boolean; bones?: THREE.DataTexture };
+type Options = { crown?: boolean; sprout?: boolean; cover?: boolean; held?: boolean; line?: boolean; grain?: number; flaps?: boolean; catch?: boolean; rides?: boolean; own?: boolean; merged?: boolean; dug?: boolean; bones?: THREE.DataTexture };
 export function paint(name: string, options: Options = {}) {
   const surface = SURFACES[(options.held && HELD_NAMES[name]) || name];
   if (!surface) throw new Error(`No surface called ${name}`);
-  const { color, map, tile = 1, rough = 0.8, metal = 0, bump = 1, rust = 0, stain = 0, glow = 0, soaked = 0, laid, kind } = surface;
+  const { color, map, tile = 1, rough = 0.8, metal = 0, bump = 1, rust = 0, stain = 0, glow = 0, soaked = 0, laid } = surface;
+  const kind = options.sprout && surface.kind === "canopy" ? "leaf" : surface.kind;
   const material = new THREE.MeshStandardMaterial({ name, color, roughness: rough, metalness: metal, side: kind === "slope" || kind === "canopy" ? THREE.FrontSide : THREE.DoubleSide });
   Object.assign(material.defines!, {
     KIND: kind ? KINDS[kind] : 0,
@@ -802,6 +865,10 @@ export function paint(name: string, options: Options = {}) {
     ...(options.held && { HELD: "" }),
     ...(options.flaps && { FLAPS: "" }),
     ...(options.catch && { CATCH: "" }),
+    ...(name === "trunk" && { BARK: "" }),
+    ...(options.sprout && { SPROUT: "" }),
+    ...(options.crown && { CROWN: "" }),
+    ...(options.cover && { COVER: "" }),
     ...(options.dug && { DUG: "" }),
     ...(options.merged && { MERGED: "" }),
     ...(options.bones && { POSED: "" }),

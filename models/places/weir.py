@@ -107,7 +107,7 @@ def oak():
         part.tube(bezier(start, start + Vector((math.cos(a) * 0.7, math.sin(a) * 0.7, 0.1)), tip - Vector((0, 0, 0.9)), tip, 5), [0.15, 0.12, 0.1, 0.08, 0.06, 0.03], "trunk", 6)
         size = (1.45, 1.4, 0.92)
         crown(part, tip + Vector((0, 0, 0.15)), [s * 0.62 for s in size], 3, rng, "canopy", 4, 7, 0.6)
-        leaves(part, tip + Vector((0, 0, 0.25)), size, 38, "weir_leaf" if i % 3 else "weir_leaf_dark", rng, 0.34)
+        leaves(part, tip, size, 38, "weir_leaf" if i % 3 else "weir_leaf_dark", rng, 0.34, stems=True)
     return part.build()
 
 
@@ -119,7 +119,8 @@ def shrub():
         a, r = 1.7 * i, 0.55 if i else 0
         center = (math.cos(a) * r, math.sin(a) * r, 0.45 + 0.16 * (i == 0))
         part.blob(center, (0.5, 0.48, 0.4), "canopy_dark", 0.4, 1.8, i, 5, 7)
-        leaves(part, center, (0.76, 0.74, 0.62), 62, "weir_leaf" if i % 2 else "weir_leaf_dark", rng, 0.19)
+        part.tube([(0, 0, -0.12), center], [0.04, 0.018], "trunk", 4, caps=False)
+        leaves(part, center, (0.76, 0.74, 0.62), 62, "weir_leaf" if i % 2 else "weir_leaf_dark", rng, 0.19, stems=True)
         for _ in range(5):
             b = rng.uniform(0, 6.3)
             leaves(part, (center[0] + 0.55 * math.cos(b), center[1] + 0.55 * math.sin(b), center[2] + rng.uniform(0.15, 0.5)), (0.17, 0.17, 0.1), 7, "weir_flower", rng, 0.085)

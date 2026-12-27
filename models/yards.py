@@ -175,7 +175,32 @@ def arch():
     return part.build()
 
 
+def pump():
+    """A cast pump with a long lever and a stone trough draining through an iron grid."""
+    part = Part("yard_pump")
+    for x in (-0.68, 0.68):
+        part.box((x, -0.53, 0.14), (0.32, 0.92, 0.28), "stone_dark")
+    part.box((0, -0.53, 0.29), (1.94, 1, 0.18), "stone_dark")
+    for y in (-0.09, -0.97):
+        part.box((0, y, 0.49), (1.94, 0.12, 0.3), "stone_dark")
+    for x in (-0.91, 0.91):
+        part.box((x, -0.53, 0.49), (0.12, 0.76, 0.3), "stone_dark")
+    for i in range(9):
+        part.box((-0.76 + i * 0.038, -0.53, 0.39), (0.02, 0.32, 0.03), "iron")
+    x, y = 0.71, -0.53
+    for z, r, h, mat in [(0.36, 0.17, 0.34, "iron"), (0.67, 0.115, 0.95, "iron"), (0.7, 0.14, 0.06, "collar"),
+                         (1.18, 0.14, 0.07, "collar"), (1.57, 0.15, 0.08, "iron"), (1.65, 0.08, 0.06, "collar")]:
+        hoop(part, x, y, z, r, mat, h)
+    part.tube(rounded_path([(x, y, 1.21), (0.18, y, 1.21), (0.18, y, 1.01)], 0.12, 4), 0.06, "iron", 10)
+    hoop(part, 0.18, y, 1, 0.073, "collar", 0.05)
+    part.tube([(x, y - 0.17, 1.5), (x, y + 0.17, 1.5)], 0.055, "collar", 10)
+    part.tube(rounded_path([(x, y, 1.5), (1.06, y, 1.62), (1.56, y, 1.11)], 0.14, 4), 0.037, "iron", 8)
+    part.tube([(1.46, y, 1.21), (1.68, y, 0.99)], 0.048, "wood", 8)
+    return part.build()
+
+
 MODELS = {
+    "yard-pump": pump,
     "yard-crates": crates,
     "yard-barrels": barrels,
     "yard-coal": coal,

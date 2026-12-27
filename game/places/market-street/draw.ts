@@ -1,18 +1,16 @@
 // The air of market street: a shaft of daylight, rain between the houses, steam from the soup, and what the wet slates mirror.
 import * as THREE from "three";
 import { AIR, LAMPS } from "../../look/air";
-import { RAIN_LAYER, view } from "../../look/drift";
+import { view } from "../../look/drift";
 import { ROOFS } from "../../look/roofs";
 import { shared } from "../../look/paint";
-import { GROUND, STREET } from "../../world/level";
+import { STREET } from "../../world/level";
 import { random } from "../../world/place";
 import type { Drawing } from "../place";
 import { EDGES, FLAMES, HEMS, LANE, LANTERNS, POTS, SHAFT, SHEETS, SLATE } from "./market-street";
 
 /** How many lanterns the slates mirror at once. */
 const NEAR = 30;
-/** Drops that fall around the eye at once, and splashes on the paving there. */
-const [RAIN, HITS] = [30000, 3600];
 /** How wide the shaft is where it meets the paving, and up between the decks. */
 const [FOOT, HEAD] = [8, 5];
 
@@ -108,28 +106,6 @@ void main() {
   c = vec4(sum * film * uWet * uDeep * exp(-away * .008), 0.);
 }`;
 
-/** Longer and closer drops than the open sky has, because the houses keep the wind out. */
-const RAIN_VERTEX = /* glsl */ `
-in vec4 seed; uniform float uTime, uRain, uDeep; uniform vec3 uEye, uFlow; out vec2 vAt; out float vDeep, vShow, vOne;
-${ROOFS}
-void main() {
-  vec3 fall = vec3(.9, -17., .5), box = vec3(32., 20., 32.);
-  vec3 at = mod(seed.xyz * box + fall * uTime * (.8 + .4 * seed.w) - uEye, box) - box * .5 + uEye;
-  vec3 along = normalize(fall - uFlow), side = normalize(cross(along, normalize(uEye - at)));
-  float near = distance(at, uEye);
-  vShow = uRain * uDeep * smoothstep(1.2, 3.5, near) * smoothstep(16., 10., near) * (1. - roofed(at)); vOne = seed.w;
-  if (vShow < .01) { gl_Position = vec4(2., 2., 2., 1.); return; }
-  at += along * position.y * (.2 + .22 * seed.w) + side * position.x * (.0008 + .0016 * near);
-  vec4 v = viewMatrix * vec4(at, 1.); vDeep = -v.z; vAt = position.xy * 2.; gl_Position = projectionMatrix * v;
-}`;
-const RAIN_FRAGMENT = /* glsl */ `
-in vec2 vAt; in float vDeep, vShow, vOne;
-void main() {
-  if (vShow < .01 || gap(vDeep) < 0.) discard;
-  float a = (1. - vAt.x * vAt.x) * (1. - vAt.y * vAt.y) * vShow * (.10 + .30 * vOne * vOne);
-  c = vec4(vec3(.95, .92, .88) * uAirLight * 5.2 * a, a * .25);
-}`;
-
 /** Rain that breaks on an edge, and drops that fall from a hem. `aFall` is how far a drop has to fall. */
 const SPLASH_VERTEX = /* glsl */ `
 in vec3 aSpot; in vec2 aFall; uniform float uTime, uRain, uDeep; uniform vec3 uEye; out vec2 vAt; out float vDeep, vShow;
@@ -170,39 +146,6 @@ in vec2 vAt; in float vDeep, vShow;
 void main() {
   if (vShow < .01 || gap(vDeep) < -.12) discard;
   c = vec4(vec3(.92, .95, .95) * uAirLight * 4. * (1. - vAt.x * vAt.x) * (1. - vAt.y * vAt.y) * vShow, 0.);
-}`;
-
-/** Drops that break on the paving around the eye, each with a small crown. They land on whatever is on top there. */
-const HIT_VERTEX = /* glsl */ `
-in vec3 seed; uniform highp sampler2D uDepth; uniform float uTime, uRain, uDeep; uniform vec3 uEye; out vec2 vAt; out float vDeep, vShow;
-${ROOFS}
-bool lands(vec3 at) {
-  vec4 v = viewMatrix * vec4(at, 1.), p = projectionMatrix * v;
-  if (p.w <= 0. || max(abs(p.x), abs(p.y)) > p.w) return false;
-  float z = texture(uDepth, p.xy / p.w * .5 + .5).r * 2. - 1.;
-  // The lower the eye looks across the paving, the farther behind the drop its ray meets it.
-  return abs(2. * .12 * 3000. / (3000.12 - z * 2999.88) + v.z) < .1 + .12 * distance(at, uEye) / max(.3, uEye.y - at.y);
-}
-void main() {
-  float beat = uTime * (2.4 + seed.z) + seed.z * 61., age = fract(beat), turn = floor(beat);
-  vec2 box = vec2(26.), at2 = mod(fract(seed.xy + vec2(.37, .71) * turn) * box - uEye.xz, box) - box * .5 + uEye.xz;
-  vec3 at = vec3(at2.x, topAt(at2) + .05, at2.y);
-  bool lies = lands(at);
-  vec3 side = normalize(cross(vec3(0., 1., 0.), uEye - at));
-  float near = distance(at, uEye);
-  vShow = (lies ? 1. : 0.) * uRain * uDeep * (1. - age) * smoothstep(1., 2.5, near) * smoothstep(13., 6., near);
-  if (vShow < .01) { gl_Position = vec4(2., 2., 2., 1.); return; }
-  at += side * position.x * (.016 + .04 * age + .001 * near) + vec3(0., (position.y + .5) * (.012 + .045 * sin(3.14 * age) * (.4 + .6 * seed.z)), 0.);
-  vec4 v = viewMatrix * vec4(at, 1.); vDeep = -v.z; vAt = position.xy * 2.; gl_Position = projectionMatrix * v;
-}`;
-const HIT_FRAGMENT = /* glsl */ `
-in vec2 vAt; in float vDeep, vShow;
-void main() {
-  if (vShow < .01 || gap(vDeep) < -.1) discard;
-  // Two arms that lean out from where it fell.
-  float up = vAt.y * .5 + .5, arm = smoothstep(.34, .05, abs(abs(vAt.x) - .25 - .55 * up)) * smoothstep(1., .3, up);
-  float a = max(arm, smoothstep(.8, .0, length(vec2(vAt.x, up * 3.))) * .7) * vShow;
-  c = vec4(vec3(.95, .95, .92) * uAirLight * 1.7 * a, a * .15);
 }`;
 
 /** The glow of a flame behind frosted glass. */
@@ -300,15 +243,7 @@ export async function drawMarketStreet(): Promise<Drawing> {
     steam.uniforms.uPot = { value: pot };
     add(many(9), steam, -1);
   }
-  const drops = many(RAIN);
   const roll = random(8);
-  drops.setAttribute("seed", new THREE.InstancedBufferAttribute(Float32Array.from({ length: RAIN * 4 }, roll), 4));
-  const rainMesh = add(drops, see(RAIN_VERTEX, RAIN_FRAGMENT), 1);
-  rainMesh.layers.set(RAIN_LAYER);
-
-  const hits = many(HITS);
-  hits.setAttribute("seed", new THREE.InstancedBufferAttribute(Float32Array.from({ length: HITS * 3 }, roll), 3));
-  const hitsMesh = add(hits, see(HIT_VERTEX, HIT_FRAGMENT), 1);
   const flames = many(FLAMES.length);
   flames.setAttribute("aSpot", new THREE.InstancedBufferAttribute(new Float32Array(FLAMES.flatMap((at) => at.toArray())), 3));
   const flamesMesh = add(flames, see(FLAME_VERTEX, FLAME_FRAGMENT, true), 0);
@@ -369,12 +304,11 @@ export async function drawMarketStreet(): Promise<Drawing> {
       own.uDeep.value = 1 - THREE.MathUtils.smoothstep(eye.y, -8, 14);
       air.visible = eye.x > -60 && eye.x < 80 && eye.z > -430 && eye.z < -40;
       if (!air.visible) return;
-      const deep = own.uDeep.value > 0;
+      const deep = own.uDeep.value > 0.04;
       const raining = deep && shared.uRain.value > 0;
       const wet = deep && shared.uWet.value > 0;
       // From above the roofs only the shaft shows.
       for (const mesh of air.children) mesh.visible = mesh === shaft || deep;
-      rainMesh.visible = hitsMesh.visible = raining;
       flamesMesh.visible = deep && flamesBox.distanceToPoint(eye) < 90;
       for (const { mesh, box } of splashes) mesh.visible = raining && box.distanceToPoint(eye) < 60;
       for (const { mesh, box } of glints) mesh.visible = wet && box.distanceToPoint(eye) < 45;

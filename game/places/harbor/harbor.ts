@@ -287,7 +287,7 @@ export const harbor: Place = {
     hold(...RAMP_LINE.map(under));
     const [foot, head] = GANGWAY.map(under);
     hold(foot.clone().lerp(head, 0.45), head);
-    vents.push({ at: new Vector3(-53.2, 5, -489), size: 5, rise: 14 });
+    vents.push({ at: new Vector3(-55.16, 4.0, -489.34), size: 4.6, rise: 13 });
     light(8.4, QUAY_TOP + 1.9, -452.6, 11, AMBER, 0.6);
     light(-95.3, -18, -432, 12, AMBER, 1);
     light(-8.6, -19.2, -445.6, 8, AMBER, 0.8);

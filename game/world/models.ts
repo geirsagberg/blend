@@ -4,6 +4,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { paint } from "../look/paint";
 import { type Piece, detailed, merge } from "./detail";
 import type { Box } from "./level";
+import { hillPlant, gardenPlant } from "./plantings";
 import { PLACES } from "../places";
 
 const loader = new GLTFLoader();
@@ -20,7 +21,7 @@ const FEW = 4000;
 /** What only the sun sees. */
 export const SHADOW_LAYER = 3;
 
-export type Paint = { flaps: boolean; catch: boolean; rides: boolean; own: boolean };
+export type Paint = { crown: boolean; flaps: boolean; catch: boolean; rides: boolean; own: boolean };
 const paints = new Map<string, THREE.Material>();
 /** Meshes with the same paint share it, which saves the graphics card from setting it up again for each. */
 function shade(surface: string, options: Partial<Paint> & { merged?: boolean }) {
@@ -40,7 +41,8 @@ export async function partsOf(variant: string, moves = false) {
     if (!(node instanceof THREE.Mesh)) return;
     const made = (node.material as THREE.Material).name;
     const surface = wall && made === "brick" ? wall : made;
-    const options = { flaps: name.includes("washing") && CLOTH.has(surface), catch: surface === "rail", rides: name.startsWith("train"), own: moves || surface === "pane" || surface === "window" };
+    const crown = (hillPlant.test(name) || gardenPlant.test(name)) && /^(canopy.*|leaf|pine|weir_leaf|weir_leaf_dark)$/.test(surface);
+    const options = { crown, flaps: name.includes("washing") && CLOTH.has(surface), catch: surface === "rail", rides: name.startsWith("train"), own: moves || surface === "pane" || surface === "window" };
     parts.push({ geometry: node.geometry, local: node.matrixWorld.clone(), surface, options });
   });
   return { name, parts };
@@ -73,10 +75,11 @@ export function shadowOf(mesh: THREE.Mesh) {
 /** Everything that stands still, in as few draws as possible. `update` suits the detail to where the eye is. */
 export async function stand(spots: Map<string, THREE.Matrix4[]>) {
   const group = new THREE.Group();
-  const merged = new Map<string, { surface: string; catch: boolean; pieces: Piece[] }>();
+  const merged = new Map<string, { surface: string; crown: boolean; catch: boolean; pieces: Piece[] }>();
   const shadows = new Map<string, Piece[]>();
   const models = await Promise.all([...spots].map(async ([variant, places]) => ({ variant, places, ...(await partsOf(variant)) })));
-  for (const { variant, name, parts, places } of models) {
+  for (const { variant, name, parts: all, places } of models) {
+    const parts = all.filter(({ surface }) => !surface.startsWith("close_"));
     const cells = Map.groupBy(places, ({ elements }) => `${Math.round(elements[12] / CELL)},${Math.round(elements[14] / CELL)}`);
     // Shadows on the hillsides are too far away to see. The models of a place cast them everywhere, unless it says otherwise.
     const ofPlace = PLACES.some((place) => name.startsWith(`${place.name}-`));
@@ -91,8 +94,8 @@ export async function stand(spots: Map<string, THREE.Matrix4[]>) {
           group.add(mesh);
           continue;
         }
-        const key = `${surface} ${cell}`;
-        const { pieces } = merged.get(key) ?? merged.set(key, { surface, catch: options.catch, pieces: [] }).get(key)!;
+        const key = `${surface} ${cell} ${options.crown}`;
+        const { pieces } = merged.get(key) ?? merged.set(key, { surface, crown: options.crown, catch: options.catch, pieces: [] }).get(key)!;
         for (const place of here) {
           const matrix = place.clone().multiply(local);
           const piece = moved(geometry, matrix, ["position", "normal", "uv"]);
@@ -107,8 +110,8 @@ export async function stand(spots: Map<string, THREE.Matrix4[]>) {
       else shadows.set(cell, [...(shadows.get(cell) ?? []), ...here.map((place) => ({ source: whole, scale: place.getMaxScaleOnAxis(), moved: whole.clone().applyMatrix4(place) }))]);
     }
   }
-  for (const { surface, catch: lures, pieces } of merged.values()) {
-    const mesh = new THREE.Mesh(merge(pieces), shade(surface, { catch: lures, merged: true }));
+  for (const { surface, crown, catch: lures, pieces } of merged.values()) {
+    const mesh = new THREE.Mesh(merge(pieces), shade(surface, { crown, catch: lures, merged: true }));
     mesh.receiveShadow = true;
     group.add(mesh);
   }
