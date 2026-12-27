@@ -298,7 +298,7 @@ def washing():
 
 
 def gallery():
-    """Fire escape along a pair of upper floors. Doors open onto both landings."""
+    """Fire escape along a pair of upper floors. Doors open onto both landings, and a ladder slides down from the lower one."""
     p = Part("mill_gallery")
     for s in (-1, 1):
         x, z = s * 3.12, 1.6 + s * 1.6
@@ -320,6 +320,10 @@ def gallery():
         p.beam((-2.48, -1.21, h), (2.48, -1.21, 3.2 + h), .06, "iron")
     for i in range(1, 4):
         p.box(((i - 2) * 1.2, -1.21, .8 * i + .5), (.065, .065, 1.22), "iron")
+    for x in (-3.98, -3.52):
+        p.beam((x, -1.3, -2.5), (x, -1.3, 1.1), .05, "iron")
+    for i in range(12):
+        p.beam((-3.98, -1.3, -2.35 + i * .3), (-3.52, -1.3, -2.35 + i * .3), .032, "iron")
     return p.build()
 
 
