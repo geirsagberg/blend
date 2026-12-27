@@ -113,6 +113,7 @@ export const COMMON: Record<string, Surface> = {
   // wood, cloth and leaves
   wood: { map: "wood", tile: 1.6, color: "#5b4636", rough: 0.75 },
   trunk: { map: "wood", tile: 0.9, color: "#4a4038", rough: 0.92 },
+  straw: { color: "#93843f", rough: 0.94 },
   pine: { ...leaf, color: "#43552f" },
   leaf: { ...leaf, color: "#66773a" },
   /** Foliage seen from afar, in billows. */

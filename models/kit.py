@@ -194,6 +194,15 @@ class Part:
             self.add(verts[-ring:-1], [tuple(range(sides))], mat)
         return self
 
+    def spray(self, root, tip, across, mat, leaf=0.1):
+        """Two folded ranks of leaves with the stem down the middle."""
+        fold = (tip - root).cross(across).normalized() * across.length * 0.32
+        verts = [at + across * k + fold * abs(k) for at in (root, tip) for k in (-1, 0, 1)]
+        # UV units are leaf lengths from the midrib and pairs of sprigs along it.
+        pairs = max(1, round((tip - root).length / (2 * leaf)))
+        self.add(verts, [(0, 1, 4, 3), (1, 2, 5, 4)], mat, False,
+                 [(x * across.length / leaf, y) for y in (0, pairs) for x in (-1, 0, 1)])
+
     def beam(self, a, b, width, mat):
         """A square beam between two points."""
         return self.tube([a, b], width / math.sqrt(2), mat, sides=4, smooth=False)

@@ -658,7 +658,7 @@ function layOut() {
 }
 
 const DUG = new Set(["hillside", "rock"]);
-const PLANTS = /oak|wood|scrub|shrub|tree|bush/;
+const PLANTS = /oak|wood|scrub|shrub|tree|bush|hill-(pine|cypress|blossom)/;
 /** Takes away what the land and its woods leave in the way of a train, or of someone on its roof. */
 function digOut({ solid, spots }: Tools) {
   const [spot, normal] = [new Vector3(), new Vector3()];
@@ -668,10 +668,12 @@ function digOut({ solid, spots }: Tools) {
   solid.splice(0, solid.length, ...kept);
   for (const [name, places] of spots) if (PLANTS.test(name)) spots.set(name, places.filter((place) => {
     // Trees reach further than bushes, and hang over what stands below them.
-    const reach = place.getMaxScaleOnAxis() * (/wood/.test(name) ? 9 : /oak|pine|tree/.test(name) ? 5.5 : 2.5);
+    const scale = place.getMaxScaleOnAxis();
+    const reach = scale * (/wood/.test(name) ? 13 : /oak|pine|tree|blossom/.test(name) ? 6.5 : /scrub/.test(name) ? 4 : 2.5);
+    const height = /pine|cypress/.test(name) ? 16 * scale : 2 * reach;
     const room = 2.5 + reach;
     spot.setFromMatrixPosition(place);
-    return !branchBy(spot.x, spot.z).some(({ at }) => spot.y > at.y - 2 * reach && spot.y < at.y + 8.5 && Math.hypot(at.x - spot.x, at.z - spot.z) < room);
+    return !branchBy(spot.x, spot.z).some(({ at }) => spot.y > at.y - height && spot.y < at.y + 8.5 && Math.hypot(at.x - spot.x, at.z - spot.z) < room);
   }));
 }
 

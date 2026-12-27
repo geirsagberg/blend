@@ -3,7 +3,7 @@
 import math
 import random
 
-from kit import Part, bezier, person, rounded_path
+from kit import PALETTE, Part, bezier, person, rounded_path
 from mathutils import Vector
 
 TAU = 2 * math.pi
@@ -181,14 +181,27 @@ def goal():
     return part.build()
 
 
-def leaves(part, center, size, count, mat, rng, leaf=0.5):
+def leaves(part, center, size, count, mat, rng, leaf=0.5, stems=False):
     """A crown of leaf cards. The game cuts the shape of the leaves out of each card."""
-    for _ in range(count):
+    if stems:
+        for surface in (mat, "trunk"):
+            PALETTE["close_" + surface] = PALETTE[surface]
+    for i in range(count):
         d = Vector((rng.gauss(0, 1), rng.gauss(0, 1), rng.gauss(0, 1))).normalized()
         c = Vector(center) + Vector(d[i] * size[i] * rng.uniform(0.55, 1.0) for i in range(3))
         u = (d.cross(Vector((rng.gauss(0, 1), rng.gauss(0, 1), rng.gauss(0, 1))))).normalized()
         v = (d + Vector((rng.gauss(0, 0.5), rng.gauss(0, 0.5), rng.gauss(0, 0.5)))).cross(u).normalized()
         s = leaf * rng.uniform(0.7, 1.2)
+        if stems:
+            # The root of the spray sits on the twig. Fold both sides up along its midrib.
+            v = (v * 0.55 + d).normalized()
+            root = c - v * s
+            part.add([Vector(center) - u * 0.013, Vector(center) + u * 0.013, root], [(0, 1, 2)], "close_trunk")
+            part.spray(root, c + v * s, u * s, "close_" + mat, min(0.1, leaf * 0.24))
+            # At a distance a wider, flat spray covers a pair of folded ones.
+            if i % 2:
+                continue
+            s *= 1.32
         quad = [c - u * s - v * s, c + u * s - v * s, c + u * s + v * s, c - u * s + v * s]
         part.add(quad, [(0, 1, 2, 3)], mat, False, [(0, 0), (1, 0), (1, 1), (0, 1)])
 
@@ -204,7 +217,7 @@ def tree():
         r = rng.uniform(0.9, 1.6) if i else 0.1
         c = Vector((r * math.cos(a), r * math.sin(a), rng.uniform(2.9, 4.0) if i else 4.3))
         part.tube(bezier(trunk[5 + i % 3], trunk[8], (c.x * 0.6, c.y * 0.6, c.z - 0.6), c, 5), [0.08, 0.07, 0.06, 0.05, 0.035, 0.02], "trunk", 6)
-        leaves(part, c, (1.05, 1.05, 0.8), 46, "leaf" if i % 3 else "pine", rng, 0.34)
+        leaves(part, c, (1.05, 1.05, 0.8), 46, "leaf" if i % 3 else "pine", rng, 0.34, stems=True)
     for _ in range(26):
         d = Vector((rng.gauss(0, 1), rng.gauss(0, 1), rng.gauss(0, 0.7))).normalized()
         part.blob((d.x * 1.75, d.y * 1.75, 3.45 + d.z * 0.95), (0.075, 0.075, 0.075), "orange", rings=4, sides=7)
@@ -217,7 +230,8 @@ def far_tree():
     rng = random.Random(8)
     part.tube(bezier((0, 0, -0.1), (0.2, 0.05, 0.9), (-0.2, 0.1, 1.6), (0.05, 0, 2.9), 2), [0.17, 0.14, 0.09], "trunk", 4)
     for center, mat in (((0.9, 0.3, 3.3), "leaf"), ((-0.7, 0.8, 3.6), "pine"), ((-0.2, -0.9, 3.4), "leaf"), ((0.1, 0, 4.2), "pine")):
-        leaves(part, center, (1.15, 1.15, 0.85), 19, mat, rng, 0.62)
+        part.tube([(0.05, 0, 2.3), center], [0.07, 0.016], "trunk", 4, caps=False)
+        leaves(part, center, (1.15, 1.15, 0.85), 19, mat, rng, 0.62, stems=True)
     return part.build()
 
 
@@ -225,8 +239,9 @@ def bush():
     """A clump of planting 2 m wide that spills over whatever it stands on."""
     part = Part("bush")
     rng = random.Random(3)
-    leaves(part, (0, 0, 0.25), (1.0, 0.42, 0.42), 52, "pine", rng, 0.24)
-    leaves(part, (0.3, -0.35, -0.15), (0.6, 0.2, 0.5), 22, "leaf", rng, 0.2)
+    part.tube([(0, 0, -0.12), (0, 0, 0.25), (0.3, -0.35, -0.15)], [0.04, 0.025, 0.012], "trunk", 4, caps=False)
+    leaves(part, (0, 0, 0.25), (1.0, 0.42, 0.42), 52, "pine", rng, 0.24, stems=True)
+    leaves(part, (0.3, -0.35, -0.15), (0.6, 0.2, 0.5), 22, "leaf", rng, 0.2, stems=True)
     return part.build()
 
 

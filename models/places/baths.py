@@ -690,7 +690,8 @@ def shrub(name, heads):
     part = Part(name)
     rng = random.Random(heads + 3)
     for x, y, z, size in ((0, 0, 0.35, 0.95), (0.35, 0.55, 0.2, 0.75), (-0.2, -0.6, 0.25, 0.8)):
-        leaves(part, (x, y, z), (size, size, size * 0.72), 62, "leaf" if y else "pine", rng, 0.2)
+        part.tube([(0, 0, -0.12), (x, y, z)], [0.04, 0.018], "trunk", 4, caps=False)
+        leaves(part, (x, y, z), (size, size, size * 0.72), 62, "leaf" if y else "pine", rng, 0.2, stems=True)
         if heads:
             flowers(part, (x, y, z + 0.08), (size, size, size * 0.75), heads, "pink", rng, 0.17)
     return part.build()
