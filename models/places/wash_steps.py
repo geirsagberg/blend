@@ -4,7 +4,7 @@ from random import Random
 
 import kit
 from kit import Part, rounded_path
-from places.baths import lantern, rivet, stone, wall
+from places.baths import draped, lantern, rivet, stone, wall
 
 kit.PALETTE.update(boards="#7f7a72", terrace="#8f877b", collar="#c48a38", glazed="#b1aa9c", iron="#303437", felt="#35322f", soot="#26231f")
 TURN = atan2(-9, 14.6)
@@ -106,3 +106,217 @@ def hall():
 
 
 MODELS = {"wash-steps-hall": hall}
+
+
+def slab(p, border, low, high, mat):
+    n = len(border)
+    p.add([(x, y, z) for z in (low, high) for x, y in border],
+          [tuple(reversed(range(n))), tuple(range(n, n*2))] + [(i, (i+1)%n, n+(i+1)%n, n+i) for i in range(n)],
+          ["boards", mat] + ["boards"] * n)
+
+
+def cut(points, axis, bound, sign):
+    """Clip a row of tiles to the oblique edge of the gallery."""
+    clipped = []
+    for a, b in zip(points, points[1:] + points[:1]):
+        u, v = sign * (a[axis] - bound), sign * (b[axis] - bound)
+        if u >= 0:
+            clipped.append(a)
+        if u * v < 0:
+            clipped.append(tuple(x + (y - x) * u / (u - v) for x, y in zip(a, b)))
+    return clipped
+
+
+def paving():
+    p = Part("wash_steps_paving")
+    rng = Random(43)
+    colors = ["wash_blue", "wash_deep", "wash_green", "wash_blue"]
+    kit.PALETTE.update(dict.fromkeys(colors + ["wash_mend", "wash_grout"], "#456468"))
+    border = [edge(0, 5.5), edge(SPAN, 5.5), (44.66, 115), (50.4, 115), (50.4, 116.7),
+              (46.95, 116.7), (46.95, 141), (30.6, 141), (30.6, 126.5), FRONT]
+    slab(p, border, 12.1, 12.993, "wash_grout")
+    for j in range(376, 470):
+        y = j * .3
+        row = cut(cut(border, 1, y + .004, 1), 1, y + .296, -1)
+        for i in range(95, 168):
+            x = i * .3
+            rim = cut(cut(row, 0, x + .004, 1), 0, x + .296, -1)
+            if len(rim) < 3:
+                continue
+            mat = rng.choice(colors)
+            if i in (106, 152) or j in (462, 415):
+                mat = "wash_deep" if (i+j) % 3 else "wash_mend"
+            if (x - 36.3)**2 + (y - 130)**2 < rng.uniform(.1, .46) or (x - 43.4)**2 + (y - 118)**2 < rng.uniform(.1, .31):
+                mat = "wash_mend"
+            if len(rim) == 4 and rng.random() < .09:
+                a, b, c, d = rim
+                k = rng.uniform(.05, .24)
+                rim = [(a[0] + k*(b[0]-a[0]), a[1] + k*(b[1]-a[1])), b, c, d, (a[0]+.08*(d[0]-a[0]), a[1]+.08*(d[1]-a[1]))]
+            z = 13 + rng.uniform(-.0015, .002)
+            n = len(rim)
+            p.add([(a, b, 12.992) for a, b in rim] + [(a + (x+.15-a)*.024, b + (y+.15-b)*.024, z) for a, b in rim],
+                  [tuple(range(n, 2*n))] + [(k, (k+1)%n, n+(k+1)%n, n+k) for k in range(n)], mat)
+    # The gallery lip folds over the exposed edge.
+    p.at(*FRONT, rz=TURN)
+    for y, z, w, h, mat in ((-5.5, 12.93, .17, .14, "coping"), (-5.5, 12.22, .12, .18, "steel"), (-5.51, 12.56, .05, .07, "copper")):
+        p.box((SPAN/2, y, z), (SPAN, w, h), mat)
+    for a, b in ((0, 2.5), (8, SPAN)):
+        low_wall(p, (a, -5.38), (b, -5.38), 13)
+    for x in (.08, SPAN-.08):
+        low_wall(p, (x, -5.38), (x, -.83 if x < 1 else -3), 13)
+    p.at()
+    low_wall(p, (44.66, 115.14), (50.4, 115.14), 13)
+    low_wall(p, (46.87, 118.25), (46.87, 139.25), 13)
+    low_wall(p, (30.75, 127.3), (30.75, 132.5), 13)
+    # Leave a clear loading bay at the back.
+    low_wall(p, (38.2, 140.8), (39.34, 140.8), 13)
+    low_wall(p, (44.2, 140.8), (45.5, 140.8), 13)
+    return p.build()
+
+
+MODELS["wash-steps-paving"] = paving
+
+
+def rooms():
+    p = Part("wash_steps_rooms")
+    # The two return walls of the drying closet fit inside the corner bays.
+    for x, y, turn, w in ((34.5, 139.24, 0, 4.2), (32.35, 136.65, pi/2, 5.1)):
+        for sign in (1, -1):
+            p.at(x, y, 13, rz=turn)
+            wall(p, 0, 0 if sign == 1 else 1.52, 0 if sign == 1 else pi, -w/2, w/2, 0, 9.4,
+                 [(0, w - 1.1, 1.2, 4.68, 1.44, "window")], .24, "brick", int(x)*sign)
+            p.box((0, .76, 7.8), (w, 1.46, 3.13), "brick")
+            p.box((0, .76, .51), (w, 1.46, 1), "brick")
+            p.box((0, -.04 if sign == 1 else 1.56, 7.35), (w, .14, .19), "brick_red")
+    p.at()
+    for x, y, z, turn in ((45.4, 117.5, 15.74, -pi/2), (37.4, 139.2, 16.15, 0), (32.4, 133.3, 15.94, pi/2),
+                          (31.6, 125.7, 16.32, 0), (45.4, 140, 16.2, -pi/2), (45.4, 117.5, 7.24, -pi/2),
+                          (32.4, 133.3, 7.12, pi/2), (37.4, 139.2, 7.1, 0), (45.4, 140, -20.6, -pi/2)):
+        lantern(p, x, y, z, turn)
+        p.emit((x + .56*sin(turn), y - .56*cos(turn), z), 3.5, 2)
+    return p.build()
+
+
+MODELS["wash-steps-rooms"] = rooms
+
+
+def tub(p, rng, k):
+    # A pressed and rolled lip over a narrower foot, with a rounded rectangle in section.
+    def rim(w, d, z):
+        return [(sx*(w-.135) + .135*cos(a), sy*(d-.135) + .135*sin(a), z)
+                for i, (sx, sy) in enumerate(((1, 1), (-1, 1), (-1, -1), (1, -1)))
+                for a in [pi*(i + j/4)/2 for j in range(5)]]
+    profile = [(.74, .34, .19), (.82, .43, .33), (.92, .48, .81), (.95, .5, .84), (.945, .495, .89), (.9, .45, .91), (.85, .4, .87), (.78, .34, .39)]
+    n = 20
+    verts = [v for row in profile for v in rim(*row)]
+    for row in range(len(profile)-1):
+        rings = verts[row*n:(row+2)*n]
+        p.add(rings, [(i, (i+1)%n, (i+1)%n+n, i+n) for i in range(n)], "glaze" if row < 2 and k%2 else "glazed", True)
+    p.add(rim(.845, .396, .73 - .036*k), [tuple(range(n))], "wash_water")
+    for x in (-.55, .55):
+        p.box((x, 0, .13), (.14, .65, .26), "iron", .7)
+        p.box((x, 0, .035), (.24, .78, .07), "riveted")
+    p.tube([(0, 0, .2), (0, 0, 0)], .095, "brass", 9)
+    for x in (-.46, .48):
+        p.tube(rounded_path([(x, .53, 0), (x, .53, 1.14), (x, .24, 1.14), (x, .24, 1.04)], .08, 4), .031, "brass", 9)
+        for z in (.06, .78, 1.14):
+            p.tube([(x, .53, z-.053), (x, .53, z+.053)], .064, "brass", 8)
+        p.tube([(x, .53, 1.18), (x, .53, 1.27)], .02, "polished", 7)
+        p.tube([(x-.08, .53, 1.26), (x+.08, .53, 1.26)], .024, "livery" if x < 0 else "ceramic", 7)
+    if k in (0, 2):
+        draped(p, -.58, .11, -.45, .914, .22 + k*.13, .21, "cream" if k else "teal_cloth", rng)
+        p.tube([(.48, .24, 1.045), (.48, .24, .65)], .012, "wash_water", 6)
+    p.box((.51, 0, .92), (.38, 1.05, .044), "wood")
+    p.stone((.49, -.27, .979), (.08, .056, .033), "cream", seed=k, cuts=5, worn=.01)
+    for j in range(11):
+        p.box((1.4, (j-5)*.128, .034), (.66, .105, .064), "wood" if j != k else "stall_pale")
+    for side in (-1, 1):
+        p.box((1.4+side*.22, 0, .012), (.04, 1.44, .025), "iron")
+
+
+def basket(p, rng, full):
+    """Split cane, in bands over upright ribs."""
+    def ring(z, r):
+        return [(cos(i*tau/18)*r, sin(i*tau/18)*r*.78, z) for i in range(19)]
+    p.add(ring(0, .29)[:-1] + ring(.45, .39)[:-1], [tuple(range(18))] + [(i, (i+1)%18, 18+(i+1)%18, 18+i) for i in range(18)], "rope")
+    for a, b in zip(ring(0, .29)[:-1], ring(.45, .39)):
+        p.tube([a, b], .011, "wood", 4)
+    for z in (.025, .11, .2, .29, .38, .45):
+        p.tube(ring(z, .295+.22*z), .02 if z == .45 else .012, "stall_pale", 5, caps=False)
+    for s in (-1, 1):
+        p.tube([(s*.37, -.11*cos(i*pi/7), .43+.1*sin(i*pi/7)) for i in range(8)], .019, "rope", 6)
+    if full:
+        for i in range(3):
+            p.blob((.13*cos(i*2.1), .1*sin(i*2.1), .43), (.19, .14, rng.uniform(.1, .2)), rng.choice(["linen", "cream", "teal_cloth"]), .36, 2.7, i, 6, 9)
+
+
+def mangle(p, side):
+    for s in (-1, 1):
+        for y in (-.27, .27):
+            p.beam((s*.57, y, 0), (s*.57, 0, 1.25), .078, "girder")
+            p.box((s*.57, y, .04), (.16, .16, .08), "iron")
+        p.box((s*.57, 0, 1.02), (.09, .23, .61), "girder")
+        p.tube([(s*.57, 0, 1.24), (s*.57, 0, 1.45)], .033, "brass", 7)
+        p.tube([(s*.57, -.096, 1.44), (s*.57, .096, 1.44)], .024, "iron", 7)
+    for z in (.9, 1.13):
+        p.tube([(-.53, 0, z), (.53, 0, z)], .114, "stall_pale", 16)
+        p.tube([(-.68, 0, z), (.68, 0, z)], .049, "brass", 9)
+    p.box((0, -.33, .74), (1.18, .6, .055), "wood")
+    p.box((0, 0, .28), (1.2, .094, .095), "girder")
+    x = side*.68
+    p.tube([(x, .34*cos(i*tau/24), .9+.34*sin(i*tau/24)) for i in range(25)], .032, "iron", 7, caps=False)
+    for i in range(5):
+        p.tube([(x, 0, .9), (x, .34*cos(i*tau/5), .9+.34*sin(i*tau/5))], .02, "girder", 5)
+    p.tube([(x, .34, .9), (x+side*.19, .34, .9)], .036, "wood", 8)
+
+
+def sink(p, rng):
+    # One bench holds clean linen above a shelf and a deep rinse basin.
+    for x in (-1.29, 1.29):
+        for y in (-.32, .32):
+            p.box((x, y, .41), (.08, .08, .82), "wood")
+        p.box((x, .32, 1.31), (.07, .07, .92), "wood")
+    p.box((0, 0, .24), (2.65, .72, .055), "wood")
+    p.box((.61, 0, .84), (1.57, .78, .085), "wood")
+    p.box((-.78, 0, .67), (1.2, .76, .09), "glazed")
+    for s in (-1, 1):
+        p.box((-.78 + s*.57, 0, .81), (.084, .76, .23), "glazed")
+        p.box((-.78, s*.34, .81), (1.13, .077, .23), "glazed")
+    p.tube([(-.72, 0, 0), (-.72, 0, .73)], .05, "iron", 10)
+    p.tube(rounded_path([(-.7, .37, 0), (-.7, .37, 1.18), (-.7, .06, 1.18), (-.7, .06, 1.09)], .11), .031, "brass")
+    p.tube([(-.7, .37, 1.02), (-.7, .23, 1.02)], .036, "polished", 8)
+    p.box((0, .32, 1.69), (2.76, .07, .16), "wood")
+    for i in range(7):
+        x = (i-3)*.38
+        p.tube([(x,.29,1.7), (x,.15,1.65), (x,.12,1.74)], .018, "brass", 7)
+    draped(p, .28, .87, .14, 1.74, .55, .4, "teal_cloth", rng)
+    for x, z, count in ((.29, .89, 3), (1, .89, 2), (.68, .28, 4)):
+        for i in range(count):
+            dx = x + rng.uniform(-.024, .024)
+            p.stone((dx, -.05, z+.04+i*.088), (.292, .25, .044), "linen" if i%3 else "cream", i, 3, .26)
+            p.box((dx+.15, -.302, z+.04+i*.088), (.022, .007, .069), "livery")
+
+
+def laundry():
+    p = Part("wash_steps_laundry")
+    rng = Random(553)
+    kit.PALETTE.update(wash_water="#78958b", stall_pale="#aa8e61")
+    sink(p.at(46.28, 123.4, 13, rz=-pi/2), rng)
+    for i, y in enumerate((138.4, 136.2, 134, 131.8)):
+        tub(p.at(34.2, y, 13), rng, i)
+    p.at()
+    for z in (13.11, 13.34):
+        p.tube([(33.2, 130.9, z), (33.2, 139.4, z)], .072, "copper", 10)
+        for y in (139, 136.73, 134.53, 132.33):
+            p.tube([(33.2, y, z), (34.68, y, z)], .041, "brass", 8)
+            p.tube([(33.2, y-.055, z), (33.2, y+.055, z)], .092, "brass", 9)
+    for x, y, a, side in ((33, 128.4, -pi/2, 1), (42.1, 115.64, TURN+pi, -1)):
+        mangle(p.at(x, y, 13, rz=a), side)
+        draped(p, -.41, .22, -.64, .8, .52, .2, "linen", rng)
+    for x, y, z, full in ((32.2, 130, 13, True), (43.52, 116.7, 13, False), (36.3, 138.5, 13, True),
+                          (50, 140.58, .65, False), (50, 140.58, .85, True), (50, 115.39, -11.7, True), (46.33, 138.65, -24, True)):
+        basket(p.at(x, y, z, rz=rng.uniform(-.3, .3)), rng, full)
+    return p.build()
+
+
+MODELS["wash-steps-laundry"] = laundry
