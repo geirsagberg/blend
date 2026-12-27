@@ -241,6 +241,28 @@ ${HOUSE_HEAD}
 #endif
 `;
 
+/** The outline of the leaves on a card. The depth pass and the color pass must cut the same shape. */
+const LEAVES = /* glsl */ `
+  #ifdef SPROUT
+    // Sprigs alternate along the stem. Each bends its own way, and has lost a few of its four pairs of leaves.
+    float across7 = abs(vCloth.x), branch7 = 1. - vCloth.y - .13 * across7;
+    float shoot7 = hash(vec3(floor(branch7), sign(vCloth.x), vOne)), bend7 = fract(shoot7 * 17.);
+    vec2 sprig = vec2(fract(branch7) * 2. - 1., across7 / (3.2 + 1.3 * shoot7));
+    sprig.x += (bend7 - .5) * .7 * sprig.y * sprig.y;
+    float own7 = 7. * floor(branch7) + 3. * sign(vCloth.x);
+    bool twig7 = across7 < .034;
+  #else
+    vec2 sprig = vec2(vCloth.x * 2. - 1., 1. - vCloth.y);
+    float own7 = 0., bend7 = .5;
+    bool twig7 = false;
+  #endif
+  float side7 = sign(sprig.x), x7 = abs(sprig.x);
+  float row7 = sprig.y * 5. - x7 * (.5 + .7 * bend7 - .18 * x7) + .3 * (bend7 - .23) * side7;
+  float seed7 = hash(vec3(floor(row7), side7 + own7, vOne));
+  float u7 = x7 / (.6 + .4 * seed7), v7 = fract(row7) - .5;
+  float width7 = seed7 < .14 ? 0. : 4. * u7 * (1. - u7) * (.31 + .18 * seed7);
+  bool stem7 = twig7 || x7 < .024 * (1.25 - sprig.y);
+`;
 const digits = (...all: number[]) => all.map((n) => n.toFixed(3)).join(", ");
 const COLOR = /* glsl */ `
 #if (defined(SPROUT) || defined(CROWN)) && !defined(NO_DISCARD)
@@ -420,23 +442,7 @@ float roof = roofed(vWorld + worldFlat * .4), falling = uRain * (1. - roof), wet
   float diamond = smoothstep(.485, .515, abs(g6.x) + abs(g6.y));
   diffuseColor.rgb = mix(vec3(.56, .49, .38), vec3(.024, .021, .032), diamond) * tone;
 #elif KIND == 7 // Opposite leaves meet a fine stem. The two sides are staggered.
-  #ifdef SPROUT
-    // Sprigs alternate along the stem. Each carries four pairs of leaves.
-    float across7 = abs(vCloth.x), branch7 = 1. - vCloth.y - .13 * across7;
-    float shoot7 = hash(vec3(floor(branch7), sign(vCloth.x), vOne));
-    vec2 sprig = vec2(fract(branch7) * 2. - 1., across7 / (3.8 + .7 * shoot7));
-    bool twig7 = across7 < .034;
-  #else
-    vec2 sprig = vec2(vCloth.x * 2. - 1., 1. - vCloth.y);
-    bool twig7 = false;
-  #endif
-  float side7 = sign(sprig.x), x7 = abs(sprig.x);
-  float row7 = sprig.y * 5. - x7 * (.85 - .18 * x7) + .14 * side7;
-  float seed7 = hash(vec3(floor(row7), side7, vOne));
-  float u7 = x7 / (.72 + .28 * seed7), v7 = fract(row7) - .5;
-  float width7 = 4. * u7 * (1. - u7) * (.38 + .11 * seed7);
-  bool stem7 = twig7 || x7 < .024 * (1.25 - sprig.y);
-  #ifndef NO_DISCARD
+${LEAVES}  #ifndef NO_DISCARD
     if (!stem7 && (row7 < 0. || row7 >= 4. || abs(v7) > width7)) discard;
   #endif
   sprig.y = min(1., sprig.y);
@@ -995,22 +1001,7 @@ void main() {
     #endif
   #endif
   #if KIND == 7
-    #ifdef SPROUT
-      float across7 = abs(vCloth.x), branch7 = 1. - vCloth.y - .13 * across7;
-      float shoot7 = hash(vec3(floor(branch7), sign(vCloth.x), vOne));
-      vec2 sprig = vec2(fract(branch7) * 2. - 1., across7 / (3.8 + .7 * shoot7));
-      bool twig7 = across7 < .034;
-    #else
-      vec2 sprig = vec2(vCloth.x * 2. - 1., 1. - vCloth.y);
-      bool twig7 = false;
-    #endif
-    float side7 = sign(sprig.x), x7 = abs(sprig.x);
-    float row7 = sprig.y * 5. - x7 * (.85 - .18 * x7) + .14 * side7;
-    float seed7 = hash(vec3(floor(row7), side7, vOne));
-    float u7 = x7 / (.72 + .28 * seed7), v7 = fract(row7) - .5;
-    float width7 = 4. * u7 * (1. - u7) * (.38 + .11 * seed7);
-    bool stem7 = twig7 || x7 < .024 * (1.25 - sprig.y);
-    if (!stem7 && (row7 < 0. || row7 >= 4. || abs(v7) > width7)) discard;
+${LEAVES}    if (!stem7 && (row7 < 0. || row7 >= 4. || abs(v7) > width7)) discard;
   #elif KIND == 21
     float away21 = length(vViewPosition);
     vec3 worldFlat = normalize(inverseTransformDirection(normalize(vNormal) * (gl_FrontFacing ? 1. : -1.), viewMatrix));
