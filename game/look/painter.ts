@@ -9,6 +9,7 @@ import { AIR, LAMPS, direction } from "./air";
 import { createCosts } from "./costs";
 import { RAIN_LAYER, THICK_LAYER, view } from "./drift";
 import { shared, texture } from "./paint";
+import { createRain } from "./rain";
 import { ROOFS, mapRoofs } from "./roofs";
 import { type Mood, WEATHERS, type Weather, type WeatherName, between } from "./weather";
 
@@ -210,30 +211,6 @@ void main() {
   c = vec4(col, 0.);
 }`;
 
-/** Rain and streaks of wind, drawn over the composed picture. */
-const FALLING_VERTEX = /* glsl */ `
-out vec2 vAt; out float vDeep, vShow; attribute vec4 seed; uniform float uTime, uRain, uRush; uniform vec3 uEye, uFlow;
-${ROOFS}
-void main() {
-  // Every drop wraps around in a box that follows the eye.
-  vec3 fall = vec3(1.6, -15., 2.2), box = vec3(26., 18., 26.);
-  vec3 at = mod(seed.xyz * box + fall * uTime * (.8 + .4 * seed.w) - uEye, box) - box * .5 + uEye;
-  vec3 along = normalize(fall - uFlow), toEye = normalize(uEye - at), side = normalize(cross(along, toEye));
-  float near = distance(at, uEye), long_ = .09 + .007 * length(fall - uFlow);
-  vShow = uRain * smoothstep(.7, 2.2, near) * smoothstep(13., 7., near) * (1. - roofed(at));
-  at += along * position.y * long_ + side * position.x * (.0008 + .0014 * near);
-  vec4 v = viewMatrix * vec4(at, 1.); vDeep = -v.z; vAt = position.xy * 2.; gl_Position = projectionMatrix * v;
-}`;
-const FALLING_FRAGMENT = /* glsl */ `
-precision highp float; in vec2 vAt; in float vDeep, vShow; out vec4 c; uniform highp sampler2D uDepth; uniform sampler2D uData; uniform vec2 uPixel; uniform vec3 uTint;
-void main() {
-  vec2 uv = gl_FragCoord.xy * uPixel;
-  float z = texture(uDepth, uv).r * 2. - 1., d = 2. * .12 * 3000. / (3000.12 - z * 2999.88);
-  if (d < vDeep || texture(uData, uv).w > 3.5) discard;
-  float a = (1. - vAt.x * vAt.x) * (1. - vAt.y * vAt.y) * vShow * .24;
-  c = vec4(uTint * a, a * .4);
-}`;
-
 /** Camera motion blur. Pim's arms and the line move with the camera, so they stay sharp and never smear into the world. */
 const MOTION = /* glsl */ `
 precision highp float; in vec2 vUv; out vec4 c;
@@ -275,7 +252,6 @@ void main() {
   c = vec4(col, 1.);
 }`;
 
-const DROPS = 4200;
 const tint = new THREE.Vector3();
 const sphere = new THREE.Sphere();
 
@@ -291,7 +267,7 @@ export class Painter {
   private developed: THREE.WebGLRenderTarget;
   private sun = new SunLight(0xffffff, 1);
   private bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.12, 0.5, 1.6);
-  private falling: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+  private rain: ReturnType<typeof createRain>;
   private passes: { steam: THREE.ShaderMaterial; compose: THREE.ShaderMaterial; motion: THREE.ShaderMaterial; develop: THREE.ShaderMaterial; smooth: THREE.ShaderMaterial };
   private uniforms: Record<string, THREE.IUniform>;
   private environments = new Map<WeatherName, THREE.Texture>();
@@ -363,13 +339,8 @@ export class Painter {
     };
     this.passes.develop.toneMapped = false;
 
-    const drop = new THREE.InstancedBufferGeometry().copy(new THREE.PlaneGeometry(1, 1) as unknown as THREE.InstancedBufferGeometry);
-    drop.instanceCount = DROPS;
-    drop.setAttribute("seed", new THREE.InstancedBufferAttribute(Float32Array.from({ length: DROPS * 4 }, (_, i) => (Math.sin(i * 127.1 + 3.7) * 43758.5453) % 1).map(Math.abs), 4));
-    this.falling = new THREE.Mesh(drop, new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: FALLING_VERTEX.replace("attribute vec4", "in vec4"), fragmentShader: FALLING_FRAGMENT, uniforms: u, depthTest: false, depthWrite: false, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor }));
-    this.falling.frustumCulled = false;
-    this.falling.layers.set(RAIN_LAYER);
-    air.add(this.falling);
+    this.rain = createRain(u);
+    air.add(...this.rain.meshes);
   }
 
   /** Looks down on the still parts of the city once, to know what is under a roof. */
@@ -532,7 +503,7 @@ export class Painter {
       eye.layers.mask = mask;
       this.draw(passes.compose, first);
     }
-    this.falling.visible = shared.uRain.value > 0;
+    this.rain.setVisible(shared.uRain.value > 0);
     renderer.setRenderTarget(first);
     if (costs.pass("air")) renderer.render(this.air, eye);
     if (costs.pass("motion")) this.draw(passes.motion, second);
