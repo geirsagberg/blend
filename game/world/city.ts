@@ -1,7 +1,7 @@
 // Lays out the city around the route as plain data: terraces on tall piers, brick streets and steam mains
 // below. The hills on both sides are in `hills.ts`. Everything stands on something: `floorAt` finds what is under a pier. What is laid out here is both
 // drawn and solid, so nothing can look firm and give way. No rendering here.
-import { MathUtils, Matrix4, Quaternion, Vector3 } from "three";
+import { Box2, MathUtils, Matrix4, Quaternion, Vector2, Vector3 } from "three";
 import { FLOAT_SHAPES, layOutFloats } from "./floats";
 import { HILL_SHAPES, groundAt, layOutHills } from "./hills";
 import { overlap } from "../movement/overlap";
@@ -238,6 +238,7 @@ function layOut() {
       trim("zinc", boxAt(x + s * (half.x + 0.02), y, z, 0.06, 0.32, half.z * 2 + 0.1), boxAt(x + s * (half.x + 0.05), y - 0.32, z, 0.1, 0.03, half.z * 2 + 0.1));
       if (half.y > 1.2) trim("zinc", boxAt(x, y, z + s * (half.z + 0.02), half.x * 2, 0.32, 0.06), boxAt(x, y - 0.32, z + s * (half.z + 0.05), half.x * 2, 0.03, 0.1));
       if (half.x < 6) continue;
+      if (s > 0) for (let dz = 6 - half.z; dz < half.z; dz += 6) trim("grating", boxAt(x, y + .013, z + dz, half.x * 2, .018, .029));
       trim("grating", boxAt(x + s * (half.x - 3), y + 0.014, z, 0.16, 0.03, half.z * 2 - 1));
       for (let along = 4 - half.z; along < half.z; along += 8) {
         mark(GRATE, x + s * (half.x - 3), y + 0.016, z + along, 0.4, 0.4, 0, true);
@@ -370,6 +371,28 @@ function layOut() {
   for (const [x, y, z] of [[5.8, 40, 7], [-5, 40, -13], [11, 40, -12], [-6.8, 39, -44], [5.5, 41, -56]]) gather(x, y, z);
   stroll(new Vector3(3.6, 40, 16), new Vector3(3.6, 40, -6.5));
   stroll(new Vector3(-4.6, 39, -46), new Vector3(4.9, 39, -34));
+  put("touchline", { x: 0, y: 38, z: -84 });
+  put("bench", { x: 12.43, y: 38.01, z: -75.8, turn: -Math.PI / 2 });
+  put("chess-shade", { x: 5.61, y: 40.05, z: 20 });
+  put("cycle", { x: -6.19, y: 40, z: -16, turn: Math.PI / 2 });
+  put("yard-cart", { x: -6.64, y: 40, z: 23.7, turn: .18 });
+  // A row of cells along the rail feeds the light over the stair.
+  for (let i = 0; i < 4; i++) {
+    const z = 19.6 + i * 1.83;
+    trim("zinc", boxAt(-8.04, 41.2, z, 1.03, .086, 1.79));
+    trim("cells", boxAt(-8.04, 41.212, z, .96, .025, 1.72));
+    trim("steel", boxAt(-8.04, 41.12, z, 1.49, .09, .06));
+  }
+  trim("cable", boxAt(-8.37, 41.04, 23.51, .046, .046, 9.41));
+  // Chalk hopscotch beside the washing.
+  for (let i = 0; i < 7; i++) {
+    const z = -41.2 - i * .56;
+    const wide = i === 2 || i === 5 ? 1.1 : .55;
+    trim("cream", boxAt(4.4, 39.007, z + .28, wide, .012, .024));
+    for (const s of [-1, 1]) trim("cream", boxAt(4.4 + s * wide / 2, 39.007, z, .024, .012, .56));
+    if (wide > 1) trim("cream", boxAt(4.4, 39.007, z, .024, .012, .56), boxAt(4.4, 39.007, z - .28, wide, .012, .024));
+  }
+  trim("cream", boxAt(4.4, 39.007, -44.84, .55, .012, .024));
   put("goal", { x: 11.4, y: 38, z: -84, turn: Math.PI / 2 });
   put("goal", { x: -11.4, y: 38, z: -84, turn: -Math.PI / 2 });
   for (const [x, y, z, turn] of [[0, 45.2, -17.5, 0.12], [1, 44.6, -40, -0.2]]) {
@@ -395,7 +418,26 @@ function layOut() {
     }
     carry(slab);
     put("solar-fan", { x: x * 1.04, y: top, z: z + deep * 0.22, turn: Math.atan2(-x, 120) * 0.6, scale: fan });
-    for (let i = 0; i < 9; i++) put("tree", { x: x + (roll() - 0.5) * (wide - 5), y: top, z: z + (roll() - 0.5) * (deep - 5), turn: roll() * 6, scale: 0.8 + roll() * 0.5 });
+    // Trees that grow close together share one bed. Keep the trunks exactly where they stand.
+    const beds: Box2[] = [];
+    for (let i = 0; i < 9; i++) {
+      const tx = x + (roll() - .5) * (wide - 5), tz = z + (roll() - .5) * (deep - 5);
+      put("tree", { x: tx, y: top, z: tz, turn: roll() * 6, scale: .8 + roll() * .5 });
+      const bed = new Box2().expandByPoint(new Vector2(tx, tz)).expandByScalar(1.16);
+      for (let j = beds.length - 1; j >= 0; j--) {
+        if (!bed.intersectsBox(beds[j])) continue;
+        bed.union(beds.splice(j, 1)[0]);
+        j = beds.length;
+      }
+      beds.push(bed);
+    }
+    for (const { min: { x: left, y: back }, max: { x: right, y: front } } of beds) {
+      const cx = (left + right) / 2, cz = (back + front) / 2;
+      trim("soil", boxAt(cx, top + .19, cz, right - left, .2, front - back));
+      for (const side of [left, right]) trim("limestone", boxAt(side, top + .25, cz, .19, .26, front - back + .19));
+      for (const end of [back, front]) trim("limestone", boxAt(cx, top + .25, end, right - left - .19, .26, .19));
+      trim("steel", boxAt(left + .24, top + .226, cz, .042, .04, front - back));
+    }
     for (let i = 0; i < deep / 2 - 1; i++) for (const s of [-1, 1]) put("bush", { x: x + s * (wide / 2 - 0.3), y: top + 1, z: z - deep / 2 + 1.5 + i * 2, turn: (s * Math.PI) / 2, scale: 0.9 + roll() * 0.4 });
   }
 

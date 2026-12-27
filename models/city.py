@@ -145,12 +145,15 @@ def goal():
         part.beam((x, 0, 0), (x, 0, 2.1), 0.11, "ceramic")
         part.beam((x, 0, 2.1), (x, -1.2, 0), 0.05, "ceramic")
     part.beam((-2.2, 0, 2.1), (2.2, 0, 2.1), 0.11, "ceramic")
-    for i in range(13):
-        x = -2.2 + 4.4 * i / 12
-        part.beam((x, 0, 2.1), (x, -1.2, 0), 0.02, "cream")
-    for i in range(1, 6):
-        t = i / 6
-        part.beam((-2.2, -1.2 * t, 2.1 * (1 - t)), (2.2, -1.2 * t, 2.1 * (1 - t)), 0.02, "cream")
+    def net(x, t):
+        sag = (1 - (x / 2.2) ** 2) * 4 * t * (1 - t)
+        return (x, -1.2 * t - .38 * sag, 2.1 * (1 - t) - .15 * sag)
+
+    for i in range(21):
+        x = -2.2 + .22 * i
+        part.tube([net(x, j / 10) for j in range(11)], .009, "cream", 4, caps=False)
+    for j in range(1, 11):
+        part.tube([net(-2.2 + .22 * i, j / 10) for i in range(21)], .009, "cream", 4, caps=False)
     return part.build()
 
 

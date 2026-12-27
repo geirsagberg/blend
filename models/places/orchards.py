@@ -113,6 +113,10 @@ def tree(seed, distance="middle"):
     for c, _ in lobes:
         p.tube(bezier(fork - Vector((0, 0, .1)), fork + Vector((c.x * .5, c.y * .5, .1)), fork.lerp(c, .6), c, 3), [.085, .065, .045, .02], "orchards_bark", 6, caps=False)
     if distance == "near":
+        for i in range(6):
+            p.at(rz=i * 2.4)
+            p.tube([(.06, 0, .21), (.19, 0, .085), (.35, .08, .052), (.45 + i * .03, .06, .01)], [.09, .07, .043, .014], "orchards_bark", 5, caps=False)
+        p.at()
         crown(p, rng, lobes, 3600, 26, .25, True)
     elif distance == "middle":
         crown(p, rng, lobes, 1000, 26, .42)
@@ -201,6 +205,75 @@ def shed():
         p.tube([(x, y, 3.9), (x, y, 2.7)], .018, "orchards_steel", 6)
         p.tube([(x, y, 2.65), (x, y, 2.85)], [.32, .09], "brass")
         p.blob((x, y, 2.64), (.25, .25, .058), "lamp")
+    return p.build()
+
+
+def picking():
+    """A tripod ladder, a willow basket and the pruning saw."""
+    p = Part("picking")
+    for s in SIDES:
+        p.beam((s * .42, 0, 0), (s * .2, .74, 2.6), .065, "orchards_pine")
+    for i in range(1, 10):
+        t = i / 10
+        p.box((0, .74 * t, 2.6 * t), (.89 - .44 * t, .11, .046), "orchards_timber")
+    p.beam((0, .74, 2.34), (0, 1.65, .7), .07, "orchards_pine")
+    p.box((0, .74, 2.34), (.52, .12, .1), "orchards_enamel")
+    p.at(.67, .14, 0, rz=.42)
+    p.tube([(0, 0, .01), (0, 0, .34)], [.2, .285], "orchards_pine", 15, caps=False)
+    for i in range(6):
+        z = .04 + .059 * i
+        p.tube([(0, 0, z), (0, 0, z + .019)], .22 + z * .24, "wood", 15, caps=False)
+    p.tube([(.27 * math.cos(i * math.pi / 12), 0, .33 + .29 * math.sin(i * math.pi / 12)) for i in range(13)], .018, "wood", 5)
+    p.blob((0, 0, .245), (.26, .26, .083), "orchards_shade", rings=4, sides=10)
+    rng = random.Random(67)
+    for i in range(19):
+        r = .049 * math.sqrt(i)
+        p.blob((r * math.sin(i * 2.4), r * math.cos(i * 2.4), .38 - r * .31), (.055, .055, .057), "orange" if i % 3 else "orchards_fruit", rings=4, sides=7)
+    for i in range(6):
+        p.blob((rng.uniform(-1.3, .6), rng.uniform(-.74, -.36), .054), (.055, .055, .057), "orange", rings=4, sides=7)
+    p.at(-.33, .22, .805, rz=.12)
+    p.box((0, 0, 0), (.21, .07, .04), "livery")
+    p.box((.29, 0, 0), (.4, .056, .006), "zinc")
+    for i in range(16):
+        x = .11 + i * .023
+        p.add([(x, -.025, 0), (x + .012, -.047, 0), (x + .023, -.025, 0)], [(0, 1, 2)], "zinc")
+    return p.build()
+
+
+def apiary():
+    p = Part("hives")
+    for i in range(3):
+        p.at(i * .91, .12 * i, 0, rz=.13 * i)
+        for x in (-.22, .22):
+            p.box((x, 0, .15), (.09, .57, .3), "wood")
+        for j in range(3):
+            z = .41 + j * .235
+            p.box((0, 0, z), (.6, .59, .226), ("orchards_enamel", "orchards_pine", "cream")[(i + j) % 3])
+            p.box((0, -.303, z), (.19, .026, .041), "wood")
+        p.box((0, -.085, .28), (.66, .78, .06), "wood")
+        p.box((0, 0, 1.04), (.7, .69, .085), "zinc")
+    return p.build()
+
+
+def irrigation():
+    """A gate valve on the riser from below the paving."""
+    p = Part("irrigation")
+    p.tube([(0, 0, -.72), (0, 0, .02), (0, .25, .02)], .047, "orchards_enamel", 8)
+    p.tube([(0, 0, -.02), (0, 0, .185)], [.095, .045], "collar", 9)
+    p.tube([(.142 * math.cos(i * math.pi / 8), .142 * math.sin(i * math.pi / 8), .19) for i in range(17)], .018, "livery", 5)
+    for a in (0, math.pi / 2):
+        p.beam((-.14 * math.cos(a), -.14 * math.sin(a), .19), (.14 * math.cos(a), .14 * math.sin(a), .19), .023, "livery")
+    return p.build()
+
+
+def creeper():
+    p = Part("creeper")
+    rng = random.Random(74)
+    for i in range(7):
+        at = Vector((rng.uniform(-.37, .37), -.05, 0))
+        for j in range(rng.randrange(10, 38)):
+            leaf(p, at, Vector((rng.uniform(-1, 1), -.43, rng.uniform(-.65, .28))), rng, rng.uniform(.18, .34), "orchards_shoot" if j % 5 == 0 else "orchards_citrus")
+            at += Vector((rng.uniform(-.05, .05), 0, -.09))
     return p.build()
 
 
@@ -398,6 +471,10 @@ def carrier():
 
 
 MODELS = {
+    "orchards-picking": picking,
+    "orchards-creeper": creeper,
+    "orchards-apiary": apiary,
+    "orchards-valve": irrigation,
     "orchards-fan": fan,
     "orchards-shed": shed,
     "orchards-pier": pier,

@@ -41,6 +41,9 @@ const BASTIONS = [[-26, -9, 41, 58], [14.5, 28, 36, 51]];
 
 const shapes: Record<string, Shape[]> = {
   "station-hall": [
+    solid("wood", -12, -10.88, FLOOR, FLOOR + 2.63, -6.24, -1.28),
+    solid("wood", -10.9, -10.49, FLOOR + .98, FLOOR + 1.08, -4.69, -1.44),
+    ...[-7.2, -28.8].map((n) => solid("station_iron", -8.07, -3.93, 4.025, 5.975, n - .13, n + .13)),
     solid("station_brick", -13, -12, -1, 7, BACK - 3.6, 0),
     solid("station_brick", 8, 9, -1, 7, BACK - 3.6, 0),
     solid("station_brick", -12, -3.1, -1, 13, BACK - 3.6, BACK),
@@ -60,7 +63,12 @@ const shapes: Record<string, Shape[]> = {
     solid("steel", 10.4, 10.5, FLOOR, FLOOR + 1.05, 4, 24),
     solid("steel", 6.3, 10.5, FLOOR, FLOOR + 1.05, 23.85, 23.95),
   ],
-  "station-track": [solid("gravel", -2.2, 6.3, -1.2, -0.22, BACK - 3.9, 26), solid("steel", 2.9, 5.5, -0.2, 1.3, 20.1, 20.9)],
+  "station-track": [
+    solid("gravel", -2.2, 6.3, -1.2, -0.22, BACK - 3.9, 26),
+    solid("steel", 2.9, 5.5, -0.2, 1.3, 20.1, 20.9),
+    solid("station_iron", 6.83, 7.21, FLOOR, FLOOR + 4, 17.81, 18.19),
+    solid("station_iron", 6.88, 7.16, FLOOR + 3.76, FLOOR + 4.04, 15.3, 18),
+  ],
   "station-base": [
     solid("concrete", 8.2, 11.2, -16, -0.3, 0, 26),
     solid("concrete", -13, 11, -16, -0.9, 0, 26),
