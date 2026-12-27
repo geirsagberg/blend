@@ -268,10 +268,12 @@ def wall_lantern(part, x, z, out=0.58, emit_power=1.15):
 def shutter_pair(part, x, z, w, h, mat="door_green", ajar=0.0):
     """A pair of louvered wooden shutters hinged on either side of a window."""
     sw = min(w * 0.48, 0.56)
+    frame = part.matrix.copy()
     for s in (-1, 1):
         angle = ajar * s if s > 0 else 0.0
         hx = x + s * (w / 2 + 0.04)
         part.at(hx, -0.06, z, rz=angle)
+        part.matrix = frame @ part.matrix
         cx = s * (sw / 2 + 0.02)
         part.box((cx, 0, 0), (sw, 0.055, h - 0.04), mat)
         part.box((cx, -0.02, 0), (sw - 0.08, 0.04, h - 0.16), "timber")
@@ -281,7 +283,7 @@ def shutter_pair(part, x, z, w, h, mat="door_green", ajar=0.0):
             part.box((cx, -0.036, sz), (sw - 0.1, 0.032, 0.065), mat)
         for hz in (-h * 0.34, h * 0.34):
             part.box((s * 0.08, -0.035, hz), (0.16, 0.02, 0.035), "iron")
-        part.at()
+        part.matrix = frame
 
 
 def window_box(part, x, z_sill, w, seed=0):

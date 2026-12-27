@@ -752,10 +752,22 @@ def shop(part, y0, y1, high, seed, hood_=None, face=WEST, gable=False):
         end = high if k == floors - 1 else z + 3.1
         wall(part, face, 0, math.pi / 2, y0, y1, z, end, [(y0 + long * (i + 0.5) / count, w, z + 0.75, z + 2.0, rng.choice([0.12, w / 2, 0.3]), "window") for i in range(count)], 0.35, mat, seed=seed * 7 + k, plain=True)
         stone(part, face - 0.2, face + 0.1, y0, y1, z - 0.1, z + 0.08, "limestone")
+    # The back stands on the lower lane, two meters under the street, with a door for deliveries.
+    back, foot = face - 10, -2.2
+    for y in (y0, y1 - 0.4):
+        stone(part, back + 0.4, face - 0.4, y, y + 0.4, foot, high, mat)
+    wall(part, back, 0, -math.pi / 2, -y1, -y0, foot, 0.9, [(-y0 - long * 0.3, 1.3, foot + 0.22, -0.1, 0.3, "door"), (-y0 - long * 0.7, 1.0, -0.95, -0.2, 0.2, "window")], 0.4, seed=seed + 60, plain=True)
+    stone(part, back - 0.5, back + 0.1, y0 + long * 0.3 - 0.9, y0 + long * 0.3 + 0.9, foot, foot + 0.2, "limestone")
+    stone(part, back - 0.1, back + 0.1, y0, y1, 0.82, 1.0, "limestone")
+    count = 3 if long > 8.5 else 2
+    levels = [0.9 + (high - 0.9) * k / (floors + 1) for k in range(floors + 2)]
+    for k, (z, end) in enumerate(zip(levels, levels[1:])):
+        wall(part, back, 0, -math.pi / 2, -y1, -y0, z, end, [(-y0 - long * (i + 0.5) / count, 1.0, z + 0.8, z + 2.0, 0.14, "window") for i in range(count)], 0.35, mat, seed=seed * 9 + k, plain=True)
     cornice(part, face - 10, face, y0, y1, high, 0.28, 0.45)
     if gable:
         mid = (y0 + y1) / 2
-        part.add([(face, y0, high + 0.45), (face, y1, high + 0.45), (face, mid, high + 3.2)], [(0, 1, 2)], mat)
+        for x in (face, back):
+            part.add([(x, y0, high + 0.45), (x, y1, high + 0.45), (x, mid, high + 3.2)], [(0, 1, 2)], mat)
         for a in (y0, y1):
             part.add([(face + 0.3, a, high + 0.4), (face - 10, a, high + 0.4), (face - 10, mid, high + 3.3), (face + 0.3, mid, high + 3.3)], [(0, 1, 2, 3)], "copper")
     else:

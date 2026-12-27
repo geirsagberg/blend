@@ -782,7 +782,14 @@ def cottage(seed, w, h, d, lit=2):
 
     wall_mat = "timber" if seed % 2 else "brick"
     wall(part, -w / 2, w / 2, 0, h, holes, wall_mat, 0.38)
-    part.box((0, d - 0.2, h / 2), (w - 0.8, 0.4, h), wall_mat)
+    # The back looks down on the lower road.
+    part.at(0, d, 0, rz=math.pi)
+    rear = [sash(part, x * w, 2.0, 1.0, 1.35, lit=(i + seed) % 2 == 0, columns=2, rows=3, seed=seed + 80 + i) for i, x in enumerate((-0.3, 0.02, 0.32))]
+    if h > 5.5:
+        rear += [sash(part, x * w, 5.1, 0.95, 1.3, lit=(i + seed) % 3 == 0, columns=2, rows=3, shutters=paint if i else None, seed=seed + 90 + i) for i, x in enumerate((-0.26, 0.24))]
+    wall(part, -w / 2 + 0.4, w / 2 - 0.4, 0, h, rear, wall_mat, 0.4)
+    pipe_down(part, w * 0.17, h, out=0.16)
+    part.at()
     wall(part, -w / 2, w / 2, 0, 0.65, holes, "stone_dark", 0.34, -0.2)
     pipe_down(part, -w / 2 + 0.22, h, out=0.16, x_eaves0=-w / 2 - 0.1, x_eaves1=w / 2 + 0.1)
     fronts.stovepipe(part, w / 2 - 0.55, 2.8, h + 1.2, elbow=(seed % 2 == 0), out=0.18)
