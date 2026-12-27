@@ -13,11 +13,12 @@ import { drawHouses } from "./houses.draw";
 import { fronts } from "./houses";
 import { orchardLine } from "./level";
 import { REACHES } from "./detail";
-import { boxGeometry, load, scatter, shadowOf, stand } from "./models";
+import { drawBirds } from "./birds.draw";
+import { boxGeometry, scatter, shadowOf, stand } from "./models";
 import { drawPeople } from "./people.draw";
 import { plantings } from "./plantings";
 import { drawPlants } from "./plants.draw";
-import { matrixAt, random } from "./place";
+import { matrixAt } from "./place";
 import { drawPlaces } from "../places/draw";
 import { drawSea } from "./sea";
 import { drawTrains } from "./trains.draw";
@@ -67,7 +68,7 @@ export async function buildWorld() {
   const trains = await drawTrains(new Map([...city.spots].filter(isTrain)));
   world.add(...trains.world);
   air.add(...trains.air);
-  const birds = await flock();
+  const birds = await drawBirds();
   // The orchard line: a bright cable for Pom, and crates that travel slowly along the other.
   const cable = (at: (distance: number, out: THREE.Vector3) => THREE.Vector3, length: number, radius: number, surface: string) => {
     const path = new THREE.CatmullRomCurve3(Array.from({ length: 161 }, (_, i) => at((i / 160) * length, new THREE.Vector3())));
@@ -79,7 +80,7 @@ export async function buildWorld() {
   const count = Math.floor(crates.length / 34);
   const carriers = await scatter("fruit-carrier", Array.from({ length: count }, () => new THREE.Matrix4()));
   world.add(cable(ride.at, ride.length, 0.07, "rail"), cable(crates.at, crates.length, 0.045, "ink"), carriers.group);
-  world.add(birds.mesh, people.group);
+  world.add(birds.group, people.group);
 
   const floating = await drawFloats();
   world.add(...floating.world);
@@ -199,32 +200,6 @@ function steam(vents: Vent[]) {
           mesh.setMatrixAt(slot, matrix);
           setInfo(slot, life, v * 1.7 + i * 2.4);
         }
-      });
-      mesh.instanceMatrix.needsUpdate = true;
-    },
-  };
-}
-
-async function flock() {
-  const roll = random(31);
-  const count = 40;
-  const birds = Array.from({ length: count }, () => ({ x: (roll() - 0.5) * 40, y: (roll() - 0.5) * 9, z: roll() * 36, beat: roll() * 6 }));
-  const model = await load("bird");
-  let geometry: THREE.BufferGeometry | undefined;
-  model.traverse((node) => {
-    if (node instanceof THREE.Mesh) geometry = node.geometry;
-  });
-  const mesh = new THREE.InstancedMesh(geometry!, paint("ink", { own: true }), count);
-  mesh.frustumCulled = false;
-  return {
-    mesh,
-    update(time: number) {
-      // The flock circles the first terraces.
-      const angle = time * 0.13;
-      const spin = matrixAt({ x: -4 + Math.sin(angle) * 62, y: 60 + Math.sin(time * 0.3) * 5, z: -70 + Math.cos(angle) * 88, turn: angle + Math.PI / 2 });
-      birds.forEach((b, i) => {
-        const flap = Math.sin(time * 11 + b.beat);
-        mesh.setMatrixAt(i, spin.clone().multiply(matrixAt({ x: b.x, y: b.y + flap * 0.12, z: b.z, scale: 1.7 })).multiply(new THREE.Matrix4().makeScale(1, 1 + flap * 2.6, 1)));
       });
       mesh.instanceMatrix.needsUpdate = true;
     },
