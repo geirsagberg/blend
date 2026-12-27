@@ -6,6 +6,7 @@ import math
 import random
 from functools import partial
 
+from doors import entrance
 from kit import PALETTE, Part, bezier, rounded_path
 from mathutils import Vector
 
@@ -252,13 +253,7 @@ def pottery_window(part, x, z, w, h):
 
 
 def door(part, x, w=1.3, h=2.5, z=0.0, lit=True):
-    part.box((x, 0.28, z + h * 0.42), (w, 0.08, h * 0.84), "timber")
-    part.box((x, 0.3, z + h * 0.92), (w, 0.02, h * 0.16), "amber" if lit else "night")
-    part.box((x, 0.22, z + h * 0.84), (w, 0.12, 0.08), "iron")
-    for s in (-1, 1):
-        part.box((x + s * (w / 2 + 0.12), -0.04, z + h / 2), (0.24, 0.3, h), "stone_dark")
-    part.box((x, -0.06, z + h + 0.14), (w + 0.7, 0.36, 0.28), "stone_dark")
-    part.box((x + w * 0.36, 0.22, z + 1.05), (0.05, 0.08, 0.2), "brass")
+    entrance(part, x, z, w, h, "home" if w < 2 else "works", lit)
     return (x - w / 2, x + w / 2, z, z + h)
 
 
@@ -364,7 +359,7 @@ def workshop_arches():
     wall(part, -w / 2, w / 2, 0, h, holes)
     shell(part, w, h, d)
     gables(part, [(7.5, 14.9, 5.2), (-7.5, 14.9, 4.2)], h, d)
-    part.box((0, -0.06, 0.45), (w, 0.36, 0.9), "stone_dark")
+    wall(part, -w / 2, w / 2, 0, 0.9, holes, "stone_dark", 0.36, -0.24)
     course(part, w, 6.9, 0.34, 0.2)
     # Riveted columns of painted steel carry the brick over the wide windows.
     for x in (14.6, 6.4, 3.4, -4.4, -9.4, -14.4):
@@ -410,7 +405,7 @@ def workshop_tower():
     flat_roof(part, w, h, d, 3)
     for z in (6.0 - 0.5, 13.6, 20.0, 26.0):
         course(part, w, z, 0.26 if z > 6 else 0.4)
-    part.box((0, -0.08, 0.5), (w, 0.4, 1.0), "stone_dark")
+    wall(part, -w / 2, w / 2, 0, 1.0, holes, "stone_dark", 0.4, -0.28)
     for x in (-9.9, 9.9):
         part.box((x, -0.12, h / 2), (0.7, 0.36, h), "brick")
     pipe_down(part, -6.9, h, 0.2)
@@ -445,8 +440,9 @@ def pottery():
         bars(part, x, z, ww, hh, 3, 4, y=-0.06)
         stone_around(part, x, z, ww, hh)
     part.at()
-    for z, high, out in ((7.7, 0.4, 0.36), (7.35, 0.24, 0.2), (0.4, 0.8, 0.2)):
+    for z, high, out in ((7.7, 0.4, 0.36), (7.35, 0.24, 0.2)):
         course(part, w, z, high, out)
+    wall(part, -w / 2, w / 2, 0, 0.8, lower, "stone_dark", 0.5, -0.25)
     gables(part, [(-5.9, 5.2, 2.7), (0.6, 7.8, 4.3), (6.5, 4.0, 2.5)], h, d)
     round_window(part, 1.1, h + 1.6, 0.6)
     for i in range(5):
@@ -540,7 +536,7 @@ def house(name, w, h, seed, roof, ground="stone", floors=None, d=17, lit=0.3, do
         holes.append(door(part, x, 1.8, 2.5, z=z))
     wall(part, -w / 2, w / 2, 0, h, holes)
     shell(part, w, h, d)
-    part.box((0, -0.06, 0.4), (w, 0.34, 0.8), "stone_dark")
+    wall(part, -w / 2, w / 2, 0, 0.8, holes, "stone_dark", 0.34, -0.23)
     if ground == "stone":
         for x in (-w / 2 + 0.35, w / 2 - 0.35):
             for i in range(8):

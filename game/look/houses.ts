@@ -17,13 +17,15 @@ export const baysIn = (front: number, wide: number) => Math.max(1, Math.floor((w
 
 const lookup = (key: "wide" | "ground") => Object.entries(BAYS).map(([front, bay]) => `style == ${front} ? ${bay[key].toFixed(2)} : `).join("") + "3.";
 
-export const HOUSE_VERTEX = { head: "in vec4 aFace, aHouse; out vec4 vFace; flat out vec4 vHouse;", tail: "vFace = aFace; vHouse = aHouse;" };
+export const HOUSE_VERTEX = { head: "in float aClosed; flat out int vClosed; in vec4 aFace, aHouse; out vec4 vFace; flat out vec4 vHouse;", tail: "vClosed = int(aClosed); vFace = aFace; vHouse = aHouse;" };
 
 export const HOUSE_HEAD = /* glsl */ `
 /** Meters along the wall and up from its foot, then its width and height. */
 in vec4 vFace;
 /** Which front it is, a number of its own, the color of its bricks, and how many of its rooms are awake. */
 flat in vec4 vHouse;
+// One bit per ground-floor bay. Leave the wall intact behind a door or raised paving.
+flat in int vClosed;
 
 /** Distance to the edge of an opening: half its width, its bottom, where its sides end, and how flat the arch over it is. */
 float opening(vec2 p, vec4 o) {
@@ -87,20 +89,16 @@ export const HOUSE_WALL = /* glsl */ `
       if (onStair) { o = vec4(.36, .5, 2.3, .36); grid = vec2(.36, .55); lit = step(.35, fract(seed * 71.)); power = .5; }
     }
   } else if (style == 2) {
-    float doors = floor(count * .5);
     o = vec4(.55, 1.05, 2.1, .6); grid = vec2(.37, .45); lit = step(1. - awake * .6, h);
-    if (hc < .22 && column != doors) o.x = 0.;
-    if (column == doors) { o = vec4(1., ground ? 0. : .05, 2.5, 99.); planks = true; lit = 0.; }
+    if (!ground && hc < .22) o.x = 0.;
   } else if (style == 3) {
     if (ground) { o = vec4(min(1.85, each * .5 - .6), 1.3, 4.3, .001); grid = vec2(.62, .7); works = true; lit = step(fract(seed * 13. + side * .29), .2 + awake * 3.); }
     else { o = vec4(each * .5 - .5, .75, 2.55, 99.); grid = vec2(.5, .6); lit = step(1. - awake, hash(vec3(storey, side, seed * 19.))); works = true; }
   } else if (style == 4) {
     if (!ground && storey >= topStorey) { o = vec4(each * .5 - .32, .7, 2.4, 99.); grid = vec2(.42, 1.7); lit = step(.55, hash(vec3(floor(column / 2.), side, seed * 47.))) ; works = true; power = .7; }
-    else if (ground && column == stair) { o = vec4(1.45, 0., 3.2, 99.); planks = true; }
-    // Halfway up a few arched windows light the stairs, and goods come in through doors of their own.
+    // Halfway up a few arched windows light the stairs.
     else if (storey == max(1., floor(topStorey * .5))) {
-      if (column == stair) { o = vec4(1.2, .1, 2.6, 99.); planks = true; }
-      else { o = vec4(.72, .9, 1.95, .5); grid = vec2(.36, .45); lit = step(.45, h); }
+      o = vec4(.72, .9, 1.95, .5); grid = vec2(.36, .45); lit = step(.45, h);
     }
     // The other floors only need air. Some of their small windows were bricked up when the walls grew warm.
     else if (!ground && count > 1.) { o = vec4(.42, 1.25, 2.05, .5); grid = vec2(.42, .4); sealed = h < .34; lit = step(1. - awake * .5, fract(h * 31.)); }
@@ -113,6 +111,7 @@ export const HOUSE_WALL = /* glsl */ `
   } else if (style == 6) { x = f.x - wide * .5; y = f.y; o = vec4(wide * .5 - .12, .5, high - .16, 99.); grid = vec2(.62, .85); works = true; lit = step(.72 - awake * 2., fract(seed * 61.)); power = .8; }
   else if (style == 7) { x = f.x - wide * .5; y = f.y; o = vec4(wide * .5 - .17, .22, high - .3, 99.); grid = vec2(.45, .55); h = fract(seed * 61.); lit = step(1. - awake * 1.3, h); }
   else if (hc < .4 && !ground) { o = vec4(1.1, .7, 2.2, 1.4); }
+  if (ground && (vClosed & (1 << int(column))) != 0) o.x = 0.;
   if (style < 5 && foot + tall > high + .1) o.x = 0.;
 
   // Between its piers a plain wall is thinner, in tall panels under a row of small arches.
