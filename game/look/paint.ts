@@ -623,6 +623,13 @@ ${LEAVES}  #ifndef NO_DISCARD
 #elif KIND == 11 // painted, printed or stained onto something else. Soft edges thin out in a fine grain.
   vec4 mark11 = texture(uMap, vCloth);
   vec2 cell11 = vCloth * 4., at11 = fract(cell11);
+  if (floor(cell11) == vec2(0., 0.)) {
+    // Runoff scours the iron rim and bars. The slots stay dark.
+    float iron11 = smoothstep(.025, .17, mark11.g);
+    mark11.rgb += vec3(.31, .32, .32) * iron11;
+    roughHere = mix(roughHere, .38, iron11);
+    metalHere = .32 * iron11;
+  }
   if (floor(cell11) == vec2(1., 1.)) {
     // Rust that water has carried away from iron: a thin brown stain in threads, which wanders a little and fades out.
     float down11 = 1. - at11.y, own11 = (vWorld.x + vWorld.y * .3 + vWorld.z) * .2;
