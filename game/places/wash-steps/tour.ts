@@ -43,6 +43,6 @@ export const throughTheArch = (first = 0.55, second = 0.8): Leg[] => [
   ...onward,
 ];
 
-const tour = (legs: Leg[]): Tour => ({ start: [2.4, 38, -80], length: 11, createBot: () => follow(legs, -0.1, 0) });
+const tour = (legs: Leg[]): Tour => ({ start: [2.4, 38, -80], length: 9, createBot: () => follow(legs, -0.1, 0) });
 export const washSteps = tour(intoTheWashrooms());
 export const underWashSteps = tour(throughTheArch());
