@@ -64,12 +64,21 @@ float swell_(vec2 xz, float t) {
   // The groups travel with the waves and bend their crests. Over sand they fall into line.
   vec2 wild = mix(cloud(vec3(xz * .11, w.y * .04 - t * .16)).rg, vec2(.62), .75 * to.z), group = smoothstep(.25, .75, wild);
   w += (wild - .5) * 13.;
+  // High waves come in sets, with calmer water between them. In the duct of the fan works they are always high.
+  float set = .5 + .5 * sin(w.y * .031 + w.x * .009 - t * .093 + 2. * sin(w.x * .017 - w.y * .006 + t * .01));
+  set = mix(mix(.68, 1.14, set), 1., smoothstep(48., 20., fromShaft(xz).y));
   float h = 1.55 * mix(.25, 1., group.r) * ridge(w.y * .115 + w.x * .03 - t * .46)
     + 1.15 * mix(1., .15, group.r) * ridge(w.y * .135 - w.x * .095 - t * .52 + 1.)
     + .75 * mix(.2, 1., group.g) * ridge(w.y * .17 + w.x * .19 - t * .66);
+  h *= set;
   // Steep rock throws them back, and they meet the ones that follow.
   if (to.w > 0.) h += .9 * to.w * (ridge(w.y * .15 + w.x * .06 + t * .58) - .3);
   return h + (cloud(vec3(xz * .26, t * .3)).r - .5) * (1. - .6 * to.z) - .85;
+}
+/** The foam a breaker leaves behind on its way over sand, from 1 right behind the crest to 0 when the next one comes. Some stretches of each wave leave none. */
+float trail(vec2 w, float t) {
+  float waves_ = (t * .46 - (w.y + 1.5) * .115 - (w.x + 1.5) * .03) / 3.14159;
+  return (1. - fract(waves_)) * smoothstep(.35, .6, cloud(vec3(w.x * .07, 3.7 * floor(waves_), 1.)).r);
 }
 float chop(vec2 xz, float t) { return .5 * (cloud(vec3(xz * .8 - WIND * t * .8, t * .5)).g - .5) + .17 * (cloud(vec3(xz * 2.6 - WIND * t * 1.2, t)).r - .5); }
 /** The height of the sea in meters over still water, for a swell of that shape. A high sea also stands higher. */
@@ -104,7 +113,7 @@ float foamAt(vec2 xz, float t, float crest, float high, float away, out float gr
     float old = t / 20.;
     a = waves(xz - tide * 20. * fract(old)).xy + 17. * floor(old); b = waves(xz - tide * 20. * fract(old + .5)).xy + 17. * floor(old + .5) + 37.;
     float line = mix(LINE(a), LINE(b), abs(2. * fract(old) - 1.));
-    lines *= smoothstep(.02 + .10 * line, .10 * line, thread) * smoothstep(0., .3, line);
+    lines *= .8 * smoothstep(.02 + .11 * line, 0., thread) * smoothstep(0., .5, line) * mix(.6, 1., crest);
   }
   return max(max(max(web, threads), lines) * .8, smoothstep(.10, .42, body) * (.55 + .45 * crumb));
 }

@@ -717,7 +717,7 @@ ${LEAVES}  #ifndef NO_DISCARD
   vec2 q30 = fromShaft(vWorld.xz); vec4 chart30 = chart(vWorld.xz);
   if (chart30.b < .5 || inDuct(q30) > turns(gl_FragCoord.xy)) discard;
   float away30 = length(vViewPosition), high30 = runs(q30, chart30.r), near30 = smoothstep(260., 30., away30), step30 = .16 + away30 * .004;
-  #define HEIGHT30(xz, shape) (height_(xz, shape, high30) + (near30 > 0. ? near30 * detail(xz, uTime, high30) : 0.))
+  #define HEIGHT30(xz, shape) (height_(xz, shape, high30) + (near30 > 0. ? near30 * detail(xz, uTime, high30) : 0.) + (away30 < 50. ? .05 * smoothstep(50., 10., away30) * cloud(vec3(xz * 4.5 - WIND * uTime * .9, uTime * 1.2)).r : 0.))
   float crest30 = swell_(vWorld.xz, uTime);
   float level30 = HEIGHT30(vWorld.xz, crest30);
   vec2 east30 = vWorld.xz + vec2(step30, 0.), south30 = vWorld.xz + vec2(0., step30);
@@ -730,8 +730,10 @@ ${LEAVES}  #ifndef NO_DISCARD
   diffuseColor.rgb *= 1. - .75 * maw30;
   float depth30 = (chart30.a * 255. - 32.) / 64. + vWorld.y - STILL;
   // Waves break over the shallows.
-  float surf30 = smoothstep(.4, .9, waves(vWorld.xz).z) * smoothstep(.05, .4, depth30);
-  float shore30 = smoothstep(.25, 1., chart30.g) * mix(.35, 1., uSea), grit30, foam30 = foamAt(vWorld.xz, uTime, smoothstep(0., .9, crest30) * mix(mix(.45, 1., high30), 1.3 * uSea, surf30) + .7 * shore30, high30, away30, grit30);
+  vec4 to30 = waves(vWorld.xz);
+  float surf30 = smoothstep(.4, .9, to30.z) * smoothstep(.05, .4, depth30);
+  float broken30 = max(smoothstep(0., .9, crest30) * mix(mix(.3, 1., high30), 1.3 * uSea, surf30), surf30 > 0. ? 1.3 * surf30 * uSea * trail(to30.xy, uTime) : 0.);
+  float shore30 = smoothstep(.25, 1., chart30.g) * mix(.35, 1., uSea), grit30, foam30 = foamAt(vWorld.xz, uTime, broken30 + .7 * shore30, high30, away30, grit30);
   // The last of the water is a clear film that ends in tongues. Foam lies along it only where a wave has just run up.
   float wash30 = smoothstep(.15, .02, depth30 + .11 * crest30 + .24 * (grit30 - .5));
   if (depth30 < .1 && away30 < 160.) {
@@ -740,14 +742,14 @@ ${LEAVES}  #ifndef NO_DISCARD
   }
   if (wash30 > 0.) wash30 *= mix(.25, 1., smoothstep(.40, .66, noise(vec3(q30 * .16, uTime * .09)))) * mix(.8, 1., uSea);
   float break30 = max(wash30, smoothstep(.12, .86, chart30.g) * (.72 + .28 * crest30));
-  // Close by, foam on the shore is a net of bubbles that tears as it thins.
-  float fresh30 = smoothstep(.84, 1.33, break30 * .8 + .78 * grit30), net30 = 1.;
-  if (fresh30 > 0. && away30 < 70.) {
+  float fresh30 = smoothstep(.84, 1.33, break30 * .8 + .78 * grit30);
+  foam30 = max(foam30, sqrt(fresh30) * (.4 + .55 * uSea));
+  // Close by, foam is a net of bubbles that tears as it thins.
+  if (foam30 > 0. && away30 < 70.) {
     vec2 run30 = q30 + .25 * vec2(sin(uTime * .5 + q30.y), cos(uTime * .4 + q30.x));
     float cell30 = min(abs(cloud(vec3(run30 * 2.6, uTime * .12)).r - .5), .75 * abs(cloud(vec3(run30 * 6.1 + 3., uTime * .2)).g - .5));
-    net30 = mix(smoothstep(.02 + .16 * fresh30, .004 + .10 * fresh30, cell30), 1., smoothstep(25., 70., away30));
+    foam30 *= mix(smoothstep(.03 + .26 * foam30, .01 + .18 * foam30, cell30), 1., smoothstep(25., 70., away30));
   }
-  foam30 = max(foam30, sqrt(fresh30) * net30 * (.4 + .55 * uSea));
   float shoal30 = smoothstep(2., 0., depth30);
   diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.040, .120, .115), vec3(.105, .118, .082) * (.7 + .6 * grit30), smoothstep(.35, 1., shoal30)), shoal30 * .85);
   // The mud shows through where it is shallow.
