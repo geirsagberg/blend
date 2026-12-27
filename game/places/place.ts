@@ -13,6 +13,8 @@ export type Place = {
   name: string;
   /** Its ground on the map: x from and to, then z from and to. The rest of the city stays out of it. */
   area: [number, number, number, number];
+  /** Where it reaches out onto the hills, as circles: x, z and radius. Nothing grows there. */
+  outside?: [x: number, z: number, radius: number][];
   /** The spots its paintings are seen from. `?place=` starts a game at the first. */
   views: Record<string, View>;
   /** How high its land lies, also a little beyond its area, where the hills run on from it. Without this they meet it with a plain slope. */

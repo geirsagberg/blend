@@ -104,7 +104,7 @@ const HAMLETS = [
 export function layOutHills({ build, trim, put, solid }: Tools) {
   const roll = random(1893);
   /** Where something stands already: a spot and the room it needs. */
-  const taken: [number, number, number][] = [];
+  const taken: [number, number, number][] = PLACES.flatMap(({ outside }) => outside ?? []);
   const isFree = (x: number, z: number, room: number) => taken.every(([tx, tz, r]) => Math.hypot(tx - x, tz - z) > r + room);
   const wild = (x: number, z: number, room = 4) => !placeAt(x, z, room, room) && fromBranch(x, z) > room + 7;
 

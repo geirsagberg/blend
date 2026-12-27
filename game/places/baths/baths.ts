@@ -50,6 +50,8 @@ export const baths: Place = {
   surfaces,
   name: "baths",
   area: [56, 116, -408, -225],
+  // The walled garden beds reach out onto the hill.
+  outside: [...Array.from({ length: 11 }, (_, i) => [122, -223 - i * 4, 5.5] as [number, number, number]), ...Array.from({ length: 14 }, (_, i) => [116.5, -296 - i * 4, 5] as [number, number, number])],
   views: {
     wide: { stand: [X - 0.6, WALK, Z + 24.2], yaw: -0.03, pitch: 0.14, weather: "clear" },
     eye: { stand: [X - 3.6, STREET, Z + 3.5], yaw: -0.076, pitch: 0.29, weather: "clear" },
