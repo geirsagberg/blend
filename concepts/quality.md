@@ -8,16 +8,16 @@ Edit freely. A number under **Geir** counts instead of the average, and a new ro
 
 | | What | Score | Astra | Neon | Geir | Worst flaw | Next step | State |
 | --: | --- | --: | --: | --: | --: | --- | --- | --- |
-| 1 | Where things meet: walls, ground, rocks, undersides | 2 | | 2 | | Edges read as cut in places; most walls have no footing course | A footing course under the plain walls | reworked |
-| 2 | Stairs, railings and ledges | 2 | | 2 | | The railing at the tunnel clips the kerb; handrails on the ship lack brackets | Brackets, and rails cut to fit | reworked |
-| 3 | Steam mains and pipes | 2 | | 2 | | Open pipe ends; a hose without a fitting blocks a ladder | Fittings at every end | reworked |
-| 4 | Sea and still water | 2 | | 2 | | The sea meets the mud in a hard ribbon of foam, without shallows | Let the water thin out over the mud | reworked |
-| 5 | Orchards | 2 | | 2 | | Tiled, flat gravel; boxy planters; oversized oranges | Loose stones, worn planters, smaller fruit | reworked |
-| 6 | Station | 2 | | 2 | | The platform is bare and flat | Joints, wear and signs of the crowd | reworked |
-| 7 | Paving, kerbs and drains | 2 | | 2 | | Wide streets meet the walls with hardly any kerb, gutter or drain | Kerbs, gutters and changes of stone | reworked |
-| 8 | Hillside homes | 2 | | 2 | | From the train the slope reads as one repeated grid of lit boxes | Break the grid, and give the rooms depth | reworked |
-| 9 | Plants, bushes and hillsides up close | 2 | | 2 | | Leaves are flat polygons, and the soil is smeared | Leaves with veins and thin edges; sharper soil | reworked |
-| 10 | Terraces and football pitch | 2.5 | 3 | 2 | | Flat turf and empty decks | Wear, drains, things people use | |
+| 1 | Stairs, railings and ledges | 2 | | 2 | | The railing at the tunnel clips the kerb; handrails on the ship lack brackets | Brackets, and rails cut to fit | reworked |
+| 2 | Station | 2 | | 2 | | The platform is bare and flat | Joints, wear and signs of the crowd | reworked |
+| 3 | Hillside homes | 2 | | 2 | | From the train the slope reads as one repeated grid of lit boxes | Break the grid, and give the rooms depth | reworked |
+| 4 | Plants, bushes and hillsides up close | 2 | | 2 | | Leaves are flat polygons, and the soil is smeared | Leaves with veins and thin edges; sharper soil | reworked |
+| 5 | Where things meet: walls, ground, rocks, undersides | 2.5 | 3 | 2 | | Bare earth in the wedge between the garden walls looks unfinished | Planting, stones and steps in leftover corners | reworked |
+| 6 | Sea and still water | 2.5 | 3 | 2 | | Parallel ripples in the mud are too regular | Break up the ripples | reworked |
+| 7 | Terraces and football pitch | 2.5 | 3 | 2 | | Flat turf and empty decks | Wear, drains, things people use | |
+| 8 | Steam mains and pipes | 3 | 4 | 2 | | The tunnel main looks new against old masonry | Soot and rust on the mains | reworked |
+| 9 | Orchards | 3 | 4 | 2 | | Identical black runoff stains repeat on neighboring planters | Vary the stains | reworked |
+| 10 | Paving, kerbs and drains | 3 | 4 | 2 | | Wide streets meet the walls with hardly any kerb or drain; the new gutters are too clean | Kerbs along the wide streets, and silt in the gutters | reworked |
 | 11 | Weir | 3 | | 3 | | Dark rock and cyan water stand in too regular stripes along the crest | A white, broken lip, and uneven strands | reworked |
 | 12 | Roofs | 3 | | 3 | | Chimneys stand on the felt without a step or flashing | Lead flashing around every chimney | reworked |
 | 13 | Harbor | 3 | | 3 | | Dark blocks with bright seams on the west quay, and a hard-edged puddle on the deck | Softer puddles, and a worn quay edge | reworked |
