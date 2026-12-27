@@ -130,9 +130,10 @@ function createTools() {
   const blocks: Box[] = [];
   /** The highest thing under a point, to stand a pier on. */
   const floorAt = (x: number, z: number, under: number) =>
-    [...route, ...blocks, ...PLACES.flatMap((place) => place.floors ?? [])].reduce((best, { center, half }) => {
+    [...route, ...blocks, ...PLACES.flatMap((place) => place.floors ?? [])].reduce((best, { center, half, turn }) => {
       const top = center.y + half.y;
-      return Math.abs(center.x - x) < half.x && Math.abs(center.z - z) < half.z && top < under - 1 ? Math.max(best, top) : best;
+      const at = new Vector3(x - center.x, 0, z - center.z).applyQuaternion(turn.clone().invert());
+      return Math.abs(at.x) < half.x && Math.abs(at.z) < half.z && top < under - 1 ? Math.max(best, top) : best;
     }, z < QUAY ? WATER - 8 : GROUND);
   const pier = (surface: string, x: number, top: number, z: number, width: number) => {
     const foot = floorAt(x, z, top);

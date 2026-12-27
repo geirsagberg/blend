@@ -168,7 +168,9 @@ function createMason({ build, trim, put, solid, mark, light }: Tools, roll: () =
   const home = ({ x, y, z, wide, deep = 7, turn = 0, floors, high = 3.2, base, roof = "wall", walls = "cast", shutters }: Home, near = true) => {
     const c = corner(x, y, z, VALLEY + turn);
     const wall = (...boxes: Box[]) => build(walls, ...boxes);
-    const down = base ?? Math.max(1, y - hillAt(x) + 2);
+    // The lowest corner decides, or the downhill side would hang in the air.
+    const lowest = Math.min(...[-1, 1].flatMap((s) => [0, -deep].map((w) => hillAt(c.point((s * wide) / 2, 0, w).x))));
+    const down = base ?? Math.max(1, y - lowest + 0.5);
     wall(c.box(0, -0.25, -deep / 2, wide - 0.06, down - 0.25, deep - 0.06));
     if (near) weather(c, 0, -0.25, -0.03, wide, Math.min(4, down - 0.3));
     floors.forEach((holes, floor) => {
@@ -409,8 +411,8 @@ function layOut(tools: Tools) {
   bed(146, 150.5, -39.1, -33.6, LANE - 1.3, -2);
   grow(146.8, 150, -38.4, -34.2, LANE - 1.3, 9, 0.9);
   block(150.4, 153.1, -39.2, -37.7, 12.9, 0);
-  block(139.4, 146.1, -39.3, -36, 8.4, -6);
-  block(139.4, 143.3, -41.5, -39.2, 8.4, -6);
+  block(139.4, 146.1, -39.3, -36, 8.4);
+  block(139.4, 143.3, -41.5, -39.2, 8.4);
   bed(158, 162, -46.1, -38.5, HIGH_WALL - 0.4, 8);
   for (const [x, z] of [[158.9, -44.6], [159, -42.4], [160.3, -43.6], [159.2, -40.4]]) mine("bush", x, HIGH_WALL - 0.45, z, x * z, 1);
   // Shrubs have seeded themselves where the street ends against the hill.
@@ -421,7 +423,7 @@ function layOut(tools: Tools) {
   mine("potted", 142.6, 8.4, -36.6, 2, 1.2);
 
   // ---------------------------------------------------------------- the house with the tall windows, under the landing
-  const glazed = home({ x: 150.5, y: 12.9, z: -32.4, wide: 10.8, deep: 8, floors: [[["tall", -3.55], ["parlor", 1.15]]], roof: "garden", base: 9 });
+  const glazed = home({ x: 150.5, y: 12.9, z: -32.4, wide: 10.8, deep: 8, floors: [[["tall", -3.55], ["parlor", 1.15]]], roof: "garden" });
   glazed.put("wisteria", -1.9, 3.6, 0.15);
   glazed.put("bush-white", -4.7, 3.3, 0.1, 0, 1.0);
   glazed.put("bush-white", -3.9, 3.35, -0.2, 2, 0.8);
@@ -435,7 +437,7 @@ function layOut(tools: Tools) {
   glazed.put("bush", 0.2, 0, 1.0, 2, 0.8);
 
   // ---------------------------------------------------------------- the terrace that looks out over it all
-  home({ x: 140, y: 13.6, z: -23.9, wide: 9.8, deep: 6, floors: [[["parlor", 0.5]]], roof: "bare", base: 14 });
+  home({ x: 140, y: 13.6, z: -23.9, wide: 9.8, deep: 6, floors: [[["parlor", 0.5]]], roof: "bare" });
   // A garden between it and the house with the tall windows.
   bed(140.2, 149.2, -33.5, -28.8, LANE - 0.4, -6);
   grow(140.8, 148.6, -33, -29.4, LANE - 0.4, 16, 0.9);
@@ -455,7 +457,7 @@ function layOut(tools: Tools) {
   mine("citrus", 155.2, 14.7, -53.4, 0, 1.25);
 
   // ---------------------------------------------------------------- the blue door, the greenhouse and the vine
-  const blue = home({ x: 146.6, y: LOW, z: -41.52, wide: 7, deep: 4.6, turn: -VALLEY, floors: [[["door-blue", -2.3]]], high: 2.5, roof: "bare", base: 10 });
+  const blue = home({ x: 146.6, y: LOW, z: -41.52, wide: 7, deep: 4.6, turn: -VALLEY, floors: [[["door-blue", -2.3]]], high: 2.5, roof: "bare" });
   blue.put("wall-lamp", -1.35, 1.8, 0);
   blue.light(-1.35, 1.75, 0.5, 6, AMBER, 0.9);
   blue.put("potted", -1.35, 0, 0.32, 0, 1.2);
@@ -466,20 +468,20 @@ function layOut(tools: Tools) {
   blue.put("bush", 2.4, 2.5, -1.4, 3, 1);
   blue.put("lavender", -1.6, 2.5, -0.5, 0, 1);
   const GLASS = 14.1;
-  block(145.4, 151.6, -53.4, -46.1, GLASS, 3);
+  block(145.4, 151.6, -53.4, -46.1, GLASS);
   mine("greenhouse", 148.5, GLASS, -49.9, 0.08);
   for (const x of [-1, 1]) light(148.5 + x, GLASS + 1.4, -49.9, 6, AMBER, 1.6);
   rail(at(145.45, GLASS, -53.3), at(145.45, GLASS, -46.2));
   for (const [x, z, s] of [[146, -47, 1.1], [147.1, -46.9, 0.8], [150.9, -47.4, 1.2], [151, -49.2, 1], [145.9, -51.6, 1]]) mine("potted", x, GLASS, z, x * 3, s);
   const VINE = 10.1;
-  const vine = home({ x: 139.5, y: VINE, z: -49.6, wide: 5.4, deep: 6, floors: [[["bedroom", 0.8]]], roof: "rail", base: 12 });
+  const vine = home({ x: 139.5, y: VINE, z: -49.6, wide: 5.4, deep: 6, floors: [[["bedroom", 0.8]]], roof: "rail" });
   plant(vine, -2.6, 2.6, 3.25, 0.08, true, 0.6);
-  const vineSide = home({ x: 141.7, y: VINE, z: -46.88, wide: 4.3, deep: 4, turn: -VALLEY, floors: [[["bedroom", -0.7]]], roof: "bare", base: 3 });
+  const vineSide = home({ x: 141.7, y: VINE, z: -46.88, wide: 4.3, deep: 4, turn: -VALLEY, floors: [[["bedroom", -0.7]]], roof: "bare" });
   vineSide.put("spill", 1.2, 3.25, 0.1, 0, 0.9);
   rail(at(139.6, VINE + 3.2, -46.9), at(143.7, VINE + 3.2, -46.9));
   mine("pergola", 141.9, VINE + 3.2, -49.4, 0.04);
   for (const [x, z] of [[140, -47.3], [143.2, -47.3], [140, -51.8]]) mine("potted", x, VINE + 3.2, z, x + z, 1.1);
-  bed(139.5, 143.7, -46.9, -41.3, VINE - 0.3, -4);
+  bed(139.5, 143.7, -46.9, -41.3, VINE - 0.3);
   mine("citrus", 142.1, VINE - 0.3, -44.1, 0, 1.2);
   grow(140, 143.3, -46.4, -41.9, VINE - 0.3, 14, 0.8, ["lavender", "bush"]);
   rail(at(139.6, VINE + 0.05, -46.8), at(139.6, VINE + 0.05, -41.4), 0.75);

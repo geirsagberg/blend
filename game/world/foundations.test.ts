@@ -4,7 +4,8 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { city } from "./city";
 import { groundAt, HILL_SHAPES } from "./hills";
 import { fronts } from "./houses";
-import { GROUND } from "./level";
+import { type Box, GROUND } from "./level";
+import { solids } from "./solids";
 
 test("The lower walls meet paving or rock all along the street", () => {
   const floors = [...city.built.values()].flat().filter(({ center, half, turn }) =>
@@ -52,4 +53,23 @@ test("The stone under each hillside home reaches the slope along every wall", as
     }
   }
   expect(gaps).toEqual([]);
+});
+
+test("Every pier, house and terrace stands on something", () => {
+  const inside = ({ center, half, turn }: Box, at: Vector3) => {
+    const { x, y, z } = at.clone().sub(center).applyQuaternion(turn.clone().invert());
+    return Math.abs(x) <= half.x + 0.02 && Math.abs(y) <= half.y + 0.02 && Math.abs(z) <= half.z + 0.02;
+  };
+  const hanging: string[] = [];
+  for (const box of solids) {
+    const { center, half, turn, surface } = box;
+    if (!["boards", "cast", "dressed", "house"].includes(surface) || Math.min(half.x, half.z) < 1.5 || half.y < 1.6 || Math.abs(turn.x) + Math.abs(turn.z) > 0.01) continue;
+    const near = solids.filter((other) => other !== box && other.center.distanceTo(center) < other.half.length() + half.length() + 1);
+    // Points just under its edge, all the way around.
+    const edge = [-1, 1].flatMap((s) => [-1, -0.5, 0, 0.5, 1].flatMap((t) => [[s, t], [t, s]]))
+      .map(([u, v]) => new Vector3(u * (half.x - 0.15), -half.y - 0.3, v * (half.z - 0.15)).applyQuaternion(turn).add(center));
+    const open = edge.filter((at) => groundAt(at.x, at.z) < at.y && !near.some((other) => inside(other, at)));
+    if (open.length > edge.length * 0.45) hanging.push(`${surface} ${center.toArray().map(Math.round)}`);
+  }
+  expect(hanging).toEqual([]);
 });
