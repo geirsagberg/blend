@@ -131,19 +131,19 @@ const COMPOSE = /* glsl */ `
 precision highp float; in vec2 vUv; out vec4 c;
 uniform sampler2D uColor, uSteamed, uShade; uniform vec4 uLamp[${LAMPS}]; uniform vec3 uLampColor[${LAMPS}]; uniform float uLampPower, uWet, uDisc, uMist, uIndoors;
 ${AIR}${ROOFS}${SKY}${VIEW}
-/** What a wet surface shows: the scene upside down, found by walking along the reflected ray. */
-vec4 mirrored(vec3 p, vec3 r, float jitter) {
-  float t = .5 + jitter * .6;
-  for (int i = 0; i < 24; i++) {
+/** What a wet surface shows: the scene upside down, found by walking along the reflected ray. The sea is too rough to need small steps. */
+vec4 mirrored(vec3 p, vec3 r, float jitter, bool sea) {
+  float t = .5 + jitter * .6, reach = sea ? .4 : .2;
+  for (int i = 0; i < (sea ? 13 : 24); i++) {
     vec4 q = uView * vec4(p + r * t, 1.);
     vec2 uv = q.xy / q.w * .5 + .5;
     if (q.w < .1 || any(greaterThan(abs(uv - .5), vec2(.5)))) return vec4(0.);
     vec4 data = texture(uData, uv);
     if (data.w > .5 && data.w < 3.5) {
       float d = metres(uv);
-      if (d < q.w && q.w - d < 1.2 + t * .2) { vec2 edge = smoothstep(vec2(.5), vec2(.36), abs(uv - .5)); return vec4(min(texture(uColor, uv).rgb, vec3(12.)), edge.x * edge.y); }
+      if (d < q.w && q.w - d < 1.2 + t * reach) { vec2 edge = smoothstep(vec2(.5), vec2(.36), abs(uv - .5)); return vec4(min(texture(uColor, uv).rgb, vec3(12.)), edge.x * edge.y); }
     }
-    t *= 1.24;
+    t *= sea ? 1.45 : 1.24;
   }
   return vec4(0.);
 }
@@ -177,10 +177,11 @@ void main() {
     col *= shade;
     if (data.z > .03) {
       vec3 n = unoct(data.xy), r = reflect(dir, n); r.y = abs(r.y);
-      vec4 m = mirrored(p, r, jitter);
-      float fresnel = .04 + .96 * pow(1. - max(0., dot(-dir, n)), 5.);
+      float fresnel = .04 + .96 * pow(1. - max(0., dot(-dir, n)), 5.), clear_ = data.z * clamp(fresnel * 1.6 + .05 + .28 * uOpen, 0., .85);
+      bool sea = data.w > 1.1 && data.w < 1.4;
+      vec4 m = sea && clear_ < .05 ? vec4(0.) : mirrored(p, r, jitter, sea);
       // The sky was already reflected, so what stands in its way takes its place.
-      col = mix(col, m.rgb, m.a * data.z * clamp(fresnel * 1.6 + .05 + .28 * uOpen, 0., .85));
+      col = mix(col, m.rgb, m.a * clear_);
       if (uOpen > 0.) {
         // Under an open sky the whole of it lies on wet stone in long, broken patches, with a path of light towards the sun.
         float film = smoothstep(.40, .60, noise(p * vec3(1.7, 1., .8)) * .5 + noise(p * vec3(7., 1., 4.)) * .3 + noise(p * vec3(26., 1., 13.)) * .2);
@@ -188,7 +189,6 @@ void main() {
         float seen = (1. - m.a) * uOpen * smoothstep(400., 150., dist);
         float path = pow(max(0., dot(normalize(calm.xz), normalize(uSun.xz))), mix(60., 900., max(smoothstep(.06, .3, fresnel), smoothstep(30., 90., dist))));
         // The sea has the sky in it already.
-        bool sea = data.w > 1.1 && data.w < 1.4;
         col = mix(col, sky(calm, 1.) * vec3(1.2, 1.08, .88), (sea ? 0. : 1.) * min(1., data.z * 4.) * film * (fresnel + .5) * seen);
         col += uSunColor * vec3(1.3, .66, .16) * path * film * mix(1.8, .7, smoothstep(.05, .15, fresnel)) * min(1., data.z * mix(3., 1., smoothstep(30., 90., dist))) * seen;
       }
