@@ -87,7 +87,9 @@ export const HOUSE_WALL = /* glsl */ `
   // The wall itself: sooty bricks, darker towards the ground where the damp climbs, on a base of dressed stone.
   float soot = patches;
   vec3 brick = bricks(vHouse.z) * tone * mix(.85, 1.75, soot) * mix(.7, 1., smoothstep(0., 6., f.y));
-  brick *= mix(vec3(1.), vec3(.5, .49, .47), smoothstep(.5, .8, streak) * .7);
+  // Rain blackens pale bricks. On dark ones it leaves a dull gray film.
+  float washed = smoothstep(.5, .8, streak);
+  brick = dot(bricks(vHouse.z), vec3(.33)) > .05 ? brick * mix(vec3(1.), vec3(.5, .49, .47), washed * .7) : mix(brick, vec3(.105, .102, .096) * tone, washed * .5);
   vec3 stone = vec3(.115, .112, .103) * mix(.7, 1.4, soot) * mix(1., tone.g, .5);
   float bay = ${lookup("wide")}, base = ${lookup("ground")};
   float plinth = style == 3 ? 1.1 : style == 1 && fract(seed * 5.) < .6 ? base : 1.4;
@@ -152,7 +154,8 @@ export const HOUSE_WALL = /* glsl */ `
     grid = vec2(.42, .42); lit = step(.62, h);
   } else if (style == 6) { x = f.x - wide * .5; y = f.y; o = vec4(wide * .5 - .12, .5, high - .16, 99.); grid = vec2(.62, .85); works = true; lit = step(.72 - awake * 2., fract(seed * 61.)); power = .8; }
   else if (style == 7) { x = f.x - wide * .5; y = f.y; o = vec4(wide * .5 - .17, .22, high - .3, 99.); grid = vec2(.45, .55); h = fract(seed * 61.); lit = step(1. - awake * 1.3, h); }
-  else if (hc < .4 && !ground) { o = vec4(1.1, .7, 2.2, 1.4); }
+  // The bay in the middle is kept for what the wall tells about its past.
+  else if (hc < .4 && !ground && column != floor((count - 1.) / 2.)) { o = vec4(1.1, .7, 2.2, 1.4); }
   if (ground && (vClosed & (1 << int(column))) != 0) o.x = 0.;
   if (style < 5 && foot + tall > high + .1) o.x = 0.;
 
@@ -169,14 +172,14 @@ export const HOUSE_WALL = /* glsl */ `
   if (style < 5) {
     float own_ = hash(vec3(side + 11., seed * 83., 2.)), own2_ = fract(own_ * 57.), own3_ = fract(own_ * 311.);
     // A loading door below a window is gone, or a pipe between two bays. The hole is closed with brick from another load, toothed into the old courses.
-    if (own_ < .6) {
+    if (own_ < .6 && style > 0) {
       bool pipe_ = own2_ < .3;
       float bay_ = (wide - 2. * margin) / count, up_ = 1. + floor(own3_ * clamp(topStorey, 1., 4.));
       vec2 mid_ = vec2(margin + (floor(fract(own_ * 97.) * count) + (pipe_ ? 0. : .5)) * bay_, min(base + 3.2 * up_ - (pipe_ ? 1.6 : .1), high - 1.6));
       vec2 half_ = pipe_ ? vec2(.26, 2.9) : vec2(min(.8 + .35 * own3_, bay_ * .5 - .5), .95), in_ = abs(f - mid_) - half_;
-      in_.x += .11 * mod(floor(f.y / .15), 2.);
+      in_.x += .22 * floor(hash(vec3(floor(f.y / .15), sign(f.x - mid_.x), own_)) * 2.);
       float fixed_ = smoothstep(soft, -soft, max(in_.x, in_.y)) * step(plinth, f.y) * smoothstep(.2, .24, hole);
-      wall = mix(wall, bricks(mod(floor(vHouse.z + .5) + 2., 5.)) * tone * mix(1.6, 2.2, soot), fixed_);
+      wall = mix(wall, bricks(mod(floor(vHouse.z + .5) + 2., 5.)) * tone * mix(1.2, 1.8, soot), fixed_);
       wall = mix(wall, vec3(.15, .14, .125) * tone, .7 * fixed_ * smoothstep(.035 + soft, .012, -max(in_.x, in_.y)));
     }
     // The gutter has a leak. Below it a pale wall is black with soot, a dark one is white with lime from the mortar, and both are green where they never dry.
@@ -184,7 +187,8 @@ export const HOUSE_WALL = /* glsl */ `
       float at_ = f.x - margin - own3_ * (wide - 2. * margin), down_ = high - f.y, long_ = 5. + 9. * own_;
       float thread_ = noise(vec3(f.x * 7., f.y * .3, seed * 70.)), width_ = .38 + .07 * down_;
       float run_ = smoothstep(width_ * (.5 + thread_), width_ * .2, abs(at_)) * smoothstep(long_ * (.6 + .6 * thread_), long_ * .2, down_);
-      wall = mix(wall, (dot(bricks(vHouse.z), vec3(.33)) > .06 ? vec3(.011, .011, .010) : vec3(.17, .165, .15) * (.4 + thread_)) * tone, run_ * .8);
+      wall = mix(wall, (dot(bricks(vHouse.z), vec3(.33)) > .06 ? vec3(.011, .011, .010) : vec3(.27, .26, .235) * smoothstep(.2, .75, noise(vec3(f.x * 23., f.y * .5, seed * 30.)) * .6 + thread_ * .5)) * tone, run_ * .8);
+      roughHere -= .3 * run_ * smoothstep(.6, .3, thread_);
       wall = mix(wall, vec3(.040, .056, .022), run_ * .65 * smoothstep(.45, .7, thread_));
     }
     // Smoke and steam from the workshops blacken the wall over their windows.

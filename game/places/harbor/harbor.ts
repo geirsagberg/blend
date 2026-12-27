@@ -3,7 +3,8 @@
 import { MathUtils, Matrix4, Quaternion, Vector3 } from "three";
 import type { Tools } from "../../world/city";
 import { GROUND, QUAY, WATER } from "../../world/level";
-import { AMBER, RUST, boxAt, matrixAt, noise } from "../../world/place";
+import { type Story, tell } from "../../world/past";
+import { AMBER, RUST, boxAt, matrixAt, noise, random } from "../../world/place";
 import { type Shape, part } from "../../world/shapes";
 import type { Place } from "../place";
 import { surfaces } from "./surfaces";
@@ -362,6 +363,16 @@ function layStones(tools: Tools) {
     coping("granite", [ax - out[0] * 0.3, az - out[1] * 0.3], [bx - out[0] * 0.3, bz - out[1] * 0.3], QUAY_TOP + 0.03, 0.72, 0.34, far ? 1.9 : 0.92, ropes);
     weed([ax, az], [bx, bz], -25.3, out, Math.hypot(bx - ax, bz - az) * (far ? 0.7 : 2.4), 1);
   }
+  // The walls of the fruit house towards the streets, and the store on the shore.
+  const roll = random(1903);
+  const blank = (story: Story, x: number, y: number, z: number, side: number, room: number, high: number, from = 0) =>
+    tell(tools, { frame: matrixAt({ x, y, z, turn: (side * Math.PI) / 2 }), room, from, high, other: "brick_tan" }, story, roll);
+  blank("neighbor", x0, GROUND + 1.7, -424.25, 3, 5.4, 12);
+  blank("ties", x0, -11.6, -424.25, 3, 5.4, 6);
+  blank("openings", x0, GROUND + 1.7, -417.6, 3, 4.6, 10.5);
+  blank("crack", x0, -11.4, -430.8, 3, 4.6, 7);
+  blank("openings", -90, QUAY_TOP + 1.6, -442, 1, 5, 6);
+  blank("ties", -96.5, QUAY_TOP + 1.6, -446.5, 2, 9, 6);
   // The landing and the steps, whose far side runs down under sloping stones.
   const { x, count, rise, tread, deep } = STEPS;
   const back = EDGE - deep;

@@ -6,6 +6,7 @@ import { BAYS, CORNER, FRONTS, baysIn } from "../look/houses";
 import type { Tools } from "./city";
 import { type Box, GROUND, orchardLine } from "./level";
 import { AMBER, MOSS, RUST, boxAt, matrixAt, random } from "./place";
+import { remember } from "./past";
 import { type Shape, part } from "./shapes";
 
 /** A wall with a front on it: its corners from the lower left around, each with its place on the wall in meters. */
@@ -111,7 +112,8 @@ export function buildHouses(tools: Tools, blocks: Box[], bricks?: string, ground
   }
 }
 
-function house({ build, trim, solid, vents, light, mark, hold }: Tools, block: Box, roll: () => number, standing: { min: Vector3; max: Vector3 }[], ground: number, own?: string) {
+function house(tools: Tools, block: Box, roll: () => number, standing: { min: Vector3; max: Vector3 }[], ground: number, own?: string) {
+  const { build, trim, solid, vents, light, mark, hold } = tools;
   const { center, half } = block;
   const top = center.y + half.y;
   const storeys = Math.round((top - ground - 0.8) / 3.2);
@@ -202,6 +204,17 @@ function house({ build, trim, solid, vents, light, mark, hold }: Tools, block: B
   // Iron straps hold the downpipe, and some of them rust.
   for (const side of wide >= deep ? [0, 2] : [1, 3]) for (let y = ground + 2.6; y < top - 1; y += 3.2)
     if (age() < 0.4) rusty(side, (side % 2 ? deep : wide) / 2 - CORNER - 0.15 + (age() < 0.5 ? -0.16 : 0.16), y, 0.35 + age() * 0.25, 0.8 + age() * 1.2);
+
+  // A blank wall shows what has happened to it, above what stands on the ground. Some have stayed as they were built.
+  for (let side = 0; side < 4; side++) {
+    if (frontOf(side) !== FRONTS.blind || age() < 0.2) continue;
+    const a = (side * Math.PI) / 2, [size, out] = side % 2 ? [deep, half.x] : [wide, half.z];
+    const bays = baysIn(FRONTS.blind, size), each = (size - 2 * CORNER) / bays, s = (Math.floor((bays - 1) / 2) + 0.5) * each + CORNER - size / 2;
+    remember(tools, {
+      frame: matrixAt({ x: center.x + Math.sin(a) * out + Math.cos(a) * s, y: ground, z: center.z + Math.cos(a) * out - Math.sin(a) * s, turn: a }),
+      room: each - 0.7, from: BAYS[FRONTS.blind].ground + 0.4, high: top - ground - 1, other: BRICKS[[1, 4, 3, 2, 5, 4][brick]],
+    }, age);
+  }
 
   /** Puts a model against a wall, `s` meters along it from the middle and with its foot at `y`. */
   const against = (name: string, side: number, s: number, y: number) => {
