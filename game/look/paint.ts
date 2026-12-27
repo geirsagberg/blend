@@ -363,6 +363,56 @@ float roof = roofed(vWorld + worldFlat * .4), falling = uRain * (1. - roof), wet
   diffuseColor.rgb = mix(diffuseColor.rgb, rust, gone); roughHere = mix(roughHere, .88, gone); metalHere *= 1. - gone;
 #endif
 
+#ifdef TRODDEN
+  // What years of feet, carts and repairs leave on a floor.
+  float underfoot = smoothstep(.9, .97, flatN.y) * smoothstep(75., 40., away_);
+  if (underfoot > 0.) {
+    vec2 g_ = vWorld.xz; float soft_ = .004 + away_ * .0012;
+    bool below_ = vWorld.y < 0.;
+    float quiet = noise(vec3(g_ * .13, 8.)), joint_ = smoothstep(.8, .35, dot(tone, vec3(.33)));
+    // Where few feet go, moss fills the joints. Where many go, the stone is pale and smooth.
+    vec3 grown = mix(diffuseColor.rgb, vec3(.050, .064, .024), .65 * joint_ * smoothstep(.5, .64, quiet + .15 * (patches - .5)));
+    grown *= 1. + .2 * smoothstep(.46, .3, quiet) * (1. - joint_);
+    // Spills soak in below. Above, only water has stood.
+    float spill = noise(vec3(g_ * .62, 14.)) + .3 * noise(vec3(g_ * 2.9, 15.));
+    float spilt = smoothstep(.86, .9, spill);
+    grown *= mix(1., below_ ? .5 : .84, spilt);
+    // A hole was dug and closed again with stone from another cart.
+    vec2 plot = floor(g_ / 6.5), at_ = fract(g_ / 6.5) * 6.5;
+    float dug_ = hash(vec3(plot, 51.)), h2_ = fract(dug_ * 37.), h3_ = fract(dug_ * 91.);
+    if (dug_ < .27) {
+      vec2 d_ = abs(at_ - 1.7 - 3.1 * vec2(h2_, h3_)) - vec2(.5 + 1.1 * h3_, .45 + .9 * h2_);
+      float box_ = max(d_.x, d_.y);
+      grown *= mix(1., h2_ < .5 ? 1.34 : .66, smoothstep(soft_, -soft_, box_)) * mix(1., .45, smoothstep(.022 + soft_, .008, abs(box_)));
+    }
+    // Iron lids over what runs below.
+    vec2 yard_ = floor(g_ / 17.), lid_ = fract(g_ / 17.) * 17. - 4. - 9. * vec2(hash(vec3(yard_, 53.)), hash(vec3(yard_, 54.)));
+    float r_ = length(lid_), iron_ = 0.;
+    if (r_ < .6 && hash(vec3(yard_, 55.)) < .5) {
+      grown = mix(grown, vec3(.115, .110, .100) * (.5 + .5 * tone.r), smoothstep(.52 + soft_, .52 - soft_, r_));
+      iron_ = smoothstep(.4 + soft_, .4 - soft_, r_);
+      vec2 stud_ = fract(lid_ * 9.) - .5; float knob = smoothstep(.36, .26, max(abs(stud_.x), abs(stud_.y))) * step(r_, .33);
+      grown = mix(grown, mix(vec3(.026, .022, .020), vec3(.105, .088, .074), max(knob, smoothstep(.345, .36, r_))), iron_);
+      grown *= mix(.3, 1., smoothstep(.0, .02, abs(r_ - .4)));
+      bumpN = normalize(mix(bumpN, flatN + vec3(stud_.x, 0., stud_.y) * 1.4 * smoothstep(.2, .4, length(stud_)) * step(r_, .33), iron_));
+    }
+    // Leaves above, and straw and paper below, gather where the wind drops them.
+    if (away_ < 26.) {
+      vec2 q_ = g_ * 2.7 + 9.; vec3 id_ = vec3(floor(q_), 61.);
+      float s_ = hash(id_), a_ = s_ * 251.;
+      if (s_ > .994 - .16 * smoothstep(.5, .75, noise(vec3(g_ * .34, 4.)))) {
+        vec2 b_ = mat2(cos(a_), sin(a_), -sin(a_), cos(a_)) * (fract(q_) - .5);
+        float kind_ = fract(s_ * 733.);
+        float out_ = below_ ? (kind_ < .6 ? max(abs(b_.x) - .3, abs(b_.y) * 9. - .17) : max(abs(b_.x) - .17, abs(b_.y + .1 * b_.x) - .11)) : length(b_ * vec2(1., 2.2 + 3. * abs(b_.x))) - .27;
+        vec3 what_ = below_ ? (kind_ < .6 ? vec3(.23, .17, .075) : vec3(.27, .25, .20)) : mix(vec3(.30, .13, .025), vec3(.17, .16, .04), kind_);
+        grown = mix(grown, what_ * (.8 + .4 * smoothstep(.0, .04, abs(b_.y))), smoothstep(.02 + soft_ * 2., -.02, out_) * smoothstep(26., 16., away_));
+      }
+    }
+    diffuseColor.rgb = mix(diffuseColor.rgb, grown, underfoot);
+    roughHere += underfoot * ((below_ ? -.2 : 0.) * spilt - .25 * iron_ - .1 * smoothstep(.46, .3, quiet));
+  }
+#endif
+
 #if KIND == 31 // a model with a skin of its own
   vec2 uv31 = vec2(vCloth.x, 1. - vCloth.y);
   diffuseColor.rgb *= texture(uMap, uv31).rgb;
@@ -1087,7 +1137,7 @@ type Options = { crown?: boolean; sprout?: boolean; cover?: boolean; held?: bool
 export function paint(name: string, options: Options = {}) {
   const surface = SURFACES[(options.held && HELD_NAMES[name]) || name];
   if (!surface) throw new Error(`No surface called ${name}`);
-  const { color, map, tile = 1, rough = 0.8, metal = 0, bump = 1, rust = 0, stain = 0, glow = 0, soaked = 0, laid } = surface;
+  const { color, map, tile = 1, rough = 0.8, metal = 0, bump = 1, rust = 0, stain = 0, glow = 0, soaked = 0, laid, trodden } = surface;
   const kind = options.sprout && surface.kind === "canopy" ? "leaf" : surface.kind;
   const side = kind === "slope" || kind === "canopy" ? THREE.FrontSide : THREE.DoubleSide;
   const prepass = !options.held && !options.own && !options.flaps && !options.bones && !!options.sprout;
@@ -1101,6 +1151,7 @@ export function paint(name: string, options: Options = {}) {
     ...(prepass && { NO_DISCARD: "" }),
     ...(map && kind !== "mark" && kind !== "baked" && { MAPPED: "" }),
     ...(laid && { LAID: "" }),
+    ...(trodden && { TRODDEN: "" }),
     ...(rust && { RUSTS: "" }),
     ...((kind === "baked" || kind === "harlequin" || kind === "petal" || kind === "leaf" || kind === "hall" || kind === "mark" || kind === "lamplit" || kind === "slope" || kind === "parlor" || kind === "wet" || kind === "swell" || kind === "citrusLeaf" || kind === "amberGlass" || laid) && { USE_UV_: "" }),
     ...((options.held || options.rides || options.flaps || options.own || options.bones) && { OWN_SPACE: "" }),
