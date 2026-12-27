@@ -87,6 +87,19 @@ export function mossy(place: Matrix4, wide: number, up: number, out: number, { m
   mark(MOSS, flat.x, flat.y, flat.z, wide * 1.1, out, turn + Math.PI, true);
 }
 
+/** A shallow crown sheds water across the folded sheets to the two scuppers. */
+export function leadRoof(frame: Matrix4, wide: number, deep: number, floor: number, trim: Tools["trim"]) {
+  const run = deep / 2 - 0.4;
+  for (const s of [-1, 1]) {
+    const pitch = s * 0.04 / run;
+    trim("lead", part("lead", 0, floor - 0.121, s * run / 2, wide - 0.78, 0.3, run + 0.02, pitch)(frame));
+    for (let x = 1.1 - wide / 2; x < wide / 2 - 0.5; x += 1.05) dressing.push(part("lead", x, floor + 0.04, s * run / 2, 0.032, 0.04, run, pitch)(frame));
+    const x = s * (wide / 2 - CORNER - 0.15);
+    dressing.push(part("lead", x, floor + 0.04, s * (deep / 2 - 0.16), 0.38, 0.14, 1.12)(frame),
+      part("lead", x, floor - 0.08, s * (deep / 2 + 0.34), 0.32, 0.32, 0.14)(frame));
+  }
+}
+
 /** Builds a house on each block. They choose their own bricks, unless they get one of `BRICKS`. */
 export function buildHouses(tools: Tools, blocks: Box[], bricks?: string) {
   const standing = tools.solid.map(around);
@@ -173,7 +186,7 @@ function house({ build, trim, solid, vents, light, mark }: Tools, block: Box, ro
       dressing.push(boxAt(x, top - 0.4, z, side % 2 ? 0.2 : w, top - 0.4 - GROUND, side % 2 ? w : 0.2, bricks));
     }
     // Rain runs down from the gutter beside one of the corners.
-    if (side % 2 === Math.floor(seed * 2)) {
+    if (side % 2 === (wide >= deep ? 0 : 1)) {
       const s = size / 2 - CORNER - 0.15;
       dressing.push(boxAt(center.x + Math.sin(a) * (out + 0.14) + Math.cos(a) * s, top - 0.1, center.z + Math.cos(a) * (out + 0.14) - Math.sin(a) * s, 0.17, top - GROUND, 0.17, "lead"));
     }
@@ -208,7 +221,6 @@ function house({ build, trim, solid, vents, light, mark }: Tools, block: Box, ro
   // ---------------------------------------------------------------- the roof
   /** Builds a box that is given in the turned map, from the top of the walls. */
   const raise = (surface: string, x: number, y: number, z: number, w: number, h: number, d: number, tip = 0) => build(surface, part(surface, x, y, z, w, h, d, tip)(frame));
-  const dress = (surface: string, x: number, y: number, z: number, w: number, h: number, d: number, tip = 0) => trim(surface, part(surface, x, y, z, w, h, d, tip)(frame));
   /** Chance for wear and tear, apart from the one that shapes the house. */
   const wear = random(Math.round(seed * 1e6));
   const cope = (x: number, y: number, z: number, w: number, h: number, d: number) => coped(part("house_coping", x, y, z, w, h, d)(frame), wear, { trim });
@@ -219,6 +231,16 @@ function house({ build, trim, solid, vents, light, mark }: Tools, block: Box, ro
     const p = here(x, y, z);
     put(name, matrixAt({ x: p.x, y: p.y, z: p.z, turn: turn + own }));
   };
+  const dress = (surface: string, x: number, y: number, z: number, w: number, h: number, d: number, tip = 0) => {
+    dressing.push(part(surface, x, y, z, w, h, d, tip)(frame));
+  };
+  // Folded aprons turn up the wall and lap over the covering.
+  const flash = (x: number, y: number, z: number, w: number, d: number) => {
+    for (const s of [-1, 1]) {
+      dress("lead", x + s * w / 2, y + 0.07, z, 0.09, 0.2, d + 0.1);
+      dress("lead", x, y + 0.07, z + s * d / 2, w, 0.2, 0.09);
+    }
+  };
   /** Puts something on a level roof where there is room for it. */
   const settle = (name: string, w: number, h: number, d: number, tries: [number, number][], level = 0.1, own = 0) => {
     const [across, along] = own % Math.PI ? [d, w] : [w, d];
@@ -226,12 +248,14 @@ function house({ build, trim, solid, vents, light, mark }: Tools, block: Box, ro
     if (!spot) return;
     claim(spot[0], spot[1], across, level + h, along);
     stand(name, spot[0], level, spot[1], own);
+    if (name.startsWith("house-chimney") || name.startsWith("house-hut")) flash(spot[0], level + (roof === "flat" ? 0.1 : 0), spot[1], across, along);
     return spot;
   };
 
-  /** A level deck of flagstones behind a wall with a stone coping. */
+  /** A lead roof behind a wall with a stone coping. */
   const deck = (w: number, d: number, level: number, edge = WALL_TOP) => {
-    raise("slates", 0, level - 0.05, 0, w - 0.4, 0.3, d - 0.4);
+    fill("slates", 0, level - 0.05, 0, w - 0.4, 0.3, d - 0.4);
+    leadRoof(frame, w, d, level + 0.1, trim);
     for (const s of [-1, 1]) {
       raise(bricks, s * (w / 2 - 0.2), level + edge / 2 - 0.1, 0, 0.4, edge, d);
       raise(bricks, 0, level + edge / 2 - 0.1, s * (d / 2 - 0.2), w - 0.8, edge, 0.4);
@@ -246,7 +270,7 @@ function house({ build, trim, solid, vents, light, mark }: Tools, block: Box, ro
     const corners: [number, number][] = [[x - 2.4, z - 2.4], [2.4 - x, 2.4 - z], [x - 2.4, 2.4 - z], [2.4 - x, z - 2.4]];
     const first = Math.floor(roll() * 4);
     const from = (k: number) => [0, 1, 2, 3].map((i) => corners[(first + k + i) % 4]);
-    if (w > 11 && d > 8.5) settle("house-hut/" + bricks, 2.8, 2.6, 3.4, from(0), level);
+    const hut = w > 11 && d > 8.5 && settle("house-hut/" + bricks, 2.8, 2.6, 3.4, from(0), level);
     if (roll() < 0.6 || small) settle("house-tank", 3, 6.8, 3, from(1), level);
     if (kind === "homes") {
       // A row of chimneys stands in the wall between two homes.
@@ -264,6 +288,17 @@ function house({ build, trim, solid, vents, light, mark }: Tools, block: Box, ro
       for (let i = 0; i < lights; i++) settle("house-skylight", 2, 1.2, 3.2, [[(i - (lights - 1) / 2) * 3.4, 0]], level);
     }
     for (let i = 0; i < 2; i++) settle("house-vent", 1.2, 1.4, 1.2, [[(roll() - 0.5) * (w - 4), (roll() - 0.5) * (d - 4)], [(roll() - 0.5) * (w - 4), (roll() - 0.5) * (d - 4)]], level);
+    if (!hut) {
+      const spot = [...corners, [0, 0], [0, 1.5 - z], [0, z - 1.5]].find(([a, b]) => clear(a, b, 1.5, 1, 1.9, level + 0.2));
+      if (spot) {
+        const [a, b] = spot;
+        const y = level + (roof === "flat" ? 0.1 : 0);
+        dress("lead", a, y + 0.08, b, 1.2, 0.18, 1.6);
+        dress("kerb", a, y + 0.19, b, 1.28, 0.08, 1.68);
+        for (const side of [-1, 1]) dress("lead", a - 0.52, y + 0.24, b + side * 0.52, 0.34, 0.04, 0.09);
+        dress("lead", a + 0.46, y + 0.27, b, 0.06, 0.09, 0.3);
+      }
+    }
   };
   /** A window with a roof of its own on a slope that faces the side `a`. */
   const dormer = (x: number, y: number, z: number, a: number) => {
@@ -279,6 +314,19 @@ function house({ build, trim, solid, vents, light, mark }: Tools, block: Box, ro
     }
   };
 
+  // A hopper at either end feeds the pipes beside opposite corners.
+  for (const s of [-1, 1]) {
+    const x = s * (long / 2 - CORNER - 0.15);
+    const z = s * short / 2;
+    dress("lead", x, -0.11, z + s * 0.25, 0.38, 0.35, 0.32);
+    if (roof === "saw") {
+      dress("lead", x, 0.24, z - s * 0.16, 0.38, 0.14, 1.12);
+      dress("lead", x, 0.12, z + s * 0.34, 0.32, 0.32, 0.14);
+    } else if (roof !== "flat") {
+      dress("lead", 0, 0.06, z + s * 0.3, long + 0.6, 0.14, 0.22);
+      dress("lead", 0, 0.15, z + s * 0.39, long + 0.6, 0.09, 0.04);
+    }
+  }
   if (roof === "gables") {
     // Ridges run along the house, side by side where it is too deep for one.
     const count = short > 14 ? 2 : 1;
@@ -293,6 +341,8 @@ function house({ build, trim, solid, vents, light, mark }: Tools, block: Box, ro
         raise("slates", 0, rise / 2 + 0.02, z + (s * run) / 2, long + (raised ? -0.3 : 0.5), 0.18, ridge + 0.2, s * pitch);
         // Every pair of rafters ends in a brick gable. The coping on it stands a little over the slates.
         const x = (s * long) / 2;
+        if (!raised) for (const t of [-1, 1]) dress("lead", x + 0.22 * s, rise / 2 + 0.1, z + t * run / 2, 0.12, 0.18, ridge + 0.2, t * pitch);
+        if (count === 1 || s === (k ? 1 : -1)) dress("lead", 0, 0.48 * rise / run + 0.22, z + s * (run - 0.48), long - 0.5, 0.24, 0.07);
         const flip = s > 0 ? 1 : -1;
         const at = (along: number, y: number) => here(x, y, z - flip * along);
         wall([at(-run, 0), at(run, 0), at(0, rise)], [[0, 0], [run * 2, 0], [run, rise]], [run * 2, rise], kind === "blind" || (k && roll() < 0.5) ? FRONTS.blind : FRONTS.gable);
@@ -303,6 +353,7 @@ function house({ build, trim, solid, vents, light, mark }: Tools, block: Box, ro
         if (kind === "warehouse" && !k) raise("steel", x + s * 0.75, rise * 0.72, z, 1.7, 0.24, 0.18);
       }
       dress("lead", 0, rise + 0.12, z, long - 0.5, 0.14, 0.42);
+      for (let x = 0.5 - long / 2; x < long / 2 - 0.25; x += 0.65) dress("lead", x, rise + 0.14, z, 0.055, 0.16, 0.45);
       if (count > 1 && !k) dress("lead", 0, 0.08, 0, long - 0.4, 0.1, 0.8);
       // Skylights lie in the slope, and chimneys come up through the ridge.
       const lights = kind === "homes" ? 0 : Math.floor(long / 6);
@@ -320,7 +371,6 @@ function house({ build, trim, solid, vents, light, mark }: Tools, block: Box, ro
         if (roll() < 0.14) smoke(px, rise + 2.6, z, 4);
       }
     }
-    for (const s of [-1, 1]) dress("lead", 0, 0.12, s * (short / 2 + 0.24), long + 0.4, 0.14, 0.2);
   }
 
   if (roof === "saw") {
@@ -379,7 +429,7 @@ function house({ build, trim, solid, vents, light, mark }: Tools, block: Box, ro
     const rise = (short / 2) * 0.78;
     lean(short / 2, rise);
     if (long > short) dress("lead", 0, rise + 0.05, 0, long - short + 0.3, 0.16, 0.4);
-    else dress("lead", 0, rise + 0.5, 0, 0.22, 1.2, 0.22);
+    else dress("lead", 0, rise, 0, 0.44, 0.22, 0.44);
     for (const s of [-1, 1]) dormer(0, rise * 0.12, s * (short / 2) * 0.88, s > 0 ? 0 : Math.PI);
     const [x, y] = [long / 2 - short * 0.27, rise * 0.4];
     stand(`house-chimney/${bricks}`, pick(-x, x), y, 0, Math.PI / 2);
@@ -405,6 +455,7 @@ function house({ build, trim, solid, vents, light, mark }: Tools, block: Box, ro
   }
   if (roof === "flat") {
     deck(long, short, 0.1);
+    flash(0, 0.2, 0, long - 0.82, short - 0.82);
     // Some grew another storey, set back from the street.
     const [w, d] = [Math.floor(long * 0.5), short - 4];
     const x = (long - w) / 2 - 1.6;
@@ -412,6 +463,7 @@ function house({ build, trim, solid, vents, light, mark }: Tools, block: Box, ro
       const at = here(x, 0, 0);
       const [aw, ad] = wide >= deep ? [w, d] : [d, w];
       upright(at.x, at.z, aw, ad, top, top + 4, () => FRONTS.blind, { ...look, seed: (seed + 0.31) % 1 });
+      flash(x, 0.2, 0, w, d);
       claim(x, 0, w, 6, d);
       fill("brick", x, 2, 0, w, 4, d);
       raise("slates", x, 4.05, 0, w + 0.5, 0.22, d + 0.5);

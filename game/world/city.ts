@@ -5,7 +5,7 @@ import { MathUtils, Matrix4, Quaternion, Vector3 } from "three";
 import { FLOAT_SHAPES, layOutFloats } from "./floats";
 import { HILL_SHAPES, groundAt, layOutHills } from "./hills";
 import { overlap } from "../movement/overlap";
-import { HOUSE_SHAPES, buildHouses } from "./houses";
+import { HOUSE_SHAPES, buildHouses, dressing } from "./houses";
 import { type Box, GROUND, PYLONS, QUAY, STAIR, STREET, TRACK_LENGTH, TUNNELS, WATER, MOUTHS, alongTrack, beams, besideLine, branch, branchBy, fromBranch, oldStreet, orchardLine, route } from "./level";
 import { AMBER, CITRUS, COVER, DANGER, ESTUARY, GRATE, MOSS, PALE, PATCH, RUNOFF, RUST, SALTS, SEVEN, THREE, TRAIN, TWELVE, type Spot, boxAt, matrixAt, random } from "./place";
 import { PLACES, placeAt } from "../places";
@@ -225,6 +225,25 @@ function layOut() {
       }
     }
   }
+  // Leave the ends of the run open for the jumps. The east edge steps out around the fan.
+  const guard = (x: number, y: number, z: number, dx: number, dz: number) => {
+    const spans = Math.ceil(Math.hypot(dx, dz) / 2.2);
+    for (const up of [0.57, 1.1]) dressing.push(boxAt(x + dx / 2, y + up, z + dz / 2, Math.abs(dx) || 0.065, 0.065, Math.abs(dz) || 0.065, "lead"));
+    for (let i = 0; i <= spans; i++) {
+      const px = x + dx * i / spans, pz = z + dz * i / spans;
+      dressing.push(boxAt(px, y + 1.12, pz, 0.085, 1.12, 0.085, "lead"), boxAt(px, y + 0.08, pz, 0.21, 0.08, 0.21, "lead"));
+    }
+  };
+  guard(-8.8, 40, -25.8, 0, 59.6);
+  guard(8.8, 40, 4.8, 0, 29);
+  guard(8.8, 40, -25.8, 0, 5);
+  guard(13.3, 40, -20.8, 0, 25.6);
+  for (const z of [-20.8, 4.8]) guard(8.8, 40, z, 4.5, 0);
+  guard(-8.8, 40, 33.8, 17.6, 0);
+  for (const x of [-9.3, 7.3]) {
+    guard(x, 39, -49, 0, 17.8);
+    guard(x, 41, -58.8, 0, 9.6);
+  }
   // The home terrace has a hut over the stair from the workshops, and a deck to sit on.
   build("plaster", boxAt(-5.6, 43, 30.4, 5.4, 3, 4.4));
   build("zinc", boxAt(-5.6, 43.16, 30.3, 6, 0.16, 5.2));
@@ -348,6 +367,7 @@ function layOut() {
     const slab = boxAt(x, top, z, wide, 2.6, deep);
     build("terrace", slab);
     for (const s of [-1, 1]) {
+      trim("limestone", boxAt(x + s * (wide / 2 - 0.2), top + 1.15, z, 0.52, 0.12, deep + 0.12), boxAt(x, top + 1.15, z + s * (deep / 2 - 0.2), wide - 0.92, 0.12, 0.52));
       build("ashlar", boxAt(x + s * (wide / 2 - 0.2), top + 1.05, z, 0.4, 1.05, deep), boxAt(x, top + 1.05, z + s * (deep / 2 - 0.2), wide, 1.05, 0.4));
       for (let along = 2 - deep / 2; along < deep / 2; along += 3 + wear() * 5) mark(RUNOFF, x + (s * wide) / 2, top - 0.6, z + along, 1.6 + wear(), 2.6, (s * Math.PI) / 2);
       for (let along = 2 - wide / 2; along < wide / 2; along += 3 + wear() * 5) mark(RUNOFF, x + along, top - 0.6, z + (s * deep) / 2, 1.6 + wear(), 2.6, s < 0 ? Math.PI : 0);
@@ -371,16 +391,19 @@ function layOut() {
       const length = along.length();
       const turn = Math.atan2(-along.z, along.x);
       const posts = Math.round(length / 2);
-      const flat = (surface: string, side: number, up: number, wide: number, thick: number) => {
+      const flat = (side: number, up: number, wide: number, thick: number) => {
         const middle = a.clone().add(b).multiplyScalar(0.5);
         const box = boxAt(middle.x - (side * along.z) / length, a.y + up, middle.z + (side * along.x) / length, length + 4, thick, wide);
-        build(surface, { ...box, turn: new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), turn) });
+        return { ...box, turn: new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), turn) };
       };
       for (const side of [-1.2, 1.2]) {
-        for (const up of [2.6, 3.15]) flat("steel", side, up, 0.06, 0.06);
+        for (const up of [2.6, 3.15]) build("steel", flat(side, up, 0.06, 0.06));
+        trim("steel", flat(side, 1.84, 0.11, 0.32), flat(side, 1.54, 0.24, 0.05));
         for (let i = 0; i <= posts; i++) {
           const at = a.clone().addScaledVector(along, i / posts);
-          build("steel", boxAt(at.x - (side * along.z) / length, a.y + 3.15, at.z + (side * along.x) / length, 0.06, 1.15, 0.06));
+          const x = at.x - side * along.z / length, z = at.z + side * along.x / length;
+          build("steel", boxAt(x, a.y + 3.15, z, 0.06, 1.15, 0.06));
+          trim("steel", boxAt(x, a.y + 2.1, z, 0.18, 0.05, 0.18));
         }
       }
       for (const k of [0.3, 0.72]) gather(a.x + along.x * k, a.y + 2.05, a.z + along.z * k, 0.35);
@@ -623,15 +646,24 @@ function layOut() {
   for (const z of [-327, -334, -343]) gather(16.2, PLATFORM, z, 0.35);
   // On its roof stand a row of roof lights and two chimneys, clear of the side where the trains pass.
   for (let z = -344; z < -326; z += 3) put("roof-light", { x: 10.4, y: -7.4, z });
-  for (const z of [-347.2, -324.8]) build("brick", boxAt(9.4, -5, z, 0.9, 2.4, 0.9));
+  for (const z of [-347.2, -324.8]) {
+    build("brick", boxAt(9.4, -5, z, 0.9, 2.4, 0.9));
+    trim("lead", boxAt(9.4, -7.22, z, 1.14, 0.19, 1.14), boxAt(9.4, -4.86, z, 1.12, 0.16, 1.12));
+    trim("steel", boxAt(9.4, -4.85, z, 0.65, 0.02, 0.65));
+  }
+  guard(11.05, PLATFORM, -323.5, 0, 4);
+  guard(15.05, PLATFORM, -319.65, 2.1, 0);
+  guard(14.65, PLATFORM, -348.35, 2.5, 0);
   // The stair stands on solid brick, with windows under the higher part.
   for (const { center, half, turn } of of("stair")) {
     const { x, wide, top, head, foot } = STAIR;
     const [rise, run] = [top - STREET, head - foot];
     const steps = Math.round(rise / 0.18);
+    for (const [y, z] of [[top, head - 0.75], [STREET, foot + 0.75]]) trim("slab", boxAt(x, y + 0.012, z, wide, 0.1, 1.5));
     for (let k = 0; k < steps; k++) {
       const [y, z] = [top - (rise * (k + 0.5)) / steps, head - (run * (k + 0.5)) / steps];
       trim("slab", boxAt(x, y, z, wide, 0.1, Math.abs(run) / steps));
+      trim("nosing", boxAt(x, y + 0.005, z - run / (2 * steps), wide, 0.045, 0.07));
       trim("brick", boxAt(x, y - 0.1, z, wide - 0.1, y - 0.1 - STREET, Math.abs(run) / steps));
     }
     for (const s of [-1, 1]) {
@@ -640,7 +672,15 @@ function layOut() {
       rail("steel", 1.15, 0.07);
       rail("steel", 0.65, 0.05);
       const posts = Math.round(Math.abs(run) / 2.6);
-      for (let k = 0; k <= posts; k++) build("steel", boxAt(x + s * (half.x + 0.05), top - (rise * k) / posts + 1.15, head - (run * k) / posts, 0.07, 1.2, 0.07));
+      for (let k = 0; k <= posts; k++) {
+        const px = x + s * (half.x + 0.05), y = top - rise * k / posts, z = head - run * k / posts;
+        build("steel", boxAt(px, y + 1.15, z, 0.07, 1.2, 0.07));
+        trim("steel", boxAt(px, y + 0.29, z, 0.16, 0.32, 0.16));
+        if (!k || k === posts) {
+          const end = z + (k ? 0.19 : -0.19);
+          trim("steel", boxAt(px, y + 1.15, end, 0.07, 0.07, 0.42), boxAt(px, y + 1.14, 2 * end - z, 0.07, 0.25, 0.07));
+        }
+      }
     }
     for (let k = 0; k < 4; k++) {
       const down = 1.7 + k * 3.1;
