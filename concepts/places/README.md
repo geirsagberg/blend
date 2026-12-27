@@ -13,6 +13,7 @@ Coordinates are meters in the game. The route runs from the gardens at z 40 down
 | [Baths](#baths) | 56 to 112, −225 to −345 | A swimming pool with a glass floor, seen from the street below | Turquoise ripples over stone | [Under the pool](baths/eye.webp), [From afar](baths/wide.webp), [The deep end](../core/painted/deep-end.webp) |
 | [Hillside homes](#hillside-homes) | 104 to 200, −20 to −170 | Concrete homes stacked like stairs, with washing between them | Late sun from the side | [On the stairs](hillside-homes/eye.webp), [From afar](hillside-homes/wide.webp), [Rainbow estate](../rainbow-estate.webp) |
 | [Orchards](#orchards) | −112 to −64, 90 to −30 | A packing house where the fruit cable starts, under a huge solar fan | Open sky, leaf shadows | [Across the gap](orchards/wide.webp), [Loading bay](orchards/eye.webp), [The orchard line](../core/painted/orchard-line.webp), [Solar](../core/painted/solar.webp) |
+| [Graft Quay](#graft-quay) | −107 to −83, −45 to −63 | A huge airship that carries orange trees through the gap in front of a deck on one forked trunk | Low sun through amber glass, the shadow of the ship | [From the gate](../graft-quay/site/ramp.webp), [From the west](../graft-quay/site/dusk.webp), [From the lower roofs](../graft-quay/site/pier.webp) |
 | [Wash Steps](#wash-steps) | 30 to 52, −115 to −141 | A public laundry in the arches under a roof garden, with sun on wet tiles | Sun through the garden, warm lamps under the arches | [From the pitch](../wash-steps/hall.webp), [Service walk](../wash-steps/walk.webp), [Lane](../wash-steps/lane.webp), [After rain](../wash-steps/rain.webp) |
 | [Market street](#market-street) | −20 to 34, −140 to −400 | A shaft of pale light at the end of a dark, wet street | Rain, amber windows | [Service walk](market-street/wide.webp), [Soup counter](market-street/eye.webp), [Steam](../core/painted/steam.webp) |
 
@@ -22,10 +23,6 @@ Two paintings belong to spots on the route that already exist.
 | --- | --- | --- | --- |
 | The leap | 0, −105 | Out from the last terrace, down through the steam | [Between](../core/painted/between.webp) |
 | The swing | 14, −190 | Past the train, over the market | [Swing](../core/painted/swing.webp), [Crosswind](../studies/crosswind.webp) |
-
-## Next places to build
-
-- [Graft Quay](../graft-quay/site/README.md) — A freight airship crosses the gap between the Orchards and a rooftop nursery to the north.
 
 ## Harbor
 
@@ -56,6 +53,10 @@ People live here. Every balcony shows who: tomatoes, a bicycle, a chair in the s
 ## Orchards
 
 Citrus grows in deep planters on concrete decks. Crates go from the packing house onto the cable. It is quiet here, with wind, leaves and a long view to the sea.
+
+## Graft Quay
+
+New citrus trees are grafted and grown here, on a deck that stands on one concrete trunk. A freight airship circles the nursery without stopping and brings whole trees across to the orchard. The amber sail folds together while it passes. Pim runs out of a gate in the north rail of the orchard, Pom catches the bar under the ship, and they swing across. When the ship is away, a dive from the same gate leads to the service beam in the fork and up over the back edge. A stair winds up from the street. The [site study](../graft-quay/site/README.md) holds the paintings.
 
 ## Wash Steps
 
