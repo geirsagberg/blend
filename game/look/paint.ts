@@ -2,7 +2,7 @@
 // weathering, and the light of the steam city.
 import * as THREE from "three";
 import { AIR, LAMPS, noiseGrid } from "./air";
-import { ROOFS } from "./roofs";
+import { FLOORS, ROOFS } from "./roofs";
 import { SEA } from "./sea";
 import { HOUSE_HEAD, HOUSE_VERTEX, HOUSE_WALL, SLATES } from "./houses";
 import { SURFACES } from "./surfaces";
@@ -171,7 +171,7 @@ float insideHall(vec3 spot) {
   vec3 q = spot - uHall.xyz; float deep = -dot(q.xz, uHallOut.xy);
   return deep < uHallOut.w && q.y < uHall.w && abs(dot(q.xz, vec2(-uHallOut.y, uHallOut.x))) < uHallOut.z ? max(0., deep) : 0.;
 }
-${AIR}${ROOFS}
+${AIR}${ROOFS}${FLOORS}
 vec2 oct(vec3 n) { n /= abs(n.x) + abs(n.y) + abs(n.z); return n.z >= 0. ? n.xy : (1. - abs(n.yx)) * vec2(n.x >= 0. ? 1. : -1., n.y >= 0. ? 1. : -1.); }
 vec3 sides(vec3 n) { vec3 w = pow(abs(n), vec3(6.)); return w / (w.x + w.y + w.z); }
 vec3 threeSides(sampler2D t, vec3 p, vec3 w) {
@@ -846,6 +846,23 @@ ${SLATES}
   glowColor = vec3(1., .55, .22); glowing += smoothstep(9., 0., distance(vWorld.xz, uCatch)) * uLure * .9;
 #endif
 
+// Where a wall meets the ground, rain splashes dirt up on it, moss holds on to the damp, and a dark joint is left.
+#if !defined(OWN_SPACE) && !defined(HELD) && !defined(GLASS) && KIND != 7 && KIND != 8 && KIND != 15 && KIND != 17 && KIND != 19 && KIND != 20 && KIND != 21 && KIND != 30 && KIND != 31
+  float wall_ = (1. - smoothstep(.3, .6, abs(flatN.y))) * smoothstep(60., 35., away_) * step(glowing, .01);
+  if (wall_ > 0.) {
+    float over_ = overGround(vWorld + worldFlat * .45);
+    if (over_ > -.3 && over_ < 1.2) {
+      float rag_ = noise(vSpot * 1.9 + 7.) * .6 + noise(vSpot * 8.3) * .4;
+      float splash_ = smoothstep(.95, .0, over_ + 1.1 * (rag_ - .4)), moss_ = smoothstep(.34, .06, over_ + .9 * (noise(vSpot * vec3(1.1, 2.2, 1.1) + 21.) - .3)) * smoothstep(.35, .6, rag_);
+      bool below_ = vWorld.y < 0.;
+      diffuseColor.rgb *= mix(vec3(1.), below_ ? vec3(.44, .41, .36) : vec3(.56, .48, .37), splash_ * wall_ * .85);
+      diffuseColor.rgb = mix(diffuseColor.rgb, below_ ? vec3(.044, .056, .022) : vec3(.080, .092, .034), moss_ * wall_ * .75);
+      diffuseColor.rgb *= mix(1., .35, smoothstep(.07, .015, over_ + .05 * (rag_ - .5)) * wall_);
+      roughHere = mix(roughHere, .95, max(splash_ * .5, moss_) * wall_); metalHere *= 1. - .8 * max(splash_ * .6, moss_) * wall_;
+    }
+  }
+#endif
+
 // Rain darkens, smooths, and stands in the low spots.
 #if KIND != 8 && KIND != 17 && KIND != 30
   float level = smoothstep(.75, .97, flatN.y);
@@ -1089,6 +1106,7 @@ export const shared = {
   uSea: { value: 0 },
   /** How high the topmost solid thing is, all over the city. See `roofs.ts`. */
   uRoofs: { value: null as THREE.Texture | null },
+  uFloors: { value: null as THREE.Texture | null },
   /** Baked 2D map of warm window, shopfront and lamp pools across the lower city. See `city-light.ts`. */
   uCityLight: { value: null as THREE.Texture | null },
 };
