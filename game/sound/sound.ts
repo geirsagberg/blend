@@ -46,7 +46,9 @@ export function createSound<C extends Context>(context: C) {
   const tube = synth.gain(0, synth.room(1.3, 3400, master));
   near.connect(tube);
   const score = synth.gain(1, synth.gain(1.05, master));
-  const music = createMusic(synth, score, synth.gain(0.6, echo));
+  const scoreEcho = synth.gain(0.6, echo);
+  const music = createMusic(synth, score, scoreEcho);
+  let musical = true;
 
   const wind = synth.stream("bandpass", 400, 0.5, master);
   const rush = synth.stream("bandpass", 1600, 1.4, master);
@@ -248,7 +250,8 @@ export function createSound<C extends Context>(context: C) {
 
     // Falling through the steam, the wind holds its breath and the song leans back a little.
     const open = riding || p.velocity.y > -8 ? 1 : 0.15 + 0.85 * smoothstep(Math.abs(eye - STEAM), 1, 7);
-    ease(score.gain, (0.7 + 0.3 * open) * (1 - 0.45 * bore), 0.12);
+    ease(score.gain, musical ? (0.7 + 0.3 * open) * (1 - 0.45 * bore) : 0, 0.12);
+    ease(scoreEcho.gain, musical ? 0.6 : 0, 0.12);
     const breeze = riding ? 13 : speed;
     const gust = 0.85 + 0.15 * Math.sin(at * 2.3) * Math.sin(at * 0.9 + 1);
     ease(wind.level, 0.02 + smoothstep(breeze, 3, 38) * 0.25 * gust * open);
@@ -379,7 +382,12 @@ export function createSound<C extends Context>(context: C) {
     }
   }
 
-  return { context, update };
+  return {
+    context,
+    update,
+    /** Without music only the world is heard. The song plays on in silence, so it comes back in time. */
+    toggleMusic: () => (musical = !musical),
+  };
 }
 
 /** The nearest of some points, and how loud it is from 0 to 1. It is half as loud from `half` meters away. */

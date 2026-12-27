@@ -136,6 +136,8 @@ document.addEventListener("keydown", (event) => {
     form.hidden = true;
     enter("paused");
     document.exitPointerLock();
+  } else if (event.code === "KeyM") {
+    sound?.toggleMusic();
   } else {
     held.add(event.code);
     tapped.add(event.code);
