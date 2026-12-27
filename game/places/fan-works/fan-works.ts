@@ -43,6 +43,9 @@ export function headland(x: number, row: number) {
   const cut = smoothstep(x, 26, 30) * smoothstep(-x, -98, -88);
   // It drops away below the stair, and stays closer under the rest of the gallery.
   if (y > lerp(-31, -16, smoothstep(x, 46, 62)) && y < 2) z = Math.min(z, lerp(z, cliffAt(x) - 0.5, cut));
+  // Behind the gallery and the stair the rock is hewn straight, so that their struts and lamps have something to hold on to.
+  const beyond = Math.max(0, y + 2, lerp(-24, -12, MathUtils.clamp((x - 23) / 24, 0, 1)) - y);
+  z = Math.max(z, lerp(z, cliffAt(x) - 0.8 - beyond, cut));
   if (row <= FACE) return settle(new Vector3(x, y, z), row / FACE);
   const deep = INLAND[row - FACE - 1];
   return settle(new Vector3(x, top + deep * 0.16 + 1.5 * wave(x * 0.2, deep * 0.23), z - deep), 1, 26 + 0.6 * deep);
@@ -197,11 +200,21 @@ export const fanWorks: Place = {
       box.center.y -= 0.4;
       box.half.y = 0.55;
     };
-    for (const { from, to, wide, guards } of WALKS) {
-      slab(from, to, wide, from[1] === to[1] ? "steel" : "steel_stair");
-      const side = new Vector3(to[2] - from[2], 0, from[0] - to[0]).normalize().multiplyScalar(wide / 2 - 0.08);
-      for (const s of guards) guard([from[0] + side.x * s, from[1], from[2] + side.z * s], [to[0] + side.x * s, to[1], to[2] + side.z * s]);
-    }
+    for (const { path, wide, guards } of WALKS) guards.forEach((sides, i) => {
+      const [from, to] = [path[i], path[i + 1]];
+      const box = slab(from, to, wide, from[1] === to[1] ? "steel" : "steel_stair");
+      // At a bend both stretches run on to its outer corner.
+      const [before, after] = [i, i + 1].map((k) => bend(path, k) * (wide / 2));
+      box.half.z += (before + after) / 2;
+      box.center.add(new Vector3(0, 0, (after - before) / 2).applyQuaternion(box.turn));
+      for (const side of sides) {
+        const rail = beside(path, side * (wide / 2 - 0.08));
+        guard(rail[i], rail[i + 1]);
+      }
+    });
+    // The rail of the gallery goes on beside the landing.
+    const outer = beside(CLIFF_WALK, -0.82);
+    guard([49.6, -7, lerp(outer[5][2], outer[6][2], (49.6 - outer[5][0]) / (outer[6][0] - outer[5][0]))], outer[6]);
     // Under the gallery along the cliff and the stair up to it. The other gangways are too low for Pim to hang clear of the sea.
     const under = ([x, y, z]: Spot) => at(x, y - 0.7, z);
     hold(...CLIFF_WALK.map(under));
@@ -269,29 +282,34 @@ export const fanWorks: Place = {
 };
 
 export const STAGE: Spot = [1, -22.3, 19];
-type Walk = { from: Spot; to: Spot; wide: number; guards: number[] };
-export const CLIFF_STAIR: Walk = { from: [23, -18.6, 31.5], to: [46.8, -7, 31.5], wide: 1.4, guards: [1, -1] };
-/** Gangways and stairs between the galleries. `guards` says on which sides a rail stands: 1 is the left on the way there. */
-export const WALKS: Walk[] = [
+/** How far a bend in a path turns, as the tangent of half its angle. */
+function bend(path: Spot[], i: number) {
+  if (!i || i === path.length - 1) return 0;
+  const [a, b] = [path[i - 1], path[i]].map((spot, k) => Math.atan2(path[i + k][2] - spot[2], path[i + k][0] - spot[0]));
+  return Math.abs(Math.tan((b - a) / 2));
+}
+/** The line that runs `off` to the left of a path, with its corners cut so that both sides of a bend meet. */
+function beside(path: Spot[], off: number) {
+  const ways = path.slice(1).map(([x, , z], i) => Math.atan2(z - path[i][2], x - path[i][0]));
+  return path.map(([x, y, z], i): Spot => {
+    const [a, b] = [ways[Math.max(0, i - 1)], ways[Math.min(i, ways.length - 1)]];
+    const k = off / (1 + Math.cos(b - a));
+    return [x + k * (Math.sin(a) + Math.sin(b)), y, z - k * (Math.cos(a) + Math.cos(b))];
+  });
+}
+export const CLIFF_STAIR: { from: Spot; to: Spot } = { from: [23, -18.6, 31.5], to: [46.8, -7, 31.5] };
+/** Gangways and stairs between the galleries. `guards` says for each stretch on which sides a rail stands: 1 is the left on the way there. */
+const WALKS: { path: Spot[]; wide: number; guards: number[][] }[] = [
   // From the mole to the cliff on the left, along it into the mouth, and out to the stage.
-  { from: [-14.2, -23.46, 70.2], to: [-34.5, -23.5, 51.98], wide: 2, guards: [1, -1] },
-  { from: [-34.5, -23.5, 51.98], to: [-35.1, -23.5, 51.44], wide: 2, guards: [1] },
-  { from: [-35, -23.5, 52], to: [-34.65, -23.48, 51], wide: 1.8, guards: [1] },
-  { from: [-34.65, -23.48, 51], to: [-28.43, -23.22, 33.6], wide: 1.8, guards: [1, -1] },
-  { from: [-28.43, -23.22, 33.6], to: [-28.1, -23.2, 32.7], wide: 1.8, guards: [1] },
-  { from: [-28.6, -23.2, 33.2], to: [-27.3, -23.09, 32.91], wide: 1.8, guards: [1] },
-  { from: [-27.3, -23.09, 32.91], to: [-19.4, -22.4, 31.17], wide: 1.8, guards: [1, -1] },
-  { from: [-19.4, -22.4, 31.17], to: [-18.2, -22.3, 30.9], wide: 1.8, guards: [-1] },
-  { from: [-18.2, -22.3, 31.8], to: [-18.2, -22.3, 30.3], wide: 1.8, guards: [-1] },
-  { from: [-18.2, -22.3, 30.3], to: [-18.2, -22.3, 20], wide: 1.8, guards: [1, -1] },
-  { from: [-18.2, -22.3, 20], to: [-18.2, -22.3, 18.2], wide: 1.8, guards: [1] },
-  { from: [-19.1, -22.3, 19], to: [-17.3, -22.3, 19], wide: 1.6, guards: [1] },
-  { from: [-17.3, -22.3, 19], to: [-10, -22.3, 19], wide: 1.6, guards: [1, -1] },
-  { from: [-10, -22.3, 19], to: [0, -22.3, 19], wide: 1.6, guards: [-1] },
-  // Up the cliff on the right, from the lower gallery to the upper.
-  { from: [20.4, -18.6, 31.2], to: [23.4, -18.6, 31.2], wide: 2, guards: [-1] },
-  { from: [23, -18.62, 30], to: [23, -18.62, 30.9], wide: 0.8, guards: [1] },
-  CLIFF_STAIR,
-  { from: [46.85, -7, 31.5], to: [49.4, -7, 31.5], wide: 1.4, guards: [-1] },
-  { from: [49, -7, 31.5], to: [52.2, -7, 28.6], wide: 1.4, guards: [-1] },
+  {
+    path: [[-14.2, -23.46, 70.2], [-34.8, -23.5, 51.7], [-28.25, -22.3, 33.1], [-18.2, -22.3, 30.9], [-18.2, -22.3, 19], [-10, -22.3, 19], [-0.7, -22.3, 19]],
+    wide: 1.8,
+    guards: [[1, -1], [1, -1], [1, -1], [1, -1], [1, -1], [-1]],
+  },
+  // Up the cliff on the right, from the lower gallery to the landing beside the upper.
+  { path: [[20.4, -18.6, 31.2], [23.4, -18.6, 31.2]], wide: 2, guards: [[-1]] },
+  { path: [[23, -18.62, 30], [23, -18.62, 30.9]], wide: 0.8, guards: [[1]] },
+  { path: [CLIFF_STAIR.from, CLIFF_STAIR.to], wide: 1.4, guards: [[1, -1]] },
+  { path: [[46.8, -7, 31], [49.6, -7, 31]], wide: 2.4, guards: [[-1]] },
+  { path: [[49.2, -7, 32.2], [49.2, -7, 30.2]], wide: 0.8, guards: [[-1]] },
 ];

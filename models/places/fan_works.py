@@ -161,13 +161,13 @@ def lamp(p, x, y, z, wall):
         p.tube([(x, y, z + dz), (x, y, z + dz + .02)], .16, "frame", 14, smooth=False)
 
 
-def rail(p, a, b, ends=True):
-    """A pipe rail from a to b, with collars where the pipes meet."""
+def rail(p, a, b, first=True):
+    """A pipe rail from a to b, with collars where the pipes meet. Without `first` it goes on from the post of the one before."""
     (ax, ay, az), (bx, by, bz) = a, b
     long = hypot(bx - ax, by - ay, bz - az)
     count = max(1, round(long / 1.6))
     on = lambda t, h=0: (ax + (bx - ax) * t, ay + (by - ay) * t, az + (bz - az) * t + h)
-    for i in range(count + 1):
+    for i in range(0 if first else 1, count + 1):
         t = i / count
         x, y, z = on(t)
         p.box((x, y, z + .04), (.17, .17, .08), "frame")
@@ -194,30 +194,67 @@ def walk(p, left, right, width):
         p.box((left + (right - left) * i / round((right - left) / 1.5), 0, -.16), (.1, width - .2, .14), "frame")
 
 
-def slope(p, a, b, width, guards=(), stairs=False):
-    """A gangway or a stair from a to b, in metres from the shaft with y up as in the game."""
+def beside(path, off):
+    """The line that runs `off` to the left of a path, with its corners cut so that both sides of a bend meet."""
+    ways = [atan2(b[1] - a[1], b[0] - a[0]) for a, b in zip(path, path[1:])]
+    out = []
+    for i, (x, y, z) in enumerate(path):
+        a, b = ways[max(0, i - 1)], ways[min(i, len(ways) - 1)]
+        k = off / (1 + cos(b - a))
+        out.append((x - k * (sin(a) + sin(b)), y + k * (cos(a) + cos(b)), z))
+    return out
+
+
+def plank(p, corners, top, high, mat):
+    """A flat piece with any four corners, counterclockwise from above."""
+    p.add([(x, y, z + top - h) for h in (high, 0) for x, y, z in corners], [(3, 2, 1, 0), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], mat)
+
+
+def way(p, path, width, guards):
+    """A grated walk along a path, between two channels that turn with it. `path` is in metres from the shaft with y up, as in the game.
+    `guards` says for each stretch on which sides a rail stands: 1 is the left on the way there."""
+    path = [(x, -z, y) for x, y, z in path]
+    edge = {s: beside(path, s * width / 2) for s in (-1, 1)}
+    lip = {s: beside(path, s * (width / 2 - .12)) for s in (-1, 1)}
+    bolts = {s: beside(path, s * (width / 2 - .06)) for s in (-1, 1)}
+    rails = {s: beside(path, s * (width / 2 - .08)) for s in (-1, 1)}
+    for i, sides in enumerate(guards):
+        j = i + 1
+        plank(p, (lip[-1][i], lip[-1][j], lip[1][j], lip[1][i]), -.03, .06, "grating")
+        plank(p, (edge[-1][i], edge[-1][j], lip[-1][j], lip[-1][i]), .02, .28, "steel")
+        plank(p, (lip[1][i], lip[1][j], edge[1][j], edge[1][i]), .02, .28, "steel")
+        on = lambda line, t: tuple(a + (b - a) * t for a, b in zip(line[i], line[j]))
+        long = hypot(path[j][0] - path[i][0], path[j][1] - path[i][1])
+        for k in range(int(long / .8)):
+            for s in (-1, 1):
+                x, y, z = on(bolts[s], (k + .5) * .8 / long)
+                p.tube([(x, y, z + .02), (x, y, z + .045)], .03, "brass", 6)
+        for k in range(1, round(long / 1.5)):
+            (ax, ay, az), (bx, by, bz) = (on(lip[s], k / round(long / 1.5)) for s in (-1, 1))
+            p.beam((ax, ay, az - .16), (bx, by, bz - .16), .12, "frame")
+        for s in sides:
+            rail(p, rails[s][i], rails[s][j], i == 0 or s not in guards[i - 1])
+
+
+def slope(p, a, b, width, guards=()):
+    """A stair from a to b, in metres from the shaft with y up as in the game."""
     ax, ay, az = a[0], -a[2], a[1]
     bx, by, bz = b[0], -b[2], b[1]
     flat = hypot(bx - ax, by - ay)
     way = atan2(by - ay, bx - ax)
-    if stairs:
-        p.at(ax, ay, az, rz=way)
-        count = round((bz - az) / .19)
-        for i in range(count):
-            p.box(((i + .5) * flat / count, 0, (i + 1) * (bz - az) / count - .04), (flat / count + .05, width - .1, .05), "grating")
-        for s in (-1, 1):
-            p.beam((0, s * width / 2, -.05), (flat, s * width / 2, bz - az - .05), .24, "steel")
-            if s in guards:
-                rail(p, (0, s * (width / 2 - .08), .05), (flat, s * (width / 2 - .08), bz - az + .05))
-    else:
-        p.at(ax, ay, az, rz=way, ry=-atan2(bz - az, flat))
-        long = hypot(flat, bz - az)
-        walk(p, 0, long, width)
-        for s in guards:
-            rail(p, (0, s * (width / 2 - .08), 0), (long, s * (width / 2 - .08), 0))
+    p.at(ax, ay, az, rz=way)
+    count = round((bz - az) / .19)
+    for i in range(count):
+        p.box(((i + .5) * flat / count, 0, (i + 1) * (bz - az) / count - .04), (flat / count + .05, width - .1, .05), "grating")
+    for s in (-1, 1):
+        p.beam((0, s * width / 2, -.05), (flat, s * width / 2, bz - az - .05), .24, "steel")
+        if s in guards:
+            rail(p, (0, s * (width / 2 - .08), .05), (flat, s * (width / 2 - .08), bz - az + .05))
     p.at()
 
 
+# From the mole to the cliff on the left, along it into the mouth, and out to the stage, as in the game.
+BRIDGE = [(-14.2, -23.46, 70.2), (-34.8, -23.5, 51.7), (-28.25, -22.3, 33.1), (-18.2, -22.3, 30.9), (-18.2, -22.3, 19), (-10, -22.3, 19), (-.7, -22.3, 19)]
 LAMPS_IN = [(29.1, -4.75, 27), (29.1, -4.75, 21), (29.1, -4.75, 16.4), (29.1, -4.75, 11), (29.1, -4.75, 6.4)]
 
 
@@ -340,54 +377,60 @@ def walks():
         lamp(p, x, -y, -16.3, (1.6, 0))
     # The gallery along the cliff, with a door into the rock.
     spots = [(27.3 + i * 4, cliff_at(27.3 + i * 4) + 1.9) for i in range(16)]
+    # The rail opens where the stair arrives.
+    way(p, [(x, -7, z) for x, z in spots], 1.8, [(-1,) if i != 5 else () for i in range(15)])
+    front = beside([(x, -z, -7) for x, z in spots], -.9)
+    across = lambda x, line: line[5][1] + (line[6][1] - line[5][1]) * (x - line[5][0]) / (line[6][0] - line[5][0])
+    fence = beside([(x, -z, -7) for x, z in spots], -.82)
+    rail(p, (49.6, across(49.6, fence), -7), fence[6])
     for i, ((x0, z0), (x1, z1)) in enumerate(zip(spots, spots[1:])):
-        long, way = hypot(x1 - x0, z1 - z0), atan2(-(z1 - z0), x1 - x0)
-        p.at(x0, -z0, -7, rz=way)
-        walk(p, 0, long, 1.8)
-        if i != 5:
-            rail(p, (0, -.83, 0), (long, -.83, 0))
-        p.beam((long / 2, -.8, -.2), (long / 2, 2.4, -3), .16, "steel")
-        p.box((long / 2, .3, -.26), (.2, 3, .2), "frame")
+        long, way_ = hypot(x1 - x0, z1 - z0), atan2(-(z1 - z0), x1 - x0)
+        p.at(x0, -z0, -7, rz=way_)
+        p.beam((long / 2, -.8, -.2), (long / 2, 3.1, -3.6), .16, "steel")
+        p.box((long / 2, 1.1, -.26), (.2, 4, .2), "frame")
+        p.at()
         if i % 2 == 0:
-            p.at()
-            lamp(p, x1, -(z1 - 1.15), -4.8, (0, 1.1))
+            # The pipe goes on into the rock.
+            lamp(p, x1, -(z1 - 1.15), -4.8, (0, 1.3))
+            p.tube([(x1, -z1 + 2.4, -4.5), (x1, -z1 + 3.1, -4.5)], .06, "frame", 8)
+    # The landing at the top of the stair lies against the gallery.
+    (ax, ay), (bx, by) = (46.8, across(46.8, front)), (49.6, across(49.6, front))
+    plank(p, ((ax, -32.08, -7), (bx - .12, -32.08, -7), (bx - .12, by, -7), (ax, ay, -7)), -.03, .06, "grating")
+    plank(p, ((ax, -32.2, -7), (bx, -32.2, -7), (bx - .12, -32.08, -7), (ax, -32.08, -7)), .02, .28, "steel")
+    plank(p, ((bx - .12, -32.08, -7), (bx, -32.2, -7), (bx, by, -7), (bx - .12, by, -7)), .02, .28, "steel")
+    rail(p, (ax, -32.12, -7), (bx - .08, -32.12, -7))
+    rail(p, (bx - .08, -32.12, -7), (bx - .08, by, -7), False)
     p.at(33.3, -28.1, -7)
     p.box((0, 0, 1.2), (1.7, .5, 2.5), "frame")
     p.box((0, -.2, 1.05), (1.12, .22, 2.1), "steel")
     p.box((.4, -.34, 1.04), (.14, .14, .08), "brass")
     p.at()
     # Gangways and stairs, as `WALKS` in the game.
-    slope(p, (-14.2, -23.46, 70.2), (-34.5, -23.5, 51.98), 2, (1, -1))
-    slope(p, (-34.5, -23.5, 51.98), (-35.1, -23.5, 51.44), 2, (1,))
-    slope(p, (-35, -23.5, 52), (-34.65, -23.48, 51), 1.8, (1,))
-    slope(p, (-34.65, -23.48, 51), (-28.43, -23.22, 33.6), 1.8, (1, -1))
-    slope(p, (-28.43, -23.22, 33.6), (-28.1, -23.2, 32.7), 1.8, (1,))
-    slope(p, (-28.6, -23.2, 33.2), (-27.3, -23.09, 32.91), 1.8, (1,))
-    slope(p, (-27.3, -23.09, 32.91), (-19.4, -22.4, 31.17), 1.8, (1, -1))
-    slope(p, (-19.4, -22.4, 31.17), (-18.2, -22.3, 30.9), 1.8, (-1,))
-    slope(p, (-18.2, -22.3, 31.8), (-18.2, -22.3, 30.3), 1.8, (-1,))
-    slope(p, (-18.2, -22.3, 30.3), (-18.2, -22.3, 20), 1.8, (1, -1))
-    slope(p, (-18.2, -22.3, 20), (-18.2, -22.3, 18.2), 1.8, (1,))
-    slope(p, (-19.1, -22.3, 19), (-17.3, -22.3, 19), 1.6, (1,))
-    slope(p, (-17.3, -22.3, 19), (-10, -22.3, 19), 1.6, (1, -1))
-    slope(p, (-10, -22.3, 19), (0, -22.3, 19), 1.6, (-1,))
-    slope(p, (20.4, -18.6, 31.2), (23.4, -18.6, 31.2), 2, (-1,))
-    slope(p, (23, -18.62, 30), (23, -18.62, 30.9), .8, (1,))
-    slope(p, (23, -18.6, 31.5), (46.8, -7, 31.5), 1.4, (1, -1), True)
-    slope(p, (46.85, -7, 31.5), (49.4, -7, 31.5), 1.4, (-1,))
-    slope(p, (49, -7, 31.5), (52.2, -7, 28.6), 1.4, (-1,))
+    way(p, BRIDGE, 1.8, [(1, -1)] * 5 + [(-1,)])
+    way(p, [(20.4, -18.6, 31.2), (23.4, -18.6, 31.2)], 2, [(-1,)])
+    way(p, [(23, -18.62, 30), (23, -18.62, 30.9)], .8, [(1,)])
+    slope(p, (23, -18.6, 31.5), (46.8, -7, 31.5), 1.4, (1, -1))
     for x in (26, 32, 38, 44, 49):
         z = -18.6 + (min(x, 46.8) - 23) * 11.6 / 23.8
-        p.beam((x, -32.1, z - .1), (x, -28, z - 2.8), .18, "steel")
-        p.beam((x, -32.2, z - .2), (x, -28, z - .2), .16, "frame")
+        rock = -cliff_at(x) + 1.3
+        p.beam((x, -32.1, z - .1), (x, rock, z - 3.9), .18, "steel")
+        p.beam((x, -32.2, z - .2), (x, rock, z - .2), .16, "frame")
     for y in (20, 23, 26):
         p.beam((-17.4, -y, -22.5), (-22, -y, -24.2), .16, "steel")
         p.beam((-17.4, -y, -22.5), (-22.6, -y, -22.5), .14, "frame")
-    for x, y in ((-33.4, 48), (-31.4, 42), (-29.4, 36), (-24, 32.2)):
-        p.beam((x + .7, -y, -23.5), (x - 1.8, -y + 3, -26.5), .18, "steel")
-        p.beam((x + .7, -y, -23.6), (x - 2.4, -y + 3, -23.6), .14, "frame")
+    # Beside the cliff it stands on piles in the sea.
+    path = [(x, -z, y) for x, y, z in BRIDGE]
+    left, right = beside(path, .75), beside(path, -.75)
+    middle = [tuple((a + b) / 2 for a, b in zip(line[1], line[2])) for line in (left, right)]
+    for a, b in ((left[1], right[1]), middle, (left[2], right[2])):
+        for x, y, z in (a, b):
+            p.tube([(x, y, z - .2), (x, y, -34.5)], .13, "steel", 10)
+            p.tube([(x, y, z - .5), (x, y, z - .2)], .2, "frame", 10, smooth=False)
+        for (ax, ay, az), (bx, by, bz) in ((a, b), (b, a)):
+            p.beam((ax, ay, az - .7), (bx, by, bz - 4.2), .1, "frame")
+        p.beam((*a[:2], a[2] - .36), (*b[:2], b[2] - .36), .2, "frame")
     # Trusses under the two long spans.
-    for (ax, ay), (bx, by), n in (((-17, 19), (-.6, 19), 5), ((-15.5, 69), (-35.6, 51), 9)):
+    for (ax, ay), (bx, by), n in (((-17, 19), (-.6, 19), 5), ((-15.5, 69.03), (-34.2, 52.24), 9)):
         h = -22.4 if n == 5 else -23.6
         on = lambda t: (ax + (bx - ax) * t, -(ay + (by - ay) * t))
         for i in range(n):
