@@ -617,6 +617,14 @@ ${LEAVES}  #ifndef NO_DISCARD
   if (smoothstep(cord29, cord29 * .5, abs(fract(g29) - .5)) * (.13 / cord29) < fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))))) discard;
 #elif KIND == 11 // painted, printed or stained onto something else. Soft edges thin out in a fine grain.
   vec4 mark11 = texture(uMap, vCloth);
+  vec2 cell11 = vCloth * 4., at11 = fract(cell11);
+  if (floor(cell11) == vec2(1., 1.)) {
+    // Rust that water has carried away from iron: a thin brown stain in threads, which wanders a little and fades out.
+    float down11 = 1. - at11.y, own11 = (vWorld.x + vWorld.y * .3 + vWorld.z) * .2;
+    float thread11 = noise(vec3(at11.x * 13., down11 * 1.7, own11)) * .7 + noise(vec3(at11.x * 37., down11 * 3., own11)) * .3;
+    float off11 = abs(at11.x - .5 + .22 * (noise(vec3(down11 * 2.6, own11 * 3., 5.)) - .5)), wide11 = mix(.13, .30, smoothstep(0., .5, down11));
+    mark11 = vec4(mix(vec3(.105, .058, .033), vec3(.066, .042, .029), thread11), .9 * smoothstep(wide11, wide11 * .15, off11) * smoothstep(.18, .62, thread11) * smoothstep(1., .25, down11));
+  }
   if (mark11.a < .12 + .76 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))))) discard;
   diffuseColor.rgb = mark11.rgb * .8;
 #elif KIND == 12
