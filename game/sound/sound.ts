@@ -89,6 +89,8 @@ export function createSound<C extends Context>(context: C) {
 
   const foot = (surface: string, at: number, weight: number, pan: number) => {
     if (METAL.has(surface)) {
+      // The sole slaps the plate, and is heard over the wheels of a train.
+      synth.burst({ at, type: "bandpass", from: 3100, to: 2300, q: 0.9, length: 0.03, attack: 0.001, gain: 0.34 * weight, pan, out: near });
       synth.strike({ at, note: 45, ratio: 2.37, edge: 2, length: 0.13, gain: 0.07 * weight, pan, out: near });
       synth.burst({ at, type: "bandpass", from: 900, q: 1, length: 0.06, gain: 0.16 * weight, pan, out: near });
     } else if (surface === "pitch") {
