@@ -22,7 +22,10 @@ Two paintings belong to spots on the route that already exist.
 | The leap | 0, −105 | Out from the last terrace, down through the steam | [Between](../core/painted/between.webp) |
 | The swing | 14, −190 | Past the train, over the market | [Swing](../core/painted/swing.webp), [Crosswind](../studies/crosswind.webp) |
 
-[Wash Steps](../wash-steps/README.md) explores a second way down east of the leap, through a public laundry under the roof garden.
+## Next places to build
+
+- [Graft Quay](../graft-quay/site/README.md) — A freight airship crosses the gap between the Orchards and a rooftop nursery to the north.
+- [Wash Steps](../wash-steps/README.md) — A public laundry offers a second way down east of the leap. Sunlight falls through the open roof onto the wet tiles.
 
 ## Harbor
 
