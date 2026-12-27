@@ -106,7 +106,7 @@ void main() {
   float mist = .7 + .3 * noise(p*.4-vec3(.16,.27,.1)*uTime);
   // The edges fade where the ray only just cuts the corner of the shaft.
   float thick = b - a;
-  c = vec4(uSunColor * rays * mist * .0026 * thick * smoothstep(0.,2.5,thick) * smoothstep(13.,16.5,p.y+1.), 1.);
+  c = vec4(uSunColor * rays * mist * .0021 * thick * smoothstep(0.,2.5,thick) * smoothstep(13.,16.5,p.y+1.), 1.);
 }`;
 /** Vapor off the hot water: a card per tub that turns to the eye around its foot. */
 const VAPOR_VERTEX = /* glsl */ `
