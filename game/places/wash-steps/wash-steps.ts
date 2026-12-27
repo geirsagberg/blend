@@ -18,10 +18,12 @@ export const GALLERY = { x0: 31, x1: 46.9, z1: -111.8 };
 /** The piers of the front and back, by x, and of the open side, by z. The middle bays are wide enough to swing through. */
 const FRONT = -117.5, BACK = -140;
 const PIERS = [31.6, 37.4, 46.2];
-const SIDE = [FRONT, -123, -133, BACK];
+const SIDE = [-124.5, -133, BACK];
 const PIER = 1.6;
 /** The beam under the washroom floor that Pom catches. */
 export const BEAM = { z: -128, x0: 32, x1: 45.8, y: UNDER - 0.9 };
+/** The arm that hoists the sheets out over the edge of the garden, from its mast to its tip. */
+export const HOIST = { mast: [31.2, -118.2], tip: [24, -112], y: 29 };
 /** The stair runs back and forth along the far side in two lanes. */
 const LANES = [47.75, 49.45];
 export const STAIR = { wide: 1.6, front: -116.7, back: -139.3 };
@@ -79,19 +81,29 @@ function layOut(tools: Tools) {
   for (const [x, z, scale] of [[32.4, -119, 1.1], [33, -137.5, 1.2], [46.9, -118.4, 0.9], [36, -138.5, 0.85]]) put("tree", { x, y: top, z, turn: x * z, scale });
 
   // Piers from the ground up to the garden, with arches between them on two floors.
-  const piers = [...PIERS.flatMap((x) => [[x, FRONT], [x, BACK]]), ...SIDE.slice(1, 3).map((z) => [PIERS[0], z])];
+  const piers = [...PIERS.slice(1).map((x) => [x, FRONT]), ...PIERS.map((x) => [x, BACK]), ...SIDE.slice(0, 2).map((z) => [PIERS[0], z])];
   for (const [x, z] of piers) {
     const foot = x < WORKS.x1 && z > WORKS.z0 ? WORKS.top : GROUND;
     build("boards", boxAt(x, CEILING, z, PIER, CEILING - foot, PIER), boxAt(x, foot + 0.5, z, PIER + 0.8, 0.5, PIER + 0.8));
   }
   const bays = (list: number[]) => list.slice(1).map((b, i) => [Math.min(list[i], b) + PIER / 2, Math.max(list[i], b) - PIER / 2]);
-  for (const [a, b] of bays(PIERS)) for (const z of [FRONT, BACK]) {
+  for (const [z, list] of [[FRONT, PIERS.slice(1)], [BACK, PIERS]] as const) for (const [a, b] of bays(list)) {
     arcade(tools, "x", z, a, b, CEILING - 4.2, 3.4, CEILING, 1);
     arcade(tools, "x", z, a, b, UNDER - 4.6, 3.6, UNDER, 1);
   }
   for (const [a, b] of bays(SIDE)) {
     arcade(tools, "z", PIERS[0], a, b, CEILING - 4.2, 3.4, CEILING, 1);
     arcade(tools, "z", PIERS[0], a, b, UNDER - 4.6, 3.6, UNDER, 1);
+  }
+  // The corner towards the pitch is cut off by an arch of its own. The deck reaches out over it.
+  for (const y of [CEILING, UNDER]) {
+    const [a, b] = [new Vector3(PIERS[0], y, SIDE[0]), new Vector3(PIERS[1], y, FRONT)];
+    const along = b.clone().sub(a), turn = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.atan2(-along.z, along.x));
+    for (let i = 0; i < 12; i++) {
+      const t = (i + 0.5) / 12, low = y - 4.2 + crown(t, along.length(), 3.4);
+      const { x, z } = a.clone().addScaledVector(along, 0.09 + 0.82 * t);
+      build("concrete", { ...boxAt(x, y, z, (along.length() * 0.82) / 12, y - low, 1), turn });
+    }
   }
   // The far side is a wall, with the stair along it.
   build("brick", boxAt(x1 + 0.65, CEILING, (z0 + z1) / 2, 0.5, CEILING - GROUND, z1 - z0));
@@ -113,7 +125,7 @@ function layOut(tools: Tools) {
   rail(37, x1, GALLERY.z1 - 0.1, GALLERY.z1 - 0.1, FLOOR);
   for (const [a, b] of bays(SIDE)) rail(x0 + 0.75, x0 + 0.75, a, b, FLOOR);
   // Tubs stand along the edges, and the middle stays open to the sky.
-  for (const z of [-137.8, -135.6]) for (const x of [35, 38, 41, 44]) build("glaze", boxAt(x, FLOOR + 0.9, z, 1.9, 0.9, 1));
+  for (const z of [-138.4, -136.2, -134, -131.8]) build("glaze", boxAt(34.2, FLOOR + 0.9, z, 1.9, 0.9, 1));
   put("pier-walk", { x: 38.9, y: FLOOR, z: FRONT });
 
   // The beam under the floor, and what the truss ends on.
@@ -123,6 +135,12 @@ function layOut(tools: Tools) {
   lineUp("beam-bay", a, b);
   lineUp("tray-bay", a.clone().setY(21.2), b.clone().setY(21.2));
   hold(a, b);
+
+  const [m, t] = [HOIST.mast, HOIST.tip].map(([x, z]) => new Vector3(x, HOIST.y, z));
+  build("girder", boxAt(m.x, HOIST.y + 1.6, m.z, 0.34, HOIST.y + 1.6 - top, 0.34));
+  const way = t.clone().sub(m);
+  build("girder", { ...boxAt((m.x + t.x) / 2, HOIST.y + 0.3, (m.z + t.z) / 2, way.length(), 0.3, 0.2), turn: new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.atan2(-way.z, way.x)) });
+  hold(t.clone().lerp(m, 0.03), t.clone().lerp(m, 0.3));
 
   // Flights from the garden through the washrooms to the lane.
   const { front, back } = STAIR;
