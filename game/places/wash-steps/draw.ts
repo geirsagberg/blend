@@ -15,9 +15,13 @@ const LINES: Line[] = [
   { from: new THREE.Vector3(30.3, 21.6, -125.35), to: new THREE.Vector3(24.35, 22.35, -126.75), sag: 0.28, first: 0.07, apart: 0.18, sheets: [[0.95, 1.75], [0.72, 1.2], [0.98, 1.8], [0.9, 1.6], [0.66, 1.1]] },
   { from: new THREE.Vector3(38.9, -10, -131.9), to: new THREE.Vector3(45.6, -10.3, -138.95), sag: 0.45, first: 0.08, apart: 0.145, sheets: [[1.1, 1.8], [0.8, 1.3], [1.15, 1.9], [1.05, 1.7], [0.7, 1.2], [1.1, 1.85]] },
 ];
-const COLUMNS = 10;
-/** How far down the cloth each row of corners lies. The red stripes fill the rows after the 7th and the 9th. */
+const COLUMNS = 16;
+/** How far down the cloth each row of corners lies. */
 const ROWS = [0, 0.1, 0.24, 0.38, 0.52, 0.65, 0.75, 0.81, 0.873, 0.9, 0.918, 1];
+
+/** What hangs on the lines, over and over: sheets with two stripes, tea towels in one color, and sheets with one broad stripe. */
+const STRIPES = [[7, 9], [], [7, 8, 9], [7, 9], []];
+const TEAL = 1;
 
 function sheets() {
   const count = LINES.reduce((sum, line) => sum + line.sheets.length, 0);
@@ -26,18 +30,19 @@ function sheets() {
   cloth.setAttribute("position", position);
   // Pinned all over for the shader, since the wind below moves every corner.
   cloth.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(2 * position.count).fill(1), 2));
-  const white: number[] = [], red: number[] = [];
+  const white: number[] = [], red: number[] = [], teal: number[] = [];
   for (let i = 0; i < position.count; i++) {
-    const row = Math.floor(i / (COLUMNS + 1)) % ROWS.length;
+    const row = Math.floor(i / (COLUMNS + 1)) % ROWS.length, kind = Math.floor(i / (COLUMNS + 1) / ROWS.length) % STRIPES.length;
     if (row === ROWS.length - 1 || i % (COLUMNS + 1) === COLUMNS) continue;
     const j = i + COLUMNS + 1;
-    (row === 7 || row === 9 ? red : white).push(i, j, i + 1, j, j + 1, i + 1);
+    (kind === TEAL ? teal : STRIPES[kind].includes(row) ? red : white).push(i, j, i + 1, j, j + 1, i + 1);
   }
-  cloth.setIndex(white.concat(red));
+  cloth.setIndex([...white, ...red, ...teal]);
   cloth.addGroup(0, white.length, 0);
   cloth.addGroup(white.length, red.length, 1);
+  cloth.addGroup(white.length + red.length, teal.length, 2);
   cloth.boundingSphere = new THREE.Sphere(new THREE.Vector3(34, 10, -125), 29);
-  const mesh = new THREE.Mesh(cloth, [paint("wash_linen", { flaps: true }), paint("wash_stripe", { flaps: true })]);
+  const mesh = new THREE.Mesh(cloth, [paint("wash_linen", { flaps: true }), paint("wash_stripe", { flaps: true }), paint("wash_teal", { flaps: true })]);
   mesh.castShadow = true;
   const pegs = new THREE.InstancedMesh(new THREE.BoxGeometry(.018, .1, .03), paint("wood"), 2 * count);
   pegs.boundingSphere = cloth.boundingSphere;
@@ -57,9 +62,12 @@ function sheets() {
           const t = (first + i * apart) * out + (u * wide) / way.length();
           const lean = down * (0.16 + 0.26 * gust + 0.08 * sin(beat - v * 2.4));
           const fold = (0.03 + 0.05 * v) * sin(u * 9 + n * 2 + 0.6 * sin(beat - v * 3)) + 0.1 * v * sin(beat * 1.7 - v * 3.5 + u * 2.6);
-          const push = lean + fold;
+          // Pleats fall from the pegs, and the loose corners curl.
+          const pleat = 0.06 * Math.sqrt(v) * (1.15 - 0.6 * v) * sin(u * (13 + (n % 4) * 3) + n * 1.7 + v * 1.4);
+          const curl = 0.55 * v * v * (2 * u - 1) ** 4 * sin(beat * 0.6 + (u < 0.5 ? 0 : 2.2)) * wide * 0.4;
+          const push = lean + fold + pleat + curl;
           position.setXYZ(index++, from.x + way.x * t + ox * push,
-            from.y + way.y * t - sag * sin(t * PI) - 0.045 * sin(u * PI) - down * (0.97 - 0.12 * gust),
+            from.y + way.y * t - sag * sin(t * PI) - (0.05 + 0.035 * (n % 3)) * sin(u * PI) * (1 - 0.7 * v) - down * (0.97 - 0.12 * gust),
             from.z + way.z * t + oz * push);
         }
         // A peg holds each upper corner to the rope.
