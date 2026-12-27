@@ -121,7 +121,7 @@ const shapes: Record<string, Shape[]> = {
 };
 
 /** Where the sails stand: x, y and n in the frame of the station, and their size. */
-const FANS = [[-12.6, 19.4, 47, 0.95], [18.4, 20.2, 40, 0.95], [22.5, 26, 47, 0.5], [-6, 19, 60, 0.55]];
+const FANS = [[-12.6, 19.4, 47, 0.95], [18.4, 20.2, 40, 0.95], [22.5, 26, 47, 0.5], [2.4, 18.9, 46.5, 0.55]];
 
 export const station: Place = {
   surfaces,
