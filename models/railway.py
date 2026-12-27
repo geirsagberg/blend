@@ -22,6 +22,8 @@ PALETTE |= {
     "sleeper_iron": "#4b372c",
     "tunnel_walk": "#6a665c",
     "tunnel_plate": "#4a4d4c",
+    "tunnel_main": "#6f685a",
+    "tunnel_collar": "#6b4c28",
 }
 
 # ---------------------------------------------------------------- the track
@@ -194,8 +196,8 @@ def along_walls(part, rail=True):
         for z in (2.09, 2.31, 2.45, 2.7):
             part.box((-WIDE + 0.12, y, z), (0.18, 0.05, 0.025), "sleeper_iron")
     # The main that warms the station follows the right wall on brackets.
-    part.tube([(WIDE - 0.24, -1.5, 3.5), (WIDE - 0.24, 1.5, 3.5)], 0.15, "glazed", 14, caps=False)
-    lathe(part, (WIDE - 0.24, -0.6, 3.5), (0, 1, 0), [(-0.07, 0.15), (-0.07, 0.19), (0.07, 0.19), (0.07, 0.15)], "collar", 14, False)
+    part.tube([(WIDE - 0.24, -1.5, 3.5), (WIDE - 0.24, 1.5, 3.5)], 0.15, "tunnel_main", 14, caps=False)
+    lathe(part, (WIDE - 0.24, -0.6, 3.5), (0, 1, 0), [(-0.07, 0.15), (-0.07, 0.19), (0.07, 0.19), (0.07, 0.15)], "tunnel_collar", 14, False)
     part.box((WIDE - 0.2, 0.7, 3.31), (0.4, 0.08, 0.05), "sleeper_iron")
     part.beam((WIDE - 0.36, 0.7, 3.3), (WIDE, 0.7, 2.98), 0.05, "sleeper_iron")
     if not rail:
@@ -307,8 +309,8 @@ def end(way):
     """Where the lining stops: the main turns into the right wall through a flange, and the cables go into a box on the left."""
     part = Part("tunnel_end")
     x, z = WIDE - 0.24, 3.5
-    part.tube(rounded_path([(x, -0.02 * way, z), (x, 0.3 * way, z), (WIDE + 0.12, 0.3 * way, z)], 0.17, 6), 0.15, "glazed", 14, caps=False)
-    lathe(part, (WIDE - 0.02, 0.3 * way, z), (-1, 0, 0), [(0, 0.15), (0, 0.27), (0.035, 0.27), (0.035, 0.18), (0.07, 0.165), (0.07, 0.15)], "collar", 16, False)
+    part.tube(rounded_path([(x, -0.02 * way, z), (x, 0.3 * way, z), (WIDE + 0.12, 0.3 * way, z)], 0.17, 6), 0.15, "tunnel_main", 14, caps=False)
+    lathe(part, (WIDE - 0.02, 0.3 * way, z), (-1, 0, 0), [(0, 0.15), (0, 0.27), (0.035, 0.27), (0.035, 0.18), (0.07, 0.165), (0.07, 0.15)], "tunnel_collar", 16, False)
     for k in range(8):
         t = math.tau * (k + 0.5) / 8
         lathe(part, (WIDE - 0.055, 0.3 * way + 0.225 * math.cos(t), z + 0.225 * math.sin(t)), (-1, 0, 0), [(-0.01, 0.018), (0.01, 0.018), (0.016, 0)], "sleeper_iron", 6)

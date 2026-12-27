@@ -77,6 +77,9 @@ export const COMMON: Record<string, Surface> = {
   tunnel_block: { map: "render", tile: 1.3, color: "#8f8572", rough: 0.8, bump: 1.5, stain: 0.6 },
   tunnel_walk: { map: "slabs", tile: 3, color: "#66645e", rough: 0.75, stain: 0.3 },
   tunnel_plate: { map: "paint", tile: 1.2, color: "#454a49", rough: 0.55, metal: 0.4, rust: 0.7, stain: 0.5 },
+  /** The main has hung in the smoke of the old trains, and nobody polishes its collars down here. */
+  tunnel_main: { map: "peeling", tile: 0.9, color: "#6f685a", rough: 0.78, bump: 0.8, stain: 1 },
+  tunnel_collar: { map: "paint", tile: 0.5, color: "#6b4c28", rough: 0.6, metal: 0.5, rust: 0.8, stain: 0.7 },
   tunnel_lime: { map: "render", tile: 2.2, color: "#b3ab98", rough: 0.92, stain: 0.6 },
   sleeper: { map: "wood", tile: 1.1, color: "#4d4238", rough: 0.9, bump: 1.8, stain: 0.3 },
   sleeper_iron: { map: "rust", tile: 0.7, color: "#4a392f", rough: 0.75, metal: 0.4 },
