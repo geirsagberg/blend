@@ -287,6 +287,7 @@ export const washSteps: Place = {
     lane: { stand: [36.6, GROUND, -152], yaw: Math.PI - 0.12, pitch: 0.55, weather: "harvest" },
   },
   weather: "harvest",
+  washing: { tubs: TUBS, sheets: [new Vector3(29, 18, -122), new Vector3(27.4, 21.5, -126)] },
   clears: new Box3(new Vector3(GARDEN.x0 - 0.1, GROUND - 1, GARDEN.z0 - 0.1), new Vector3(GARDEN.x1 + 0.1, 45, GARDEN.z1 + 0.1)),
   floors: [boxAt((WORKS.x0 + WORKS.x1) / 2, WORKS.top, (WORKS.z0 + WORKS.z1) / 2, WORKS.x1 - WORKS.x0, 16, WORKS.z1 - WORKS.z0)],
   layOut,
