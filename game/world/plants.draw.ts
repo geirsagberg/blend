@@ -48,6 +48,8 @@ function groundCover(world: THREE.Scene) {
         const count = Math.floor(Math.abs(up.y) * 2.6 + roll());
         const hollow = 1 - terrain.getAttribute("uv").getX(index.getX(i));
         up.normalize();
+        // Nothing loose stays on a cliff.
+        if (Math.abs(up.y) < 0.55) continue;
         const reach = Math.max(b.length(), c.length()) + 0.55;
         if (!count || a.distanceToSquared(eye) > (19 + reach) ** 2) continue;
         const obstacles = near(a.x, a.z, a.x, a.z, reach)
@@ -167,7 +169,7 @@ export async function drawPlants(world: THREE.Scene) {
     ...[...plantings].filter(([name]) => hillPlant.test(name)).map(([name, places]) => stand(name + "-near", places)),
     ...[...plantings].filter(([name]) => gardenPlant.test(name)).map(([name, places]) => stand(name, places)),
     stand("undergrowth", cover.grass, "straw"),
-    stand("shale", cover.stones, "gravel"),
+    stand("shale", cover.stones, "cliff"),
     stand("rosette", cover.herbs, "foliage"),
   ]);
   world.add(group);

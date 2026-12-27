@@ -33,6 +33,8 @@ def arch():
             g, h = rim(i + 1, 0.88)
             part.add([(a, y * 1.01, b), (e, y * 1.01, f), (g, y * 1.01, h), (c, y * 1.01, d)], [(0, 1, 2, 3)], "concrete_dark")
     part.box((0, 0, 4.62), (42, 7, 0.76), "slab")
+    # Ballast up to the sleepers, from one kerb to the other.
+    part.box((0, 0, 5.0), (42, 5.38, 0.03), "ballast")
     for x in range(-18, 19, 6):
         part.at(x, 0, 5.2, rz=math.pi / 2)
         open_track(part)
