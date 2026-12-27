@@ -8,12 +8,12 @@ Edit freely. A number under **Geir** counts instead of the average, and a new ro
 
 | | What | Score | Astra | Neon | Geir | Worst flaw | Next step | State |
 | --: | --- | --: | --: | --: | --: | --- | --- | --- |
-| 1 | Sea and still water | 3 | 3 | | | Storm waves form parallel bands | Waves from more than one direction | reworked |
-| 2 | Plants, bushes and hillsides up close | 3 | 3 | | | Leaves are angular, and the fruit is too glossy | Rounder leaves near the paths, and duller peel | reworked |
-| 3 | Roofs | 3 | | 3 | | The felt is bare between the chimneys | Things a roof collects: aerials, buckets, a loose board | reworked |
-| 4 | Steam and spray | 3 | 3 | | | Plumes merge into an even gray blanket | Shape in the steam seen from above | reworked |
-| 5 | Baths | 3 | 3.5 | 2.5 | | Water light on dry paving; bare plazas | Pool edges, benches, people's things | |
-| 6 | Fan works | 3 | 3.5 | 2.5 | | Blades are black shapes up close | Plates, rivets, worn edges | |
+| 1 | Plants, bushes and hillsides up close | 3 | 3 | | | Leaves are angular, and the fruit is too glossy | Rounder leaves near the paths, and duller peel | reworked |
+| 2 | Roofs | 3 | | 3 | | The felt is bare between the chimneys | Things a roof collects: aerials, buckets, a loose board | reworked |
+| 3 | Steam and spray | 3 | 3 | | | Plumes merge into an even gray blanket | Shape in the steam seen from above | reworked |
+| 4 | Baths | 3 | 3.5 | 2.5 | | Water light on dry paving; bare plazas | Pool edges, benches, people's things | |
+| 5 | Fan works | 3 | 3.5 | 2.5 | | Blades are black shapes up close | Plates, rivets, worn edges | |
+| 6 | Sea and still water | 3.5 | | 3.5 | | Foam lies flat on the water, and breakers never curl over | Spray off the breakers, and splashes where the sea meets rock and the fan blades | reworked |
 | 7 | Sky and weather | 3.5 | 4 | 3 | | Fog lies as an even band | | |
 | 8 | Plain houses in the lower city | 3.5 | | 3.5 | | Large brick walls are flat and bare up close | Uneven brick courses, mended joints and more roof shapes | reworked |
 | 9 | Steam mains and pipes | 4 | | 4 | | Flange rings are flat and alike next to the glazed pipe | Chipped paint, bolts and drips on the rings | reworked |
