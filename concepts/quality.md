@@ -35,6 +35,7 @@ Edit freely. A number under **Geir** counts instead of the average, and a new ro
 | 25 | Light in the undercity | 4 | 4 | | | Dark house fronts lose detail from above | Lift the fronts seen from the air | reworked |
 | 26 | Train | 4 | 4 | | | The skirt under the cab is one flat, heavy piece | Break up the skirt with steps, pipes and joints | rebuilt |
 | 27 | Tunnels | 4 | 4 | | | The crown goes dark between lamps | | rebuilt |
+| 28 | Wash Steps | 4 | | 4 | | The broad middle of the tiled floor is bare | Things left where people wash: buckets, a mop, a dropped cloth | built |
 | | Birds | | | | | Gray, faceted lumps when one passes close | Feathers and a real wing shape | not scored |
 | | People | | | | | AI-made faces and textures fail up close | | closed |
 

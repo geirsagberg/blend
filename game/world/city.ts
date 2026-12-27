@@ -1,7 +1,7 @@
 // Lays out the city around the route as plain data: terraces on tall piers, brick streets and steam mains
 // below. The hills on both sides are in `hills.ts`. Everything stands on something: `floorAt` finds what is under a pier. What is laid out here is both
 // drawn and solid, so nothing can look firm and give way. No rendering here.
-import { Box2, MathUtils, Matrix4, Quaternion, Vector2, Vector3 } from "three";
+import { Box2, type Box3, MathUtils, Matrix4, Quaternion, Vector2, Vector3 } from "three";
 import { FLOAT_SHAPES, layOutFloats } from "./floats";
 import { HILL_SHAPES, groundAt, layOutHills } from "./hills";
 import { overlap } from "../movement/overlap";
@@ -829,6 +829,7 @@ function layOut() {
       for (let y = STREET + 0.3; y + 4 < top - (rise * (down + 1.5)) / Math.abs(run); y += 3.8) put("arch-bay", { x: x - wide / 2 - 0.19, y, z: head - Math.sign(run) * down, turn: -Math.PI / 2 });
     }
   }
+  for (const { clears } of PLACES) if (clears) clearOut(tools, clears);
   for (const place of PLACES) place.layOut(tools);
   digOut(tools);
   layOutFloats(tools);
@@ -840,6 +841,18 @@ function layOut() {
   groundFloors(tools);
   spanStreets(tools);
   return tools;
+}
+
+/** Takes away everything laid out so far whose middle lies in a box, so that a place can build there itself. */
+function clearOut({ solid, spots, built, marks, lamps, pools, holds }: Tools, box: Box3) {
+  const keep = <T>(list: T[], at: (item: T) => Vector3) => list.splice(0, list.length, ...list.filter((item) => !box.containsPoint(at(item))));
+  const middle = (matrix: Matrix4) => new Vector3().setFromMatrixPosition(matrix);
+  keep(solid, ({ center }) => center);
+  for (const boxes of built.values()) keep(boxes, ({ center }) => center);
+  for (const places of spots.values()) keep(places, middle);
+  keep(marks, ({ place }) => middle(place));
+  for (const lights of [lamps, pools]) keep<Lamp | Pool>(lights, ({ at }) => at);
+  keep(holds, ({ point }) => point);
 }
 
 const DUG = new Set(["hillside", "rock"]);

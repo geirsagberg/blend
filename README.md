@@ -80,7 +80,7 @@ One sky, one light and one set of materials cover the whole city. Sun and garden
 
 ![Broken galleries hang between the blades of a giant fan, above a rough sea](concepts/prototype-fan-works.webp)
 
-**The weather follows the route.** It is afternoon on the terraces, a storm rolls in for the leap, and the train climbs out of the steam into dusk. Some places have a light of their own. Add `?place=harbor` to the address to start in one; `market-street`, `baths`, `hillside-homes`, `weir`, `station`, `fan-works` and `orchards` work too. The next lap comes back up to an afternoon.
+**The weather follows the route.** It is afternoon on the terraces, a storm rolls in for the leap, and the train climbs out of the steam into dusk. Some places have a light of their own. Add `?place=harbor` to the address to start in one; `market-street`, `baths`, `hillside-homes`, `weir`, `station`, `fan-works`, `orchards` and `wash-steps` work too. The next lap comes back up to an afternoon.
 
 All of them share the same city and materials. Each weather sets its own sky, light and air as plain values in [`weather.ts`](game/look/weather.ts), and [`surfaces.ts`](game/look/surfaces.ts) says what everything is made of. Materials that belong to one place are in its folder under [`game/places`](game/places/README.md).
 

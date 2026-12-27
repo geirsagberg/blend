@@ -6,10 +6,13 @@ import { hillsideHomes } from "./hillside-homes/hillside-homes";
 import { marketStreet } from "./market-street/market-street";
 import { orchards } from "./orchards/orchards";
 import { station } from "./station/station";
+import { washSteps } from "./wash-steps/wash-steps";
 import { weir } from "./weir/weir";
 import type { Place } from "./place";
 
+/** A place inside the area of another comes before it. */
 export const PLACES: Place[] = [
+  washSteps,
   marketStreet,
   hillsideHomes,
   orchards,
