@@ -11,14 +11,18 @@ export const FACING = -0.53;
 /** How far each blade leans from upright when the sail is open, in radians to the east. */
 const OPEN = [-0.4, 0, 0.4, 0.8, 1.2];
 /** The sail starts to fold when the ship is this many meters away, and is folded well before it is near. */
-const NEAR = { starts: 36, folded: 25 };
+const NEAR = { starts: 30, folded: 21 };
 
 const at = new Vector3(), turn = new Quaternion();
+/** All five blades ask for the same moment. */
+const last = { time: NaN, open: 0 };
 /** How far the sail is open, from 0 to 1. The ship decides, so that it is the same in every replay. */
 export function openness(time: number) {
+  if (time === last.time) return last.open;
   course(time, at, turn);
   const t = Math.max(0, Math.min(1, (Math.hypot(at.x - MAST.x, at.z - MAST.z) - NEAR.folded) / (NEAR.starts - NEAR.folded)));
-  return t * t * (3 - 2 * t);
+  Object.assign(last, { time, open: t * t * (3 - 2 * t) });
+  return last.open;
 }
 
 const UP = new Vector3(0, 1, 0), ALONG = new Vector3(0, 0, 1);
@@ -35,7 +39,7 @@ const blade = (i: number): Mover => {
       position.copy(hub);
       turn.copy(face).multiply(lean.setFromAxisAngle(ALONG, -angle));
     },
-    shapes: [part("steel", 0, 3.4, 0.05, 1.5, 4.4, 0.12), part("steel", 0, 7.4, 0.08, 1.9, 3.8, 0.12), part("steel", 0, 10, 0.03, 1, 1.4, 0.12)],
+    shapes: [part("steel", 0, 3.4, 0.05, 1.1, 4.4, 0.12), part("steel", 0, 7.4, 0.08, 1.4, 3.8, 0.12), part("steel", 0, 10, 0.03, 0.8, 1.4, 0.12)],
     grips: [],
     reach: 0,
     line: 0,

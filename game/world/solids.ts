@@ -17,6 +17,8 @@ export const solids: Box[] = [...route, ...city.solid, hill, ...parts.map(({ box
 export const FIRST_CAR = solids.length - cars.length;
 /** The land of the hills, which has a shape of its own in `land.ts`. `near` leaves it out. Everything after it moves. */
 export const HILL = FIRST_CAR - parts.length - 1;
+/** Which solids belong to each mover. */
+const belong = movers.map((_, mover) => parts.flatMap((part, i) => (part.mover === mover ? [HILL + 1 + i] : [])));
 /** How far the solid parts of each mover reach from its middle. */
 const reaches = movers.map((_, i) => Math.max(0, ...parts.filter(({ mover }) => mover === i).map(({ own: { center, half } }) => center.length() + half.length())));
 
@@ -63,11 +65,12 @@ export function near(ax: number, az: number, bx: number, bz: number, reach: numb
         found.push(index);
       }
     }
-  parts.forEach(({ mover }, i) => {
+  for (let mover = 0; mover < movers.length; mover++) {
     const { x, z } = poses[mover].position;
     const t = long ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / long)) : 0;
-    if (Math.hypot(x - ax - dx * t, z - az - dz * t) < reach + reaches[mover]) found.push(HILL + 1 + i);
-  });
+    const [across, along] = [x - ax - dx * t, z - az - dz * t], far = reach + reaches[mover];
+    if (across * across + along * along < far * far) found.push(...belong[mover]);
+  }
   for (let index = FIRST_CAR; index < solids.length; index++) found.push(index);
   // Always in the same order, so the same run gives the same result.
   return found.sort((a, b) => a - b);

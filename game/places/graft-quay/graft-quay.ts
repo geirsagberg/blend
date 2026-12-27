@@ -14,7 +14,7 @@ import { NURSERY_SURFACES } from "./surfaces";
 /** The deck: x from and to, z from and to, its top and how thick the slab is. */
 export const QUAY = { x0: -107.4, x1: -83, z0: -63, z1: -45, top: 40, thick: 1.3 };
 /** Where the deck has no rail: the landing in front and the way out at the back, as x from and to. */
-const OPEN = { front: [-104, -84], back: [-100, -89] };
+const OPEN = { front: [-102.6, -87.2], back: [-100, -89] };
 /** The middle of the trunk, its size at the foot and under the fork, and the floor of the fork. */
 export const TRUNK = { x: -95, z: -54, wide: 11, deep: 8.8, fork: 16 };
 const UNDER = QUAY.top - QUAY.thick;
@@ -36,14 +36,14 @@ export const HATCH = { x0: -106.3, x1: -103.2, z0: -57.6, z1: -50.6 };
 export const turnsAt = (flight: number) => (flight < LOW ? [STAIR.south, STAIR.north] : [HATCH.z1 + 0.2, HATCH.z0 - 0.2]);
 export const lanesAt = (flight: number) => (flight < LOW ? [-101.3, -102.8] : [-104, -105.5]);
 
-/** The orange trees on the deck in their tubs: x, z, how far they are turned, how big, and which tree. */
+/** The orange trees on the deck in their tubs: x, z, how far they are turned, how big, and which tree. `draw.ts` draws the trees. */
 export const TREES = [
   [-101.7, -48.2, 0.05, 1, 0], [-101.6, -51.1, 1.62, 0.86, 1], [-101.75, -57.3, 3.1, 0.94, 2], [-101.6, -60.7, 0.02, 0.78, 0],
   [-85.3, -50.2, 1.5, 0.92, 1], [-84.9, -53.1, 4.75, 0.72, 2], [-104.8, -61, 0.1, 0.66, 1],
 ] as const;
 
 function layOut(tools: Tools) {
-  const { build, trim, solid, put, place, mark, light, hold } = tools;
+  const { build, trim, solid, put, place, mark, light, hold, meet } = tools;
   const { x0, x1, z0, z1, top, thick } = QUAY;
   const at = { x: TRUNK.x, y: 0, z: TRUNK.z };
   for (const name of ["trunk", "deck", "stair"]) put(`graft-quay-${name}`, at);
@@ -51,12 +51,16 @@ function layOut(tools: Tools) {
 
   const slabs = [[x0, HATCH.x0, z0, z1], [HATCH.x1, x1, z0, z1], [HATCH.x0, HATCH.x1, z0, HATCH.z0], [HATCH.x0, HATCH.x1, HATCH.z1, z1]];
   for (const [a, b, c, d] of slabs) {
-    solid.push(boxAt((a + b) / 2, top, (c + d) / 2, b - a, thick, d - c, "slab"));
+    // The broad part is a terrace, so that it wears like one.
+    solid.push(boxAt((a + b) / 2, top, (c + d) / 2, b - a, thick, d - c, a === HATCH.x1 ? "terrace" : "slab"));
     trim("quay_paving", boxAt((a + b) / 2, top, (c + d) / 2, b - a, 0.1, d - c));
   }
+  // The paving is cast in bays, with a joint of tar between them.
+  for (const x of [-99.6, -96.4, -93.2, -90, -86.8]) trim("quay_joint", boxAt(x, top + 0.004, (z0 + z1) / 2, 0.025, 0.02, z1 - z0 - 0.6));
+  for (const z of [-59.6, -56.2, -52.8, -49.4]) trim("quay_joint", boxAt((HATCH.x1 + x1) / 2, top + 0.004, z, x1 - HATCH.x1 - 0.5, 0.02, 0.025));
   // Rain runs across the deck to a drain before the landing, and from the scuppers down the edge of the slab.
-  trim("quay_steel", boxAt(-94, top + 0.006, z1 - 1.4, 17.6, 0.02, 0.34));
-  trim("grating", boxAt(-94, top + 0.012, z1 - 1.4, 17.6, 0.02, 0.26));
+  trim("quay_steel", boxAt(-93.2, top + 0.006, z1 - 0.75, 19, 0.02, 0.34));
+  trim("grating", boxAt(-93.2, top + 0.012, z1 - 0.75, 19, 0.02, 0.26));
   for (const [x, z, turn] of [[-105.6, z1, 0], [-83.5, z1, 0], [-103, z0, Math.PI], [-86, z0, Math.PI], [x1, -50.5, Math.PI / 2], [x1, -60, Math.PI / 2], [x0, -48, -Math.PI / 2], [x0, -60, -Math.PI / 2]]) mark(RUNOFF, x, top - 0.9, z, 0.7, 0.9, turn);
 
   solid.push(boxAt(TRUNK.x, TRUNK.fork, TRUNK.z, TRUNK.wide, TRUNK.fork - GROUND, TRUNK.deep, "cast"));
@@ -124,13 +128,18 @@ function layOut(tools: Tools) {
   // The nursery itself: orange trees that wait for the ship, this winter's grafts, and the bench where they are made.
   for (const [x, z, turn, scale, kind] of TREES) {
     put("graft-quay-tub", { x, y: top, z, turn: turn * 0.06 });
-    put(`orchards-tree-near-${kind}`, { x, y: top + 1.2, z, turn: turn * 2, scale });
+    put(`graft-quay-litter-${kind % 2}`, { x, y: top, z, turn: turn * 2 });
     solid.push(boxAt(x, top + 1.37, z, 1.98, 1.37, 1.98, "wood"), boxAt(x, top + 2.6, z, 0.24, 1.3, 0.24, "wood"));
   }
   for (const [x, z, turn] of [[-105.6, -47.6, 0], [-85.4, -46.6, 0]]) {
     put("graft-quay-trough", { x, y: top, z, turn });
     solid.push(boxAt(x, top + 0.7, z, 3.05, 0.7, 1.35, "wood"));
   }
+  // One tub is on its way to the landing.
+  put("graft-quay-trolley", { x: -98.6, y: top, z: -59.4 });
+  put("graft-quay-tub", { x: -98.6, y: top + 0.36, z: -59.4 });
+  solid.push(boxAt(-98.6, top + 1.74, -59.4, 1.98, 1.74, 2.3, "wood"));
+  meet("docker", new Vector3(-88.4, top, -52.4), new Vector3(-94, top, -36));
   put("graft-quay-bench", { x: -84.2, y: top, z: -55.6, turn: -Math.PI / 2 });
   solid.push(boxAt(-84.2, top + 0.93, -55.6, 0.85, 0.93, 2.4, "wood"), boxAt(-83.8, top + 1.78, -55.6, 0.08, 0.85, 2.3, "wood"));
   put("graft-quay-reel", { x: -90, y: top, z: -62.2, turn: Math.PI });
@@ -150,9 +159,9 @@ export const graftQuay: Place = {
   area: [-104, -76, -66, -30],
   weather: "harvest",
   views: {
-    ramp: { stand: [-94.5, 40, -17.5], yaw: 0, pitch: 0.04, weather: "harvest" },
-    dusk: { stand: [-126, 51, -42], yaw: -1.25, pitch: -0.2, weather: "dusk", at: 6 },
-    pier: { stand: [-109, -12, -86], yaw: 3.6, pitch: 0.55, weather: "afternoon" },
+    ramp: { stand: [-94.5, 40, -17.5], yaw: 0, pitch: 0.04, weather: "harvest", at: 4 },
+    dusk: { stand: [-140, 50, -30], yaw: -1.3, pitch: -0.14, weather: "dusk", at: 10 },
+    pier: { stand: [-109, -12, -86], yaw: 3.6, pitch: 0.55, weather: "afternoon", at: 16 },
   },
   movers: [ship, ...blades],
   surfaces: { ...SHIP_SURFACES, ...NURSERY_SURFACES },

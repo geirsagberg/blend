@@ -5,8 +5,9 @@ from random import Random
 import kit
 from kit import Part, rounded_path
 from mathutils import Vector
+from places.orchards import leaf
 
-kit.PALETTE.update(quay_cast="#a89c88", quay_concrete="#b0a591", quay_paving="#a3957f", quay_yellow="#c08a1e", quay_steel="#7f7a70", quay_amber="#d08a22", quay_tub="#8d6a45", quay_joint="#4a453d", quay_soil="#5a4230", quay_wax="#d9c48c", quay_enamel="#66785a")
+kit.PALETTE.update(quay_cast="#a89c88", quay_concrete="#b0a591", quay_paving="#a3957f", quay_yellow="#c08a1e", quay_steel="#7f7a70", quay_amber="#d08a22", quay_tub="#8d6a45", quay_joint="#4a453d", quay_soil="#5a4230", quay_wax="#d9c48c", quay_enamel="#66785a", quay_bright="#a39a88")
 SIDES = (-1, 1)
 STREET, FORK, UNDER, TOP = -23.86, 16, 38.7, 40
 # The deck: west, east, south and north.
@@ -162,18 +163,32 @@ def deck():
     for y in (hy0 + .05, hy1 - .05):
         p.box(((hx0 + hx1) / 2, y, (TOP + under) / 2), (hx1 - hx0, .1, TOP - under + .04), "quay_steel")
     # The two open edges end in a steel nosing, bright where feet leave it. The way out in front has a rubber bumper for the ship's boat hooks.
-    for x0, x1, y, s in ((-9, 11, SOUTH, -1), (-5, 6, NORTH, 1)):
-        p.box(((x0 + x1) / 2, y - s * .07, TOP - .035), (x1 - x0, .2, .09), "rail")
+    for x0, x1, y, s in ((-7.6, 7.8, SOUTH, -1), (-5, 6, NORTH, 1)):
+        p.box(((x0 + x1) / 2, y - s * .07, TOP - .035), (x1 - x0, .2, .09), "quay_bright")
         p.box(((x0 + x1) / 2, y + s * .02, TOP - .14), (x1 - x0, .05, .2), "quay_steel")
         for k in range(int((x1 - x0) / .8)):
             bolt(p, (x0 + .4 + k * .8, y + s * .045, TOP - .15), (0, s, 0), .024)
     for k in range(8):
-        x = -7.6 + k * 2.45
-        p.box((x, SOUTH - .12, TOP - .4), (.9, .2, .26), "rubber")
+        x = -6.9 + k * 2
+        p.box((x, SOUTH - .12, TOP - .4), (.9, .2, .26), "quay_rubber")
         for d in SIDES:
             p.box((x + d * .5, SOUTH - .06, TOP - .4), (.08, .12, .32), "quay_steel")
+    # The trolley that moves the tubs runs on two flat rails, let into the paving, from the landing to the back row.
+    for x in (-4.35, -2.85):
+        p.box((x, .2, TOP - .02), (.11, 15.4, .06), "quay_bright")
+        for d in SIDES:
+            p.box((x + d * .075, .2, TOP - .024), (.03, 15.4, .06), "quay_joint")
+        for y in (-7.5, 7.9):
+            p.box((x, y, TOP + .07), (.2, .16, .16), "quay_yellow")
+    # Rings to tie the ship down to fold flat into round cups.
+    for x in (.6, 4.8):
+        for y in (-7.6, -4.4):
+            disc(p, (x, y, TOP), (0, 0, 1), .19, "quay_joint", 16)
+            hoop = [(x + .12 * cos(k * tau / 16), y + .12 * sin(k * tau / 16), TOP + .014) for k in range(17)]
+            p.tube(hoop, .017, "quay_bright", 6, caps=False)
+            p.box((x, y + .12, TOP + .012), (.09, .06, .03), "quay_steel")
     # Kerbs under the railing keep soil and tools from going over.
-    for a, b in (((WEST + .2, SOUTH + .2), (WEST + .2, NORTH - .2)), ((EAST - .2, SOUTH + .2), (EAST - .2, NORTH - .2)), ((WEST + .2, SOUTH + .2), (-9, SOUTH + .2)), ((11, SOUTH + .2), (EAST - .2, SOUTH + .2)), ((WEST + .2, NORTH - .2), (-5, NORTH - .2)), ((6, NORTH - .2), (EAST - .2, NORTH - .2))):
+    for a, b in (((WEST + .2, SOUTH + .2), (WEST + .2, NORTH - .2)), ((EAST - .2, SOUTH + .2), (EAST - .2, NORTH - .2)), ((WEST + .2, SOUTH + .2), (-7.6, SOUTH + .2)), ((7.8, SOUTH + .2), (EAST - .2, SOUTH + .2)), ((WEST + .2, NORTH - .2), (-5, NORTH - .2)), ((6, NORTH - .2), (EAST - .2, NORTH - .2))):
         n = max(1, round(hypot(b[0] - a[0], b[1] - a[1]) / 2.4))
         for k in range(n):
             c, d = [tuple(a[i] + (b[i] - a[i]) * t for i in (0, 1)) for t in (k / n, (k + 1) / n)]
@@ -205,7 +220,7 @@ def railing(p, a, b, mat="quay_steel", posts=True):
     a, b = Vector(a), Vector(b)
     n = max(1, round((b - a).length / 1.5))
     for h, r in ((1.08, .026), (.56, .017)):
-        p.tube([a + Vector((0, 0, h)), b + Vector((0, 0, h))], r, "rail" if h > 1 else mat, 8)
+        p.tube([a + Vector((0, 0, h)), b + Vector((0, 0, h))], r, "quay_bright" if h > 1 else mat, 8)
     for k in range(n + 1) if posts else ():
         at = a.lerp(b, k / n)
         p.tube([at - Vector((0, 0, .1)), at + Vector((0, 0, 1.08))], .021, mat, 6, caps=False)
@@ -250,7 +265,7 @@ def stair():
             y, z = a + (b - a) * t, low + (high - low) * (k + 1) / steps
             way = 1 if b > a else -1
             p.box((x, y, z - .03), (1.34, .29, .03), "grating")
-            p.box((x, y - way * .15, z - .035), (1.34, .025, .055), "rail" if k % steps else "quay_yellow")
+            p.box((x, y - way * .15, z - .035), (1.34, .025, .055), "quay_bright")
         if i + 1 == LOW + HIGH:
             continue
         s = 1 if b > a else -1
@@ -314,15 +329,15 @@ def stair():
 def beam():
     """The service beam: a yellow lattice girder with a hoist parked at one end, and under it the bar that hooks ride along."""
     p = Part("graft_quay_beam")
-    half, z0, z1, d = 4.86, 34.12, 34.78, .23
+    half, z0, z1, d = 4.86, 34.12, 34.92, .26
     for z in (z0, z1):
         for y in (-d, d):
-            p.box((0, y, z), (half * 2, .08, .08), "quay_yellow")
+            p.box((0, y, z), (half * 2, .11, .11), "quay_yellow")
     n = 14
     for k in range(n):
         a, b = -half + half * 2 * k / n, -half + half * 2 * (k + 1) / n
         for y in (-d, d):
-            p.beam((a, y, z0 if k % 2 else z1), (b, y, z1 if k % 2 else z0), .045, "quay_yellow")
+            p.beam((a, y, z0 if k % 2 else z1), (b, y, z1 if k % 2 else z0), .06, "quay_yellow")
         for z in (z0, z1):
             p.beam((a, -d if k % 2 else d, z), (b, d if k % 2 else -d, z), .035, "quay_yellow")
         for y in (-d, d):
@@ -336,20 +351,20 @@ def beam():
             for z in (-.4, 0, .4):
                 bolt(p, (s * (half - .135), y, (z0 + z1) / 2 + z), (-s, 0, 0), .03)
         p.box((s * (half - .3), 0, z0 - .12), (.4, .5, .08), "quay_steel")
-    p.tube([(-half + .15, 0, 34), (half - .15, 0, 34)], .06, "rail", 14)
+    p.tube([(-half + .15, 0, 34), (half - .15, 0, 34)], .06, "quay_bright", 14)
     for k in range(5):
         x = -4.2 + k * 2.1
         p.box((x, 0, 34.08), (.06, .36, .05), "quay_yellow")
         p.box((x, 0, 34.05), (.05, .07, .09), "quay_yellow")
     # The hoist lifts pipes and tools from the gallery. Its chain is tied up, out of the way.
-    p.at(3.6, 0, 34.95)
+    p.at(3.6, 0, 35.1)
     p.box((0, 0, 0), (.6, .34, .26), "quay_enamel")
     p.tube([(-.42, 0, .02), (.42, 0, .02)], .1, "quay_steel", 14)
     for dx in (-.24, .24):
         for y in (-d, d):
-            p.tube([(dx, y - .03, -.1), (dx, y + .03, -.1)], .07, "rail", 12)
+            p.tube([(dx, y - .03, -.1), (dx, y + .03, -.1)], .07, "quay_bright", 12)
     p.at()
-    p.tube([(3.6, -.33, 34.9), (3.6, -.36, 34.5), (3.75, -.36, 34.35), (3.95, -.36, 34.5), (4.0, -.3, 34.75)], .016, "steel", 6)
+    p.tube([(3.6, -.36, 35.05), (3.6, -.36, 34.5), (3.75, -.36, 34.35), (3.95, -.36, 34.5), (4.0, -.3, 34.75)], .016, "steel", 6)
     return p.build()
 
 
@@ -371,7 +386,7 @@ def tub():
             for z in (.36, 1.14):
                 bolt(p, (s * (w - .22), d * (w + .062), z), (0, d, 0), .022)
                 bolt(p, (d * (w + .062), s * (w - .22), z), (d, 0, 0), .022)
-        p.tube([(s * (w + .06), 0, 1.0), (s * (w + .2), 0, 1.0)], .05, "rail", 10)
+        p.tube([(s * (w + .06), 0, 1.0), (s * (w + .2), 0, 1.0)], .05, "quay_bright", 10)
         p.tube([(s * (w + .2), 0, 1.0), (s * (w + .23), 0, 1.0)], .085, "quay_steel", 10)
         p.box((s * w, 0, 1.345), (.13, 2 * w + .16, .05), "quay_tub")
         p.box((0, s * w, 1.35), (2 * w - .1, .13, .05), "quay_tub")
@@ -383,6 +398,48 @@ def tub():
             x, y = (i / rows * 2 - 1) * .88, (k / rows * 2 - 1) * .88
             verts.append((x, y, 1.2 + .09 * max(0, 1 - hypot(x, y) * 1.3) + rng.uniform(-.018, .018)))
     p.add(verts, [(i * (rows + 1) + k, (i + 1) * (rows + 1) + k, (i + 1) * (rows + 1) + k + 1, i * (rows + 1) + k + 1) for i in range(rows) for k in range(rows)], "quay_soil", True)
+    return p.build()
+
+
+def trolley():
+    """A flat steel trolley under a tub, with a bar to push and a chock."""
+    p = Part("graft_quay_trolley")
+    for x in (-.75, .75):
+        p.box((x, 0, .26), (.1, 2.2, .14), "quay_yellow")
+        for y in (-.7, .7):
+            p.tube([(x - .05, y, .14), (x + .05, y, .14)], .14, "quay_bright", 18)
+            p.tube([(x - .09, y, .14), (x + .09, y, .14)], .045, "quay_steel", 10)
+            p.box((x, y, .2), (.16, .16, .1), "quay_yellow")
+    for y in (-1.05, -.35, .35, 1.05):
+        p.box((0, y, .27), (1.5, .1, .1), "quay_yellow")
+    for k in range(6):
+        p.box((-.625 + k * .25, 0, .345), (.235, 2.2, .04), "quay_tub")
+    for x in (-.5, .5):
+        p.tube([(x, 1.08, .3), (x, 1.3, 1.02)], .022, "quay_steel", 8)
+    p.tube([(-.62, 1.3, 1.02), (.62, 1.3, 1.02)], .024, "quay_bright", 10)
+    p.at(.75, -.98, .0)
+    p.add([(-.07, -.16, .012), (.07, -.16, .012), (.07, .12, .012), (-.07, .12, .012), (-.07, .12, .14), (.07, .12, .14)], [(0, 1, 5, 4), (2, 3, 4, 5), (1, 2, 5), (0, 4, 3)], "quay_tub")
+    p.at()
+    return p.build()
+
+
+def litter(seed):
+    """What a tree drops around its tub: leaves, a little soil and an orange or two."""
+    p = Part("graft_quay_litter")
+    rng = Random(seed)
+    for k in range(46):
+        a, r = rng.uniform(0, tau), 1.15 + abs(rng.gauss(0, .55))
+        x, y, turn, long = r * cos(a), r * sin(a), rng.uniform(0, tau), rng.uniform(.06, .1)
+        way, side = Vector((cos(turn), sin(turn), 0)) * long, Vector((-sin(turn), cos(turn), 0)) * long * .28
+        at = Vector((x, y, .008))
+        lift = Vector((0, 0, rng.uniform(.005, .02)))
+        p.add([at - way, at + side + lift, at + way + lift, at - side + lift, at], [(0, 4, 1), (1, 4, 2), (2, 4, 3), (3, 4, 0)][::1], ("orchards_shoot", "orchards_citrus", "quay_leaf")[k % 3], True, [(0, .5), (.5, .9), (1, .5), (.5, .1), (.5, .5)])
+    for k in range(2):
+        a = rng.uniform(0, tau)
+        p.blob((1.25 * cos(a), 1.25 * sin(a), .056), (.06, .06, .057), "orchards_fruit", rings=8, sides=12)
+    for k in range(26):
+        a, r = rng.gauss(1.2, .35), 1.05 + abs(rng.gauss(0, .2))
+        p.blob((r * cos(a), r * sin(a), .006), (rng.uniform(.012, .035), rng.uniform(.012, .03), .012), "quay_soil", rings=4, sides=6)
     return p.build()
 
 
@@ -398,11 +455,9 @@ def sapling(p, x, y, z, rng, grafted=True):
         p.tube([(x + .02, y, z + high * h), (x + .02, y, z + high * h + .02)], .034, "rope", 6)
     for k in range(rng.randint(9, 14)):
         a, h = k * 2.4 + rng.uniform(-.3, .3), z + high * rng.uniform(.42, 1.02)
-        root = Vector((x + lean, y, h))
-        way = Vector((cos(a), sin(a), rng.uniform(.1, .7))).normalized() * rng.uniform(.11, .19)
-        across = Vector((-sin(a), cos(a), 0)) * .042
-        mid = root + way * .5 + Vector((0, 0, .012))
-        p.add([root, mid + across, root + way - Vector((0, 0, .02)), mid - across, mid - Vector((0, 0, .012))], [(0, 4, 1), (1, 4, 2), (2, 4, 3), (3, 4, 0)], "orchards_shoot" if k % 3 == 0 else "orchards_citrus", True, [(0, .5), (.5, .9), (1, .5), (.5, .1), (.5, .5)])
+        way = Vector((cos(a), sin(a), rng.uniform(.1, .7)))
+        leaf(p, Vector((x + lean, y, h)), way, rng, rng.uniform(.13, .21), "orchards_shoot" if k % 3 == 0 else "orchards_citrus", True)
+    return p
 
 
 def trough():
@@ -427,9 +482,9 @@ def trough():
                 p.box((x - .07, y - .1, high + .05), (.05, .004, .09), "zinc")
     # A thin pipe drips along every row.
     for y in (-.33, .07, .47):
-        p.tube([(-long / 2 - .08, y, high + .01), (long / 2 - .1, y, high + .01)], .009, "rubber", 5)
+        p.tube([(-long / 2 - .08, y, high + .01), (long / 2 - .1, y, high + .01)], .009, "quay_rubber", 5)
     p.tube([(-long / 2 - .08, -.33, high + .01), (-long / 2 - .08, .47, high + .01)], .014, "brass", 6)
-    p.tube([(-long / 2 - .08, 0, high + .01), (-long / 2 - .08, 0, .03), (-long / 2 - .5, 0, .03)], .012, "rubber", 6)
+    p.tube([(-long / 2 - .08, 0, high + .01), (-long / 2 - .08, 0, .03), (-long / 2 - .5, 0, .03)], .012, "quay_rubber", 6)
     return p.build()
 
 
@@ -452,14 +507,14 @@ def bench():
     for x, long in ((-.95, .34), (-.8, .28), (-.62, .4)):
         p.tube([(x, .34, 1.68), (x, .36, 1.68)], .008, "brass", 5)
         p.tube([(x, .345, 1.66), (x, .345, 1.52)], .017, "wood", 6)
-        p.box((x, .345, 1.52 - long / 2 + .05), (.045, .006, long - .1), "rail")
+        p.box((x, .345, 1.52 - long / 2 + .05), (.045, .006, long - .1), "quay_bright")
     for k in range(5):
         x = -.3 + k * .17
-        p.tube([(x, .345, 1.62), (x + .05, .345, 1.55), (x, .345, 1.48), (x - .05, .345, 1.55), (x, .345, 1.62)], .012, ("rope", "quay_wax", "rubber")[k % 3], 5, caps=False)
+        p.tube([(x, .345, 1.62), (x + .05, .345, 1.55), (x, .345, 1.48), (x - .05, .345, 1.55), (x, .345, 1.62)], .012, ("rope", "quay_wax", "quay_rubber")[k % 3], 5, caps=False)
     for x, h in ((.72, .3), (.9, .22)):
         p.tube([(x, .34, 1.66), (x, .34, 1.66 - h)], .015, "quay_enamel", 6)
         p.tube([(x + .05, .34, 1.66), (x + .02, .34, 1.66 - h)], .015, "quay_enamel", 6)
-        p.box((x + .01, .34, 1.62 - h), (.03, .008, .12), "rail")
+        p.box((x + .01, .34, 1.62 - h), (.03, .008, .12), "quay_bright")
     rng = Random(4)
     # Bundles of scions, cut ends in damp sacking.
     for x, y, turn in ((-.7, -.05, .2), (-.42, .1, -.1)):
@@ -476,15 +531,15 @@ def bench():
     p.tube([(.28, .1, .15), (.28, .1, .152)], .076, "quay_wax", 14)
     p.tube([(.28, .1, .14), (.36, .02, .27)], .008, "wood", 5)
     p.tube([(0, -.15, .012), (.1, -.2, .012)], .012, "wood", 6)
-    p.box((.17, -.235, .012), (.13, .02, .004), "rail")
+    p.box((.17, -.235, .012), (.13, .02, .004), "quay_bright")
     p.tube([(.55, -.1, 0), (.55, -.1, .035)], .05, "quay_wax", 14)
     p.tube([(.68, -.18, 0), (.68, -.18, .03)], .045, "rope", 14)
     for k in range(9):
         p.box((-.15 + rng.uniform(-.2, .3), -.2 + rng.uniform(-.1, .15), .004), (.05, .008, .004), "quay_wax")
     p.box((1.0, -.2, .09), (.12, .22, .18), "quay_steel")
     p.box((1.0, -.36, .13), (.12, .06, .1), "quay_steel")
-    p.tube([(1.0, -.5, .1), (1.0, -.3, .1)], .016, "rail", 8)
-    p.tube([(.9, -.5, .1), (1.1, -.5, .1)], .01, "rail", 6)
+    p.tube([(1.0, -.5, .1), (1.0, -.3, .1)], .016, "quay_bright", 8)
+    p.tube([(.9, -.5, .1), (1.1, -.5, .1)], .01, "quay_bright", 6)
     p.at()
     # Buckets underneath: one with cuttings in water, one empty and turned over.
     for x, up in ((-.75, True), (-.25, False), (.5, True)):
@@ -510,8 +565,8 @@ def reel():
     for k in range(9 * 14 + 1):
         a = k / 14 * tau
         turn.append((-.2 + .4 * k / (9 * 14), .25 * cos(a), .72 + .25 * sin(a)))
-    p.tube(turn, .024, "rubber", 6)
-    p.tube([(.2, .25, .72), (.25, .3, .3), (.3, .45, .03), (.7, .8, .025), (1.1, .5, .025), (.9, .1, .025), (1.3, -.3, .025), (1.75, -.2, .025)], .024, "rubber", 8)
+    p.tube(turn, .024, "quay_rubber", 6)
+    p.tube([(.2, .25, .72), (.25, .3, .3), (.3, .45, .03), (.7, .8, .025), (1.1, .5, .025), (.9, .1, .025), (1.3, -.3, .025), (1.75, -.2, .025)], .024, "quay_rubber", 8)
     p.tube([(1.75, -.2, .025), (1.95, -.15, .03)], [.03, .014], "brass", 8)
     p.tube([(-.36, 0, .72), (-.36, 0, .56), (-.44, 0, .56)], .014, "quay_steel", 6)
     return p.build()
@@ -540,7 +595,7 @@ def mast():
     p.box((0, 0, 6.3), (1.3, 1.3, .16), "quay_steel")
     for y in (-.62, .62):
         p.box((0, y, 6.9), (.5, .12, 1.3), "quay_steel", .7)
-    p.tube([(0, -.95, 7.1), (0, .85, 7.1)], .15, "rail", 18)
+    p.tube([(0, -.95, 7.1), (0, .85, 7.1)], .15, "quay_bright", 18)
     p.tube([(0, .74, 7.1), (0, .8, 7.1)], .52, "quay_steel", 26)
     p.tube([(0, -.98, 7.1), (0, -.92, 7.1)], .26, "brass", 20)
     for k in range(26):
@@ -551,13 +606,13 @@ def mast():
         p.tube([(x, .77, 7.1), (x * .36, .95, 1.55)], .014, "steel", 5)
     p.box((0, 1.0, 1.15), (.5, .35, .7), "quay_enamel")
     p.tube([(-.32, .95, 1.5), (.32, .95, 1.5)], .13, "quay_steel", 14)
-    p.tube([(.32, .95, 1.5), (.45, .95, 1.5), (.45, .95, 1.78), (.6, .95, 1.78)], .018, "rail", 8)
+    p.tube([(.32, .95, 1.5), (.45, .95, 1.5), (.45, .95, 1.78), (.6, .95, 1.78)], .018, "quay_bright", 8)
     p.box((0, 1.19, 1.2), (.26, .012, .16), "brass")
     # Rungs up one leg, for whoever greases the hub.
     for k in range(16):
         z = .4 + k * .33
         w = 1.12 - .11 * z
-        p.tube([(-w - .02, -w - .02, .6 + z), (-w - .2, -w - .02, .6 + z), (-w - .2, -w + .3, .6 + z), (-w + .02, -w + .3, .6 + z)], .012, "rail", 5, caps=False)
+        p.tube([(-w - .02, -w - .02, .6 + z), (-w - .2, -w - .02, .6 + z), (-w - .2, -w + .3, .6 + z), (-w + .02, -w + .3, .6 + z)], .012, "quay_bright", 5, caps=False)
     return p.build()
 
 
@@ -566,7 +621,7 @@ BLADE = 10.6
 
 def width(t):
     """Half the width of a blade, `t` of the way out."""
-    return .12 + 1.02 * sin(pi * min(1, max(0, t)) ** .82) ** .8 * (1 - .12 * t)
+    return .12 + .72 * sin(pi * min(1, max(0, t)) ** .82) ** .8 * (1 - .12 * t)
 
 
 def blade():
@@ -624,12 +679,12 @@ def gate():
         for k in range(5):
             for y in (-1.22, .5):
                 bolt(p, (s * .93 - .8 + k * .4, y, .015), (0, 0, 1), .018, "orchards_steel")
-    p.box((0, .64, -.01), (3.72, .07, .08), "rail")
+    p.box((0, .64, -.01), (3.72, .07, .08), "quay_bright")
     for x in (-1.5, -.5, .5, 1.5):
         p.beam((x, .55, -.05), (x, .22, -.55), .06, "orchards_steel")
         p.box((x, .2, -.5), (.16, .04, .24), "orchards_steel")
     return p.build()
 
 
-kit.PALETTE.update(quay_plate="#8a8378", rubber="#2f2b29", burlap="#786446", door_green="#386959")
-MODELS = {"graft-quay-trunk": trunk, "graft-quay-deck": deck, "graft-quay-stair": stair, "graft-quay-beam": beam, "graft-quay-tub": tub, "graft-quay-trough": trough, "graft-quay-bench": bench, "graft-quay-reel": reel, "graft-quay-mast": mast, "graft-quay-blade": blade, "graft-quay-gate": gate}
+kit.PALETTE.update(quay_plate="#8a8378", quay_leaf="#8a6a2c", quay_rubber="#2f2b29", burlap="#786446", door_green="#386959")
+MODELS = {"graft-quay-trunk": trunk, "graft-quay-deck": deck, "graft-quay-stair": stair, "graft-quay-beam": beam, "graft-quay-tub": tub, "graft-quay-trolley": trolley, "graft-quay-litter-0": lambda: litter(1), "graft-quay-litter-1": lambda: litter(8), "graft-quay-trough": trough, "graft-quay-bench": bench, "graft-quay-reel": reel, "graft-quay-mast": mast, "graft-quay-blade": blade, "graft-quay-gate": gate}

@@ -322,10 +322,7 @@ const look = new Vector3();
 export const lookDirection = (yaw: number, pitch: number, out = new Vector3()) => out.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
 
 /** What floats may have been pulled away from where it rests, and what travels is somewhere else all the time. */
-function whereIs(p: Player, { point, float, mover, grip }: Hold) {
-  if (float !== undefined) return onFloat(float, p.buoys[float], p.time, grip!, spot);
-  return mover === undefined ? point : onMover(mover, grip!, spot);
-}
+const whereIs = (p: Player, { float, mover, grip }: Hold) => (float === undefined ? onMover(mover!, grip!, spot) : onFloat(float, p.buoys[float], p.time, grip!, spot));
 
 /** The best catch near where the player looks: high enough, in reach, in sight. */
 function findTarget(p: Player): Target | null {
@@ -335,7 +332,7 @@ function findTarget(p: Player): Target | null {
   let bestScore = 0.62;
   const to = new Vector3();
   for (const hold of city.holds) {
-    const point = whereIs(p, hold);
+    const point = hold.grip ? whereIs(p, hold) : hold.point;
     if (point.y < eye.y + 3 || Math.abs(point.z - eye.z) > FEEL.ropeReach) continue;
     to.copy(point).sub(eye);
     const distance = to.length();

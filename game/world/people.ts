@@ -73,7 +73,7 @@ function invite() {
     const round = { from: new Vector3(-end, 38, z - skew), to: new Vector3(roll() * end, 38, z + skew), wide: 1.6 };
     add({ who: i % 2 ? "walker" : "striker", at: round.from, move: "run", round });
   }
-  for (const { who, at, turn } of city.known) people.push({ who, at, turn, scale: 1, beat: 0, move: "stand" });
+  for (const { who, at, turn } of city.known) people.push({ who, at, turn, scale: 1, beat: 0, move: NAMED.includes(who) ? "stand" : "fold_arms" });
   return people;
 }
 export const people = invite();
