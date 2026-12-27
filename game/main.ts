@@ -28,7 +28,7 @@ let mode: "cover" | "playing" | "paused" = "cover";
 /** How fast the game runs. Slowed down, moments that are over in a blink can be paused on and reported. */
 const SPEEDS = ["1", "½", "¼"];
 let slowed = 0;
-/** How far a look turns for the same movement of the mouse. The game reads the mouse itself, so the speed set in the system does not count. */
+/** How far a look turns for the same movement of the mouse. */
 let sensitivity = 1;
 const setSensitivity = (value: number) => {
   sensitivity = Math.max(0.2, Math.min(10, value));
@@ -36,6 +36,14 @@ const setSensitivity = (value: number) => {
   document.querySelector("#sensitivity")!.textContent = sensitivity.toFixed(1);
 };
 setSensitivity(Number(localStorage.getItem("sensitivity")) || 1);
+/** Raw input skips the speed and acceleration set in the system. */
+let raw = false;
+const setRaw = (on: boolean) => {
+  raw = on;
+  localStorage.setItem("raw", `${raw}`);
+  document.querySelector("#raw")!.textContent = raw ? "on" : "off";
+};
+setRaw(localStorage.getItem("raw") !== "false");
 let sound: ReturnType<typeof createSound<AudioContext>> | undefined;
 
 // The picture is drawn at up to 900 lines and scaled, which keeps it quick on every screen.
@@ -51,7 +59,7 @@ fit();
 
 const lock = async () => {
   try {
-    await canvas.requestPointerLock({ unadjustedMovement: true });
+    await canvas.requestPointerLock({ unadjustedMovement: raw });
   } catch {
     await canvas.requestPointerLock();
   }
@@ -171,6 +179,9 @@ document.addEventListener("keydown", (event) => {
     sound?.toggleMusic();
   } else if (event.key === "-" || event.key === "+" || event.key === "=") {
     setSensitivity(event.key === "-" ? sensitivity / 1.25 : sensitivity * 1.25);
+  } else if (event.code === "KeyI") {
+    setRaw(!raw);
+    lock();
   } else if (event.code === "KeyT") {
     slowed = (slowed + 1) % SPEEDS.length;
     document.querySelector("#speed")!.textContent = SPEEDS[slowed];
