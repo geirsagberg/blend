@@ -7,6 +7,7 @@ import random
 from functools import partial
 
 from doors import entrance
+import fronts
 from kit import PALETTE, Part, bezier, rounded_path
 from mathutils import Vector
 import stalls
@@ -69,9 +70,11 @@ def bars(part, x, z, w, h, columns, rows, y=0.22, thick=0.045, mat="iron"):
 
 
 def stone_around(part, x, z, w, h, band=0.2, out=0.1, mat="stone_dark"):
-    """A sill that throws the rain off, and a lintel."""
-    part.box((x, -0.08, z - h / 2 - 0.09), (w + band * 2.4, 0.44, 0.18), mat)
-    part.box((x, -0.02, z + h / 2 + 0.14), (w + band * 2, 0.24, 0.28), mat)
+    """A projecting weathered sill that throws the rain off, and a stone lintel with keystone on lower floors."""
+    part.box((x, -0.11, z - h / 2 - 0.09), (w + band * 2.5, 0.48, 0.18), mat)
+    part.box((x, -0.04, z + h / 2 + 0.14), (w + band * 2.1, 0.3, 0.28), mat)
+    if z < 16.0:
+        part.box((x, -0.09, z + h / 2 + 0.17), (0.24, 0.14, 0.34), "ashlar_wet")
 
 
 def lit_pane(part, x, y, z, w, h):
@@ -83,20 +86,40 @@ def lit_pane(part, x, y, z, w, h):
     if rng.random() < 0.5:
         r = rng.uniform(0.1, 0.17)
         px = x + rng.uniform(-0.25, 0.25) * w
-        part.blob((px, y - 0.03, z - h / 2 + r * 2.4), (r * 0.8, 0.02, r), "ink", rings=6, sides=10)
-        part.blob((px, y - 0.03, z - h / 2 + r * 0.4), (r * 1.7, 0.02, r * 1.5), "ink", rings=6, sides=10)
+        part.blob((px, y - 0.03, z - h / 2 + r * 2.4), (r * 0.8, 0.02, r), "ink", rings=4, sides=7)
+        part.blob((px, y - 0.03, z - h / 2 + r * 0.4), (r * 1.7, 0.02, r * 1.5), "ink", rings=4, sides=7)
 
 
-def sash(part, x, z, w, h, lit=False, columns=3, rows=4, frame=True):
-    """A window whose middle is at (x, z)."""
+def sash(part, x, z, w, h, lit=False, columns=3, rows=4, frame=True, shutters=None, box=False, cage=False, mended=False, seed=0):
+    """A recessed window whose middle is at (x, z), with stepped sash rails, sill, lintel and optional life."""
     if lit:
-        lit_pane(part, x, 0.3, z, w, h)
+        lit_pane(part, x, 0.32, z, w, h)
+        part.emit((x, 0.08, z - h * 0.12), radius=max(2.1, w * 1.45), power=0.92, facing=(0, -1, 0))
     else:
-        part.box((x, 0.3, z), (w, 0.02, h), "night")
-    bars(part, x, z, w, h, columns, rows)
+        part.box((x, 0.32, z), (w, 0.02, h), "night")
+    # Inner timber sash box and meeting rail give clear depth inside the wall reveal.
+    bars(part, x, z, w, h, columns, rows, y=0.22)
+    part.box((x, 0.19, z + 0.02), (w - 0.04, 0.07, 0.065), "timber")
+    if mended:
+        fronts.mended_pane(part, x, z, w, h, y=0.16)
     if frame:
         stone_around(part, x, z, w, h)
+    if shutters:
+        fronts.shutter_pair(part, x, z, w, h, mat=shutters, ajar=(0.45 if seed % 3 == 0 else 0.0))
     return (x - w / 2, x + w / 2, z - h / 2, z + h / 2)
+
+
+def recessed_side_window(part, x, z, w, h, lit=False, columns=2, rows=3):
+    """A window set inside a deep stone masonry surround on an end wall (never drawn flat on the brick)."""
+    depth = 0.22
+    part.box((x, -0.02, z), (w, 0.02, h), "amber_dim" if lit else "night")
+    for s in (-1, 1):
+        part.box((x + s * (w / 2 + 0.08), -depth / 2, z), (0.16, depth, h + 0.08), "stone_dark")
+    part.box((x, -depth / 2 - 0.04, z - h / 2 - 0.09), (w + 0.44, depth + 0.16, 0.18), "stone_dark")
+    part.box((x, -depth / 2 - 0.02, z + h / 2 + 0.12), (w + 0.4, depth + 0.1, 0.24), "stone_dark")
+    bars(part, x, z, w, h, columns, rows, y=-0.09)
+    if lit:
+        part.emit((x, -0.14, z - h * 0.12), radius=max(1.8, w * 1.3), power=0.75, facing=(0, -1, 0))
 
 
 def louvre(part, x, z, w, h, surround=0.0):
@@ -192,18 +215,20 @@ def arch(part, x, sill, r, spring, columns=6, rows=6, machine=True, person=0.0):
         if half > 0.1:
             part.box((x, 0.27, pz), (half * 2, 0.08, 0.05), "iron")
     part.tube([(x + (px - x) * 0.985, 0.26, spring + (pz - spring) * 0.985) for px, pz in arc], 0.08, "iron", 4, caps=False, smooth=False)
+    part.emit((x, 0.02, sill + r * 0.65), radius=r * 1.85, power=1.0, facing=(0, -1, 0))
     return (x - r, x + r, sill, spring + r)
 
 
 def round_window(part, x, z, r):
-    """A round window high in a gable. It sits on the wall, in a stone ring."""
-    ring = [(x + math.cos(TAU * i / 24) * r, -0.04, z + math.sin(TAU * i / 24) * r) for i in range(25)]
-    part.add([(px, -0.03, pz) for px, _, pz in ring[:-1]], [tuple(range(24))], "hearth")
-    part.tube([(x + (px - x) * 1.12, y, z + (pz - z) * 1.12) for px, y, pz in ring], 0.15, "stone_dark", 6, caps=False)
+    """A round gable window recessed inside a deep projecting stone ring."""
+    ring = [(x + math.cos(TAU * i / 20) * r, -0.1, z + math.sin(TAU * i / 20) * r) for i in range(21)]
+    part.add([(px, -0.02, pz) for px, _, pz in ring[:-1]], [tuple(range(20))], "hearth")
+    part.tube([(x + (px - x) * 1.12, y, z + (pz - z) * 1.12) for px, y, pz in ring], 0.16, "stone_dark", 6, caps=False)
     for k in (-0.36, 0.36):
         h = math.sqrt(1 - k * k) * r
-        part.box((x + k * r, -0.05, z), (0.05, 0.05, 2 * h), "iron")
-        part.box((x, -0.05, z + k * r), (2 * h, 0.05, 0.05), "iron")
+        part.box((x + k * r, -0.09, z), (0.05, 0.06, 2 * h), "iron")
+        part.box((x, -0.09, z + k * r), (2 * h, 0.06, 0.05), "iron")
+    part.emit((x, -0.14, z), radius=r * 2.5, power=0.7, facing=(0, -1, 0))
 
 
 def works_window(part, x, z, w, h, columns, rows, seed=0, busy=True):
@@ -226,6 +251,7 @@ def works_window(part, x, z, w, h, columns, rows, seed=0, busy=True):
             at += size * 2.6 + rng.uniform(0.4, 1.0)
     bars(part, x, z, w, h, columns, rows)
     stone_around(part, x, z, w, h)
+    part.emit((x, 0.05, z - h * 0.14), radius=max(2.6, w * 0.9), power=0.95, facing=(0, -1, 0))
     return (x - w / 2, x + w / 2, z - h / 2, z + h / 2)
 
 
@@ -251,11 +277,14 @@ def pottery_window(part, x, z, w, h):
         part.box((x + s * (w / 2 + 0.13), 0.0, z), (0.26, 0.5, h + 0.3), "timber")
     part.box((x, -0.06, z + h / 2 + 0.2), (w + 0.8, 0.62, 0.3), "timber")
     part.box((x, -0.12, z - h / 2 - 0.14), (w + 0.8, 0.6, 0.26), "stone_dark")
+    part.emit((x, -0.05, z - h * 0.1), radius=max(2.6, w * 0.9), power=0.95, facing=(0, -1, 0))
     return (x - w / 2, x + w / 2, z - h / 2, z + h / 2)
 
 
 def door(part, x, w=1.3, h=2.5, z=0.0, lit=True):
     entrance(part, x, z, w, h, "home" if w < 2 else "works", lit)
+    if z == 0.0:
+        fronts.worn_step(part, x, w, z, lit=lit, scraper=(w < 2))
     return (x - w / 2, x + w / 2, z, z + h)
 
 
@@ -336,26 +365,24 @@ def saw_roof(part, w, h, d, teeth=3):
             part.add([(s * w / 2, y, h), (s * w / 2, y + 0.2, h + 2.85), (s * w / 2, y + deep, h)], [(0, 1, 2)], "brick")
 
 
-def pipe_down(part, x, h, out=0.16):
-    """Rainwater from the gutter to the street."""
-    part.tube(rounded_path([(x, 0.1, h - 0.2), (x, -out, h - 0.7), (x, -out, 0.4), (x, -out - 0.3, 0.12)], 0.2, 3), 0.075, "iron", 8)
-    for i in range(1, int(h / 3)):
-        part.box((x, -out / 2, i * 3), (0.26, out + 0.1, 0.07), "iron")
+def pipe_down(part, x, h, out=0.18, x_eaves0=None, x_eaves1=None):
+    """Rainwater from the eaves gutter through a hopper head to a street gutter channel."""
+    fronts.gutter_downpipe(part, x, h, x_eaves0, x_eaves1, out)
 
 
 def workshop_arches():
-    """The low wing by the bridge, 30 m wide, with two great arched windows under gables."""
+    """The low wing by the bridge, 30 m wide, with two great arched windows under gables and layered ground-floor workshops."""
     part = Part("market_street_arches")
     w, h, d = 30, 15, 17
     holes = [
         arch(part, 7.0, 8.3, 4.1, 10.5, columns=8, rows=6, person=-0.6),
         arch(part, -3.5, 9.8, 2.7, 13.0, columns=7, rows=7, person=0.55),
-        works_window(part, 10.4, 2.7, 6.2, 2.9, 9, 4, 1),
-        works_window(part, 0.6, 2.9, 4.4, 2.6, 5, 5, 2),
-        door(part, 5.2, 1.6, 2.7),
-        door(part, -7.4, 2.6, 3.1, lit=False),
-        sash(part, 12.9, 10.4, 1.1, 2.5, lit=True, columns=2, rows=5),
-        sash(part, -11.6, 9.3, 1.5, 2.6, lit=True, columns=3, rows=5),
+        fronts.shop_bay(part, 10.4, 5.8, 1.02, 3.95, paint="door_blue", lit=True, cols=7, rows=3),
+        fronts.shop_bay(part, 0.6, 4.4, 1.02, 3.95, paint="girder", lit=True, cols=5, rows=3),
+        door(part, 5.2, 1.6, 2.7, lit=True),
+        door(part, -7.4, 2.6, 3.1, lit=True),
+        sash(part, 12.9, 10.4, 1.1, 2.5, lit=True, columns=2, rows=5, shutters="door_blue", box=True, seed=101),
+        sash(part, -11.6, 9.3, 1.5, 2.6, lit=True, columns=3, rows=5, mended=True, cage=True, seed=102),
         louvre(part, -11.8, 3.2, 1.8, 1.9),
     ]
     wall(part, -w / 2, w / 2, 0, h, holes)
@@ -363,15 +390,21 @@ def workshop_arches():
     gables(part, [(7.5, 14.9, 5.2), (-7.5, 14.9, 4.2)], h, d)
     wall(part, -w / 2, w / 2, 0, 0.9, holes, "stone_dark", 0.36, -0.24)
     course(part, w, 6.9, 0.34, 0.2)
-    # Riveted columns of painted steel carry the brick over the wide windows.
-    for x in (14.6, 6.4, 3.4, -4.4, -9.4, -14.4):
+    # Layered shopfront fascia, molded cornice and riveted steel columns carrying the brick above.
+    fronts.fascia_cornice(part, 3.6, 14.4, 3.95, paint="door_blue", brackets=(3.8, 6.8, 14.2))
+    fronts.fascia_cornice(part, -9.2, 3.2, 3.95, paint="girder", brackets=(-9.0, -4.4, 3.0))
+    for x in (14.6, 6.6, 3.4, -4.4, -9.4, -14.4):
         part.box((x, -0.14, 3.6), (0.5, 0.34, 6.4), "girder")
-        for k in range(16):
+        for k in range(8):
             for s in (-1, 1):
-                part.box((x + s * 0.17, -0.33, 0.6 + k * 0.4), (0.05, 0.05, 0.05), "girder")
+                part.box((x + s * 0.17, -0.33, 0.7 + k * 0.8), (0.055, 0.05, 0.055), "girder")
     part.box((0, -0.12, 6.5), (w, 0.4, 0.42), "girder")
-    for x in (-0.05, -14.7):
-        pipe_down(part, x, h)
+    fronts.cellar_grate(part, 10.4, 1.45)
+    fronts.cellar_hatch(part, -2.6, 1.4)
+    fronts.wall_lantern(part, 3.85, 3.35)
+    fronts.wall_lantern(part, -9.0, 3.45)
+    pipe_down(part, -0.05, h, x_eaves0=-14.8, x_eaves1=0.2)
+    pipe_down(part, 14.65, h, x_eaves0=0.2, x_eaves1=14.8)
     # The flange where the main goes into the wall.
     part.tube([(-8.5, 0.05, 14.5), (-8.5, -0.14, 14.5)], 1.42, "stone_dark", 28, smooth=False)
     return part.build()
@@ -382,25 +415,25 @@ def workshop_tower():
     part = Part("market_street_works")
     w, h, d = 20.5, 32, 17
     holes = [
-        sash(part, -8.15, 9.95, 1.1, 2.6, lit=True, columns=2, rows=5),
-        sash(part, -5.4, 9.95, 1.2, 2.6, lit=True, columns=3, rows=5),
+        sash(part, -8.15, 9.95, 1.1, 2.6, lit=True, columns=2, rows=5, box=True, seed=201),
+        sash(part, -5.4, 9.95, 1.2, 2.6, lit=True, columns=3, rows=5, shutters="door_tar", seed=202),
         louvre(part, -1.1, 10.2, 1.7, 2.4, 0.34),
         door(part, 2.3, 1.4, 2.6, z=6.0),
-        sash(part, 5.6, 9.2, 2.2, 2.4, columns=5, rows=4),
-        sash(part, 8.6, 9.0, 1.0, 2.2, lit=True, columns=2, rows=4),
-        sash(part, -8.6, 16.6, 1.25, 2.6, lit=True, columns=2, rows=5),
+        sash(part, 5.6, 9.2, 2.2, 2.4, columns=5, rows=4, mended=True, seed=203),
+        sash(part, 8.6, 9.0, 1.0, 2.2, lit=True, columns=2, rows=4, cage=True, seed=204),
+        sash(part, -8.6, 16.6, 1.25, 2.6, lit=True, columns=2, rows=5, shutters="door_green", seed=205),
         louvre(part, -4.8, 16.2, 1.9, 1.9, 0.26),
         works_window(part, 2.6, 16.6, 5.4, 3.0, 8, 4, 3),
-        sash(part, 8.2, 16.4, 1.2, 2.4, columns=2, rows=5),
+        sash(part, 8.2, 16.4, 1.2, 2.4, columns=2, rows=5, box=True, seed=206),
         sash(part, -7.0, 22.8, 2.4, 2.4, columns=5, rows=4),
         sash(part, -2.6, 23.0, 1.1, 2.8, lit=True, columns=2, rows=5),
         louvre(part, 2.4, 22.8, 2.6, 1.6, 0.26),
         sash(part, 7.4, 23.0, 1.3, 2.8, columns=3, rows=5),
         sash(part, -6.4, 28.4, 1.2, 2.2, columns=2, rows=4),
         works_window(part, 2.0, 28.4, 6.4, 2.0, 10, 3, 4, busy=False),
-        works_window(part, -4.6, 2.6, 4.0, 2.8, 6, 4, 6),
-        door(part, -0.4, 1.4, 2.6),
-        works_window(part, 5.6, 2.8, 6.4, 3.0, 9, 4, 7),
+        fronts.shop_bay(part, -5.0, 4.4, 1.02, 3.9, paint="door_tar", lit=True, cols=5, rows=3),
+        door(part, -0.4, 1.5, 2.7, lit=True),
+        fronts.shop_bay(part, 5.2, 5.8, 1.02, 3.9, paint="door_green", lit=True, cols=7, rows=3),
     ]
     wall(part, -w / 2, w / 2, 0, h, holes)
     shell(part, w, h, d)
@@ -408,40 +441,64 @@ def workshop_tower():
     for z in (6.0 - 0.5, 13.6, 20.0, 26.0):
         course(part, w, z, 0.26 if z > 6 else 0.4)
     wall(part, -w / 2, w / 2, 0, 1.0, holes, "stone_dark", 0.4, -0.28)
+    for px in (-9.6, -2.4, 1.6, 9.6):
+        fronts.pilaster(part, px, 0.0, 3.9, style="iron")
+    fronts.fascia_cornice(part, -9.8, 1.4, 3.9, paint="door_tar", brackets=(-9.6, -2.4, 1.4))
+    fronts.fascia_cornice(part, 1.7, 9.8, 3.9, paint="door_green", brackets=(1.8, 9.6))
+    fronts.cellar_grate(part, 5.2, 1.4)
+    fronts.cellar_hatch(part, -8.3, 1.35)
+    fronts.wall_lantern(part, -1.7, 3.25)
+    fronts.wall_lantern(part, 1.1, 3.25)
+    fronts.stovepipe(part, -3.5, 6.2, h, elbow=True)
     for x in (-9.9, 9.9):
         part.box((x, -0.12, h / 2), (0.7, 0.36, h), "brick")
-    pipe_down(part, -6.9, h, 0.2)
+    pipe_down(part, -6.9, h, 0.2, x_eaves0=-10.0, x_eaves1=10.0)
     return part.build()
 
 
 def pottery():
-    """The pottery across from it, 17 m wide, low under two gables on a stone foot."""
+    """The pottery across from it, 17 m wide, low under two gables on a stone foot with ground-floor ceramic shopfront."""
     part = Part("market_street_pottery")
     w, h, d = 17, 11.4, 8.6
     # The end that looks down the street is at -X.
     holes = [
         pottery_window(part, 3.3, 9.9, 4.2, 2.5),
-        sash(part, 0.1, 9.9, 0.95, 2.5, lit=True, columns=2, rows=4),
-        sash(part, 6.9, 9.7, 0.9, 2.2, lit=True, columns=2, rows=4),
-        sash(part, -2.9, 9.8, 2.5, 2.2, columns=5, rows=3),
-        sash(part, -6.3, 9.6, 1.0, 2.2, lit=True, columns=2, rows=4),
+        sash(part, 0.1, 9.9, 0.95, 2.5, lit=True, columns=2, rows=4, box=True, seed=301),
+        sash(part, 6.9, 9.7, 0.9, 2.2, lit=True, columns=2, rows=4, shutters="door_red", seed=302),
+        sash(part, -2.9, 9.8, 2.5, 2.2, columns=5, rows=3, mended=True, seed=303),
+        sash(part, -6.3, 9.6, 1.0, 2.2, lit=True, columns=2, rows=4, cage=True, seed=304),
     ]
     wall(part, -w / 2, w / 2, 7.6, h, holes)
-    lower = [door(part, -6.4, 1.3, 2.6), sash(part, -2.0, 3.4, 1.6, 1.9, lit=True, columns=3, rows=3), door(part, 2.8, 2.4, 3.0, lit=False), sash(part, 6.4, 3.6, 1.3, 1.7, columns=2, rows=3)]
+    lower = [
+        door(part, -6.4, 1.35, 2.65, lit=True),
+        fronts.shop_bay(part, -2.2, 3.8, 1.02, 3.65, paint="door_red", lit=True, cols=5, rows=3),
+        door(part, 2.8, 2.4, 3.0, lit=True),
+        sash(part, 6.4, 2.4, 1.5, 2.1, lit=True, columns=3, rows=3, shutters="door_red", box=True, seed=305),
+    ]
     wall(part, -w / 2, w / 2, 0, 7.6, lower, "stone_dark", 0.5)
-    for s in (-1, 1):
-        part.box((s * (w / 2 - 0.2), d / 2, h / 2), (0.4, d, h), "brick")
+    for px in (-8.1, -4.6, 0.4, 4.8, 8.1):
+        fronts.pilaster(part, px, 0.0, 3.7, style="stone")
+    fronts.fascia_cornice(part, -8.2, 8.2, 3.7, paint="door_red", brackets=(-8.1, -4.6, 0.4, 4.8, 8.1))
+    fronts.cellar_grate(part, -2.2, 1.35)
+    fronts.wall_lantern(part, -5.2, 3.2)
+    fronts.wall_lantern(part, 4.5, 3.2)
+    # Back wall and both end walls built with real recessed openings looking up and down the street.
     part.at(0, d, 0, rz=math.pi)
     back = [works_window(part, 4.2, 9.2, 4.6, 2.4, 7, 4, 5, busy=False), sash(part, -0.8, 9.2, 1.2, 2.2, lit=True, columns=2, rows=4), louvre(part, -5.2, 9.2, 2.2, 1.8, 0.24), door(part, -3.0, 2.2, 3.0), sash(part, 3.2, 3.6, 1.4, 1.9, columns=3, rows=3)]
     wall(part, -w / 2 + 0.4, w / 2 - 0.4, 0, h, back)
     course(part, w, 7.5, 0.3)
-    # Windows in the end wall look down the street.
-    part.at(-w / 2, d / 2, 0, rz=-math.pi / 2)
-    for x, z, ww, hh, lit in ((-2.2, 9.6, 1.1, 2.3, True), (1.4, 9.6, 1.7, 2.3, False), (0.2, 3.6, 1.3, 2.0, False)):
-        part.box((x, -0.03, z), (ww, 0.04, hh), "amber" if lit else "night")
-        bars(part, x, z, ww, hh, 3, 4, y=-0.06)
-        stone_around(part, x, z, ww, hh)
-    part.at()
+    for s in (-1, 1):
+        part.at(s * w / 2, d / 2, 0, rz=s * math.pi / 2)
+        end_holes = [
+            sash(part, -2.1, 9.5, 1.15, 2.2, lit=True, columns=2, rows=4, shutters="door_red", seed=310 + s),
+            sash(part, 1.5, 9.5, 1.55, 2.2, lit=(s > 0), columns=3, rows=4, seed=311 + s),
+            sash(part, -1.5, 2.5, 1.4, 2.0, lit=True, columns=3, rows=3, shutters="door_red", seed=312 + s),
+            sash(part, 1.8, 2.5, 1.35, 2.0, lit=(s < 0), columns=2, rows=3, shutters="door_red", seed=313 + s),
+        ]
+        wall(part, -d / 2, d / 2, 0, h, end_holes, "brick", 0.4)
+        part.box((0, -0.1, 7.5), (d + 0.2, 0.34, 0.28), "stone_dark")
+        part.box((0, -0.1, 0.4), (d + 0.2, 0.34, 0.8), "stone_dark")
+        part.at()
     for z, high, out in ((7.7, 0.4, 0.36), (7.35, 0.24, 0.2)):
         course(part, w, z, high, out)
     wall(part, -w / 2, w / 2, 0, 0.8, lower, "stone_dark", 0.5, -0.25)
@@ -452,8 +509,8 @@ def pottery():
     part.box((6.5, -0.02, h + 0.74), (1.0, 0.05, 0.95), "night")
     part.box((6.5, -0.08, h + 0.2), (1.3, 0.24, 0.16), "stone_dark")
     chimney(part, -3.3, 5.4, h, 4.4, 2)
-    pipe_down(part, -3.3, h)
-    pipe_down(part, 6.05, h)
+    pipe_down(part, -3.3, h, x_eaves0=-8.3, x_eaves1=0.0)
+    pipe_down(part, 6.05, h, x_eaves0=0.0, x_eaves1=8.3)
     # The corner stones stand out from the brick.
     for s in (-1, 1):
         for i in range(6):
@@ -462,11 +519,15 @@ def pottery():
 
 
 def house(name, w, h, seed, roof, ground="stone", floors=None, d=17, lit=0.3, doors=()):
-    """A house whose windows never repeat side by side. `doors` are (x, z) that a footbridge leads to."""
+    """A house whose fronts are built in architectural layers, with varied upper floors and predictable trade bays.
+    `doors` are (x, z) that a footbridge leads to."""
     rng = random.Random(seed)
     part = Part(name)
     holes = []
-    # Columns of windows, each of its own width.
+    paint = fronts.SHOP_PAINTS[seed % len(fronts.SHOP_PAINTS)]
+    paint2 = fronts.SHOP_PAINTS[(seed + 3) % len(fronts.SHOP_PAINTS)]
+    col_style = ("iron", "stone", "timber")[seed % 3]
+    # Columns of upper windows, each of its own width.
     columns, x = [], -w / 2 + 1.1
     kinds = ["sash", "tall", "wide", "sash", "loft"]
     last = None
@@ -480,28 +541,51 @@ def house(name, w, h, seed, roof, ground="stone", floors=None, d=17, lit=0.3, do
         x += ww + rng.uniform(0.75, 1.9)
     slack = (w / 2 - 1.0 - (columns[-1][0] + columns[-1][1] / 2)) / 2
     columns = [(x + slack, ww, kind) for x, ww, kind in columns]
-    # The ground floor: wide openings, a door, shutters.
-    first = 4.6 if ground == "shops" else 5.6
-    x = -w / 2 + 1.0
-    turn = seed
-    while x < w / 2 - 2.6:
-        kind = ("window", "door", "shutter", "window", "louvre", "door")[turn % 6]
-        ww = {"window": rng.uniform(3.0, 5.2), "door": rng.uniform(1.2, 1.6), "shutter": rng.uniform(2.4, 3.2), "louvre": 1.6}[kind]
-        ww = min(ww, w / 2 - 0.9 - x)
-        c = x + ww / 2
-        if kind == "window":
-            high = rng.uniform(2.2, 3.0)
-            holes.append(works_window(part, c, 1.1 + high / 2, ww, high, round(ww / 0.62), 4, turn))
-        elif kind == "door":
-            holes.append(door(part, c, ww, 2.6, lit=turn % 2 == 0))
-        elif kind == "shutter":
-            shutter(part, c, 1.5, ww, 3.0, y=0.24)
-            part.box((c, -0.06, 3.2), (ww + 0.6, 0.4, 0.4), "iron")
-            holes.append((c - ww / 2, c + ww / 2, 0, 3.0))
-        else:
-            holes.append(louvre(part, c, 2.4, ww, 1.6, 0.2))
-        x += ww + rng.uniform(0.7, 1.3)
-        turn += 1
+
+    # Layered ground floor: deterministic primary trade bay on the left (-w*0.27), central entrance, varied right bay.
+    first = 4.6 if ground == "shops" else 5.2
+    fz = 3.82 if ground == "shops" else 4.0
+    left_x = -w * 0.27
+    left_w = min(4.6, w * 0.25)
+    door_x = -w * 0.02
+    holes.append(fronts.shop_bay(part, left_x, left_w, 1.02, fz - 0.08, paint, lit=True))
+    holes.append(door(part, door_x, 1.45, 2.68, lit=True))
+    pilaster_xs = [-w / 2 + 0.42, left_x + left_w / 2 + 0.32, door_x + 1.05]
+
+    right_mode = seed % 3
+    if right_mode == 0:
+        rx, rw = w * 0.22, min(4.4, w * 0.23)
+        holes.append(fronts.shop_bay(part, rx, rw, 1.02, fz - 0.08, paint2, lit=True))
+        if w >= 21:
+            holes.append(door(part, w * 0.42, 1.25, 2.55, lit=(seed % 2 == 0)))
+        pilaster_xs += [rx + rw / 2 + 0.32, w / 2 - 0.42]
+    elif right_mode == 1:
+        holes.append(door(part, w * 0.17, 2.35, 2.95, lit=(seed % 2 == 1)))
+        rx, rw = w * 0.37, min(3.2, w * 0.16)
+        holes.append(fronts.shop_bay(part, rx, rw, 1.02, fz - 0.08, paint, lit=True))
+        pilaster_xs += [w * 0.27, w / 2 - 0.42]
+    else:
+        rx, rw = w * 0.18, min(3.8, w * 0.21)
+        holes.append(fronts.shop_bay(part, rx, rw, 1.02, fz - 0.08, paint2, lit=True))
+        sx, sw = w * 0.39, min(2.5, w * 0.13)
+        shutter(part, sx, 1.5, sw, 3.0, y=0.22)
+        part.box((sx, -0.06, 3.2), (sw + 0.5, 0.38, 0.36), "iron")
+        holes.append((sx - sw / 2, sx + sw / 2, 0.0, 3.0))
+        pilaster_xs += [rx + rw / 2 + 0.3, w / 2 - 0.42]
+
+    for px in pilaster_xs:
+        fronts.pilaster(part, px, 0.0, fz - 0.06, style=col_style, paint=paint)
+    fronts.fascia_cornice(part, -w / 2 + 0.24, w / 2 - 0.24, fz - 0.08, paint=paint, brackets=pilaster_xs)
+    if seed % 2 == 0:
+        fronts.cellar_grate(part, left_x, 1.35)
+        fronts.cellar_hatch(part, w * 0.24 if right_mode != 1 else -w * 0.42, 1.3)
+    else:
+        fronts.cellar_hatch(part, left_x + 0.6, 1.35)
+        fronts.cellar_grate(part, w * 0.22, 1.25)
+    fronts.wall_lantern(part, door_x + 1.02, 3.22)
+    fronts.wall_lantern(part, -w / 2 + 0.55, 3.22)
+
+    # Upper floors with shutters, window boxes, mended sashes, birdcages, washing & hoist beams.
     levels = []
     z = first
     while z < h - 2.4:
@@ -510,13 +594,14 @@ def house(name, w, h, seed, roof, ground="stone", floors=None, d=17, lit=0.3, do
             high = h - 0.3 - z
         levels.append((z, high))
         z += high
+    shutter_mat = fronts.SHOP_PAINTS[(seed + 1) % len(fronts.SHOP_PAINTS)]
     for f, (z, high) in enumerate(levels):
         was = False
         for i, (x, ww, kind) in enumerate(columns):
             if any(abs(x - dx) < ww / 2 + 1.1 and dz - 0.4 < z + high and dz + 2.9 > z for dx, dz in doors):
                 was = False
                 continue
-            on = not was and rng.random() < lit
+            on = not was and rng.random() < max(lit, 0.36 if f == 0 else lit)
             hh = {"tall": high - 0.7, "sash": high - 1.1, "wide": high - 1.3, "loft": high - 1.2}[kind]
             middle = z + 0.25 + (high - hh) / 2
             roll = rng.random()
@@ -524,13 +609,23 @@ def house(name, w, h, seed, roof, ground="stone", floors=None, d=17, lit=0.3, do
                 holes.append(works_window(part, x, middle, ww, hh, round(ww / 0.55), 4, seed + f, busy=f % 2 == 0))
             elif roll < 0.08 and kind != "loft":
                 holes.append(louvre(part, x, middle, ww, hh))
-            elif roll < 0.16 and kind == "sash":
-                # Bricked up long ago, and the stone is still there.
+            elif roll < 0.15 and kind == "sash":
                 stone_around(part, x, middle, ww, hh)
                 part.box((x, 0.12, middle), (ww, 0.1, hh), "brick_dark")
                 holes.append((x - ww / 2, x + ww / 2, middle - hh / 2, middle + hh / 2))
             else:
-                holes.append(sash(part, x, middle, ww, hh, on, {"tall": 2, "sash": 2 + i % 2, "wide": 4, "loft": 7}[kind], 3 + (i + f) % 3))
+                use_shutters = shutter_mat if (f <= 1 and kind in ("sash", "tall") and (i + seed) % 3 == 0) else None
+                use_box = f <= 1 and kind in ("sash", "tall") and (i + f + seed) % 3 == 1
+                use_cage = f == 0 and kind in ("sash", "tall") and i == (seed % max(1, len(columns)))
+                use_mended = f == 1 and (i + seed) % 4 == 2
+                holes.append(
+                    sash(
+                        part, x, middle, ww, hh, on,
+                        {"tall": 2, "sash": 2 + i % 2, "wide": 4, "loft": 7}[kind],
+                        min(4, 3 + (i + f) % 3) if f >= 3 else 3 + (i + f) % 3,
+                        shutters=use_shutters, box=use_box, cage=use_cage, mended=use_mended, seed=seed + f * 13 + i,
+                    )
+                )
             was = on
         if f % 3 == 0 or f == len(levels) - 1:
             course(part, w, z, 0.24, 0.12 + 0.08 * (f == 0))
@@ -543,14 +638,11 @@ def house(name, w, h, seed, roof, ground="stone", floors=None, d=17, lit=0.3, do
         for x in (-w / 2 + 0.35, w / 2 - 0.35):
             for i in range(8):
                 part.box((x, -0.05, 0.9 + i * 0.6), (0.7, 0.24, 0.5), "stone_dark")
-    pipe_down(part, -w / 2 + 0.25, h)
-    # The flue of a stove climbs the front and ends well over the roof.
-    x = columns[len(columns) // 2][0] - columns[len(columns) // 2][1] / 2 - 0.4
-    part.tube([(x, -0.2, first), (x, -0.2, h + 3)], 0.16, "iron", 10)
-    part.tube([(x, -0.2, h + 3), (x, -0.2, h + 3.25)], [0.3, 0.06], "iron", 10)
-    for z in range(int(first) + 1, int(h) + 1, 3):
-        part.box((x, -0.1, z), (0.44, 0.24, 0.08), "iron")
-    # A few windows in the ends, above the neighbors, on both sides of the chimney breast.
+    pipe_down(part, -w / 2 + 0.26, h, x_eaves0=-w / 2 + 0.1, x_eaves1=w / 2 - 0.1)
+    # External stovepipe climbing the front, varied between straight and cranked elbow.
+    sx = columns[len(columns) // 2][0] - columns[len(columns) // 2][1] / 2 - 0.42
+    fronts.stovepipe(part, sx, first, h, elbow=(seed % 2 == 1))
+    # Recessed end-wall windows inside stone masonry frames on both sides of the chimney breast.
     for s in (-1, 1):
         part.at(s * w / 2, d / 2, 0, rz=s * math.pi / 2)
         part.box((0, -0.12, h / 2), (2.2, 0.3, h), "brick")
@@ -559,10 +651,8 @@ def house(name, w, h, seed, roof, ground="stone", floors=None, d=17, lit=0.3, do
         for f, (z, high) in enumerate(levels):
             for k in range(2):
                 if rng.random() < 0.45:
-                    x, ww = (k - 0.5) * 7 + rng.uniform(-1.4, 1.4), rng.uniform(0.9, 1.6)
-                    part.box((x, -0.03, z + high / 2), (ww, 0.04, high - 1.2), "amber_dim" if rng.random() < 0.3 else "night")
-                    bars(part, x, z + high / 2, ww, high - 1.2, 2 + k, 4, y=-0.06)
-                    stone_around(part, x, z + high / 2, ww, high - 1.2)
+                    ex, ww = (k - 0.5) * 7 + rng.uniform(-1.4, 1.4), rng.uniform(0.9, 1.6)
+                    recessed_side_window(part, ex, z + high / 2, ww, high - 1.2, lit=rng.random() < 0.35, columns=2 + k, rows=4)
         part.at()
     if roof == "flat":
         flat_roof(part, w, h, d, seed, tank=seed % 2 == 0)
@@ -578,35 +668,66 @@ def house(name, w, h, seed, roof, ground="stone", floors=None, d=17, lit=0.3, do
 
 
 def cottage(seed, w, h, d, lit=2):
-    """A low house up the street, of soot-black brick under slates."""
+    """A low house up the street, with a layered ground-floor shop or home front, shutters, recessed windows and gutter."""
     rng = random.Random(seed)
     part = Part(f"market_street_cottage_{seed}")
+    paint = fronts.SHOP_PAINTS[(seed * 2) % len(fronts.SHOP_PAINTS)]
+    col_style = ("timber", "stone", "iron")[seed % 3]
     holes = []
-    x, i = -w / 2 + 0.8, 0
-    while x < w / 2 - 1.4:
-        ww = rng.uniform(0.9, 1.7)
-        if i % 3 == 1:
-            holes.append(door(part, x + ww / 2, min(1.2, ww), 2.3, lit=False))
-        else:
-            holes.append(sash(part, x + ww / 2, 1.9, ww, 1.5, i % 3 == 0 and i < lit * 2, 2 + i % 2, 3))
-        if h > 5.5 and i % 2 == 0:
-            holes.append(sash(part, x + ww / 2 + 0.2, 4.7, ww * 0.9, 1.4, i % 4 == 2, 2, 3))
-        x += ww + rng.uniform(0.8, 1.6)
-        i += 1
-    wall(part, -w / 2, w / 2, 0, h, holes, "timber" if seed % 2 else "brick", 0.35)
-    shell(part, w, h, d, "timber" if seed % 2 else "brick")
+    # Predictable trade/home bay on the left, framed door to the right, plus a shuttered parlor window when wide enough.
+    bay_x = -w * 0.21
+    bay_w = min(3.3, w * 0.33)
+    door_x = w * 0.14 if w >= 11 else w * 0.22
+    holes.append(fronts.shop_bay(part, bay_x, bay_w, 0.92, 2.75, paint, lit=True, cols=4, rows=2))
+    holes.append(door(part, door_x, 1.22, 2.38, lit=True))
+    if w >= 11:
+        holes.append(sash(part, w * 0.38, 1.85, 1.15, 1.45, lit=(seed % 2 == 0), columns=2, rows=3, shutters=paint, box=True, seed=seed + 50))
+    p_xs = [-w / 2 + 0.34, bay_x + bay_w / 2 + 0.24, w / 2 - 0.34]
+    for px in p_xs:
+        fronts.pilaster(part, px, 0.0, 2.78, style=col_style, paint=paint)
+    fronts.fascia_cornice(part, -w / 2 + 0.2, w / 2 - 0.2, 2.78, paint=paint, brackets=p_xs)
+    if seed % 2 == 0:
+        fronts.cellar_grate(part, bay_x, 1.15)
+    else:
+        fronts.cellar_hatch(part, bay_x, 1.15)
+    fronts.wall_lantern(part, door_x - 0.85, 2.6)
+
+    if h > 5.5:
+        uxs = (-w * 0.28, 0.0, w * 0.28) if w >= 11 else (-w * 0.24, w * 0.24)
+        for i, ux in enumerate(uxs):
+            holes.append(
+                sash(
+                    part, ux, 5.15, 1.15, 1.55,
+                    lit=(i + seed) % 2 == 0, columns=2, rows=3,
+                    shutters=paint if i == 0 else None,
+                    box=(i == len(uxs) - 1),
+                    cage=(i == 0 and seed % 2 == 1),
+                    mended=(i == 1 and seed % 2 == 0),
+                    seed=seed * 17 + i,
+                )
+            )
+
+    wall_mat = "timber" if seed % 2 else "brick"
+    wall(part, -w / 2, w / 2, 0, h, holes, wall_mat, 0.38)
+    part.box((0, d - 0.2, h / 2), (w - 0.8, 0.4, h), wall_mat)
+    wall(part, -w / 2, w / 2, 0, 0.65, holes, "stone_dark", 0.34, -0.2)
+    pipe_down(part, -w / 2 + 0.22, h, out=0.16, x_eaves0=-w / 2 - 0.1, x_eaves1=w / 2 + 0.1)
+    fronts.stovepipe(part, w / 2 - 0.55, 2.8, h + 1.2, elbow=(seed % 2 == 0), out=0.18)
     rise = d * 0.36
     for s, y in ((-1, 0), (1, d)):
         part.add([(-w / 2 - 0.3, y + s * 0.35, h - 0.2), (w / 2 + 0.3, y + s * 0.35, h - 0.2), (w / 2 + 0.3, d / 2, h + rise), (-w / 2 - 0.3, d / 2, h + rise)], [(0, 1, 2, 3)], "shingle")
         part.add([(s * w / 2, 0, h), (s * w / 2, d, h), (s * w / 2, d / 2, h + rise)], [(0, 1, 2)], "brick")
     part.box((0, d / 2, h + rise), (w + 0.6, 0.3, 0.14), "iron")
-    # Windows in the ends look up and down the street.
+    # Real recessed openings in both end walls looking up and down the street.
     for s in (-1, 1):
         part.at(s * w / 2, d / 2, 0, rz=s * math.pi / 2)
-        for x, z, on in ((-d * 0.22, 2.0, True), (d * 0.2, 2.1, seed % 2 == 0), (-d * 0.05, h + rise * 0.3 - 0.2, h > 5)):
-            lit_pane(part, x, -0.02, z, 0.95, 1.3) if on else part.box((x, -0.02, z), (0.95, 0.02, 1.3), "night")
-            bars(part, x, z, 0.95, 1.3, 2, 3, y=-0.05)
-            stone_around(part, x, z, 0.95, 1.3, 0.14)
+        end_holes = [
+            sash(part, -d * 0.22, 2.0, 1.0, 1.35, lit=True, columns=2, rows=3, shutters=paint, seed=seed + 70),
+            sash(part, d * 0.2, 2.05, 1.0, 1.35, lit=(seed % 2 == 0), columns=2, rows=3, box=True, seed=seed + 71),
+        ]
+        wall(part, -d / 2, d / 2, 0, h, end_holes, wall_mat, 0.38)
+        if h > 5:
+            recessed_side_window(part, -d * 0.05, h + rise * 0.34, 0.9, 1.1, lit=True, columns=2, rows=2)
         part.at()
     chimney(part, w * 0.28, d * 0.6, h + rise * 0.4, 2.2, 2)
     return part.build()
@@ -1177,5 +1298,6 @@ MODELS = {
     "market-street-handcart": stalls.clutter_handcart,
     "market-street-tarp": stalls.clutter_tarp,
     "market-street-peelings": stalls.clutter_peelings,
+    **fronts.MODELS,
     **{f"market-street-walker-{i}": partial(walker, i) for i in range(3)},
 }

@@ -138,6 +138,15 @@ function longHouse(tools: Tools, put: (name: string, place: Matrix4) => void) {
   for (const x of ARCHES) {
     put(`yard-arch/${bricks}`, matrixAt({ x, y: STREET, z }));
     light(x, STREET + 3.9, z, 15, AMBER, 1.5);
+    tools.pool(x, STREET + 1.5, z, 7.5, AMBER, 0.85);
+    // A wall lamp beside each mouth of the arch lights both the approach and the steps down to the quay.
+    for (const s of [-1, 1]) {
+      const sideX = x + s * 3.45;
+      const mouthZ = z + s * (deep / 2 + 0.04);
+      put("house-lamp", matrixAt({ x: sideX, y: STREET + 3.65, z: mouthZ, turn: s > 0 ? 0 : Math.PI }));
+      light(sideX, STREET + 3.35, mouthZ + s * 0.85, 14, AMBER, 1.05);
+      tools.pool(x + s * 1.4, STREET + 1.2, mouthZ + s * 1.6, 6.5, AMBER, 0.75);
+    }
   }
   // The lane goes on through the arch, and down to the quay by a few steps.
   build("pavement", boxAt(-5, STREET + 0.03, -398.6, 7, 2.2, 9.2));

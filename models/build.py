@@ -92,7 +92,7 @@ wanted = sys.argv[1:] or MODELS
 for name in wanted:
     bpy.ops.wm.read_factory_settings(use_empty=True)
     MODELS[name]()
-    bpy.ops.export_scene.gltf(filepath=str(HERE / f"{name}.glb"), export_format="GLB", export_yup=True, export_morph_normal=False, export_apply=False)
+    bpy.ops.export_scene.gltf(filepath=str(HERE / f"{name}.glb"), export_format="GLB", export_yup=True, export_morph_normal=False, export_apply=False, export_vertex_color="ACTIVE")
     print(f"{name}: {(HERE / f'{name}.glb').stat().st_size // 1024} kB", flush=True)
 sys.stdout.flush()
 os._exit(0)  # bpy can crash while unloading

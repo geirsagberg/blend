@@ -28,6 +28,8 @@ export type Mark = { cell: number; place: Matrix4 };
 export type Vent = { at: Vector3; size: number; rise: number };
 /** A light that shines on what is near it. */
 export type Lamp = { at: Vector3; reach: number; color: Vector3 };
+/** A soft warm light pool baked into `uCityLight` for the lower city (lit windows, shop fronts, passage ends). */
+export type Pool = { at: Vector3; radius: number; color: Vector3 };
 
 /** The valley sides start here. */
 const FOOT = 114;
@@ -55,6 +57,7 @@ const clearOfTrack = (x: number, z: number, gap: number) => track.every(({ at })
 /** What the city is laid out with. Places use the same tools. */
 function createTools() {
   const lamps: Lamp[] = [];
+  const pools: Pool[] = [];
   const vents: Vent[] = [];
   /** Where people stand and talk, and how much room they keep between them. */
   const crowds: { at: Vector3; room: number }[] = [];
@@ -67,6 +70,8 @@ function createTools() {
   const stroll = (from: Vector3, to: Vector3, wide = 1) => rounds.push({ from, to, wide });
   const light = (x: number, y: number, z: number, reach: number, color: number[], power = 1) =>
     lamps.push({ at: new Vector3(x, y, z), reach, color: new Vector3(...color).multiplyScalar(power) });
+  const pool = (x: number, y: number, z: number, radius: number, color: number[], power = 1) =>
+    pools.push({ at: new Vector3(x, y, z), radius, color: new Vector3(...color).multiplyScalar(power) });
 
   /** Everything Pim can touch, apart from the route itself. */
   const solid: Box[] = [];
@@ -139,11 +144,26 @@ function createTools() {
     const count = Math.max(2, Math.ceil((half.z * 2 - 5) / 13) + 1);
     const rows = Array.from({ length: count }, (_, i) => center.z + (half.z - 2.5) * ((i / (count - 1)) * 2 - 1));
     const [left, right] = [center.x - half.x + 0.4, center.x + half.x - 0.4];
-    for (const z of rows) {
+    rows.forEach((z, idx) => {
       lineUp("girder-bay", new Vector3(left, under, z), new Vector3(right, under, z));
       if (half.x > 5) hold(new Vector3(left + 3.8, under - 1.02, z), new Vector3(right - 3.8, under - 1.02, z));
-      for (const s of half.x > 5 ? [-1, 1] : [0]) if (clearOfTrack(center.x + s * (half.x - 2.6), z, 3)) pier("boards", center.x + s * (half.x - 2.6), under, z, 1.8);
-    }
+      const endRow = idx === 0 || idx === rows.length - 1;
+      for (const s of half.x > 5 ? [-1, 1] : [0]) {
+        const px = center.x + s * (half.x - 2.6);
+        if (!clearOfTrack(px, z, 3)) continue;
+        const foot = pier("boards", px, under, z, 1.8);
+        // Light the space under tall decks at street level so Pim sees piers and paving at each end and along the way.
+        const mount = foot <= STREET + 2 && under - foot > 12 && (endRow || idx % 2 === 0) && (s === 0 || s === (idx % 2 ? 1 : -1) || endRow);
+        if (mount) {
+          const inward = s === 0 ? 1 : -s;
+          const ly = foot + 4.35;
+          trim("steel", boxAt(px + inward * 1.15, ly + 0.16, z, 0.72, 0.08, 0.08), boxAt(px + inward * 1.48, ly, z, 0.44, 0.12, 0.44));
+          trim("lamp", boxAt(px + inward * 1.48, ly - 0.1, z, 0.28, 0.1, 0.28));
+          light(px + inward * 1.55, ly - 0.25, z, 18, AMBER, 1.2);
+          pool(px + inward * 2.2, foot + 1.4, z, 7.5, AMBER, 0.75);
+        }
+      }
+    });
     const ends = [center.z - half.z + 0.1, ...rows, center.z + half.z - 0.1];
     const bays = Math.max(1, Math.round((right - left) / 4));
     const wide = (right - left) / bays;
@@ -173,7 +193,7 @@ function createTools() {
       build("concrete_dark", boxAt(x, foot + 0.4, z, 2, 0.6, 2));
     }
   };
-  return { lamps, vents, crowds, gather, known, meet, rounds, stroll, light, solid, spots, place, put, built, trim, build, marks, mark, coping, holds, nextBeam, hold, lineUp, blocks, floorAt, pier, carry, main };
+  return { lamps, pools, vents, crowds, gather, known, meet, rounds, stroll, light, pool, solid, spots, place, put, built, trim, build, marks, mark, coping, holds, nextBeam, hold, lineUp, blocks, floorAt, pier, carry, main };
 }
 export type Tools = ReturnType<typeof createTools>;
 

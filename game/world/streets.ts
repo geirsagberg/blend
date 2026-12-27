@@ -28,7 +28,7 @@ const plots = [
 export const mills = plots.map(([x, z, w, d]) => boxAt(x, GROUND + 10.4, z, w, 12, d));
 
 /** Market street is two metres above the alleys behind its houses. */
-export function foundations({ build, trim, light }: Tools) {
+export function foundations({ build, trim, light, pool }: Tools) {
   for (const { center, half, turn, surface } of route) {
     if (surface !== "house" || Math.abs(center.y - half.y - STREET) > 0.01) continue;
     // The baths run starts in the loading recess under the east row.
@@ -37,7 +37,8 @@ export function foundations({ build, trim, light }: Tools) {
         boxAt(47.5, STREET, center.z - 3, 5, 2.2, half.x * 2 - 6));
       trim("slab", boxAt(47.5, STREET + 0.14, center.z + half.x - 3, 5, 0.14, 6));
       trim("lamp", boxAt(45.05, GROUND + 1.8, -239.5, 0.14, 0.18, 0.54));
-      light(45.45, GROUND + 1.65, -239.5, 7, AMBER, 0.55);
+      light(45.55, GROUND + 1.65, -239.5, 11, AMBER, 0.95);
+      pool(47.2, GROUND + 1.2, -239.5, 6.5, AMBER, 0.8);
       continue;
     }
     build("stone_house", { ...boxAt(center.x, STREET + 0.02, center.z, 2 * half.x + 0.06, STREET - GROUND + 0.2, 2 * half.z + 0.06), turn });
@@ -79,7 +80,7 @@ const lanes = [
 ];
 
 /** Carts wear two tracks into the setts. The lower course beside the footway drains through iron gratings. */
-export function streets({ build, mark, put, light, solid, trim, spots }: Tools, goods: (name: string, place: Matrix4) => void) {
+export function streets({ build, mark, put, light, pool, lamps, solid, trim, spots }: Tools, goods: (name: string, place: Matrix4) => void) {
   const trees = (spots.get("tree") ?? []).filter(({ elements }) => elements[13] === GROUND);
   for (const { elements: e } of trees) {
     build("orchards_soil", boxAt(e[12], GROUND + 0.17, e[14], 2.4, 0.2, 2.4));
@@ -128,9 +129,15 @@ export function streets({ build, mark, put, light, solid, trim, spots }: Tools, 
         const bulb = new Vector3(side * (edge - 0.52), 4.98, along - length / 2).applyMatrix4(frame);
         light(bulb.x, bulb.y, bulb.z, 13, AMBER, 0.9);
       }
+    } else if (length >= 18 && !lamps.some(({ at }) => at.y < STREET + 5 && Math.hypot(at.x - x, at.z - z) < 26)) {
+      // Short alleys and yards with no lamp nearby get a street lamp at the footway edge so no passage goes blind.
+      const at = new Vector3(-(edge + 0.38), 0.14, 0).applyMatrix4(frame);
+      put("street-lamp", { x: at.x, y: at.y, z: at.z, turn });
+      const bulb = new Vector3(-(edge - 0.52), 4.98, 0).applyMatrix4(frame);
+      light(bulb.x, bulb.y, bulb.z, 14, AMBER, 0.95);
     }
   }
-  // Steps at the north end of the raised street.
+  // Steps at the north end of the raised street, with lamps at foot and head.
   const ramp = part("stair", -2.5, STREET - 1, -78, 5, 0.4, Math.hypot(4, 2), Math.atan(0.5))(new Matrix4());
   ramp.center.add(new Vector3(0, -0.2, 0).applyQuaternion(ramp.turn));
   solid.push(ramp);
@@ -138,5 +145,10 @@ export function streets({ build, mark, put, light, solid, trim, spots }: Tools, 
     const top = STREET - i * 0.2, z = -79.8 + i * 0.4;
     trim("slab", boxAt(-2.5, top, z, 5, 2.1 - i * 0.2, 0.4));
     for (const x of [-5.2, 0.2]) build("stone_house", boxAt(x, top + 0.35, z, 0.4, 2.45 - i * 0.2, 0.4));
+  }
+  for (const [lx, ly, lz, dir] of [[-5.6, GROUND, -75.4, 0], [0.6, STREET, -80.4, Math.PI]] as const) {
+    put("street-lamp", { x: lx, y: ly, z: lz, turn: dir });
+    light(lx + (dir ? -0.9 : 0.9), ly + 4.84, lz, 14, AMBER, 1.0);
+    pool(lx + (dir ? -1.4 : 1.4), ly + 1.4, lz, 6.5, AMBER, 0.7);
   }
 }

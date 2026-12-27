@@ -130,7 +130,15 @@ class Part:
     def __init__(self, name):
         self.name = name
         self.verts, self.faces, self.mats, self.smooth, self.uvs = [], [], [], [], []
+        self.glows = []
         self.matrix = Matrix()
+
+    def emit(self, pos, radius=2.6, power=1.0, facing=None):
+        """A warm light source on this model, baked per vertex into `COLOR_0` at build time."""
+        p = self.matrix @ Vector(pos)
+        n = (self.matrix.to_3x3() @ Vector(facing)).normalized() if facing else None
+        self.glows.append((p, radius, power, n))
+        return self
 
     def at(self, x=0, y=0, z=0, rz=0, rx=0, ry=0, scale=1):
         """Set the transform for the primitives that follow."""
@@ -236,6 +244,35 @@ class Part:
             polygon.use_smooth = smooth
             for loop, uv in zip(polygon.loop_indices, uvs):
                 layer.data[loop].uv = uv
+        if self.glows:
+            mesh.update()
+            skip = {"amber", "amber_dim", "hearth", "lantern", "lamp", "hall", "window", "skylight", "night"}
+            colors = mesh.color_attributes.new(name="Color", type="BYTE_COLOR", domain="CORNER")
+            verts = [v.co for v in mesh.vertices]
+            for polygon, mat in zip(mesh.polygons, self.mats):
+                if mat in skip:
+                    for loop in polygon.loop_indices:
+                        colors.data[loop].color = (0.0, 0.0, 0.0, 1.0)
+                    continue
+                fn = polygon.normal
+                for loop in polygon.loop_indices:
+                    v = verts[mesh.loops[loop].vertex_index]
+                    warm = 0.0
+                    for ep, radius, power, facing in self.glows:
+                        to = ep - v
+                        d = to.length
+                        if d >= radius:
+                            continue
+                        fall = (1.0 - d / radius) ** 2
+                        if d > 1e-4:
+                            td = to / d
+                            wrap = max(0.0, fn.dot(td) * 0.72 + 0.28)
+                            forward = max(0.0, (-td).dot(facing) * 0.65 + 0.35) if facing else 1.0
+                        else:
+                            wrap, forward = 1.0, 1.0
+                        warm += power * fall * wrap * forward
+                    c = min(1.0, warm * 0.5)
+                    colors.data[loop].color = (c, c, c, 1.0)
         mesh.validate()
         obj = bpy.data.objects.new(self.name, mesh)
         bpy.context.scene.collection.objects.link(obj)

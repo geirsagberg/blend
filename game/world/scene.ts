@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { LAMPS } from "../look/air";
+import { buildCityLight } from "../look/city-light";
 import { drifting } from "../look/drift";
 import { paint, shared } from "../look/paint";
 import type { Player } from "../movement/player";
@@ -9,6 +10,7 @@ import { type Lamp, type Mark, type Vent, city } from "./city";
 import { drawFloats } from "./floats.draw";
 import { drawFarShores, drawHills } from "./hills.draw";
 import { drawHouses } from "./houses.draw";
+import { fronts } from "./houses";
 import { orchardLine } from "./level";
 import { REACHES } from "./detail";
 import { boxGeometry, load, scatter, shadowOf, stand } from "./models";
@@ -31,6 +33,7 @@ const markGeometry = ({ cell, place }: Mark) => {
 const SHADOWLESS = new Set(["ground", "net"]);
 
 export async function buildWorld() {
+  shared.uCityLight.value = buildCityLight(city.lamps, city.pools, fronts);
   const world = new THREE.Scene();
   const air = new THREE.Scene();
   const people = await drawPeople();
@@ -133,17 +136,31 @@ export async function buildWorld() {
   };
 }
 
+const topLamps: (Lamp | undefined)[] = Array(LAMPS + 1);
+const topDists = new Float64Array(LAMPS + 1);
+
 /** The nearest lamps light the scene. Each fades in with distance, so none of them pops. */
 function chooseLamps(lamps: Lamp[], eye: THREE.Vector3) {
-  const near = lamps
-    .map((lamp) => ({ lamp, d: lamp.at.distanceTo(eye) - lamp.reach }))
-    .sort((a, b) => a.d - b.d)
-    .slice(0, LAMPS + 1);
-  const edge = near[LAMPS].d;
+  const k = LAMPS + 1;
+  topDists.fill(Infinity);
+  for (let n = 0; n < lamps.length; n++) {
+    const lamp = lamps[n];
+    const d = lamp.at.distanceTo(eye) - lamp.reach;
+    if (d >= topDists[k - 1]) continue;
+    let i = k - 1;
+    while (i > 0 && d < topDists[i - 1]) {
+      topDists[i] = topDists[i - 1];
+      topLamps[i] = topLamps[i - 1];
+      i--;
+    }
+    topDists[i] = d;
+    topLamps[i] = lamp;
+  }
+  const edge = topDists[LAMPS];
   for (let i = 0; i < LAMPS; i++) {
-    const { lamp, d } = near[i];
+    const lamp = topLamps[i]!;
     shared.uLamp.value[i].set(lamp.at.x, lamp.at.y, lamp.at.z, lamp.reach);
-    shared.uLampColor.value[i].copy(lamp.color).multiplyScalar(THREE.MathUtils.smoothstep(edge - d, 0, 14));
+    shared.uLampColor.value[i].copy(lamp.color).multiplyScalar(THREE.MathUtils.smoothstep(edge - topDists[i], 0, 14));
   }
 }
 
