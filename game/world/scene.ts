@@ -157,11 +157,14 @@ function chooseLamps(lamps: Lamp[], eye: THREE.Vector3) {
     topLamps[i] = lamp;
   }
   const edge = topDists[LAMPS];
+  let reach = 0;
   for (let i = 0; i < LAMPS; i++) {
     const lamp = topLamps[i]!;
     shared.uLamp.value[i].set(lamp.at.x, lamp.at.y, lamp.at.z, lamp.reach);
     shared.uLampColor.value[i].copy(lamp.color).multiplyScalar(THREE.MathUtils.smoothstep(edge - topDists[i], 0, 14));
+    reach = Math.max(reach, lamp.at.distanceTo(eye) + lamp.reach);
   }
+  shared.uLampBounds.value.set(eye.x, eye.y, eye.z, reach * reach);
 }
 
 /** Puffs that curl, swell and thin as they rise from each vent, and always face Pim. */

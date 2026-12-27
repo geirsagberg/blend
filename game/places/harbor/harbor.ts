@@ -239,6 +239,7 @@ const JIB_RAIL = [new Vector3(-18, 4.3, -471.6), new Vector3(-12.9, 9.2, -471)];
 export const harbor: Place = {
   surfaces,
   name: "harbor",
+  shadowless: ["harbor-sett-1", "harbor-sett-2", "harbor-sett-3", "harbor-flag-1", "harbor-flag-2", "harbor-flag-3", "harbor-tuft", "harbor-weed"],
   area: [-112, 75, -600, -410],
   dug: [-129, 75, -470, -425],
   seabed: (x, z) => (x > BASIN[0] && x < BASIN[1] && z > BASIN[2] && z < BASIN[3] ? sandAt(x, z) : undefined),
