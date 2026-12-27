@@ -135,6 +135,12 @@ export function buildWear({ solid, marks, spots, vents, rounds }: Tools) {
     }
     if (surface === "terrace") stroke(FEET, at(0, -half.z), at(0, half.z), 2, 143);
     // On a pavement people keep to the middle, and step up and down over the curb.
+    // Those in a hurry cut the corner of the house, close enough to rub against it.
+    if (surface === "pavement") for (const s of [-1, 1]) for (const t of [-1, 1]) {
+      if (noise(center.x + s * 9.1, center.z + t * 7.3) < .4) continue;
+      const corner = at(s * (half.x - 1.42), t * (half.z - 1.42)).setY(head);
+      for (const to of [at(s * (half.x - 1.42), t * (half.z - 3)), at(s * (half.x - 3), t * (half.z - 1.42))]) stroke(FEET, corner, to.setY(head), .5, 205);
+    }
     if (surface === "pavement") for (const [inside, wide, strength] of [[.75, .75, 165], [-.05, .36, 215]]) {
       const [u, v] = [half.x - inside, half.z - inside], y = head;
       for (const s of [-1, 1]) {

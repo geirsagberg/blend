@@ -1036,9 +1036,11 @@ ${SLATES}
       diffuseColor.rgb = mix(diffuseColor.rgb, below_ ? vec3(.034, .044, .017) : vec3(.080, .092, .034), moss_ * wall_ * .7);
       diffuseColor.rgb = mix(diffuseColor.rgb, mud_ * (.75 + .6 * rag_), crust_ * wall_ * .85);
       diffuseColor.rgb *= 1. - .55 * wall_ * foot_.a * step(vWorld.y, 0.) * smoothstep(.9, .1, high_ + .8 * rag_);
-      // Where many pass close to a wall or a corner, their hands and shoulders leave it dark and smooth.
-      float rub_ = smoothstep(.32, .08, abs(over_ - 1.08 + .3 * rag_)) * smoothstep(.45, .8, foot_.g) * smoothstep(-.25, .1, rag_) * wall_;
-      diffuseColor.rgb *= 1. - .4 * rub_; roughHere -= .2 * rub_;
+      #ifndef HANDLED
+      // Where many pass close to a wall or a corner, their hands and shoulders leave it greasy and smooth: darker on pale walls, paler on dark ones.
+      float rub_ = smoothstep(.32, .08, abs(over_ - 1.08 + .3 * rag_)) * smoothstep(.35, .7, foot_.g) * smoothstep(-.3, .05, rag_) * wall_;
+      diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.150, .120, .090), diffuseColor.rgb * .45, smoothstep(.05, .11, dot(diffuseColor.rgb, vec3(.33)))), .75 * rub_); roughHere -= .35 * rub_;
+      #endif
       float dirty_ = max(max(splash_ * .5, moss_), crust_) * wall_;
       #ifdef HANDLED
         // Boots scuff a door along its foot, and hands leave it dark and smooth around the latch.

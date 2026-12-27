@@ -192,7 +192,10 @@ export const HOUSE_WALL = /* glsl */ `
       wall = mix(wall, vec3(.040, .056, .022), run_ * .65 * smoothstep(.45, .7, thread_));
     }
     // Smoke and steam from the workshops blacken the wall over their windows.
-    if (ground && works && lit > .5) wall *= 1. - .6 * smoothstep(1.7, .1, y - o.z) * step(o.z, y) * smoothstep(o.x + .25, o.x * .3, abs(x) + .25 * noise(vec3(f * 2.3, 4.)));
+    if (ground && works && lit > .5) {
+      float plume_ = noise(vec3(f.x * 2.1, f.y * .7, seed * 60.)) * .6 + noise(vec3(f.x * 7., f.y * 1.6, 4.)) * .4;
+      wall = mix(wall, vec3(.012, .011, .011) * tone, .85 * smoothstep(1.5, .1, hole * (.55 + .9 * plume_)) * smoothstep(.0, .5, y - o.z - .7 * abs(x) + .5 * plume_));
+    }
   }
   float inside = smoothstep(soft, -soft, hole);
   // Dressed stone around it, bright where rain runs off the sill, and a stain under that.
