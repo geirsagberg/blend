@@ -79,7 +79,7 @@ def turf():
         foot = Vector((math.cos(a) * out, math.sin(a) * out, -0.04))
         lean, high = rng.uniform(0, TAU), rng.uniform(0.05, 0.13) * (1 - out)
         tip = foot + Vector((math.cos(lean) * high * 0.6, math.sin(lean) * high * 0.6, 0.04 + high))
-        width = Vector((-math.sin(lean), math.cos(lean), 0)) * rng.uniform(0.006, 0.011)
+        width = Vector((-math.sin(lean), math.cos(lean), 0)) * rng.uniform(0.007, 0.013)
         part.add([foot - width, foot + width, tip], [(0, 1, 2)], "canopy")
     return part.build()
 
@@ -99,7 +99,7 @@ def rosette():
 
 def shale():
     part = Part("shale")
-    part.blob((0, 0, 0), (0.28, 0.19, 0.13), "limestone", 0.43, 2.3, 5, 3, 6)
+    part.stone((0, 0, 0), (0.28, 0.19, 0.13), "limestone", 5, 8, 0.08)
     return part.build()
 
 
@@ -229,7 +229,7 @@ def crag():
         r = rng.uniform(1.4, 2.8) if i else 0
         high = rng.uniform(1.4, 2.3) + (1.1 if i == 0 else 0)
         part.at(r * math.cos(a), r * math.sin(a), 0, rz=rng.random() * 6, rx=rng.uniform(-0.2, 0.2))
-        part.blob((0, 0, high * 0.25), (rng.uniform(1.9, 2.9), rng.uniform(1.6, 2.3), high), "cliff", 0.75, 1.1, i * 3 + 1, 5, 7, smooth=False)
+        part.stone((0, 0, high * 0.25), (rng.uniform(1.9, 2.9), rng.uniform(1.6, 2.3), high), "cliff", i * 3 + 1, 8, 0)
     return part.build()
 
 

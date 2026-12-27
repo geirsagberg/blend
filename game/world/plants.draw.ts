@@ -76,7 +76,7 @@ function groundCover(world: THREE.Scene) {
         const turn = roll() * 6.28;
         if (keep && clear(point, obstacles)) found[rock ? "stones" : k % 5 ? "grass" : "herbs"].push(...matrixAt({ ...point, scale, turn }).elements);
       }
-      for (let k = Math.floor(area * 6 + roll()); k > 0; k--) {
+      for (let k = Math.floor(area * 3 + roll()); k > 0; k--) {
         const patch = spot() - 0.1 * hollow, [thick, turn] = [roll(), roll() * 6.28];
         if (thick > THREE.MathUtils.smoothstep(patch, 0.27, 0.42) || !clear(point, obstacles)) continue;
         // Turf lies along the slope.
