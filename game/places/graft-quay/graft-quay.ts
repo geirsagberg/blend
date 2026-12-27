@@ -159,7 +159,7 @@ export const graftQuay: Place = {
   area: [-104, -76, -66, -30],
   weather: "harvest",
   views: {
-    ramp: { stand: [-94.5, 40, -17.5], yaw: 0, pitch: 0.04, weather: "harvest", at: 4 },
+    ramp: { stand: [-94.5, 40, -17.5], yaw: 0, pitch: 0.1, weather: "harvest", at: 4 },
     dusk: { stand: [-140, 50, -30], yaw: -1.3, pitch: -0.14, weather: "dusk", at: 10 },
     pier: { stand: [-109, -12, -86], yaw: 3.6, pitch: 0.55, weather: "afternoon", at: 16 },
   },
