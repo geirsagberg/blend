@@ -35,7 +35,7 @@ export const COMMON: Record<string, Surface> = {
   facade_plaster: { map: "peeling", tile: 2.6, color: "#85745f", rough: 0.88, stain: 0.75, kind: "facade" },
   estate: { ...concrete, color: "#7d766c", kind: "facade" },
   /** Scrub and thin soil on the valley sides. */
-  hillside: { map: "render", tile: 5, color: "#474a2a", rough: 0.95, bump: 2, stain: 0.6 },
+  hillside: { map: "cliff", tile: 20, color: "#5f5e5b", rough: 0.93, bump: 3, kind: "slope" },
   /** The hills around the valley: bare rock where they are steep, and thin soil, grass and scrub where they are not. */
   slope: { map: "cliff", tile: 20, color: "#5f5e5b", rough: 0.93, bump: 3, kind: "slope" },
   cliff: { map: "cliff", tile: 16, color: "#6d685f", rough: 0.92, bump: 2, stain: 0.4 },

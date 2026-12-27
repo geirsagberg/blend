@@ -3,7 +3,7 @@
 import { MathUtils, Matrix4, Quaternion, Vector3 } from "three";
 import type { Tools } from "../../world/city";
 import { GROUND, QUAY, WATER } from "../../world/level";
-import { AMBER, boxAt } from "../../world/place";
+import { AMBER, boxAt, noise } from "../../world/place";
 import { type Shape, part } from "../../world/shapes";
 import type { Place } from "../place";
 import { surfaces } from "./surfaces";
@@ -57,7 +57,8 @@ export function sandAt(x: number, z: number) {
   const pool = smoothstep(x, 8, 22) * smoothstep(-z, 434, 449);
   const shore = -471 + MathUtils.clamp(x + 4, -66, 0) * 0.92;
   const out = Math.max(0, shore - z);
-  const bank = swell(x, z);
+  // The tide leaves no bank smooth: it eats into the edges and piles up small ones beside them.
+  const bank = swell(x, z) + 1.5 * (noise(x * 0.19, z * 0.15) - 0.5) + 0.7 * (noise(x * 0.55, z * 0.45) - 0.5);
   let y = -26.36 + 0.24 * bank - 0.045 * out - pool * (0.75 - 0.35 * bank) - 0.5 * smoothstep(-x, 86, 100) * smoothstep(-z, 451, 465);
   y = MathUtils.lerp(HARD - 0.2, y, smoothstep(offHard(x, z), 0.2, 11));
   const creek = (1 - smoothstep(nearCreek(x, z), 0.2, CREEK)) * (1 - smoothstep(-z, 545, 585)) * smoothstep(offHard(x, z), 0.5, 3);

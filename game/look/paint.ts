@@ -634,7 +634,12 @@ ${LEAVES}  #ifndef NO_DISCARD
   float grazing18 = pow(1. - max(0., -dot(ray18, flatN)), 4.), towards18 = max(0., dot(normalize(ray18.xz), normalize(uSun.xz)));
   glowColor = uSunColor; glowing = level18 * film18 * grazing18 * towards18 * towards18 * 3. * min(1.6, tone.g * tone.g) * smoothstep(.38, .8, noise(vec3(vCloth.x * .5, vCloth.y * 1.1, 4.)) * .3 + noise(vec3(vCloth.x * 1.6, vCloth.y * 7., 2.)) * .35 + noise(vec3(vCloth.x * 6., vCloth.y * 26., 8.)) * .35) * sunThrough(vWorld, uSun);
 #elif KIND == 20 // a hillside. vCloth.x says how open the spot is to the sky, and vCloth.y is half the woods on it, 1 on a far shore, or -1 on bare rock.
-  float far20 = step(.75, vCloth.y), steep20 = 1. - flatN.y + .28 * step(vCloth.y, -.5), broad20 = fbm(vSpot * .031 + 4.), tuft20 = noise(vSpot * vec3(.9, .5, .9)) * .6 + noise(vSpot * vec3(2.7, 1.2, 2.7)) * .4;
+  #ifdef BANK // boxes know nothing of the land around them
+    vec2 land20 = vec2(.72, .22);
+  #else
+    vec2 land20 = vCloth;
+  #endif
+  float far20 = step(.75, land20.y), steep20 = 1. - flatN.y + .28 * step(land20.y, -.5), broad20 = fbm(vSpot * .031 + 4.), tuft20 = noise(vSpot * vec3(.9, .5, .9)) * .6 + noise(vSpot * vec3(2.7, 1.2, 2.7)) * .4;
   float shore20 = smoothstep(-19., -25., vSpot.y + 5. * broad20) * step(vSpot.z, -470.);
   float rock20 = max(smoothstep(.30, .46, steep20 + (noise(vSpot * .2) - .5) * .4) * (1. - far20), shore20);
   vec3 stone20 = diffuseColor.rgb, green20 = vec3(0.);
@@ -646,9 +651,9 @@ ${LEAVES}  #ifndef NO_DISCARD
   if (far20 > .5) green20 = vec3(.045, .055, .028) * (.6 + 1.5 * smoothstep(.42, .6, fbm(vSpot * .02))); // on a far shore, woods are only a change of tone
   else if (rock20 < .99) {
     green20 = mix(vec3(.046, .056, .018), vec3(.115, .105, .042), smoothstep(.44, .68, broad20 + (tuft20 - .5) * .35)) * (.55 + .9 * tuft20);
-    green20 *= mix(1., .55, smoothstep(.56, .66, noise(vSpot * vec3(.42, .3, .42) + 21.))) * mix(1., .62, min(1., vCloth.y * 2.)); // low scrub, and shade under the trees
+    green20 *= mix(1., .55, smoothstep(.56, .66, noise(vSpot * vec3(.42, .3, .42) + 21.))) * mix(1., .62, min(1., land20.y * 2.)); // low scrub, and shade under the trees
   }
-  diffuseColor.rgb = mix(green20, stone20, rock20) * mix(.35, 1.15, vCloth.x);
+  diffuseColor.rgb = mix(green20, stone20, rock20) * mix(.35, 1.15, land20.x);
   bumpN = normalize(mix(flatN + (vec3(tuft20, 0., broad20) - .5) * .7 * (1. - far20), bumpN, rock20));
   float close20 = 1. - smoothstep(9., 32., length(vViewPosition));
   if (close20 > 0.) {
@@ -660,11 +665,11 @@ ${LEAVES}  #ifndef NO_DISCARD
     float turn = hash(vec3(floor(fallen), 7.));
     vec2 blade = mat2(cos(turn * 86.), sin(turn * 86.), -sin(turn * 86.), cos(turn * 86.)) * (fract(fallen) - .5);
     float outline = length(blade * vec2(1., 2.3 + 3. * abs(blade.x)));
-    float litter = smoothstep(.34, .29, outline) * smoothstep(.93 - .62 * vCloth.y, .98 - .62 * vCloth.y, turn);
+    float litter = smoothstep(.34, .29, outline) * smoothstep(.93 - .62 * land20.y, .98 - .62 * land20.y, turn);
     earth = mix(earth, vec3(.24, .123, .026) * (.75 + .5 * grit + .4 * smoothstep(.02, .0, abs(blade.y))), litter);
     float seam = abs(fract(vSpot.y * 2.1 + .7 * tuft20 + .09 * bed) - .5);
     vec3 ledge = stone20 * (.65 + .65 * bed) * (.45 + .55 * smoothstep(.012, .09, seam));
-    vec3 soil = mix(earth, ledge, rock20) * (.42 + 1.12 * grit) * mix(.35, 1.15, vCloth.x);
+    vec3 soil = mix(earth, ledge, rock20) * (.42 + 1.12 * grit) * mix(.35, 1.15, land20.x);
     diffuseColor.rgb = mix(diffuseColor.rgb, soil, .74 * close20);
     bumpN = normalize(bumpN + close20 * (vec3(bed, grit, noise(vSpot * 35.)) - .5) * .84);
   }
@@ -708,8 +713,8 @@ ${LEAVES}  #ifndef NO_DISCARD
 #elif KIND == 15 // sand that the tide has left in ripples
   float bend15 = fbm(vWorld * .35) * 9. + noise(vWorld * 1.7) * 1.6, wave15 = vWorld.z * 13. + vWorld.x * 3.5 + bend15 * 2.;
   float fade15 = smoothstep(55., 12., length(vViewPosition)) * smoothstep(.25, .6, noise(vWorld * .22 + 9.));
-  bumpN = normalize(bumpN + vec3(.26, 0., .97) * cos(wave15) * .3 * fade15);
-  diffuseColor.rgb *= 1. + .16 * sin(wave15) * fade15;
+  bumpN = normalize(bumpN + vec3(.26, 0., .97) * cos(wave15) * .17 * fade15);
+  diffuseColor.rgb *= (1. + .07 * sin(wave15) * fade15) * (.72 + .56 * fbm(vWorld * .9 + 5.));
 #elif KIND == 25 // a house in the lower city
 ${HOUSE_WALL}
 #elif KIND == 26
@@ -1161,6 +1166,7 @@ export function paint(name: string, options: Options = {}) {
     ...(options.catch && { CATCH: "" }),
     ...(name === "trunk" && { BARK: "" }),
     ...(name === "glazed" && { LAGGING: "" }),
+    ...(name === "hillside" && { BANK: "" }),
     ...(options.sprout && { SPROUT: "" }),
     ...(options.crown && { CROWN: "" }),
     ...(options.cover && { COVER: "" }),

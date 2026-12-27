@@ -17,7 +17,7 @@ export const surfaces: Record<string, Surface> = {
   granite: { map: "concrete", tile: 1.6, color: "#6f6757", rough: 0.66, bump: 2, stain: 0.75, soaked: 0.6 },
   dark_stone: { map: "concrete", tile: 1.3, color: "#4b4742", rough: 0.6, bump: 2, soaked: 0.5 },
   granite_dark: { map: "concrete", tile: 1.3, color: "#4d483d", rough: 0.6, bump: 2.2, stain: 0.8, soaked: 0.7 },
-  granite_moss: { map: "render", tile: 0.9, color: "#5a5538", rough: 0.75, bump: 2.6, stain: 0.6, soaked: 0.5 },
+  granite_moss: { map: "concrete", tile: 1.4, color: "#5b5a4a", rough: 0.7, bump: 2.2, stain: 0.8, soaked: 0.6 },
   sett_dark: { map: "concrete", tile: 0.9, color: "#4a4f53", rough: 0.4, bump: 2, soaked: 1.5 },
   wet_flag_dark: { map: "peeling", tile: 1.5, color: "#4b4641", rough: 0.4, bump: 4.5, soaked: 0.55 },
   harbor_seam: { map: "render", tile: 0.7, color: "#2b2a1e", rough: 0.9, bump: 2.4 },
