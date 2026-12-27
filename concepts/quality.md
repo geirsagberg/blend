@@ -8,24 +8,24 @@ Edit freely. A number under **Geir** counts instead of the average, and a new ro
 
 | | What | Score | Astra | Neon | Geir | Worst flaw | Next step | State |
 | --: | --- | --: | --: | --: | --: | --- | --- | --- |
-| 1 | Where things meet: walls, ground, rocks, undersides | 2 | | | | Houses hover over the ground, and seams show voids | Foundations and undersides; close every gap | |
-| 2 | Roofs | 2 | 2 | 2 | | Bare slabs and stubs | Flashing, drains, hatches, and why each thing is there | |
-| 3 | Stairs, railings and ledges | 2 | | | | Razor edges, floating undersides, missing railings | Worn nosings, landings and carried undersides | |
-| 4 | Steam mains and pipes | 2.25 | 2.5 | 2 | | Oversized cracks; no valves or branches; ends in walls | Joints, valves, brackets, collars at walls | |
-| 5 | Sea and still water | 2.25 | 2.5 | 2 | | Hard shoreline, no foam where it meets things | Shallows and foam | |
-| 6 | Orchards | 2.25 | 2.5 | 2 | | Trees grow straight through paving | Beds, soil, watering | |
-| 7 | Elevated railway and piers | 2.5 | 3 | 2 | | Piers without footings; rails without fasteners | Footings, chairs, bolts | |
-| 8 | Terraces and football pitch | 2.5 | 3 | 2 | | Flat turf and empty decks | Wear, drains, things people use | |
-| 9 | Station | 2.5 | 3 | 2 | | No name, timetable or ballast; gaps in the walls | What passengers need | |
-| 10 | Paving, kerbs and drains | 2.75 | 3 | 2.5 | | Uncut slabs around trees and piers; drains are pictures | Gutters, real drains, cut stones | |
-| 11 | Harbor | 2.75 | 3 | 2.5 | | One smooth hull, blind walls | Working boats, repairs in progress | |
-| 12 | Hillside homes | 2.75 | 3.5 | 2 | | Homes hard to tell apart | Something of each owner | |
-| 13 | Plants, bushes and hillsides up close | 3 | 3 | | | Leaves look flat from inside a crown | Curl the leaves, and thicken the crowns | reworked |
-| 14 | Plain houses in the lower city | 3 | 3 | | | Roof shapes and window spacing repeat | More roof shapes, and bays of different widths | reworked |
-| 15 | Open ground of the lower city | 3 | 3 | | | Wide paving is empty and evenly clean, and loading yards look alike | Wear, spills and work in progress | reworked |
-| 16 | Steam and spray | 3 | 3 | | | Plumes merge into an even gray blanket | Shape in the steam seen from above | reworked |
-| 17 | Baths | 3 | 3.5 | 2.5 | | Water light on dry paving; bare plazas | Pool edges, benches, people's things | |
-| 18 | Weir | 3 | 3.5 | 2.5 | | One even curtain of water | Uneven edge, wet stone | |
+| 1 | Where things meet: walls, ground, rocks, undersides | 1 | | 1 | | Walls cut the ground with a razor edge | Dirt, moss and a footing course where walls meet ground | holes closed since, score again |
+| 2 | Weir | 1 | | 1 | | The falling water is flat and streaky, and a gap shows by the cliff | Strands and spray at the lip; rock up to the wall | edge of the wall fixed since, score again |
+| 3 | Roofs | 2 | | 2 | | Bare gray slabs, and chimneys without flashing | Seams, patches and flashing | reworked |
+| 4 | Stairs, railings and ledges | 2 | | 2 | | The railing at the tunnel clips the kerb; handrails on the ship lack brackets | Brackets, and rails cut to fit | reworked |
+| 5 | Steam mains and pipes | 2 | | 2 | | Open pipe ends; a hose without a fitting blocks a ladder | Fittings at every end | reworked |
+| 6 | Sea and still water | 2 | | 2 | | A hard line of foam over glossy mud like clay | Dull, uneven wet mud and thinner foam | reworked |
+| 7 | Orchards | 2 | | 2 | | Tiled, flat gravel; boxy planters; oversized oranges | Loose stones, worn planters, smaller fruit | reworked |
+| 8 | Station | 2 | | 2 | | The platform is bare and flat | Joints, wear and signs of the crowd | reworked |
+| 9 | Paving, kerbs and drains | 2 | | 2 | | Wide, flat, tiled streets lack kerbs and drains | Kerbs, gutters and changes of stone | reworked |
+| 10 | Harbor | 2 | | 2 | | Flat deck planks, a sharp puddle edge and a shelf without brackets | Uneven planks, soft puddles and brackets | reworked |
+| 11 | Hillside homes | 2 | | 2 | | Homes on the slope repeat in a rigid grid | Break the grid, and give the rooms depth | reworked |
+| 12 | Plants, bushes and hillsides up close | 2 | | 2 | | Leaves are flat polygons, and the soil is smeared | Leaves with veins and thin edges; sharper soil | reworked |
+| 13 | Terraces and football pitch | 2.5 | 3 | 2 | | Flat turf and empty decks | Wear, drains, things people use | |
+| 14 | Elevated railway and piers | 3 | | 3 | | Piers lack grime and do not blend into the ground | Grime and dirt at the foot of every pier| reworked |
+| 15 | Plain houses in the lower city | 3 | 3 | | | Roof shapes and window spacing repeat | More roof shapes, and bays of different widths | reworked |
+| 16 | Open ground of the lower city | 3 | 3 | | | Wide paving is empty and evenly clean, and loading yards look alike | Wear, spills and work in progress | reworked |
+| 17 | Steam and spray | 3 | 3 | | | Plumes merge into an even gray blanket | Shape in the steam seen from above | reworked |
+| 18 | Baths | 3 | 3.5 | 2.5 | | Water light on dry paving; bare plazas | Pool edges, benches, people's things | |
 | 19 | Fan works | 3 | 3.5 | 2.5 | | Blades are black shapes up close | Plates, rivets, worn edges | |
 | 20 | Sky and weather | 3.5 | 4 | 3 | | Fog lies as an even band | | |
 | 21 | Doors and shopfronts | 4 | 4 | | | Window displays are shallow | Give the displays depth | reworked |
