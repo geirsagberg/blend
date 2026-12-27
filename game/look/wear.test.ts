@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { city } from "../world/city";
 import { buildWear, WEAR } from "./wear";
 
-const { data, width } = buildWear(city).image;
+const { data, width } = buildWear(city).image as { data: Uint8Array; width: number };
 function at(x: number, z: number, terrace = false) {
   const i = Math.floor((x - WEAR.x) * WEAR.scale) + (terrace ? width / 2 : 0);
   const j = Math.floor((z - WEAR.z) * WEAR.scale);
