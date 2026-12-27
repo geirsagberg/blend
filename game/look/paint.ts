@@ -875,6 +875,30 @@ ${SLATES}
     float blister38 = noise(vec3(vWorld.xz * 2.2, 8.));
     bumpN = normalize(bumpN + vec3((blister38 - .5) * .22 + .5 * lap38 + (worn38 - .5) * .3 * moss38, 0., (run38 - .5) * .2));
   }
+#elif KIND == 39 // a ship's deck: caulked planks along the ship, with plugs over the bolts, and gray where the crew walks
+  if (flatN.y > .7) {
+    float soft39 = fwidth(vSpot.x) + fwidth(vSpot.z), near39 = smoothstep(.07, .012, soft39);
+    float row39 = floor(vSpot.z / .15), in39 = fract(vSpot.z / .15) * .15, long39 = 5.4, run39 = vSpot.x + long39 * fract(row39 * .4 + .1 * hash(vec3(row39, 7., 1.)));
+    float own39 = hash(vec3(row39, floor(run39 / long39), 4.)), end39 = fract(run39 / long39) * long39; end39 = min(end39, long39 - end39);
+    float grain39 = noise(vec3(vSpot.x * 2.2 + own39 * 40., 3., vSpot.z * 62.)) * .6 + noise(vec3(vSpot.x * 9., own39 * 9., vSpot.z * 170.)) * .4 * near39 + .2 * (1. - near39);
+    float wide39 = fbm(vec3(vSpot.xz * vec2(.22, .5), 21.)), spots39 = noise(vec3(vSpot.xz * 1.7, 5.));
+    vec3 wood39 = mix(vec3(.118, .074, .045), vec3(.205, .142, .092), own39) * (.62 + .76 * grain39);
+    // Feet and salt have bleached the ways along the ship. Beside them the oil still sits in the wood.
+    float gray39 = smoothstep(.40, .64, wide39 + .10 * (own39 - .5) + .12 * (spots39 - .5));
+    wood39 = mix(wood39, vec3(.172, .158, .138) * (.62 + .76 * grain39) * (.86 + .28 * own39), gray39 * .8);
+    wood39 *= mix(1., .62, smoothstep(.62, .74, noise(vec3(vSpot.xz * vec2(.7, 1.3), 40.))));
+    roughHere = mix(.58, .82, gray39);
+    // A plug of end grain covers every bolt. They stand in pairs at the ends, and over each beam.
+    float beam39 = mod(vSpot.x + .45, .9) - .45; vec2 plug39 = vec2(end39 < .3 ? end39 - .11 : beam39, abs(in39 - .075) - .034);
+    float round39 = smoothstep(.013 + soft39, .013 - soft39, length(plug39)) * near39;
+    wood39 *= mix(1., .6 + .5 * hash(vec3(row39, floor(vSpot.x / .9 + .5), 9.)), round39);
+    // Pitch fills the seams. It has run over here and there, and cracked open elsewhere.
+    float seam39 = min(min(in39, .15 - in39), end39), over39 = .0045 + .006 * smoothstep(.62, .8, noise(vec3(vSpot.x * 3.1, row39, 2.)));
+    float pitch39 = smoothstep(over39 + soft39 * .7, over39 - soft39 * .4, seam39) * mix(.42, 1., near39);
+    wood39 = mix(wood39, vec3(.016, .015, .015), pitch39); roughHere = mix(roughHere, .38, pitch39);
+    diffuseColor.rgb = wood39;
+    bumpN = normalize(flatN + (bumpN - flatN) * .5 + near39 * vec3(0., 0., 1.) * ((own39 - .5) * .05 + .5 * smoothstep(.018, .006, seam39) * sign(in39 - .075)));
+  }
 #elif KIND == 33 // cells under glass, with the leads between them
   vec2 at33 = vec2(vSpot.z, vSpot.x) / .152, cell33 = abs(fract(at33) - .5); float soft33 = fwidth(at33.x) + fwidth(at33.y);
   float gap33 = smoothstep(.47 - soft33, .47 + soft33, max(cell33.x, cell33.y)) + smoothstep(.86, .9, cell33.x + cell33.y), lead33 = smoothstep(.035 + soft33, .02, abs(cell33.y - .22)) * smoothstep(.5, .1, soft33);
@@ -1180,7 +1204,7 @@ export function texture(name: string, colors: boolean) {
 }
 export const texturesLoaded = () => Promise.all(loading);
 
-const KINDS = { room: 1, facade: 2, petal: 3, pitch: 4, harlequin: 6, leaf: 7, pool: 8, hall: 9, net: 10, mark: 11, stucco: 12, blocks: 13, parlor: 14, sand: 15, lamplit: 16, swell: 17, wet: 18, citrusLeaf: 19, amberGlass: 19, slope: 20, canopy: 21, house: 25, slates: 26, paved: 27, formed: 28, wires: 29, sea: 30, baked: 31, coach: 32, cells: 33, canvas: 34, stones: 35, earth: 36, rill: 37, felt: 38 };
+const KINDS = { room: 1, facade: 2, petal: 3, pitch: 4, harlequin: 6, leaf: 7, pool: 8, hall: 9, net: 10, mark: 11, stucco: 12, blocks: 13, parlor: 14, sand: 15, lamplit: 16, swell: 17, wet: 18, citrusLeaf: 19, amberGlass: 19, slope: 20, canopy: 21, house: 25, slates: 26, paved: 27, formed: 28, wires: 29, sea: 30, baked: 31, coach: 32, cells: 33, canvas: 34, stones: 35, earth: 36, rill: 37, felt: 38, deck: 39 };
 /** Kinds that are drawn after the rest: those with holes, and the hillsides, which the city and the woods hide most of. */
 const LATE = new Set(["leaf", "net", "wires", "mark", "swell", "sea", "canopy", "slope", "rill"]);
 /** Pom's face is glazed, though the model calls it cream like cloth. */
