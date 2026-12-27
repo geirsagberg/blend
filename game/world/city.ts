@@ -573,8 +573,9 @@ function layOut() {
       const spill = random(Math.round(at.x * 43 + at.z * 97));
       for (let side = 0; side < 4; side++) {
         const a = (side * Math.PI) / 2, long = 1.6 + spill() * 2.6;
-        mark(SOOT, at.x + Math.sin(a) * 1.8, at.y - 2.42, at.z + Math.cos(a) * 1.8, 3.56, 0.6 + spill() * 0.3, a);
-        mark(SOOT, at.x + Math.sin(a), at.y - 2.62 - long / 2, at.z + Math.cos(a), 1.96, long, a);
+        const offset = (spill() - .5) * 1.1, wide = 1.4 + spill() * .96;
+        mark(SOOT, at.x + Math.sin(a) * 1.8 + Math.cos(a) * offset, at.y - 2.42, at.z + Math.cos(a) * 1.8 - Math.sin(a) * offset, wide, .46, a);
+        mark(SOOT, at.x + Math.sin(a), at.y - 2.05 - long / 2, at.z + Math.cos(a), 1.08 + spill() * .56, long, a);
       }
       const across = new Vector3(at.z - next.z, 0, next.x - at.x).normalize();
       for (const side of [-1, 1]) {

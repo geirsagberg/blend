@@ -8,7 +8,7 @@ export const COMMON: Record<string, Surface> = {
   terrace: { map: "paving", tile: 3, color: "#8f877b", rough: 0.8, stain: 0.5, trodden: true },
   wall: { ...concrete, color: "#8d877d" },
   concrete: { ...concrete, color: "#8b857b" },
-  rail_cap: { ...concrete, color: "#38342f", stain: 1.2 },
+  rail_cap: { map: "boards", tile: 2.4, color: "#4b463e", rough: 0.88, stain: 1 },
   concrete_dark: { ...concrete, color: "#5f5c59" },
   slab: { trodden: true, ...concrete, color: "#9a9286" },
   /** Concrete cast against rough boards, for whatever carries a load. */
