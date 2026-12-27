@@ -1002,7 +1002,14 @@ ${SLATES}
     // The ebb stands in wide pools, and in the troughs between the ripples around them.
     float puddle = away_ > 350. ? 0. : smoothstep(.972, .994, flatN.y) * smoothstep(.55, .62, fbm(vec3(vWorld.xz * .16, 2.)) - .055 * cos(wave15 + 1.2) * fade15);
   #else
-    float puddle = level <= 0. || wetness <= .05 || away_ > 350. ? 0. : level * smoothstep(.50, .62, fbm(vec3(vWorld.xz * mix(.21, .8, uOpen), 2.)) + (wetness - .5) * .1 - .085 * uOpen);
+    float puddle = 0.;
+    if (level > 0. && wetness > .05 && away_ < 350.) {
+      // Small puddles under an open sky and wide ones elsewhere. One kind fades into the other, since a pattern that changed its scale would race across the ground.
+      float dry = (wetness - .5) * .1;
+      if (uOpen < 1.) puddle = (1. - uOpen) * smoothstep(.50, .62, fbm(vec3(vWorld.xz * .21, 2.)) + dry);
+      if (uOpen > 0.) puddle += uOpen * smoothstep(.50, .62, fbm(vec3(vWorld.xz * .8, 2.)) + dry - .085);
+      puddle *= level;
+    }
   #endif
     float damp = min(1., wetness) * mix(max(.55, min(1., uSoaked)), 1., level);
     diffuseColor.rgb *= mix(1., KIND == 31 ? .82 : .55, damp * (1. - metalHere) * step(KIND == 18 ? 0. : glowing, .01));
