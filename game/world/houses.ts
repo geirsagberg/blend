@@ -200,6 +200,9 @@ function house({ build, trim, solid, vents, light, mark }: Tools, block: Box, ro
   };
   /** The side that looks to the middle of the valley, where the streets are. */
   const street = center.x > 0 ? 3 : 1;
+  if (!own && (kind === "warehouse" || kind === "workshop") && deep >= 10 && seed < .52) {
+    against("mill-gallery", street, 0, Math.min(top - 6, GROUND + BAYS[FRONTS[kind]].ground + .12));
+  }
   // Steam comes up the wall from the mains under the street.
   if (kind !== "homes" && roll() < 0.75) {
     const side = pick(0, 2, street);
@@ -265,6 +268,7 @@ function house({ build, trim, solid, vents, light, mark }: Tools, block: Box, ro
     }
   };
   /** What people put on a level roof: a tank, skylights, chimneys in the wall and a hut over the stair. */
+  let hatch: number[] | undefined;
   const furnish = (w: number, d: number, level: number) => {
     const [x, z] = [w / 2, d / 2];
     const corners: [number, number][] = [[x - 2.4, z - 2.4], [2.4 - x, 2.4 - z], [x - 2.4, 2.4 - z], [2.4 - x, z - 2.4]];
@@ -291,6 +295,7 @@ function house({ build, trim, solid, vents, light, mark }: Tools, block: Box, ro
     if (!hut) {
       const spot = [...corners, [0, 0], [0, 1.5 - z], [0, z - 1.5]].find(([a, b]) => clear(a, b, 1.5, 1, 1.9, level + 0.2));
       if (spot) {
+        hatch = spot;
         const [a, b] = spot;
         const y = level + (roof === "flat" ? 0.1 : 0);
         dress("lead", a, y + 0.08, b, 1.2, 0.18, 1.6);
@@ -355,6 +360,15 @@ function house({ build, trim, solid, vents, light, mark }: Tools, block: Box, ro
       dress("lead", 0, rise + 0.12, z, long - 0.5, 0.14, 0.42);
       for (let x = 0.5 - long / 2; x < long / 2 - 0.25; x += 0.65) dress("lead", x, rise + 0.14, z, 0.055, 0.16, 0.45);
       if (count > 1 && !k) dress("lead", 0, 0.08, 0, long - 0.4, 0.1, 0.8);
+      // A raised monitor draws warm air out of the middle of a mill.
+      if (!own && kind !== "homes" && seed > .43 && clear(0, z, long * .42, 1.4, 1.6, rise)) {
+        const span = long * .38;
+        dress("iron", 0, rise + .12, z, span, 1.22, 1.22);
+        for (const side of [-1, 1]) {
+          dress("lead", 0, rise + .89, z + side * .38, span + .36, .11, .85, side * .35);
+          for (let i = 0; i < 4; i++) dress("lead", 0, rise + .23 + i * .13, z + side * .64, span, .055, .15, side * .45);
+        }
+      }
       // Skylights lie in the slope, and chimneys come up through the ridge.
       const lights = kind === "homes" ? 0 : Math.floor(long / 6);
       for (let i = 0; i < lights; i++) {
@@ -462,8 +476,13 @@ function house({ build, trim, solid, vents, light, mark }: Tools, block: Box, ro
     if (!small && d > 7 && kind !== "store" && clear(x, 0, w, 6, d)) {
       const at = here(x, 0, 0);
       const [aw, ad] = wide >= deep ? [w, d] : [d, w];
-      upright(at.x, at.z, aw, ad, top, top + 4, () => FRONTS.blind, { ...look, seed: (seed + 0.31) % 1 });
+      upright(at.x, at.z, aw, ad, top, top + 4, () => FRONTS.blind, { ...look, seed: (seed + 0.31) % 1, brick: own ? brick : (brick + 2) % BRICKS.length });
       flash(x, 0.2, 0, w, d);
+      stand("roof-service/door_green", x - w / 2, 0.23, 0, -Math.PI / 2);
+      for (const side of [-1, 1]) {
+        dress("iron", x, 2.45, side * (d / 2 + 0.06), 1.64, 1.18, 0.14);
+        for (let i = -3; i <= 3; i++) dress("lead", x, 2.45 + i * 0.15, side * (d / 2 + 0.15), 1.56, 0.06, 0.16, side * 0.36);
+      }
       claim(x, 0, w, 6, d);
       fill("brick", x, 2, 0, w, 4, d);
       raise("slates", x, 4.05, 0, w + 0.5, 0.22, d + 0.5);
@@ -478,8 +497,37 @@ function house({ build, trim, solid, vents, light, mark }: Tools, block: Box, ro
     const [x, z] = [long / 2 - 1.6, short / 2 - 1.6];
     const spot = ([[x, -z], [-x, z], [x, z], [-x, -z]] as const).find(([px, pz]) => clear(px, pz, 2.4, 17, 2.4, roof === "saw" ? 4 : 0.3));
     if (spot && (roll() < 0.62 || kind === "store")) {
+      claim(spot[0], spot[1], 2.4, 17, 2.4);
       stand(`house-stack/${bricks}`, spot[0], 0.1, spot[1]);
       smoke(spot[0], 15, spot[1], 7.5);
+    }
+  }
+  // Keep the middle clear. These sets sit against the parapet, facing in.
+  if (roof === "flat" && !own) {
+    if (hatch) claim(hatch[0], hatch[1], 1.5, 1, 1.9);
+    const sets = ["roof-loft", "roof-wash", "roof-repair", "roof-bench", "roof-garden"];
+    const first = Math.floor(seed * sets.length);
+    const second = (first + 1 + Math.floor(seed * 53) % (sets.length - 1)) % sets.length;
+    let furnished = false;
+    for (const side of [-1, 1]) {
+      const count = Math.floor((long - 1.4) / 3.2);
+      for (let i = 0; i < count; i++) {
+        const x = (((i + first) % count + 0.5) / count - 0.5) * (long - 1.4);
+        const z = side * (short / 2 - 1.55);
+        if (!clear(x, z, 3.1, 2.6, 2, 0.3)) continue;
+        furnished = true;
+        stand(sets[side < 0 ? first : second], x, 0.225, z, side > 0 ? Math.PI : 0);
+        break;
+      }
+    }
+    if (!furnished) {
+      // A corner of the service walk still fits a chair.
+      for (let x = 1.45 - long / 2; x < long / 2 - 1.45; x += .6) {
+        const z = [short / 2 - 1, 1 - short / 2].find(z => clear(x, z, 1.7, 1.2, 1, .3));
+        if (z === undefined) continue;
+        stand("roof-chair", x, .22, z, z > 0 ? Math.PI : 0);
+        break;
+      }
     }
   }
 }
