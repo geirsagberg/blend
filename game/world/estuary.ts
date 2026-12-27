@@ -125,7 +125,13 @@ export function swell(chart: Survey) {
   });
   // A wave that has to go out of its way to get around something loses height.
   const open = direct.time.map((t, i) => 1 / Math.sqrt(1 + 0.15 * Math.max(0, t - direct.straight[i])));
-  return { across, along, open };
+  const deep = WAVES.each((x, z) => chart.depth[meters.at(x, z)]);
+  return {
+    across, along, open,
+    // Shallow sand, where the waves line up and break, and steep rock and walls, which throw them back.
+    beach: soften(Float32Array.from(deep, (d) => 1 - smoothstep(d, 1, 5))),
+    wall: soften(Float32Array.from(shore, (far, i) => smoothstep(-far, -26, -3) * smoothstep(deep[i], 1, 4) * open[i])),
+  };
 }
 
 /** The current in every cell in meters a second, eastwards and southwards, when so much wells up in each. It follows the shores, and the open sea takes up what is left over. */

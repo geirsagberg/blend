@@ -49,8 +49,8 @@ vec2 fromShaft(vec2 xz) { return TO_SHAFT * (xz - vec2(${f(shaft.x)}, ${f(shaft.
 vec2 onChart(vec2 xz) { return (xz - vec2(${CHART[0]}., ${CHART[1]}.)) / vec2(${CHART[2]}., ${CHART[3]}.); }
 /** How much of the swell gets to a spot, how close it lies to a shore, whether there is sea, and bed depth in 64ths of a meter with 32 at the waterline. */
 vec4 chart(vec2 xz) { return texture(uChart, onChart(xz)); }
-/** Where a spot lies in the swell, in meters: x runs along the crests, and y the way they travel. */
-vec2 waves(vec2 xz) { return xz + texture(uWaves, onChart(xz)).rg; }
+/** Where a spot lies in the swell, in meters: x runs along the crests, and y the way they travel. Then how much of a beach it is, and how close to steep rock. */
+vec4 waves(vec2 xz) { return vec4(xz, 0., 0.) + texture(uWaves, onChart(xz)); }
 /** The current in meters a second. */
 vec2 drift(vec2 xz) { vec4 d = texture(uDrift, onChart(xz)); return d.xy + uTide * d.zw; }
 /** Where the fan works draw the water themselves, from 0 to 1. */
@@ -61,14 +61,17 @@ const vec2 WIND = vec2(.84, .54);
 float ridge(float a) { return 1. - abs(sin(a)); }
 /** The shape of the swell without its size. Three trains of waves cross each other, and each runs in groups, so that no crest is long. */
 float swell_(vec2 xz, float t) {
-  vec2 w = waves(xz);
+  vec4 to = waves(xz); vec2 w = to.xy;
   // The groups travel with the waves, and bend their crests.
-  vec2 wild = cloud(vec3(xz * .11, w.y * .04 - t * .16)), group = smoothstep(.25, .75, wild);
+  // Over sand they fall into line.
+  vec2 wild = mix(cloud(vec3(xz * .11, w.y * .04 - t * .16)).rg, vec2(.62), .75 * to.z), group = smoothstep(.25, .75, wild);
   w += (wild - .5) * 13.;
   float h = 1.55 * mix(.25, 1., group.r) * pow(ridge(w.y * .115 + w.x * .03 - t * .46), 1.7)
     + 1.15 * mix(1., .15, group.r) * pow(ridge(w.y * .135 - w.x * .095 - t * .52 + 1.), 1.6)
     + .75 * mix(.2, 1., group.g) * pow(ridge(w.y * .17 + w.x * .19 - t * .66), 1.5);
-  return h + (cloud(vec3(xz * .26, t * .3)).r - .5) - .85;
+  // Steep rock throws them back, and they meet the ones that follow.
+  if (to.w > 0.) h += .9 * to.w * (pow(ridge(w.y * .15 + w.x * .06 + t * .58), 1.6) - .3);
+  return h + (cloud(vec3(xz * .26, t * .3)).r - .5) * (1. - .6 * to.z) - .85;
 }
 float chop(vec2 xz, float t) { return .5 * (cloud(vec3(xz * .8 - WIND * t * .8, t * .5)).g - .5) + .17 * (cloud(vec3(xz * 2.6 - WIND * t * 1.2, t)).r - .5); }
 /** The height of the sea in meters over still water. A high sea also stands higher. */
@@ -84,7 +87,7 @@ float foamAt(vec2 xz, float t, float crest, float high, float away, out float gr
   vec2 lace = BOTH(.5, .16);
   vec2 fine = away < 170. ? mix(BOTH(1.9, .3), vec2(.5), smoothstep(50., 170., away)) : vec2(.5);
   float crumb = away < 60. ? mix(cloud(vec3(xz * 6.5, t * .5)).r, .5, smoothstep(15., 60., away)) : .5;
-  a = waves(one); b = waves(two) + 37.;
+  a = waves(one).xy; b = waves(two).xy + 37.;
   float long_ = BOTH(vec2(.24, .9), .12).g;
   grit = mix(fine.g, crumb, .5);
   float body = crest * .62 + long_ * .34 + lace.r * .22 + fine.r * .24 + crumb * .20 - .80;

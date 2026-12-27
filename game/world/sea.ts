@@ -33,7 +33,7 @@ export function seaShape() {
 const mouth = new THREE.Vector3(0, 0, 60).applyAxisAngle(new THREE.Vector3(0, 1, 0), bearing).add(shaft);
 /** How much of the swell gets to a spot. It wears down on its way in to the harbor, and runs highest where the fan works drink it. */
 function open(x: number, z: number, reach: number) {
-  return lerp(reach * lerp(0.35, 0.85, smoothstep(-z, 500, 650)), 1, smoothstep(-Math.hypot(x - mouth.x, z - mouth.z), -170, -70));
+  return lerp(reach * lerp(0.4, 0.85, smoothstep(-z, 500, 650)), 1, smoothstep(-Math.hypot(x - mouth.x, z - mouth.z), -170, -70));
 }
 
 /** The chart that `look/sea.ts` reads: how open a spot lies, how close to land, whether the sea gets there and how deep it is. */
@@ -51,7 +51,7 @@ function chart({ depth, land }: Survey, reach: Float32Array) {
       seen++;
     }
     const wet = z < QUAY || PLACES.some(({ tide }) => tide && x > tide[0] && x < tide[1] && z > tide[2] && z < tide[3]);
-    data.set([open(x, z, reach[WAVES.at(x, z)]) * (0.065 + 0.935 * smoothstep(depth[i], 0, 2)) * 255, Math.min(1, (close / seen) * 2) * 255, wet ? 255 : 0, clamp(32 + depth[i] * 64, 0, 255)], i * 4);
+    data.set([open(x, z, reach[WAVES.at(x, z)]) * (0.065 + 0.935 * smoothstep(depth[i], 0, 1.2)) * 255, Math.min(1, (close / seen) * 2) * 255, wet ? 255 : 0, clamp(32 + depth[i] * 64, 0, 255)], i * 4);
     // Past its far edge the chart goes on as deep, open sea.
     if (row === 0) data.set([open(x, z, 1) * 255, 0, 255, 255], i * 4);
   }
@@ -62,8 +62,8 @@ function chart({ depth, land }: Survey, reach: Float32Array) {
 }
 
 /** A field over the chart for the shaders, which read smoothly between its cells. */
-function field({ wide, deep }: { wide: number; deep: number }, data: Float32Array, format: THREE.PixelFormat) {
-  const made = new THREE.DataTexture(data, wide, deep, format, THREE.FloatType);
+function field({ wide, deep }: { wide: number; deep: number }, data: Float32Array) {
+  const made = new THREE.DataTexture(data, wide, deep, THREE.RGBAFormat, THREE.FloatType);
   made.minFilter = made.magFilter = THREE.LinearFilter;
   made.needsUpdate = true;
   return made;
@@ -71,13 +71,13 @@ function field({ wide, deep }: { wide: number; deep: number }, data: Float32Arra
 
 export function drawSea() {
   const found = survey();
-  const { across, along, open } = swell(found);
+  const { across, along, open, beach, wall } = swell(found);
   const { steady, flood } = currents(found);
   shared.uClouds.value = clouds();
   shared.uChart.value = chart(found, open);
   // Only how far the waves are off a straight course, so that they go on past the edge of the chart.
-  shared.uWaves.value = field(WAVES, Float32Array.from(WAVES.each((x, z, i) => [across[i] - x, along[i] - z]).flat()), THREE.RGFormat);
-  shared.uDrift.value = field(DRIFT, Float32Array.from(DRIFT.each((x, z, i) => [steady[i * 2], steady[i * 2 + 1], flood[i * 2], flood[i * 2 + 1]]).flat()), THREE.RGBAFormat);
+  shared.uWaves.value = field(WAVES, Float32Array.from(WAVES.each((x, z, i) => [across[i] - x, along[i] - z, beach[i], wall[i]]).flat()));
+  shared.uDrift.value = field(DRIFT, Float32Array.from(DRIFT.each((x, z, i) => [steady[i * 2], steady[i * 2 + 1], flood[i * 2], flood[i * 2 + 1]]).flat()));
   const mesh = new THREE.Mesh(seaShape(), paint("sea"));
   mesh.receiveShadow = true;
   mesh.frustumCulled = false;
