@@ -67,7 +67,7 @@ const VERTEX_NORMAL = /* glsl */ `
 `;
 const VERTEX_MOVE = /* glsl */ `
 #ifdef COVER
-  transformed *= 1. - smoothstep(9., 14., distance(cameraPosition, instanceMatrix[3].xyz));
+  transformed *= 1. - smoothstep(COVER * .6, COVER, distance(cameraPosition, instanceMatrix[3].xyz));
 #endif
 #ifdef POSED
   transformed = (pose_ * vec4(transformed, 1.)).xyz;
@@ -122,6 +122,12 @@ vWorld = (modelMatrix * spot_).xyz;
 `;
 
 const FRAGMENT_HEAD = /* glsl */ `
+#ifdef COVER // grass takes the light of the ground it stands on, from both sides
+  #undef DOUBLE_SIDED
+  #define FRONT_ true
+#else
+  #define FRONT_ gl_FrontFacing
+#endif
 layout(location = 1) out highp vec4 outData; // normal in the world (octahedral), how wet, and what it is: 1 world, 2 train, 3 the line, 4 Pim
 in vec3 vWorld;
 #ifdef OWN_SPACE
@@ -278,11 +284,11 @@ const COLOR = /* glsl */ `
   ${MOUTHS.map(({ at, out }) => `{ vec3 p = vWorld - vec3(${digits(at.x, at.y, at.z)}); float a = dot(p.xz, vec2(${digits(out.x, out.z)}));
     if (abs(a) < 9. && p.y > -.5 && length(vec2(dot(p.xz, vec2(${digits(-out.z, out.x)})), max(0., p.y - 4.5))) < 3.6) discard; }`).join("\n  ")}
 #endif
-vec3 worldFlat = normalize(inverseTransformDirection(normalize(vNormal) * (gl_FrontFacing ? 1. : -1.), viewMatrix));
+vec3 worldFlat = normalize(inverseTransformDirection(normalize(vNormal) * (FRONT_ ? 1. : -1.), viewMatrix));
 #ifdef OWN_SPACE
   vec3 flatN = normalize(vSpotNormal);
   #ifndef FLAT_SHADED
-    if (!gl_FrontFacing) flatN = -flatN;
+    if (!FRONT_) flatN = -flatN;
   #endif
 #else
   vec3 flatN = worldFlat;
@@ -1083,7 +1089,7 @@ out vec3 vViewPosition;
 void main() {
   vec3 transformed = vec3(position);
   #ifdef COVER
-    transformed *= 1. - smoothstep(9., 14., distance(cameraPosition, instanceMatrix[3].xyz));
+    transformed *= 1. - smoothstep(COVER * .6, COVER, distance(cameraPosition, instanceMatrix[3].xyz));
   #endif
   vec4 mvPosition = vec4(transformed, 1.);
   #ifdef USE_INSTANCING
@@ -1148,7 +1154,7 @@ void main() {
 ${LEAVES}    if (!stem7 && (row7 < 0. || row7 >= 4. || abs(v7) > width7)) discard;
   #elif KIND == 21
     float away21 = length(vViewPosition);
-    vec3 worldFlat = normalize(inverseTransformDirection(normalize(vNormal) * (gl_FrontFacing ? 1. : -1.), viewMatrix));
+    vec3 worldFlat = normalize(inverseTransformDirection(normalize(vNormal) * (FRONT_ ? 1. : -1.), viewMatrix));
     float clump21 = noise(vWorld * 1.15), spray21 = noise(vWorld * 3.1 + 5.);
     float leaf21 = away21 > 220. ? .5 : mix(noise(vWorld * 6.5), .5, smoothstep(90., 220., away21));
     float tuft21 = clump21 * .36 + spray21 * .34 + leaf21 * .3;
@@ -1170,7 +1176,7 @@ function depthPaint(kind: number, side: THREE.Side, options: Options) {
     KIND: kind,
     ...(options.sprout && { SPROUT: "" }),
     ...(options.crown && { CROWN: "" }),
-    ...(options.cover && { COVER: "" }),
+    ...(options.cover && { COVER: options.cover.toFixed(1) }),
     ...(options.merged && { MERGED: "" }),
   };
   const key = `${side} ${JSON.stringify(defines)}`;
@@ -1185,7 +1191,7 @@ function depthPaint(kind: number, side: THREE.Side, options: Options) {
   return depthPaints.get(key)!;
 }
 
-type Options = { crown?: boolean; sprout?: boolean; cover?: boolean; held?: boolean; line?: boolean; grain?: number; flaps?: boolean; catch?: boolean; rides?: boolean; own?: boolean; merged?: boolean; dug?: boolean; warm?: boolean; bones?: THREE.DataTexture };
+type Options = { crown?: boolean; sprout?: boolean; cover?: number; held?: boolean; line?: boolean; grain?: number; flaps?: boolean; catch?: boolean; rides?: boolean; own?: boolean; merged?: boolean; dug?: boolean; warm?: boolean; bones?: THREE.DataTexture };
 export function paint(name: string, options: Options = {}) {
   const surface = SURFACES[(options.held && HELD_NAMES[name]) || name];
   if (!surface) throw new Error(`No surface called ${name}`);
@@ -1216,7 +1222,7 @@ export function paint(name: string, options: Options = {}) {
     ...(name === "hillside" && { BANK: "" }),
     ...(options.sprout && { SPROUT: "" }),
     ...(options.crown && { CROWN: "" }),
-    ...(options.cover && { COVER: "" }),
+    ...(options.cover && { COVER: options.cover.toFixed(1) }),
     ...(options.dug && { DUG: "" }),
     ...(options.merged && { MERGED: "" }),
     ...(options.warm && { WARM: "" }),
