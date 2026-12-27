@@ -26,11 +26,11 @@ def lit(p):
     """The warmth of the hanging lamps on a model."""
     p.at()
     for x, y, z in PENDANTS:
-        p.emit((x, y, z), 8.5, 1.5)
+        p.emit((x, y, z), 14, 2.6)
     # The hall under the floor gets its light from the lanterns on the piers.
     for d in (2.2, 15):
         x, y = edge(d, -1)
-        p.emit((x, y, 7.2), 8, 1.3)
+        p.emit((x, y, 7.2), 13, 2.2)
 
 
 def low_wall(p, a, b, z, high=1.1):
@@ -188,6 +188,7 @@ def paving():
     # Leave a clear loading bay at the back.
     low_wall(p, (38.2, 140.8), (39.34, 140.8), 13)
     low_wall(p, (44.2, 140.8), (45.5, 140.8), 13)
+    lit(p)
     return p.build()
 
 
@@ -339,6 +340,7 @@ def laundry():
     for x, y, z, full in ((32.2, 130, 13, True), (43.52, 116.7, 13, False), (36.3, 138.5, 13, True),
                           (50, 140.58, .65, False), (50, 140.58, .85, True), (50, 115.39, -11.7, True), (46.33, 138.65, -24, True)):
         basket(p.at(x, y, z, rz=rng.uniform(-.3, .3)), rng, full)
+    lit(p)
     return p.build()
 
 
@@ -411,11 +413,13 @@ def stair():
     p.box((51.18, 128, 23.7), (1.56, 26, 2.6), "boards")
     for y, z in ((140, 3.18), (116, -9.24), (140, 15.74), (116, 15.74), (140, -21.27)):
         lantern(p, 50.4, y, z, -pi/2, .84)
+        p.emit((49.9, y, z), 8, 2)
     for y in (119.2, 136.8):
         p.tube([(52.31, y, -24), (52.31, y, 24.6), (51.84, y, 24.6)], .105, "copper", 10)
         for z in range(-22, 25, 4):
             p.tube([(52.31, y, z-.08), (52.31, y, z+.08)], .135, "steel", 8)
             p.box((52.13, y, z), (.34, .2, .1), "steel")
+    lit(p)
     return p.build()
 
 
@@ -486,6 +490,7 @@ def garden():
         for s in (-1, 1):
             p.box((d+s*.25, -1.08, 24.78), (.073, .93, .25), "steel")
         p.box((d, -.96, 24.78), (.42, .05, .2), "grating")
+    lit(p)
     return p.build()
 
 
