@@ -5,6 +5,7 @@ import { drawHarbor } from "./harbor/draw";
 import { drawMarketStreet } from "./market-street/draw";
 import { drawOrchards } from "./orchards/draw";
 import { drawStation } from "./station/draw";
+import { drawWashSteps } from "./wash-steps/draw";
 import { drawWeir } from "./weir/draw";
 import type { Drawing } from "./place";
 
@@ -16,5 +17,6 @@ const DRAWINGS: (() => Promise<Drawing>)[] = [
   drawFanWorks,
   drawHarbor,
   drawStation,
+  drawWashSteps,
 ];
 export const drawPlaces = () => Promise.all(DRAWINGS.map((draw) => draw()));

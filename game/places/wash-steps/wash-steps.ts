@@ -30,6 +30,8 @@ const DIAGONAL = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.at
 const GALLERY = 5.5;
 /** Where the truss runs into the crown of the arch. */
 const TRUSS_END = new Vector3(38.45, 19.4, -122.25);
+/** The middle of the hot water in each tub. */
+export const TUBS = [-138.4, -136.2, -134, -131.8].map((z) => new Vector3(34.2, FLOOR + 0.72, z));
 /** The beam under the washroom floor. Pom catches the end by the open side, so that the swing goes out through the middle arch. */
 export const BEAM = { z: -130.5, x0: 32, x1: 36.2, y: UNDER - 0.9 };
 /** The arm that hoists the sheets out over the edge of the garden, from its mast to its tip. */
@@ -202,10 +204,7 @@ function layOut(tools: Tools) {
   for (const [x, z] of [[35.7, -137], [35.7, -132.9], [43.5, -118], [38.1, -121.7]]) mark(GRATE, x, FLOOR, z, .44, .45, 0, true);
   // Tubs stand along the edges, and the middle stays open to the sky.
   put("wash-steps-laundry", { x: 0, y: 0, z: 0 });
-  for (const z of [-138.4, -136.2, -134, -131.8]) {
-    block("glaze", boxAt(34.2, FLOOR + .9, z, 1.9, .9, 1));
-    tools.vents.push({ at: new Vector3(34.2, FLOOR + .77, z), size: .55, rise: 1.5 });
-  }
+  for (const { x, z } of TUBS) block("glaze", boxAt(x, FLOOR + .9, z, 1.9, .9, 1));
   block("wood", boxAt(46.28, 13.9, -123.4, .8, .9, 2.78));
   block("girder", boxAt(33, 14.3, -128.4, .74, 1.3, 1.48), { ...boxAt(42.1, 14.3, -115.64, 1.48, 1.3, .74), turn: DIAGONAL });
   for (const [x, y, z, h] of [[32.2, 13, -130, .5], [43.52, 13, -116.7, .45], [36.3, 13, -138.5, .5], [50, .65, -140.58, .7], [50, -11.7, -115.39, .5], [46.33, GROUND, -138.65, .5]]) block("wood", boxAt(x, y + h, z, .75, h, .58));

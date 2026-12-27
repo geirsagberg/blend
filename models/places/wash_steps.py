@@ -504,6 +504,18 @@ def hoist():
             p.tube([(0,s*.062,0),(0,s*.079,0)], .31, "iron", 20)
         p.tube([(0,-.125,0),(0,.125,0)], .091, "brass", 10)
     p.at()
+    # The level line runs from the corner of the garden to the pier of the main.
+    p.beam((31.1,125.9,21.96), (30.3,125.35,21.96), .12, "girder")
+    p.beam((31.1,125.9,21.4), (30.3,125.35,21.96), .07, "steel")
+    p.beam((24.35,127.25,22.71), (24.35,126.75,22.71), .12, "girder")
+    p.box((24.35,127.21,22.71), (.42,.06,.6), "riveted")
+    for x, y, z in ((30.3,125.35,21.78), (24.35,126.75,22.53)):
+        p.at(x,y,z,rz=atan2(-1.4,5.95))
+        p.tube([(0,-.045,0),(0,.045,0)], .18, "brass", 18)
+        p.tube([(0,-.09,0),(0,.09,0)], .06, "iron", 8)
+    p.at()
+    for s in (0,1):
+        p.tube([(30.3-5.95*t, 125.35+1.4*t, 21.6+s*.36+.75*t-(.28-.1*s)*sin(t*pi)) for t in [i/20 for i in range(21)]], .016, "rope", 6)
     for s in (-1,1):
         p.tube([(30.86-7.08*t, 124.84-13.84*t, 15.32+14.81*t+s*.36-.8*sin(t*pi)) for t in [i/30 for i in range(31)]], .021, "rope", 6)
     return p.build()
