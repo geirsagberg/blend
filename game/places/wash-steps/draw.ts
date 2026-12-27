@@ -128,7 +128,7 @@ void main() {
   float wide = mix(.42, .9, up);
   float a = smoothstep(wide, 0., abs(w + curl*up*.9)) * smoothstep(.22 + .3*up, .8, n);
   a *= smoothstep(0., .1, up) * smoothstep(1., .25, up) * smoothstep(0., .5, room) * smoothstep(.3, 1.6, deep);
-  c = vec4(uAirLight * 1.1 + vec3(.34,.22,.12), a * .75);
+  c = vec4(vec3(dot(uAirLight, vec3(.37))) * vec3(1.03,1.,.95) + vec3(.2,.15,.1), a * .6);
 }`;
 const RUNOFF = /* glsl */ `${HEAD}
 void main() {
