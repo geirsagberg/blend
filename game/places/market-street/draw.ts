@@ -118,6 +118,7 @@ void main() {
   vec3 along = normalize(fall - uFlow), side = normalize(cross(along, normalize(uEye - at)));
   float near = distance(at, uEye);
   vShow = uRain * uDeep * smoothstep(1.2, 3.5, near) * smoothstep(16., 10., near) * (1. - roofed(at)); vOne = seed.w;
+  if (vShow < .01) { gl_Position = vec4(2., 2., 2., 1.); return; }
   at += along * position.y * (.2 + .22 * seed.w) + side * position.x * (.0008 + .0016 * near);
   vec4 v = viewMatrix * vec4(at, 1.); vDeep = -v.z; vAt = position.xy * 2.; gl_Position = projectionMatrix * v;
 }`;
@@ -140,6 +141,7 @@ void main() {
   if (drip) at.y -= fall; else at.y += .02 + .05 * beat;
   tall *= smoothstep(-1., 7., near);
   vShow = uRain * uDeep * smoothstep(60., 20., near) * (drip ? 1. : 1. - roofed(aSpot + vec3(0., .2, 0.))) * (drip ? step(fall, aFall.x) * .4 : (1. - beat) * step(.35, fract(sin(aFall.y * 97. + floor(uTime * (2.2 + aFall.y) + aFall.y * 61.) * 7.3) * 437.5)));
+  if (vShow < .01) { gl_Position = vec4(2., 2., 2., 1.); return; }
   at += side * position.x * (.001 + .0016 * near) + vec3(0., position.y * (tall + .0008 * near), 0.);
   vec4 v = viewMatrix * vec4(at, 1.); vDeep = -v.z; vAt = position.xy * 2.; gl_Position = projectionMatrix * v;
 }`;
@@ -159,6 +161,7 @@ void main() {
   vec3 to = normalize(uEye - aSpot), at = aSpot + aRun * (move * .25 - .12) + to * .03, side = normalize(cross(aRun, to));
   float twinkle = .35 + .65 * fract(sin(aOne * 911. + floor(uTime * 5. + aOne * 40.)) * 437.5);
   vShow = uWet * uDeep * smoothstep(45., 12., near) * smoothstep(0., .2, move) * smoothstep(1., .7, move) * smoothstep(1.5, 4., near) * twinkle * (.12 + .88 * pow(aOne, 4.));
+  if (vShow < .01) { gl_Position = vec4(2., 2., 2., 1.); return; }
   at += side * position.x * (.001 + .0015 * near) + aRun * position.y * (.012 + .0016 * near + .05 * aOne * aOne);
   vec4 v = viewMatrix * vec4(at, 1.); vDeep = -v.z; vAt = position.xy * 2.; gl_Position = projectionMatrix * v;
 }`;
@@ -188,6 +191,7 @@ void main() {
   vec3 side = normalize(cross(vec3(0., 1., 0.), uEye - at));
   float near = distance(at, uEye);
   vShow = (lies ? 1. : 0.) * uRain * uDeep * (1. - age) * smoothstep(1., 2.5, near) * smoothstep(13., 6., near);
+  if (vShow < .01) { gl_Position = vec4(2., 2., 2., 1.); return; }
   at += side * position.x * (.016 + .04 * age + .001 * near) + vec3(0., (position.y + .5) * (.012 + .045 * sin(3.14 * age) * (.4 + .6 * seed.z)), 0.);
   vec4 v = viewMatrix * vec4(at, 1.); vDeep = -v.z; vAt = position.xy * 2.; gl_Position = projectionMatrix * v;
 }`;
@@ -299,50 +303,65 @@ export async function drawMarketStreet(): Promise<Drawing> {
   const drops = many(RAIN);
   const roll = random(8);
   drops.setAttribute("seed", new THREE.InstancedBufferAttribute(Float32Array.from({ length: RAIN * 4 }, roll), 4));
-  add(drops, see(RAIN_VERTEX, RAIN_FRAGMENT), 1).layers.set(RAIN_LAYER);
+  const rainMesh = add(drops, see(RAIN_VERTEX, RAIN_FRAGMENT), 1);
+  rainMesh.layers.set(RAIN_LAYER);
 
   const hits = many(HITS);
   hits.setAttribute("seed", new THREE.InstancedBufferAttribute(Float32Array.from({ length: HITS * 3 }, roll), 3));
-  add(hits, see(HIT_VERTEX, HIT_FRAGMENT), 1);
+  const hitsMesh = add(hits, see(HIT_VERTEX, HIT_FRAGMENT), 1);
   const flames = many(FLAMES.length);
   flames.setAttribute("aSpot", new THREE.InstancedBufferAttribute(new Float32Array(FLAMES.flatMap((at) => at.toArray())), 3));
-  add(flames, see(FLAME_VERTEX, FLAME_FRAGMENT, true), 0);
+  const flamesMesh = add(flames, see(FLAME_VERTEX, FLAME_FRAGMENT, true), 0);
+  const flamesBox = new THREE.Box3().setFromPoints(FLAMES);
   add(sheet(), see(RIM_VERTEX, RIM_FRAGMENT, true), -4);
 
-  const spots: number[] = [];
-  const falls: number[] = [];
+  // Splashes and glints fade out within 60 m and 45 m of the eye, so splitting them along the street skips the distant ones.
+  const BAND = 40;
+  const splashBands = new Map<number, { spots: number[]; falls: number[]; box: THREE.Box3 }>();
+  const point = new THREE.Vector3();
   const spread = (from: THREE.Vector3, to: THREE.Vector3, each: number, wide: number, drip: boolean) => {
     for (let n = Math.round(from.distanceTo(to) * each); n > 0; n--) {
       const at = from.clone().lerp(to, roll());
-      spots.push(at.x + (roll() - 0.5) * wide, at.y, at.z + (roll() - 0.5) * wide);
-      falls.push(drip ? at.y - STREET : 0, roll());
+      const [x, y, z] = [at.x + (roll() - 0.5) * wide, at.y, at.z + (roll() - 0.5) * wide];
+      const key = Math.floor(z / BAND);
+      const band = splashBands.get(key) ?? splashBands.set(key, { spots: [], falls: [], box: new THREE.Box3() }).get(key)!;
+      band.spots.push(x, y, z);
+      band.falls.push(drip ? y - STREET : 0, roll());
+      band.box.expandByPoint(point.set(x, y, z));
     }
   };
   for (const [from, to, wide] of EDGES) spread(from, to, 14 + wide * 40, wide, false);
   for (const [from, to] of HEMS) spread(from, to, 4, 0.03, true);
-  const splashes = many(spots.length / 3);
-  splashes.setAttribute("aSpot", new THREE.InstancedBufferAttribute(new Float32Array(spots), 3));
-  splashes.setAttribute("aFall", new THREE.InstancedBufferAttribute(new Float32Array(falls), 2));
-  add(splashes, see(SPLASH_VERTEX, SPLASH_FRAGMENT), 1);
+  const splashMaterial = see(SPLASH_VERTEX, SPLASH_FRAGMENT);
+  const splashes = [...splashBands.values()].map(({ spots, falls, box }) => {
+    const geometry = many(spots.length / 3);
+    geometry.setAttribute("aSpot", new THREE.InstancedBufferAttribute(new Float32Array(spots), 3));
+    geometry.setAttribute("aFall", new THREE.InstancedBufferAttribute(new Float32Array(falls), 2));
+    return { mesh: add(geometry, splashMaterial, 1), box };
+  });
 
-  const glints: number[] = [];
-  const runs: number[] = [];
-  const ones: number[] = [];
+  const glintBands = new Map<number, { spots: number[]; runs: number[]; ones: number[]; box: THREE.Box3 }>();
   for (const [corner, along, down] of SHEETS)
     for (let n = Math.round(along.length() * down.length() * 70); n > 0; n--) {
       // Water gathers in the same few folds.
       const [u, v] = [roll(), roll()];
       const at = corner.clone().addScaledVector(along, u + 0.03 * Math.sin(u * along.length() * 9 + v * 2)).addScaledVector(down, v);
-      glints.push(at.x, at.y, at.z);
+      const key = Math.floor(at.z / BAND);
+      const band = glintBands.get(key) ?? glintBands.set(key, { spots: [], runs: [], ones: [], box: new THREE.Box3() }).get(key)!;
+      band.spots.push(at.x, at.y, at.z);
       const run = down.clone().normalize();
-      runs.push(run.x, run.y, run.z);
-      ones.push(roll());
+      band.runs.push(run.x, run.y, run.z);
+      band.ones.push(roll());
+      band.box.expandByPoint(at);
     }
-  const wet = many(ones.length);
-  wet.setAttribute("aSpot", new THREE.InstancedBufferAttribute(new Float32Array(glints), 3));
-  wet.setAttribute("aRun", new THREE.InstancedBufferAttribute(new Float32Array(runs), 3));
-  wet.setAttribute("aOne", new THREE.InstancedBufferAttribute(new Float32Array(ones), 1));
-  add(wet, see(GLINT_VERTEX, GLINT_FRAGMENT, true), 0);
+  const glintMaterial = see(GLINT_VERTEX, GLINT_FRAGMENT, true);
+  const glints = [...glintBands.values()].map(({ spots, runs, ones, box }) => {
+    const geometry = many(ones.length);
+    geometry.setAttribute("aSpot", new THREE.InstancedBufferAttribute(new Float32Array(spots), 3));
+    geometry.setAttribute("aRun", new THREE.InstancedBufferAttribute(new Float32Array(runs), 3));
+    geometry.setAttribute("aOne", new THREE.InstancedBufferAttribute(new Float32Array(ones), 1));
+    return { mesh: add(geometry, glintMaterial, 0), box };
+  });
 
   return {
     air,
@@ -350,8 +369,15 @@ export async function drawMarketStreet(): Promise<Drawing> {
       own.uDeep.value = 1 - THREE.MathUtils.smoothstep(eye.y, -8, 14);
       air.visible = eye.x > -60 && eye.x < 80 && eye.z > -430 && eye.z < -40;
       if (!air.visible) return;
+      const deep = own.uDeep.value > 0;
+      const raining = deep && shared.uRain.value > 0;
+      const wet = deep && shared.uWet.value > 0;
       // From above the roofs only the shaft shows.
-      for (const mesh of air.children) mesh.visible = mesh === shaft || own.uDeep.value > 0;
+      for (const mesh of air.children) mesh.visible = mesh === shaft || deep;
+      rainMesh.visible = hitsMesh.visible = raining;
+      flamesMesh.visible = deep && flamesBox.distanceToPoint(eye) < 90;
+      for (const { mesh, box } of splashes) mesh.visible = raining && box.distanceToPoint(eye) < 60;
+      for (const { mesh, box } of glints) mesh.visible = wet && box.distanceToPoint(eye) < 45;
       const near = [...LANTERNS].sort((a, b) => a.distanceToSquared(eye) - b.distanceToSquared(eye)).slice(0, NEAR);
       own.uFlame.value.forEach((flame, i) => near[i] && flame.copy(near[i]));
     },

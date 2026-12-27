@@ -132,7 +132,7 @@ in vec3 vCrown;
 #endif
 uniform sampler2D uMap, uRelief, uRustMap;
 uniform float uTile, uBump, uRust, uStain, uGlow, uWet, uRain, uLampPower, uLure, uFill; uniform vec3 uWindows; uniform float uAwake; uniform vec2 uCatch; uniform vec3 uSun;
-uniform vec4 uLamp[${LAMPS}]; uniform vec3 uLampColor[${LAMPS}];
+uniform vec4 uLamp[${LAMPS}]; uniform vec3 uLampColor[${LAMPS}]; uniform vec4 uLampBounds;
 uniform float uSoaked;
 #ifdef USE_UV_
 /** Bends a normal by a relief that is laid out along the model's own at. */
@@ -155,7 +155,13 @@ float insideHall(vec3 spot) {
 ${AIR}${ROOFS}
 vec2 oct(vec3 n) { n /= abs(n.x) + abs(n.y) + abs(n.z); return n.z >= 0. ? n.xy : (1. - abs(n.yx)) * vec2(n.x >= 0. ? 1. : -1., n.y >= 0. ? 1. : -1.); }
 vec3 sides(vec3 n) { vec3 w = pow(abs(n), vec3(6.)); return w / (w.x + w.y + w.z); }
-vec3 threeSides(sampler2D t, vec3 p, vec3 w) { return texture(t, p.zy).rgb * w.x + texture(t, p.xz).rgb * w.y + texture(t, p.xy).rgb * w.z; }
+vec3 threeSides(sampler2D t, vec3 p, vec3 w) {
+  vec3 sum = vec3(0.);
+  if (w.x > .01) sum += texture(t, p.zy).rgb * w.x;
+  if (w.y > .01) sum += texture(t, p.xz).rgb * w.y;
+  if (w.z > .01) sum += texture(t, p.xy).rgb * w.z;
+  return sum;
+}
 
 /** How high the sea stands at a spot, from 0 to 1. Every wave drags the next ones along, which sharpens the crests. */
 float waves(vec2 p, float fine) {
@@ -259,32 +265,35 @@ vec3 bumpN = flatN;
   }
 #elif defined(MAPPED)
   {
-    vec3 rx = texture(uRelief, spot.zy).rgb, ry = texture(uRelief, spot.xz).rgb, rz = texture(uRelief, spot.xy).rgb;
+    vec3 rx = w3.x > .01 ? texture(uRelief, spot.zy).rgb : vec3(.5, .5, .6);
+    vec3 ry = w3.y > .01 ? texture(uRelief, spot.xz).rgb : vec3(.5, .5, .6);
+    vec3 rz = w3.z > .01 ? texture(uRelief, spot.xy).rgb : vec3(.5, .5, .6);
     roughTone = (rx.b * w3.x + ry.b * w3.y + rz.b * w3.z - .6) * .6;
     vec2 tx = (rx.rg * 2. - 1.) * uBump, ty = (ry.rg * 2. - 1.) * uBump, tz = (rz.rg * 2. - 1.) * uBump;
     bumpN = normalize(flatN + vec3(0., tx.y, tx.x) * w3.x + vec3(ty.x, 0., ty.y) * w3.y + vec3(tz.x, tz.y, 0.) * w3.z);
   }
 #endif
 float roughHere = roughness + roughTone, metalHere = metalness;
+float away_ = length(vViewPosition);
 vec3 glowColor = diffuse; float roof = roofed(vWorld + worldFlat * .4), falling = uRain * (1. - roof), wetness = max(uWet * (1. - .85 * roof), uSoaked);
 
 // Age: broad patches, streaks that run down from ledges, and rust where paint has let go.
 #ifndef HELD
   float along = abs(flatN.x) > abs(flatN.z) ? vSpot.z : vSpot.x;
 #if KIND != 20 && KIND != 21 && KIND != 31
-  float patches = fbm(vSpot * .23 + 3.);
+  float patches = away_ > 150. ? noise(vSpot * .23 + 3.) * .55 + .225 : fbm(vSpot * .23 + 3.);
   diffuseColor.rgb *= mix(1., .62 + .76 * patches, .65);
   float upright = 1. - smoothstep(.3, .7, abs(flatN.y));
   float streak = 0.;
-  if (KIND == 25 || upright * uStain > 0.) {
+  if ((KIND == 25 || upright * uStain > 0.) && away_ < 160.) {
     streak = noise(vec3(along * 2.3, vSpot.y * .11, 5.)) * .6 + noise(vec3(along * 7., vSpot.y * .3, 9.)) * .4;
     diffuseColor.rgb *= mix(vec3(1.), vec3(.42, .40, .37), smoothstep(.46, .78, streak) * upright * uStain);
   }
 #endif
 #endif
 #ifdef RUSTS
-  float gone = smoothstep(.66, .74, fbm(vSpot * 3.4 + 11.) * .6 + noise(vSpot * .7 + 5.) * .4 + .16 * (texture(uRustMap, spot.xy * .7 + spot.zz).r - .3) + uRust * .12) * .8;
-  vec3 rust = threeSides(uRustMap, vSpot / 1.7, w3) * 4. * vec3(.115, .058, .034);
+  float gone = smoothstep(.66, .74, (away_ > 90. ? .3 : fbm(vSpot * 3.4 + 11.) * .6) + noise(vSpot * .7 + 5.) * .4 + .16 * (texture(uRustMap, spot.xy * .7 + spot.zz).r - .3) + uRust * .12) * .8;
+  vec3 rust = (away_ > 140. ? vec3(.5) : threeSides(uRustMap, vSpot / 1.7, w3) * 4.) * vec3(.115, .058, .034);
   diffuseColor.rgb = mix(diffuseColor.rgb, rust, gone); roughHere = mix(roughHere, .88, gone); metalHere *= 1. - gone;
 #endif
 
@@ -447,7 +456,7 @@ vec3 glowColor = diffuse; float roof = roofed(vWorld + worldFlat * .4), falling 
   vec2 q30 = fromShaft(vWorld.xz); vec3 chart30 = chart(vWorld.xz);
   if (chart30.b < .5 || inDuct(q30) > turns(gl_FragCoord.xy)) discard;
   float away30 = length(vViewPosition), high30 = runs(q30, chart30.r), near30 = smoothstep(260., 30., away30), step30 = .16 + away30 * .004;
-  #define HEIGHT30(q) (seaAt(q, uTime, high30) + near30 * detail(q, uTime, high30))
+  #define HEIGHT30(q) (seaAt(q, uTime, high30) + (near30 > 0. ? near30 * detail(q, uTime, high30) : 0.))
   float level30 = HEIGHT30(q30);
   vec3 lean30 = normalize(vec3(level30 - HEIGHT30(q30 + vec2(step30, 0.)), step30, level30 - HEIGHT30(q30 + vec2(0., step30))));
   lean30 = normalize(mix(lean30, vec3(0., 1., 0.), smoothstep(30., 400., away30) * .8));
@@ -562,13 +571,15 @@ ${SLATES}
   #else
   #if KIND == 18
     float puddle = level * film18 * .8;
+  #elif KIND == 4 || KIND == 7 || KIND == 20 || KIND == 21 || KIND == 31
+    float puddle = 0.;
   #else
-    float puddle = level <= 0. || wetness <= .05 ? 0. : level * smoothstep(.50, .62, fbm(vec3(vWorld.xz * mix(.21, .8, uOpen), 2.)) + (wetness - .5) * .1 - .085 * uOpen);
+    float puddle = level <= 0. || wetness <= .05 || away_ > 350. ? 0. : level * smoothstep(.50, .62, fbm(vec3(vWorld.xz * mix(.21, .8, uOpen), 2.)) + (wetness - .5) * .1 - .085 * uOpen);
   #endif
     float damp = min(1., wetness) * mix(max(.55, min(1., uSoaked)), 1., level);
     diffuseColor.rgb *= mix(1., KIND == 31 ? .82 : .55, damp * (1. - metalHere) * step(KIND == 18 ? 0. : glowing, .01));
     roughHere = mix(roughHere, roughHere * (KIND == 31 ? .85 : .6), damp);
-    standing = KIND == 4 || KIND == 7 || KIND == 20 || KIND == 21 || KIND == 31 ? 0. : max(pooled, puddle * smoothstep(.05, .6, wetness) * (1. - uOpen * smoothstep(300., 700., length(vViewPosition))));
+    standing = KIND == 4 || KIND == 7 || KIND == 20 || KIND == 21 || KIND == 31 ? 0. : max(pooled, puddle * smoothstep(.05, .6, wetness) * (1. - uOpen * smoothstep(300., 700., away_)));
     #if KIND == 13
       standing *= .5 * (1. - joint13) * (1. - .5 * rim13);
     #endif
@@ -576,7 +587,7 @@ ${SLATES}
     roughHere = mix(roughHere, mix(.05, .36, uOpen), standing);
     bumpN = normalize(mix(bumpN, flatN, standing * .92));
     // Drops ring out where water stands.
-    if (falling * level > 0. && KIND != 31) {
+    if (falling * level > 0. && away_ < 40. && KIND != 4 && KIND != 7 && KIND != 20 && KIND != 21 && KIND != 31) {
       vec2 cell_ = vWorld.xz * 3.1; vec2 id_ = floor(cell_); float h_ = hash(vec3(id_, 4.)), age_ = fract(uTime * 1.3 + h_ * 7.);
       float ring_ = length(fract(cell_) - .5) - age_ * .45;
       bumpN = normalize(bumpN + vec3(1., 0., 1.) * sin(ring_ * 60.) * smoothstep(.06, .0, abs(ring_)) * (1. - age_) * .12 * falling * level * step(.4, h_));
@@ -591,14 +602,17 @@ ${SLATES}
 
 /** The nearest lamps light the scene through the same equations as everything else. */
 const LAMPLIGHT = /* glsl */ `
-for (int i = 0; i < ${LAMPS}; i++) {
-  vec3 to = uLamp[i].xyz - vWorld; float d2 = dot(to, to), reach = uLamp[i].w;
-  if (d2 > reach * reach) continue;
-  float fall = 1. - d2 / (reach * reach);
-  directLight.direction = normalize((viewMatrix * vec4(to, 0.)).xyz);
-  directLight.color = uLampColor[i] * uLampPower * fall * fall * 26. / (d2 + 1.6);
-  directLight.visible = true;
-  RE_Direct(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
+vec3 toLamps_ = vWorld - uLampBounds.xyz;
+if (uLampPower > 0. && dot(toLamps_, toLamps_) < uLampBounds.w) {
+  for (int i = 0; i < ${LAMPS}; i++) {
+    vec3 to = uLamp[i].xyz - vWorld; float d2 = dot(to, to), reach = uLamp[i].w;
+    if (d2 > reach * reach) continue;
+    float fall = 1. - d2 / (reach * reach);
+    directLight.direction = normalize((viewMatrix * vec4(to, 0.)).xyz);
+    directLight.color = uLampColor[i] * uLampPower * fall * fall * 26. / (d2 + 1.6);
+    directLight.visible = true;
+    RE_Direct(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
+  }
 }
 `;
 
@@ -622,18 +636,17 @@ float open_ = skyOpen(vWorld.y);
 irradiance *= open_ * uFill; radiance *= open_ * open_;
 float shut_ = 0.;
 #if KIND != 7 && KIND != 19 && KIND != 20 && KIND != 21 && KIND != 30 // what grows, and the sea, lie open
-  float near_ = smoothstep(170., 110., length(vViewPosition));
-  if (near_ > 0.) { shut_ = sheltered(vWorld + worldFlat * .6); shut_ *= shut_ * near_ * (1. - smoothstep(0., 3., insideHall(vWorld))); }
+  float near_ = smoothstep(170., 110., away_);
+  if (near_ > 0.) { shut_ = sheltered(vWorld + worldFlat * .6); shut_ *= shut_ * near_ * (1. - smoothstep(0., 3., hall_)); }
 #endif
 irradiance *= 1. - .8 * shut_; radiance *= 1. - .92 * shut_;
 #ifndef HELD
   // Inside a hall only what faces the opening mirrors the sky, and the city outside hides most of that.
-  float in_ = insideHall(vWorld);
-  if (in_ > 0.) {
+  if (hall_ > 0.) {
     vec3 ray_ = reflect(normalize(vWorld - cameraPosition), worldFlat);
     float leaves_ = dot(ray_.xz, uHallOut.xy);
-    float free_ = leaves_ <= 0. ? 0. : smoothstep(uHall.w, uHall.w - 4., vWorld.y - uHall.y + ray_.y * in_ / leaves_);
-    float deep_ = smoothstep(0., 3., in_);
+    float free_ = leaves_ <= 0. ? 0. : smoothstep(uHall.w, uHall.w - 4., vWorld.y - uHall.y + ray_.y * hall_ / leaves_);
+    float deep_ = smoothstep(0., 3., hall_);
     irradiance *= mix(1., .55, deep_);
     radiance *= mix(1., mix(.08, .26, free_), deep_);
     wetHere *= mix(1., .6, deep_); // the painter lays the sky on what is wet
@@ -712,6 +725,7 @@ export const shared = {
   uRain: { value: 0 },
   uLamp: { value: vec4s() },
   uLampColor: { value: Array.from({ length: LAMPS }, () => new THREE.Vector3()) },
+  uLampBounds: { value: new THREE.Vector4(0, 0, 0, 1e12) },
   uLampPower: { value: 1 },
   uPom: { value: new THREE.Vector3() },
   /** Where the left palm touches the world, and how firmly. */
@@ -812,7 +826,7 @@ export function paint(name: string, options: Options = {}) {
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, shared, own);
     shader.vertexShader = VERTEX_HEAD + shader.vertexShader.replace("#include <skinnormal_vertex>", `#include <skinnormal_vertex>\n${VERTEX_NORMAL}`).replace("#include <skinning_vertex>", `#include <skinning_vertex>\n${VERTEX_MOVE}`).replace("#include <shadowmap_vertex>", `#include <shadowmap_vertex>\n${VERTEX_TAIL}`);
-    const lights = THREE.ShaderChunk.lights_fragment_begin.replace("getSunLightInfo( sunLight, directLight );", "getSunLightInfo( sunLight, directLight );\n directLight.color *= sunThrough(vWorld, uSun) * sunHere * (1. - .85 * smoothstep(3., 11., insideHall(vWorld)));");
+    const lights = THREE.ShaderChunk.lights_fragment_begin.replace("getSunLightInfo( sunLight, directLight );", "getSunLightInfo( sunLight, directLight );\n float hall_ = insideHall(vWorld);\n directLight.color *= sunThrough(vWorld, uSun) * sunHere * (1. - .85 * smoothstep(3., 11., hall_));");
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", `#include <common>\nuniform vec3 uSunColor;\n${FRAGMENT_HEAD}`)
       .replace("#include <envmap_physical_pars_fragment>", TWO_SKIES)

@@ -66,8 +66,8 @@ float detail(vec2 q, float t, float high) { return mix(.22, 1., high) * chop(q, 
 /** Foam breaks on the crests, tears into lace and trails down their backs. \`grit\` is its grain, and \`away\` how far the eye is: grain smaller than a pixel melts together. */
 float foamAt(vec2 q, float t, float crest, float high, float away, out float grit) {
   vec2 lace = cloud(vec3(q * .5 + vec2(0., t * .5), t * .16));
-  vec2 fine = mix(cloud(vec3(q * 1.9 + vec2(0., t * 1.3), t * .3)), vec2(.5), smoothstep(50., 170., away));
-  float crumb = mix(cloud(vec3(q * 6.5 + vec2(0., t * 3.), t * .5)).r, .5, smoothstep(15., 60., away));
+  vec2 fine = away < 170. ? mix(cloud(vec3(q * 1.9 + vec2(0., t * 1.3), t * .3)), vec2(.5), smoothstep(50., 170., away)) : vec2(.5);
+  float crumb = away < 60. ? mix(cloud(vec3(q * 6.5 + vec2(0., t * 3.), t * .5)).r, .5, smoothstep(15., 60., away)) : .5;
   float long_ = cloud(vec3(q.x * .24, q.y * .9 + t * .9, t * .12)).g;
   grit = mix(fine.g, crumb, .5);
   float body = crest * .62 + long_ * .34 + lace.r * .22 + fine.r * .24 + crumb * .20 - .80;
