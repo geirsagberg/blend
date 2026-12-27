@@ -23,6 +23,7 @@ const beds = [
   [-92, -13, 12], [-97, -13, 12], [-106, -10, 8],
 ];
 const roll = random(49);
+const spill = random(61);
 export const trees = beds.flatMap(([x, z, length], row) => {
   const count = Math.round(length / 2.15);
   return Array.from({ length: count }, (_, i) => ({
@@ -251,7 +252,11 @@ export const orchards: Place = {
       trim("orchards_soil", boxAt(x, 40.7, z, 2.1, .06, length - .3));
       for (const s of [-1, 1]) {
         build("orchards_concrete", boxAt(x + s * 1.12, 40.8, z, .16, .14, length), boxAt(x, 40.8, z + s * (length / 2 - .08), 2.08, .14, .16));
-        for (let i = 1; i < length; i += 1.9) mark(RUNOFF, x + s * 1.2, 40.42, z - length / 2 + i, .9, .76, s * Math.PI / 2);
+        // The beds spill over where the rim has sunk, so the stains come as they please.
+        for (let i = .7 + 1.5 * spill(); i < length - .6; i += .9 + 3.4 * spill()) {
+          const high = .22 + .6 * spill() ** 1.4;
+          mark(RUNOFF, x + s * 1.2, 40.8 - high / 2, z - length / 2 + i, .28 + .85 * spill(), high, s * Math.PI / 2);
+        }
       }
       mark(MOSS, x + .55, 40.47, z + length / 2, 1.1, .62);
     }
