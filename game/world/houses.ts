@@ -5,7 +5,7 @@ import { Matrix4, Quaternion, Vector3 } from "three";
 import { BAYS, CORNER, FRONTS, baysIn } from "../look/houses";
 import type { Tools } from "./city";
 import { type Box, GROUND, orchardLine } from "./level";
-import { AMBER, MOSS, boxAt, matrixAt, random } from "./place";
+import { AMBER, MOSS, RUST, boxAt, matrixAt, random } from "./place";
 import { type Shape, part } from "./shapes";
 
 /** A wall with a front on it: its corners from the lower left around, each with its place on the wall in meters. */
@@ -192,6 +192,17 @@ function house({ build, trim, solid, vents, light, mark, hold }: Tools, block: B
     }
   }
 
+  // What leaks and rusts, apart from what shapes the house.
+  const age = random(Math.round(seed * 1e6) + 5);
+  /** Rust that runs down a wall from a bolt, `s` meters along it from the middle and `y` high. */
+  const rusty = (side: number, s: number, y: number, w: number, long: number) => {
+    const a = (side * Math.PI) / 2, out = (side % 2 ? half.x : half.z) + 0.012;
+    mark(RUST, center.x + Math.sin(a) * out + Math.cos(a) * s, y - long / 2, center.z + Math.cos(a) * out - Math.sin(a) * s, w, long, a);
+  };
+  // Iron straps hold the downpipe, and some of them rust.
+  for (const side of wide >= deep ? [0, 2] : [1, 3]) for (let y = ground + 2.6; y < top - 1; y += 3.2)
+    if (age() < 0.4) rusty(side, (side % 2 ? deep : wide) / 2 - CORNER - 0.15 + (age() < 0.5 ? -0.16 : 0.16), y, 0.35 + age() * 0.25, 0.8 + age() * 1.2);
+
   /** Puts a model against a wall, `s` meters along it from the middle and with its foot at `y`. */
   const against = (name: string, side: number, s: number, y: number) => {
     const a = (side * Math.PI) / 2;
@@ -210,12 +221,16 @@ function house({ build, trim, solid, vents, light, mark, hold }: Tools, block: B
     const bays = baysIn(frontOf(side), size);
     const s = size / 2 - CORNER - ((size - 2 * CORNER) / bays) * (bays > 1 ? 1 : 0) - (bays > 1 ? 0 : 0.3);
     const level = Math.round((top - ground) / 3.2 - 0.25);
-    for (let k = 0; k < level; k++) against("house-pipes", side, s, top - (k + 1) * 3.2);
+    for (let k = 0; k < level; k++) {
+      against("house-pipes", side, s, top - (k + 1) * 3.2);
+      if (age() < 0.35) rusty(side, s + (age() - 0.5) * 0.5, top - k * 3.2 - 0.6, 0.3 + age() * 0.3, 0.9 + age() * 1.2);
+    }
     if (roof === "flat") against("house-pipes-top", side, s, top);
   }
   if (awake > 0.05) {
     const side = roll() < 0.6 ? street : pick(0, 2);
     against("house-lamp", side, 0, ground + 3.3);
+    rusty(side, 0, ground + 3.25, 0.28, 0.5 + age() * 0.3);
     const a = (side * Math.PI) / 2;
     const out = (side % 2 ? half.x : half.z) + 1;
     light(center.x + Math.sin(a) * out, ground + 3, center.z + Math.cos(a) * out, 13, AMBER, 0.9);

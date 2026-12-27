@@ -166,6 +166,30 @@ export const HOUSE_WALL = /* glsl */ `
 
   float hole = o.x < .05 ? 9. : opening(vec2(x, y), o);
   if (style == 5 && o.w < .01) hole = length(vec2(x, y - o.z)) - o.x;
+  if (style < 5) {
+    float own_ = hash(vec3(side + 11., seed * 83., 2.)), own2_ = fract(own_ * 57.), own3_ = fract(own_ * 311.);
+    // A loading door below a window is gone, or a pipe between two bays. The hole is closed with brick from another load, toothed into the old courses.
+    if (own_ < .6) {
+      bool pipe_ = own2_ < .3;
+      float bay_ = (wide - 2. * margin) / count, up_ = 1. + floor(own3_ * clamp(topStorey, 1., 4.));
+      vec2 mid_ = vec2(margin + (floor(fract(own_ * 97.) * count) + (pipe_ ? 0. : .5)) * bay_, min(base + 3.2 * up_ - (pipe_ ? 1.6 : .1), high - 1.6));
+      vec2 half_ = pipe_ ? vec2(.26, 2.9) : vec2(min(.8 + .35 * own3_, bay_ * .5 - .5), .95), in_ = abs(f - mid_) - half_;
+      in_.x += .11 * mod(floor(f.y / .15), 2.);
+      float fixed_ = smoothstep(soft, -soft, max(in_.x, in_.y)) * step(plinth, f.y) * smoothstep(.2, .24, hole);
+      wall = mix(wall, bricks(mod(floor(vHouse.z + .5) + 2., 5.)) * tone * mix(1.6, 2.2, soot), fixed_);
+      wall = mix(wall, vec3(.15, .14, .125) * tone, .7 * fixed_ * smoothstep(.035 + soft, .012, -max(in_.x, in_.y)));
+    }
+    // The gutter has a leak. Below it a pale wall is black with soot, a dark one is white with lime from the mortar, and both are green where they never dry.
+    if (own2_ < .5) {
+      float at_ = f.x - margin - own3_ * (wide - 2. * margin), down_ = high - f.y, long_ = 5. + 9. * own_;
+      float thread_ = noise(vec3(f.x * 7., f.y * .3, seed * 70.)), width_ = .38 + .07 * down_;
+      float run_ = smoothstep(width_ * (.5 + thread_), width_ * .2, abs(at_)) * smoothstep(long_ * (.6 + .6 * thread_), long_ * .2, down_);
+      wall = mix(wall, (dot(bricks(vHouse.z), vec3(.33)) > .06 ? vec3(.011, .011, .010) : vec3(.17, .165, .15) * (.4 + thread_)) * tone, run_ * .8);
+      wall = mix(wall, vec3(.040, .056, .022), run_ * .65 * smoothstep(.45, .7, thread_));
+    }
+    // Smoke and steam from the workshops blacken the wall over their windows.
+    if (ground && works && lit > .5) wall *= 1. - .6 * smoothstep(1.7, .1, y - o.z) * step(o.z, y) * smoothstep(o.x + .25, o.x * .3, abs(x) + .25 * noise(vec3(f * 2.3, 4.)));
+  }
   float inside = smoothstep(soft, -soft, hole);
   // Dressed stone around it, bright where rain runs off the sill, and a stain under that.
   float trim_ = style == 6 ? 0. : smoothstep(.17 + soft, .17 - soft, hole) * (style == 2 || sealed ? .35 : 1.);
