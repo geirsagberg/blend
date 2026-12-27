@@ -24,7 +24,7 @@ const [FOOT, HEAD] = [8, 5];
 const own = {
   uTop: { value: SHAFT.top },
   uFoot: { value: SHAFT.foot },
-  uFlame: { value: Array.from({ length: NEAR }, () => new THREE.Vector3(0, 1e4, 0)) },
+  uFlame: { value: Array.from({ length: NEAR }, () => new THREE.Vector4(0, 1e4, 0, 0)) },
   /** How far down in the street the eye is, from 0 above the roofs to 1. */
   uDeep: { value: 0 },
 };
@@ -67,7 +67,7 @@ const MIRROR_VERTEX = /* glsl */ `
 out vec3 vAt; out float vDeep;
 void main() { vAt = position; vec4 v = viewMatrix * vec4(position, 1.); vDeep = -v.z; gl_Position = projectionMatrix * v; }`;
 const MIRROR_FRAGMENT = /* glsl */ `
-in vec3 vAt; in float vDeep; uniform vec3 uFlame[${NEAR}];
+in vec3 vAt; in float vDeep; uniform vec4 uFlame[${NEAR}];
 /** Light from one point, off a surface of small ripples that lean every way. */
 float glint(vec3 to, vec3 eye, vec2 lean, float spread) {
   vec3 h = normalize(to) + eye; vec2 s = h.xz / h.y - lean;
@@ -90,10 +90,10 @@ void main() {
   float film = seam * (.35 + .65 * other) * (.45 + .75 * noise(vec3(vAt.xz * .9, 7.)));
   vec3 sum = vec3(0.);
   for (int i = 0; i < ${NEAR}; i++) {
-    vec3 to = uFlame[i] - vAt; float d = length(to);
-    if (d > 40.) continue;
+    vec3 to = uFlame[i].xyz - vAt; float d = length(to);
+    if (d > 40. || uFlame[i].w <= 0.) continue;
     float facing = .05 + .95 * pow(1. - max(0., dot(eye, normalize(normalize(to) + eye))), 4.);
-    sum += vec3(1., .52, .16) * glint(to, eye, lean, .0036) * facing * (1. - d / 40.) * 15.;
+    sum += vec3(1., .52, .16) * glint(to, eye, lean, .0036) * facing * (1. - d / 40.) * 15. * uFlame[i].w;
   }
   sum *= uLampPower;
   // The shaft is a long light, taken a piece at a time.
@@ -389,8 +389,10 @@ export async function drawMarketStreet(): Promise<Drawing> {
       flamesMesh.visible = deep && flamesBox.distanceToPoint(eye) < 90;
       for (const { mesh, box } of splashes) mesh.visible = raining && box.distanceToPoint(eye) < 60;
       for (const { mesh, box } of glints) mesh.visible = wet && box.distanceToPoint(eye) < 45;
-      const near = [...LANTERNS].sort((a, b) => a.distanceToSquared(eye) - b.distanceToSquared(eye)).slice(0, NEAR);
-      own.uFlame.value.forEach((flame, i) => near[i] && flame.copy(near[i]));
+      // The one after the last is where they fade out, so none comes or goes at once.
+      const near = LANTERNS.map((at) => ({ at, away: at.distanceTo(eye) })).sort((a, b) => a.away - b.away).slice(0, NEAR + 1);
+      const edge = near[NEAR]?.away ?? 99;
+      own.uFlame.value.forEach((flame, i) => near[i] && flame.set(near[i].at.x, near[i].at.y, near[i].at.z, THREE.MathUtils.smoothstep(edge - near[i].away, 0, 7)));
     },
   };
 }
