@@ -40,11 +40,13 @@ T slows the game to a half and then a quarter, to catch what is over in a blink.
 
 ### Frame costs
 
-`bun run capture --profile` measures a spot or every view of a place, and `--slowest` finds the spots worth measuring.
+`bun run capture --profile` measures a spot, every view of a place, or a list from `--views`, and `--slowest` finds the spots worth measuring.
 
 - `saves` is how much faster a frame gets without a pass. The passes overlap on the graphics card, so together they save more than a whole frame. Without `world` there are no shadows either.
-- With plain materials, what is missing is the cost of coloring the world: the shaders in [`paint.ts`](game/look/paint.ts), and how much of the picture they cover.
-- With hardly any pixels, what is left is mostly the cost of handing over the draws. The processor does that while the graphics card works, so it only slows a frame down when it takes longer than the rest.
+- `live` runs the game at the spot, including movement, animation and uploads. The other timings redraw a frozen frame.
+- `tiny` reduces each screen dimension by 20. Geometry and shadows still cost time.
+- At that size, `one triangle` caps each draw at one triangle. `shared material` also replaces the world materials with one plain material. `single pass` then draws the world once, including foliage once. These comparisons include changes in sorting and shader work.
+- `plain materials` draws that single world pass at full size with all its geometry. The processor and graphics card work in parallel, so the differences do not add up.
 - `script` is the time of the processor. `game` is movement, animation and everything else before the drawing starts.
 - Shadows are made in every other frame, and their numbers are averages.
 - Below the passes stand the models with the most triangles in view. Those named `all` are merged by surface.

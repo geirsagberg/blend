@@ -135,7 +135,8 @@ async function start() {
       game.resize(width, height, view.fov);
       if (view.at !== undefined) game.player.time = view.at - 61 / FPS;
       look(view, 40, 1);
-      return game.profile();
+      const frozen = game.profile();
+      return { ...frozen, live: look(view, 4, 40) };
     },
     /** The same moment in every weather, side by side. */
     async compare(at: number, width: number, height: number) {

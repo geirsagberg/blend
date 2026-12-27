@@ -6,7 +6,7 @@
 //   bun run capture --speed 2,12,18          frame times
 //   bun run capture --slowest 10             the views in the whole game that take longest
 //   bun run capture --missing 24             solid things that are not drawn, seen from spots this many meters apart, the widest first
-//   bun run capture --profile --stand 0,40,10 --yaw 0 --pitch 0    what each pass and model costs there. With --place, in every view of a place.
+//   bun run capture --profile --stand 0,40,10 --yaw 0 --pitch 0    what each pass and model costs there. With --place or --views, profile each view.
 //   bun run capture --compare leap,street --out folder   every weather side by side, one sheet per view
 //   bun run capture --place harbor --out folder   every view of a place, beside its painting, with its frame time. `--place all` goes through every place.
 //   bun run capture --around harbor --out folder   sheets of what Pim sees at eye level, all over a place. `city` is what lies between the places.
@@ -83,9 +83,10 @@ if (values.map) {
   await page.goto(address());
   const place = PLACES.find(({ name }) => name === values.place);
   const spot: View = { stand: (values.stand ?? "").split(",").map(Number) as View["stand"], yaw: Number(values.yaw ?? 0), pitch: Number(values.pitch ?? 0), weather: (values.weather as WeatherName) ?? "clear" };
-  for (const [name, view] of Object.entries(place?.views ?? { [values.stand ?? ""]: spot })) {
-    const { each, tiny, plain, size, card, passes, heaviest } = await page.evaluate(async ([view, w, h]) => (await window.ready).profile(view, w, h), [view, width, height] as const);
-    console.log(`\n${name}  ${each.toFixed(1)} ms, ${tiny.toFixed(1)} with hardly any pixels, ${plain.toFixed(1)} with plain materials  ${size.join("x")}  ${card}\n${costTable(passes)}\n`);
+  const views: View[] | Record<string, View> = values.views ? await Bun.file(values.views).json() : place?.views ?? { [values.stand ?? ""]: spot };
+  for (const [name, view] of Object.entries(views)) {
+    const { each, live, submission, shared, single, tiny, plain, size, card, passes, heaviest } = await page.evaluate(async ([view, w, h]) => (await window.ready).profile(view, w, h), [view, width, height] as const);
+    console.log(`\n${name}  ${each.toFixed(1)} ms frozen, ${live.toFixed(1)} live, ${tiny.toFixed(1)} tiny, ${submission.toFixed(1)} one triangle, ${shared.toFixed(1)} shared material, ${single.toFixed(1)} single pass, ${plain.toFixed(1)} with plain materials  ${size.join("x")}  ${card}\n${costTable(passes)}\n`);
     for (const { name, draws, triangles } of heaviest) console.log(`${(triangles / 1000).toFixed(0).padStart(6)}k triangles  ${String(draws).padStart(4)} draws  ${name}`);
   }
 } else if (values.place) {

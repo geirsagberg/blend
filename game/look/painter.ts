@@ -294,6 +294,7 @@ export class Painter {
   private fresh = true;
   private shaded = false;
   private aways = new Map<THREE.Mesh, number>();
+  private splitPlain = false;
   private foliage: { mesh: THREE.Mesh; color: THREE.Material; depth: THREE.Material }[] | null = null;
   /** How far the nearest train moved since the last frame. */
   readonly carried = new THREE.Vector3();
@@ -524,7 +525,7 @@ export class Painter {
           }
         });
       }
-      if (scene.overrideMaterial) {
+      if (scene.overrideMaterial && !this.splitPlain) {
         const { mask: worldMask } = eye.layers;
         eye.layers.enable(FOLIAGE_LAYER);
         eye.layers.enable(LATE_LAYER);
@@ -596,7 +597,7 @@ export class Painter {
   profile(draw: () => void) {
     const { width, height } = this.renderer.getSize(new THREE.Vector2());
     const { costs } = this;
-    const gl = this.renderer.getContext();
+    const gl = this.renderer.getContext() as WebGL2RenderingContext;
     /** Waits until the graphics card has drawn everything, also what never reaches the screen when a pass is left out. */
     const finish = () => {
       this.renderer.readRenderTargetPixels(this.targets[1], 0, 0, 1, 1, new Uint16Array(4));
@@ -623,12 +624,31 @@ export class Painter {
     const each = time();
     this.resize(Math.round(width / 20), Math.round(height / 20));
     const tiny = time();
-    this.resize(width, height);
+    // Keep the same render lists and state changes, but submit at most one triangle per call.
+    const { drawArrays, drawElements, drawArraysInstanced, drawElementsInstanced } = gl;
     const plainMaterial = new THREE.MeshStandardMaterial();
     plainMaterial.onBeforeCompile = (shader) => {
       shader.fragmentShader = `layout(location = 1) out highp vec4 outData;\n${shader.fragmentShader.replace("#include <dithering_fragment>", "outData = vec4(0., 0., 0., 1.);")}`;
     };
+    let submission, shared, single;
+    try {
+      gl.drawArrays = (mode, first, n) => drawArrays.call(gl, mode, first, Math.min(n, 3));
+      gl.drawElements = (mode, n, type, offset) => drawElements.call(gl, mode, Math.min(n, 3), type, offset);
+      gl.drawArraysInstanced = (mode, first, n, instances) => drawArraysInstanced.call(gl, mode, first, Math.min(n, 3), Math.min(instances, 1));
+      gl.drawElementsInstanced = (mode, n, type, offset, instances) => drawElementsInstanced.call(gl, mode, Math.min(n, 3), type, offset, Math.min(instances, 1));
+      submission = time();
+      this.scene.overrideMaterial = plainMaterial;
+      this.splitPlain = true;
+      shared = time();
+      this.splitPlain = false;
+      single = time();
+    } finally {
+      Object.assign(gl, { drawArrays, drawElements, drawArraysInstanced, drawElementsInstanced });
+      this.splitPlain = false;
+      this.scene.overrideMaterial = null;
+    }
     this.scene.overrideMaterial = plainMaterial;
+    this.resize(width, height);
     const plain = time();
     // With one material for everything, the whole world is in a single list.
     const heaviest = new Map<string, { draws: number; triangles: number }>();
@@ -656,6 +676,9 @@ export class Painter {
       size: [width, height],
       each,
       tiny,
+      submission,
+      shared,
+      single,
       plain,
       passes,
       heaviest: [...heaviest].map(([name, sum]) => ({ name, ...sum })).sort((a, b) => b.triangles - a.triangles).slice(0, 20),
