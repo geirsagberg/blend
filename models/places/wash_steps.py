@@ -83,10 +83,11 @@ def hall():
         # The slab rests on a pair of shoulders where it projects over the lane.
         if (x, y) in (FRONT, BACK):
             p.at(x, y, rz=TURN)
-            for depth, z, h in ((1.45, 8.9, 1.4), (2.25, 10, .8), (3.45, 10.8, .8), (5.4, 11.6, 1)):
-                p.box((0, -depth / 2, z), (1.22, depth, h), "boards")
-            p.beam((0, -.8, 8), (0, -5.15, 11.75), .46, "girder")
-            p.box((0, -5, 11.94), (1.46, .92, .32), "riveted")
+            for wide, side in ((1.1, [(0, 7.9), (.95, 7.9), (5.3, 11.05), (5.3, 11.58), (0, 11.58)]), (1.3, [(0, 11.58), (5.42, 11.58), (5.42, 12.1), (0, 12.1)])):
+                n = len(side)
+                p.add([(x * wide / 2, -out, z) for x in (-1, 1) for out, z in side],
+                      [tuple(range(n)), tuple(reversed(range(n, 2*n)))] + [(k, k+n, (k+1)%n+n, (k+1)%n) for k in range(n)], "boards")
+            p.box((0, -.95, 7.82), (1.3, .5, .2), "capital")
     for z, spring, rise in ((22.4, 18.2, 3.4), (12.1, 7.5, 3.6)):
         for a, b in ((31.6, 37.4), (37.4, 46.2)):
             arch(p.at((a + b) / 2, 140), b - a - 1.6, spring, rise, z, .5)
@@ -100,8 +101,12 @@ def hall():
         p.box((x, -.44, 20.85), (.23, 1.32, 3.1), "girder")
         p.box((x, -1.1, 20.85), (.36, .12, 3.12), "riveted")
         rivet(p, [(x, -1.165, z) for z in (19.45, 19.74, 21.7, 22.17)], (0, -1, 0), .057)
-    p.box((0, -.45, 19.24), (2.14, 1.68, .32), "steel")
-    p.box((0, -.45, 19.05), (2.28, 1.78, .09), "riveted")
+    p.box((0, -.62, 19.3), (2.14, 1.2, .22), "steel")
+    for y in (-1.12, -.12):
+        p.box((0, y, 19.13), (2.2, .12, .16), "girder")
+    for x in (-.82, .82):
+        for y in (-.85, -.4):
+            p.tube([(x, y, 19.12), (x, y, 19.24)], .06, "brass", 8)
     # Flanged bearers return into the edge beam beside the stairs.
     p.at()
     for y in (127, 130.5, 133.3, 136.6, 139):
@@ -249,9 +254,10 @@ def tub(p, rng, k):
         p.tube([(x-.08, .53, 1.26), (x+.08, .53, 1.26)], .024, "livery" if x < 0 else "ceramic", 7)
     if k in (0, 2):
         draped(p, -.58, .11, -.45, .914, .22 + k*.13, .21, "cream" if k else "teal_cloth", rng)
-        p.tube([(.48, .24, 1.045), (.48, .24, .65)], .012, "wash_water", 6)
-    p.box((.51, 0, .92), (.38, 1.05, .044), "wood")
-    p.stone((.49, -.27, .979), (.08, .056, .033), "cream", seed=k, cuts=5, worn=.01)
+        p.tube([(.48, .24, 1.045), (.48, .24, .9), (.48, .24, .7)], [.017, .012, .01], "wash_spout", 9)
+        p.tube([(.48, .24, .738 - .036*k), (.48, .24, .748 - .036*k)], [.07, .02], "wash_spout", 14, caps=False)
+    p.box((.06, 0, .92), (.38, 1.05, .044), "wood")
+    p.stone((.04, -.27, .979), (.08, .056, .033), "cream", seed=k, cuts=5, worn=.01)
     for j in range(11):
         p.box((1.4, (j-5)*.128, .034), (.66, .105, .064), "wood" if j != k else "stall_pale")
     for side in (-1, 1):
@@ -324,7 +330,7 @@ def sink(p, rng):
 def laundry():
     p = Part("wash_steps_laundry")
     rng = Random(553)
-    kit.PALETTE.update(wash_water="#78958b", stall_pale="#aa8e61")
+    kit.PALETTE.update(wash_water="#78958b", wash_spout="#dfe9e6", stall_pale="#aa8e61")
     sink(p.at(46.28, 123.4, 13, rz=-pi/2), rng)
     for i, y in enumerate((138.4, 136.2, 134, 131.8)):
         tub(p.at(34.2, y, 13), rng, i)
@@ -357,7 +363,6 @@ def flight(p, x, y, low, high, run, rng):
         p.box((0, t, h-.145), (1.58, abs(dy), .28), "slab" if rng.random() > .16 else "capital")
         lip = t - .46*dy
         p.box((0, lip, h-.034), (1.56, .055, .055), "coping")
-        p.box((rng.uniform(-.12,.12), lip, h-.009), (rng.uniform(.71,1.1), .064, .018), "tread")
     for s in (-1, 1):
         a = s*.76
         p.beam((a, 0, -.18), (a, run, rise-.18), .25, "girder")
@@ -369,8 +374,9 @@ def flight(p, x, y, low, high, run, rng):
             p.box((a, t, z+.03), (.12, .12, .19), "riveted")
             p.box((a, t, z+1), (.09, .09, .065), "brass")
     # The wall carries the stringers on knee braces.
-    for i in (1, 3, 5, 7):
-        t, z, back = run*i/8, rise*i/8, 50.4-x
+    for y0 in (119.2, 123.54, 128, 132.5, 136.8):
+        t = y0-y
+        z, back = rise*t/run, 50.26-x
         p.box(((back-.88)/2, t, z-.42), (back+.88, .22, .25), "girder")
         p.box((back-.055, t, z-.98), (.12, .4, 1.63), "riveted")
         p.beam((back, t, z-1.61), (-.59, t, z-.51), .16, "steel")
@@ -379,17 +385,15 @@ def flight(p, x, y, low, high, run, rng):
 def stair():
     p = Part("wash_steps_stair")
     rng = Random(106)
-    kit.PALETTE.update(tread="#a88a55")
     for i, (a, b) in enumerate(((25, 13), (13, .65), (.65, -11.7), (-11.7, -24))):
         flight(p, 47.75 if i%2 else 49.45, 139.3 if i%2 else 116.7, b, a, -22.6 if i%2 else 22.6, rng)
     p.at()
-    for z, y, end in ((.65, 140.15, 140.9), (-11.7, 115.85, 115.1), (13, 140.15, None)):
+    for z, y, end in ((.65, 140.15, 140.9), (-11.7, 115.85, 115.1)):
         stone(p, 46.95, 50.4, y-.85, y+.85, z-.3, z, "slab", .03)
         p.box((48.65, y, z-.46), (3.56, .25, .34), "girder")
         p.beam((50.36, y, z-2.2), (47.35, y, z-.5), .24, "girder")
-        if end:
-            low_wall(p, (47, end), (50.38, end), z)
-            low_wall(p, (47, y-.8), (47, y+.8), z)
+        low_wall(p, (47, end), (50.38, end), z)
+        low_wall(p, (47, y-.8), (47, y+.8), z)
     # The laundry behind the stair. Upper glazing casts light through the flights.
     for i, (lo, hi) in enumerate(((-24, -11.7), (-11.7, .65), (.65, 13), (13, 22.4))):
         bays = [117.1, 121.3, 125.75, 130.25, 134.7, 138.9]
@@ -521,8 +525,10 @@ def hoist():
     p.at()
     p.beam((25,111,31.13), (23.78,111,31.13), .17, "girder")
     p.beam((23.78,111,31.13), (23.78,111,30.13), .14, "girder")
-    p.beam((31.6,125.8,15.32), (30.86,124.84,15.32), .17, "girder")
-    p.beam((31.6,125.8,14.52), (30.86,124.84,15.32), .1, "steel")
+    p.beam((31.9,126.2,15.32), (30.86,124.84,15.32), .17, "girder")
+    p.box((31.52,125.68,14.98), (.46,.07,1.15), "riveted")
+    rivet(p, [(x,125.64,z) for x in (31.36,31.68) for z in (14.5,15.46)], (0,-1,0), .04, "brass")
+    p.beam((31.9,126.2,14.3), (30.86,124.84,15.32), .1, "steel")
     p.beam((30.86,124.84,13), (30.86,124.84,15.32), .11, "girder")
     for x, y, z in ((23.78,111,30.13), (30.86,124.84,15.32)):
         p.at(x,y,z,rz=atan2(13.84,7.08))
@@ -572,8 +578,9 @@ def works():
                [(-6.2, 2.1, 0, 2.17, .8, "door"), (-2.5, 2.7, 1.1, 3.2, 1.3, "window"), (1.5, 2.7, 1.1, 3.2, 1.3, "window"), (5.9, 2.4, 0, 2.48, 1.1, "door")],
                [(-6.2, 2.5), (-2.1, 2.9), (2.1, 2.9), (6.2, 2.5)]),
               (29.65, 131.75, pi, 18.3,
-               [(-7, 2.5, 0, 2.6, 1.2, "door"), (-2.9, 3.3, 1, 3.2, 1.6, "window"), (1.6, 3.3, 1, 3.2, 1.6, "window"), (6.4, 2.6, 1, 3.3, 1.25, "window")],
-               [(-6.4, 3), (-2.13, 3.2), (2.13, 3.2), (6.4, 3)]))
+               # The pier of the garden stands before the brick between the door and the first window.
+               [(-7, 2.5, 0, 2.6, 1.2, "door"), (2.2, 3.3, 1, 3.2, 1.6, "window"), (6.4, 2.6, 1, 3.3, 1.25, "window")],
+               [(-6.2, 3), (2.2, 3.2), (6.4, 3)]))
     for i, (x, y, turn, length, holes, top) in enumerate(fronts):
         p.at(x,y,-24,rz=turn)
         wall(p, 0, 0, 0, -length/2, length/2, 0, 6.05, holes, .22, "brick", 482+i)
@@ -589,9 +596,16 @@ def works():
             if sill == 0:
                 lantern(p, mid+w/2+.62, 0, 2.63, 0)
                 p.emit((mid+w/2+.62,-.56,2.63), 3.2, 2.4)
-                p.box((mid,-.57,4.4), (w+.83,1.23,.105), "copper")
+                wide = w+.83
+                p.add([(mid+x*wide/2, y, z+h) for h in (0, .05) for y, z in ((0, 4.72), (-1.24, 4.36)) for x in (-1, 1)],
+                      [(0, 1, 3, 2), (4, 6, 7, 5), (0, 2, 6, 4), (1, 5, 7, 3), (2, 3, 7, 6)], "copper")
+                for k in range(8):
+                    x = mid - wide/2 + .04 + k*(wide-.08)/7
+                    p.beam((x, 0, 4.785), (x, -1.25, 4.425), .045, "copper")
+                p.tube([(mid-wide/2, -1.28, 4.35), (mid+wide/2, -1.28, 4.35)], .06, "copper", 10)
                 for side in (-1,1):
-                    p.beam((mid+side*w/2,0,5.1), (mid+side*w/2,-1.08,4.4), .046, "iron")
+                    p.beam((mid+side*w/2,0,3.75), (mid+side*w/2,-1.08,4.36), .06, "iron")
+                    p.box((mid+side*w/2,-.03,4.1), (.1,.06,.9), "iron")
     p.at()
     # The flue has a cleanout door, stays and bands to hold the hot brickwork together.
     p.at(22.53,126.68,-7.5)
@@ -620,34 +634,24 @@ def works():
 
 
 def mains():
+    """One white main climbs from the lane to the garden outside the corner pier, and a branch heats the tubs."""
     p = Part("wash_steps_mains")
     kit.PALETTE.update(close_steel="#333339")
-    def pipe(x, y, start, end, stops, arm, radius):
-        joints = [(x,y,z) for z in stops]
-        p.main(rounded_path(start + end, 1, 7), radius, "glazed", joints, 20)
-        for z in stops:
-            steam.flange(p, (x,y,z-.12), (x,y,z+.12), radius+.06)
-            if arm:
-                p.box((x+arm/2,y,z-.25), (abs(arm),.4,.16), "girder")
-                p.beam((x+arm,y,z-1.1), (x,y,z-.28), .107, "steel")
-    # Supply riser beside the office, over to the tubs, then back up to the roof.
-    pipe(38.21,125.53, [(37.21,125.53,-21.82), (38.21,125.53,-21.82)],
-         [(38.21,125.53,10.25), (33.2,125.53,10.25), (33.2,133.3,10.25)],
-         (-20.38,-16.5,-12.1,-8.36,-3.76,1.12,5.49,8.68), -.84, .41)
-    p.main(rounded_path([(33.2,133.3,13.4), (33.2,133.3,10.25), (30.04,133.3,10.25), (30.04,133.3,14)], .76),
-           .39, "glazed", [(33.2,133.3,11.7),(30.04,133.3,13.7)])
-    pipe(30.04,133.3, [(30.04,133.3,14)], [(30.04,133.3,23.6), (31.41,133.3,23.6)],
-         (14.2,18.4,22.33), .87, .39)
-    for y in (128, 132.55):
-        steam.flange(p, (33.2,y-.11,10.25), (33.2,y+.11,10.25), .46)
+    x, y = 29.6, 133.3
+    stops = (-20.6, -15.2, -9.8, -4.4, 1, 6.4, 11.8, 17.2, 22.3)
+    p.main(rounded_path([(x,y,-24.05), (x,y,23.6), (31.41,y,23.6)], .9, 8), .41, "glazed", [(x,y,z) for z in stops], 24)
+    stone(p, x-.62, x+.62, y-.62, y+.62, -24, -23.72, "capital", .05)
+    for z in stops:
+        steam.flange(p, (x,y,z-.12), (x,y,z+.12), .47)
+    # Straps hold it to the pier, between the joints.
+    for z in (-18, -7.2, 3.6, 14.4, 19.7):
+        p.tube([(x,y,z-.09), (x,y,z+.09)], .44, "iron", 20)
         for s in (-1,1):
-            p.box((33.2+s*.44,y,11.19), (.074,.12,1.91), "steel")
-    for z in (-5.9, -.8, 4.3):
-        p.box((37.49,125.53,z), (1.78,1.57,.22), "girder")
-        p.beam((37.24,125.53,z), (37.24,125.53,z-5.08), .37, "girder")
-        p.beam((37.24,125.53,z), (36.22,126.45,z+.9), .2, "girder")
-    p.beam((37.24,125.53,4.3), (37.24,125.53,12.1), .37, "girder")
-    p.at(38.21,125.53,-22.83,rz=pi/2)
+            p.box((30.3,y+s*.3,z), (1.1,.09,.16), "girder")
+        p.box((30.77,y,z), (.08,.9,.5), "riveted")
+    p.tube([(x+.35,132.3,13.22), (x+.35,133,13.22)], .13, "steel", 12)
+    p.tube(rounded_path([(x+.35,133,13.22), (x+.35,132.3,13.22), (33.2,132.3,13.22)], .2), .085, "copper", 10)
+    p.at(x,y,-22.6,rz=-pi/2)
     steam.valve(p,.41,.81)
     return p.build()
 

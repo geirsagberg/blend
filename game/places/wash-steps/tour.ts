@@ -10,12 +10,12 @@ const leap: Leg[] = [
 ];
 /** Swings from the beam over the street, and lets go over it. */
 const onward: Leg[] = [
-  { look: STREET_BEAM, hook: true, until: (p, since) => since > 3 || (!!p.rope && p.position.z < -186) },
+  { look: STREET_BEAM, hook: true, until: (p, since) => since > 3 || (!!p.rope && p.position.z < -180) },
   { look: [14, -14, -230], until: () => false },
 ];
 
 /** `release` is how many seconds Pim holds on to the hoist. */
-export const intoTheWashrooms = (release = 0.65): Leg[] => [
+export const intoTheWashrooms = (release = 0.56): Leg[] => [
   ...leap,
   { look: [35, 16, -122], until: (p) => p.position.y < 22 },
   { look: [35, 16, -122], hook: true, until: (p) => !!p.rope },

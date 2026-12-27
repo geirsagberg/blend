@@ -202,7 +202,7 @@ function layOut(tools: Tools) {
   diagonalGuard((8 + ACROSS.length()) / 2, 5.38, ACROSS.length() - 8, .08);
   diagonalGuard(.08, 3.1, .08, 4.55);
   diagonalGuard(ACROSS.length() - .08, 4.2, .08, 2.35);
-  for (const [x, z] of [[35.7, -137], [35.7, -132.9], [43.5, -118], [38.1, -121.7]]) mark(GRATE, x, FLOOR, z, .44, .45, 0, true);
+  for (const [x, z] of [[35.7, -137.3], [35.7, -132.9], [43.5, -118], [38.1, -121.7]]) mark(GRATE, x, FLOOR, z, .44, .45, 0, true);
   // Tubs stand along the edges, and the middle stays open to the sky.
   put("wash-steps-laundry", { x: 0, y: 0, z: 0 });
   for (const { x, z } of TUBS) block("glaze", boxAt(x, FLOOR + .9, z, 1.9, .9, 1));
@@ -237,9 +237,8 @@ function layOut(tools: Tools) {
   flight(tools, LANES[0], [levels[1], front], [levels[2], back]);
   flight(tools, LANES[1], [levels[2], back], [levels[3], front]);
   flight(tools, LANES[0], [levels[3], front], [levels[4], back]);
-  for (const [y, z] of [[levels[2], z0 + .85], [levels[3], z1 - .85], [FLOOR, z0 + .85]]) {
+  for (const [y, z] of [[levels[2], z0 + .85], [levels[3], z1 - .85]]) {
     block("slab", boxAt((inner + 50.4) / 2, y, z, 50.4 - inner, .3, 1.7));
-    if (y === FLOOR) continue;
     guard(47, z, .08, 1.6, y);
     guard(48.7, z + (z < -128 ? -.75 : .75), 3.4, .08, y);
   }
@@ -251,9 +250,7 @@ function layOut(tools: Tools) {
   block("brick", boxAt((w0 + w1) / 2, roof, (v0 + v1) / 2, w1 - w0, roof - GROUND, v1 - v0),
     boxAt(22.53, 5.85, -126.68, 1.98, 13.35, 1.98), boxAt(22.53, roof + .64, -126.68, 2.73, .64, 2.73));
   block("steel", boxAt(25.4, GROUND + .96, -132.5, 2.92, .96, 1.32));
-  block("glazed", boxAt(38.21, 10.63, -125.53, .85, 32.88, .85), boxAt(37.24, UNDER, -125.53, .38, UNDER - roof, .38),
-    boxAt(35.7, 10.66, -125.53, 5, .82, .82), boxAt(33.2, 10.66, -129.4, .82, .82, 7.8),
-    boxAt(31.6, 10.66, -133.3, 3.2, .82, .82), boxAt(30.04, 23.94, -133.3, .82, 14.1, .82));
+  block("glazed", boxAt(29.6, GARDEN.top - 1, -133.3, .82, GARDEN.top - 1 - GROUND, .82), boxAt(30.6, GARDEN.top - 1, -133.3, 1.6, .82, .82));
   tools.vents.push({ at: new Vector3(22.53, 5.85, -126.68), size: 2.2, rise: 7 });
   put("baths-hamper", { x: 34.3, y: GROUND, z: -132.45, turn: .1 });
   put("baths-pot", { x: 39.5, y: GROUND, z: -132.5 });
@@ -281,7 +278,7 @@ export const washSteps: Place = {
   views: {
     hall: { stand: [19, 20, -92], yaw: -0.52, pitch: -0.05, weather: "dusk" },
     walk: { stand: [43, FLOOR, -117], yaw: 0.55, pitch: 0.2, weather: "dusk" },
-    lane: { stand: [43.5, GROUND, -143], yaw: 2.55, pitch: 0.4, weather: "harvest" },
+    lane: { stand: [30, GROUND, -141], yaw: 2.95, pitch: 0.38, weather: "harvest" },
   },
   weather: "harvest",
   washing: { tubs: TUBS, sheets: [new Vector3(29, 18, -122), new Vector3(27.4, 21.5, -126)] },

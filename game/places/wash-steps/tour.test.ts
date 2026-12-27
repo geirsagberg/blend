@@ -33,7 +33,7 @@ test("Pim swings from the hoist onto the washroom floor, runs out through the ba
   expect(near(catches[0], HOIST.y)).toBe(true);
   expect(catches.some(overStreet)).toBe(true);
   const inside = path.filter(({ at }) => at.x > 33 && at.x < 47 && at.z < -124 && at.z > -139 && at.y > FLOOR - 0.1 && at.y < FLOOR + 6);
-  expect(inside.length).toBeGreaterThan(0);
+  expect(inside.some(({ grounded, at }) => grounded && Math.abs(at.y - FLOOR) < 0.1)).toBe(true);
   expect(Math.min(...inside.map(({ speed }) => speed))).toBeGreaterThan(15);
 });
 
@@ -47,6 +47,14 @@ test("Pim falls further, swings from the truss and the beam under the floor, and
   expect(out.at.x).toBeGreaterThan(38.2);
   expect(out.at.x).toBeLessThan(45.4);
   expect(out.speed).toBeGreaterThan(20);
+});
+
+test("both ways pass under the main over the street, not through it", () => {
+  for (const legs of [intoTheWashrooms(), throughTheArch()]) {
+    const under = play(legs).path.filter(({ at }) => Math.abs(at.z + 187.6) < 1.5);
+    expect(under.length).toBeGreaterThan(0);
+    expect(Math.max(...under.map(({ at }) => at.y))).toBeLessThan(8);
+  }
 });
 
 const APART = 0.05;

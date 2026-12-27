@@ -39,6 +39,9 @@ function sheets() {
   cloth.boundingSphere = new THREE.Sphere(new THREE.Vector3(34, 10, -125), 29);
   const mesh = new THREE.Mesh(cloth, [paint("wash_linen", { flaps: true }), paint("wash_stripe", { flaps: true })]);
   mesh.castShadow = true;
+  const pegs = new THREE.InstancedMesh(new THREE.BoxGeometry(.018, .1, .03), paint("wood"), 2 * count);
+  pegs.boundingSphere = cloth.boundingSphere;
+  const peg = new THREE.Matrix4();
   const { sin, PI } = Math;
   function wind(time: number) {
     // The attendants reel the sheets in to the building when it rains.
@@ -59,14 +62,18 @@ function sheets() {
             from.y + way.y * t - sag * sin(t * PI) - 0.045 * sin(u * PI) - down * (0.97 - 0.12 * gust),
             from.z + way.z * t + oz * push);
         }
+        // A peg holds each upper corner to the rope.
+        const top = index - ROWS.length * (COLUMNS + 1);
+        for (const [k, j] of [1, COLUMNS - 1].entries()) pegs.setMatrixAt(2 * n + k, peg.makeRotationY(Math.atan2(-way.z, way.x)).setPosition(position.getX(top + j), position.getY(top + j) + .01, position.getZ(top + j)));
         n++;
       }
     }
+    pegs.instanceMatrix.needsUpdate = true;
     position.needsUpdate = true;
     cloth.computeVertexNormals();
   }
   wind(0);
-  return { mesh, wind };
+  return { mesh, pegs, wind };
 }
 
 const VERTEX = /* glsl */ `
@@ -145,7 +152,8 @@ void main() {
 }`;
 
 export async function drawWashSteps(): Promise<Drawing> {
-  const { mesh, wind } = sheets();
+  const { mesh, pegs, wind } = sheets();
+  const world = new THREE.Group().add(mesh, pegs);
   const clothCenter = mesh.geometry.boundingSphere!.center;
   const { x0, x1, z0, z1 } = OPENING;
   const uniforms = { ...shared, ...view, opening: { value: new THREE.Vector4(x0, x1, z0, z1) } };
@@ -168,7 +176,7 @@ export async function drawWashSteps(): Promise<Drawing> {
   const vapor = new THREE.InstancedMesh(card, new THREE.ShaderMaterial({ ...material, vertexShader: VAPOR_VERTEX, fragmentShader: VAPOR, side: THREE.DoubleSide }), TUBS.length);
   TUBS.forEach((at, i) => vapor.setMatrixAt(i, new THREE.Matrix4().setPosition(at)));
   air.add(vapor);
-  return { world: mesh, air, update(time, eye) {
+  return { world, air, update(time, eye) {
     air.visible = eye.distanceToSquared(clothCenter) < 100 ** 2;
     if (eye.distanceToSquared(clothCenter) < 180 ** 2) wind(time);
     shaft.visible = shared.uSun.value.y > .55 && shared.uSunColor.value.x > 5;

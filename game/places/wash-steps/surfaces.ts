@@ -13,5 +13,6 @@ export const surfaces: Record<string, Surface> = {
   wash_deep: { ...tile, color: "#29465c" },
   wash_mend: { ...tile, color: "#56686e" },
   wash_water: { map: "render", tile: .52, color: "#78958b", rough: .07, bump: .32, soaked: 1.3 },
+  wash_spout: { color: "#dfe9e6", rough: .08 },
   wash_grout: { ...tile, color: "#5a6466" },
 };
