@@ -196,9 +196,16 @@ float waves(vec2 p, float fine) {
   return sum / total;
 }
 
+/** How far the view slides along a wall, and up it, for each meter behind it. \`along\` measures the wall sideways. */
+vec2 slantOn(float along, vec3 wall) {
+  vec3 side = normalize(cross(vec3(0., 1., 0.), wall + vec3(.0001, 0., 0.))), view = normalize(cameraPosition - vWorld);
+  float way = dFdx(along) * dot(side, dFdx(vWorld)) + dFdy(along) * dot(side, dFdy(vWorld)) < 0. ? -1. : 1.;
+  return vec2(dot(view, side) * way, view.y) / max(.35, abs(dot(view, wall)));
+}
+
 /** A lit room behind a window, seen at the right depth. Some have a curtain, some have someone in them. */
-vec3 room(vec2 at, vec3 view, float h) {
-  vec2 deep = at + view.xy / max(.35, abs(view.z)) * .5;
+vec3 room(vec2 at, vec2 slant, float h) {
+  vec2 deep = at - slant * .5;
   vec3 lamp = mix(vec3(1., .42, .11), vec3(1., .62, .30), fract(h * 7.3));
   float light = .35 + .85 * smoothstep(1.3, .1, length(deep - vec2(fract(h * 31.) - .5, .55)));
   float shelf = step(fract(deep.y * 1.7 + h), .06) * step(.4, fract(h * 13.));
@@ -446,9 +453,9 @@ float roof = roofed(vWorld + worldFlat * .4), falling = uRain * (1. - roof), wet
   bumpN = skinned(flatN, uv31 * vec2(1., -1.), skin31.rg * 2. - 1.);
 #elif KIND == 1 // a window, sometimes with a light on inside
   float h1 = hash(vec3(floor(vSpot.xz * .7 + .5), 3.) + vOne * 91.);
-  vec2 pane = vec2(fract((abs(flatN.x) > .5 ? vSpot.z : vSpot.x) / 1.7 + .5), fract(vSpot.y / 2.1 + .4)) * 2. - 1.;
+  vec2 pane = vec2(fract(along / 1.7 + .5), fract(vSpot.y / 2.1 + .4)) * 2. - 1.;
   float on1 = step(1. - uGlow, h1);
-  glowColor = room(pane * .85, normalize(cameraPosition - vWorld), fract(h1 * 57.)); glowColor *= uWindows; glowing = on1 * (.5 + 1.3 * fract(h1 * 131.));
+  glowColor = room(pane * .85, slantOn(along, worldFlat), fract(h1 * 57.)); glowColor *= uWindows; glowing = on1 * (.5 + 1.3 * fract(h1 * 131.));
   diffuseColor.rgb = vec3(.015, .018, .02);
 #elif KIND == 2 // a wall of windows for buildings far away, drawn at the right size for its floors
   if (abs(flatN.y) < .5) {
@@ -471,7 +478,7 @@ float roof = roofed(vWorld + worldFlat * .4), falling = uRain * (1. - roof), wet
     // Some houses are awake and some sleep, and a blind may be half down.
     float on = step(mix(.9, .6, fract(vOne * 43.)), h2) * inside * bars.x * bars.y, own2 = fract(h2 * 71.);
     on *= mix(.35, 1., own2) * mix(1., .3, step(.45, fract(h2 * 37.)) * smoothstep(-.02, .02, r.y - .1 - pane2.y * (fract(h2 * 113.) * 1.6 - .8)));
-    glowColor = room(vec2(kind2 < .7 ? r.x : (fract(r.x / 2. + .5) - .5) * 2., r.y - .1), normalize(cameraPosition - vWorld), h2) * uWindows; glowing = on * 1.9;
+    glowColor = room(vec2(kind2 < .7 ? r.x : (fract(r.x / 2. + .5) - .5) * 2., r.y - .1), slantOn(along, worldFlat), h2) * uWindows; glowing = on * 1.9;
     bumpN = normalize(mix(bumpN, flatN, inside));
   }
 #elif KIND == 3 // thin amber glass on a lattice, lit through from behind

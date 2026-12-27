@@ -204,7 +204,7 @@ export const HOUSE_WALL = /* glsl */ `
     } else {
       behind = mix(style == 6 ? vec3(.030, .036, .040) : vec3(.012, .015, .018), vec3(.030, .032, .033), bar);
       vec3 flame = works ? vec3(1., .40, .085) : mix(vec3(1., .34, .05), vec3(1., .46, .10), fract(h * 57.));
-      float shine = lit < .5 ? 0. : works ? workshopGlow(q + vec2(column * each + storey * 3., 0.), slant, fract(seed * 7. + column * .13), o.z + .55, soft) * 1.25 : dot(room(vec2(q.x, q.y - (o.y + o.z) * .5), vec3(-slant, 1.), fract(h * 57.)), vec3(.5, .5, 0.)) * (.55 + .75 * fract(h * 131.));
+      float shine = lit < .5 ? 0. : works ? workshopGlow(q + vec2(column * each + storey * 3., 0.), slant, fract(seed * 7. + column * .13), o.z + .55, soft) * 1.25 : dot(room(vec2(q.x, q.y - (o.y + o.z) * .5), slant, fract(h * 57.)), vec3(.5, .5, 0.)) * (.55 + .75 * fract(h * 131.));
       // Some have a blind half down.
       if (!works && fract(h * 37.) > .62) shine *= mix(1., .35, step(mix(o.y, o.z, fract(h * 113.)), q.y));
       // Soot gathers along the bars and in the corners. No two panes are equally clean, and a broken one is boarded over.

@@ -454,9 +454,19 @@ def kiosk():
     p.box((x1 - .06, 2.05, FLOOR + 1.12), (.2, 1.3, 2.24), "station_rib")
     p.box((x1 + .03, 2.05, FLOOR + 1.08), (.1, 1.06, 2.1), "shutter")
     p.box((x1 - .06, 4.1, FLOOR + 1.62), (.2, 1.9, 1.4), "station_rib")
-    p.box((x1 + .05, 4.1, FLOOR + 1.62), (.04, 1.66, 1.16), "amber_dim")
-    for k in (-1, 0, 1):
-        p.box((x1 + .08, 4.1 + k * .55, FLOOR + 1.62), (.05, .05, 1.16), "station_iron")
+    p.box((x1 + .05, 4.1, FLOOR + 1.62), (.02, 1.66, 1.16), "amber_dim")
+    # The window stands out as a bay, with a ticket rack, ledgers and an inkwell on its sill.
+    for z, h in ((.99, .1), (2.25, .1)):
+        p.box((x1 + .18, 4.1, FLOOR + z), (.36, 1.86, h), "station_iron")
+    for k in (-1.5, -.5, .5, 1.5):
+        p.box((x1 + .32, 4.1 + k * .56, FLOOR + 1.62), (.05, .05, 1.16), "station_iron")
+    p.box((x1 + .32, 4.1, FLOOR + 1.86), (.04, 1.7, .04), "station_iron")
+    for k in range(6):
+        p.box((x1 + .12, 3.4 + k * .16, FLOOR + 1.72), (.12, .02, .5), "wood")
+        p.box((x1 + .12, 3.8, FLOOR + 1.47 + k * .1), (.12, .82, .015), "wood")
+    for k, (wide, turn) in enumerate(((.3, .02), (.27, -.03), (.28, .01), (.22, .04))):
+        p.box((x1 + .16, 4.6 + turn, FLOOR + 1.07 + k * .055), (.2, wide, .05), ("wood", "shutter", "station_seam", "station_stone")[k])
+    p.tube([(x1 + .16, 4.28, FLOOR + 1.04), (x1 + .16, 4.28, FLOOR + 1.12), (x1 + .16, 4.28, FLOOR + 1.15)], [.05, .05, .02], "station_seam", 10)
     railing(p, [(x0 + .3, y0 - .1, top + .1), (x1 + .1, y0 - .1, top + .1), (x1 + .1, y1 + .1, top + .1), (x0 + .3, y1 + .1, top + .1)], high=.95, gap=1.1)
     # The chimney, its boiler, and a valve.
     x, y = -9.05, 2.6
