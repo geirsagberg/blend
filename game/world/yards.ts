@@ -203,7 +203,7 @@ export function groundFloors({ solid, light, lamps }: Tools) {
     .map(({ place }) => part("iron", 0, 1.6, 0.36, 1.18, 3.2, 0.42)(place));
   const low = [...route, ...solid, ...pipes].map((box) => ({ ...around(box), surface: box.surface }))
     .filter(({ min, max }) => min.y < STREET + 3 && max.y >= GROUND - 0.01);
-  const floors = new Set(["pavement", "ground", "street", "setts", "flagged"]);
+  const floors = new Set(["pavement", "ground", "street", "setts", "setts_dark", "flagged"]);
   for (const wall of fronts) {
     const { corners: [start, end], size: [wide], front, seed } = wall;
     if (start.y > STREET || front > FRONTS.store) continue;
@@ -229,7 +229,7 @@ export function groundFloors({ solid, light, lamps }: Tools) {
       const touching = near.filter(({ min, max }) => min.x < room.max.x && max.x > room.min.x && min.z < room.max.z && max.z > room.min.z);
       const floor = touching.find(({ min, max, surface }) => floors.has(surface) && max.y >= start.y && max.y <= start.y + 0.2 &&
         min.x <= room.min.x && max.x >= room.max.x && min.z <= room.min.z && max.z >= room.max.z);
-      const clear = floor && !touching.some(({ min, max }) => max.y > floor.max.y + 0.04 && min.y < floor.max.y + 3);
+      const clear = floor && !touching.some(({ min, max }) => max.y > floor.max.y + 0.01 && min.y < floor.max.y + 3);
       if (clear && left === 0 && i >= Math.floor(count / 2) && each >= 2.1) {
         const kind = front === FRONTS.blind ? "cellar" : front === FRONTS.homes || each < 3 ? "home" :
           each >= 3.45 && (front === FRONTS.store || seed < 0.35) ? "shutter" : "works";
