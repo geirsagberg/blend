@@ -1,5 +1,5 @@
 // The hills on both sides of the valley, as plain data: the shape of the land, and the homes, walls, roads and woods on it. No rendering here.
-// Around a place the ground returns to a plain slope, or runs on from the place's own land. `hills.draw.ts` draws the ground.
+// Around a place the ground returns to a plain slope, or runs on from the place's own land. `land.ts` makes the ground solid, and `hills.draw.ts` draws it.
 import { MathUtils, Matrix4, Quaternion, Vector3 } from "three";
 import type { Tools } from "./city";
 import { type Box, GROUND, QUAY, WATER, fromBranch, shapedLand, tunnelUnder } from "./level";
@@ -107,27 +107,6 @@ export function layOutHills({ build, trim, put, solid }: Tools) {
   const taken: [number, number, number][] = PLACES.flatMap(({ outside }) => outside ?? []);
   const isFree = (x: number, z: number, room: number) => taken.every(([tx, tz, r]) => Math.hypot(tx - x, tz - z) > r + room);
   const wild = (x: number, z: number, room = 4) => !placeAt(x, z, room, room) && fromBranch(x, z) > room + 7;
-
-  // What can be touched is made of slabs that follow the land, smaller where it bends, along the edge of a place, and where someone may come close.
-  const slab = (x: number, z: number, size: number) => {
-    const [w, e, n, s] = [groundAt(x - size / 2, z), groundAt(x + size / 2, z), groundAt(x, z - size / 2), groundAt(x, z + size / 2)];
-    const bend = Math.max(Math.abs(groundAt(x, z) - (w + e) / 2), Math.abs(groundAt(x, z) - (n + s) / 2));
-    if (placeAt(x, z, size / 2, size / 2) ? size > 2 : bend > 1.1 && size > (Math.abs(x) < FOOT + 70 ? 4 : 8)) {
-      for (const dx of [-1, 1]) for (const dz of [-1, 1]) slab(x + (dx * size) / 4, z + (dz * size) / 4, size / 2);
-      return;
-    }
-    if (placeAt(x, z) && !placeAt(x, z)?.hilly) return;
-    if (Math.max(w, e, n, s) < WATER - 1) return;
-    const up = new Vector3((w - e) / size, 1, (n - s) / size).normalize();
-    const turn = new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), up);
-    // Over a tunnel the ground is thinner.
-    const deep = Math.max(0.6, Math.min(10, Math.min(w, e, n, s) - tunnelUnder(x, z, size)));
-    const half = new Vector3(size / 2 / Math.max(0.5, Math.hypot(up.y, up.z)) + 0.8, deep / 2, size / 2 / Math.max(0.5, Math.hypot(up.y, up.x)) + 0.8);
-    solid.push({ center: new Vector3(x, (w + e + n + s) / 4, z).addScaledVector(up, -half.y), half, turn, surface: "hillside" });
-  };
-  for (const side of [-1, 1]) for (const [from, to, size] of [[FOOT - 4, FOOT + 60, 8], [FOOT + 60, LAND.out, 16]])
-    for (let out = from; out < to; out += size) for (let z = LAND.up; z > LAND.down; z -= size) slab(side * (out + size / 2), z - size / 2, size);
-  for (let x = 4 - FOOT; x < FOOT - 4; x += 16) for (let z = HEAD - 16; z < LAND.up; z += 16) slab(x + 8, z + 8, 16);
 
   /** The line that keeps to one height along a hill, or climbs from `y0` to `y1`, evened out over the gullies. */
   const trace = (side: number, z0: number, z1: number, y0: number, y1 = y0) => {

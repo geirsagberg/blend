@@ -3,7 +3,8 @@ import { Quaternion, Vector3 } from "three";
 import { type Hold, city } from "../world/city";
 import { type Buoy, FLOAT_LINE, chimneyUnder, createBuoys, floats, jolt, onFloat, stepBuoy } from "../world/floats";
 import { type Box, START_POSITION, WATER, orchardLine, route } from "../world/level";
-import { FIRST_CAR, carVelocity, moveTrains, near, solids } from "../world/solids";
+import { insideHill, landAt } from "../world/land";
+import { FIRST_CAR, HILL, carVelocity, moveTrains, near, solids } from "../world/solids";
 import { overlap } from "./overlap";
 import { STAIRS, raycast } from "./solid";
 
@@ -153,6 +154,8 @@ const wish = new Vector3();
 const push = new Vector3();
 const flat = new Vector3();
 const normal = new Vector3();
+/** Where the step began. */
+const came = new Vector3();
 const probe = new Vector3();
 const scratch = new Vector3();
 const before = { center: new Vector3(), turn: new Quaternion() };
@@ -547,7 +550,40 @@ function letGo(p: Player) {
   p.events.push({ kind: "release", speed });
 }
 
+/** Keeps the feet on the land of the hills. They follow it as a point, so they glide over the edges between its triangles. */
+function meetLand(p: Player) {
+  const depth = landAt(p.position.x, p.position.z, normal) - p.position.y;
+  if (!(depth > 0)) return false;
+  if (depth > 1.5 || (depth > FEEL.stepHeight && Number.isNaN(landAt(came.x, came.z)))) return meetBank(p);
+  const into = p.velocity.dot(normal);
+  if (normal.y > FLOOR) {
+    p.position.y += depth;
+    if (into < 0) p.velocity.y -= into / normal.y;
+  } else {
+    p.position.addScaledVector(normal, depth * normal.y);
+    if (into < 0) p.velocity.addScaledVector(normal, -into);
+    p.wall.copy(normal).setY(0).normalize();
+  }
+  return true;
+}
+
+/** Where the hill is cut off, its side is a wall along x or along z. Under a tunnel it is a floor. */
+function meetBank(p: Player) {
+  const { x, y, z } = p.position;
+  if (!insideHill(x, y, z)) return false;
+  for (const axis of ["x", "z", "y"] as const) {
+    if (insideHill(axis === "x" ? came.x : x, axis === "y" ? came.y : y, axis === "z" ? came.z : z)) continue;
+    normal.set(0, 0, 0)[axis] = Math.sign(came[axis] - p.position[axis]);
+    p.position[axis] = came[axis];
+    p.velocity[axis] = 0;
+    if (axis !== "y") p.wall.copy(normal);
+    return true;
+  }
+  return false;
+}
+
 function collide(p: Player) {
+  came.copy(p.position).addScaledVector(p.velocity, -STEP);
   const wasGrounded = p.grounded;
   const falling = p.velocity.y - p.ground.y;
   let floor = -1;
@@ -582,6 +618,10 @@ function collide(p: Player) {
         }
       }
     }
+    if (meetLand(p)) {
+      touched = true;
+      if (normal.y > FLOOR) floor = HILL;
+    }
     if (!touched) break;
   }
   // Stay on the floor over small drops and the seams between train cars.
@@ -593,7 +633,10 @@ function collide(p: Player) {
       // On a slope the feet go down all the time.
       const down = drop > 0.45 && isFlat(solids[hit.box]);
       const edge = down ? restsOn(p) : -1;
-      const rise = edge < 0 ? 0.4 - drop : solids[edge].center.y + solids[edge].half.y - p.position.y;
+      // The feet are round, so on a slope they rest a little above the spot right under them.
+      const lean = hit.box === HILL ? 1 : scratch.copy(UP).applyQuaternion(solids[hit.box].turn).y;
+      const round = lean > FLOOR ? RADIUS * (1 / lean - 1) : 0;
+      const rise = edge < 0 ? 0.4 - drop + round : solids[edge].center.y + solids[edge].half.y - p.position.y;
       p.position.y += rise;
       if (down && Math.abs(rise) > 0.02) p.events.push({ kind: "curb", rise });
       floor = edge < 0 ? hit.box : edge;
@@ -723,6 +766,9 @@ function startVault(p: Player) {
   const over = !high && depth < 1.5;
   const pace = Math.max(high ? 4.2 : 6, speed * (high ? 0.7 : 0.98));
   const distance = over ? ahead + depth + RADIUS + 0.25 : edge + RADIUS + 0.45;
+  // Where the hill is cut off, a ledge below its top leads into the hill.
+  probe.copy(p.position).addScaledVector(heading, distance).y += height + 1.5;
+  if (insideHill(probe.x, probe.y, probe.z)) return false;
   const car = hit.box >= FIRST_CAR ? hit.box : -1;
   const hand = p.position.clone().addScaledVector(heading, edge + 0.14);
   hand.y += height;

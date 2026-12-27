@@ -2,7 +2,8 @@
 import { Vector3 } from "three";
 import { SURFACES } from "../look/surfaces";
 import { city } from "../world/city";
-import { type Box, GROUND, STEAM, TRACK_LENGTH, alongTrack, branch, orchardLine, route } from "../world/level";
+import { landAt, xs, zs } from "../world/land";
+import { type Box, GROUND, STEAM, TRACK_LENGTH, WATER, alongTrack, branch, orchardLine, route } from "../world/level";
 import { PLACES } from "../places";
 import { type Entry, type Painting, places, spots } from "./places";
 
@@ -32,7 +33,14 @@ function flatten({ center, half, turn, surface }: Box): Shape {
 }
 /** The land lies under everything, however high its hills reach. */
 const isLand = ({ surface }: Shape) => surface === "hillside" || surface === "ground";
-const shapes = [...route, ...city.solid].map(flatten).sort((a, b) => Number(isLand(b)) - Number(isLand(a)) || a.top - b.top);
+const hills = zs.slice(1).flatMap((z1, k) => xs.slice(1).flatMap((x1, i): Shape[] => {
+  const [x0, z0] = [xs[i], zs[k]];
+  const top = landAt((x0 + x1) / 2, (z0 + z1) / 2);
+  if (x1 < LEFT || x0 > RIGHT || z1 < TOP || z0 > BOTTOM || !(top > WATER)) return [];
+  // The squares overlap a little, so that no seams show.
+  return [{ outline: [[x0, z0], [x1 + 0.4, z0], [x1 + 0.4, z1 + 0.4], [x0, z1 + 0.4]], top, bottom: top, surface: "hillside" }];
+}));
+const shapes = [...hills, ...[...route, ...city.solid].map(flatten)].sort((a, b) => Number(isLand(b)) - Number(isLand(a)) || a.top - b.top);
 const trees = [...city.spots].filter(([name]) => /tree|bush|oak|wood/.test(name)).flatMap(([name, all]) => all.map(({ elements: e }) => ({ x: e[12], y: e[13], z: e[14], size: name === "bush" ? 0.9 : 2.6 })));
 
 const shade = (color: string, light: number) => {

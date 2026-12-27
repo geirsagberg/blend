@@ -5,7 +5,9 @@ import { WEATHERS, type WeatherName, createForecast, rainIn, weatherFrom } from 
 import { type Input, type Player, STEP, createPlayer, step } from "../movement/player";
 import { soundtrack } from "../sound/sound";
 import { Vector3 } from "three";
-import { STEAM } from "../world/level";
+import { LAND } from "../world/hills";
+import { landAt } from "../world/land";
+import { GROUND, STEAM } from "../world/level";
 import { PLACES, placeAt } from "../places";
 import type { View } from "../places/place";
 import { FIRST_CAR, solids } from "../world/solids";
@@ -184,6 +186,10 @@ async function start() {
         if (Math.min(half.x, half.z) < 2.5) continue;
         const square = `${Math.round(x / 60)},${Math.round(z / 60)}`;
         if (y + half.y > (roofs.get(square)?.y ?? -Infinity)) roofs.set(square, new Vector3(x, y + half.y, z));
+      }
+      for (let x = -390; x < LAND.out; x += 60) for (let z = LAND.down + 30; z < LAND.up; z += 60) {
+        const top = landAt(x, z);
+        if (top > GROUND) roofs.set(`land ${x},${z}`, new Vector3(x, top, z));
       }
       for (const roof of roofs.values()) if (spots.every((spot) => spot.distanceTo(roof) > 30)) spots.push(roof);
       const views = spots.flatMap((spot) => {

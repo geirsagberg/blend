@@ -1,19 +1,23 @@
 // Everything Pim can touch at a moment in time: the route, the city around it, and the trains.
 import { Quaternion, Vector3 } from "three";
 import { city } from "./city";
+import { hill } from "./land";
 import { type Box, CARS, CAR_HALF, TRAINS, placeCar, route } from "./level";
 
 const cars: Box[] = Array.from({ length: TRAINS * CARS }, () => ({ center: new Vector3(), half: CAR_HALF, turn: new Quaternion(), surface: "train" }));
-/** The route comes first and the cars last, so an index says which of them a box belongs to and stays the same from step to step. */
-export const solids: Box[] = [...route, ...city.solid, ...cars];
+/** The route comes first and the cars last, so an index says which of them a box belongs to and stays the same from step to step.
+ * Just before the cars comes the land of the hills. */
+export const solids: Box[] = [...route, ...city.solid, hill, ...cars];
 export const FIRST_CAR = solids.length - cars.length;
+/** The land of the hills, which has a shape of its own in `land.ts`. `near` leaves it out. */
+export const HILL = FIRST_CAR - 1;
 
 // What stands still is sorted into squares on the map, so a question about one spot only looks at what is near it.
 const CELL = 12;
 const key = (x: number, z: number) => (x + 500) * 1000 + z + 500;
 const cells = new Map<number, number[]>();
 const side = new Vector3();
-for (let index = 0; index < FIRST_CAR; index++) {
+for (let index = 0; index < HILL; index++) {
   const { center, half, turn } = solids[index];
   let [wide, deep] = [0, 0];
   for (const axis of ["x", "y", "z"] as const) {

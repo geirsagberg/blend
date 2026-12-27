@@ -1,21 +1,9 @@
 // Draws the ground of the hills, and the far shores of the estuary.
 import * as THREE from "three";
 import { paint } from "../look/paint";
-import { HEAD, LAND, groundAt, woodsAt } from "./hills";
-import { GROUND, MOUTHS, WATER } from "./level";
-import { PLACES } from "../places";
-
-/** Lines of a grid from `from` to `to` that also run along the edges of every place, so that its land fits in exactly. */
-function lines(stops: [number, number][], from: number, edges: number[]) {
-  const out = [from];
-  for (const [to, step] of stops) {
-    const start = out[out.length - 1];
-    const count = Math.round(Math.abs(to - start) / step);
-    for (let i = 1; i <= count; i++) out.push(start + ((to - start) * i) / count);
-  }
-  const [low, high] = [Math.min(...out), Math.max(...out)];
-  return [...new Set([...out.filter((v) => edges.every((edge) => Math.abs(edge - v) > 0.8)), ...edges.filter((v) => v > low && v < high)])].sort((a, b) => a - b);
-}
+import { woodsAt } from "./hills";
+import { cutsAcross, floorAt, height, ofPlace, xs, zs } from "./land";
+import { MOUTHS, WATER } from "./level";
 
 /** Gives the land its paint. Only what lies close to the mouth of a tunnel pays for making way there. */
 export function dig(land: THREE.BufferGeometry) {
@@ -36,11 +24,6 @@ export function dig(land: THREE.BufferGeometry) {
 /** The ground, in stretches along the valley so that those out of view cost nothing. */
 export function drawHills() {
   const group = new THREE.Group();
-  const outward = lines([[134, 2.4], [262, 3.2], [LAND.out, 11]], 104, PLACES.flatMap(({ area: [x0, x1] }) => [Math.abs(x0), Math.abs(x1)]));
-  const middle = Array.from({ length: 25 }, (_, i) => (i / 12 - 1) * 104).slice(1, -1);
-  const xs = [...outward.map((x) => -x).reverse(), ...middle, ...outward];
-  const zs = lines([[-480, 3.2], [LAND.down, 4.5]], HEAD, PLACES.flatMap(({ area: [, , z0, z1] }) => [z0, z1])).concat(lines([[LAND.up, 9]], HEAD, []).slice(1));
-  const height = zs.map((z) => xs.map((x) => groundAt(x, z)));
   /** How closed-in a spot is by the land around it: 0 in a gully, 1 on a spur. */
   const open = (i: number, k: number) => {
     let sum = 0;
@@ -53,8 +36,6 @@ export function drawHills() {
     }
     return THREE.MathUtils.clamp(0.62 - (sum / count) * 1.5, 0, 1);
   };
-  /** Whether a place draws the land of a spot itself. */
-  const ofPlace = (x: number, z: number) => PLACES.some(({ hilly, area: [x0, x1, z0, z1] }) => !hilly && x > x0 && x < x1 && z > z0 && z < z1);
   const CHUNK = 40;
   for (let from = 0; from < zs.length - 1; from += CHUNK) for (const half of [0, 1]) {
     const [i0, i1] = half ? [xs.length >> 1, xs.length - 1] : [0, xs.length >> 1];
@@ -76,11 +57,10 @@ export function drawHills() {
       if (k === to || i === i1) continue;
       const [cx, cz] = [(x + xs[i + 1]) / 2, (z + zs[k + 1]) / 2];
       if (ofPlace(cx, cz)) continue;
-      const floor = (cz < -470 ? WATER : GROUND) - 5;
+      const floor = floorAt(cz);
       if (Math.max(height[k][i], height[k][i + 1], height[k + 1][i], height[k + 1][i + 1]) < floor) continue;
       const at = (k - from) * wide + i - i0;
-      // The shorter diagonal follows ledges better.
-      if (Math.abs(height[k][i] - height[k + 1][i + 1]) < Math.abs(height[k][i + 1] - height[k + 1][i])) index.push(at, at + wide, at + wide + 1, at, at + wide + 1, at + 1);
+      if (cutsAcross(i, k)) index.push(at, at + wide, at + wide + 1, at, at + wide + 1, at + 1);
       else index.push(at, at + wide, at + 1, at + 1, at + wide, at + wide + 1);
       // Where a place takes over, the land ends in a bank, so that nobody sees in under it.
       const corners = [[i, k], [i, k + 1], [i + 1, k + 1], [i + 1, k]];

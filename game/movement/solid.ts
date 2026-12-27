@@ -1,7 +1,8 @@
 // Geometry queries against the level's boxes.
 import { Quaternion, Vector3 } from "three";
 import type { Box } from "../world/level";
-import { near, solids } from "../world/solids";
+import { landAlong } from "../world/land";
+import { HILL, near, solids } from "../world/solids";
 
 /** Slopes to run up, never to climb over. */
 export const STAIRS = new Set(["stair", "steel_stair"]);
@@ -50,5 +51,8 @@ export function raycast(origin: Vector3, direction: Vector3, length: number, hit
     best = enter;
     if (hit) hit.box = index;
   }
-  return best;
+  const land = landAlong(origin, direction, Math.min(length, best));
+  if (land === Number.POSITIVE_INFINITY) return best;
+  if (hit) hit.box = HILL;
+  return land;
 }
