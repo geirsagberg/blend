@@ -58,7 +58,7 @@ async function drawParts() {
       if (!(node instanceof THREE.Mesh)) return;
       const made = (node.material as THREE.Material).name;
       const geometry = (node.geometry as THREE.BufferGeometry).clone().applyMatrix4(place.clone().multiply(node.matrixWorld));
-      add(made === "brick" ? bricks : made, kind.startsWith("entry-") ? "entry" : BIG.has(kind) ? "big" : kind.startsWith("yard-") ? "yard" : "small", place.elements[12], place.elements[14], geometry);
+      add(made === "brick" || made.startsWith("door_") ? bricks : made, kind.startsWith("entry-") ? "entry" : BIG.has(kind) ? "big" : kind.startsWith("yard-") ? "yard" : "small", place.elements[12], place.elements[14], geometry);
     });
   }
   for (const box of dressing) add(box.surface, "small", box.center.x, box.center.z, boxGeometry(box));

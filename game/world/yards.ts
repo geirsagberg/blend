@@ -210,7 +210,9 @@ export function groundFloors({ solid, light, lamps }: Tools) {
           each >= 3.45 && (front === FRONTS.store || seed < 0.35) ? "shutter" : "works";
         const [w, h] = { home: [1.2, 2.62], works: [2.1, 2.75], shutter: [2.4, 2.9], cellar: [1.35, 1.25] }[kind];
         const place = frame.clone().multiply(new Matrix4().makeTranslation(x, floor.max.y - start.y, 0));
-        props.push({ name: "entry-" + kind, place });
+        const layout = Math.floor(seed * 3);
+        const finish = ["red", "green", "tar", "blue", "gray"][Math.floor(seed * 5)];
+        props.push({ name: kind === "shutter" ? "entry-shutter" : `entry-${kind}${layout ? "-" + layout : ""}/door_${finish}`, place });
         const lamp = new Vector3(0, 3.05, 0.95).applyMatrix4(place);
         if (kind !== "cellar" && !lamps.some(({ at }) => at.distanceToSquared(lamp) < 9)) {
           props.push({ name: "house-lamp", place: place.clone().multiply(new Matrix4().makeTranslation(0, 3.38, 0)) });

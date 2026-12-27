@@ -20,7 +20,7 @@ test("Every yard entrance has a solid door and a level landing beyond its step",
   const kinds = new Set<string>();
   for (const { name, place } of props) {
     if (!name.startsWith("entry-")) continue;
-    kinds.add(name);
+    kinds.add(name.split("/")[0].split("-")[1]);
     const outside = new Vector3(0, 1, 1).applyMatrix4(place);
     const inward = new Vector3(0, 0, -1).transformDirection(place);
     expect(raycast(outside, inward, 1)).toBeCloseTo(0.85);
