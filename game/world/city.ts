@@ -12,6 +12,7 @@ import { PLACES, placeAt } from "../places";
 import type { Round } from "./people";
 import { SHAPES as COMMON, type Shape } from "./shapes";
 import { foundations, mills } from "./streets";
+import { spanStreets } from "./spans";
 import { groundFloors, layYards } from "./yards";
 
 /** The ordinary street stands here until a place takes its ground. */
@@ -812,6 +813,7 @@ function layOut() {
   buildHouses(tools, blocks);
   layYards(tools, blocks);
   groundFloors(tools);
+  spanStreets(tools);
   return tools;
 }
 

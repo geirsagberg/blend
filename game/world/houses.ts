@@ -111,7 +111,7 @@ export function buildHouses(tools: Tools, blocks: Box[], bricks?: string, ground
   }
 }
 
-function house({ build, trim, solid, vents, light, mark }: Tools, block: Box, roll: () => number, standing: { min: Vector3; max: Vector3 }[], ground: number, own?: string) {
+function house({ build, trim, solid, vents, light, mark, hold }: Tools, block: Box, roll: () => number, standing: { min: Vector3; max: Vector3 }[], ground: number, own?: string) {
   const { center, half } = block;
   const top = center.y + half.y;
   const storeys = Math.round((top - ground - 0.8) / 3.2);
@@ -355,7 +355,11 @@ function house({ build, trim, solid, vents, light, mark }: Tools, block: Box, ro
         fill("brick", x - s * 0.2, rise * 0.55, z, 0.4, rise * 0.5, run * 0.4);
         if (raised) for (const t of [-1, 1]) raise("house_coping", x - s * 0.1, rise / 2 + 0.16, z + (t * run) / 2, 0.5, 0.26, ridge + 0.1, t * pitch);
         if (raised) dress("house_coping", x - s * 0.1, rise + 0.3, z, 0.56, 0.3, 0.6);
-        if (kind === "warehouse" && !k) raise("steel", x + s * 0.75, rise * 0.72, z, 1.7, 0.24, 0.18);
+        if (kind === "warehouse" && !k) {
+          // Goods hang from this beam, and so does Pom.
+          raise("steel", x + s * 0.75, rise * 0.72, z, 1.7, 0.24, 0.18);
+          hold(here(x + s * 1.1, rise * 0.72 - 0.12, z), here(x + s * 1.55, rise * 0.72 - 0.12, z));
+        }
       }
       dress("lead", 0, rise + 0.12, z, long - 0.5, 0.14, 0.42);
       for (let x = 0.5 - long / 2; x < long / 2 - 0.25; x += 0.65) dress("lead", x, rise + 0.14, z, 0.055, 0.16, 0.45);
