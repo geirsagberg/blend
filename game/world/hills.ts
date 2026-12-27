@@ -169,13 +169,14 @@ export function layOutHills({ build, trim, put, solid }: Tools) {
       }
       for (const wall of runs) if (wall.length > 2) {
         along(wall, "drystone", 5.4, 8, high, 1);
+        along(wall, "soil", 4.84, 0.14, high + 0.055, 0.74, true);
         along(wall, "limestone", 0.5, 0.35, high + 0.3, 3.5, true);
         line(wall, 3.4);
         for (const { x, y: level, z } of wall) if (wild(x, z, 14)) {
           const top = level + high;
           const foot = x - side * (4.6 + roll());
           if (roll() < 0.62) put("hill-scrub", { x: x - side * 1.4, y: top - 0.5, z: z + roll() * 2, turn: roll() * 6, scale: 0.42 + roll() * 0.25 });
-          if (roll() < 0.4) put("hill-scrub", { x: x - side * 3.7, y: top - 0.9, z: z + roll() * 3, turn: roll() * 6, scale: 0.26 + roll() * 0.16 });
+          if (roll() < 0.4) put("hill-scrub", { x: x - side * 2.65, y: top - 0.21, z: z + roll() * 3, turn: roll() * 6, scale: 0.26 + roll() * 0.16 });
           if (roll() < 0.6) put("hill-scrub", { x: foot, y: groundAt(foot, z) - 0.3, z: z + roll() * 3, turn: roll() * 6, scale: 0.35 + roll() * 0.3 });
           if (roll() < 0.34) put("hill-oak-1", { x: x + side * 0.6, y: top - 0.4, z, turn: roll() * 6, scale: 0.42 + roll() * 0.18 });
         }

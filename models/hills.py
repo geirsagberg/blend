@@ -1,4 +1,4 @@
-"""What stands on the hills around the valley, made to be seen from 30 m and further: woods, rocks and homes."""
+"""What stands on the hills around the valley, with separate branches up close: woods, rocks and homes."""
 
 import math
 import random
@@ -9,10 +9,91 @@ from mathutils import Vector
 TAU = 2 * math.pi
 
 
-def crown(part, center, size, count, rng, mat="canopy", rings=4, sides=7, lobe=0.52, core=True):
+def roots(part, x, y, seed):
+    """The flare and exposed toes of a trunk, tapering back into the ground."""
+    rng = random.Random(seed)
+    for i in range(6):
+        a = i * 2.4 + rng.uniform(-0.3, 0.3)
+        d = Vector((math.cos(a), math.sin(a), 0))
+        foot = Vector((x, y, 0))
+        part.tube([foot + Vector((0, 0, 1.45)), foot + d * 0.46 + Vector((0, 0, 0.66)),
+                   foot + d * rng.uniform(0.85, 1.45) + Vector((0, 0, 0.2)), foot + d * 1.6 - Vector((0, 0, 0.4))],
+                  [0.19, 0.16, 0.085, 0.015], "trunk", 5, caps=False)
+
+
+def bough(part, root, center, size, mat, seed):
+    """Fork from the trunk to a billow, then out to folded sprays of leaves."""
+    rng = random.Random(seed)
+    c = Vector(center)
+    bend = Vector(root).lerp(c, 0.54) - Vector((0, 0, size[2] * 0.24))
+    radius = min(0.14, size[0] * 0.055)
+    part.tube([root, bend, c], [radius, radius * 0.72, radius * 0.38], "trunk", 5, caps=False)
+    count = max(10, int(9 * size[0] * size[2]))
+    limbs = []
+    for i in range(count):
+        z = (i + 0.5) * 2 / count - 1
+        a = i * 2.4 + rng.random() * 0.5
+        r = math.sqrt(1 - z * z)
+        d = Vector((r * math.cos(a), r * math.sin(a), z))
+        span = Vector(d[j] * size[j] for j in range(3))
+        fork = c + span * rng.uniform(0.42, 0.68)
+        # Fork from the nearest limb instead of radiating from a single knot.
+        if i % 5 == 0:
+            joint = c + span * 0.33
+            part.tube([bend.lerp(c, rng.uniform(0.58, 1)), joint], [radius * 0.33, 0.014], "trunk", 4, caps=False)
+            limbs.append(joint)
+        joint = min(limbs, key=lambda end: (end - fork).length_squared)
+        part.tube([joint, fork], [radius * 0.16, 0.006], "trunk", 3, caps=False)
+        side = Vector((-math.sin(a), math.cos(a), 0))
+        for j in (-1, 0, 1):
+            tip = c + span * rng.uniform(0.85, 1.12) + side * j * min(0.48, size[0] * 0.3)
+            along = tip - fork
+            width = min(0.41, size[0] * 0.31) * rng.uniform(0.76, 1.16)
+            across = along.cross(Vector((rng.random() - 0.5, rng.random() - 0.5, rng.random() - 0.5))).normalized() * width
+            part.spray(fork, tip, across, mat, 0.066 if part.name == "hill-scrub" else 0.105)
+
+
+def undergrowth():
+    part = Part("undergrowth")
+    rng = random.Random(32)
+    for i in range(24):
+        a = i * 2.4
+        out = Vector((math.cos(a), math.sin(a), 0))
+        width = Vector((-out.y, out.x, 0)) * rng.uniform(0.005, 0.016)
+        foot = out * rng.uniform(0, 0.085)
+        foot.z = -0.05
+        high = rng.uniform(0.12, 0.38)
+        knee = foot + out * 0.04 + Vector((0, 0, high * 0.7))
+        tip = foot + out * rng.uniform(0.08, 0.23) + Vector((0, 0, high))
+        part.add([foot - width, foot + width, knee + width * 0.62, knee - width * 0.62, tip], [(0, 1, 2, 3), (3, 2, 4)], "canopy_dry")
+    return part.build()
+
+
+def rosette():
+    part = Part("rosette")
+    for i in range(11):
+        a = i * 2.4
+        d = Vector((math.cos(a), math.sin(a), 0))
+        width = Vector((-d.y, d.x, 0)) * (0.045 - i * 0.001)
+        root = Vector((0, 0, -0.025))
+        tip = d * (0.25 - i * 0.018) + Vector((0, 0, 0.09 + i * 0.02))
+        mid = tip * 0.55 + Vector((0, 0, 0.035))
+        part.add([root, mid - width, mid + Vector((0, 0, -0.02)), mid + width, tip], [(0, 1, 2), (0, 2, 3), (1, 4, 2), (2, 4, 3)], "leaf")
+    return part.build()
+
+
+def shale():
+    part = Part("shale")
+    part.blob((0, 0, 0), (0.28, 0.19, 0.13), "limestone", 0.43, 2.3, 5, 3, 6)
+    return part.build()
+
+
+def crown(part, center, size, count, rng, mat="canopy", rings=4, sides=7, lobe=0.52, core=True, root=None):
     """A crown of foliage in billows. The game breaks up the surface and the edge into leaves."""
     c = Vector(center)
-    if core:
+    if core and root is not None:
+        rng.random()  # The far crown uses this for its solid center.
+    elif core:
         part.blob(c, [s * 0.74 for s in size], mat, 0.25, 1.4, rng.random() * 9, rings, sides)
     for i in range(count):
         a = TAU * (i + rng.uniform(-0.3, 0.3)) / count * 1.618 * 1.0
@@ -20,52 +101,72 @@ def crown(part, center, size, count, rng, mat="canopy", rings=4, sides=7, lobe=0
         flat = math.sqrt(max(0.1, 1 - up * up))
         k = lobe * rng.uniform(0.75, 1.15)
         at = c + Vector((math.cos(a) * flat * size[0] * 0.66, math.sin(a) * flat * size[1] * 0.66, up * size[2] * 0.7))
-        part.blob(at, (size[0] * k, size[1] * k, size[2] * k * 0.95), mat, 0.35, 1.8, rng.random() * 9, rings, sides)
+        radii = (size[0] * k, size[1] * k, size[2] * k * 0.95)
+        seed = rng.random() * 9
+        if root is not None:
+            bough(part, root, at, radii, mat, seed)
+            continue
+        part.blob(at, radii, mat, 0.35, 1.8, seed, rings, sides)
         if not core:
             # Nobody sees woods from below.
             for faces in (part.faces, part.mats, part.smooth, part.uvs):
                 del faces[-sides:]
 
 
-def oak(name, seed, mat="canopy"):
+def oak(name, seed, mat="canopy", near=False):
     """A broad tree about 9 m tall with its trunk in view."""
     part = Part(name)
     rng = random.Random(seed)
     lean = rng.uniform(-0.5, 0.5)
-    part.tube(bezier((0, 0, -1), (0.1, 0, 1), (lean, 0.2, 2.2), (lean, 0.1, 4.4), 4), [0.42, 0.36, 0.3, 0.26, 0.2], "trunk", 6, caps=False)
+    if not near:
+        part.tube(bezier((0, 0, -1), (0.1, 0, 1), (lean, 0.2, 2.2), (lean, 0.1, 4.4), 4), [0.42, 0.36, 0.3, 0.26, 0.2], "trunk", 6, caps=False)
     for i in range(3):
         a = TAU * i / 3 + rng.random()
-        part.tube([(lean * 0.6, 0.1, 2.3), (math.cos(a) * 1.8, math.sin(a) * 1.8, 4.6)], [0.2, 0.08], "trunk", 5, caps=False)
+        if not near:
+            part.tube([(lean * 0.6, 0.1, 2.3), (math.cos(a) * 1.8, math.sin(a) * 1.8, 4.6)], [0.2, 0.08], "trunk", 5, caps=False)
+    if near:
+        roots(part, 0, 0, seed)
     wide = 3.9 if seed % 2 else 4.6
-    crown(part, (lean * 0.6, 0, 5.2), (wide, wide * 0.92, 4 if seed % 2 else 3.4), 9, rng, mat)
+    crown(part, (lean * 0.6, 0, 5.2), (wide, wide * 0.92, 4 if seed % 2 else 3.4), 9, rng, mat, root=(lean, 0.1, 3.1) if near else None)
     return part.build()
 
 
-def pine():
+def pine(near=False):
     """A stone pine 15 m tall, with a flat crown high over the rest."""
     part = Part("hill-pine")
     rng = random.Random(12)
-    part.tube(bezier((0, 0, -1), (0.4, 0, 4), (-0.5, 0.2, 8), (0.3, 0, 12.5), 6), [0.4, 0.36, 0.32, 0.28, 0.24, 0.2, 0.14], "trunk", 6, caps=False)
+    if not near:
+        part.tube(bezier((0, 0, -1), (0.4, 0, 4), (-0.5, 0.2, 8), (0.3, 0, 12.5), 6), [0.4, 0.36, 0.32, 0.28, 0.24, 0.2, 0.14], "trunk", 6, caps=False)
     for i in range(5):
         a = TAU * i / 5 + rng.random()
-        part.tube([(0, 0, 9.4 + i * 0.3), (math.cos(a) * 3, math.sin(a) * 3, 12.4)], [0.14, 0.06], "trunk", 4, caps=False)
-    crown(part, (0.2, 0, 13), (4.8, 4.4, 1.5), 8, rng, "canopy_dark")
+        if not near:
+            part.tube([(0, 0, 9.4 + i * 0.3), (math.cos(a) * 3, math.sin(a) * 3, 12.4)], [0.14, 0.06], "trunk", 4, caps=False)
+    if near:
+        roots(part, 0, 0, 12)
+    crown(part, (0.2, 0, 13), (4.8, 4.4, 1.5), 8, rng, "canopy_dark", root=(0, 0, 10) if near else None)
     return part.build()
 
 
-def cypress():
+def cypress(near=False):
     """A cypress 14 m tall."""
     part = Part("hill-cypress")
-    part.tube([(0, 0, -1), (0, 0, 1.4)], [0.25, 0.2], "trunk", 5, caps=False)
+    if not near:
+        part.tube([(0, 0, -1), (0, 0, 1.4)], [0.25, 0.2], "trunk", 5, caps=False)
     rng = random.Random(4)
     profile = [(0.8, 0.45), (2, 1.05), (4, 1.32), (6, 1.3), (8, 1.14), (10, 0.86), (12, 0.5), (13.4, 0.2), (14.2, 0.02)]
+    if near:
+        roots(part, 0, 0, 4)
+        part.tube([(0, 0, 1), (0, 0, 13.7)], [0.2, 0.025], "trunk", 6)
+        for z, r in profile[1:-1]:
+            bough(part, (0, 0, z - 1), (0, 0, z), (r, r, 1.55), "canopy_dark", z)
+        return part.build()
     for k in range(3):
         a = TAU * k / 3
         part.tube([(math.cos(a) * r * 0.32 + rng.uniform(-0.1, 0.1), math.sin(a) * r * 0.32 + rng.uniform(-0.1, 0.1), z * (1 - 0.07 * k)) for z, r in profile], [r * rng.uniform(0.72, 0.9) for _, r in profile], "canopy_dark", 7, caps=False)
     return part.build()
 
 
-def wood(name, seed):
+def wood(name, seed, near=False):
     """The tops of some trees that grow together, 16 m across."""
     part = Part(name)
     rng = random.Random(seed)
@@ -73,11 +174,21 @@ def wood(name, seed):
         a = TAU * i / 5 + rng.uniform(-0.3, 0.3)
         r = rng.uniform(4.4, 6.6) if i else 0
         size = rng.uniform(3, 4.2)
-        crown(part, (r * math.cos(a), r * math.sin(a), rng.uniform(3.6, 6.4) + (1.2 if i == 0 else 0)), (size, size, size * 0.8), 3, rng, "canopy" if i % 3 else "canopy_dark", 4, 6, 0.72, False)
+        x, y = r * math.cos(a), r * math.sin(a)
+        fork = (x, y, 2.25 + 0.14 * i)
+        if near:
+            lean = Vector((math.sin(a + seed), math.cos(a + seed), 0)) * (0.28 + i * 0.07)
+            foot = Vector((x, y, 0)) - lean
+            waist = foot + lean * 0.3 + Vector((0, 0, 1.45))
+            part.tube([foot - Vector((0, 0, 7)), foot, foot + Vector((0, 0, 0.75)), waist, fork],
+                      [0.36, 0.49, 0.35, 0.25, 0.17], "trunk", 8, caps=False)
+            roots(part, foot.x, foot.y, seed * 17 + i)
+            part.blob(waist + lean.normalized() * 0.21, (0.14, 0.15, 0.22), "trunk", 0.18, 2, i, 3, 6)
+        crown(part, (x, y, rng.uniform(3.6, 6.4) + (1.2 if i == 0 else 0)), (size, size, size * 0.8), 3, rng, "canopy" if i % 3 else "canopy_dark", 4, 6, 0.72, False, fork if near else None)
     return part.build()
 
 
-def scrub():
+def scrub(near=False):
     """Low bushes 6 m across."""
     part = Part("hill-scrub")
     rng = random.Random(6)
@@ -85,7 +196,12 @@ def scrub():
         a = TAU * i / 5
         r = rng.uniform(1.2, 2.3) if i else 0
         s = rng.uniform(1.1, 1.9)
-        part.blob((r * math.cos(a), r * math.sin(a), s * 0.35), (s, s, s * 0.8), "canopy" if i % 2 else "canopy_dry", 0.4, 1.8, i, 4, 7)
+        center = (r * math.cos(a), r * math.sin(a), s * 0.35)
+        mat = "canopy" if i % 2 else "canopy_dry"
+        if near:
+            bough(part, (0, 0, -0.4), center, (s, s, s * 0.8), mat, i)
+        else:
+            part.blob(center, (s, s, s * 0.8), mat, 0.4, 1.8, i, 4, 7)
     return part.build()
 
 
@@ -210,7 +326,11 @@ def stepped():
     part.at(1.6, 2.4, 3.5)
     high = body(part, 0, 0, 6.4, 5, 1, 2, rng, None, False)
     part.box((0, 2.5, high), (6.8, 5.4, 0.3), "limestone")
+    part.at(1.6, 7.4, 3.5, rz=math.pi)
+    for x in (-1.55, 1.55):
+        opening(part, x, 0, 0.85, 1.25, 1.6, "window", "hill_shutter")
     part.at()
+    chimney(part, 3.7, 6.4, high + 3.5, 1.55)
     part.box((0, 0, 3.6), (10.3, 0.3, 0.8), "hill_wall")
     part.box((0, 3.4, 3.42), (10.2, 7.2, 0.2), "limestone")
     for x in (-4, -2.6, 0.4, 3.4):
@@ -230,6 +350,17 @@ def tower():
 
 
 MODELS = {
+    "undergrowth": undergrowth,
+    "shale": shale,
+    "rosette": rosette,
+    "hill-oak-0-near": lambda: oak("hill-oak-0", 2, near=True),
+    "hill-oak-1-near": lambda: oak("hill-oak-1", 7, near=True),
+    "hill-blossom-near": lambda: oak("hill-blossom", 5, "canopy_pink", True),
+    "hill-pine-near": lambda: pine(True),
+    "hill-cypress-near": lambda: cypress(True),
+    "hill-wood-0-near": lambda: wood("hill-wood-0", 3, True),
+    "hill-wood-1-near": lambda: wood("hill-wood-1", 8, True),
+    "hill-scrub-near": lambda: scrub(True),
     "hill-oak-0": lambda: oak("hill-oak-0", 2),
     "hill-oak-1": lambda: oak("hill-oak-1", 7),
     "hill-blossom": lambda: oak("hill-blossom", 5, "canopy_pink"),

@@ -13,6 +13,8 @@ import { orchardLine } from "./level";
 import { REACHES } from "./detail";
 import { boxGeometry, load, scatter, shadowOf, stand } from "./models";
 import { drawPeople } from "./people.draw";
+import { plantings } from "./plantings";
+import { drawPlants } from "./plants.draw";
 import { matrixAt, random } from "./place";
 import { drawPlaces } from "../places/draw";
 import { drawSea } from "./sea";
@@ -49,7 +51,7 @@ export async function buildWorld() {
   marks.receiveShadow = true;
   world.add(marks);
   const isTrain = ([name]: [string, unknown]) => name.startsWith("train-");
-  const still = await stand(new Map([...city.spots].filter((entry) => !isTrain(entry))));
+  const still = await stand(new Map([...city.spots, ...plantings].filter((entry) => !isTrain(entry))));
   world.add(still.group);
 
   const houses = await drawHouses();
@@ -86,6 +88,7 @@ export async function buildWorld() {
     if (place.air) air.add(place.air);
   }
 
+  const plants = await drawPlants(world);
   const roofs = [hills, ...built, still.group, ...houses.world, ...places.flatMap((place) => place.world ?? [])];
 
   const position = new THREE.Vector3();
@@ -108,6 +111,7 @@ export async function buildWorld() {
     update(time: number, camera: THREE.Camera, player: Player) {
       const eye = camera.position;
       sea.update(eye);
+      plants(camera);
       people.update(time, eye, player.velocity.length());
       floating.update(time, eye, player);
       trains.update(time, camera);
