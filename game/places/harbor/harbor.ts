@@ -3,7 +3,7 @@
 import { MathUtils, Matrix4, Quaternion, Vector3 } from "three";
 import type { Tools } from "../../world/city";
 import { GROUND, QUAY, WATER } from "../../world/level";
-import { AMBER, boxAt, noise } from "../../world/place";
+import { AMBER, boxAt, matrixAt, noise } from "../../world/place";
 import { type Shape, part } from "../../world/shapes";
 import type { Place } from "../place";
 import { surfaces } from "./surfaces";
@@ -290,6 +290,9 @@ export const harbor: Place = {
     };
     for (let x = BASIN[0]; x < BASIN[1]; x += 4) for (let z = BASIN[2]; z < BASIN[3]; z += 4) patch(x + 2, z + 2, 4);
     hold(JIB_RAIL[0], JIB_RAIL[1]);
+    // The crosstree at the head of the mast.
+    const ship = matrixAt(SHIP);
+    hold(...[-0.75, 0.75].map((z) => new Vector3(-9.6, DECK + 14.5, z).applyMatrix4(ship)));
     // Under the ramp, and under the gangway from where Pim can hang clear of the sand.
     const under = (at: Point) => new Vector3(...at).add(new Vector3(0, -0.7, 0));
     hold(...RAMP_LINE.map(under));
