@@ -598,16 +598,7 @@ export class Painter {
     };
     this.scene.overrideMaterial = plainMaterial;
     const plain = time();
-    this.scene.overrideMaterial = null;
-    plainMaterial.dispose();
-    for (let i = 0; i < 4; i++) draw();
-    costs.on = true;
-    for (let i = 0; i < 12; i++) draw();
-    const passes = costs.take();
-    costs.on = false;
-    for (const cost of passes) cost.saves = each - time(cost.pass);
-    costs.on = on;
-    draw();
+    // With one material for everything, the whole world is in a single list.
     const heaviest = new Map<string, { draws: number; triangles: number }>();
     for (const { object, geometry } of this.renderer.renderLists.get(this.scene, 0).opaque) {
       const mesh = object as THREE.InstancedMesh<THREE.BufferGeometry, THREE.Material>;
@@ -618,6 +609,16 @@ export class Painter {
       const sum = heaviest.get(name) ?? { draws: 0, triangles: 0 };
       heaviest.set(name, { draws: sum.draws + 1, triangles: sum.triangles + triangles });
     }
+    this.scene.overrideMaterial = null;
+    plainMaterial.dispose();
+    for (let i = 0; i < 4; i++) draw();
+    costs.on = true;
+    for (let i = 0; i < 12; i++) draw();
+    const passes = costs.take();
+    costs.on = false;
+    for (const cost of passes) cost.saves = each - time(cost.pass);
+    costs.on = on;
+    draw();
     return {
       card: gl.getParameter(gl.getExtension("WEBGL_debug_renderer_info")?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER) as string,
       size: [width, height],

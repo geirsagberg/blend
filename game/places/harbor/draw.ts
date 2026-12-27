@@ -51,11 +51,13 @@ export async function drawHarbor(): Promise<Drawing> {
   const rope = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ropes), 80, 0.065, 6);
 
   const world = new THREE.Group();
-  for (const [geometry, name] of [[sand, "sand"], [weed, "wrack"], [rope, "rail"]] as const) {
+  const [, wrack] = ([[sand, "sand"], [weed, "wrack"], [rope, "rail"]] as const).map(([geometry, name]) => {
     const mesh = new THREE.Mesh(geometry, paint(name));
     mesh.receiveShadow = true;
     world.add(mesh);
-  }
+    return mesh;
+  });
+  const banks = new THREE.Box3().setFromObject(wrack);
   const places = SKIFFS.map((x) => matrixAt({ x, y: WATER, z: -459 }));
   const [boats, sail] = await Promise.all([scatter("harbor-skiff", places), scatter("harbor-sail", [places[1]])]);
   world.add(boats.group, sail.group);
@@ -63,6 +65,7 @@ export async function drawHarbor(): Promise<Drawing> {
   sail.stay(.2);
   const berth = new THREE.Vector3(48, WATER, -459);
   return { world, update(time, eye) {
+    wrack.visible = banks.distanceToPoint(eye) < 90;
     const near = eye.distanceToSquared(berth) < 160 ** 2;
     boats.group.visible = sail.group.visible = near;
     if (!near) return;

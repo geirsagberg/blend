@@ -48,7 +48,9 @@ function triangles(geometry: THREE.BufferGeometry, off: number) {
         MeshoptSimplifier.simplifyWithAttributes(from, array as Float32Array, itemSize, normal.array as Float32Array, 3, [wanted * 1.5, wanted * 1.5, wanted * 1.5], null, 0, wanted, ["ErrorAbsolute", "Prune"])
       : MeshoptSimplifier.simplify(from, array as Float32Array, itemSize, 0, wanted, ["ErrorAbsolute", "Prune"]);
     // Loose leaves are thinner than what a shape may be off by, and would vanish from the tree.
-    lists.set(wanted, area(array, short) > areas.get(geometry)! * (normal ? 0.55 : 0.4) ? short : from);
+    const whole = area(array, short) > areas.get(geometry)! * (normal ? 0.55 : 0.4);
+    // From far enough away every other leaf will do. A leaf is two triangles.
+    lists.set(wanted, whole ? short : wanted >= 0.5 ? from.filter((_, i) => Math.floor(i / 6) % 2 === 0) : from);
   }
   return lists.get(wanted)!;
 }
