@@ -147,25 +147,37 @@ function chooseLamps(lamps: Lamp[], eye: THREE.Vector3) {
   }
 }
 
-/** Puffs that swell as they rise, and always face Pim. */
+/** Puffs that curl, swell and thin as they rise from each vent, and always face Pim. */
 function steam(vents: Vent[]) {
-  const each = 4;
-  const { mesh } = drifting("puff", vents.length * each);
+  const each = 7;
+  const { mesh, setInfo } = drifting("puff", vents.length * each);
   const matrix = new THREE.Matrix4();
+  const none = new THREE.Matrix4().makeScale(0, 0, 0);
   const at = new THREE.Vector3();
+  const scale = new THREE.Vector3();
   const up = new THREE.Vector3(0, 1, 0);
   return {
     mesh,
     update(time: number, eye: THREE.Vector3) {
       vents.forEach((vent, v) => {
+        const near = vent.at.distanceTo(eye) < 190;
         for (let i = 0; i < each; i++) {
-          const life = (time * 0.11 + v * 0.37 + i / each) % 1;
+          const slot = v * each + i;
+          if (!near) {
+            mesh.setMatrixAt(slot, none);
+            continue;
+          }
+          const life = (time * 0.13 + v * 0.37 + i / each) % 1;
+          const swirl = life * 5.2 + v * 2.1 + i * 0.9;
+          const drift = life * life * (1.5 + vent.size * 0.35);
           at.copy(vent.at);
-          at.y += life * vent.rise;
-          at.x += life * (1.2 + Math.sin(life * 4 + v) * 1.6);
-          const size = vent.size * Math.sin(Math.min(1, life * 1.1) * Math.PI) ** 0.6 * (0.4 + life * 1.1);
-          matrix.lookAt(eye, at, up).scale(new THREE.Vector3(size, size, size)).setPosition(at);
-          mesh.setMatrixAt(v * each + i, matrix);
+          at.y += Math.pow(life, 0.82) * vent.rise;
+          at.x += drift + Math.sin(swirl) * life * (0.35 + vent.size * 0.18);
+          at.z += drift * 0.45 + Math.cos(swirl * 0.85) * life * (0.3 + vent.size * 0.14);
+          const wide = vent.size * (0.28 + Math.pow(life, 0.85) * 1.15);
+          matrix.lookAt(eye, at, up).scale(scale.setScalar(wide)).setPosition(at);
+          mesh.setMatrixAt(slot, matrix);
+          setInfo(slot, life, v * 1.7 + i * 2.4);
         }
       });
       mesh.instanceMatrix.needsUpdate = true;

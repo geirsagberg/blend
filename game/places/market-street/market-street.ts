@@ -235,9 +235,6 @@ export const marketStreet: Place = {
     // The fire under the pot, on its side.
     const fire = corner(1.1, 1.02, 0.12);
     light(fire.x, fire.y, fire.z, 1.6, AMBER, 0.5);
-    STALLS.forEach(({ x, z, side }, i) => {
-      if (i % 5 === 1) vents.push({ at: new Vector3(x - side * 2.6, STREET + 3.2, z), size: 2.2, rise: 6 });
-    });
     for (const [x, z, turn] of [[0.1, -180.7, 2], [-10.4, -201.6, 1], [6.4, -291, 0], [-10.6, -269, 2.4], [30.5, -240, 1], [30.6, -308, 3], [-19.6, -224.6, 0.6], [2.6, -138.6, 1.2]]) put("market-street-barrels", { x, y: STREET, z, turn });
     for (const [i, [x, z, turn]] of [[-4.2, -222, 0.3], [-6.4, -268, 2.9], [-3.6, -306, 0.1], [-5.4, -118, 3]].entries()) put(`market-street-walker-${i % 3}`, { x, y: STREET + 0.03, z, turn });
 
@@ -326,6 +323,7 @@ export const marketStreet: Place = {
       put("jib-crane", { x: cx, y: cy, z: cz, turn: side > 0 ? 0 : Math.PI });
       hold(new Vector3(cx + side * 2, cy - 0.05, cz), new Vector3(cx + side * 7.2, cy - 0.05, cz));
     }
-    for (const [vx, vy, vz] of [[-22, 3, -158], [9, -5.5, -186], [-24, 11, -190], [42, 8, -204], [-24, 20, -256], [40, 5, -270], [-26, -1, -330]]) vents.push({ at: new Vector3(vx, vy, vz), size: 4.5, rise: 11 });
+    // Smoke from the chimneys on the pottery, workshop and flat-roofed houses.
+    for (const [vx, vy, vz] of [[11, -5.4, -186.5], [-27.74, 13.09, -187.24], [-31.62, 17.42, -177.55], [47.37, 0.54, -202.7], [-24.1, 22.91, -248.66], [39.37, 22.02, -240.2], [40.1, 22.91, -299.24], [-29.67, 0.54, -351.3]]) vents.push({ at: new Vector3(vx, vy, vz), size: 4.2, rise: 11 });
   },
 };

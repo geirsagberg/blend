@@ -635,10 +635,13 @@ ${SLATES}
     roughHere = mix(roughHere, mix(.05, .36, uOpen), standing);
     bumpN = normalize(mix(bumpN, flatN, standing * .92));
     // Drops ring out where water stands.
-    if (falling * level > 0. && KIND != 31) {
-      vec2 cell_ = vWorld.xz * 3.1; vec2 id_ = floor(cell_); float h_ = hash(vec3(id_, 4.)), age_ = fract(uTime * 1.3 + h_ * 7.);
-      float ring_ = length(fract(cell_) - .5) - age_ * .45;
-      bumpN = normalize(bumpN + vec3(1., 0., 1.) * sin(ring_ * 60.) * smoothstep(.06, .0, abs(ring_)) * (1. - age_) * .12 * falling * level * step(.4, h_));
+    if (falling * standing > .02 && KIND != 31) {
+      vec2 cell_ = vWorld.xz * 3.4; vec2 id_ = floor(cell_);
+      float h_ = hash(vec3(id_, 4.)), beat_ = uTime * (1.1 + .65 * h_) + h_ * 11., age_ = fract(beat_), turn_ = floor(beat_);
+      vec2 center_ = .24 + .52 * vec2(hash(vec3(id_, turn_ + 2.)), hash(vec3(id_, turn_ + 9.)));
+      vec2 off_ = fract(cell_) - center_; float r_ = length(off_), wave_ = r_ - age_ * .44;
+      float crest_ = sin(wave_ * 55.) * smoothstep(.075, .0, abs(wave_)) * (1. - age_);
+      bumpN = normalize(bumpN + vec3(off_.x, 0., off_.y) / max(r_, 1e-3) * crest_ * .16 * falling * smoothstep(.04, .32, standing) * step(.32, hash(vec3(id_, turn_ + 5.))));
     }
     wetHere = KIND == 4 || KIND == 7 || KIND == 20 || KIND == 21 || KIND == 31 ? 0. : level * max(pooled * .8, min(1., wetness) * mix(mix(.12, .25, uOpen), 1., standing));
     #if KIND == 13

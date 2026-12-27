@@ -545,7 +545,7 @@ function layOut() {
     for (const s of [-1, 1]) trim("zinc", boxAt(face - side * 0.42, top - 0.4, center.z + s * 10.35, 0.15, top - 0.4 - STREET, 0.15));
     build("slab", boxAt(center.x, top + 0.02, center.z, half.x * 2 + 0.9, 0.5, half.z * 2 + 0.9));
     put(roof, { x: center.x, y: top, z: center.z });
-    vents.push({ at: new Vector3(center.x + 4.3, top + (roof === "roof-gable" ? 7 : roof === "roof-saw" ? 5.2 : roof === "roof-works" ? 4.4 : 2.8), center.z - 6.5), size: 5, rise: 13 });
+    vents.push({ at: new Vector3(center.x + 3.2, top + (roof === "roof-gable" ? 7.1 : roof === "roof-saw" ? 5.3 : roof === "roof-works" ? 4.5 : 2.6), center.z - 6.2), size: 4.8, rise: 13 });
     // Some workshops lift their goods with a crane on the wall.
     if ([2, 3, 4, 7, 10, 15, 18].includes(i)) {
       const [x, y, z] = [face - side * 0.3, STREET + FLOOR * Math.min(8, floors - 2), center.z + 4.5];
@@ -573,7 +573,6 @@ function layOut() {
     for (let z = -166; z > -380; z -= 12) put("main-run", { x: -15.6, y: STREET, z });
     put("main-end", { x: -15.6, y: STREET, z: -160, turn: Math.PI });
     put("main-end", { x: -15.6, y: STREET, z: -376 });
-    vents.push({ at: new Vector3(-15.6, STREET + 0.6, -159), size: 4, rise: 8 }, { at: new Vector3(-15.6, STREET + 0.6, -377), size: 4, rise: 8 });
 
     /** Chance of its own for who stands by the stalls, so that nothing before them moves anyone. */
     const chat = random(535621116);
@@ -586,7 +585,6 @@ function layOut() {
       light(x + way * 2.4, STREET + 2.3, z, 13, AMBER, 0.7);
       if (i % 2) continue;
       if (x < 3) gather(x + way * 4.5, STREET, z + chat() * 5);
-      vents.push({ at: new Vector3(x, STREET + 3.4, z), size: 2.6, rise: 6 });
     }
   }
 
