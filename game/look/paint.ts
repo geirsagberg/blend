@@ -792,6 +792,24 @@ ${LEAVES}  #ifndef NO_DISCARD
   float near15 = smoothstep(12., 3., away_), grain15 = noise(vWorld * 90.), shell15 = hash(floor(vWorld * vec3(24., 0., 24.)) + 3.);
   diffuseColor.rgb *= 1. + near15 * (.7 * grain15 - .35);
   diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.045), vec3(.42, .38, .32), fract(shell15 * 91.)), near15 * step(.985, shell15) * smoothstep(.4, .3, length(fract(vWorld.xz * 24.) - .5)));
+  if (near15 > 0. && flatN.y > .5) {
+    // Dark silt settles in the troughs. Pebbles lie in drifts, each with a wet hollow around it, and worms leave coils of sand.
+    float trough15 = smoothstep(.2, -.9, sin(wave15)) * fade15, drift15 = smoothstep(.5, .68, fbm(vec3(vWorld.xz * .6, 17.)));
+    diffuseColor.rgb *= mix(vec3(1.), vec3(.60, .62, .62), trough15 * (.5 + .5 * noise(vWorld * 7.)) * near15);
+    for (int i = 0; i < 2; i++) {
+      float size = i == 0 ? 3.1 : 9.; vec2 at = vWorld.xz * size + float(i) * 7.3, cell = floor(at); vec3 seed = vec3(cell, 40. + float(i));
+      float pick = hash(seed), kind = fract(pick * 57.);
+      if (pick > mix(.90, .42, drift15) + .06 * float(1 - i)) {
+        vec2 d = fract(at) - .3 - .4 * vec2(fract(pick * 131.), fract(pick * 311.)); float turn = pick * 91.;
+        d = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * d * vec2(1., 1.2 + kind); float r = length(d) + .05 * noise(vec3(d * 9., pick * 40.)), wide = .10 + .13 * fract(pick * 17.);
+        bool coil = i == 1 && kind > .72;
+        float on = smoothstep(wide, wide - .05, r) * near15;
+        diffuseColor.rgb *= 1. - .5 * smoothstep(wide + .13, wide, r) * (1. - on) * near15;
+        diffuseColor.rgb = mix(diffuseColor.rgb, coil ? diffuseColor.rgb * (.8 + .5 * sin(r * 90.)) : mix(vec3(.085, .088, .092), vec3(.27, .24, .20), kind) * (.75 + .5 * noise(vec3(d * 30., pick))), on);
+        bumpN = normalize(mix(bumpN, normalize(vec3(0., 1., 0.) + vec3(d.x, 0., d.y) / wide * .9), on * .8));
+      }
+    }
+  }
 #elif KIND == 35 // broken stone, each piece with its own tint and tilt
   float near35 = smoothstep(290., 85., away_ / (uTile * .07)) * smoothstep(.5, .8, flatN.y);
   if (near35 > 0.) {
@@ -834,6 +852,29 @@ ${SLATES}
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.030, .029, .028), top32 * smoothstep(.35, .7, dust32) * .6);
   diffuseColor.rgb *= 1. - .22 * smoothstep(.45, .75, film32) * upright;
   roughHere = mix(roughHere + .16 * smoothstep(.4, .7, dust32), .82, max(low32 * .8, top32 * .4)); metalHere *= 1. - .8 * low32;
+#elif KIND == 38 // roofing felt: strips lapped over each other, with tar along the joints, grit, tide marks and moss
+  if (flatN.y > .7) {
+    vec2 at38 = vec2(vWorld.x + .02 * sin(vWorld.z * 1.7) + .015 * sin(vWorld.z * 4.1), vWorld.z); float soft38 = .004 + fwidth(vWorld.x) + fwidth(vWorld.z);
+    float row38 = floor(at38.x), in38 = fract(at38.x), long38 = 5. + 4. * hash(vec3(row38, 2., 2.)), piece38 = (at38.y + 9. * hash(vec3(row38, 5., 3.))) / long38;
+    float own38 = hash(vec3(row38, floor(piece38), 6.)), end38 = fract(piece38) * long38, near38 = smoothstep(.09, .02, soft38);
+    float worn38 = noise(vWorld * 9.) * .5 + noise(vWorld * 31.) * .5, wide38 = fbm(vec3(vWorld.xz * .42, 12.)), run38 = noise(vec3(vWorld.x * .9, vWorld.z * 2.3, 4.));
+    diffuseColor.rgb *= (.80 + .42 * own38) * (.72 + .56 * worn38);
+    // The grit has washed off in places, and the bare tar under it shines.
+    float bare38 = smoothstep(.55, .66, wide38 * .6 + run38 * .3 + worn38 * .16);
+    diffuseColor.rgb *= mix(1., .58, bare38); roughHere = mix(roughHere, .42, bare38 * .8);
+    // Tar is brushed over every joint, with a ragged edge, and the lap casts a thin shadow.
+    float joint38 = min(min(in38, 1. - in38), min(end38, long38 - end38)), brush38 = smoothstep(.095 + soft38, .075 - soft38, joint38 + .05 * (noise(vWorld * 13.) - .5)), lap38 = smoothstep(.012 + soft38, .0, min(in38, end38)) * near38;
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.017, .016, .016), brush38 * .72); roughHere = mix(roughHere, .36, brush38 * .8);
+    diffuseColor.rgb *= 1. - .6 * lap38;
+    // Puddles dry slowly here and leave rings of silt.
+    float pond38 = wide38 + .05 * run38, ring38 = smoothstep(.022, .0, abs(pond38 - .60));
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.105, .096, .080) * (.7 + .6 * worn38), min(1., ring38 * .55 + .4 * smoothstep(.60, .70, pond38)));
+    // Moss starts in the joints and spreads.
+    float moss38 = smoothstep(.62, .74, noise(vec3(vWorld.xz * .8, 31.)) * .62 + worn38 * .3 + .22 * smoothstep(.2, .02, joint38));
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.055, .073, .022) * (.5 + noise(vWorld * 60.)), moss38 * .9); roughHere = mix(roughHere, .95, moss38);
+    float blister38 = noise(vec3(vWorld.xz * 2.2, 8.));
+    bumpN = normalize(bumpN + vec3((blister38 - .5) * .22 + .5 * lap38 + (worn38 - .5) * .3 * moss38, 0., (run38 - .5) * .2));
+  }
 #elif KIND == 33 // cells under glass, with the leads between them
   vec2 at33 = vec2(vSpot.z, vSpot.x) / .152, cell33 = abs(fract(at33) - .5); float soft33 = fwidth(at33.x) + fwidth(at33.y);
   float gap33 = smoothstep(.47 - soft33, .47 + soft33, max(cell33.x, cell33.y)) + smoothstep(.86, .9, cell33.x + cell33.y), lead33 = smoothstep(.035 + soft33, .02, abs(cell33.y - .22)) * smoothstep(.5, .1, soft33);
@@ -1139,7 +1180,7 @@ export function texture(name: string, colors: boolean) {
 }
 export const texturesLoaded = () => Promise.all(loading);
 
-const KINDS = { room: 1, facade: 2, petal: 3, pitch: 4, harlequin: 6, leaf: 7, pool: 8, hall: 9, net: 10, mark: 11, stucco: 12, blocks: 13, parlor: 14, sand: 15, lamplit: 16, swell: 17, wet: 18, citrusLeaf: 19, amberGlass: 19, slope: 20, canopy: 21, house: 25, slates: 26, paved: 27, formed: 28, wires: 29, sea: 30, baked: 31, coach: 32, cells: 33, canvas: 34, stones: 35, earth: 36, rill: 37 };
+const KINDS = { room: 1, facade: 2, petal: 3, pitch: 4, harlequin: 6, leaf: 7, pool: 8, hall: 9, net: 10, mark: 11, stucco: 12, blocks: 13, parlor: 14, sand: 15, lamplit: 16, swell: 17, wet: 18, citrusLeaf: 19, amberGlass: 19, slope: 20, canopy: 21, house: 25, slates: 26, paved: 27, formed: 28, wires: 29, sea: 30, baked: 31, coach: 32, cells: 33, canvas: 34, stones: 35, earth: 36, rill: 37, felt: 38 };
 /** Kinds that are drawn after the rest: those with holes, and the hillsides, which the city and the woods hide most of. */
 const LATE = new Set(["leaf", "net", "wires", "mark", "swell", "sea", "canopy", "slope", "rill"]);
 /** Pom's face is glazed, though the model calls it cream like cloth. */
