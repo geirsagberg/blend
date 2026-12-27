@@ -97,9 +97,14 @@ const spot = () => {
   return `blend x${x.toFixed(1)} y${y.toFixed(1)} z${z.toFixed(1)} yaw${degrees(input.yaw)} pitch${degrees(input.pitch)} ${game.weather.to}`;
 };
 
-/** What a frame costs, twice a second. */
+/** How many frames were drawn and what they cost, twice a second. */
 const readout = document.querySelector("pre")!;
+let frames = 0;
+let counted = performance.now();
 setInterval(() => {
+  const now = performance.now();
+  document.querySelector("#fps")!.textContent = ((frames * 1000) / (now - counted)).toFixed(0);
+  [frames, counted] = [0, now];
   if (readout.hidden || mode !== "playing") return;
   const { median, late, slowest } = recorder.pace();
   const passes = game.costs.take();
@@ -218,6 +223,7 @@ const frame = (now: number) => {
   last = now;
   requestAnimationFrame(frame);
   if (mode === "paused") return;
+  frames++;
   const begin = performance.now();
   input.move.x = axis(["KeyA", "ArrowLeft"], ["KeyD", "ArrowRight"]);
   input.move.y = axis(["KeyS", "ArrowDown"], ["KeyW", "ArrowUp"]);
