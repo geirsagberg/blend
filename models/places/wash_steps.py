@@ -397,3 +397,115 @@ def stair():
 
 
 MODELS["wash-steps-stair"] = stair
+
+
+def bed(p, a, b, c, d):
+    p.box(((a+b)/2, (c+d)/2, .185), (b-a, d-c, .37), "soil")
+    for x in (a, b):
+        p.box((x, (c+d)/2, .21), (.14, d-c+.14, .42), "ashlar")
+    for y in (c, d):
+        p.box(((a+b)/2, y, .21), (b-a-.14, .14, .42), "ashlar")
+    p.tube([(a+.14, c+.12, .4), (a+.14, d-.12, .4)], .023, "copper", 7)
+
+
+def garden():
+    p = Part("wash_steps_garden")
+    # The main slab returns around two holes, for the sun and for the top flight.
+    slab(p, [edge(0, .9), edge(SPAN, .9), (46.2, 115), (50.4, 115), (50.4, 127), (30, 127), (30, 126.5), FRONT], 22.4, 25, "terrace")
+    for a, b, c, d in ((30, 35.1, 127, 141), (35.1, 46.4, 137.6, 141), (46.4, 48.65, 127, 141), (48.65, 50.4, 139.3, 141)):
+        slab(p, [(a,c), (b,c), (b,d), (a,d)], 22.4, 25, "terrace")
+    # Concrete ribs under the planting beds and over the stair.
+    for x, a, b in ((32.9, 126, 141), (34.83, 125, 141), (46.67, 117, 141), (48.35, 115, 141)):
+        p.box((x, (a+b)/2, 22.2), (.38, b-a, .42), "boards")
+    for y, a, b in ((126.73, 31, 48.6), (137.87, 31, 48.6), (124, 36, 48.6), (121.8, 40, 48.6)):
+        p.box(((a+b)/2, y, 22.18), (b-a, .32, .46), "boards")
+    # A coping over the outer cornice. The rail is lower on top of the upstand.
+    def coping(a, b):
+        dx, dy = b[0]-a[0], b[1]-a[1]
+        span = hypot(dx, dy)
+        p.at(*a, 25, rz=atan2(dy, dx))
+        p.box((span/2, 0, -.2), (span, .4, .46), "boards")
+        p.box((span/2, 0, -2.42), (span, .34, .17), "coping")
+        p.box((span/2, 0, -.46), (span, .47, .07), "copper")
+        n = round(span/1.25)
+        for i in range(n):
+            stone(p, i*span/n+.008, (i+1)*span/n-.008, -.26, .26, .03, .22, "coping", .028)
+        low_wall(p, (0, 0), (span, 0), .22, .88)
+    outer = [edge(0,.8), edge(SPAN,.8), (46.3,115.13), (51.82,115.13), (51.82,140.85), (30.13,140.85), (30.13,126.58), edge(0,.8)]
+    for a, b in zip(outer, outer[1:]):
+        coping(a, b)
+    p.at(z=25)
+    for a, b in (((34.97,126.86),(46.53,126.86)), ((34.97,137.74),(46.53,137.74)),
+                 ((34.97,126.86),(34.97,137.74)), ((46.53,126.86),(46.53,137.74)),
+                 ((48.52,126.88),(48.52,139.24)), ((48.52,126.88),(50.54,126.88)), ((50.54,126.88),(50.54,139.24))):
+        low_wall(p, a, b, 0)
+    for bounds in ((30.65,32.66,128.2,137.85), (32.8,38.4,138.28,140.29), (47.06,49.82,116,120), (46.82,47.24,128,133.83)):
+        bed(p, *bounds)
+    p.at(*edge(0, .38), 25, rz=TURN)
+    for a, b in ((2.7, 6.7), (8.8, 13.45)):
+        bed(p, a, b, 0, .84)
+    # Two louvred extract cowls and ceramic collars where the hot air leaves the roof.
+    for x, y in ((31.4, 139.43), (45.05, 139.45)):
+        p.at(x, y, 25)
+        p.box((0, 0, .14), (1.32, 1.32, .28), "slab")
+        p.tube([(0,0,z) for z in (.27,.4,1.17,1.29)], [.61,.48,.48,.6], "glazed", 20)
+        for z in (.37, 1.15):
+            p.tube([(0,0,z), (0,0,z+.075)], .54, "brass", 16)
+        for z in (1.3,1.45,1.6):
+            p.tube([(0,0,z), (0,0,z+.11)], [.65,.51], "copper", 20, caps=False)
+        for i in range(6):
+            a = i*tau/6
+            p.box((.49*cos(a), .49*sin(a), 1.51), (.048, .048, .53), "iron")
+        p.tube([(0,0,1.76), (0,0,1.92)], [.68,.14], "copper", 20)
+    p.at(*FRONT, rz=TURN)
+    for d in (1.25, 15.95):
+        p.box((d, -1.08, 24.63), (.56, .93, .12), "copper")
+        for s in (-1, 1):
+            p.box((d+s*.25, -1.08, 24.78), (.073, .93, .25), "steel")
+        p.box((d, -.96, 24.78), (.42, .05, .2), "grating")
+    return p.build()
+
+
+MODELS["wash-steps-garden"] = garden
+
+
+def hoist():
+    p = Part("wash_steps_hoist")
+    span = hypot(9.2, 16)
+    p.at(34.2, 127, 25, rz=atan2(-16, -9.2))
+    for z, w in ((.12, 1.18), (.31, .83), (.46, .58)):
+        p.box((0, 0, z), (w, w, .23), "riveted")
+    rivet(p, [(x,y,.25) for x in (-.48,.48) for y in (-.48,.48)], (0,0,1), .058, "brass")
+    p.box((0, 0, 3.98), (.36, .36, 7.34), "girder")
+    for z in (.58, 3.82, 5.82, 6.41, 7.52):
+        p.box((0, 0, z), (.49, .49, .12), "riveted")
+    p.box((span/2, 0, 6.15), (span, .14, .27), "girder")
+    for h in (6.02, 6.3):
+        p.box((span/2, 0, h), (span+.15, .31, .061), "steel")
+    p.box((span-2.94, 0, 5.99), (5.27, .33, .056), "rail")
+    p.beam((0,0,3.78), (3.6,0,6), .18, "girder")
+    for i in range(12):
+        d = (i+.5)*span/12
+        p.box((d,0,6.16), (.068,.32,.32), "riveted")
+    for s in (-1,1):
+        p.tube([(span-.44,.09*s,6.31),(0,.2*s,7.58),(-2.68,s*1.14,.15)], .034, "steel", 7)
+        p.box((-2.68,s*1.14,.12), (.44,.38,.24), "iron")
+    p.at()
+    p.beam((25,111,31.13), (23.78,111,31.13), .17, "girder")
+    p.beam((23.78,111,31.13), (23.78,111,30.13), .14, "girder")
+    p.beam((31.6,125.8,15.32), (30.86,124.84,15.32), .17, "girder")
+    p.beam((31.6,125.8,14.52), (30.86,124.84,15.32), .1, "steel")
+    p.beam((30.86,124.84,13), (30.86,124.84,15.32), .11, "girder")
+    for x, y, z in ((23.78,111,30.13), (30.86,124.84,15.32)):
+        p.at(x,y,z,rz=atan2(13.84,7.08))
+        p.tube([(0,-.065,0),(0,.065,0)], .265, "brass", 20)
+        for s in (-1,1):
+            p.tube([(0,s*.062,0),(0,s*.079,0)], .31, "iron", 20)
+        p.tube([(0,-.125,0),(0,.125,0)], .091, "brass", 10)
+    p.at()
+    for s in (-1,1):
+        p.tube([(30.86-7.08*t, 124.84-13.84*t, 15.32+14.81*t+s*.36-.8*sin(t*pi)) for t in [i/30 for i in range(31)]], .021, "rope", 6)
+    return p.build()
+
+
+MODELS["wash-steps-hoist"] = hoist

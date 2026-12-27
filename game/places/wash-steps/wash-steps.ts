@@ -63,13 +63,13 @@ function flight({ solid }: Tools, x: number, from: [y: number, z: number], to: [
 }
 
 function layOut(tools: Tools) {
-  const { build, trim, put, hold, lineUp, light, mark } = tools;
+  const { build, put, hold, lineUp, light, mark } = tools;
   const block = (surface: string, ...boxes: Box[]) => tools.solid.push(...boxes.map((box) => ({ ...box, surface })));
   put("wash-steps-rooms", { x: 0, y: 0, z: 0 });
   put("wash-steps-hall", { x: 0, y: 0, z: 0 });
   const { x0, x1, z0, z1, top, thick } = GARDEN;
   // The garden deck, around its opening and the head of the stair.
-  const slab = (a: number, b: number, c: number, d: number) => build("terrace", boxAt((a + b) / 2, top, (c + d) / 2, b - a, thick, d - c));
+  const slab = (a: number, b: number, c: number, d: number) => block("terrace", boxAt((a + b) / 2, top, (c + d) / 2, b - a, thick, d - c));
   const well = { x0: LANES[1] - STAIR.wide / 2, z0: STAIR.back, z1: -127 };
   const O = OPENING;
   /** A slab along the wide arch, from `near` to `far` in front of it. */
@@ -84,21 +84,55 @@ function layOut(tools: Tools) {
   slab(O.x1, well.x0, z0, SIDE[0]);
   slab(PIERS[2], well.x0, SIDE[0], z1);
   slant("terrace", top, thick, -4.3, 0.9);
-  trim("terrace", { ...boxAt(39.8, top, -123.45, ACROSS.length(), thick, 5.2), turn: DIAGONAL });
+  put("wash-steps-garden", { x: 0, y: 0, z: 0 });
 
   slab(well.x0, x1 + 0.4, z0, well.z0);
   slab(well.x0, x1 + 0.4, well.z1, z1);
-  const wall = (a: number, b: number, c: number, d: number, y = top) => build("ashlar", boxAt((a + b) / 2, y + 1.05, (c + d) / 2, b - a, 1.05, d - c));
-  wall(x0, x0 + 0.4, z0, SIDE[0]);
-  wall(x1, x1 + 0.4, z0, z1);
-  wall(x0, x1, z0, z0 + 0.4);
-  wall(PIERS[2], x1, z1 - 0.4, z1);
-  wall(O.x0 - 0.4, O.x0, O.z0 - 0.4, O.z1 + 0.4);
-  block("steel", boxAt(O.x1 + .12, 26.1, -132.3, .08, .08, 10.8));
-  wall(O.x0, O.x1, O.z0 - 0.4, O.z0);
-  wall(O.x0, O.x1, O.z1, O.z1 + 0.4);
+  const guard = (x: number, z: number, w: number, d: number, y = FLOOR) => {
+    for (const up of [.62, 1.1]) block("steel", boxAt(x, y + up, z, w, .075, d));
+  };
+  const diagonalGuard = (along: number, out: number, w: number, d: number, y = FLOOR) => {
+    const { x, z } = FROM.clone().addScaledVector(ACROSS, along / ACROSS.length()).addScaledVector(OUT, out);
+    block("steel", { ...boxAt(x, y + 1.1, z, w, 1.1, d), turn: DIAGONAL });
+  };
+  guard(30.13, -133.7, .09, 14.3, top);
+  guard(51.82, -128, .09, 25.8, top);
+  guard(41, -140.85, 21.7, .09, top);
+  guard(49.1, -115.13, 5.6, .09, top);
+  diagonalGuard(ACROSS.length() / 2, .8, ACROSS.length(), .09, top);
+  for (const x of [34.97, 46.53]) guard(x, -132.3, .08, 10.9, top);
+  for (const z of [-126.86, -137.74]) guard(40.75, z, 11.56, .08, top);
+  for (const x of [48.52, 50.54]) guard(x, -133.06, .08, 12.36, top);
+  guard(49.53, -126.88, 2.02, .08, top);
   put("solar-fan", { x: 41.6, y: top, z: -122.28, turn: Math.atan2(-40, 120) * 0.6, scale: 0.95 });
-  for (const [x, z, scale] of [[32.4, -131, 1.1], [33, -137.5, 1.2], [47.2, -118, 0.9], [36, -138.5, 0.85]]) put("tree", { x, y: top, z, turn: x * z, scale });
+  const roll = random(341);
+  for (const [x, z, scale] of [[31.7, -131, 1.1], [31.9, -136.5, 1.2], [48.4, -118, .9], [36, -139.1, .85]]) put("tree", { x, y: top + .34, z, turn: x * z, scale });
+  for (const [x, z, w, d] of [[31.65, -133, 2.15, 9.8], [35.6, -139.28, 5.7, 2.16], [48.44, -118, 2.9, 4.14], [47.03, -130.9, .56, 6]]) {
+    block("soil", boxAt(x, top + .42, z, w, .42, d));
+    for (let t = .5; t < Math.max(w, d); t += .63 + roll()*.46) {
+      put(roll() < .3 ? "baths-bloom" : "bush", { x: x + (w > d ? t - w/2 : 0), y: top + .32, z: z + (w < d ? t - d/2 : 0), scale: .52 + roll()*.36, turn: roll()*6 });
+    }
+  }
+  for (const [a, b] of [[2.7, 6.7], [8.8, 13.45]]) {
+    const at = (along: number, out: number) => FROM.clone().addScaledVector(ACROSS, along / ACROSS.length()).addScaledVector(OUT, out);
+    const { x, z } = at((a + b) / 2, -.04);
+    block("soil", { ...boxAt(x, top + .42, z, b - a, .42, .98), turn: DIAGONAL });
+    for (let t = a; t < b; t += .58) {
+      const { x, z } = at(t, 0);
+      put(roll() < .4 ? "baths-bloom" : "baths-shrub", { x, y: top + .34, z, scale: .78 + roll()*.33, turn: t });
+      if (roll() > .49) {
+        const lip = at(t, .97);
+        put("baths-trail", { x: lip.x, z: lip.z, y: top + .2, scale: .57 + roll()*.6, turn: -.55 });
+      }
+    }
+  }
+  for (const z of [-128.1, -129.4, -132.76, -133.7]) put("baths-trail", { x: O.x1, y: top, z, turn: -Math.PI / 2, scale: .7 + roll()*.49 });
+  for (const x of [31.4, 45.05]) {
+    block("glazed", boxAt(x, 26.86, -139.45, 1.12, 1.86, 1.12));
+    tools.vents.push({ at: new Vector3(x, 26.61, -139.45), size: 2.1, rise: 5 });
+  }
+  put("bench", { x: 40.74, y: top, z: -140.45 });
+  put("baths-pot", { x: 42.31, y: top, z: -140.35 });
 
   // Piers from the ground up to the garden, with arches between them on two floors.
   const piers = [[PIERS[2], FRONT], ...PIERS.map((x) => [x, BACK]), ...SIDE.slice(0, 2).map((z) => [PIERS[0], z])];
@@ -134,7 +168,6 @@ function layOut(tools: Tools) {
   // The far side is a wall, with the stair along it.
   put("wash-steps-stair", { x: 0, y: 0, z: 0 });
   block("brick", boxAt(51.18, top, -128, 1.56, top - GROUND, 26));
-  const roll = random(341);
   for (const [i, y] of [GROUND, -11.7, .65, FLOOR].entries()) {
     for (let k = (3 - i) % 3; k < 6; k += 3) {
       const z = -[117.1, 121.3, 125.75, 130.25, 134.7, 138.9][k];
@@ -157,16 +190,11 @@ function layOut(tools: Tools) {
   slant("terrace", FLOOR, FLOOR - UNDER, -4.3, 0, ACROSS.length() - 1.8);
   slant("terrace", FLOOR, FLOOR - UNDER, 0, GALLERY);
   put("wash-steps-paving", { x: 0, y: 0, z: 0 });
-  const guard = (x: number, z: number, w: number, d: number, y = FLOOR) => block("steel", boxAt(x, y + 1.1, z, w, 1.1, d));
   guard(30.75, -129.9, .08, 5.2);
   guard(46.87, -128.75, .08, 21);
   guard(47.55, -115.14, 5.7, .08);
   guard(38.77, -140.8, 1.14, .08);
   guard(44.85, -140.8, 1.3, .08);
-  const diagonalGuard = (along: number, out: number, w: number, d: number, y = FLOOR) => {
-    const { x, z } = FROM.clone().addScaledVector(ACROSS, along / ACROSS.length()).addScaledVector(OUT, out);
-    block("steel", { ...boxAt(x, y + 1.1, z, w, 1.1, d), turn: DIAGONAL });
-  };
   diagonalGuard(1.25, 5.38, 2.5, .08);
   diagonalGuard((8 + ACROSS.length()) / 2, 5.38, ACROSS.length() - 8, .08);
   diagonalGuard(.08, 3.1, .08, 4.55);
@@ -196,9 +224,11 @@ function layOut(tools: Tools) {
   hold(a, b);
 
   const [m, t] = [HOIST.mast, HOIST.tip].map(([x, z]) => new Vector3(x, HOIST.y, z));
-  build("girder", boxAt(m.x, HOIST.y + 1.6, m.z, 0.34, HOIST.y + 1.6 - top, 0.34));
+  put("wash-steps-hoist", { x: 0, y: 0, z: 0 });
+  block("girder", boxAt(30.86, 15.4, -124.84, .15, 2.4, .15));
+  block("girder", boxAt(m.x, HOIST.y + 1.6, m.z, 0.34, HOIST.y + 1.6 - top, 0.34));
   const way = t.clone().sub(m);
-  build("girder", { ...boxAt((m.x + t.x) / 2, HOIST.y + 0.3, (m.z + t.z) / 2, way.length(), 0.3, 0.2), turn: new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.atan2(-way.z, way.x)) });
+  block("girder", { ...boxAt((m.x + t.x) / 2, HOIST.y + 0.3, (m.z + t.z) / 2, way.length(), 0.3, 0.2), turn: new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.atan2(-way.z, way.x)) });
   hold(t.clone().lerp(m, 0.03), t.clone().lerp(m, 0.3));
 
   // Flights from the garden through the washrooms to the lane.
