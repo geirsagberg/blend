@@ -45,6 +45,16 @@ export function layYards(tools: Tools, blocks: Box[]) {
     const [wide, deep] = [half.x * 2, half.z * 2];
     build("pavement", boxAt(center.x, CURB, center.z, wide + PAVED * 2, 0.3, deep + PAVED * 2));
     trim("kerb", boxAt(center.x, CURB - 0.015, center.z, wide + PAVED * 2 + 0.36, 0.3, deep + PAVED * 2 + 0.36));
+    // The curb is a row of stones, laid and worn unlike each other. Where two pavements meet there is none.
+    const stones = random(Math.round(center.x * 17 + center.z * 613) + 3);
+    for (let side = 0; side < 4; side++) {
+      const [size, out] = side % 2 ? [deep, half.x] : [wide, half.z];
+      const long = size + PAVED * 2 + 0.36, count = Math.round(long / 1.05), frame = matrixAt({ x: center.x, y: CURB, z: center.z, turn: (side * Math.PI) / 2 });
+      for (let i = 0; i < count; i++) {
+        const box = part("kerb", ((i + 0.5) / count - 0.5) * long, -0.13 + stones() * 0.012, out + PAVED + 0.03 + stones() * 0.02, long / count - 0.012 - stones() * 0.014, 0.3, 0.34)(frame);
+        if (!blocks.some((other) => other.center !== center && Math.abs(box.center.x - other.center.x) < other.half.x + PAVED + 0.1 && Math.abs(box.center.z - other.center.z) < other.half.z + PAVED + 0.1)) dressing.push(box);
+      }
+    }
     const near = low.filter(({ min, max }) => min.x < center.x + half.x + 5 && max.x > center.x - half.x - 5 && min.z < center.z + half.z + 5 && max.z > center.z - half.z - 5);
     for (let side = 0; side < 4; side++) {
       const turn = (side * Math.PI) / 2;
@@ -78,7 +88,10 @@ export function layYards(tools: Tools, blocks: Box[]) {
         // The doors for goods are in the middle.
         if (Math.abs(s) > w / 2 + 1.2 && claim(s, w, o)) put(name, at(s).multiply(new Matrix4().makeRotationY((roll() - 0.5) * 0.08)));
       }
-      for (let n = Math.floor(size / 5); n > 0; n--) mossy(at((roll() - 0.5) * size), 0.6 + roll() * 2.4, 0.15 + roll() * 0.35, 0.2 + roll() * 0.5, tools);
+      for (let n = Math.floor(size / 5); n > 0; n--) {
+        const s = (roll() - 0.5) * size, long = 0.6 + roll() * 2.4, reach = (size - long * 1.1) / 2;
+        mossy(at(Math.max(-reach, Math.min(reach, s))), long, 0.15 + roll() * 0.35, 0.2 + roll() * 0.5, tools);
+      }
     }
   }
 
