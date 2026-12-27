@@ -52,6 +52,8 @@ function chart({ depth, land }: Survey, reach: Float32Array) {
     }
     const wet = z < QUAY || PLACES.some(({ tide }) => tide && x > tide[0] && x < tide[1] && z > tide[2] && z < tide[3]);
     data.set([open(x, z, reach[WAVES.at(x, z)]) * (0.065 + 0.935 * smoothstep(depth[i], 0, 2)) * 255, Math.min(1, (close / seen) * 2) * 255, wet ? 255 : 0, clamp(32 + depth[i] * 64, 0, 255)], i * 4);
+    // Past its far edge the chart goes on as deep, open sea.
+    if (row === 0) data.set([open(x, z, 1) * 255, 0, 255, 255], i * 4);
   }
   const made = new THREE.DataTexture(data, columns, rows);
   made.minFilter = made.magFilter = THREE.LinearFilter;

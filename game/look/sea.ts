@@ -62,8 +62,9 @@ float ridge(float a) { return 1. - abs(sin(a)); }
 /** The shape of the swell without its size. Three trains of waves cross each other, and each runs in groups, so that no crest is long. */
 float swell_(vec2 xz, float t) {
   vec2 w = waves(xz);
-  vec2 group = smoothstep(.25, .75, cloud(vec3(xz * .15, w.y * .04 - t * .16)).rg);
-  w += (cloud(vec3(xz * .07, t * .06)).rg - .5) * 14.;
+  // The groups travel with the waves, and bend their crests.
+  vec2 wild = cloud(vec3(xz * .11, w.y * .04 - t * .16)), group = smoothstep(.25, .75, wild);
+  w += (wild - .5) * 13.;
   float h = 1.55 * mix(.25, 1., group.r) * pow(ridge(w.y * .115 + w.x * .03 - t * .46), 1.7)
     + 1.15 * mix(1., .15, group.r) * pow(ridge(w.y * .135 - w.x * .095 - t * .52 + 1.), 1.6)
     + .75 * mix(.2, 1., group.g) * pow(ridge(w.y * .17 + w.x * .19 - t * .66), 1.5);
@@ -75,22 +76,23 @@ float seaAt(vec2 xz, float t, float high) { return high * (1.6 + mix(.95, 1.15, 
 float detail(vec2 xz, float t, float high) { return mix(.22, 1., high) * chop(xz, t); }
 /** Foam breaks on the crests, tears into lace and drifts off with the current. \`grit\` is its grain, and \`away\` how far the eye is: grain smaller than a pixel melts together. */
 float foamAt(vec2 xz, float t, float crest, float high, float away, out float grit) {
-  // It follows the current for ten seconds and starts again, in two layers that take turns.
-  vec2 flow = drift(xz) * 10.;
-  float age = fract(t * .1), turn = abs(2. * age - 1.), even = inversesqrt(turn * turn + (1. - turn) * (1. - turn));
-  vec2 one = xz - flow * age, two = xz - flow * fract(age + .5) + 37.;
-  #define BOTH(a, b) (.5 + even * (mix(a, b, turn) - .5))
-  vec2 lace = BOTH(cloud(vec3(one * .5, t * .16)), cloud(vec3(two * .5, t * .16)));
-  vec2 fine = away < 170. ? mix(BOTH(cloud(vec3(one * 1.9, t * .3)), cloud(vec3(two * 1.9, t * .3))), vec2(.5), smoothstep(50., 170., away)) : vec2(.5);
+  // It follows the current for six seconds and starts again, in two layers that take turns.
+  vec2 flow = drift(xz) * 6.;
+  float age = fract(t / 6.), turn = abs(2. * age - 1.), even = inversesqrt(turn * turn + (1. - turn) * (1. - turn));
+  vec2 one = xz - flow * age, two = xz - flow * fract(age + .5), a = TO_SHAFT * one, b = TO_SHAFT * two + 37.;
+  #define BOTH(scale, speed) (.5 + even * (mix(cloud(vec3(a * scale, t * speed)), cloud(vec3(b * scale, t * speed)), turn) - .5))
+  vec2 lace = BOTH(.5, .16);
+  vec2 fine = away < 170. ? mix(BOTH(1.9, .3), vec2(.5), smoothstep(50., 170., away)) : vec2(.5);
   float crumb = away < 60. ? mix(cloud(vec3(xz * 6.5, t * .5)).r, .5, smoothstep(15., 60., away)) : .5;
-  float long_ = BOTH(cloud(vec3(waves(one) * vec2(.24, .9), t * .12)).g, cloud(vec3(waves(two - 37.) * vec2(.24, .9) + 37., t * .12)).g);
+  a = waves(one); b = waves(two) + 37.;
+  float long_ = BOTH(vec2(.24, .9), .12).g;
   grit = mix(fine.g, crumb, .5);
   float body = crest * .62 + long_ * .34 + lace.r * .22 + fine.r * .24 + crumb * .20 - .80;
   // Threads run where two fields of noise meet. They are wide where the foam is fresh.
   float thread = abs(lace.g * .62 + fine.r * .38 - .5), wide = mix(.018, .075, smoothstep(-.12, .2, body)) + .0002 * away;
   float web = smoothstep(wide, wide * .3, thread) * smoothstep(-.20, .02, body) * smoothstep(.03, .2, high);
   // In a lower sea long threads drift apart, drawn out along the waves.
-  float drawn = abs(long_ * .55 + lace.g * .45 - .5), fine_ = mix(.15, .07, high) + .0003 * away;
+  float drawn = abs(long_ * .55 + lace.g * .45 - .5), fine_ = mix(.08, .05, high) + .0002 * away;
   float threads = smoothstep(fine_, fine_ * .5, drawn + .07 * (.5 - crumb)) * smoothstep(.42, .54, lace.r * .6 + fine.g * .4) * smoothstep(.15, .6, high) * mix(.35, 1., smoothstep(.0, .35, crest)) * mix(1., .25, smoothstep(.4, .9, high));
   return max(max(web, threads) * .8, smoothstep(.10, .42, body) * (.55 + .45 * crumb));
 }

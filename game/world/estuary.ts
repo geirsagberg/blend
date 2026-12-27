@@ -150,5 +150,5 @@ export function currents(chart: Survey) {
   const solid = DRIFT.each(solidAt(chart));
   const steady = Float32Array.from(DRIFT.each((x, z) => (inDuct(x, z) && fromShaft(x, z).out < -60 ? -0.25 : 0)));
   for (let t = 0; t <= 1; t += 0.01) steady[DRIFT.at(crest(t, 102).x, crest(t, 102).z)] = 0.8;
-  return { steady: current(solid, steady), flood: current(solid, steady.map(() => -0.018)) };
+  return { steady: current(solid, steady), flood: current(solid, steady.map(() => -0.03)) };
 }
