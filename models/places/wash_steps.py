@@ -320,3 +320,80 @@ def laundry():
 
 
 MODELS["wash-steps-laundry"] = laundry
+
+
+def flight(p, x, y, low, high, run, rng):
+    rise = high - low
+    steps = round(rise / .18)
+    dy, dz = run / steps, rise / steps
+    p.at(x, y, low)
+    for i in range(steps):
+        h, t = (i + .5)*dz, (i + .5)*dy
+        p.box((0, t, h-.145), (1.58, abs(dy), .28), "slab" if rng.random() > .16 else "capital")
+        lip = t - .46*dy
+        p.box((0, lip, h-.034), (1.56, .055, .055), "coping")
+        p.box((rng.uniform(-.12,.12), lip, h-.009), (rng.uniform(.71,1.1), .064, .018), "tread")
+    for s in (-1, 1):
+        a = s*.76
+        p.beam((a, 0, -.18), (a, run, rise-.18), .25, "girder")
+        for h in (.48, 1.06):
+            p.tube([(a, 0, h), (a, run, rise+h)], .036 if h > .5 else .02, "iron", 7)
+        for i in range(17):
+            t, z = run*i/16, rise*i/16
+            p.box((a, t, z+.47), (.063, .063, 1.17), "girder")
+            p.box((a, t, z+.03), (.12, .12, .19), "riveted")
+            p.box((a, t, z+1), (.09, .09, .065), "brass")
+    # The wall carries the stringers on knee braces.
+    for i in (1, 3, 5, 7):
+        t, z, back = run*i/8, rise*i/8, 50.4-x
+        p.box(((back-.88)/2, t, z-.42), (back+.88, .22, .25), "girder")
+        p.box((back-.055, t, z-.98), (.12, .4, 1.63), "riveted")
+        p.beam((back, t, z-1.61), (-.59, t, z-.51), .16, "steel")
+
+
+def stair():
+    p = Part("wash_steps_stair")
+    rng = Random(106)
+    kit.PALETTE.update(tread="#a88a55")
+    for i, (a, b) in enumerate(((25, 13), (13, .65), (.65, -11.7), (-11.7, -24))):
+        flight(p, 47.75 if i%2 else 49.45, 139.3 if i%2 else 116.7, b, a, -22.6 if i%2 else 22.6, rng)
+    p.at()
+    for z, y, end in ((.65, 140.15, 140.9), (-11.7, 115.85, 115.1), (13, 140.15, None)):
+        stone(p, 46.95, 50.4, y-.85, y+.85, z-.3, z, "slab", .03)
+        p.box((48.65, y, z-.46), (3.56, .25, .34), "girder")
+        p.beam((50.36, y, z-2.2), (47.35, y, z-.5), .24, "girder")
+        if end:
+            low_wall(p, (47, end), (50.38, end), z)
+            low_wall(p, (47, y-.8), (47, y+.8), z)
+    # The laundry behind the stair. Upper glazing casts light through the flights.
+    for i, (lo, hi) in enumerate(((-24, -11.7), (-11.7, .65), (.65, 13), (13, 22.4))):
+        bays = [117.1, 121.3, 125.75, 130.25, 134.7, 138.9]
+        openings = []
+        for k, y in enumerate(bays):
+            wide = 2.12 if k in (0, 5) else 2.86
+            sill = lo + .93 + (hi-lo-5.8) * ((5-k if i%2 == 0 else k) / 5)
+            if i == 3:
+                sill = lo + 1.08
+            openings.append((128-y, wide, sill, sill + (3.92 if i == 3 else 2.26), wide*.44, "window"))
+        wall(p, 50.4, 128, -pi/2, -13, 13, lo, hi, openings, .25, "brick", 63+i)
+        # Two free bays on each floor face the hills with the old infill showing.
+        outer = [(-mid, w*.82, bottom, spring-.42, rise, kind) for k, (mid, w, bottom, spring, rise, kind) in enumerate(openings) if (k+i)%3 != 0]
+        wall(p, 51.96, 128, pi/2, -13, 13, lo, hi, outer, .25, "brick_red", 15+i, True)
+        p.box((51.18, 128, hi-.22), (1.75, 26.14, .44), "boards")
+        for y in (115.11, 140.89):
+            p.box((51.18, y, (lo+hi)/2), (1.14, .22, hi-lo), "brick")
+        for y in [115.25, 119.2, 123.54, 128, 132.5, 136.8, 140.75]:
+            p.box((51.2, y, (lo+hi)/2), (1.88, .41, hi-lo), "brick")
+            p.box((51.2, y, hi-.55), (1.99, .59, .24), "coping")
+    p.box((51.18, 128, 23.7), (1.56, 26, 2.6), "boards")
+    for y, z in ((140, 3.18), (116, -9.24), (140, 15.74), (116, 15.74), (140, -21.27)):
+        lantern(p, 50.4, y, z, -pi/2, .84)
+    for y in (119.2, 136.8):
+        p.tube([(52.31, y, -24), (52.31, y, 24.6), (51.84, y, 24.6)], .105, "copper", 10)
+        for z in range(-22, 25, 4):
+            p.tube([(52.31, y, z-.08), (52.31, y, z+.08)], .135, "steel", 8)
+            p.box((52.13, y, z), (.34, .2, .1), "steel")
+    return p.build()
+
+
+MODELS["wash-steps-stair"] = stair

@@ -1,7 +1,8 @@
 // Wash Steps: a public laundry in the arches under the roof garden east of the leap. Pim swings through the hall below its floor.
 import { Box3, Quaternion, Vector3 } from "three";
-import { AMBER, PALE, GRATE, CITRUS, boxAt } from "../../world/place";
+import { AMBER, PALE, GRATE, CITRUS, boxAt, matrixAt, random } from "../../world/place";
 import { type Box, GROUND } from "../../world/level";
+import { remember } from "../../world/past";
 import type { Tools } from "../../world/city";
 import type { Place } from "../place";
 import { surfaces } from "./surfaces";
@@ -13,7 +14,7 @@ const CEILING = GARDEN.top - GARDEN.thick;
 export const FLOOR = 13;
 const UNDER = FLOOR - 0.9;
 /** The opening in the garden, over the middle of the washrooms. */
-export const OPENING = { x0: 37, x1: 46.4, z0: -135.5, z1: -127 };
+export const OPENING = { x0: 35.1, x1: 46.4, z0: -137.6, z1: -127 };
 /** The piers of the back, by x, and of the open side, by z. The middle bay of the back is wide enough to swing through. */
 const FRONT = -117.5, BACK = -140;
 const PIERS = [31.6, 37.4, 46.2];
@@ -51,16 +52,14 @@ function arcade({ solid }: Tools, along: "x" | "z", at: number, from: number, to
   }
 }
 
-function flight({ build, solid, trim }: Tools, x: number, from: [y: number, z: number], to: [y: number, z: number]) {
+function flight({ solid }: Tools, x: number, from: [y: number, z: number], to: [y: number, z: number]) {
   const [low, high] = from[0] < to[0] ? [from, to] : [to, from];
   const [rise, run] = [high[0] - low[0], high[1] - low[1]];
   const turn = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -Math.atan(rise / run));
   const half = new Vector3(STAIR.wide / 2, 0.15, Math.hypot(rise, run) / 2);
   const middle = new Vector3(x, (low[0] + high[0]) / 2, (low[1] + high[1]) / 2);
   solid.push({ center: middle.clone().add(new Vector3(0, -half.y, 0).applyQuaternion(turn)), half, turn, surface: "stair" });
-  const steps = Math.round(rise / 0.18);
-  for (let i = 0; i < steps; i++) trim("slab", boxAt(x, low[0] + (rise * (i + 0.5)) / steps, low[1] + (run * (i + 0.5)) / steps, STAIR.wide, 0.32, Math.abs(run / steps) + 0.02));
-  for (const s of [-1, 1]) build("steel", { center: middle.clone().add(new Vector3(s * (STAIR.wide / 2 - 0.04), 1, 0)), half: new Vector3(0.035, 0.035, half.z), turn, surface: "stair" });
+  for (const s of [-1, 1]) solid.push({ center: middle.clone().add(new Vector3(s * (STAIR.wide / 2 - 0.04), 1.06, 0)), half: new Vector3(0.035, 0.035, half.z), turn, surface: "steel" });
 }
 
 function layOut(tools: Tools) {
@@ -95,7 +94,7 @@ function layOut(tools: Tools) {
   wall(x0, x1, z0, z0 + 0.4);
   wall(PIERS[2], x1, z1 - 0.4, z1);
   wall(O.x0 - 0.4, O.x0, O.z0 - 0.4, O.z1 + 0.4);
-  wall(O.x1, O.x1 + 0.4, O.z0 - 0.4, O.z1 + 0.4);
+  block("steel", boxAt(O.x1 + .12, 26.1, -132.3, .08, .08, 10.8));
   wall(O.x0, O.x1, O.z0 - 0.4, O.z0);
   wall(O.x0, O.x1, O.z1, O.z1 + 0.4);
   put("solar-fan", { x: 41.6, y: top, z: -122.28, turn: Math.atan2(-40, 120) * 0.6, scale: 0.95 });
@@ -133,7 +132,17 @@ function layOut(tools: Tools) {
   }
   block("girder", { ...boxAt(TRUSS_END.x, CEILING, TRUSS_END.z, 2.1, CEILING - 19.05, 1.5), turn: DIAGONAL });
   // The far side is a wall, with the stair along it.
-  build("brick", boxAt(x1 + 0.65, CEILING, (z0 + z1) / 2, 0.5, CEILING - GROUND, z1 - z0));
+  put("wash-steps-stair", { x: 0, y: 0, z: 0 });
+  block("brick", boxAt(51.18, top, -128, 1.56, top - GROUND, 26));
+  const roll = random(341);
+  for (const [i, y] of [GROUND, -11.7, .65, FLOOR].entries()) {
+    for (let k = (3 - i) % 3; k < 6; k += 3) {
+      const z = -[117.1, 121.3, 125.75, 130.25, 134.7, 138.9][k];
+      remember(tools, { frame: matrixAt({ x: 51.96, y, z, turn: Math.PI / 2 }), room: 3.2, from: .45, high: 9, other: "brick" }, roll);
+    }
+  }
+  for (const [z, y] of [[-140, 3.18], [-116, -9.24], [-140, 15.74], [-116, 15.74], [-140, -21.27]]) light(49.92, y, z, 8, AMBER, 1.85);
+  for (const [z, y] of [[-121.3, 16], [-130.25, 16], [-134.7, 16], [-125.75, 6], [-130.25, -6], [-121.3, -15]]) tools.pool(50, y, z, 8, AMBER, 2.4);
   // The back of the washrooms.
   block("brick", boxAt(34.5, CEILING, BACK, 4.2, CEILING - FLOOR, 1.3), boxAt(31.6, CEILING, -136.65, 1.3, CEILING - FLOOR, 5.1));
 
@@ -147,14 +156,6 @@ function layOut(tools: Tools) {
   // Stop the slab at the first descending tread, including the buried end of the diagonal.
   slant("terrace", FLOOR, FLOOR - UNDER, -4.3, 0, ACROSS.length() - 1.8);
   slant("terrace", FLOOR, FLOOR - UNDER, 0, GALLERY);
-  const rail = (a: number, b: number, c: number, d: number, y: number) => {
-    const long = Math.max(b - a, d - c);
-    for (const up of [1.1, 0.6]) build("steel", boxAt((a + b) / 2, y + up, (c + d) / 2, Math.max(0.06, b - a), 0.06, Math.max(0.06, d - c)));
-    for (let i = 0; i <= Math.round(long / 1.6); i++) {
-      const t = i / Math.round(long / 1.6);
-      trim("steel", boxAt(a + (b - a) * t, y + 1.1, c + (d - c) * t, 0.06, 1.1, 0.06));
-    }
-  };
   put("wash-steps-paving", { x: 0, y: 0, z: 0 });
   const guard = (x: number, z: number, w: number, d: number, y = FLOOR) => block("steel", boxAt(x, y + 1.1, z, w, 1.1, d));
   guard(30.75, -129.9, .08, 5.2);
@@ -206,16 +207,12 @@ function layOut(tools: Tools) {
   flight(tools, LANES[0], [levels[1], front], [levels[2], back]);
   flight(tools, LANES[1], [levels[2], back], [levels[3], front]);
   flight(tools, LANES[0], [levels[3], front], [levels[4], back]);
-  const [left, right] = [inner, LANES[1] + STAIR.wide / 2];
-  const landing = (y: number, c: number, d: number) => {
-    build("slab", boxAt((left + right) / 2, y, (c + d) / 2, right - left, 0.3, d - c));
-    rail(left, left, c, d, y);
-  };
-  landing(levels[2], z0, back);
-  rail(left, right, z0 + 0.1, z0 + 0.1, levels[2]);
-  landing(levels[3], front, z1);
-  rail(left, right, z1 - 0.1, z1 - 0.1, levels[3]);
-  build("slab", boxAt((left + right) / 2, FLOOR, (z0 + back) / 2, right - left, 0.3, back - z0));
+  for (const [y, z] of [[levels[2], z0 + .85], [levels[3], z1 - .85], [FLOOR, z0 + .85]]) {
+    block("slab", boxAt((inner + 50.4) / 2, y, z, 50.4 - inner, .3, 1.7));
+    if (y === FLOOR) continue;
+    guard(47, z, .08, 1.6, y);
+    guard(48.7, z + (z < -128 ? -.75 : .75), 3.4, .08, y);
+  }
 
   // The boiler house, with the coal and the way in from the lane.
   const { x0: w0, x1: w1, z0: v0, z1: v1, top: roof } = WORKS;
