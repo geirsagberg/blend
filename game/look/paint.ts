@@ -657,10 +657,12 @@ ${LEAVES}  #ifndef NO_DISCARD
   float shore30 = smoothstep(.25, 1., chart30.g) * mix(.35, 1., uSea), grit30, foam30 = foamAt(q30, uTime, smoothstep(0., .9, crest30) * mix(.45, 1., high30) + .7 * shore30, high30, away30, grit30);
   float depth30 = (chart30.a * 255. - 32.) / 64. + vWorld.y - STILL;
   // The last of the water is a clear film that ends in tongues. Foam lies along it only where a wave has just run up.
-  float film30 = away30 < 160. ? depth30 + .05 * (noise(vec3(q30 * 1.9, uTime * .15)) - .5) : 1.;
-  if (film30 < .07 && smoothstep(-.01, .07, film30) < turns(gl_FragCoord.xy)) discard;
-  float ran30 = mix(.25, 1., smoothstep(.40, .66, noise(vec3(q30 * .16, uTime * .09)))) * mix(.8, 1., uSea);
-  float wash30 = ran30 * smoothstep(.15, .02, depth30 + .11 * crest30 + .24 * (grit30 - .5));
+  float wash30 = smoothstep(.15, .02, depth30 + .11 * crest30 + .24 * (grit30 - .5));
+  if (depth30 < .1 && away30 < 160.) {
+    float film30 = depth30 + .05 * (noise(vec3(q30 * 1.9, uTime * .15)) - .5);
+    if (smoothstep(-.01, .07, film30) < turns(gl_FragCoord.xy)) discard;
+  }
+  if (wash30 > 0.) wash30 *= mix(.25, 1., smoothstep(.40, .66, noise(vec3(q30 * .16, uTime * .09)))) * mix(.8, 1., uSea);
   float break30 = max(wash30, smoothstep(.12, .86, chart30.g) * (.72 + .28 * crest30));
   // Close by, foam on the shore is a net of bubbles that tears as it thins.
   float fresh30 = smoothstep(.84, 1.33, break30 * .8 + .78 * grit30), net30 = 1.;
@@ -673,8 +675,8 @@ ${LEAVES}  #ifndef NO_DISCARD
   float shoal30 = smoothstep(2., 0., depth30);
   diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.040, .120, .115), vec3(.105, .118, .082) * (.7 + .6 * grit30), smoothstep(.35, 1., shoal30)), shoal30 * .85);
   // The mud shows through where it is shallow.
-  float clear30 = exp(-max(depth30, 0.) * 4.5) * near30;
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.058, .047, .032) * (.75 + .5 * noise(vec3(vWorld.xz * 3.1, 2.))), clear30 * .85);
+  if (depth30 < 1.2 && near30 > 0.)
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.058, .047, .032) * (.75 + .5 * noise(vec3(vWorld.xz * 3.1, 2.))), exp(-max(depth30, 0.) * 4.5) * near30 * .85);
   foam30 *= 1. - .6 * smoothstep(80., 400., away30);
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.68, .74, .75) * (.5 + .8 * grit30) * (1. - .3 * maw30), foam30 * .9);
   roughHere = mix(mix(.10, .32, smoothstep(40., 500., away30)), .8, foam30); wetHere = mix(.7, .15, high30) * (1. - foam30);
