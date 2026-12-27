@@ -104,7 +104,7 @@ export function swell(chart: Survey) {
   const free = solid.map((s) => (s ? 0 : 1));
   const shore = spread(Float32Array.from(solid, (s) => (s ? 0 : NEVER)), free);
   // The sea bed falls off too steeply to turn the waves, so close to land they feel a gentler one.
-  const slow = WAVES.each((x, z, i) => free[i] / Math.sqrt(Math.tanh(0.23 * Math.max(1, Math.min(chart.depth[meters.at(x, z)], 1 + 0.12 * shore[i])))));
+  const slow = WAVES.each((x, z, i) => free[i] / Math.sqrt(Math.tanh(0.23 * Math.max(1, Math.min(chart.depth[meters.at(x, z)], 1 + 0.08 * shore[i])))));
   const arrive = (turn: number, slow: number[]) => {
     const straight = Float32Array.from(WAVES.each((x, z) => x * Math.sin(turn) + z * Math.cos(turn)));
     const time = spread(straight.map((t, i) => (WAVES.isRim(i) ? t : NEVER)), slow);
