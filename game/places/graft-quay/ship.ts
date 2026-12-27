@@ -78,6 +78,7 @@ export const ship: Mover = {
   course,
   reach: 24,
   line: 11,
+  propelled: true,
   grips: Array.from({ length: 11 }, (_, i) => new Vector3((i / 10 - 0.5) * 2 * (RAIL.half - 0.4), 0, 0)),
   shapes: [
     part("steel", 0, 0, 0, RAIL.half * 2, 0.14, 0.14),

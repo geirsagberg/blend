@@ -3,7 +3,7 @@ from math import cos, hypot, pi, sin, sqrt, tau
 from random import Random
 
 import kit
-from kit import Part, rounded_path
+from kit import Part, bezier, rounded_path
 from mathutils import Vector
 from places.orchards import leaf
 
@@ -82,24 +82,14 @@ def trunk():
                 for dz, k in ((0, 0),) if n % 3 or n == 0 else ((-.03, 0), (-.012, -.05), (.012, -.05), (.03, 0)):
                     outlines.append(outline(sx * x, sy * y, z + dz, wide + k, deep + k, .28))
             ring(p, outlines, "quay_cast")
-            # A cove at the foot, where the cracks would start.
-            for axis in (0, 1):
-                x, y, wide, deep = branch(FORK)
-                cove = []
-                for k in range(7):
-                    a = k / 6 * pi / 2
-                    d, h = .9 * (1 - sin(a)), .9 * (1 - cos(a))
-                    if axis:
-                        cove.append([(sx * (x + s * (wide / 2 - .28)), sy * (y - deep / 2 - d), FORK + h) for s in SIDES])
-                    else:
-                        cove.append([(sx * (x - wide / 2 - d), sy * (y + s * (deep / 2 - .28)), FORK + h) for s in SIDES])
-                flip = (sx * sy > 0) == bool(axis)
-                p.add([v for pair in cove for v in pair], [(2 * k, 2 * k + 1, 2 * k + 3, 2 * k + 2)[::1 if flip else -1] for k in range(6)], "quay_concrete", True)
-                for end in (0, 1):
-                    corner = Vector(cove[0][end])
-                    corner = Vector((cove[-1][end][0], cove[-1][end][1], corner.z))
-                    face = [corner, *[Vector(pair[end]) for pair in cove]]
-                    p.add(face, [tuple(range(8))[::1 if flip == bool(end) else -1]], "quay_concrete")
+            # A cove at the foot, where the cracks would start. It runs around the two inner sides, and the outer ones stay flush with the shaft.
+            x, y, wide, deep = branch(FORK)
+            cove = []
+            for k in range(8):
+                a = k / 7 * pi / 2
+                d, h = .9 * (1 - sin(a)) - .004, .9 * (1 - cos(a))
+                cove.append(outline(sx * (x - d / 2), sy * (y - d / 2), FORK + h, wide + d, deep + d, .28 + d * .55))
+            ring(p, cove, "quay_cast", True)
             # A capital spreads the load under the slab.
             x, y, wide, deep = branch(UNDER)
             p.box((sx * x, sy * y, UNDER - .1), (wide + .3, deep + .3, .2), "quay_concrete")
@@ -566,7 +556,7 @@ def reel():
         a = k / 14 * tau
         turn.append((-.2 + .4 * k / (9 * 14), .25 * cos(a), .72 + .25 * sin(a)))
     p.tube(turn, .024, "quay_rubber", 6)
-    p.tube([(.2, .25, .72), (.25, .3, .3), (.3, .45, .03), (.7, .8, .025), (1.1, .5, .025), (.9, .1, .025), (1.3, -.3, .025), (1.75, -.2, .025)], .024, "quay_rubber", 8)
+    p.tube([(.2, .25, .72), (.24, .28, .4), *bezier((.25, .32, .2), (.3, .45, -.02), (.45, .75, .025), (.75, .78, .025), 8), *bezier((.8, .77, .025), (1.3, .7, .025), (.7, .05, .025), (1.05, -.18, .025), 14), *bezier((1.09, -.2, .025), (1.3, -.32, .025), (1.5, -.3, .025), (1.75, -.2, .025), 8)], .024, "quay_rubber", 8)
     p.tube([(1.75, -.2, .025), (1.95, -.15, .03)], [.03, .014], "brass", 8)
     p.tube([(-.36, 0, .72), (-.36, 0, .56), (-.44, 0, .56)], .014, "quay_steel", 6)
     return p.build()

@@ -14,6 +14,12 @@ const leap: Leg[] = [
 /** How far Pim has swung past the hook, in radians. */
 const past = ({ rope, position }: Player) => (rope ? Math.atan2(rope.point.z - position.z, rope.point.y - position.y - 1.64) : -1);
 
+/** The bench and the sail, the trees along the rail, and the ship that goes on without Pim. */
+const lookAround: Leg[] = [
+  { look: [-86, 44, -57], run: false, until: (_, since) => since > 1.6 },
+  { look: [-101.7, 42, -51], run: false, until: (_, since) => since > 1.6 },
+  { look: [-92, 52, -34], run: false, until: () => false },
+];
 /** Lets the ship come closer for a while, and lets go `up` radians past it. */
 export const onTheShip = (up = 0.6, wait = 0): Leg[] => [
   { look: [-101, 47, -34], run: false, until: (_, since) => since >= wait },
@@ -21,8 +27,8 @@ export const onTheShip = (up = 0.6, wait = 0): Leg[] => [
   { look: [-92, 46, -34], hook: true, until: (p) => !!p.rope },
   { look: [-91, 42, -60], hook: true, until: (p) => past(p) > up },
   { look: [-92, 41, -58], until: (p) => p.grounded },
-  { look: [-90, 41.5, -70], until: (p) => p.position.z < -59 },
-  { look: [-86, 47, -76], run: false, until: () => false },
+  { look: [-93, 41.5, -70], until: (p) => p.position.z < -58 },
+  ...lookAround,
 ];
 /** Lets go `up` radians past the beam and steers back onto the deck from behind. */
 export const throughTheFork = (up = 1.1): Leg[] => [
@@ -31,9 +37,9 @@ export const throughTheFork = (up = 1.1): Leg[] => [
   { look: [TRUNK.x, BEAM.y - 3, -70], hook: true, until: (p) => !!p.rope },
   { look: [TRUNK.x, BEAM.y, -75], hook: true, until: (p) => past(p) > up },
   { look: NORTH, back: true, until: (p) => p.grounded },
-  { look: [-94, 41, -110], run: false, until: () => false },
+  ...lookAround,
 ];
 
 const tour = (legs: () => Leg[], length: number): Tour => ({ start, length, createBot: () => follow(legs(), 0, 0) });
-export const graftQuay = tour(() => onTheShip(0.6, 3), 12);
-export const underGraftQuay = tour(throughTheFork, 9);
+export const graftQuay = tour(() => onTheShip(0.6, 2), 13);
+export const underGraftQuay = tour(throughTheFork, 11);

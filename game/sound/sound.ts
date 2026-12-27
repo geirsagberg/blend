@@ -6,6 +6,7 @@ import { raycast } from "../movement/solid";
 import { type FloatKind, GAP, floats } from "../world/floats";
 import { STEAM, TRAIN_SPEED, WATER, branchBy } from "../world/level";
 import { PLACES } from "../places";
+import { movers, poses } from "../world/movers";
 import { FIRST_CAR, velocityOn, near as around, solids } from "../world/solids";
 import { createMusic } from "./music";
 import { type Context, Synth, wav } from "./synth";
@@ -20,7 +21,9 @@ const UP = new Vector3(0, 1, 0);
 const ear = new Vector3();
 const aside = new Vector3();
 const laps = PLACES.flatMap(({ shore }) => shore?.laps?.map(([x, z]) => new Vector3(x, WATER, z)) ?? []);
-const creaks = PLACES.flatMap(({ shore }) => shore?.creaks ?? []);
+/** Where the airships are. These spots move along with them. */
+const ships = movers.flatMap(({ propelled }, i) => (propelled ? [poses[i].position] : []));
+const creaks = [...PLACES.flatMap(({ shore }) => shore?.creaks ?? []), ...ships];
 const falls = PLACES.flatMap(({ shore }) => shore?.falls ?? []);
 const tubs = PLACES.flatMap(({ washing }) => washing?.tubs ?? []);
 const sheets = PLACES.flatMap(({ washing }) => washing?.sheets ?? []);
@@ -74,6 +77,10 @@ export function createSound<C extends Context>(context: C) {
 
   // The steam that the lids dance on.
   const vapor = synth.stream("bandpass", 2400, 0.7, near);
+
+  // The propellers of an airship: slow blades in the air, and the note of the motor behind them.
+  const blades = synth.stream("lowpass", 190, 1.2, near);
+  const motor = synth.hold("triangle", 0, near);
 
   let energy = 0;
   let last = -1;
@@ -281,6 +288,12 @@ export function createSound<C extends Context>(context: C) {
     ease(taps.level, 0.34 * washed ** 1.5 * (0.8 + 0.2 * Math.sin(at * 5.7) * Math.sin(at * 2.9)), 0.2);
     ease(taps.frequency, 1900 + 250 * Math.sin(at * 3.7) * Math.sin(at * 1.3), 0.1);
     ease(taps.pan, pan(p, tub) * 0.7, 0.2);
+    const [craft, flown] = nearestOf(ships, p.position, 48);
+    ease(blades.level, 0.5 * flown ** 1.5 * (0.6 + 0.4 * Math.sin(at * 13)), 0.03);
+    ease(blades.frequency, 150 + 130 * flown, 0.2);
+    ease(blades.pan, pan(p, craft) * 0.7, 0.2);
+    ease(motor.level, 0.03 * flown ** 2, 0.2);
+    ease(motor.frequency, 82.4 + 0.8 * Math.sin(at * 1.1), 0.2);
     ease(city.level, 0.03 + 0.37 * depth, 0.3);
     // The steam under the lids hisses softly, and harder while one is pulled down.
     const [mouth, blowing] = nearestOf(mouths, p.position, 18);
@@ -420,8 +433,10 @@ export function createSound<C extends Context>(context: C) {
 }
 
 /** The nearest of some points, and how loud it is from 0 to 1. It is half as loud from `half` meters away. */
+/** Too far away to be heard, for when no place has any. */
+const NOWHERE = new Vector3(0, 1e6, 0);
 function nearestOf(points: Vector3[], from: Vector3, half: number): [Vector3, number] {
-  const point = points.reduce((a, b) => (a.distanceToSquared(from) < b.distanceToSquared(from) ? a : b));
+  const point = points.reduce((a, b) => (a.distanceToSquared(from) < b.distanceToSquared(from) ? a : b), NOWHERE);
   return [point, 1 / (1 + (point.distanceTo(from) / half) ** 2)];
 }
 
