@@ -3,7 +3,7 @@
 import { Matrix4, Vector3 } from "three";
 import { BAYS, CORNER, FRONTS, baysIn } from "../look/houses";
 import type { Tools } from "./city";
-import { BRICKS, type Look, around, coped, dressing, fronts, mossy, props, upright } from "./houses";
+import { BRICKS, type Look, around, coped, dressing, fronts, leadRoof, mossy, props, upright } from "./houses";
 import { type Box, GROUND, STREET, route } from "./level";
 import { AMBER, COVER, GRATE, boxAt, matrixAt, random } from "./place";
 import { byBaths, streets } from "./streets";
@@ -154,7 +154,9 @@ function longHouse(tools: Tools, put: (name: string, place: Matrix4) => void) {
 
   // ---------------------------------------------------------------- the roof
   const [x, long] = [(west + east) / 2, east - west];
-  build("slates", boxAt(x, top + 0.12, z, long - 0.4, 0.3, deep - 0.4));
+  tools.solid.push(boxAt(x, top + 0.12, z, long - 0.4, 0.3, deep - 0.4, "slates"));
+  leadRoof(matrixAt({ x, y: top, z }), long, deep, 0.12, tools.trim);
+  for (const s of [-1, 1]) dressing.push(boxAt(x + s * (long / 2 - CORNER - 0.15), top + 0.06, z + s * (deep / 2 + 0.34), 0.18, top + 0.06 - GROUND, 0.18, "lead"));
   const wall = (box: Box) => {
     build(bricks, box);
     coped(boxAt(box.center.x, box.center.y + box.half.y + 0.14, box.center.z, box.half.x * 2 + 0.24, 0.16, box.half.z * 2 + 0.24, "house_coping"), roll, tools);

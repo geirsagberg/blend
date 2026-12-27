@@ -242,6 +242,14 @@ def hip_roof(part, x, y, z, w, d, rise, mat="roof_tiles"):
     v = [(x - a, y - b, z), (x + a, y - b, z), (x + a, y + b, z), (x - a, y + b, z), *ridge]
     faces = [(0, 1, 5, 4), (1, 2, 5), (2, 3, 4, 5), (3, 0, 4)] if w >= d else [(0, 1, 4), (1, 2, 5, 4), (2, 3, 5), (3, 0, 4, 5)]
     part.add(v, faces, mat)
+    part.beam(*ridge, 0.19, "roof_tiles")
+    for i, end in enumerate((0, 1, 1, 0) if w >= d else (0, 0, 1, 1)):
+        part.beam(v[i], ridge[end], 0.13, "roof_tiles")
+        part.beam(v[i], v[(i + 1) % 4], 0.13, "lead")
+    for s in (-1, 1):
+        pipe = x + s * (w / 2 - 0.22)
+        part.beam((pipe, y - b, z), (pipe, y - b + 0.42, z - 0.32), 0.12, "lead")
+        part.beam((pipe, y - b + 0.42, z - 0.32), (pipe, y - b + 0.42, 0), 0.12, "lead")
     part.box((x, y, z - 0.08), (w + 0.9, d + 0.9, 0.16), "wood")
 
 
@@ -250,9 +258,9 @@ def chimney(part, x, y, z, high=1.6):
     part.box((x, y, z + high), (0.95, 0.95, 0.16), "limestone")
 
 
-def base(part, w, deep=3):
+def base(part, w, deep=7):
     """The terrace a home stands on. Its wall goes down into the hill."""
-    part.box((0, 1, -4.5), (w + 1.4, 5, 9), "drystone")
+    part.box((0, (deep - 1.4) / 2, -7), (w + 1.4, deep + 1.6, 14), "drystone")
     part.box((0, -1.35, 0.45), (w + 1.4, 0.4, 0.9), "drystone")
     part.box((0, -1.35, 0.95), (w + 1.5, 0.56, 0.14), "limestone")
     rng = random.Random(int(w * 10))
@@ -293,7 +301,7 @@ def villa():
 def cottage():
     """One floor and a pergola, 7 m wide."""
     part, rng = Part("hill-cottage"), random.Random(5)
-    base(part, 7)
+    base(part, 7, 6)
     top = body(part, 0, 0, 7, 6, 1, 3, rng)
     hip_roof(part, 0, 3, top, 7, 6, 1.9)
     chimney(part, -2, 3.8, top + 0.5, 1.8)
@@ -341,7 +349,7 @@ def stepped():
 def tower():
     """A narrow house of three floors, 6 m wide."""
     part, rng = Part("hill-tower"), random.Random(17)
-    base(part, 6.4)
+    base(part, 6.4, 6.4)
     top = body(part, 0, 0, 6.4, 6.4, 3, 2, rng)
     part.box((0, 3.2, 6.3), (6.55, 6.55, 0.14), "limestone")
     hip_roof(part, 0, 3.2, top, 6.4, 6.4, 1.7)
