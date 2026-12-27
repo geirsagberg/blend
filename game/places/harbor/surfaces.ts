@@ -21,7 +21,9 @@ export const surfaces: Record<string, Surface> = {
   sett_dark: { map: "concrete", tile: 0.9, color: "#4a4f53", rough: 0.4, bump: 2, soaked: 1.5 },
   wet_flag_dark: { map: "peeling", tile: 1.5, color: "#4b4641", rough: 0.4, bump: 4.5, soaked: 0.55 },
   harbor_seam: { map: "render", tile: 0.7, color: "#2b2a1e", rough: 0.9, bump: 2.4 },
-  weed: { ...leaf, color: "#505322", rough: 0.42 },
+  weed: { ...leaf, color: "#3f411c", rough: 0.36 },
+  /** Straps of seaweed left on the sand by the ebb. */
+  wrack: { map: "leather", tile: 0.25, color: "#40391a", rough: 0.24 },
   citrus_leaf: { map: "render", tile: 0.6, color: "#6c7030", rough: 0.4 },
   /** The old panes of the ferry shelter, with a lamp behind them. */
   milk_glass: { color: "#1c1a15", rough: 0.2, glow: 0.5 },

@@ -19,7 +19,7 @@ export const COMMON: Record<string, Surface> = {
   ashlar: { map: "ashlar", tile: 2.2, color: "#8f8371", rough: 0.85, stain: 0.8 },
   /** Pale stone for copings and rims, worn smooth. */
   limestone: { map: "render", tile: 1.3, color: "#b3a68c", rough: 0.6, bump: 1.4, stain: 0.35 },
-  soil: { map: "concrete", tile: 0.9, color: "#33271d", rough: 0.95, bump: 2.5 },
+  soil: { map: "concrete", tile: 0.9, color: "#3a2c20", rough: 0.95, kind: "earth" },
   brick: { map: "brick", tile: 1.6, color: "#7d5445", rough: 0.82, stain: 0.6 },
   brick_dark: { map: "brick", tile: 1.6, color: "#40383a", rough: 0.78, stain: 0.6 },
   brick_red: { map: "brick", tile: 1.3, color: "#8f5640", rough: 0.8, stain: 0.2 },
@@ -41,7 +41,7 @@ export const COMMON: Record<string, Surface> = {
   cliff: { map: "cliff", tile: 16, color: "#6d685f", rough: 0.92, bump: 2, stain: 0.4 },
   /** Walls laid by hand between the terraces on the hill. */
   drystone: { map: "ashlar", tile: 5.5, color: "#7d7360", rough: 0.92, bump: 1.6, stain: 0.3 },
-  gravel: { map: "render", tile: 2, color: "#8a7f6c", rough: 0.95, kind: "stones" },
+  gravel: { map: "render", tile: 0.6, color: "#8a7f6c", rough: 0.95, kind: "stones" },
   roof_tiles: { map: "corrugated", tile: 2, color: "#7a5344", rough: 0.85, stain: 0.6 },
   hill_shutter: { map: "wood", tile: 0.7, color: "#4b5c48", rough: 0.75, stain: 0.3 },
   // metal

@@ -14,7 +14,7 @@ TAU = 2 * math.pi
 PALETTE |= {
     "red_lead": "#ce4224", "hull": "#96392a", "belly": "#4a4a42", "cream_paint": "#c9b893", "buff": "#c08a3a", "soot": "#26231f", "harbor_iron": "#6b4a38",
     "harbor_green": "#33594a", "harbor_timber": "#7d6047", "plank": "#7a5a42", "pine_board": "#96683f", "harbor_slate": "#4c505a", "wet_flag": "#77716c",
-    "sett": "#6d6865", "setts_far": "#66615e", "granite": "#8b8173", "harbor_seam": "#3a3a20", "weed": "#5c5c22", "citrus_leaf": "#6f7a2c",
+    "sett": "#6d6865", "setts_far": "#66615e", "granite": "#8b8173", "harbor_seam": "#3a3a20", "weed": "#5c5c22", "wrack": "#4a4320", "citrus_leaf": "#6f7a2c",
     "blossom_white": "#cfd0cc", "milk_glass": "#c98a4a", "dark_stone": "#4b4742",
 }
 PALETTE |= {"harbor_brick": "#765545", "granite_dark": "#645c4e", "granite_moss": "#6b6a3c", "sett_dark": "#605950", "wet_flag_dark": "#6a6258"}
@@ -1067,10 +1067,18 @@ def tuft():
     """Weed that hangs on a wall, which looks towards +z."""
     part = Piece("harbor_tuft")
     rng = random.Random(3)
-    for _ in range(7):
-        x, y, s = rng.uniform(-0.45, 0.45), rng.uniform(-0.12, 0.12), rng.uniform(0.12, 0.26)
-        hang = Vector((rng.uniform(-0.3, 0.3), -1, rng.uniform(0.05, 0.4))) * rng.uniform(0.3, 0.6)
-        part.add([(x - s, y, 0.04), (x + s, y, 0.04), (x + s + hang.x, y + hang.y, 0.04 + hang.z), (x - s + hang.x, y + hang.y, 0.04 + hang.z)], [(0, 1, 2, 3)], "weed", False, [(0, 0), (1, 0), (1, 1), (0, 1)])
+    for _ in range(34):
+        # Every strap leaves the wall, hangs, and curls at its tip.
+        x, y, w = rng.uniform(-0.6, 0.6), rng.uniform(-0.1, 0.14), rng.uniform(0.012, 0.028)
+        long, sway, out = rng.uniform(0.25, 0.62), rng.uniform(-0.16, 0.16), rng.uniform(0.03, 0.13)
+        turn = rng.uniform(-0.7, 0.7)
+        verts = []
+        for k in range(5):
+            f = k / 4
+            half = w * (0.6, 1.0, 1.25, 1.0, 0.25)[k]
+            cx, cy, cz = x + sway * f * f, y - long * f, 0.03 + out * math.sin(2.4 * f)
+            verts += [(cx - half, cy, cz + half * turn), (cx + half, cy, cz - half * turn)]
+        part.add(verts, [(i * 2, i * 2 + 1, i * 2 + 3, i * 2 + 2) for i in range(4)], "wrack", True)
     return part.build()
 
 

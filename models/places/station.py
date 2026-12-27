@@ -291,7 +291,14 @@ def floor():
     railing(p, [(-2.05, 2.4, FLOOR), (-2.05, end, FLOOR)], gap=1.35)
     railing(p, [(-2.05, end - .1, FLOOR), (LEFT, end - .1, FLOOR)])
     # A narrow platform on the far side of the siding.
-    p.box((8.4, 14, FLOOR - .15), (4.4, 20, .3), "station_edge")
+    p.box((8.4, 14, FLOOR - .32), (4.4, 20, .56), "station_seam")
+    for i in range(15):
+        y0, y1 = (4 + 20 * (i + k) / 15 for k in (0, 1))
+        p.box((6.55, (y0 + y1) / 2, FLOOR - .1), (.7, y1 - y0 - .02, .2), "station_edge")
+        p.box((7.07, (y0 + y1) / 2, FLOOR - .05), (.3, y1 - y0 - .02, .1), "station_line")
+        cuts = [7.23, 8.95, 10.6] if i % 2 else [7.23, 8.1, 9.8, 10.6]
+        for x0, x1 in zip(cuts, cuts[1:]):
+            p.box(((x0 + x1) / 2, (y0 + y1) / 2, FLOOR - .05 - rng.random() * .008), (x1 - x0 - .025, y1 - y0 - .025, .1), "station_floor")
     p.box((6.4, 14, -.1), (.3, 20, 1.8), "station_rib")
     railing(p, [(10.45, 4.1, FLOOR), (10.45, 23.9, FLOOR), (6.3, 23.9, FLOOR)])
     return p.build()
