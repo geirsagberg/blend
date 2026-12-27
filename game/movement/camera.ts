@@ -31,6 +31,8 @@ export class Head {
   private lean = new Spring(0, 60, 14);
   private zoom = new Spring(70, 40, 12);
   private crouch = new Spring(0, 900, 52);
+  /** How far the eyes trail behind feet that just took a curb. */
+  private trail = 0;
   private bob = 0;
   /** The speed the eyes feel. It builds quickly and settles over several strides. */
   private felt = 0;
@@ -47,8 +49,10 @@ export class Head {
       if (event.kind === "jump") this.dip.velocity += 0.9;
       if (event.kind === "taut") this.dip.velocity -= 1.3;
       if (event.kind === "pylon") this.dip.velocity -= 0.35;
+      if (event.kind === "curb") this.trail -= event.rise;
       if (event.kind === "respawn") this.dip.value = this.dip.velocity = 0;
     }
+    this.trail *= Math.exp(-dt * 16);
     const dip = clamp(this.dip.step(0, dt), -0.62, 0.12);
 
     // Lean into turns and away from the line, as a body does.
@@ -72,7 +76,7 @@ export class Head {
     const shake = Math.sin(p.time * 61) * Math.sin(p.time * 37) * rush * 0.012;
 
     this.position.copy(p.position);
-    this.position.y += EYE + dip - this.crouch.step(tuck, dt) + shake + (Math.abs(Math.sin(beat)) - 0.6) * 0.055 * this.bob;
+    this.position.y += EYE + dip + this.trail - this.crouch.step(tuck, dt) + shake + (Math.abs(Math.sin(beat)) - 0.6) * 0.055 * this.bob;
     this.position.addScaledVector(right, Math.sin(beat) * 0.028 * this.bob);
     this.roll = -clamp(this.lean.step(lean, dt), -0.24, 0.24) + Math.sin(beat) * 0.0045 * this.bob;
     this.fov = this.zoom.step(lerp(70, 88, smoothstep(this.felt, 8, 42)) + 10 * smoothstep(this.felt, 42, 60), dt);

@@ -35,6 +35,8 @@ export const FEEL = {
   steady: 14,
   airControl: 15,
   airTurn: 1.5,
+  /** The highest edge that a stride carries Pim onto without a vault. */
+  stepHeight: 0.35,
   vaultHeight: 1.4,
   climbHeight: 2.45,
   ropeReach: 48,
@@ -66,6 +68,8 @@ export const FEEL = {
 /** `yaw` and `pitch` are where the player looks, in radians. `move` is strafe (x) and forward (y). */
 export type Input = { move: { x: number; y: number }; yaw: number; pitch: number; jump: boolean; hook: boolean };
 export type Event =
+  /** The feet went up or down an edge at once. The eyes follow more slowly. */
+  | { kind: "curb"; rise: number }
   | { kind: "step"; foot: number; speed: number; surface: string }
   | { kind: "jump" }
   | { kind: "land"; impact: number; speed: number; surface: string }
@@ -559,10 +563,15 @@ function collide(p: Player) {
         if (!depth) continue;
         touched = true;
         const into = scratch.subVectors(p.velocity, groundVelocity(index, p, scratch)).dot(normal);
+        if (height === RADIUS && wasGrounded && normal.y <= FLOOR && stepUp(p)) {
+          floor = under.box;
+          continue;
+        }
         if (normal.y > FLOOR) {
           // Floors push straight up, so nobody creeps down a slope.
           floor = index;
           p.position.y += depth / normal.y;
+          if (wasGrounded && depth > 0.05 && isFlat(solids[index])) p.events.push({ kind: "curb", rise: depth / normal.y });
           if (into < 0) p.velocity.y -= into / normal.y;
         } else {
           p.position.addScaledVector(normal, depth);
@@ -581,8 +590,13 @@ function collide(p: Player) {
     probe.copy(p.position).addScaledVector(UP, 0.4);
     const drop = raycast(probe, scratch.set(0, -1, 0), 0.75, hit);
     if (drop < 0.75) {
-      p.position.y += 0.4 - drop;
-      floor = hit.box;
+      // On a slope the feet go down all the time.
+      const down = drop > 0.45 && isFlat(solids[hit.box]);
+      const edge = down ? restsOn(p) : -1;
+      const rise = edge < 0 ? 0.4 - drop : solids[edge].center.y + solids[edge].half.y - p.position.y;
+      p.position.y += rise;
+      if (down && Math.abs(rise) > 0.02) p.events.push({ kind: "curb", rise });
+      floor = edge < 0 ? hit.box : edge;
     }
   }
   if (floor < 0 || p.rope) {
@@ -604,6 +618,38 @@ function collide(p: Player) {
     p.events.push({ kind: "land", impact: Math.max(0, -falling), speed: flat.length(), surface: solids[floor].surface });
   }
   p.sinceGround = 0;
+}
+
+const isFlat = ({ turn: { x, z } }: Box) => x * x + z * z < 0.001;
+/** The level floor that the edge of a foot still rests on, with the middle already past it. Returns -1 when there is none. */
+function restsOn(p: Player) {
+  const { x, z } = p.position;
+  for (const index of near(x, z, x, z, RADIUS + 0.1)) {
+    const box = solids[index];
+    const above = box.center.y + box.half.y - p.position.y;
+    if (above < -0.03 || above > 0.05 || !isFlat(box)) continue;
+    side.subVectors(p.position, box.center).applyQuaternion(inverse.copy(box.turn).invert());
+    if (Math.hypot(Math.max(0, Math.abs(side.x) - box.half.x), Math.max(0, Math.abs(side.z) - box.half.z)) < RADIUS + 0.01) return index;
+  }
+  return -1;
+}
+
+const under = { box: -1 };
+/** A curb or a low step lifts the feet. Whatever is higher is for vaulting, and what keeps rising is a slope. */
+function stepUp(p: Player) {
+  flat.copy(normal).setY(0).normalize();
+  const top = (ahead: number, hit?: { box: number }) => {
+    probe.copy(p.position).addScaledVector(flat, -ahead).y += FEEL.stepHeight + 0.1;
+    return FEEL.stepHeight + 0.1 - raycast(probe, scratch.set(0, -1, 0), FEEL.stepHeight + 0.1, hit);
+  };
+  const rise = top(RADIUS + 0.02, under);
+  if (rise < 0.02 || rise > FEEL.stepHeight || top(RADIUS + 0.12) - rise > 0.09) return false;
+  // A ledge at the foot of a wall is too narrow to stand on.
+  flat.negate();
+  if (BODY.some((up) => raycast(probe.copy(p.position).addScaledVector(UP, up + rise), flat, 2 * RADIUS) < 2 * RADIUS)) return false;
+  p.position.y += rise;
+  p.events.push({ kind: "curb", rise });
+  return true;
 }
 
 const side = new Vector3();

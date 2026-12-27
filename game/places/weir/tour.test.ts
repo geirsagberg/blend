@@ -12,7 +12,7 @@ test("Pim swings through the weir arch, vaults onto the rock ledge and runs out 
     step(p, bot(p));
     events.push(...p.events);
   }
-  expect(events.filter(e => e.kind !== "step").map(e => e.kind)).toEqual(["hook", "taut", "release", "land", "vault", "land", "jump", "land"]);
+  expect(events.filter(e => e.kind !== "step" && e.kind !== "curb").map(e => e.kind)).toEqual(["hook", "taut", "release", "land", "vault", "land", "jump", "land"]);
   expect(p.grounded).toBe(true);
   expect(p.position.distanceTo(path(length - 3))).toBeLessThan(3);
 });

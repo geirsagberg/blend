@@ -1,8 +1,10 @@
 import { expect, test } from "bun:test";
 import { Vector3 } from "three";
-import { STAIR, STEAM, STREET, beams, orchardLine } from "../world/level";
+import { GROUND, STAIR, STEAM, STREET, beams, orchardLine } from "../world/level";
+import { props } from "../world/houses";
 import { FIRST_CAR, solids } from "../world/solids";
 import { createBot } from "./bot";
+import { Head } from "./camera";
 import { type Event, FEEL, type Input, type Player, STEP, createPlayer, step } from "./player";
 
 const still: Input = { move: { x: 0, y: 0 }, yaw: 0, pitch: 0, jump: false, hook: false };
@@ -75,6 +77,37 @@ test("a wall stops Pim unless the jump key is pressed", () => {
   const p = createPlayer();
   expect(play(p, 4, press({ move: forward })).some((e) => e.kind === "vault")).toBe(false);
   expect(p.position.z).toBeGreaterThan(-8.5);
+});
+
+test("Pim walks and runs straight up onto a curb, and the eyes rise smoothly", () => {
+  for (const pace of [0.3, 1]) {
+    const p = createPlayer(new Vector3(-15, GROUND, -38));
+    const head = new Head();
+    head.step(p, STEP);
+    let last = head.position.y, jolt = 0;
+    const events = play(p, 3, press({ move: { x: 0, y: pace } }), () => {
+      head.step(p, STEP);
+      jolt = Math.max(jolt, Math.abs(head.position.y - last));
+      last = head.position.y;
+      return p.surface === "pavement";
+    });
+    expect(p.surface).toBe("pavement");
+    expect(p.position.y).toBeCloseTo(GROUND + 0.14, 2);
+    expect(events.some(({ kind }) => kind === "vault")).toBe(false);
+    expect(events.filter(({ kind }) => kind === "curb")).toHaveLength(1);
+    expect(jolt).toBeLessThan(0.03);
+  }
+});
+
+test("Pim stands still when they push against a door with a step in front of it", () => {
+  const doors = props.filter(({ name }) => name.startsWith("entry-")).slice(0, 60);
+  for (const { place } of doors) {
+    const out = new Vector3(0, 0, 1).transformDirection(place);
+    const p = createPlayer(new Vector3(0, 0.05, 1.3).applyMatrix4(place));
+    const push = press({ move: forward, yaw: Math.atan2(out.x, out.z) });
+    play(p, 1, push);
+    expect(play(p, 0.5, push).filter(({ kind }) => kind === "curb").length).toBeLessThan(2);
+  }
 });
 
 test("the jump key vaults a wall however late it is pressed", () => {
