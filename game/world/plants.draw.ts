@@ -9,68 +9,106 @@ import { partsOf } from "./models";
 import { matrixAt, noise, random } from "./place";
 import { FIRST_CAR, near, solids } from "./solids";
 
-const normal = new THREE.Vector3();
+const normal = new THREE.Vector3(), sky = new THREE.Vector3(0, 1, 0), size = new THREE.Vector3(), lying = new THREE.Matrix4();
+const tilt = new THREE.Quaternion(), spin = new THREE.Quaternion();
 function clear(point: THREE.Vector3, obstacles: Box[]) {
   const { x, z } = point;
   return fromBranch(x, z) > 4 && !MOUTHS.some(({ at }) => at.distanceToSquared(point) < 144)
     && !obstacles.some((box) => overlap(box, point, 0.55, normal) > 0);
 }
 
+/** How wide a square of ground cover is, and how far off the last of it shrinks to nothing (see COVER in `paint.ts`). */
+const PLOT = 5, COVER_REACH = 14, TURF_REACH = 9;
+const KINDS = ["grass", "herbs", "stones", "turf"] as const;
+type Kind = (typeof KINDS)[number];
+type Plot = { room: THREE.Sphere; at: Record<Kind, Float32Array> };
+
+/** What grows on the land, square by square. A square is worked out once, when Pim comes near, and only one in each frame. */
 function groundCover(world: THREE.Scene) {
-  const land: THREE.BufferGeometry[] = [];
+  const plots = new Map<string, { triangles: { terrain: THREE.BufferGeometry; first: number }[]; room: THREE.Box3; grown?: Plot }>();
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), point = new THREE.Vector3(), up = new THREE.Vector3();
   world.traverse((mesh) => {
     if (!(mesh instanceof THREE.Mesh)) return;
     const first = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
     if (first.name !== "slope") return;
-    const geometry = mesh.geometry;
-    geometry.computeBoundingBox();
-    land.push(geometry);
+    const terrain: THREE.BufferGeometry = mesh.geometry;
+    const positions = terrain.getAttribute("position"), index = terrain.index!;
+    const end = terrain.groups[0]?.count ?? index.count;
+    for (let i = 0; i < end; i += 3) {
+      a.fromBufferAttribute(positions, index.getX(i));
+      const key = `${Math.floor(a.x / PLOT)},${Math.floor(a.z / PLOT)}`;
+      const plot = plots.get(key) ?? plots.set(key, { triangles: [], room: new THREE.Box3() }).get(key)!;
+      plot.triangles.push({ terrain, first: i });
+      for (const k of [0, 1, 2]) plot.room.expandByPoint(b.fromBufferAttribute(positions, index.getX(i + k)));
+    }
   });
-  const center = new THREE.Vector3(Infinity, 0, 0);
-  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), point = new THREE.Vector3(), up = new THREE.Vector3();
-  const grass: THREE.Matrix4[] = [], stones: THREE.Matrix4[] = [], herbs: THREE.Matrix4[] = [];
-  function update(eye: THREE.Vector3) {
-    if (center.distanceToSquared(eye) < 16) return false;
-    center.copy(eye);
-    grass.length = stones.length = herbs.length = 0;
-    for (const terrain of land) {
-      if (terrain.boundingBox!.distanceToPoint(eye) > 19) continue;
+
+  function grow({ triangles, room }: { triangles: { terrain: THREE.BufferGeometry; first: number }[]; room: THREE.Box3 }): Plot {
+    const found: Record<Kind, number[]> = { grass: [], herbs: [], stones: [], turf: [] };
+    for (const { terrain, first: i } of triangles) {
       const positions = terrain.getAttribute("position"), index = terrain.index!;
-      const end = terrain.groups[0]?.count ?? index.count;
-      for (let i = 0; i < end; i += 3) {
-        a.fromBufferAttribute(positions, index.getX(i));
-        if (a.distanceToSquared(eye) > 36 ** 2) continue;
-        b.fromBufferAttribute(positions, index.getX(i + 1)).sub(a);
-        c.fromBufferAttribute(positions, index.getX(i + 2)).sub(a);
-        up.crossVectors(b, c);
-        const roll = random(i + Math.floor(a.x * 731 + a.z * 419));
-        // The cross product gives twice the area projected onto the ground.
-        const count = Math.floor(Math.abs(up.y) * 2.6 + roll());
-        const hollow = 1 - terrain.getAttribute("uv").getX(index.getX(i));
-        up.normalize();
-        // Nothing loose stays on a cliff.
-        if (Math.abs(up.y) < 0.55) continue;
-        const reach = Math.max(b.length(), c.length()) + 0.55;
-        if (!count || a.distanceToSquared(eye) > (19 + reach) ** 2) continue;
-        const obstacles = near(a.x, a.z, a.x, a.z, reach)
-          .filter((i) => i < FIRST_CAR && solids[i].surface !== "hillside" && solids[i].surface !== "rock")
-          .map((i) => solids[i]).filter((box) => overlap(box, a, reach, normal) > 0);
-        for (let k = 0; k < count; k++) {
-          const u = Math.sqrt(roll()), v = roll() * u;
-          point.copy(a).addScaledVector(b, u - v).addScaledVector(c, v);
-          const patch = noise(point.x * 0.46, point.z * 0.29) * 0.65 + noise(point.x * 2, point.z * 2) * 0.35;
-          const rock = up.y < 0.69 || roll() < 0.04 + 0.38 * hollow ** 2 + Math.max(0, 0.82 - up.y);
-          const keep = roll() < (rock ? 0.41 : THREE.MathUtils.smoothstep(patch, 0.39, 0.69));
-          const scale = (0.42 + roll() ** 2 * 0.96) * (rock && up.y > 0.69 ? 0.48 : 1);
-          const turn = roll() * 6.28;
-          if (!keep || point.distanceToSquared(eye) > 19 ** 2 || !clear(point, obstacles)) continue;
-          (rock ? stones : k % 5 ? grass : herbs).push(matrixAt({ ...point, scale, turn }));
-        }
+      a.fromBufferAttribute(positions, index.getX(i));
+      b.fromBufferAttribute(positions, index.getX(i + 1)).sub(a);
+      c.fromBufferAttribute(positions, index.getX(i + 2)).sub(a);
+      up.crossVectors(b, c);
+      const roll = random(i + Math.floor(a.x * 731 + a.z * 419));
+      // The cross product gives twice the area projected onto the ground.
+      const area = Math.abs(up.y);
+      const hollow = 1 - terrain.getAttribute("uv").getX(index.getX(i));
+      up.normalize();
+      // Nothing loose stays on a cliff.
+      if (Math.abs(up.y) < 0.55) continue;
+      const reach = Math.max(b.length(), c.length()) + 0.55;
+      const obstacles = near(a.x, a.z, a.x, a.z, reach)
+        .filter((i) => i < FIRST_CAR && solids[i].surface !== "hillside" && solids[i].surface !== "rock")
+        .map((i) => solids[i]).filter((box) => overlap(box, a, reach, normal) > 0);
+      const spot = () => {
+        const u = Math.sqrt(roll()), v = roll() * u;
+        point.copy(a).addScaledVector(b, u - v).addScaledVector(c, v);
+        return noise(point.x * 0.46, point.z * 0.29) * 0.65 + noise(point.x * 2, point.z * 2) * 0.35;
+      };
+      for (let k = Math.floor(area * 2.6 + roll()); k > 0; k--) {
+        const patch = spot();
+        const rock = up.y < 0.69 || roll() < 0.04 + 0.38 * hollow ** 2 + Math.max(0, 0.82 - up.y);
+        const keep = roll() < (rock ? 0.41 : THREE.MathUtils.smoothstep(patch, 0.39, 0.69));
+        // Many small stones and few large ones.
+        const scale = rock ? 0.14 + 0.75 * roll() ** 5 : 0.42 + roll() ** 2 * 0.96;
+        const turn = roll() * 6.28;
+        if (keep && clear(point, obstacles)) found[rock ? "stones" : k % 5 ? "grass" : "herbs"].push(...matrixAt({ ...point, scale, turn }).elements);
+      }
+      for (let k = Math.floor(area * 6 + roll()); k > 0; k--) {
+        const patch = spot() - 0.1 * hollow, [thick, turn] = [roll(), roll() * 6.28];
+        if (thick > THREE.MathUtils.smoothstep(patch, 0.27, 0.42) || !clear(point, obstacles)) continue;
+        // Turf lies along the slope.
+        lying.compose(point, tilt.setFromUnitVectors(sky, up).multiply(spin.setFromAxisAngle(sky, turn)), size.setScalar(0.8 + 0.6 * thick));
+        found.turf.push(...lying.elements);
       }
     }
-    return true;
+    const { grass, herbs, stones, turf } = found;
+    return { room: room.getBoundingSphere(new THREE.Sphere()), at: { grass: new Float32Array(grass), herbs: new Float32Array(herbs), stones: new Float32Array(stones), turf: new Float32Array(turf) } };
   }
-  return { grass, stones, herbs, update };
+
+  const last = new THREE.Vector3(Infinity, 0, 0);
+  const active: Plot[] = [];
+  return (eye: THREE.Vector3) => {
+    // After a jump to another place everything grows at once.
+    let left = last.distanceToSquared(eye) > 100 ? Infinity : 1;
+    last.copy(eye);
+    active.length = 0;
+    const [x, z] = [Math.floor(eye.x / PLOT), Math.floor(eye.z / PLOT)];
+    for (let i = x - 4; i <= x + 4; i++) for (let k = z - 4; k <= z + 4; k++) {
+      const plot = plots.get(`${i},${k}`);
+      if (!plot) continue;
+      const away = plot.room.distanceToPoint(eye);
+      if (away > COVER_REACH + 5) continue;
+      if (!plot.grown && left > 0) {
+        plot.grown = grow(plot);
+        left--;
+      }
+      if (plot.grown && away < COVER_REACH) active.push(plot.grown);
+    }
+    return active;
+  };
 }
 
 /** Keeps `keep` out of every `of` 4-triangle leaf sprays in an indexed spray mesh. */
@@ -91,7 +129,36 @@ export async function drawPlants(world: THREE.Scene) {
   const cover = groundCover(world);
   const group = new THREE.Group();
   const lens = new THREE.Matrix4(), frustum = new THREE.Frustum(), room = new THREE.Sphere(), matrix = new THREE.Matrix4();
-  async function stand(name: string, places: THREE.Matrix4[], coverSurface?: string) {
+  /** One kind of ground cover: the squares in view, copied whole. */
+  async function lay(name: string, kind: Kind, surface: string, reach = COVER_REACH) {
+    const [{ geometry, local }] = (await partsOf(name)).parts;
+    const shape = geometry.clone().applyMatrix4(local);
+    // Thin blades would be bright on one side and black on the other.
+    if (kind !== "stones") for (let i = 0, { normal } = shape.attributes; i < normal.count; i++) normal.setXYZ(i, 0, 1, 0);
+    const mesh = new THREE.InstancedMesh(shape, paint(surface, { cover: reach }), 8192);
+    mesh.receiveShadow = true;
+    mesh.count = 0;
+    mesh.visible = false;
+    mesh.frustumCulled = false;
+    group.add(mesh);
+    let shown: Plot[] = [];
+    return (seen: Plot[]) => {
+      if (seen.length === shown.length && seen.every((plot, i) => plot === shown[i])) return;
+      shown = seen;
+      let count = 0;
+      for (const { at } of seen) {
+        const here = Math.min(at[kind].length / 16, 8192 - count);
+        mesh.instanceMatrix.array.set(at[kind].subarray(0, here * 16), count * 16);
+        count += here;
+      }
+      mesh.count = count;
+      mesh.visible = count > 0;
+      mesh.instanceMatrix.clearUpdateRanges();
+      mesh.instanceMatrix.addUpdateRange(0, count * 16);
+      mesh.instanceMatrix.needsUpdate = true;
+    };
+  }
+  async function stand(name: string, places: THREE.Matrix4[]) {
     const { parts } = await partsOf(name);
     const bounds = new THREE.Box3();
     const close = gardenPlant.test(name) ? parts.filter(({ surface }) => surface.startsWith("close_")) : parts;
@@ -99,12 +166,12 @@ export async function drawPlants(world: THREE.Scene) {
       geometry.computeBoundingBox();
       bounds.union(geometry.boundingBox!.clone().applyMatrix4(local));
       const clean = surface.replace(/^close_/, "");
-      const material = coverSurface ? paint(coverSurface, { cover: true }) : paint(clean, { sprout: true });
-      const trunk = !coverSurface && (surface === "trunk" || surface === "close_trunk");
+      const material = paint(clean, { sprout: true });
+      const trunk = clean === "trunk";
       const solidMaterial = trunk ? paint(clean) : null;
-      const spray = !coverSurface && !trunk && (geometry.index?.count ?? 0) >= 720 && (geometry.index!.count % 12 === 0);
+      const spray = !trunk && (geometry.index?.count ?? 0) >= 720 && (geometry.index!.count % 12 === 0);
       const make = (shape: THREE.BufferGeometry, mat = material) => {
-        const mesh = new THREE.InstancedMesh(shape, mat, coverSurface ? 4096 : places.length);
+        const mesh = new THREE.InstancedMesh(shape, mat, places.length);
         // Solid trunks draw before leaf cards so Early-Z rejects occluded leaves behind them.
         if (trunk) mesh.renderOrder = -1;
         mesh.receiveShadow = true;
@@ -125,15 +192,15 @@ export async function drawPlants(world: THREE.Scene) {
     const sphere = bounds.getBoundingSphere(new THREE.Sphere());
     const nearby: { place: THREE.Matrix4; d2: number }[] = [];
     return (eye: THREE.Vector3, moved: boolean) => {
-      if (moved || coverSurface) {
+      if (moved) {
         nearby.length = 0;
         for (const place of places) {
           room.copy(sphere).applyMatrix4(place);
           const d2 = room.center.distanceToSquared(eye);
-          if (coverSurface || d2 < (48 + room.radius) ** 2) nearby.push({ place, d2 });
+          if (d2 < (48 + room.radius) ** 2) nearby.push({ place, d2 });
         }
         // Front-to-back order lets the depth prepass reject distant overlapping crowns in hardware.
-        if (!coverSurface) nearby.sort((a, b) => a.d2 - b.d2);
+        nearby.sort((a, b) => a.d2 - b.d2);
       }
       for (const { mesh, solid, mid, far } of meshes) {
         mesh.count = 0;
@@ -141,12 +208,11 @@ export async function drawPlants(world: THREE.Scene) {
         if (mid) mid.count = 0;
         if (far) far.count = 0;
       }
-      const limit = coverSurface ? 14 : 41;
       for (const { place } of nearby) {
         room.copy(sphere).applyMatrix4(place);
         const dist = room.center.distanceTo(eye);
         const gap = dist - room.radius;
-        if (gap > limit || !frustum.intersectsSphere(room)) continue;
+        if (gap > 41 || !frustum.intersectsSphere(room)) continue;
         for (const { mesh, solid, mid, far, local, trunk } of meshes) {
           const target = solid && dist + room.radius < 27
             ? solid
@@ -168,14 +234,18 @@ export async function drawPlants(world: THREE.Scene) {
   const stands = await Promise.all([
     ...[...plantings].filter(([name]) => hillPlant.test(name)).map(([name, places]) => stand(name + "-near", places)),
     ...[...plantings].filter(([name]) => gardenPlant.test(name)).map(([name, places]) => stand(name, places)),
-    stand("undergrowth", cover.grass, "straw"),
-    stand("shale", cover.stones, "cliff"),
-    stand("rosette", cover.herbs, "foliage"),
   ]);
+  const low = await Promise.all([lay("undergrowth", "grass", "straw"), lay("shale", "stones", "cliff"), lay("rosette", "herbs", "foliage")]);
+  const turf = await lay("turf", "turf", "turf", TURF_REACH);
+  const center = new THREE.Vector3(Infinity, 0, 0);
   world.add(group);
   return (camera: THREE.Camera) => {
-    const moved = cover.update(camera.position);
+    const moved = center.distanceToSquared(camera.position) >= 16;
+    if (moved) center.copy(camera.position);
     frustum.setFromProjectionMatrix(lens.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     for (const update of stands) update(camera.position, moved);
+    const seen = cover(camera.position).filter(({ room }) => frustum.intersectsSphere(room));
+    for (const update of low) update(seen);
+    turf(seen.filter(({ room }) => room.center.distanceTo(camera.position) - room.radius < TURF_REACH));
   };
 }

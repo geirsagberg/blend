@@ -70,6 +70,20 @@ def undergrowth():
     return part.build()
 
 
+def turf():
+    """A mat of short grass, 70 cm across. Its blades lean every way, and stand lower towards its edge."""
+    part = Part("turf")
+    rng = random.Random(8)
+    for i in range(34):
+        a, out = i * 2.4, math.sqrt(rng.random()) * 0.36
+        foot = Vector((math.cos(a) * out, math.sin(a) * out, -0.04))
+        lean, high = rng.uniform(0, TAU), rng.uniform(0.05, 0.13) * (1 - out)
+        tip = foot + Vector((math.cos(lean) * high * 0.6, math.sin(lean) * high * 0.6, 0.04 + high))
+        width = Vector((-math.sin(lean), math.cos(lean), 0)) * rng.uniform(0.006, 0.011)
+        part.add([foot - width, foot + width, tip], [(0, 1, 2)], "canopy")
+    return part.build()
+
+
 def rosette():
     part = Part("rosette")
     for i in range(11):
@@ -398,7 +412,7 @@ def tower():
 MODELS = {
     "undergrowth": undergrowth,
     "shale": shale,
-    "rosette": rosette,
+    "rosette": rosette, "turf": turf,
     "hill-oak-0-near": lambda: oak("hill-oak-0", 2, near=True),
     "hill-oak-1-near": lambda: oak("hill-oak-1", 7, near=True),
     "hill-blossom-near": lambda: oak("hill-blossom", 5, "canopy_pink", True),
