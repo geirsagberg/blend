@@ -13,7 +13,7 @@ Use Leonardo MCP for image generation when available. Otherwise, use the built-i
 ## Workflow
 
 - Commit to `main` and push. Every push publishes the game to GitHub Pages, and agents may do that.
-- Astra 6.3 reviews changes to movement, picture and sound before that push. Give it a captured clip with audio, not only stills. Other changes go straight out.
+- Astra 6.3 reviews changes to movement, picture and sound before that push. If Astra is unavailable, a fresh Neon (Gemini 4) does the review instead. Give the reviewer a captured clip with audio, not only stills. Other changes go straight out.
 - Consult Neon (Gemini 4) freely on performance work. It is good at finding where a frame spends its time.
 - Build a new place on its own branch and merge it with `--no-ff`, so one revert takes it out again.
 - Run captures through `lockf -k /tmp/blend-capture.lock`. Agents share one graphics card, and frame times are wrong when two run at once.
