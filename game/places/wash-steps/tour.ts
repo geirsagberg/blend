@@ -15,7 +15,7 @@ const onward: Leg[] = [
 ];
 
 /** `release` is how many seconds Pim holds on to the hoist. */
-export const intoTheWashrooms = (release = 0.55): Leg[] => [
+export const intoTheWashrooms = (release = 0.65): Leg[] => [
   ...leap,
   { look: [35, 16, -122], until: (p) => p.position.y < 22 },
   { look: [35, 16, -122], hook: true, until: (p) => !!p.rope },
@@ -29,7 +29,7 @@ export const intoTheWashrooms = (release = 0.55): Leg[] => [
 const ARCH: [number, number, number] = [41.5, 9, -141];
 const TRUSS: [number, number, number] = [31, 19.4, -116.4];
 /** `first` and `second` are how many seconds Pim holds on to the truss and to the beam under the floor. */
-export const throughTheArch = (first = 0.65, second = 0.9): Leg[] => [
+export const throughTheArch = (first = 0.55, second = 0.8): Leg[] => [
   ...leap,
   { look: [32, 25, -118], until: (p) => p.position.y < 20 },
   { look: TRUSS, until: (p) => p.position.y < 14 },

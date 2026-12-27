@@ -28,13 +28,13 @@ const DIAGONAL = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.at
 const GALLERY = 5.5;
 /** Where the truss runs into the crown of the arch. */
 const TRUSS_END = new Vector3(38.45, 19.4, -122.25);
-/** The beam under the washroom floor that Pom catches. */
-export const BEAM = { z: -128, x0: 32, x1: 45.8, y: UNDER - 0.9 };
+/** The beam under the washroom floor. Pom catches the end by the open side, so that the swing goes out through the middle arch. */
+export const BEAM = { z: -130.5, x0: 32, x1: 36.2, y: UNDER - 0.9 };
 /** The arm that hoists the sheets out over the edge of the garden, from its mast to its tip. */
 export const HOIST = { mast: [34.2, -127], tip: [25, -111], y: 31 };
 /** The stair runs back and forth along the far side in two lanes. */
-const LANES = [47.75, 49.45];
-export const STAIR = { wide: 1.6, front: -116.7, back: -139.3 };
+export const LANES = [47.75, 49.45];
+export const STAIR = { wide: 1.6, front: -116.7, back: -139.3, levels: [GARDEN.top, FLOOR, 0.65, -11.7, GROUND] };
 const WORKS = { x0: 20.5, x1: 37.4, z0: -130.5, z1: -113.5, top: -7.5 };
 
 /** The curve of an arch over a bay: how high it is above its spring, `t` from 0 to 1 across the bay. */
@@ -142,12 +142,13 @@ function layOut(tools: Tools) {
     }
   };
   for (const [a, b] of bays(SIDE)) rail(x0 + 0.75, x0 + 0.75, a, b, FLOOR);
+  rail(PIERS[2] + 1, x1 + 0.4, z1 - 0.1, z1 - 0.1, FLOOR);
   // Tubs stand along the edges, and the middle stays open to the sky.
   for (const z of [-138.4, -136.2, -134, -131.8]) build("glaze", boxAt(34.2, FLOOR + 0.9, z, 1.9, 0.9, 1));
   
 
   // The beam under the floor, and what the truss ends on.
-  build("girder", boxAt((BEAM.x0 + BEAM.x1) / 2, UNDER, BEAM.z, BEAM.x1 - BEAM.x0, 0.9, 0.5));
+  build("girder", boxAt((BEAM.x0 + inner) / 2, UNDER, BEAM.z, inner - BEAM.x0, 0.9, 0.5));
   hold(new Vector3(BEAM.x0 + 1, BEAM.y, BEAM.z), new Vector3(BEAM.x1 - 0.6, BEAM.y, BEAM.z));
   const [a, b] = [new Vector3(29.43, 19.4, -114.93), TRUSS_END.clone()];
   lineUp("beam-bay", a, b);
@@ -161,8 +162,7 @@ function layOut(tools: Tools) {
   hold(t.clone().lerp(m, 0.03), t.clone().lerp(m, 0.3));
 
   // Flights from the garden through the washrooms to the lane.
-  const { front, back } = STAIR;
-  const levels = [top, FLOOR, 0.65, -11.7, GROUND];
+  const { front, back, levels } = STAIR;
   flight(tools, LANES[1], [levels[0], back], [levels[1], front]);
   flight(tools, LANES[0], [levels[1], front], [levels[2], back]);
   flight(tools, LANES[1], [levels[2], back], [levels[3], front]);
