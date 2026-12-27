@@ -68,8 +68,9 @@ export function reach() {
       for (const far of [GRID, 3 * GRID]) {
         const [x, z] = [at.x + dx * far, at.z + dz * far];
         for (const floor of floors(x, at.y, z, far === GRID ? FEEL.climbHeight : 0.6, (y) => found.has(`${x},${Math.round(y)},${z}`))) {
-          const high = Math.max(at.y, floor.y) + 1.1;
-          if (raycast(middle.set(at.x, high, at.z), way.set(dx, 0, dz), far) !== Number.POSITIVE_INFINITY) continue;
+          // The way there is clear at the height of the belly and of the head. One ray alone slips through the joint between two walls.
+          const low = Math.max(at.y, floor.y);
+          if ([0.9, 1.5].some((high) => raycast(middle.set(at.x, low + high, at.z), way.set(dx, 0, dz), far) !== Number.POSITIVE_INFINITY)) continue;
           add(x, floor.y, z, floor.surface);
         }
       }

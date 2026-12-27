@@ -63,13 +63,20 @@ function walk(world: THREE.Group) {
   }
 }
 
+/** How much water runs over the crest at a spot along it. It gathers in chutes, and thins out between them. */
+const CHUTES = /* glsl */ `
+float dipAt(float x) { return .62 * noise(vec3(x * .31, 2., 21.)) + .38 * noise(vec3(x * 1.07, 5., 33.)); }
+/** How far the water stands out from the wall, from 0 to 1. */
+float thick(float x) { return smoothstep(.36, .62, dipAt(x)) * (.8 + .4 * noise(vec3(x * 1.9, 3., 71.))); }
+`;
+
 // Height follows the square of time in free fall. The same coordinates carry the streaks and the wind ripples.
 const sheet = /* glsl */ `
-in vec2 vAt;
-uniform vec3 uSunColor, uAirLight;
+in vec2 vAt; in vec3 vSpot;
+uniform vec3 uSun, uSunColor, uAirLight;
 layout(location=0) out vec4 color;
 layout(location=1) out vec4 data;
-${AIR}
+${AIR}${CHUTES}
 void main() {
   float x = vAt.x * 135., h = vAt.y;
   float t = 1.82 * h - uTime;
@@ -77,21 +84,26 @@ void main() {
   float stream = fbm(vec3(x * 1.9 + rib * .5, t * 2., 2.));
   float thread = fbm(vec3(x * 8. + stream * 1.6, t * 12., 11.));
   float bead = noise(vec3(x * 27., t * 46., 17.));
-  float white = smoothstep(.63, .91, .26 * rib + .31 * stream + .43 * thread + h * .12);
+  // Every chute is a rope of water of its own, that breaks up at its own height, and shades the side away from the light.
+  float bulk_ = noise(vec3(x * .8 + rib * .3, 1., 57.)), body = thick(x), side = (thick(x + .45) - thick(x - .45)) * smoothstep(0., .3, h);
+  float white = smoothstep(.63, .91, .26 * rib + .31 * stream + .43 * thread + h * mix(.03, .22, bulk_));
   float churn = smoothstep(.92, 1.12, h + (thread - .49) * .32 + (rib - .5) * .14);
   float bulk = smoothstep(.3, .7, noise(vec3(x * .16, t * .25, 3.)));
   vec3 water = mix(vec3(.016,.085,.10), vec3(.065,.31,.25), pow(smoothstep(.28,.72,.45 * stream + .2 * rib + .2 * bulk + .15 * thread), 1.4)) * mix(1.1, .8, h) * uAirLight * 1.9;
   vec3 light = vec3(.8,1.02,1.08) * uAirLight * 2.2 + .1 * uSunColor;
   float glitter = smoothstep(.53,.8,.44 * bead + .36 * thread + .2 * stream);
   float band = exp(-abs(h - .07 + .07 * (stream - .5)) * 9.);
-  float sun = band * (.13 + glitter * 4.6) * mix(.35, 1.4, bulk) + glitter * .12 * (1. - h);
+  float sun = band * (.13 + glitter * 2.4) * mix(.35, 1.4, bulk) + glitter * .12 * (1. - h);
   // The crest has settled unevenly. Water gathers in chutes, and between them it only trickles over the stone of the spillway.
-  float dip = .62 * noise(vec3(x * .31, 2., 21.)) + .38 * noise(vec3(x * 1.07, 5., 33.));
+  float dip = dipAt(x);
   float full = smoothstep(.37, .47, dip + .1 * h + .16 * (noise(vec3(x * 2.3, h * 5. - uTime * .4, 40.)) - .5) + .1 * (thread - .5));
   // Here and there a stone stands out and breaks the thinner water into white.
   float place = x / 2.6 + .5 * noise(vec3(x * .5, 8., 1.)), jut = hash(vec3(floor(place), 9., 9.)), top = .22 + .5 * jut + .05 * pow(abs(fract(place) - .5) * 2., 2.);
   float ledge = (1. - smoothstep(.45, .66, dip)) * step(.35, fract(jut * 13.)) * smoothstep(top, top + .05, h + .05 * (thread - .5)) * smoothstep(top + .4, top + .05, h) * smoothstep(0., .22, .5 - abs(fract(place) - .5));
   white = max(white, ledge * smoothstep(.3, .62, .5 * thread + .5 * stream));
+  // Which way along the crest the light comes from.
+  vec2 crest_ = normalize(dFdx(vSpot.xz) * dFdx(x) + dFdy(vSpot.xz) * dFdy(x));
+  float way = -dot(crest_, normalize(uSun.xz));
   vec2 block = vec2(x / 1.9, h * 16.4 / .85); block.x += .5 * mod(floor(block.y), 2.);
   vec2 joint = min(fract(block), 1. - fract(block)) * vec2(1.9, .85);
   float own = hash(vec3(floor(block), 6.)), grain = noise(vec3(x * 5., h * 70., 3.));
@@ -100,7 +112,8 @@ void main() {
   stone *= mix(.3, 1., smoothstep(.015, .07, min(joint.x, joint.y)));
   float trickle = smoothstep(.55, .74, thread * .65 + .35 * noise(vec3(x * 6., 1., 50.)));
   stone = stone * uAirLight * 1.3 + (trickle * .2 + .1 * bead * grain) * light;
-  vec3 falling = mix(water, light, mix(white, 1., churn)) + sun * uSunColor * vec3(1.8, 1.2, .42);
+  float shape = mix(1., mix(.5, 1.12, body) * clamp(1. + 1.1 * side * way, .45, 1.5), 1. - churn);
+  vec3 falling = mix(water, light, mix(white, 1., churn)) * shape + sun * uSunColor * vec3(1.8, 1.2, .42);
   color = vec4(mix(stone, falling, max(full, churn)), 1.);
   data = vec4(-.7, .12, .06 * (1. - full), 1.);
 }`;
@@ -131,20 +144,22 @@ function water(world: THREE.Group) {
   const basin = new THREE.Mesh(pool, paint("weir_basin"));
   basin.receiveShadow = true;
   world.add(basin);
-  const fall = grid(320, 48, (i, j) => {
-    const h = j / 48;
-    return crest(i / 320, 110 - 9 * h / (1 + h * 0.3), -11 - 16.4 * h * h);
+  const fall = grid(480, 32, (i, j) => {
+    const h = j / 32;
+    return crest(i / 480, 110 - 9 * h / (1 + h * 0.3), -11 - 16.4 * h * h);
   });
   world.add(new THREE.Mesh(fall, new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3, side: THREE.DoubleSide, uniforms: { ...shared, ...view }, fragmentShader: sheet,
     vertexShader: /* glsl */ `
-      out vec2 vAt;
-      ${AIR}
+      out vec2 vAt; out vec3 vSpot;
+      ${AIR}${CHUTES}
       void main() {
         vAt = uv;
         vec3 p = position;
         vec2 across = normalize(p.xz - vec2(65., -503.));
         p.xz += across * (.04 + .8 * uv.y * uv.y) * (noise(vec3(uv.x * 168., 6. * uv.y - 3.3 * uTime, 1.)) - .5);
+        p.xz -= across * 1.5 * thick(uv.x * 135.) * smoothstep(0., .35, uv.y);
+        vSpot = p;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(p,1.);
       }`,
   })));

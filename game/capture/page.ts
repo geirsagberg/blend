@@ -101,6 +101,27 @@ async function start() {
       return Array.from({ length: Math.min(most, spots.length) }, (_, i) => spots[Math.floor(i * every)]).flatMap(({ at, surface }, i) =>
         [0, 1, 2].map((turn) => ({ surface, view: { stand: at.toArray(), yaw: i * 0.7 + (turn * Math.PI * 2) / 3, pitch: turn === 2 ? -0.5 : -0.12, weather: placeAt(at.x, at.z)?.weather ?? (at.y > STEAM ? "afternoon" : "storm") } satisfies View })));
     },
+    /** Solid things that are not drawn, or not on every side, as seen from everywhere Pim can get to. The ones that take up most of the view come first. */
+    missing(gap: number) {
+      game.resize(640, 360, 80);
+      const [across, up] = [32, 18];
+      const found = new Map<number, { rays: number; best: number; at: number[]; view: View }>();
+      for (const { at } of lookouts(gap)) {
+        for (let turn = 0; turn < 5; turn++) {
+          const view: View = { stand: at.toArray(), yaw: (turn * Math.PI * 2) / 5, pitch: -0.15, weather: "clear" };
+          look(view, 2, 1);
+          const here = new Map<number, number[][]>();
+          for (const { box, at } of game.missing(across, up)) if (box < FIRST_CAR) here.set(box, [...(here.get(box) ?? []), at]);
+          for (const [box, spots] of here) {
+            const known = found.get(box) ?? { rays: 0, best: 0, at: spots[0], view };
+            known.rays += spots.length;
+            if (spots.length > known.best) Object.assign(known, { best: spots.length, at: spots[spots.length >> 1], view });
+            found.set(box, known);
+          }
+        }
+      }
+      return [...found].map(([box, each]) => ({ ...each, surface: solids[box].surface, size: solids[box].half.toArray().map((half) => half * 2) })).sort((a, b) => b.best - a.best);
+    },
     async picture(view: View, width: number, height: number) {
       game.resize(width, height, view.fov ?? 75);
       if (view.at !== undefined) game.player.time = view.at - 25 / FPS;

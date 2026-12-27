@@ -106,7 +106,7 @@ export const orchards: Place = {
       const foot = top - 12 * scale;
       build("cast", boxAt(x, foot, z, 4.4 * scale, foot - GROUND, 3.2 * scale));
       const side = x + 2.2 * scale;
-      trim("orchards_enamel", boxAt(side + .14, foot, z - .65, .21, foot - GROUND, .21));
+      trim("orchards_enamel", boxAt(side + .14, foot - .01, z - .65, .21, foot - GROUND, .21));
       for (let y = foot; y > GROUND; y -= 4) {
         trim("orchards_steel", boxAt(side + .14, y, z - .65, .3, .15, .3));
         mark(RUNOFF, side, y - 1.35, z - .65, 1.1, 2.7, Math.PI / 2);

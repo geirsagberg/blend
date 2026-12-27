@@ -2,7 +2,7 @@
 // weathering, and the light of the steam city.
 import * as THREE from "three";
 import { AIR, LAMPS, noiseGrid } from "./air";
-import { ROOFS } from "./roofs";
+import { FLOORS, ROOFS } from "./roofs";
 import { SEA } from "./sea";
 import { HOUSE_HEAD, HOUSE_VERTEX, HOUSE_WALL, SLATES } from "./houses";
 import { SURFACES } from "./surfaces";
@@ -171,7 +171,7 @@ float insideHall(vec3 spot) {
   vec3 q = spot - uHall.xyz; float deep = -dot(q.xz, uHallOut.xy);
   return deep < uHallOut.w && q.y < uHall.w && abs(dot(q.xz, vec2(-uHallOut.y, uHallOut.x))) < uHallOut.z ? max(0., deep) : 0.;
 }
-${AIR}${ROOFS}
+${AIR}${ROOFS}${FLOORS}
 vec2 oct(vec3 n) { n /= abs(n.x) + abs(n.y) + abs(n.z); return n.z >= 0. ? n.xy : (1. - abs(n.yx)) * vec2(n.x >= 0. ? 1. : -1., n.y >= 0. ? 1. : -1.); }
 vec3 sides(vec3 n) { vec3 w = pow(abs(n), vec3(6.)); return w / (w.x + w.y + w.z); }
 vec3 threeSides(sampler2D t, vec3 p, vec3 w) {
@@ -429,8 +429,8 @@ float roof = roofed(vWorld + worldFlat * .4), falling = uRain * (1. - roof), wet
       if (s_ > .994 - .16 * smoothstep(.5, .75, noise(vec3(g_ * .34, 4.)))) {
         vec2 b_ = mat2(cos(a_), sin(a_), -sin(a_), cos(a_)) * (fract(q_) - .5);
         float kind_ = fract(s_ * 733.);
-        float out_ = below_ ? (kind_ < .6 ? max(abs(b_.x) - .3, abs(b_.y) * 9. - .17) : max(abs(b_.x) - .17, abs(b_.y + .1 * b_.x) - .11)) : length(b_ * vec2(1., 2.2 + 3. * abs(b_.x))) - .27;
-        vec3 what_ = below_ ? (kind_ < .6 ? vec3(.23, .17, .075) : vec3(.27, .25, .20)) : mix(vec3(.30, .13, .025), vec3(.17, .16, .04), kind_);
+        float out_ = below_ ? (kind_ < .6 ? max(abs(b_.x) - .3, abs(b_.y) * 9. - .17) : max(abs(b_.x) - .17 + .07 * sin(b_.y * 31. + a_), abs(b_.y + .22 * b_.x) - .10 + .05 * sin(b_.x * 23. + a_ * 3.))) : length(b_ * vec2(1., 2.2 + 3. * abs(b_.x))) - .27;
+        vec3 what_ = below_ ? (kind_ < .6 ? vec3(.23, .17, .075) : vec3(.135, .118, .090)) : mix(vec3(.30, .13, .025), vec3(.17, .16, .04), kind_);
         grown = mix(grown, what_ * (.8 + .4 * smoothstep(.0, .04, abs(b_.y))), smoothstep(.02 + soft_ * 2., -.02, out_) * smoothstep(26., 16., away_));
       }
     }
@@ -792,6 +792,24 @@ ${LEAVES}  #ifndef NO_DISCARD
   float near15 = smoothstep(12., 3., away_), grain15 = noise(vWorld * 90.), shell15 = hash(floor(vWorld * vec3(24., 0., 24.)) + 3.);
   diffuseColor.rgb *= 1. + near15 * (.7 * grain15 - .35);
   diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.045), vec3(.42, .38, .32), fract(shell15 * 91.)), near15 * step(.985, shell15) * smoothstep(.4, .3, length(fract(vWorld.xz * 24.) - .5)));
+  if (near15 > 0. && flatN.y > .5) {
+    // Dark silt settles in the troughs. Pebbles lie in drifts, each with a wet hollow around it, and worms leave coils of sand.
+    float trough15 = smoothstep(.2, -.9, sin(wave15)) * fade15, drift15 = smoothstep(.5, .68, fbm(vec3(vWorld.xz * .6, 17.)));
+    diffuseColor.rgb *= mix(vec3(1.), vec3(.60, .62, .62), trough15 * (.5 + .5 * noise(vWorld * 7.)) * near15);
+    for (int i = 0; i < 2; i++) {
+      float size = i == 0 ? 3.1 : 9.; vec2 at = vWorld.xz * size + float(i) * 7.3, cell = floor(at); vec3 seed = vec3(cell, 40. + float(i));
+      float pick = hash(seed), kind = fract(pick * 57.);
+      if (pick > mix(.90, .42, drift15) + .06 * float(1 - i)) {
+        vec2 d = fract(at) - .3 - .4 * vec2(fract(pick * 131.), fract(pick * 311.)); float turn = pick * 91.;
+        d = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * d * vec2(1., 1.2 + kind); float r = length(d) + .05 * noise(vec3(d * 9., pick * 40.)), wide = .10 + .13 * fract(pick * 17.);
+        bool coil = i == 1 && kind > .72;
+        float on = smoothstep(wide, wide - .05, r) * near15;
+        diffuseColor.rgb *= 1. - .5 * smoothstep(wide + .13, wide, r) * (1. - on) * near15;
+        diffuseColor.rgb = mix(diffuseColor.rgb, coil ? diffuseColor.rgb * (.8 + .5 * sin(r * 90.)) : mix(vec3(.085, .088, .092), vec3(.27, .24, .20), kind) * (.75 + .5 * noise(vec3(d * 30., pick))), on);
+        bumpN = normalize(mix(bumpN, normalize(vec3(0., 1., 0.) + vec3(d.x, 0., d.y) / wide * .9), on * .8));
+      }
+    }
+  }
 #elif KIND == 35 // broken stone, each piece with its own tint and tilt
   float near35 = smoothstep(290., 85., away_ / (uTile * .07)) * smoothstep(.5, .8, flatN.y);
   if (near35 > 0.) {
@@ -834,6 +852,53 @@ ${SLATES}
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.030, .029, .028), top32 * smoothstep(.35, .7, dust32) * .6);
   diffuseColor.rgb *= 1. - .22 * smoothstep(.45, .75, film32) * upright;
   roughHere = mix(roughHere + .16 * smoothstep(.4, .7, dust32), .82, max(low32 * .8, top32 * .4)); metalHere *= 1. - .8 * low32;
+#elif KIND == 38 // roofing felt: strips lapped over each other, with tar along the joints, grit, tide marks and moss
+  if (flatN.y > .7) {
+    vec2 at38 = vec2(vWorld.x + .02 * sin(vWorld.z * 1.7) + .015 * sin(vWorld.z * 4.1), vWorld.z); float soft38 = .004 + fwidth(vWorld.x) + fwidth(vWorld.z);
+    float row38 = floor(at38.x), in38 = fract(at38.x), long38 = 5. + 4. * hash(vec3(row38, 2., 2.)), piece38 = (at38.y + 9. * hash(vec3(row38, 5., 3.))) / long38;
+    float own38 = hash(vec3(row38, floor(piece38), 6.)), end38 = fract(piece38) * long38, near38 = smoothstep(.09, .02, soft38);
+    float worn38 = noise(vWorld * 9.) * .5 + noise(vWorld * 31.) * .5, wide38 = fbm(vec3(vWorld.xz * .42, 12.)), run38 = noise(vec3(vWorld.x * .9, vWorld.z * 2.3, 4.));
+    diffuseColor.rgb *= (.80 + .42 * own38) * (.72 + .56 * worn38);
+    // The grit has washed off in places, and the bare tar under it shines.
+    float bare38 = smoothstep(.55, .66, wide38 * .6 + run38 * .3 + worn38 * .16);
+    diffuseColor.rgb *= mix(1., .58, bare38); roughHere = mix(roughHere, .42, bare38 * .8);
+    // Tar is brushed over every joint, with a ragged edge, and the lap casts a thin shadow.
+    float joint38 = min(min(in38, 1. - in38), min(end38, long38 - end38)), brush38 = smoothstep(.095 + soft38, .075 - soft38, joint38 + .05 * (noise(vWorld * 13.) - .5)), lap38 = smoothstep(.012 + soft38, .0, min(in38, end38)) * near38;
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.017, .016, .016), brush38 * .72); roughHere = mix(roughHere, .36, brush38 * .8);
+    diffuseColor.rgb *= 1. - .6 * lap38;
+    // Puddles dry slowly here and leave rings of silt.
+    float pond38 = wide38 + .05 * run38, ring38 = smoothstep(.022, .0, abs(pond38 - .60));
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.105, .096, .080) * (.7 + .6 * worn38), min(1., ring38 * .55 + .4 * smoothstep(.60, .70, pond38)));
+    // Moss starts in the joints and spreads.
+    float moss38 = smoothstep(.62, .74, noise(vec3(vWorld.xz * .8, 31.)) * .62 + worn38 * .3 + .22 * smoothstep(.2, .02, joint38));
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.055, .073, .022) * (.5 + noise(vWorld * 60.)), moss38 * .9); roughHere = mix(roughHere, .95, moss38);
+    float blister38 = noise(vec3(vWorld.xz * 2.2, 8.));
+    bumpN = normalize(bumpN + vec3((blister38 - .5) * .22 + .5 * lap38 + (worn38 - .5) * .3 * moss38, 0., (run38 - .5) * .2));
+  }
+#elif KIND == 39 // a ship's deck: caulked planks along the ship, with plugs over the bolts, and gray where the crew walks
+  if (flatN.y > .7) {
+    float soft39 = fwidth(vSpot.x) + fwidth(vSpot.z), near39 = smoothstep(.07, .012, soft39);
+    float row39 = floor(vSpot.z / .15), in39 = fract(vSpot.z / .15) * .15, long39 = 5.4, run39 = vSpot.x + long39 * fract(row39 * .4 + .1 * hash(vec3(row39, 7., 1.)));
+    float own39 = hash(vec3(row39, floor(run39 / long39), 4.)), end39 = fract(run39 / long39) * long39; end39 = min(end39, long39 - end39);
+    float grain39 = noise(vec3(vSpot.x * 2.2 + own39 * 40., 3., vSpot.z * 62.)) * .6 + noise(vec3(vSpot.x * 9., own39 * 9., vSpot.z * 170.)) * .4 * near39 + .2 * (1. - near39);
+    float wide39 = fbm(vec3(vSpot.xz * vec2(.22, .5), 21.)), spots39 = noise(vec3(vSpot.xz * 1.7, 5.));
+    vec3 wood39 = mix(vec3(.118, .074, .045), vec3(.205, .142, .092), own39) * (.62 + .76 * grain39);
+    // Feet and salt have bleached the ways along the ship. Beside them the oil still sits in the wood.
+    float gray39 = smoothstep(.40, .64, wide39 + .10 * (own39 - .5) + .12 * (spots39 - .5));
+    wood39 = mix(wood39, vec3(.172, .158, .138) * (.62 + .76 * grain39) * (.86 + .28 * own39), gray39 * .8);
+    wood39 *= mix(1., .62, smoothstep(.62, .74, noise(vec3(vSpot.xz * vec2(.7, 1.3), 40.))));
+    roughHere = mix(.58, .82, gray39);
+    // A plug of end grain covers every bolt. They stand in pairs at the ends, and over each beam.
+    float beam39 = mod(vSpot.x + .45, .9) - .45; vec2 plug39 = vec2(end39 < .3 ? end39 - .11 : beam39, abs(in39 - .075) - .034);
+    float round39 = smoothstep(.013 + soft39, .013 - soft39, length(plug39)) * near39;
+    wood39 *= mix(1., .6 + .5 * hash(vec3(row39, floor(vSpot.x / .9 + .5), 9.)), round39);
+    // Pitch fills the seams. It has run over here and there, and cracked open elsewhere.
+    float seam39 = min(min(in39, .15 - in39), end39), over39 = .0045 + .006 * smoothstep(.62, .8, noise(vec3(vSpot.x * 3.1, row39, 2.)));
+    float pitch39 = smoothstep(over39 + soft39 * .7, over39 - soft39 * .4, seam39) * mix(.42, 1., near39);
+    wood39 = mix(wood39, vec3(.016, .015, .015), pitch39); roughHere = mix(roughHere, .38, pitch39);
+    diffuseColor.rgb = wood39;
+    bumpN = normalize(flatN + (bumpN - flatN) * .5 + near39 * vec3(0., 0., 1.) * ((own39 - .5) * .05 + .5 * smoothstep(.018, .006, seam39) * sign(in39 - .075)));
+  }
 #elif KIND == 33 // cells under glass, with the leads between them
   vec2 at33 = vec2(vSpot.z, vSpot.x) / .152, cell33 = abs(fract(at33) - .5); float soft33 = fwidth(at33.x) + fwidth(at33.y);
   float gap33 = smoothstep(.47 - soft33, .47 + soft33, max(cell33.x, cell33.y)) + smoothstep(.86, .9, cell33.x + cell33.y), lead33 = smoothstep(.035 + soft33, .02, abs(cell33.y - .22)) * smoothstep(.5, .1, soft33);
@@ -844,6 +909,23 @@ ${SLATES}
 
 #ifdef CATCH // the rail Pom looks at catches the light
   glowColor = vec3(1., .55, .22); glowing += smoothstep(9., 0., distance(vWorld.xz, uCatch)) * uLure * .9;
+#endif
+
+// Where a wall meets the ground, rain splashes dirt up on it, moss holds on to the damp, and a dark joint is left.
+#if !defined(OWN_SPACE) && !defined(HELD) && !defined(GLASS) && KIND != 7 && KIND != 8 && KIND != 15 && KIND != 17 && KIND != 19 && KIND != 20 && KIND != 21 && KIND != 30 && KIND != 31
+  float wall_ = (1. - smoothstep(.3, .6, abs(flatN.y))) * smoothstep(60., 35., away_) * step(glowing, .01);
+  if (wall_ > 0.) {
+    float over_ = overGround(vWorld + worldFlat * .45);
+    if (over_ > -.3 && over_ < 1.2) {
+      float rag_ = noise(vSpot * 1.9 + 7.) * .6 + noise(vSpot * 8.3) * .4;
+      float splash_ = smoothstep(.95, .0, over_ + 1.1 * (rag_ - .4)), moss_ = smoothstep(.34, .06, over_ + .9 * (noise(vSpot * vec3(1.1, 2.2, 1.1) + 21.) - .3)) * smoothstep(.35, .6, rag_);
+      bool below_ = vWorld.y < 0.;
+      diffuseColor.rgb *= mix(vec3(1.), below_ ? vec3(.44, .41, .36) : vec3(.56, .48, .37), splash_ * wall_ * .85);
+      diffuseColor.rgb = mix(diffuseColor.rgb, below_ ? vec3(.044, .056, .022) : vec3(.080, .092, .034), moss_ * wall_ * .75);
+      diffuseColor.rgb *= mix(1., .35, smoothstep(.07, .015, over_ + .05 * (rag_ - .5)) * wall_);
+      roughHere = mix(roughHere, .95, max(splash_ * .5, moss_) * wall_); metalHere *= 1. - .8 * max(splash_ * .6, moss_) * wall_;
+    }
+  }
 #endif
 
 // Rain darkens, smooths, and stands in the low spots.
@@ -868,7 +950,7 @@ ${SLATES}
     float puddle = 0.;
   #elif KIND == 15
     // The ebb stands in wide pools, and in the troughs between the ripples around them.
-    float puddle = away_ > 350. ? 0. : level * smoothstep(.55, .62, fbm(vec3(vWorld.xz * .16, 2.)) - .055 * cos(wave15 + 1.2) * fade15);
+    float puddle = away_ > 350. ? 0. : smoothstep(.972, .994, flatN.y) * smoothstep(.55, .62, fbm(vec3(vWorld.xz * .16, 2.)) - .055 * cos(wave15 + 1.2) * fade15);
   #else
     float puddle = level <= 0. || wetness <= .05 || away_ > 350. ? 0. : level * smoothstep(.50, .62, fbm(vec3(vWorld.xz * mix(.21, .8, uOpen), 2.)) + (wetness - .5) * .1 - .085 * uOpen);
   #endif
@@ -893,7 +975,7 @@ ${SLATES}
     }
     wetHere = KIND == 4 || KIND == 7 || KIND == 20 || KIND == 21 || KIND == 31 ? 0. : level * max(pooled * .8, min(1., wetness) * mix(mix(.12, .25, uOpen), 1., standing));
     #if KIND == 15
-      wetHere *= mix(.45, 1., standing); roughHere = mix(max(roughHere, .5), roughHere, standing);
+      wetHere *= mix(.05, 1., standing); roughHere = mix(max(roughHere, .62), roughHere, standing);
     #endif
     #if KIND == 13
       wetHere = level * min(1., wetness) * (.45 + .55 * tone13) * (1. - .8 * joint13); bumpN = normalize(bumpN + lean13);
@@ -1089,6 +1171,7 @@ export const shared = {
   uSea: { value: 0 },
   /** How high the topmost solid thing is, all over the city. See `roofs.ts`. */
   uRoofs: { value: null as THREE.Texture | null },
+  uFloors: { value: null as THREE.Texture | null },
   /** Baked 2D map of warm window, shopfront and lamp pools across the lower city. See `city-light.ts`. */
   uCityLight: { value: null as THREE.Texture | null },
 };
@@ -1121,7 +1204,7 @@ export function texture(name: string, colors: boolean) {
 }
 export const texturesLoaded = () => Promise.all(loading);
 
-const KINDS = { room: 1, facade: 2, petal: 3, pitch: 4, harlequin: 6, leaf: 7, pool: 8, hall: 9, net: 10, mark: 11, stucco: 12, blocks: 13, parlor: 14, sand: 15, lamplit: 16, swell: 17, wet: 18, citrusLeaf: 19, amberGlass: 19, slope: 20, canopy: 21, house: 25, slates: 26, paved: 27, formed: 28, wires: 29, sea: 30, baked: 31, coach: 32, cells: 33, canvas: 34, stones: 35, earth: 36, rill: 37 };
+const KINDS = { room: 1, facade: 2, petal: 3, pitch: 4, harlequin: 6, leaf: 7, pool: 8, hall: 9, net: 10, mark: 11, stucco: 12, blocks: 13, parlor: 14, sand: 15, lamplit: 16, swell: 17, wet: 18, citrusLeaf: 19, amberGlass: 19, slope: 20, canopy: 21, house: 25, slates: 26, paved: 27, formed: 28, wires: 29, sea: 30, baked: 31, coach: 32, cells: 33, canvas: 34, stones: 35, earth: 36, rill: 37, felt: 38, deck: 39 };
 /** Kinds that are drawn after the rest: those with holes, and the hillsides, which the city and the woods hide most of. */
 const LATE = new Set(["leaf", "net", "wires", "mark", "swell", "sea", "canopy", "slope", "rill"]);
 /** Pom's face is glazed, though the model calls it cream like cloth. */

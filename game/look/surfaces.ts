@@ -210,6 +210,10 @@ export const COMMON: Record<string, Surface> = {
   // what floats
   /** The hollow of a lid, lit by the steam under it. */
   lid_hollow: { ...painted, tile: 1.6, color: "#6a564a", rough: 0.6, metal: 0, rust: 0.4, stain: 0.6, glow: 0.12 },
+  /** Roofing felt in lapped strips, gone over with tar. */
+  felt: { map: "render", tile: 1.3, color: "#35322f", rough: 0.78, bump: 0.8, soaked: 0.3, kind: "felt" },
+  felt_red: { map: "render", tile: 1.3, color: "#54352c", rough: 0.8, bump: 0.8, soaked: 0.3, kind: "felt" },
+  felt_pale: { map: "render", tile: 1.3, color: "#4d4943", rough: 0.82, bump: 0.8, soaked: 0.3, kind: "felt" },
   /** Canvas under many coats of tar, each patch from its own barrel. */
   tar: { map: "cloth", tile: 1.8, color: "#2b2521", rough: 0.62, bump: 0.7, stain: 0.7 },
   tar_red: { map: "cloth", tile: 1.8, color: "#5a2a22", rough: 0.66, bump: 0.7, stain: 0.7 },
@@ -241,6 +245,7 @@ export const COMMON: Record<string, Surface> = {
   teal: { color: "#1f6f70", rough: 0.06, kind: "pool" },
   soot: { map: "paint", tile: 1.4, color: "#26231f", rough: 0.6, metal: 0.2, rust: 0.35, stain: 0.6 },
   harbor_timber: { map: "wood", tile: 1.5, color: "#694c39", rough: 0.68, bump: 2.2, stain: 0.7 },
+  ship_deck: { map: "wood", tile: 1.2, color: "#7a5a42", rough: 0.6, soaked: 0.5, kind: "deck" },
   plank: { map: "wood", tile: 1.2, color: "#856a52", rough: 0.5, bump: 1.2, soaked: 0.5 },
   pine_board: { map: "wood", tile: 0.9, color: "#7d614c", rough: 0.62, bump: 1.8 },
   sand: { map: "render", tile: 2.4, color: "#6f6254", rough: 0.5, bump: 1.6, soaked: 0.75, kind: "sand" },

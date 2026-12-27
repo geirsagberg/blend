@@ -43,6 +43,9 @@ PALETTE |= {
     "tar": "#2b2521",
     "tar_red": "#5a2a22",
     "tar_pale": "#4c4036",
+    "felt": "#2b2521",
+    "felt_red": "#5a2a22",
+    "felt_pale": "#4c4036",
     "lead": "#4a4f55",
 }
 
@@ -308,13 +311,13 @@ def course(part, w, z, high=0.3, out=0.16, mat="stone_dark"):
 def felted(part, w, h, d, seed):
     """Tarred felt laid in strips that lap, turned up the walls under lead, with what a flat roof needs: outlets, skylights, a hatch and boards to walk on."""
     rng = random.Random(seed + 500)
-    part.box((0, d / 2, h - 0.1), (w - 0.2, d - 0.2, 0.2), "tar")
+    part.box((0, d / 2, h - 0.1), (w - 0.2, d - 0.2, 0.2), "felt")
     inner = w - 0.8
     count = round(inner / 1.05)
     each = inner / count
     for i in range(count):
         x = -inner / 2 + (i + 0.5) * each
-        mat = rng.choices(("tar", "tar_pale"), (3, 1))[0]
+        mat = rng.choices(("felt", "felt_pale"), (3, 1))[0]
         cut = rng.uniform(d * 0.25, d * 0.75)
         for a, b, up in ((0.4, cut + 0.12, 0.018), (cut, d - 0.4, 0.012)):
             part.box((x + 0.03, (a + b) / 2, h + up / 2 + i % 2 * 0.005), (each + 0.08, b - a, up), mat)
@@ -322,7 +325,7 @@ def felted(part, w, h, d, seed):
         x, y, a, b = rng.uniform(-0.4, 0.4) * w, rng.uniform(1.4, d - 1.4), rng.uniform(0.4, 1.3), rng.uniform(0.4, 0.9)
         part.at(x, y, h + 0.026, rz=rng.uniform(-0.2, 0.2))
         part.box((0, 0, 0), (a + 0.16, b + 0.16, 0.012), "ink")
-        part.box((0, 0, 0.006), (a, b, 0.014), rng.choice(("tar_pale", "tar", "tar_red")))
+        part.box((0, 0, 0.006), (a, b, 0.014), rng.choice(("felt_pale", "felt", "felt_red")))
         part.at()
     for s in (-1, 1):
         part.box((s * (w / 2 - 0.43), d / 2, h + 0.13), (0.05, d - 0.8, 0.26), "lead")

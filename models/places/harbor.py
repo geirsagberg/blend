@@ -13,7 +13,7 @@ from mathutils import Matrix, Vector, noise
 TAU = 2 * math.pi
 PALETTE |= {
     "red_lead": "#ce4224", "hull": "#96392a", "belly": "#4a4a42", "cream_paint": "#c9b893", "buff": "#c08a3a", "soot": "#26231f", "harbor_iron": "#6b4a38",
-    "harbor_green": "#33594a", "harbor_timber": "#7d6047", "plank": "#7a5a42", "pine_board": "#96683f", "harbor_slate": "#4c505a", "wet_flag": "#77716c",
+    "harbor_green": "#33594a", "harbor_timber": "#7d6047", "plank": "#7a5a42", "ship_deck": "#7a5a42", "pine_board": "#96683f", "harbor_slate": "#4c505a", "wet_flag": "#77716c",
     "sett": "#6d6865", "setts_far": "#66615e", "granite": "#8b8173", "harbor_seam": "#3a3a20", "weed": "#5c5c22", "wrack": "#4a4320", "citrus_leaf": "#6f7a2c",
     "blossom_white": "#cfd0cc", "milk_glass": "#c98a4a", "dark_stone": "#4b4742",
     "gravel": "#8a7f6c", "linen": "#b8ad98", "canvas_slate": "#2c3f4a", "canvas_ochre": "#9c712c",
@@ -351,7 +351,7 @@ def ship():
 
         for a, b in zip(xs, xs[1:]):
             wa, wb = width(a), width(b)
-            part.add([(a, y, -wa), (b, y, -wb), (b, y, wb), (a, y, wa)], [(3, 2, 1, 0)], "plank")
+            part.add([(a, y, -wa), (b, y, -wb), (b, y, wb), (a, y, wa)], [(3, 2, 1, 0)], "ship_deck")
         return width
 
     deck(DECK, -34.6, FORE, 0.05)
