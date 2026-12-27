@@ -308,43 +308,57 @@ export async function drawMarketStreet(): Promise<Drawing> {
   const roll = random(8);
   const flames = many(FLAMES.length);
   flames.setAttribute("aSpot", new THREE.InstancedBufferAttribute(new Float32Array(FLAMES.flatMap((at) => at.toArray())), 3));
-  add(flames, see(FLAME_VERTEX, FLAME_FRAGMENT, true), 0);
+  const flamesMesh = add(flames, see(FLAME_VERTEX, FLAME_FRAGMENT, true), 0);
+  const flamesBox = new THREE.Box3().setFromPoints(FLAMES);
   add(sheet(), see(RIM_VERTEX, RIM_FRAGMENT, true), -4);
 
-  const spots: number[] = [];
-  const falls: number[] = [];
+  // Splashes and glints fade out within 60 m and 45 m of the eye, so splitting them along the street skips the distant ones.
+  const BAND = 40;
+  const splashBands = new Map<number, { spots: number[]; falls: number[]; box: THREE.Box3 }>();
+  const point = new THREE.Vector3();
   const spread = (from: THREE.Vector3, to: THREE.Vector3, each: number, wide: number, drip: boolean) => {
     for (let n = Math.round(from.distanceTo(to) * each); n > 0; n--) {
       const at = from.clone().lerp(to, roll());
-      spots.push(at.x + (roll() - 0.5) * wide, at.y, at.z + (roll() - 0.5) * wide);
-      falls.push(drip ? at.y - STREET : 0, roll());
+      const [x, y, z] = [at.x + (roll() - 0.5) * wide, at.y, at.z + (roll() - 0.5) * wide];
+      const key = Math.floor(z / BAND);
+      const band = splashBands.get(key) ?? splashBands.set(key, { spots: [], falls: [], box: new THREE.Box3() }).get(key)!;
+      band.spots.push(x, y, z);
+      band.falls.push(drip ? y - STREET : 0, roll());
+      band.box.expandByPoint(point.set(x, y, z));
     }
   };
   for (const [from, to, wide] of EDGES) spread(from, to, 14 + wide * 40, wide, false);
   for (const [from, to] of HEMS) spread(from, to, 4, 0.03, true);
-  const splashes = many(spots.length / 3);
-  splashes.setAttribute("aSpot", new THREE.InstancedBufferAttribute(new Float32Array(spots), 3));
-  splashes.setAttribute("aFall", new THREE.InstancedBufferAttribute(new Float32Array(falls), 2));
-  add(splashes, see(SPLASH_VERTEX, SPLASH_FRAGMENT), 1);
+  const splashMaterial = see(SPLASH_VERTEX, SPLASH_FRAGMENT);
+  const splashes = [...splashBands.values()].map(({ spots, falls, box }) => {
+    const geometry = many(spots.length / 3);
+    geometry.setAttribute("aSpot", new THREE.InstancedBufferAttribute(new Float32Array(spots), 3));
+    geometry.setAttribute("aFall", new THREE.InstancedBufferAttribute(new Float32Array(falls), 2));
+    return { mesh: add(geometry, splashMaterial, 1), box };
+  });
 
-  const glints: number[] = [];
-  const runs: number[] = [];
-  const ones: number[] = [];
+  const glintBands = new Map<number, { spots: number[]; runs: number[]; ones: number[]; box: THREE.Box3 }>();
   for (const [corner, along, down] of SHEETS)
     for (let n = Math.round(along.length() * down.length() * 70); n > 0; n--) {
       // Water gathers in the same few folds.
       const [u, v] = [roll(), roll()];
       const at = corner.clone().addScaledVector(along, u + 0.03 * Math.sin(u * along.length() * 9 + v * 2)).addScaledVector(down, v);
-      glints.push(at.x, at.y, at.z);
+      const key = Math.floor(at.z / BAND);
+      const band = glintBands.get(key) ?? glintBands.set(key, { spots: [], runs: [], ones: [], box: new THREE.Box3() }).get(key)!;
+      band.spots.push(at.x, at.y, at.z);
       const run = down.clone().normalize();
-      runs.push(run.x, run.y, run.z);
-      ones.push(roll());
+      band.runs.push(run.x, run.y, run.z);
+      band.ones.push(roll());
+      band.box.expandByPoint(at);
     }
-  const wet = many(ones.length);
-  wet.setAttribute("aSpot", new THREE.InstancedBufferAttribute(new Float32Array(glints), 3));
-  wet.setAttribute("aRun", new THREE.InstancedBufferAttribute(new Float32Array(runs), 3));
-  wet.setAttribute("aOne", new THREE.InstancedBufferAttribute(new Float32Array(ones), 1));
-  add(wet, see(GLINT_VERTEX, GLINT_FRAGMENT, true), 0);
+  const glintMaterial = see(GLINT_VERTEX, GLINT_FRAGMENT, true);
+  const glints = [...glintBands.values()].map(({ spots, runs, ones, box }) => {
+    const geometry = many(ones.length);
+    geometry.setAttribute("aSpot", new THREE.InstancedBufferAttribute(new Float32Array(spots), 3));
+    geometry.setAttribute("aRun", new THREE.InstancedBufferAttribute(new Float32Array(runs), 3));
+    geometry.setAttribute("aOne", new THREE.InstancedBufferAttribute(new Float32Array(ones), 1));
+    return { mesh: add(geometry, glintMaterial, 0), box };
+  });
 
   return {
     world,
@@ -357,9 +371,15 @@ export async function drawMarketStreet(): Promise<Drawing> {
       own.uDeep.value = 1 - THREE.MathUtils.smoothstep(eye.y, -8, 14);
       air.visible = inStreet;
       if (!air.visible) return;
+      const deep = own.uDeep.value > 0.04;
+      const raining = deep && shared.uRain.value > 0;
+      const wet = deep && shared.uWet.value > 0;
       // From above the roofs only the shaft shows.
-      for (const mesh of air.children) mesh.visible = mesh === shaft || own.uDeep.value > 0.04;
-      for (const { mesh, pot } of steams) mesh.visible = own.uDeep.value > 0.04 && pot.distanceTo(eye) < 52;
+      for (const mesh of air.children) mesh.visible = mesh === shaft || deep;
+      for (const { mesh, pot } of steams) mesh.visible = deep && pot.distanceTo(eye) < 52;
+      flamesMesh.visible = deep && flamesBox.distanceToPoint(eye) < 90;
+      for (const { mesh, box } of splashes) mesh.visible = raining && box.distanceToPoint(eye) < 60;
+      for (const { mesh, box } of glints) mesh.visible = wet && box.distanceToPoint(eye) < 45;
       const near = [...LANTERNS].sort((a, b) => a.distanceToSquared(eye) - b.distanceToSquared(eye)).slice(0, NEAR);
       own.uFlame.value.forEach((flame, i) => near[i] && flame.copy(near[i]));
     },

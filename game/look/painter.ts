@@ -8,7 +8,7 @@ import { SHADOW_LAYER } from "../world/models";
 import { AIR, LAMPS, direction } from "./air";
 import { createCosts } from "./costs";
 import { RAIN_LAYER, THICK_LAYER, view } from "./drift";
-import { shared, texture } from "./paint";
+import { FOLIAGE_LAYER, LATE_LAYER, shared, texture } from "./paint";
 import { createRain } from "./rain";
 import { ROOFS, mapRoofs } from "./roofs";
 import { type Mood, WEATHERS, type Weather, type WeatherName, between } from "./weather";
@@ -276,6 +276,7 @@ export class Painter {
   private adapted = -1;
   private shaded = false;
   private aways = new Map<THREE.Mesh, number>();
+  private foliage: { mesh: THREE.Mesh; color: THREE.Material; depth: THREE.Material }[] | null = null;
   /** How far the nearest train moved since the last frame. */
   readonly carried = new THREE.Vector3();
   readonly costs: ReturnType<typeof createCosts>;
@@ -292,8 +293,7 @@ export class Painter {
     // The graphics card skips what is hidden behind something solid that is drawn already. So solid things come first, and then woods and hillsides, from near to far.
     this.renderer.setOpaqueSort((a, b) => {
       const late = a.material.userData.late ?? 0;
-      const program = ({ material }: { material: THREE.Material }) => (this.renderer.properties.get(material) as { currentProgram?: { id: number } }).currentProgram?.id ?? 0;
-      return a.renderOrder - b.renderOrder || late - (b.material.userData.late ?? 0) || (late && this.away(a.object) - this.away(b.object)) || program(a) - program(b) || a.material.id - b.material.id || a.id - b.id;
+      return a.renderOrder - b.renderOrder || late - (b.material.userData.late ?? 0) || (late && this.away(a.object) - this.away(b.object)) || a.material.id - b.material.id || a.id - b.id;
     });
     const target = (more = {}) => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false, ...more });
     this.world = target({ count: 2, depthBuffer: true, depthTexture: new THREE.DepthTexture(1, 1, THREE.FloatType) });
@@ -484,7 +484,43 @@ export class Painter {
     // The shadow map takes a fifth of a frame. In every other frame the old one will do, since it holds where it was made.
     renderer.shadowMap.needsUpdate = this.shaded = !this.shaded;
     shared.uArmsLens.value.copy(armsEye.projectionMatrix);
-    if (costs.pass("world")) renderer.render(scene, eye);
+    if (costs.pass("world")) {
+      if (!this.foliage) {
+        this.foliage = [];
+        scene.traverse((node) => {
+          if (!(node instanceof THREE.Mesh) || node.layers.mask !== 1) return;
+          const mats = Array.isArray(node.material) ? node.material : [node.material];
+          const depth = !Array.isArray(node.material) ? (node.material.userData?.depth as THREE.Material | undefined) : undefined;
+          if (depth) {
+            node.layers.set(FOLIAGE_LAYER);
+            this.foliage!.push({ mesh: node, color: node.material as THREE.Material, depth });
+          } else if (mats.some((m) => m.userData?.late || m.transparent)) {
+            node.layers.set(LATE_LAYER);
+          }
+        });
+      }
+      if (scene.overrideMaterial) {
+        const { mask: worldMask } = eye.layers;
+        eye.layers.enable(FOLIAGE_LAYER);
+        eye.layers.enable(LATE_LAYER);
+        renderer.render(scene, eye);
+        eye.layers.mask = worldMask;
+      } else {
+        const { mask: worldMask } = eye.layers;
+        renderer.render(scene, eye);
+        renderer.shadowMap.needsUpdate = false;
+        if (this.foliage.some(({ mesh }) => mesh.visible)) {
+          eye.layers.set(FOLIAGE_LAYER);
+          for (const item of this.foliage) item.mesh.material = item.depth;
+          renderer.render(scene, eye);
+          for (const item of this.foliage) item.mesh.material = item.color;
+          renderer.render(scene, eye);
+        }
+        eye.layers.set(LATE_LAYER);
+        renderer.render(scene, eye);
+        eye.layers.mask = worldMask;
+      }
+    }
 
     const viewProjection = eye.projectionMatrix.clone().multiply(eye.matrixWorldInverse);
     u.uRay.value.copy(viewProjection).invert();

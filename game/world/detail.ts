@@ -5,19 +5,20 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
 await MeshoptSimplifier.ready;
 
-/** From how many meters away the shape may be off by how much. Each is about half a pixel on a screen 900 pixels high. */
+/** From how many meters away the shape may be off by how much. Each is about a pixel on a screen 900 pixels high. */
 const LEVELS = [
-  { from: 50, off: 1 / 32 },
-  { from: 100, off: 1 / 16 },
-  { from: 200, off: 1 / 8 },
-  { from: 400, off: 1 / 4 },
+  { from: 35, off: 1 / 32 },
+  { from: 70, off: 1 / 16 },
+  { from: 130, off: 1 / 8 },
+  { from: 220, off: 1 / 4 },
+  { from: 340, off: 1 / 2 },
+  { from: 520, off: 1 },
+  { from: 850, off: 2 },
 ];
 /** A shadow is blurred by more than this. */
-const SHADOW_OFF = 1 / 32;
-/** From here on, shadows would hardly get simpler. */
-const SHADOW_FAR = 200;
-/** Rounds down to a half, a quarter and so on, so that copies of different sizes share their lists. */
-const round = (off: number) => 2 ** Math.floor(Math.log2(off) + 0.1);
+const SHADOW_OFF = 1 / 8;
+/** Rounds to half-power-of-two steps so copies of similar sizes share lists without halving `off` unnecessarily. */
+const round = (off: number) => 2 ** (Math.floor(Math.log2(off) * 2 + 0.1) / 2);
 
 const [a, b, c] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
 function area(array: ArrayLike<number>, list: Uint32Array) {
@@ -25,11 +26,16 @@ function area(array: ArrayLike<number>, list: Uint32Array) {
   for (let i = 0; i < list.length; i += 3) sum += b.fromArray(array, list[i + 1] * 3).sub(a.fromArray(array, list[i] * 3)).cross(c.fromArray(array, list[i + 2] * 3).sub(a)).length();
   return sum;
 }
+const areas = new WeakMap<THREE.BufferGeometry, number>();
 const listed = new WeakMap<THREE.BufferGeometry, Map<number, Uint32Array>>();
 /** The triangles it takes to stay within `off` meters of a shape. */
 function triangles(geometry: THREE.BufferGeometry, off: number) {
   const { array, itemSize } = geometry.getAttribute("position");
-  if (!listed.has(geometry)) listed.set(geometry, new Map([[0, Uint32Array.from(geometry.index?.array ?? array.keys())]]));
+  if (!listed.has(geometry)) {
+    const base = Uint32Array.from(geometry.index?.array ?? array.keys());
+    listed.set(geometry, new Map([[0, base]]));
+    areas.set(geometry, area(array, base));
+  }
   const lists = listed.get(geometry)!;
   const wanted = round(off);
   if (lists.get(0)!.length <= 36) return lists.get(0)!; // a box
@@ -37,12 +43,12 @@ function triangles(geometry: THREE.BufferGeometry, off: number) {
     // The next longer list has less to go through than the whole.
     const from = lists.get(Math.max(...[...lists.keys()].filter((known) => known < wanted)))!;
     const normal = geometry.getAttribute("normal");
-    const [short] = normal
-      ? // A turn of the surface by a fifth of a radian counts as much as the whole of `off`, so that what shines keeps its shine.
-        MeshoptSimplifier.simplifyWithAttributes(from, array as Float32Array, itemSize, normal.array as Float32Array, 3, [wanted * 5, wanted * 5, wanted * 5], null, 0, wanted, ["ErrorAbsolute", "Prune"])
+    const [short] = normal && wanted < 0.25
+      ? // Up close, turns of the surface count alongside position so what shines keeps its shine.
+        MeshoptSimplifier.simplifyWithAttributes(from, array as Float32Array, itemSize, normal.array as Float32Array, 3, [wanted * 1.5, wanted * 1.5, wanted * 1.5], null, 0, wanted, ["ErrorAbsolute", "Prune"])
       : MeshoptSimplifier.simplify(from, array as Float32Array, itemSize, 0, wanted, ["ErrorAbsolute", "Prune"]);
     // Loose leaves are thinner than what a shape may be off by, and would vanish from the tree.
-    lists.set(wanted, area(array, short) > area(array, from) * 0.8 ? short : from);
+    lists.set(wanted, area(array, short) > areas.get(geometry)! * (normal ? 0.55 : 0.4) ? short : from);
   }
   return lists.get(wanted)!;
 }
@@ -103,12 +109,16 @@ export function detailed(meshes: THREE.Mesh[]) {
       for (let i = 0; i < mesh.count; i++) {
         mesh.getMatrixAt(i, matrix);
         room.union(box.copy(geometry.boundingBox!).applyMatrix4(matrix));
-        scale = Math.max(scale, matrix.getMaxScaleOnAxis());
+        scale += matrix.getMaxScaleOnAxis();
       }
+      scale /= Math.max(1, mesh.count);
     }
     const level = (from: number, off: number) => ({ from, geometry: simpler(geometry, round(off / scale)) });
     const near = mesh.castShadow ? level(0, SHADOW_OFF) : { from: 0, geometry };
-    return { mesh, room, levels: [near, ...LEVELS.filter(({ from }) => !mesh.castShadow || from < SHADOW_FAR).map(({ from, off }) => level(from, off))].reverse() };
+    const further = mesh.castShadow
+      ? LEVELS.filter(({ off }) => off > SHADOW_OFF).map(({ from, off }) => level(from, off))
+      : LEVELS.map(({ from, off }) => level(from, off));
+    return { mesh, room, levels: [near, ...further].reverse() };
   });
   return (from: THREE.Vector3 | number) => {
     for (const { mesh, room, levels } of all) {

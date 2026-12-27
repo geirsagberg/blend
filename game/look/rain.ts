@@ -82,11 +82,9 @@ void main() {
 /** Varied splashes on the topmost solid surface around Pim: asymmetric crowns and leaping beads on stone, delicate rebounds on standing water. */
 const SPLASH_VERTEX = /* glsl */ `
 in vec4 seed;
-uniform highp sampler2D uDepth; uniform sampler2D uData;
 uniform float uRain, uLampPower; uniform vec3 uEye, uAirLight;
 ${AIR}${ROOFS}${LAMP_GLOW}
-out vec2 vAt; out float vDeep, vShow, vAge, vWet, vLean, vVar, vDown; out vec3 vColor;
-vec3 unoct(vec2 o) { vec3 n = vec3(o, 1. - abs(o.x) - abs(o.y)); if (n.z < 0.) n.xy = (1. - abs(n.yx)) * vec2(n.x >= 0. ? 1. : -1., n.y >= 0. ? 1. : -1.); return normalize(n); }
+out vec2 vAt, vCenterUv; out float vDeep, vShow, vAge, vLean, vVar, vDown, vCenterDeep, vTol; out vec3 vColor;
 void main() {
   float rate = 1.8 + seed.z * 2.2;
   float beat = uTime * rate + seed.w * 89.3, age = fract(beat), turn = floor(beat);
@@ -98,22 +96,13 @@ void main() {
   vec3 at = vec3(at2.x, top + .018, at2.y);
   vec4 v0 = viewMatrix * vec4(at, 1.), p0 = projectionMatrix * v0;
   if (p0.w <= .4 || max(abs(p0.x), abs(p0.y)) > p0.w * 1.05) { gl_Position = vec4(2., 2., 2., 1.); return; }
-  vec2 uv = p0.xy / p0.w * .5 + .5;
-  vec4 data = texture(uData, uv);
-  if (data.w < .5 || data.w > 3.5) { gl_Position = vec4(2., 2., 2., 1.); return; }
-  if (unoct(data.xy).y < .65) { gl_Position = vec4(2., 2., 2., 1.); return; }
   float near = distance(at, uEye);
-  float z = texture(uDepth, uv).r * 2. - 1.;
-  float surf = 2. * .12 * 3000. / (3000.12 - z * 2999.88);
-  if (abs(surf + v0.z) > .12 + .14 * near / max(.35, abs(uEye.y - at.y))) { gl_Position = vec4(2., 2., 2., 1.); return; }
+  float show = uRain * (1. - smoothstep(.62, 1., age)) * smoothstep(.8, 1.9, near) * smoothstep(12.5, 5.5, near);
+  if (show < .01) { gl_Position = vec4(2., 2., 2., 1.); return; }
 
   float h1 = hash(vec3(seed.xy * 97., turn + 1.));
   float h2 = hash(vec3(seed.xy * 53., turn + 7.));
   float h3 = hash(vec3(seed.xy * 71., turn + 13.));
-  float show = uRain * (1. - smoothstep(.62, 1., age)) * smoothstep(.8, 1.9, near) * smoothstep(12.5, 5.5, near);
-  if (show < .01) { gl_Position = vec4(2., 2., 2., 1.); return; }
-
-  float wet = data.w > 1.1 && data.w < 1.4 ? 1. : smoothstep(.45, .85, data.z);
   float down = clamp((uEye.y - at.y) / max(.5, near), 0., 1.);
   float scale = .65 + 1.05 * h1;
   vec3 toEye = normalize(uEye - at);
@@ -125,52 +114,59 @@ void main() {
   float tall = (.028 + .058 * sin(3.14159 * min(1., age * 1.05))) * scale + .0011 * near;
   at += side * position.x * wide + upAxis * (position.y + .5) * tall;
 
-  vShow = show; vAge = age; vWet = wet; vLean = (h2 - .5) * .72; vVar = h3; vDown = down;
+  vCenterUv = p0.xy / p0.w * .5 + .5;
+  vCenterDeep = -v0.z;
+  vTol = .12 + .14 * near / max(.35, abs(uEye.y - at.y));
+  vShow = show; vAge = age; vLean = (h2 - .5) * .72; vVar = h3; vDown = down;
   vec3 col = uAirLight * 2.7 + lampGlow(at, 22.) * uLampPower;
   vColor = min(col, vec3(4.0));
   vec4 v = viewMatrix * vec4(at, 1.); vDeep = -v.z; vAt = position.xy * 2.; gl_Position = projectionMatrix * v;
 }`;
 const SPLASH_FRAGMENT = /* glsl */ `
-in vec2 vAt; in float vDeep, vShow, vAge, vWet, vLean, vVar, vDown; in vec3 vColor;
+in vec2 vAt, vCenterUv; in float vDeep, vShow, vAge, vLean, vVar, vDown, vCenterDeep, vTol; in vec3 vColor;
+vec3 unoct(vec2 o) { vec3 n = vec3(o, 1. - abs(o.x) - abs(o.y)); if (n.z < 0.) n.xy = (1. - abs(n.yx)) * vec2(n.x >= 0. ? 1. : -1., n.y >= 0. ? 1. : -1.); return normalize(n); }
 float bead(vec2 p, vec2 at, float r) { return smoothstep(r, r * .22, length(p - at)); }
 void main() {
   if (vShow < .01 || gap(vDeep) < -.12) discard;
+  vec4 data = texture(uData, vCenterUv);
+  if (data.w < .5 || data.w > 3.5 || unoct(data.xy).y < .65) discard;
+  if (abs(depthAt(vCenterUv) - vCenterDeep) > vTol) discard;
+  float vWet = data.w > 1.1 && data.w < 1.4 ? 1. : smoothstep(.45, .85, data.z);
   float up = vAt.y * .5 + .5;
   vec2 p = vec2(vAt.x, up);
-  float a = 0.;
-
-  // On stone: a small irregular crown early, breaking into 4 flying beads of different heights and leans.
-  float stone = 0.;
-  float spread = .22 + .65 * vAge;
   float burst = (1. - smoothstep(.05, .42, vAge));
-  // Asymmetric micro-crown near the impact point early in life.
   float lx = vAt.x - vLean * up;
   float rimL = -.22 - .38 * up - .12 * vVar, rimR = .22 + .38 * up + .12 * (1. - vVar);
   float crown = (smoothstep(.16, .03, abs(lx - rimL)) + smoothstep(.16, .03, abs(lx - rimR))) * smoothstep(.55, .1, up) * burst * .75;
-  stone = max(stone, crown);
-  // Base impact flash.
-  stone = max(stone, smoothstep(.42, .0, length(vec2(vAt.x * 1.3, up * 3.8))) * (1. - smoothstep(.08, .35, vAge)) * .7);
-  // Four distinct leaping beads along varied ballistic arcs; from above they scatter radially on the stone.
-  for (int k = 0; k < 4; k++) {
-    float fk = float(k);
-    float s = fract(vVar * (7.3 + fk * 4.1) + fk * .37);
-    float ang = (fk + .25 + .5 * s) * 1.5708 + vLean * 2.;
-    float side_ = (k < 2 ? -1. : 1.) * (.22 + .7 * s);
-    float peak = .4 + .6 * fract(vVar * (13.1 + fk * 5.7));
-    float arcY = max(.04, peak * 4. * vAge * (1. - .86 * vAge));
-    vec2 arcPos = vec2(side_ * spread + vLean * arcY, arcY);
-    vec2 topPos = vec2(cos(ang), sin(ang) * .45 + .45) * (.22 + .65 * vAge);
-    float r = (.12 + .055 * fract(s * 9.3)) * (1. - .3 * vAge);
-    stone = max(stone, bead(p, mix(arcPos, topPos, smoothstep(.45, .9, vDown)), r));
+
+  // On stone: a small irregular crown early, breaking into 4 flying beads of different heights and leans.
+  float stone = 0.;
+  if (vWet < .99) {
+    float spread = .22 + .65 * vAge;
+    stone = max(crown, smoothstep(.42, .0, length(vec2(vAt.x * 1.3, up * 3.8))) * (1. - smoothstep(.08, .35, vAge)) * .7);
+    for (int k = 0; k < 4; k++) {
+      float fk = float(k);
+      float s = fract(vVar * (7.3 + fk * 4.1) + fk * .37);
+      float ang = (fk + .25 + .5 * s) * 1.5708 + vLean * 2.;
+      float side_ = (k < 2 ? -1. : 1.) * (.22 + .7 * s);
+      float peak = .4 + .6 * fract(vVar * (13.1 + fk * 5.7));
+      float arcY = max(.04, peak * 4. * vAge * (1. - .86 * vAge));
+      vec2 arcPos = vec2(side_ * spread + vLean * arcY, arcY);
+      vec2 topPos = vec2(cos(ang), sin(ang) * .45 + .45) * (.22 + .65 * vAge);
+      float r = (.12 + .055 * fract(s * 9.3)) * (1. - .3 * vAge);
+      stone = max(stone, bead(p, mix(arcPos, topPos, smoothstep(.45, .9, vDown)), r));
+    }
   }
 
   // On standing water: paint.ts draws the expanding rings, so add only a delicate early crown and central rebound droplet.
   float water = 0.;
-  float jetY = clamp((vAge - .12) * 1.6, 0., 1.);
-  float jet = bead(p, vec2(vLean * .16, .12 + .78 * sin(3.14159 * jetY)), .13 * (1. - .35 * jetY)) * smoothstep(.08, .22, vAge) * (1. - .55 * vDown);
-  water = max(jet, crown * .55 * (1. - .5 * vDown));
+  if (vWet > .01) {
+    float jetY = clamp((vAge - .12) * 1.6, 0., 1.);
+    float jet = bead(p, vec2(vLean * .16, .12 + .78 * sin(3.14159 * jetY)), .13 * (1. - .35 * jetY)) * smoothstep(.08, .22, vAge) * (1. - .55 * vDown);
+    water = max(jet, crown * .55 * (1. - .5 * vDown));
+  }
 
-  a = mix(stone, water, vWet) * vShow;
+  float a = mix(stone, water, vWet) * vShow;
   if (a < .01) discard;
   c = vec4(vColor * a, a * .32);
 }`;
