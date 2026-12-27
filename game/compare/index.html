@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Blend · Concept art comparison</title>
+  <link rel="icon" href="data:," />
+  <style>
+    :root { color-scheme: dark; background: #0e1b1c; color: #f3e6cf; accent-color: #e2ab52; }
+    body { max-width: 68rem; margin: auto; padding: 1rem; font: 0.92rem system-ui, sans-serif; }
+    header, section { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.6rem; }
+    header { margin-bottom: 1rem; }
+    [role=group] { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+    button { font: inherit; color: inherit; background: none; border: 1px solid #f3e6cf55; border-radius: 6px; padding: 0.5rem; cursor: pointer; }
+    button[aria-pressed=true] { background: #f3e6cf; color: #0e1b1c; }
+    main, figure { position: relative; overflow: hidden; margin: 0; border-radius: 6px; }
+    main { aspect-ratio: 16/9; cursor: crosshair; }
+    img { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+    #original { clip-path: inset(0 calc(100% - var(--split)) 0 0); }
+    main::after { content: ""; position: absolute; inset: 0 auto 0 var(--split); width: 2px; background: white; box-shadow: 0 0 3px black; pointer-events: none; }
+    input { width: 100%; margin: 0.8rem 0; cursor: ew-resize; }
+    section div { flex: 1; }
+    figure { height: 12rem; margin-top: 0.4rem; }
+    figure img { width: 1792px; height: 1008px; left: clamp(100% - 1792px, 50% - var(--x), 0px); top: clamp(100% - 1008px, 50% - var(--y), 0px); }
+    @media (max-width: 32rem) { button { font-size: 0.8rem; padding: 0.5rem 0.3rem; } }
+  </style>
+  <header>
+    <div role="group" aria-label="Scene" id="scenes"></div>
+    <div role="group" aria-label="Leonardo model" id="models"></div>
+  </header>
+  <main>
+    <img id="repaint" alt="" />
+    <img id="original" alt="" />
+  </main>
+  <input type="range" aria-label="Original share" value="50" />
+  <section>
+    <div>Original<figure><img alt="" /></figure></div>
+    <div><span></span><figure><img alt="" /></figure></div>
+  </section>
+  <p>Drag the slider to compare. Tap the painting to inspect a detail.</p>
+  <script type="module" src="./compare.ts"></script>
+</html>

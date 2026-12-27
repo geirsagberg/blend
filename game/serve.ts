@@ -1,6 +1,7 @@
 // Serves the game for playing and for captures.
 import { join } from "node:path";
 import capture from "./capture/capture.html";
+import compare from "./compare/index.html";
 import index from "./index.html";
 import map from "./map/index.html";
 import { keepReport } from "./reports";
@@ -17,6 +18,7 @@ export const serve = (port: number, more: Record<string, (request: Request, serv
       "/": index,
       "/capture": capture,
       "/map/": map,
+      "/compare/": compare,
       "/concepts/*": (request) => {
         const path = decodeURIComponent(new URL(request.url).pathname);
         return path.endsWith(".webp") && !path.includes("..") ? new Response(Bun.file(join(import.meta.dir, "..", path))) : new Response(null, { status: 404 });
