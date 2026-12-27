@@ -200,9 +200,8 @@ def door_lamp():
     return part.build()
 
 
-def bench():
+def bench_frame(p):
     """A repairer's bench under a striped, sloping canvas."""
-    p = Part("roof_bench")
     for x in (-1.22, 1.22):
         for y, h in ((-.65, 1.95), (.65, 2.35)):
             p.box((x, y, .08), (.26, .26, .16), "lead")
@@ -221,11 +220,16 @@ def bench():
     for i in range(4):
         p.box((0, -.16 + i * .2, .85), (2.1, .19, .08), "wood")
     p.box((0, .14, .22), (1.9, .58, .06), "wood")
+    for z in (.29, .36, .43):
+        p.box((.25, .12, z), (1.22, .4, .065), "wood")
+
+
+def bench():
+    p = Part("roof_bench")
+    bench_frame(p)
     for x, y, h in ((.73, .3, .33), (.43, .17, .18), (-.75, .32, .24)):
         p.tube([(x, y, .89), (x, y, .89 + h)], .13, "lead", 10)
         p.tube([(x, y, .91), (x, y, .86 + h)], .134, "awning", 10)
-    for z in (.29, .36, .43):
-        p.box((.25, .12, z), (1.22, .4, .065), "wood")
     return p.build()
 
 

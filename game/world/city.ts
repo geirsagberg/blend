@@ -101,11 +101,6 @@ function createTools() {
     const place = new Matrix4().makeRotationY(turn).multiply(new Matrix4().makeRotationX(flat ? -Math.PI / 2 : 0));
     marks.push({ cell, place: place.multiply(new Matrix4().makeRotationZ(high < 0 ? Math.PI : 0)).multiply(new Matrix4().makeScale(wide, Math.abs(high), 1).setPosition(0, 0, 0.008)).premultiply(new Matrix4().makeTranslation(x, y, z)) });
   };
-  /** A row of coping stones along x, their top at `top`. */
-  const coping = (x: number, top: number, z: number, wide: number, deep: number) => {
-    const count = Math.round(wide);
-    for (let i = 0; i < count; i++) trim("limestone", boxAt(x + ((i + 0.5) / count - 0.5) * wide, top, z, wide / count - 0.015, 0.1, deep));
-  };
   const holds: Hold[] = [];
   const nextBeam = () => (holds.at(-1)?.beam ?? -1) + 1;
   /** Lets Pom hold on all the way along a line. */
@@ -195,7 +190,7 @@ function createTools() {
       build("concrete_dark", boxAt(x, foot + 0.4, z, 2, 0.6, 2));
     }
   };
-  return { lamps, pools, vents, crowds, gather, known, meet, rounds, stroll, light, pool, solid, spots, place, put, built, trim, build, marks, mark, coping, holds, nextBeam, hold, lineUp, blocks, floorAt, pier, carry, main };
+  return { lamps, pools, vents, crowds, gather, known, meet, rounds, stroll, light, pool, solid, spots, place, put, built, trim, build, marks, mark, holds, nextBeam, hold, lineUp, blocks, floorAt, pier, carry, main };
 }
 export type Tools = ReturnType<typeof createTools>;
 
@@ -204,33 +199,40 @@ function layOut() {
   /** Chance for wear and tear, apart from the one that lays out the city. */
   const wear = random(77);
   const tools = createTools();
-  const { vents, gather, stroll, light, pool, place, put, trim, build, mark, coping, holds, nextBeam, hold, lineUp, blocks, floorAt, pier, carry, main } = tools;
+  const { vents, gather, stroll, light, pool, place, put, trim, build, mark, holds, nextBeam, hold, lineUp, blocks, floorAt, pier, carry, main } = tools;
   const of = (...surfaces: string[]) => route.filter((b) => surfaces.includes(b.surface));
   trim("terrace", ...of("terrace"));
   // Low walls of brick under pale coping stones.
   for (const { center, half } of of("wall")) {
     const top = center.y + half.y;
     trim("brick_red", boxAt(center.x, top - 0.1, center.z, half.x * 2 - 0.04, half.y * 2 - 0.1, half.z * 2 - 0.05));
-    coping(center.x, top, center.z, half.x * 2, half.z * 2);
-    // Water finds the joints between the stones, runs down from there and feeds moss at the foot.
     const stones = Math.round(half.x * 2);
+    for (let i = 0; i < stones; i++) put("terrace-coping", { x: center.x - half.x + i + .5, y: top, z: center.z, turn: i % 3 ? 0 : Math.PI });
+    trim("concrete_dark", boxAt(center.x, top - half.y * 2 + .105, center.z, half.x * 2, .105, half.z * 2));
+    // Water finds the joints between the stones, runs down from there and feeds moss at the foot.
     for (const s of [-1, 1]) for (let i = 1 + Math.floor(wear() * 3); i < stones; i += 2 + Math.floor(wear() * 4)) {
       const x = center.x + (i / stones - 0.5) * half.x * 2;
       const [z, turn] = [center.z + s * (half.z - 0.025), s < 0 ? Math.PI : 0];
       const down = (half.y * 2 - 0.1) * (0.45 + 0.5 * wear());
       mark(RUNOFF, x, top - 0.06 - down / 2, z, 0.18 + wear() * 0.3, down, turn);
       const high = 0.1 + wear() * 0.16;
-      if (wear() < 0.7) mark(MOSS, x + wear() * 0.3 - 0.15, top - half.y * 2 + high / 2, z, 0.3 + wear() * 0.8, high, turn);
+      if (wear() < 0.7) mark(MOSS, x + wear() * 0.3 - 0.15, top - half.y * 2 + high / 2, z + s * .025, 0.3 + wear() * 0.8, high, turn);
     }
   }
   // Glazed troughs with a rim to sit on.
   for (const { center, half } of of("planter")) {
     const [x, y, z, wide, deep] = [center.x, center.y + half.y, center.z, half.x * 2, half.z * 2];
     trim("glaze", boxAt(x, y - 0.08, z, wide - 0.04, 0.72, deep - 0.04));
-    for (const s of [-1, 1]) trim("limestone", boxAt(x + s * (half.x - 0.07), y, z, 0.14, 0.08, deep), boxAt(x, y, z + s * (half.z - 0.07), wide - 0.28, 0.08, 0.14));
-    trim("soil", boxAt(x, y - 0.03, z, wide - 0.28, 0.08, deep - 0.28));
-    mark(MOSS, x, y - 0.74, z + half.z - 0.02, 1.2, 0.3);
-    mark(RUNOFF, x - Math.sign(x) * (half.x - 0.02), y - 0.42, z + 1.2, 0.5, 0.66, (-Math.sign(x) * Math.PI) / 2);
+    trim("concrete_dark", boxAt(x, y - .68, z, wide, .12, deep));
+    put("planter-rim", { x, y, z });
+    trim("soil", boxAt(x, y - .065, z, wide - .36, .05, deep - .36));
+    for (const s of [-1, 1]) {
+      const edge = x + s * (half.x - .02);
+      const length = (deep - .36) / 6;
+      for (const i of [-2.5, -.5, 1.5]) mark(MOSS, edge, y - .61, z + i * length, .94, .22, s * Math.PI / 2);
+      mark(RUNOFF, edge, y - .39, z + s * length, .52, .63, s * Math.PI / 2);
+      mark(MOSS, x, y - .61, z + s * (half.z - .02), 1.2, .21, s < 0 ? Math.PI : 0);
+    }
   }
   // Rain runs off the terraces into iron channels, and out over a zinc edge through short spouts.
   for (const { center, half } of of("terrace")) {
@@ -239,10 +241,17 @@ function layOut() {
       trim("zinc", boxAt(x + s * (half.x + 0.02), y, z, 0.06, 0.32, half.z * 2 + 0.1), boxAt(x + s * (half.x + 0.05), y - 0.32, z, 0.1, 0.03, half.z * 2 + 0.1));
       if (half.y > 1.2) trim("zinc", boxAt(x, y, z + s * (half.z + 0.02), half.x * 2, 0.32, 0.06), boxAt(x, y - 0.32, z + s * (half.z + 0.05), half.x * 2, 0.03, 0.1));
       if (half.x < 6) continue;
+      // Ochre setts edge the walk. A stone kerb separates each gutter from the paving.
+      const run = half.z * 2;
+      trim("brick_ochre", boxAt(s * 2.84, y + .015, z, .56, .02, run));
+      for (const side of [-1, 1]) {
+        trim("limestone", boxAt(s * 2.84 + side * .30, y + .016, z, .04, .02, run));
+        trim("concrete_dark", boxAt(x + s * (half.x - 3) + side * .18, y + .017, z, .1, .02, run));
+      }
       if (s > 0) for (let dz = 6 - half.z; dz < half.z; dz += 6) trim("grating", boxAt(x, y + .013, z + dz, half.x * 2, .018, .029));
-      trim("grating", boxAt(x + s * (half.x - 3), y + 0.014, z, 0.16, 0.03, half.z * 2 - 1));
+      trim("grating", boxAt(x + s * (half.x - 3), y + .018, z, .26, .03, run - .1));
       for (let along = 4 - half.z; along < half.z; along += 8) {
-        mark(GRATE, x + s * (half.x - 3), y + 0.016, z + along, 0.4, 0.4, 0, true);
+        mark(GRATE, x + s * (half.x - 3), y + .018, z + along, 0.4, 0.4, 0, true);
         trim("zinc", boxAt(x + s * (half.x + 0.12), y - 0.1, z + along, 0.26, 0.09, 0.18));
         if (half.y > 1.2) mark(RUNOFF, x + s * half.x, y - 1.5, z + along, 1.6, 2.3, (s * Math.PI) / 2);
       }
@@ -277,6 +286,7 @@ function layOut() {
   for (const [z, turn] of [[11, 0], [17, 0.1], [23, -0.05]]) put("bench", { x: 8.1, y: 40.05, z, turn: turn - Math.PI / 2 });
   put("bench", { x: -6.35, y: 40, z: 4, turn: Math.PI / 2 });
   put("bench", { x: -6.9, y: 39, z: -38, turn: Math.PI / 2 });
+  put("bench", { x: -7.9, y: 39, z: -46.8, turn: Math.PI / 2 });
   // The step up to the last terrace: warm render, a pale lip, and what is left of a mural.
   for (const { center, half } of of("terrace").filter((b) => b.half.y === 1)) {
     const [x, y, z] = [center.x, center.y + half.y, center.z + half.z];
@@ -366,12 +376,20 @@ function layOut() {
   for (const box of of("planter")) {
     const { x, z } = box.center;
     const y = box.center.y + box.half.y;
-    put("tree", { x, y, z: z + 0.8, turn: z, scale: 0.8 + 0.2 * roll() });
-    for (const at of [-1.7, 0.2, 1.8]) put("bush", { x, y, z: z + at, turn: Math.PI / 2, scale: 0.8 });
+    const scale = y > 41 || z > 10 ? .85 : .8 + .2 * roll();
+    put("tree", { x, y, z: z + .8, turn: z, scale });
+    for (const at of [-1.55, 1.65]) put("bush", { x, y: y - .06, z: z + at, turn: z + at, scale: .67 });
   }
   for (const [x, y, z] of [[5.8, 40, 7], [-5, 40, -13], [11, 40, -12], [-6.8, 39, -44], [5.5, 41, -56]]) gather(x, y, z);
   stroll(new Vector3(3.6, 40, 16), new Vector3(3.6, 40, -6.5));
   stroll(new Vector3(-4.6, 39, -46), new Vector3(4.9, 39, -34));
+  put("terrace-lunch", { x: -4.94, y: 40, z: 11.6 });
+  for (const s of [-1, 1]) put("roof-chair", { x: -4.94 + s * .29, y: 40, z: 11.6 - s * .85, turn: s > 0 ? -.14 : Math.PI + .22 });
+  put("sail-repair", { x: 7.28, y: 40, z: -4.2, turn: -Math.PI / 2 });
+  for (const [x, y, z] of [[-7.1, 40, -22], [-7.4, 41, -56.3]]) {
+    put("orchards-bin", { x, y, z, turn: -.08 });
+    put("orchards-bin", { x: x + 1.47, y, z: z - .24, turn: .26 });
+  }
   put("touchline", { x: 0, y: 38, z: -84 });
   put("bench", { x: 12.43, y: 38.01, z: -75.8, turn: -Math.PI / 2 });
   put("chess-shade", { x: 5.61, y: 40.05, z: 20 });

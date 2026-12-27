@@ -505,15 +505,21 @@ float roof = roofed(vWorld + worldFlat * .4), falling = uRain * (1. - roof), wet
 #elif KIND == 4 // a football pitch: mown bands and painted lines
   if (flatN.y > .5) {
     float blade = noise(vSpot * vec3(38., 1., 38.)) * .5 + noise(vSpot * vec3(9., 1., 9.)) * .5;
-    diffuseColor.rgb *= mix(.82, 1.05, step(.5, fract(vSpot.x / 5.2 + .5))) * (.6 + .7 * blade);
+    float growth = noise(vSpot * vec3(.83, 1., 1.4));
+    float stripe = smoothstep(.48, .52, fract((vSpot.x + .045 * growth) / 4.56 + .25));
+    diffuseColor.rgb *= mix(.73, 1.16, stripe) * (.46 + .68 * blade + .38 * growth);
     vec2 p = vSpot.xz - vec2(0., -84.);
     float line = min(abs(abs(p.x) - 11.4), abs(abs(p.y) - 15.6));
     line = max(abs(p.x) - 11.4, abs(p.y) - 15.6) > .1 ? 9. : min(min(line, abs(p.x)), abs(length(p) - 4.));
     vec2 boxEdge = vec2(7.7 - abs(p.x), abs(p.y) - 4.5);
     if (abs(p.x) < 11.4) line = min(line, abs(max(boxEdge.x, boxEdge.y)));
     float grass = min(length(p * vec2(.61, .78)), length(vec2((abs(p.x) - 10.62) * .78, p.y * .48)));
-    float wear = 1. - smoothstep(.16, 1.57, grass + (blade - .5) * 1.7);
-    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.21, .134, .065) * (.48 + blade), wear * .84);
+    // Bare earth in the goalmouths, thin grass along the chalk and scattered divots.
+    float torn = (blade - .5) * 1.45 + (growth - .5) * 1.25;
+    float wear = 1. - smoothstep(.26, 1.87, grass + torn);
+    wear = max(wear, .52 * (1. - smoothstep(.03, .45, line + torn * .5)));
+    wear = max(wear, .68 * smoothstep(.57, .81, torn));
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.23, .143, .067) * (.36 + blade), wear * .94);
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.55), (1. - smoothstep(.04, .07, line)) * smoothstep(.21, .49, blade - wear * .19));
   }
 #elif KIND == 8 // pools with light in them

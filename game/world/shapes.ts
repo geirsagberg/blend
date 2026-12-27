@@ -56,7 +56,15 @@ export const SHAPES: Record<string, Shape[]> = {
   tree: [part("wood", 0, 1.2, 0, 0.4, 2.4, 0.4)],
   "solar-fan": [part("steel", 0, 7, -1.5, 1.2, 14, 1.2)],
   "street-lamp": [part("steel", 0, 2.5, 0, 0.2, 5, 0.2)],
-  goal: [part("steel", -2.2, 1.05, 0, 0.12, 2.1, 0.12), part("steel", 2.2, 1.05, 0, 0.12, 2.1, 0.12), part("steel", 0, 2.1, 0, 4.4, 0.12, 0.12)],
+  goal: [
+    part("steel", 0, 2.1, 0, 4.4, .12, .12),
+    part("net", 0, 1.05, .7, 4.4, .08, Math.hypot(2.1, 1.2), Math.atan2(2.1, 1.2)),
+    ...[-2.2, 2.2].flatMap((x) => [
+      part("steel", x, 1.05, 0, .12, 2.1, .12),
+      part("net", x, .53, .45, .05, 1.06, .9),
+      part("net", x, 1.32, .15, .05, .52, .3),
+    ]),
+  ],
   "home-bay": [part("concrete", 0, 1.4, -4.6, 6, 3.2, 4.6), part("concrete", 0, 0.15, -1.2, 6, 1, 2.4)],
   "hall-bay": [part("brick", 0, 4.8, -0.22, 7, 9.6, 0.44)],
   "balcony-bay": [part("steel", 0, 0, 0.55, 2.5, 0.1, 1.1), part("steel", 0, 0.52, 1.07, 2.5, 1, 0.08)],
@@ -99,6 +107,21 @@ export const SHAPES: Record<string, Shape[]> = {
   "service-bay": [part("steel", -0.68, -0.12, 0.62, 4.85, 0.24, 1.24), part("steel", -0.68, 0.55, 1.2, 4.85, 1.1, 0.06), part("steel", 1.75, 0.55, 0.6, 0.06, 1.1, 1.2)],
   "line-pylon": [part("steel", 0, 0.45, 0, 4.4, 0.4, 0.4)],
   "line-wheel": [part("steel", 0, 0.45, 0, 4.4, 0.6, 0.6)],
+  "terrace-lunch": [part("wood", 0, .39, 0, 1.54, .78, .87)],
+  "roof-chair": [
+    part("wood", 0, .23, 0, .58, .46, .54), part("wood", 0, .72, -.27, .58, .54, .08),
+    part("clay", .59, .14, 0, .32, .28, .32),
+  ],
+  "sail-repair": [
+    part("wood", 0, .445, -.14, 2.1, .89, .8),
+    part("awning", 0, 2.2, 0, 2.79, .04, 1.8, .3),
+    ...[-1, 1].flatMap((s) => [part("wood", s * 1.22, .975, .65, .08, 1.95, .08), part("wood", s * 1.22, 1.175, -.65, .08, 2.35, .08)]),
+  ],
+  touchline: [
+    ...[6.97, 6.23].map((z) => part("cloth", 11.94, .21, z, .38, .38, .62)),
+    part("rubber", 11.71, .12, 5.73, .22, .22, .22),
+    part("rubber", 12.02, .08, 7.55, .3, .14, .29),
+  ],
   "chess-shade": [
     part("wood", 0, .76, 0, .94, .08, .94), part("steel", 0, .36, 0, .21, .72, .21),
     ...[-1, 1].flatMap((s) => [
