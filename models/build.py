@@ -54,6 +54,7 @@ MODELS = {
     "truss-main": city.truss_main,
     "truss-main-end": city.truss_main_end,
     "main-drop": city.main_drop,
+    "main-frame": city.main_frame,
     "viaduct-arch": city.viaduct_arch,
     "girder-bay": city.girder_bay,
     "vault-bay": city.vault_bay,

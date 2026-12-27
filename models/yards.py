@@ -120,6 +120,10 @@ def run():
 def run_end(s):
     """Where the main dives into the ground, with a valve on it. The main ends at x = 0 and goes down at x = 0.9 to the side `s`."""
     part = Part("yard_run_end")
+    part.box((s * 0.9, -0.55, 0.03), (0.91, 0.91, 0.08), "iron")
+    for x in (-0.36, 0.36):
+        for y in (-0.36, 0.36):
+            part.tube([(s * 0.9 + x, y - 0.55, 0.07), (s * 0.9 + x, y - 0.55, 0.12)], 0.04, "collar", 6)
     part.tube(rounded_path([(0, -0.55, 0.75), (s * 0.9, -0.55, 0.75), (s * 0.9, -0.55, -0.1)], 0.4, 4), 0.3, "glazed", 12, caps=False)
     part.tube([(s * 0.9, -0.55, 0), (s * 0.9, -0.55, 0.14)], 0.4, "collar", 12, smooth=False)
     part.tube([(s * 0.35, -0.55, 0.9), (s * 0.35, -0.55, 1.35)], 0.06, "iron", 8)

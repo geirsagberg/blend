@@ -92,11 +92,20 @@ export function shadowOf(mesh: THREE.Mesh) {
 /** Everything that stands still, in as few draws as possible. `update` suits the detail to where the eye is. */
 export async function stand(spots: Map<string, THREE.Matrix4[]>) {
   const group = new THREE.Group();
+  const fittings: { mesh: THREE.InstancedMesh; places: THREE.Matrix4[] }[] = [];
   const merged = new Map<string, { surface: string; crown: boolean; catch: boolean; warm: boolean; pieces: Piece[]; triangles: number }>();
   const shadows = new Map<string, Piece[]>();
   const models = await Promise.all([...spots].map(async ([variant, places]) => ({ variant, places, ...(await partsOf(variant)) })));
   for (const { variant, name, parts: all, places } of models) {
     const parts = all.filter(({ surface }) => !surface.startsWith("close_"));
+    // Garden plants draw their close leaves separately. Bolts and rivets need no distant or shadow pass.
+    if (!gardenPlant.test(name)) for (const { surface, geometry, local, options } of all) {
+      if (!surface.startsWith("close_")) continue;
+      const mesh = instances(geometry, shade(surface.slice(6), options), places, local);
+      mesh.receiveShadow = true;
+      mesh.name = variant;
+      fittings.push({ mesh, places: places.map((at) => at.clone().multiply(local)) });
+    }
     const cells = Map.groupBy(places, ({ elements }) => `${Math.round(elements[12] / CELL)},${Math.round(elements[14] / CELL)}`);
     // Shadows on the hillsides are too far away to see. The models of a place cast them everywhere, unless it says otherwise.
     const ofPlace = PLACES.some((place) => name.startsWith(`${place.name}-`));
@@ -158,7 +167,21 @@ export async function stand(spots: Map<string, THREE.Matrix4[]>) {
     }
   }
   for (const pieces of shadows.values()) group.add(shadowOf(new THREE.Mesh(merge(pieces))));
-  return { group, update: detailed(group.children as THREE.Mesh[]) };
+  const update = detailed(group.children as THREE.Mesh[]);
+  const point = new THREE.Vector3();
+  for (const { mesh } of fittings) group.add(mesh);
+  return { group, update(eye: THREE.Vector3 | number) {
+    update(eye);
+    for (const { mesh, places } of fittings) {
+      mesh.count = 0;
+      for (const at of places) {
+        if ((typeof eye === "number" ? eye * eye : point.setFromMatrixPosition(at).distanceToSquared(eye)) < 40 * 40)
+          mesh.setMatrixAt(mesh.count++, at);
+      }
+      mesh.visible = mesh.count > 0;
+      if (mesh.visible) mesh.instanceMatrix.needsUpdate = true;
+    }
+  } };
 }
 
 /** Copies of one model that move. They are placed again with `move`. */

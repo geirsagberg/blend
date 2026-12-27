@@ -5,6 +5,7 @@ import math
 import random
 
 import kit
+import steam
 from city import leaves
 from kit import Part, bezier, rounded_path
 from mathutils import Vector
@@ -408,6 +409,12 @@ def main_pipe():
             for k in (-0.17, 0.17):
                 rivet(part, [at + way * k + d * r * 1.085], d, 0.04, "brass")
 
+    part.at(-17, -9.55, z)
+    steam.valve(part, r, 1.35)
+    part.at(-20, -9.55, z)
+    steam.bellows(part, r)
+    part.at()
+    steam.flange(part, (-30.06, -9.55, z), (-29.8, -9.55, z), 1.1)
     collar((-13.6, -9.55, z), (1, 0, 0))
     collar((-22, -9.55, z), (1, 0, 0))
     for y in (-7.25, -3.3):

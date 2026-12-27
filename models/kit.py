@@ -86,6 +86,9 @@ PALETTE = {
 EMISSIVE = {"window", "lamp"}
 
 
+PALETTE["close_steel"] = PALETTE["steel"]
+
+
 def _linear(channel):
     return channel / 12.92 if channel <= 0.04045 else ((channel + 0.055) / 1.055) ** 2.4
 

@@ -467,6 +467,12 @@ export const marketStreet: Place = {
     const x = FACE + 2.6;
     const run = (from: number, to: number) => {
       lineUp("market-street-main", new Vector3(x, y, from), new Vector3(x, y, to), 6);
+      const bays = Math.round((from - to) / 6);
+      for (let i = 1; i < bays; i += 3) {
+        const z = from + (to - from) * i / bays;
+        put("market-street-takeoff", { x, y, z, turn: WEST });
+        mark(RUST, x + 0.45, STREET + 0.03, z, 0.6, 0.85, 0, true);
+      }
       EDGES.push([new Vector3(x + 0.2, y + 0.93, from), new Vector3(x + 0.2, y + 0.93, to), 0.7]);
       // The side of the main towards the lane, in three strips.
       for (const [a, b] of [[80, 48], [48, 16], [16, -14]].map((pair) => pair.map((deg) => new Vector3(Math.cos((deg * Math.PI) / 180), Math.sin((deg * Math.PI) / 180), 0).multiplyScalar(0.965))))

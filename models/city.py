@@ -3,6 +3,8 @@
 import math
 import random
 
+import steam
+
 from doors import entrance
 from kit import PALETTE, Part, bezier, person, rounded_path
 from mathutils import Vector
@@ -444,8 +446,11 @@ def ring(part, a, b, radius):
 def truss_main():
     """4 m of steam main along +X, resting on top of a truss whose rail is at z = 0."""
     part = Part("truss_main")
-    part.tube([(-2, 0, 2.45), (2, 0, 2.45)], 0.6, "ceramic", 20, caps=False)
-    ring(part, (-0.14, 0, 2.45), (0.14, 0, 2.45), 0.68)
+    for x in (-1.25, 1.25):
+        part.tube([(x, 0, 2.45), (x + 0.045, 0, 2.45)], 0.611, "steel", 20, caps=False)
+    part.tube([(0, -0.77, 1.84), (0, 0.77, 1.84)], 0.12, "brass", 10)
+    part.tube([(-2, 0, 2.45), (2, 0, 2.45)], 0.6, "glazed", 20, caps=False)
+    steam.flange(part, (-0.14, 0, 2.45), (0.14, 0, 2.45), 0.68)
     part.box((0, 0, 1.85), (0.34, 1.5, 0.22), "steel")
     for s in (-1, 1):
         part.beam((0, s * 0.7, 1.8), (0, s * 0.62, 2.5), 0.12, "steel")
@@ -455,17 +460,38 @@ def truss_main():
 def truss_main_end():
     """The main leaves the truss along +X, passes the pier at the origin and turns down."""
     part = Part("truss_main_end")
-    part.tube(rounded_path([(-0.1, 0, 2.45), (2.1, 0, 2.45), (2.1, 0, 0)], 1.4, 8), 0.6, "ceramic", 20, caps=False)
-    ring(part, (0.45, 0, 2.45), (0.7, 0, 2.45), 0.68)
-    ring(part, (2.1, 0, 0.95), (2.1, 0, 0.7), 0.68)
+    # A spring relief valve vents clear of the running surface.
+    part.tube(rounded_path([(0.18, 0.5, 2.45), (0.18, 1.02, 2.45), (0.18, 1.02, 3.12)], 0.17, 4), 0.105, "steel", 10)
+    part.tube([(0.18, 1.02, z) for z in (2.68, 2.75, 2.84, 3.03)], [0.17, 0.17, 0.12, 0.12], "brass", 10)
+    part.tube([(0.18, 1.02, 3.1), (0.18, 1.02, 3.19)], [0.22, 0.09], "steel", 12)
+    # A canvas repair, clamped down at both ends.
+    part.tube([(-1.18, 0, 2.45), (-0.68, 0, 2.45)], 0.615, "sailcloth", 20, caps=False)
+    for x in (-1.18, -0.72):
+        part.tube([(x, 0, 2.45), (x + 0.04, 0, 2.45)], 0.625, "steel", 20, caps=False)
+    part.at(-0.6, 0, 2.45)
+    steam.bellows(part, 0.6)
+    part.at()
+    part.tube(rounded_path([(-0.1, 0, 2.45), (2.1, 0, 2.45), (2.1, 0, 0)], 1.4, 8), 0.6, "glazed", 20, caps=False)
+    steam.flange(part, (0.45, 0, 2.45), (0.7, 0, 2.45), 0.68)
+    steam.flange(part, (2.1, 0, 0.95), (2.1, 0, 0.7), 0.68)
+    return part.build()
+
+
+def main_frame():
+    part = Part("main_frame")
+    part.box((0, 0, 0.04), (1.8, 1.8, 0.1), "steel")
+    steam.flange(part, (0, 0, 0.08), (0, 0, 0.28), 0.72)
+    for x in (-0.76, 0.76):
+        for y in (-0.76, 0.76):
+            part.tube([(x, y, 0.08), (x, y, 0.17)], 0.067, "brass", 6, smooth=False)
     return part.build()
 
 
 def main_drop():
     """4 m of the same main standing up from the origin, held to a wall or a pier 2.1 m away along -X."""
     part = Part("main_drop")
-    part.tube([(0, 0, 0), (0, 0, 4)], 0.6, "ceramic", 20, caps=False)
-    ring(part, (0, 0, 1.9), (0, 0, 2.1), 0.68)
+    part.tube([(0, 0, 0), (0, 0, 4)], 0.6, "glazed", 20, caps=False)
+    steam.flange(part, (0, 0, 1.9), (0, 0, 2.1), 0.68)
     part.beam((0, 0, 2), (-2.1, 0, 2), 0.16, "steel")
     return part.build()
 
@@ -536,8 +562,8 @@ def tray_bay():
 def hung_main():
     """4 m of steam main along +X, slung under a floor. It lies as high over the origin as `truss_main`, with a rail under it."""
     part = Part("hung_main")
-    part.tube([(-2, 0, 2.45), (2, 0, 2.45)], 0.6, "ceramic", 20, caps=False)
-    ring(part, (-0.1, 0, 2.45), (0.1, 0, 2.45), 0.68)
+    part.tube([(-2, 0, 2.45), (2, 0, 2.45)], 0.6, "glazed", 20, caps=False)
+    steam.flange(part, (-0.1, 0, 2.45), (0.1, 0, 2.45), 0.68)
     ring(part, (-2, 0, 2.45), (-1.88, 0, 2.45), 0.66)
     for y in (-0.7, 0.7):
         part.box((0, y, 3.0), (0.12, 0.05, 1.3), "steel")

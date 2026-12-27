@@ -11,6 +11,7 @@ import fronts
 from kit import PALETTE, Part, bezier, rounded_path
 from mathutils import Vector
 import stalls
+import steam
 from stalls import barrel
 
 TAU = 2 * math.pi
@@ -767,6 +768,19 @@ def bracket(part, x):
                 part.blob((x + dx, s * (MAIN + 0.34), z), (0.06, 0.05, 0.06), "zinc", rings=4, sides=6)
 
 
+def takeoff():
+    part = Part("market_street_takeoff")
+    steam.valve(part, MAIN, OFF)
+    part.at(0.72, 0, 0)
+    steam.bellows(part, MAIN)
+    part.at()
+    # Drain below the tee, with a square key and a downturned outlet.
+    part.tube(rounded_path([(0, 0, -0.9), (0, 0, -1.23), (0, -0.45, -1.23), (0, -0.45, -1.46)], 0.09, 4), 0.045, "brass", 8)
+    part.box((0, -0.24, -1.23), (0.15, 0.14, 0.15), "steel")
+    part.box((0.12, -0.24, -1.23), (0.15, 0.06, 0.06), "brass")
+    return part.build()
+
+
 def main_length():
     """6 m of the main along +X, its middle at the origin, on one bracket."""
     part = Part("market_street_main")
@@ -775,6 +789,8 @@ def main_length():
         part.tube([(x - 0.012, 0, 0), (x + 0.012, 0, 0)], MAIN + 0.006, "timber", 36, smooth=False, caps=False)
     collar(part, (-0.27, 0, 0), (0.27, 0, 0))
     bracket(part, 0)
+    for side in (-1, 1):
+        part.tube([(-0.31, side * 0.85, -0.75), (0.31, side * 0.85, -0.75)], 0.17, "zinc", 10)
     return part.build()
 
 
@@ -1188,6 +1204,9 @@ def pier():
         part.box((0, 0, z - h / 2), (3.2, 2.0, h), "stone_dark")
         z -= h
     part.box((0, 0, -8.4), (3.9, 2.6, 1.0), "ashlar_wet")
+    part.box((0, 0, -8.92), (4.3, 3.0, 0.36), "stone_dark", 0.94)
+    for x in (-1.1, 1.1):
+        part.box((x, 0, 0.045), (0.82, 1.3, 0.12), "iron")
     return part.build()
 
 
@@ -1253,6 +1272,7 @@ MODELS = {
     "market-street-cottage-c": partial(cottage, 3, 13, 5.0, 8),
     "market-street-cottage-d": partial(cottage, 4, 12, 7.6, 9, 3),
     "market-street-main": main_length,
+    "market-street-takeoff": takeoff,
     "market-street-rise": main_rise,
     "market-street-socket-up": partial(main_in, -1),
     "market-street-socket-down": partial(main_in, 1),
