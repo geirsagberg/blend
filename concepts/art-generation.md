@@ -2,7 +2,22 @@
 
 How to choose Leonardo.Ai image and video models when making concept art, textures, turnarounds, or animation and modeling references for Blend. Read [the art bible](art-bible.md) first for what the paintings must look like.
 
-The first part is what worked when [the floating things](floating/README.md) were painted. The rest was read on the web on 2026-12-26 and has not been tried here.
+## Repainting an existing scene
+
+In the [four-scene comparison](https://geirsagberg.github.io/blend/compare/), judge the light at full size and the surface up close. Keep the originals’ deep contrast. Remove the rough grain that covers everything equally, but keep wear where rain, feet and hands leave it.
+
+- **Seedream 5.5** is the first choice for a full repaint. It cleans up the surface while staying close to the reference across all four scenes. Pick it for Steam, where the lit windows and wet street need deep shadows.
+- **Nano Banana 3** leaves even the grain almost untouched. Try it for a specific, named change when the rest should stay put.
+- **FLUX 3.1** separates materials well on the pipe and brass fittings. Check the whole scene too. It flattens the light in Steam.
+- **Krea 3** gives the strongest impression of brushwork. Try its warmer, softer light on upper-city terraces.
+
+In a separate [Steam test](https://geirsagberg.github.io/blend/compare/#steam), **GPT Image 2.5 Sunburst** and **2.6 Sunburst** use the same reference and repaint prompt as Seedream. Both clean up the ceramic. Try 2.6 for brighter glints on the brass, railing and wet paving. Seedream gives a quieter finish.
+
+These are single samples. The comparison does not test how precisely a model can make a local edit.
+
+## Painting from text alone
+
+[Graft Quay](graft-quay/README.md) tests seven versions of the same prompt without a reference. Seedream makes the jump easiest to read. GPT Image 2.6 Sunburst gives Pom the clearest rail. Compare the full paintings before judging surface detail.
 
 ## What works: Seedream 5.5
 

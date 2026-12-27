@@ -1,10 +1,16 @@
-import { models, painting, scenes } from "./paintings";
+import { painting, scenes } from "./paintings";
 
 const art = document.querySelector("main")!;
 const details = document.querySelector("section")!;
 const slider = document.querySelector("input")!;
+const reference = document.querySelector("select")!;
+const models = document.getElementById("models")!;
 let scene = scenes[2];
-let model = models[2];
+let model = "Seedream 5.5";
+
+function slug(name: string) {
+  return name.toLowerCase().replaceAll(" ", "-");
+}
 
 function focusAt(x: number, y: number) {
   details.style.setProperty("--x", `${x * 1792}px`);
@@ -13,7 +19,7 @@ function focusAt(x: number, y: number) {
 
 function show() {
   const [left, right] = details.querySelectorAll("img");
-  document.querySelector<HTMLImageElement>("#original")!.src = left.src = "../" + painting(scene);
+  document.querySelector<HTMLImageElement>("#original")!.src = left.src = "../" + painting(scene, reference.value);
   document.querySelector<HTMLImageElement>("#repaint")!.src = right.src = "../" + painting(scene, model);
   details.querySelector("span")!.textContent = model;
   for (const button of document.querySelectorAll("button")) {
@@ -21,27 +27,42 @@ function show() {
   }
 }
 
-function option(group: string, label: string, select: () => void) {
+function option(group: HTMLElement, label: string, select: () => void) {
   const button = document.createElement("button");
   button.textContent = label;
-  button.onclick = () => {
-    select();
-    show();
-  };
-  document.getElementById(group)!.append(button);
+  button.onclick = select;
+  group.append(button);
 }
 
-for (const item of scenes) option("scenes", item.name, () => {
-  scene = item;
-  focusAt(scene.x, scene.y);
-});
-for (const item of models) option("models", item, () => model = item);
+function chooseScene() {
+  scene = scenes.find(item => slug(item.name) === location.hash.slice(1)) ?? scenes[2];
+  reference.replaceChildren(...scene.models.map(name => new Option(name, name)));
 
+  if (!scene.original) model = "GPT Image 2.6 Sunburst";
+  else if (!scene.models.includes(model)) model = "Seedream 5.5";
+  models.replaceChildren();
+  for (const name of scene.models.filter(name => name !== "Original")) option(models, name, () => {
+    if (name === reference.value) reference.value = model;
+    model = name;
+    show();
+  });
+  focusAt(scene.x, scene.y);
+  show();
+}
+
+for (const item of scenes) option(document.getElementById("scenes")!, item.name, () => {
+  location.hash = slug(item.name);
+});
+
+window.onhashchange = chooseScene;
+reference.onchange = () => {
+  if (reference.value === model) model = scene.models.find(name => name !== "Original" && name !== reference.value)!;
+  show();
+};
 art.onclick = (event) => focusAt(event.offsetX / art.clientWidth, event.offsetY / art.clientHeight);
 function split() {
   art.style.setProperty("--split", slider.value + "%");
 }
 slider.oninput = split;
 split();
-focusAt(scene.x, scene.y);
-show();
+chooseScene();
