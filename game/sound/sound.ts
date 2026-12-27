@@ -277,8 +277,8 @@ export function createSound<C extends Context>(context: C) {
     ease(froth.level, 0.15 * falling * falling * (0.85 + 0.15 * Math.sin(at * 2.1 + 1) * Math.sin(at * 0.73)), 0.2);
     ease(froth.frequency, 900 + 1100 * falling, 0.2);
     for (const water of [roar, froth]) ease(water.pan, pan(p, fall) * 0.6, 0.2);
-    const [tub, washed] = nearestOf(tubs, p.position, 7);
-    ease(taps.level, 0.16 * washed ** 1.5 * (0.8 + 0.2 * Math.sin(at * 5.7) * Math.sin(at * 2.9)), 0.2);
+    const [tub, washed] = nearestOf(tubs, p.position, 12);
+    ease(taps.level, 0.34 * washed ** 1.5 * (0.8 + 0.2 * Math.sin(at * 5.7) * Math.sin(at * 2.9)), 0.2);
     ease(taps.frequency, 1900 + 250 * Math.sin(at * 3.7) * Math.sin(at * 1.3), 0.1);
     ease(taps.pan, pan(p, tub) * 0.7, 0.2);
     ease(city.level, 0.03 + 0.37 * depth, 0.3);
@@ -391,17 +391,17 @@ export function createSound<C extends Context>(context: C) {
     if (washed > 0.1 && at > nextSlosh) {
       nextSlosh = at + 1.3 + synth.random() * 2.2;
       const side = pan(p, tub) * 0.8;
-      synth.burst({ at, type: "bandpass", from: 380, to: 1150, q: 1.1, length: 0.34, attack: 0.09, gain: 0.4 * washed, pan: side, out: near });
-      synth.burst({ at: at + 0.24, type: "bandpass", from: 1300, to: 520, q: 1.3, length: 0.4, attack: 0.07, gain: 0.26 * washed, pan: side, out: near });
+      synth.burst({ at, type: "bandpass", from: 380, to: 1150, q: 1.1, length: 0.34, attack: 0.09, gain: 0.8 * washed, pan: side, out: near });
+      synth.burst({ at: at + 0.24, type: "bandpass", from: 1300, to: 520, q: 1.3, length: 0.4, attack: 0.07, gain: 0.55 * washed, pan: side, out: near });
     }
     // Wet cloth fills with wind and snaps.
-    const [sheet, blown] = nearestOf(sheets, p.position, 11);
+    const [sheet, blown] = nearestOf(sheets, p.position, 15);
     if (blown > 0.12 && at > nextSnap) {
       nextSnap = at + 0.5 + synth.random() * 1.7;
       const side = pan(p, sheet) * 0.8;
       const hard = blown * (0.5 + 0.5 * synth.random());
-      synth.burst({ at, type: "lowpass", from: 240, to: 620, length: 0.2, attack: 0.08, gain: 0.55 * hard, pan: side, out: near });
-      synth.burst({ at: at + 0.12, type: "bandpass", from: 1500, to: 700, q: 0.8, length: 0.07, attack: 0.004, gain: 0.3 * hard, pan: side, out: near });
+      synth.burst({ at, type: "lowpass", from: 240, to: 620, length: 0.2, attack: 0.08, gain: 0.95 * hard, pan: side, out: near });
+      synth.burst({ at: at + 0.12, type: "bandpass", from: 1500, to: 700, q: 0.8, length: 0.07, attack: 0.004, gain: 0.85 * hard, pan: side, out: near });
     }
 
     // Valves let go of steam somewhere down the street.
