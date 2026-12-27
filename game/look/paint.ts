@@ -28,6 +28,7 @@ mat4 posedMatrix() {
 `;
 
 const VERTEX_HEAD = /* glsl */ `
+invariant gl_Position;
 #if KIND == 30
 ${SEA}
 #endif
@@ -233,7 +234,7 @@ ${HOUSE_HEAD}
 
 const digits = (...all: number[]) => all.map((n) => n.toFixed(3)).join(", ");
 const COLOR = /* glsl */ `
-#if defined(SPROUT) || defined(CROWN)
+#if (defined(SPROUT) || defined(CROWN)) && !defined(NO_DISCARD)
   float farPlant = smoothstep(27., 44., length(vViewPosition));
   float fleck = fract(52.982 * fract(dot(gl_FragCoord.xy, vec2(.06711, .005837))));
   #ifdef SPROUT
@@ -256,7 +257,9 @@ vec3 worldFlat = normalize(inverseTransformDirection(normalize(vNormal) * (gl_Fr
   vec3 flatN = worldFlat;
 #endif
 vec3 tone = vec3(1.);
+#if defined(MAPPED) || defined(RUSTS)
 vec3 w3 = sides(flatN), spot = vSpot / uTile;
+#endif
 vec4 relief = vec4(.5, .5, .5, 1.);
 float lift = 0., sunHere = 1., glowing = uGlow, wetHere = 0., standing = 0., pooled = 0.;
 #ifdef LAID
@@ -297,12 +300,17 @@ float away_ = length(vViewPosition);
     bumpN = normalize(bumpN + closeBark * vec3(furrow - .5, .05, noise(grain + 1.) - .5));
   }
 #endif
-vec3 glowColor = diffuse; float roof = roofed(vWorld + worldFlat * .4), falling = uRain * (1. - roof), wetness = max(uWet * (1. - .85 * roof), uSoaked);
+vec3 glowColor = diffuse;
+#if KIND == 7 || KIND == 21
+float roof = 0., falling = 0., wetness = max(uWet, uSoaked);
+#else
+float roof = roofed(vWorld + worldFlat * .4), falling = uRain * (1. - roof), wetness = max(uWet * (1. - .85 * roof), uSoaked);
+#endif
 
 // Age: broad patches, streaks that run down from ledges, and rust where paint has let go.
 #ifndef HELD
   float along = abs(flatN.x) > abs(flatN.z) ? vSpot.z : vSpot.x;
-#if KIND != 20 && KIND != 21 && KIND != 31
+#if KIND != 7 && KIND != 20 && KIND != 21 && KIND != 31
   float patches = away_ > 150. ? noise(vSpot * .23 + 3.) * .55 + .225 : fbm(vSpot * .23 + 3.);
   diffuseColor.rgb *= mix(1., .62 + .76 * patches, .65);
   float upright = 1. - smoothstep(.3, .7, abs(flatN.y));
@@ -419,7 +427,9 @@ vec3 glowColor = diffuse; float roof = roofed(vWorld + worldFlat * .4), falling 
   float u7 = x7 / (.72 + .28 * seed7), v7 = fract(row7) - .5;
   float width7 = 4. * u7 * (1. - u7) * (.38 + .11 * seed7);
   bool stem7 = twig7 || x7 < .024 * (1.25 - sprig.y);
-  if (!stem7 && (row7 < 0. || row7 >= 4. || abs(v7) > width7)) discard;
+  #ifndef NO_DISCARD
+    if (!stem7 && (row7 < 0. || row7 >= 4. || abs(v7) > width7)) discard;
+  #endif
   sprig.y = min(1., sprig.y);
   float vein7 = abs(fract(u7 * 7. - abs(v7) * 1.5) - .5);
   float rib7 = smoothstep(.044, .005, abs(v7)) + .38 * smoothstep(.09, .01, vein7);
@@ -568,9 +578,13 @@ vec3 glowColor = diffuse; float roof = roofed(vWorld + worldFlat * .4), falling 
   if (away21 < 85.) {
     float detail21 = (noise(vSpot * 18.) - .5) * (1. - smoothstep(44., 85., away21));
     tuft21 += detail21 * .62;
-    if (tuft21 < .29 || edge21 < .36 + detail21 * .84) discard;
+    #ifndef NO_DISCARD
+      if (tuft21 < .29 || edge21 < .36 + detail21 * .84) discard;
+    #endif
   }
-  if (edge21 < (tuft21 - .3) * .95) discard;
+  #ifndef NO_DISCARD
+    if (edge21 < (tuft21 - .3) * .95) discard;
+  #endif
   float tree21 = fract(vOne * 23.);
   diffuseColor.rgb *= mix(vec3(.72, .9, .85), vec3(1.45, 1.22, .75), tree21 * tree21) * (.12 + 1.75 * tuft21) * mix(.32, 1.12, smoothstep(-.7, .75, flatN.y));
   bumpN = normalize(flatN + (vec3(spray21, leaf21, clump21) - .5) * 1.9);
@@ -702,7 +716,7 @@ float shut_ = 0.;
   if (near_ > 0.) { shut_ = sheltered(vWorld + worldFlat * .6); shut_ *= shut_ * near_ * (1. - smoothstep(0., 3., hall_)); }
 #endif
 irradiance *= 1. - .8 * shut_; radiance *= 1. - .92 * shut_;
-#ifndef HELD
+#if !defined(HELD) && KIND != 7 && KIND != 21
   // Inside a hall only what faces the opening mirrors the sky, and the city outside hides most of that.
   if (hall_ > 0.) {
     vec3 ray_ = reflect(normalize(vWorld - cameraPosition), worldFlat);
@@ -846,16 +860,162 @@ const LATE = new Set(["leaf", "net", "wires", "mark", "swell", "sea", "canopy", 
 /** Pom's face is glazed, though the model calls it cream like cloth. */
 const HELD_NAMES: Record<string, string> = { cream: "mask", ceramic: "mask" };
 
+/** Layer for alpha-cutout foliage drawn with a cheap depth prepass followed by an equal-depth color pass. */
+export const FOLIAGE_LAYER = 5;
+/** Layer for hillsides, far canopies, sea and transparent world meshes drawn after solid buildings and close foliage. */
+export const LATE_LAYER = 6;
+
+const DEPTH_VERTEX = /* glsl */ `
+invariant gl_Position;
+#if KIND == 7
+out vec2 vCloth;
+#endif
+#if defined(MERGED) || defined(USE_INSTANCING)
+flat out float vOne;
+#endif
+#ifdef MERGED
+in float aOne;
+#endif
+#if KIND == 21
+out vec3 vWorld, vNormal;
+#endif
+out vec3 vViewPosition;
+void main() {
+  vec3 transformed = vec3(position);
+  #ifdef COVER
+    transformed *= 1. - smoothstep(9., 14., distance(cameraPosition, instanceMatrix[3].xyz));
+  #endif
+  vec4 mvPosition = vec4(transformed, 1.);
+  #ifdef USE_INSTANCING
+    mvPosition = instanceMatrix * mvPosition;
+  #endif
+  #if defined(MERGED) || defined(USE_INSTANCING)
+    vOne = 0.;
+  #endif
+  #ifdef MERGED
+    vOne = aOne;
+  #endif
+  #ifdef USE_INSTANCING
+    vOne = fract(dot(instanceMatrix[3].xyz, vec3(.317, .731, .173)));
+  #endif
+  #if KIND == 7
+    vCloth = uv;
+  #endif
+  #if KIND == 21
+    vWorld = (modelMatrix * mvPosition).xyz;
+    vec3 objectNormal = vec3(normal);
+    #ifdef USE_INSTANCING
+      mat3 m = mat3(instanceMatrix);
+      objectNormal /= vec3(dot(m[0], m[0]), dot(m[1], m[1]), dot(m[2], m[2]));
+      objectNormal = m * objectNormal;
+    #endif
+    vNormal = normalize(normalMatrix * objectNormal);
+  #endif
+  mvPosition = modelViewMatrix * mvPosition;
+  vViewPosition = -mvPosition.xyz;
+  gl_Position = projectionMatrix * mvPosition;
+}
+`;
+const DEPTH_FRAGMENT = /* glsl */ `
+precision highp float;
+layout(location = 0) out vec4 c;
+layout(location = 1) out highp vec4 outData;
+#if KIND == 7
+in vec2 vCloth;
+#endif
+#if defined(MERGED) || defined(USE_INSTANCING)
+flat in float vOne;
+#else
+const float vOne = 0.;
+#endif
+#if KIND == 21
+in vec3 vWorld, vNormal;
+#endif
+in vec3 vViewPosition;
+${AIR}
+vec3 inverseTransformDirection(in vec3 dir, in mat4 matrix) { return normalize((vec4(dir, 0.) * matrix).xyz); }
+void main() {
+  #if defined(SPROUT) || defined(CROWN)
+    float farPlant = smoothstep(27., 44., length(vViewPosition));
+    float fleck = fract(52.982 * fract(dot(gl_FragCoord.xy, vec2(.06711, .005837))));
+    #ifdef SPROUT
+      if (fleck < farPlant) discard;
+    #else
+      if (fleck >= farPlant) discard;
+    #endif
+  #endif
+  #if KIND == 7
+    #ifdef SPROUT
+      float across7 = abs(vCloth.x), branch7 = 1. - vCloth.y - .13 * across7;
+      float shoot7 = hash(vec3(floor(branch7), sign(vCloth.x), vOne));
+      vec2 sprig = vec2(fract(branch7) * 2. - 1., across7 / (3.8 + .7 * shoot7));
+      bool twig7 = across7 < .034;
+    #else
+      vec2 sprig = vec2(vCloth.x * 2. - 1., 1. - vCloth.y);
+      bool twig7 = false;
+    #endif
+    float side7 = sign(sprig.x), x7 = abs(sprig.x);
+    float row7 = sprig.y * 5. - x7 * (.85 - .18 * x7) + .14 * side7;
+    float seed7 = hash(vec3(floor(row7), side7, vOne));
+    float u7 = x7 / (.72 + .28 * seed7), v7 = fract(row7) - .5;
+    float width7 = 4. * u7 * (1. - u7) * (.38 + .11 * seed7);
+    bool stem7 = twig7 || x7 < .024 * (1.25 - sprig.y);
+    if (!stem7 && (row7 < 0. || row7 >= 4. || abs(v7) > width7)) discard;
+  #elif KIND == 21
+    float away21 = length(vViewPosition);
+    vec3 worldFlat = normalize(inverseTransformDirection(normalize(vNormal) * (gl_FrontFacing ? 1. : -1.), viewMatrix));
+    float clump21 = noise(vWorld * 1.15), spray21 = noise(vWorld * 3.1 + 5.);
+    float leaf21 = away21 > 220. ? .5 : mix(noise(vWorld * 6.5), .5, smoothstep(90., 220., away21));
+    float tuft21 = clump21 * .36 + spray21 * .34 + leaf21 * .3;
+    float edge21 = abs(dot(worldFlat, normalize(cameraPosition - vWorld)));
+    if (away21 < 85.) {
+      float detail21 = (noise(vWorld * 18.) - .5) * (1. - smoothstep(44., 85., away21));
+      tuft21 += detail21 * .62;
+      if (tuft21 < .29 || edge21 < .36 + detail21 * .84) discard;
+    }
+    if (edge21 < (tuft21 - .3) * .95) discard;
+  #endif
+  c = vec4(0.);
+  outData = vec4(0.);
+}
+`;
+const depthPaints = new Map<string, THREE.ShaderMaterial>();
+function depthPaint(kind: number, side: THREE.Side, options: Options) {
+  const defines: Record<string, string | number> = {
+    KIND: kind,
+    ...(options.sprout && { SPROUT: "" }),
+    ...(options.crown && { CROWN: "" }),
+    ...(options.cover && { COVER: "" }),
+    ...(options.merged && { MERGED: "" }),
+  };
+  const key = `${side} ${JSON.stringify(defines)}`;
+  if (!depthPaints.has(key)) {
+    const made = new THREE.ShaderMaterial({
+      glslVersion: THREE.GLSL3, vertexShader: DEPTH_VERTEX, fragmentShader: DEPTH_FRAGMENT,
+      uniforms: { uNoise: shared.uNoise }, defines, side, colorWrite: false, depthWrite: true, depthTest: true,
+    });
+    made.userData = { late: 1 };
+    depthPaints.set(key, made);
+  }
+  return depthPaints.get(key)!;
+}
+
 type Options = { crown?: boolean; sprout?: boolean; cover?: boolean; held?: boolean; line?: boolean; grain?: number; flaps?: boolean; catch?: boolean; rides?: boolean; own?: boolean; merged?: boolean; dug?: boolean; bones?: THREE.DataTexture };
 export function paint(name: string, options: Options = {}) {
   const surface = SURFACES[(options.held && HELD_NAMES[name]) || name];
   if (!surface) throw new Error(`No surface called ${name}`);
   const { color, map, tile = 1, rough = 0.8, metal = 0, bump = 1, rust = 0, stain = 0, glow = 0, soaked = 0, laid } = surface;
   const kind = options.sprout && surface.kind === "canopy" ? "leaf" : surface.kind;
-  const material = new THREE.MeshStandardMaterial({ name, color, roughness: rough, metalness: metal, side: kind === "slope" || kind === "canopy" ? THREE.FrontSide : THREE.DoubleSide });
+  const side = kind === "slope" || kind === "canopy" ? THREE.FrontSide : THREE.DoubleSide;
+  const prepass = !options.held && !options.own && !options.flaps && !options.bones && !!options.sprout;
+  const material = new THREE.MeshStandardMaterial({
+    name, color, roughness: rough, metalness: metal, side,
+    ...(prepass && { depthFunc: THREE.EqualDepth, depthWrite: false }),
+  });
   Object.assign(material.defines!, {
     KIND: kind ? KINDS[kind] : 0,
     THING: options.held ? 4 : options.line ? 3 : options.rides ? 2 : 1,
+    ...(prepass && { NO_DISCARD: "" }),
     ...(map && kind !== "mark" && kind !== "baked" && { MAPPED: "" }),
     ...(laid && { LAID: "" }),
     ...(rust && { RUSTS: "" }),
@@ -887,13 +1047,13 @@ export function paint(name: string, options: Options = {}) {
     uGlow: { value: options.rides ? glow * 0.3 : glow },
     uLayer: { value: 0 },
   };
-  material.userData = { uLayer: own.uLayer, late: Number(!!kind && LATE.has(kind)), kind };
+  material.userData = { uLayer: own.uLayer, late: Number(!!kind && LATE.has(kind)), kind, ...(prepass && { depth: depthPaint(kind ? KINDS[kind] : 0, side, options) }) };
   // Marks lie flat on what they are painted on.
   if (kind === "mark") Object.assign(material, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, shared, own);
     shader.vertexShader = VERTEX_HEAD + shader.vertexShader.replace("#include <skinnormal_vertex>", `#include <skinnormal_vertex>\n${VERTEX_NORMAL}`).replace("#include <skinning_vertex>", `#include <skinning_vertex>\n${VERTEX_MOVE}`).replace("#include <shadowmap_vertex>", `#include <shadowmap_vertex>\n${VERTEX_TAIL}`);
-    const lights = THREE.ShaderChunk.lights_fragment_begin.replace("getSunLightInfo( sunLight, directLight );", "getSunLightInfo( sunLight, directLight );\n float hall_ = insideHall(vWorld);\n directLight.color *= sunThrough(vWorld, uSun) * sunHere * (1. - .85 * smoothstep(3., 11., hall_));");
+    const lights = THREE.ShaderChunk.lights_fragment_begin.replace("getSunLightInfo( sunLight, directLight );", "getSunLightInfo( sunLight, directLight );\n #if KIND == 7 || KIND == 21\n float hall_ = 0.;\n directLight.color *= sunThrough(vWorld, uSun) * sunHere;\n #else\n float hall_ = insideHall(vWorld);\n directLight.color *= sunThrough(vWorld, uSun) * sunHere * (1. - .85 * smoothstep(3., 11., hall_));\n #endif");
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", `#include <common>\nuniform vec3 uSunColor;\n${FRAGMENT_HEAD}`)
       .replace("#include <envmap_physical_pars_fragment>", TWO_SKIES)

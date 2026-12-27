@@ -16,6 +16,8 @@ const CLOTH = new Set(["linen", "sheet_red", "awning", "awning_gold", "indigo", 
 
 /** Copies further apart than this are drawn separately, so that those out of view cost nothing. */
 const CELL = 130;
+/** Merged surfaces with fewer triangles than this across the whole city stay in one draw instead of splitting across cells. */
+const SMALL_SURFACE = 6000;
 /** Parts with fewer triangles than this in a cell are merged by surface. More would cost memory, and are drawn as instances. */
 const FEW = 4000;
 /** What only the sun sees. */
@@ -75,7 +77,7 @@ export function shadowOf(mesh: THREE.Mesh) {
 /** Everything that stands still, in as few draws as possible. `update` suits the detail to where the eye is. */
 export async function stand(spots: Map<string, THREE.Matrix4[]>) {
   const group = new THREE.Group();
-  const merged = new Map<string, { surface: string; crown: boolean; catch: boolean; pieces: Piece[] }>();
+  const merged = new Map<string, { surface: string; crown: boolean; catch: boolean; pieces: Piece[]; triangles: number }>();
   const shadows = new Map<string, Piece[]>();
   const models = await Promise.all([...spots].map(async ([variant, places]) => ({ variant, places, ...(await partsOf(variant)) })));
   for (const { variant, name, parts: all, places } of models) {
@@ -85,9 +87,23 @@ export async function stand(spots: Map<string, THREE.Matrix4[]>) {
     const ofPlace = PLACES.some((place) => name.startsWith(`${place.name}-`));
     const shadowless = PLACES.some((place) => place.shadowless?.includes(name));
     const whole = mergeGeometries(parts.map(({ geometry, local }) => moved(geometry, local, ["position"])));
+    // Small parts that keep their own space (such as distant window panes) stay in one draw instead of one per cell.
+    const wholeOwn = new Set<typeof parts[number]>();
+    for (const part of parts) {
+      if ((part.options.flaps || part.options.own) && triangles(part.geometry) * places.length <= FEW) {
+        wholeOwn.add(part);
+        const mesh = instances(part.geometry, shade(part.surface, part.options), places, part.local);
+        mesh.name = variant;
+        mesh.receiveShadow = true;
+        group.add(mesh);
+      }
+    }
     for (const [cell, here] of cells) {
-      for (const { geometry, local, surface, options } of parts) {
-        if (options.flaps || options.own || triangles(geometry) * here.length > FEW) {
+      for (const part of parts) {
+        if (wholeOwn.has(part)) continue;
+        const { geometry, local, surface, options } = part;
+        const count = triangles(geometry) * here.length;
+        if (options.flaps || options.own || count > FEW) {
           const mesh = instances(geometry, shade(surface, options), here, local);
           mesh.name = variant;
           mesh.receiveShadow = true;
@@ -95,25 +111,33 @@ export async function stand(spots: Map<string, THREE.Matrix4[]>) {
           continue;
         }
         const key = `${surface} ${cell} ${options.crown}`;
-        const { pieces } = merged.get(key) ?? merged.set(key, { surface, crown: options.crown, catch: options.catch, pieces: [] }).get(key)!;
+        const bucket = merged.get(key) ?? merged.set(key, { surface, crown: options.crown, catch: options.catch, pieces: [], triangles: 0 }).get(key)!;
         for (const place of here) {
           const matrix = place.clone().multiply(local);
           const piece = moved(geometry, matrix, ["position", "normal", "uv"]);
           const [x, y, z] = matrix.elements.slice(12);
           const one = x * 0.317 + y * 0.731 + z * 0.173;
           piece.setAttribute("aOne", new THREE.Float32BufferAttribute(new Float32Array(piece.getAttribute("position").count).fill(one - Math.floor(one)), 1));
-          pieces.push({ source: geometry, scale: matrix.getMaxScaleOnAxis(), moved: piece });
+          bucket.pieces.push({ source: geometry, scale: matrix.getMaxScaleOnAxis(), moved: piece });
         }
+        bucket.triangles += count;
       }
       if (shadowless || !(ofPlace || (!name.startsWith("hill-") && cell.startsWith("0,")))) continue;
       if (triangles(whole) * here.length > FEW) group.add(shadowOf(instances(whole, unseen, here, new THREE.Matrix4())));
       else shadows.set(cell, [...(shadows.get(cell) ?? []), ...here.map((place) => ({ source: whole, scale: place.getMaxScaleOnAxis(), moved: whole.clone().applyMatrix4(place) }))]);
     }
   }
-  for (const { surface, crown, catch: lures, pieces } of merged.values()) {
-    const mesh = new THREE.Mesh(merge(pieces), shade(surface, { crown, catch: lures, merged: true }));
-    mesh.receiveShadow = true;
-    group.add(mesh);
+  const bySurface = Map.groupBy([...merged.values()], ({ surface, crown }) => `${surface} ${crown}`);
+  for (const buckets of bySurface.values()) {
+    const total = buckets.reduce((sum, bucket) => sum + bucket.triangles, 0);
+    const lots = total <= SMALL_SURFACE
+      ? [{ surface: buckets[0].surface, crown: buckets[0].crown, catch: buckets.some((b) => b.catch), pieces: buckets.flatMap((b) => b.pieces) }]
+      : buckets;
+    for (const { surface, crown, catch: lures, pieces } of lots) {
+      const mesh = new THREE.Mesh(merge(pieces), shade(surface, { crown, catch: lures, merged: true }));
+      mesh.receiveShadow = true;
+      group.add(mesh);
+    }
   }
   for (const pieces of shadows.values()) group.add(shadowOf(new THREE.Mesh(merge(pieces))));
   return { group, update: detailed(group.children as THREE.Mesh[]) };

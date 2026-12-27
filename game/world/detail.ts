@@ -5,19 +5,20 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
 await MeshoptSimplifier.ready;
 
-/** From how many meters away the shape may be off by how much. Each is just over half a pixel on a screen 900 pixels high. */
+/** From how many meters away the shape may be off by how much. Each is about a pixel on a screen 900 pixels high. */
 const LEVELS = [
   { from: 35, off: 1 / 32 },
   { from: 70, off: 1 / 16 },
-  { from: 140, off: 1 / 8 },
-  { from: 280, off: 1 / 4 },
-  { from: 500, off: 1 / 2 },
-  { from: 800, off: 1 },
+  { from: 130, off: 1 / 8 },
+  { from: 220, off: 1 / 4 },
+  { from: 340, off: 1 / 2 },
+  { from: 520, off: 1 },
+  { from: 850, off: 2 },
 ];
 /** A shadow is blurred by more than this. */
 const SHADOW_OFF = 1 / 8;
-/** Rounds down to a half, a quarter and so on, so that copies of different sizes share their lists. */
-const round = (off: number) => 2 ** Math.floor(Math.log2(off) + 0.1);
+/** Rounds to half-power-of-two steps so copies of similar sizes share lists without halving `off` unnecessarily. */
+const round = (off: number) => 2 ** (Math.floor(Math.log2(off) * 2 + 0.1) / 2);
 
 const [a, b, c] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
 function area(array: ArrayLike<number>, list: Uint32Array) {
@@ -108,8 +109,9 @@ export function detailed(meshes: THREE.Mesh[]) {
       for (let i = 0; i < mesh.count; i++) {
         mesh.getMatrixAt(i, matrix);
         room.union(box.copy(geometry.boundingBox!).applyMatrix4(matrix));
-        scale = Math.max(scale, matrix.getMaxScaleOnAxis());
+        scale += matrix.getMaxScaleOnAxis();
       }
+      scale /= Math.max(1, mesh.count);
     }
     const level = (from: number, off: number) => ({ from, geometry: simpler(geometry, round(off / scale)) });
     const near = mesh.castShadow ? level(0, SHADOW_OFF) : { from: 0, geometry };

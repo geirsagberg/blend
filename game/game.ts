@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import { createBody } from "./body/body";
 import { drifting } from "./look/drift";
-import { shared, texturesLoaded } from "./look/paint";
+import { FOLIAGE_LAYER, LATE_LAYER, shared, texturesLoaded } from "./look/paint";
 import { Painter } from "./look/painter";
 import { type WeatherName, createForecast, moodAt } from "./look/weather";
 import { Head } from "./movement/camera";
@@ -61,6 +61,8 @@ export async function createGame(canvas: HTMLCanvasElement, keep?: WeatherName, 
   const opening = new THREE.Vector3(0, STEAM, 0);
   let wasAbove = true;
   const caster = new THREE.Raycaster();
+  caster.layers.enable(FOLIAGE_LAYER);
+  caster.layers.enable(LATE_LAYER);
 
   await texturesLoaded();
   painter.prepare();

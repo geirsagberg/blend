@@ -1,6 +1,7 @@
 // Fine branches share the distant trees' roots. Ground cover grows on the triangles Pim sees.
 import * as THREE from "three";
 import { paint } from "../look/paint";
+import { thinned } from "./detail";
 import { overlap } from "../movement/overlap";
 import { hillPlant, gardenPlant, plantings } from "./plantings";
 import { fromBranch, MOUTHS, type Box } from "./level";
@@ -70,6 +71,20 @@ function groundCover(world: THREE.Scene) {
   return { grass, stones, herbs, update };
 }
 
+/** Keeps `keep` out of every `of` 4-triangle leaf sprays in an indexed spray mesh. */
+function thinSprays(geometry: THREE.BufferGeometry, keep: number, of: number) {
+  const index = geometry.index!;
+  const stride = 12; // 2 quads = 4 triangles = 12 indices per spray
+  const sprays = Math.floor(index.count / stride);
+  const kept: number[] = [];
+  for (let i = 0; i < sprays; i++) {
+    if (i % of >= keep) continue;
+    const base = i * stride;
+    for (let k = 0; k < stride; k++) kept.push(index.getX(base + k));
+  }
+  return Object.assign(new THREE.BufferGeometry(), { attributes: geometry.attributes, boundingBox: geometry.boundingBox, boundingSphere: geometry.boundingSphere }).setIndex(kept);
+}
+
 export async function drawPlants(world: THREE.Scene) {
   const cover = groundCover(world);
   const group = new THREE.Group();
@@ -81,34 +96,74 @@ export async function drawPlants(world: THREE.Scene) {
     const meshes = close.map(({ geometry, local, surface }) => {
       geometry.computeBoundingBox();
       bounds.union(geometry.boundingBox!.clone().applyMatrix4(local));
-      const material = coverSurface ? paint(coverSurface, { cover: true }) : paint(surface.replace(/^close_/, ""), { sprout: true });
-      const mesh = new THREE.InstancedMesh(geometry, material, coverSurface ? 4096 : places.length);
-      mesh.receiveShadow = true;
-      mesh.frustumCulled = false;
-      group.add(mesh);
-      return { mesh, local };
+      const clean = surface.replace(/^close_/, "");
+      const material = coverSurface ? paint(coverSurface, { cover: true }) : paint(clean, { sprout: true });
+      const trunk = !coverSurface && (surface === "trunk" || surface === "close_trunk");
+      const solidMaterial = trunk ? paint(clean) : null;
+      const spray = !coverSurface && !trunk && (geometry.index?.count ?? 0) >= 720 && (geometry.index!.count % 12 === 0);
+      const make = (shape: THREE.BufferGeometry, mat = material) => {
+        const mesh = new THREE.InstancedMesh(shape, mat, coverSurface ? 4096 : places.length);
+        // Solid trunks draw before leaf cards so Early-Z rejects occluded leaves behind them.
+        if (trunk) mesh.renderOrder = -1;
+        mesh.receiveShadow = true;
+        mesh.frustumCulled = false;
+        group.add(mesh);
+        return mesh;
+      };
+      const mesh = make(geometry);
+      const solid = solidMaterial ? make(geometry, solidMaterial) : null;
+      const mid = trunk && (geometry.index?.count ?? 0) > 1200
+        ? make(thinned(geometry, 1 / 16))
+        : spray ? make(thinSprays(geometry, 2, 3)) : null;
+      const far = trunk && (geometry.index?.count ?? 0) > 1200
+        ? make(thinned(geometry, 1 / 8))
+        : spray ? make(thinSprays(geometry, 1, 3)) : null;
+      return { mesh, solid, mid, far, local, trunk };
     });
     const sphere = bounds.getBoundingSphere(new THREE.Sphere());
-    const nearby: THREE.Matrix4[] = coverSurface ? places : [];
+    const nearby: { place: THREE.Matrix4; d2: number }[] = [];
     return (eye: THREE.Vector3, moved: boolean) => {
-      if (moved && !coverSurface) {
+      if (moved || coverSurface) {
         nearby.length = 0;
         for (const place of places) {
           room.copy(sphere).applyMatrix4(place);
-          if (room.center.distanceToSquared(eye) < (48 + room.radius) ** 2) nearby.push(place);
+          const d2 = room.center.distanceToSquared(eye);
+          if (coverSurface || d2 < (48 + room.radius) ** 2) nearby.push({ place, d2 });
+        }
+        // Front-to-back order lets the depth prepass reject distant overlapping crowns in hardware.
+        if (!coverSurface) nearby.sort((a, b) => a.d2 - b.d2);
+      }
+      for (const { mesh, solid, mid, far } of meshes) {
+        mesh.count = 0;
+        if (solid) solid.count = 0;
+        if (mid) mid.count = 0;
+        if (far) far.count = 0;
+      }
+      const limit = coverSurface ? 14 : 41;
+      const cap = name.startsWith("hill-wood-") ? 18 : Infinity;
+      let shown = 0;
+      for (const { place } of nearby) {
+        if (shown >= cap) break;
+        room.copy(sphere).applyMatrix4(place);
+        const dist = room.center.distanceTo(eye);
+        const gap = dist - room.radius;
+        if (gap > limit || !frustum.intersectsSphere(room)) continue;
+        shown++;
+        for (const { mesh, solid, mid, far, local, trunk } of meshes) {
+          const target = solid && dist + room.radius < 27
+            ? solid
+            : trunk
+              ? (far && gap > 22 ? far : mid && gap > 10 ? mid : mesh)
+              : (far && gap > 24 ? far : mid && gap > 12 ? mid : mesh);
+          target.setMatrixAt(target.count++, matrix.multiplyMatrices(place, local));
         }
       }
-      let count = 0;
-      for (const place of nearby) {
-        room.copy(sphere).applyMatrix4(place);
-        if (room.center.distanceToSquared(eye) > ((coverSurface ? 14 : 44) + room.radius) ** 2 || !frustum.intersectsSphere(room)) continue;
-        for (const { mesh, local } of meshes) mesh.setMatrixAt(count, matrix.multiplyMatrices(place, local));
-        count++;
-      }
-      for (const { mesh } of meshes) {
-        mesh.visible = count > 0;
-        mesh.count = count;
-        if (count) mesh.instanceMatrix.needsUpdate = true;
+      for (const { mesh, solid, mid, far } of meshes) {
+        for (const one of [mesh, solid, mid, far]) {
+          if (!one) continue;
+          one.visible = one.count > 0;
+          if (one.visible) one.instanceMatrix.needsUpdate = true;
+        }
       }
     };
   }

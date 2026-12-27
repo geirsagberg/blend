@@ -10,9 +10,9 @@ const { lerp, smoothstep } = THREE.MathUtils;
 
 /** Rings around the eye, close together near it and wider apart further out. The last ones reach the horizon. */
 export function seaShape() {
-  const around = 384;
+  const around = 224;
   const radii = [0];
-  while (radii.at(-1)! < 700) radii.push(radii.at(-1)! + Math.max(0.35, radii.at(-1)! * 0.017));
+  while (radii.at(-1)! < 700) radii.push(radii.at(-1)! + Math.max(0.5, radii.at(-1)! * 0.028));
   radii.push(1100, 1800, 3200);
   const position = new Float32Array(radii.length * around * 3);
   const index: number[] = [];
