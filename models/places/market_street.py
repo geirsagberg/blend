@@ -304,8 +304,14 @@ def shell(part, w, h, d, mat="brick"):
     part.box((0, d - 0.2, h / 2), (w - 0.8, 0.4, h), mat)
 
 
-def course(part, w, z, high=0.3, out=0.16, mat="stone_dark"):
-    part.box((0, 0.1 - out / 2, z), (w + out, 0.3 + out, high), mat)
+def course(part, w, z, high=0.3, out=0.16, mat="stone_dark", holes=()):
+    """A band of stone across the front. It stops at the frames of the doors and windows in its way."""
+    x = -(w + out) / 2
+    ways = sorted((x0 - 0.16, x1 + 0.16) for x0, x1, z0, z1 in holes if z0 < z + high / 2 and z1 > z - high / 2)
+    for x0, x1 in [*ways, ((w + out) / 2, 0)]:
+        if x0 > x:
+            part.box(((x + x0) / 2, 0.1 - out / 2, z), (x0 - x, 0.3 + out, high), mat)
+        x = max(x, x1)
 
 
 def felted(part, w, h, d, seed):
@@ -679,7 +685,7 @@ def house(name, w, h, seed, roof, ground="stone", floors=None, d=17, lit=0.3, do
                 continue
             on = not was and rng.random() < max(lit, 0.36 if f == 0 else lit)
             hh = {"tall": high - 0.7, "sash": high - 1.1, "wide": high - 1.3, "loft": high - 1.2}[kind]
-            middle = z + 0.25 + (high - hh) / 2
+            middle = z + high / 2 + 0.05
             roll = rng.random()
             if kind == "loft" and on:
                 holes.append(works_window(part, x, middle, ww, hh, round(ww / 0.55), 4, seed + f, busy=f % 2 == 0))
@@ -703,10 +709,11 @@ def house(name, w, h, seed, roof, ground="stone", floors=None, d=17, lit=0.3, do
                     )
                 )
             was = on
-        if f % 3 == 0 or f == len(levels) - 1:
-            course(part, w, z, 0.24, 0.12 + 0.08 * (f == 0))
     for x, z in doors:
         holes.append(door(part, x, 1.8, 2.5, z=z))
+    for f, (z, high) in enumerate(levels):
+        if f % 3 == 0 or f == len(levels) - 1:
+            course(part, w, z, 0.24, 0.12 + 0.08 * (f == 0), holes=holes)
     wall(part, -w / 2, w / 2, 0, h, holes)
     shell(part, w, h, d)
     wall(part, -w / 2, w / 2, 0, 0.8, holes, "stone_dark", 0.34, -0.23)
@@ -722,7 +729,7 @@ def house(name, w, h, seed, roof, ground="stone", floors=None, d=17, lit=0.3, do
     for s in (-1, 1):
         part.at(s * w / 2, d / 2, 0, rz=s * math.pi / 2)
         part.box((0, -0.12, h / 2), (2.2, 0.3, h), "brick")
-        for z in (first, h * 0.62):
+        for z in (first, min((z for z, _ in levels), key=lambda z: abs(z - h * 0.62))):
             part.box((0, -0.16, z), (d - 0.6, 0.36, 0.22), "stone_dark")
         for f, (z, high) in enumerate(levels):
             for k in range(2):
