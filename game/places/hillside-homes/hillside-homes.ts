@@ -218,8 +218,14 @@ function createMason({ build, trim, put, solid, mark, light }: Tools, roll: () =
       wall(c.box(0, top + edge, 0, wide + 0.12, edge, 0.22));
       for (const s of [-1, 1]) wall(c.box(s * (wide / 2 - 0.05), top + edge, -deep / 2, 0.22, edge, deep - 0.2));
     }
+    if (roof === "bare") {
+      // A low kerb keeps the rain from running down the walls.
+      for (const w of [-0.02, -deep + 0.04]) trim("cast", c.box(0, top + 0.12, w, wide + 0.2, 0.18, 0.24));
+      for (const s of [-1, 1]) trim("cast", c.box(s * (wide / 2 - 0.02), top + 0.12, -deep / 2, 0.24, 0.18, deep));
+    }
     if (roof === "garden") {
       build("soil", c.box(0, top + 0.3, -0.75, wide - 0.2, 0.3, 1.3));
+      wall(c.box(0, top + edge, -1.47, wide - 0.2, edge, 0.16));
       plant(c, -wide / 2, wide / 2, top + 0.4, 0.08, near, 0.75);
     } else if (roof === "wall") plant(c, -wide / 2, wide / 2, top + 0.75, 0.1, near, 0.35);
     if (roof === "rail" || (roof === "garden" && near)) {
@@ -275,7 +281,7 @@ function layOut(tools: Tools) {
   const mine = (name: string, x: number, y: number, z: number, turn = 0, scale = 1) => put(`${NAME}-${name}`, { x, y, z, turn, scale });
   const at = (x: number, y: number, z: number) => new Vector3(x, y, z);
   /** A block of concrete between two corners on the map, from the hill up to `top`. */
-  const block = (x0: number, x1: number, z0: number, z1: number, top: number, foot = hillAt(x0) - 1, surface = "cast") => build(surface, boxAt((x0 + x1) / 2, top, (z0 + z1) / 2, x1 - x0, top - foot, z1 - z0));
+  const block = (x0: number, x1: number, z0: number, z1: number, top: number, foot = hillAt(x0) - 1) => build("cast", boxAt((x0 + x1) / 2, top, (z0 + z1) / 2, x1 - x0, top - foot, z1 - z0));
   /** Flagstones on top of one, no two the same. */
   const paved = (x0: number, x1: number, z0: number, z1: number, top: number) => {
     trim("soil", boxAt((x0 + x1) / 2, top + 0.004, (z0 + z1) / 2, x1 - x0, 0.02, z1 - z0));
@@ -324,13 +330,13 @@ function layOut(tools: Tools) {
   // ---------------------------------------------------------------- the top landing and its door
   const DOOR = 17.4;
   const LIP = -37.3;
-  const teal = home({ x: 155.9, y: DOOR, z: -34.79, wide: 8.4, turn: -0.3, floors: [[["door-teal", -2.35], ["kitchen", 0], ["tall", 2.75]]], roof: "rail", walls: "cast_damp", base: 1.2 });
+  const teal = home({ x: 155.9, y: DOOR, z: -34.79, wide: 8.4, turn: -0.3, floors: [[["door-teal", -2.35], ["kitchen", -0.3], ["tall", 2.45]]], roof: "rail", walls: "cast_damp", base: 1.2 });
   block(156.4, 163, -39, -28, DOOR - 0.3);
   plant(teal, -2, 4.1, 3.25, 0.1, true, 0.7);
   teal.put("spill", -4.0, 3.24, 0.06, 0, 0.8);
   teal.put("wall-lamp", -3.5, 2.12, 0, 0, 1.2);
   teal.light(-3.5, 2.05, 0.56, 7, AMBER, 0.95);
-  weather(teal, 1.4, 3.2, 0.014, 5.4, 2.6, 0, 2.2, [["kitchen", 0], ["tall", 2.75]]);
+  weather(teal, 1.4, 3.2, 0.014, 5.4, 2.6, 0, 2.2, [["kitchen", -0.3], ["tall", 2.45]]);
   weather(teal, -3.4, 3.2, 0.014, 1.6, 2.6, 0, 3);
   teal.put("climber", -1.3, 0.02, 0.02);
   // The steps begin in front of the washing, so the landing goes further out on both sides of them.
@@ -405,8 +411,10 @@ function layOut(tools: Tools) {
   block(150.4, 153.1, -39.2, -37.7, 12.9, 0);
   block(139.4, 146.1, -39.3, -36, 8.4, -6);
   block(139.4, 143.3, -41.5, -39.2, 8.4, -6);
-  block(158, 162, -46.1, -38.5, HIGH_WALL - 0.4, 8, "soil");
+  bed(158, 162, -46.1, -38.5, HIGH_WALL - 0.4, 8);
   for (const [x, z] of [[158.9, -44.6], [159, -42.4], [160.3, -43.6], [159.2, -40.4]]) mine("bush", x, HIGH_WALL - 0.45, z, x * z, 1);
+  // Shrubs have seeded themselves where the street ends against the hill.
+  for (const [x, z, size] of [[119.2, -118.2, 0.9], [120.6, -117.1, 1.2], [122.3, -114.2, 1.4], [120.1, -113.6, 0.8], [123.4, -117.8, 1.5]]) mine("bush", x, hillAt(x) - 0.05, z, x * z, size);
   paved(139.4, 146, -39.3, -36.1, 8.4);
   paved(139.4, 143.2, -41.4, -39.3, 8.4);
   mine("bush", 141, 8.4, -37.6, 1, 1);
@@ -485,7 +493,7 @@ function layOut(tools: Tools) {
   mine("citrus", 164, 22, -50.4, 0, 1.1);
   home({ x: 172.5, y: 27, z: -41, wide: 8.5, floors: [[["tall", 1.6], ["bedroom", -2]]], roof: "garden" });
   home({ x: 178, y: 30.4, z: -31, wide: 9, floors: [[["kitchen", -1]]], roof: "wall" });
-  for (const [x, z, s] of [[166, -46, 1.3], [171.5, -47.2, 1.5], [171, -35.6, 1.4], [177, -36.5, 1.5]]) mine("olive", x, hillAt(x) + 5.5, z, z, s);
+  for (const [x, z, s] of [[166, -46, 1.3], [171.5, -47.2, 1.5], [177, -36.5, 1.5]]) mine("olive", x, hillAt(x) + 5.5, z, z, s);
 
   // ---------------------------------------------------------------- the old goods cable from the railway, for swinging in and back up
   const [low, high] = [at(69, 47, -117), at(163.5, 38, -48)];
