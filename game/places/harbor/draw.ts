@@ -1,5 +1,6 @@
 // The sand of the harbor and the weed on its banks.
 import * as THREE from "three";
+import { detailed } from "../../world/detail";
 import { scatter } from "../../world/models";
 import { paint } from "../../look/paint";
 import { WATER, orchardLine } from "../../world/level";
@@ -51,12 +52,13 @@ export async function drawHarbor(): Promise<Drawing> {
   const rope = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ropes), 80, 0.065, 6);
 
   const world = new THREE.Group();
-  const [, wrack] = ([[sand, "sand"], [weed, "wrack"], [rope, "rail"]] as const).map(([geometry, name]) => {
+  const [flats, wrack] = ([[sand, "sand"], [weed, "wrack"], [rope, "rail"]] as const).map(([geometry, name]) => {
     const mesh = new THREE.Mesh(geometry, paint(name));
     mesh.receiveShadow = true;
     world.add(mesh);
     return mesh;
   });
+  const suit = detailed([flats]);
   const banks = new THREE.Box3().setFromObject(wrack);
   const places = SKIFFS.map((x) => matrixAt({ x, y: WATER, z: -459 }));
   const [boats, sail] = await Promise.all([scatter("harbor-skiff", places), scatter("harbor-sail", [places[1]])]);
@@ -65,6 +67,7 @@ export async function drawHarbor(): Promise<Drawing> {
   sail.stay(.2);
   const berth = new THREE.Vector3(48, WATER, -459);
   return { world, update(time, eye) {
+    suit(eye);
     wrack.visible = banks.distanceToPoint(eye) < 90;
     const near = eye.distanceToSquared(berth) < 160 ** 2;
     boats.group.visible = sail.group.visible = near;
