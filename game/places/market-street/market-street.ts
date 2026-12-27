@@ -21,8 +21,12 @@ export const EDGES: [Vector3, Vector3, number][] = [];
 /** Wet sheets that glisten: a corner, the side along it and the way the water runs. */
 export const SHEETS: [Vector3, Vector3, Vector3][] = [];
 export const HEMS: [Vector3, Vector3][] = [];
-/** What stands on the boil: the soup, and the kettle in the kitchen by the walk. */
+/** What stands on the boil: the soup, the kettle in the kitchen, and tea/soup stalls down the lane. */
 export const POTS = [new Vector3(-8.97, STREET + 1.2, -170.02), new Vector3(-10.85, STREET + 1.75, -180.25)];
+/** Small wares, merchant tools and drain peelings drawn only when Pim is nearby. */
+export const WARES = new Map<string, Matrix4[]>();
+/** Overhead cables feeding the stall lanterns from workshop walls and neighboring eaves. */
+export const CABLES: [Vector3, Vector3][] = [];
 
 const [WEST, EAST] = [Math.PI / 2, -Math.PI / 2];
 type Standing = { name: string; spot: Spot; size: [number, number, number] };
@@ -161,6 +165,29 @@ const shapes: Record<string, Shape[]> = {
   "market-street-girder": [-1, 1].flatMap((s) => [part("steel", s * 1.66, -1, 0, 0.2, 1.8, 6), part("steel", s * 1.72, 0.5, 0, 0.08, 1, 6)]),
   "market-street-walk": [part("steel", WALK / 2, -0.12, 0, WALK, 0.24, 1.4), part("steel", WALK / 2, 0.56, 0.74, WALK, 1.12, 0.1), part("steel", (WALK - 1.7) / 2, 0.56, -0.74, WALK - 1.7, 1.12, 0.1)],
   "market-street-barrels": [part("wood", 0, 0.43, 0, 0.64, 0.86, 0.64), part("wood", 0.75, 0.39, -0.2, 0.64, 0.78, 0.64), part("wood", 0.3, 0.45, -0.95, 1, 0.9, 0.7)],
+  "market-street-handcart": [part("wood", 0, 0.52, -0.05, 1.08, 1.04, 1.5)],
+  "market-street-tarp": [part("stall", 0, 0.46, 0, 1.62, 0.92, 1.06)],
+  "market-street-clutter-crates-food": [part("wood", 0.36, 0.35, -0.03, 1.56, 0.7, 0.64)],
+  "market-street-clutter-crates-steam": [part("wood", 0.02, 0.4, 0, 0.92, 0.8, 0.62)],
+};
+
+const AWNINGS = ["canvas_gold", "canvas_red", "canvas_wine", "canvas_moss", "canvas_ochre", "canvas_slate"] as const;
+const SWAPPABLE = new Set(["counter-a", "counter-b", "counter-c", "counter-d", "fruit", "shuttered-a", "shuttered-b", "shuttered-c"]);
+/** Nine distinct trades mixing solar goods from above with steam goods from below. */
+const TRADES: { wares: [string, string]; shelf: string; clutter: string; steam?: boolean; peels?: boolean }[] = [
+  { wares: ["ware-citrus", "ware-greens"], shelf: "ware-shelf-food", clutter: "clutter-crates-food", peels: true },
+  { wares: ["ware-fish", "ware-scale"], shelf: "ware-shelf-food", clutter: "clutter-crates-food" },
+  { wares: ["ware-fittings", "ware-scale"], shelf: "ware-shelf-steam", clutter: "clutter-crates-steam" },
+  { wares: ["ware-bread", "ware-cashbox"], shelf: "ware-shelf-food", clutter: "clutter-crates-food" },
+  { wares: ["ware-glass", "ware-cashbox"], shelf: "ware-shelf-steam", clutter: "clutter-crates-steam" },
+  { wares: ["ware-rope", "ware-cashbox"], shelf: "ware-shelf-steam", clutter: "clutter-crates-steam" },
+  { wares: ["ware-tea", "ware-bread"], shelf: "ware-shelf-food", clutter: "clutter-crates-food", steam: true },
+  { wares: ["ware-tools", "ware-cashbox"], shelf: "ware-shelf-steam", clutter: "clutter-crates-steam" },
+  { wares: ["ware-cloth", "ware-scale"], shelf: "ware-shelf-food", clutter: "clutter-crates-food" },
+];
+/** Side of the back wall that holds the long shelves (opposite the back doorway). */
+const SHELF_SIDE: Record<string, number> = {
+  "counter-a": -1, "counter-b": 1, "counter-c": -1, "counter-d": 1, fruit: -1, grocer: -1, kitchen: -1,
 };
 
 export const marketStreet: Place = {
@@ -174,6 +201,7 @@ export const marketStreet: Place = {
   mood: { sky: [0.17, 0.26, 0.29], bounce: 1.35, drama: 0.6, haze: 5, lamps: 0.85, exposure: 1.3 },
   route,
   shapes,
+  shadowless: ["market-street-clutter-crates-food", "market-street-clutter-crates-steam", "market-street-barrels"],
   // The bridge stands on two stone piers, clear of the lane.
   carries: ({ x, z }) => z > -160 && x > -13 && x < 9,
   layOut({ put, place, trim, build, light, mark, hold, lineUp, vents, gather, stroll, solid: solids }) {
@@ -200,6 +228,13 @@ export const marketStreet: Place = {
     for (const [x, z] of [[-5.5, -168.3], [-6.6, -182.4], [-3.8, -156], [-5.4, -203], [-4.4, -226], [-6, -249], [-4.2, -277], [-5.6, -301], [-5, -335]]) put("market-street-drain", { x, y: STREET + 0.034, z });
 
     // ---------------------------------------------------------------- the stalls
+    const ware = (name: string, matrix: Matrix4) => {
+      const list = WARES.get(name);
+      if (list) list.push(matrix);
+      else WARES.set(name, [matrix]);
+    };
+    const localAt = (base: Matrix4, x: number, y: number, z: number, turn = 0) =>
+      base.clone().multiply(matrixAt({ x, y, z, turn }));
     const hang = (at: Vector3, power = 0.2) => {
       put("market-street-lantern", { ...at });
       const flame = at.clone().setY(at.y - 0.34);
@@ -207,26 +242,89 @@ export const marketStreet: Place = {
       FLAMES.push(flame);
       light(flame.x, flame.y, flame.z, 9.5, AMBER, power);
     };
-    for (const stall of STALLS) {
+    const lastHook = new Map<number, Vector3>();
+    let openIndex = 0;
+    STALLS.forEach((stall, idx) => {
       const spot = stallSpot(stall);
-      put(`market-street-${stall.name}`, spot);
-      const { size: [w], hem, back, hooks, pane, under } = KINDS[stall.name];
-      const line = ([out, high]: [number, number], drop = 0) => [-1, 1].map((s) => new Vector3((s * w) / 2, high - drop, out).applyMatrix4(matrixAt(spot))) as [Vector3, Vector3];
+      const base = matrixAt(spot);
+      const awning = AWNINGS[(idx * 5 + (stall.side > 0 ? 2 : 0)) % AWNINGS.length];
+      const model = SWAPPABLE.has(stall.name) ? `market-street-${stall.name}/${awning}` : `market-street-${stall.name}`;
+      put(model, spot);
+      const { size: [w, d], hem, back, counter: top, hooks, pane, under } = KINDS[stall.name];
+      const line = ([out, high]: [number, number], drop = 0) => [-1, 1].map((s) => new Vector3((s * w) / 2, high - drop, out).applyMatrix4(base)) as [Vector3, Vector3];
       HEMS.push(line(hem, stall.name.startsWith("booth") ? 0 : 0.4));
       EDGES.push([...line(hem), 0.12], [...line(back), 0.16]);
       const [hem0, hem1] = line(hem);
       SHEETS.push([line(back)[0], hem1.clone().sub(hem0), hem0.clone().sub(line(back)[0])]);
       // A lit window shows in the paving like a lantern does.
-      if (pane) LANTERNS.push(new Vector3(...pane).applyMatrix4(matrixAt(spot)));
-      for (const hook of hooks) hang(new Vector3(...hook).applyMatrix4(matrixAt(spot)));
+      if (pane) LANTERNS.push(new Vector3(...pane).applyMatrix4(base));
+      const worldHooks = hooks.map((hook) => {
+        const p = new Vector3(...hook).applyMatrix4(base);
+        hang(p);
+        return p;
+      });
+      // Cables run at eaves height along the stall row, dropping neatly to each lantern arm, and back to the workshop walls.
+      const eavesLine = worldHooks.map((p) => p.clone().setY(Math.max(p.y + 0.35, STREET + hem[1] - 0.12)));
+      for (let k = 0; k < worldHooks.length; k++) CABLES.push([eavesLine[k], worldHooks[k]]);
+      if (eavesLine.length >= 2) CABLES.push([eavesLine[0], eavesLine[1]]);
+      const rowKey = Math.round(stall.x * 2);
+      const prev = lastHook.get(rowKey);
+      if (prev && eavesLine[0] && prev.distanceTo(eavesLine[0]) < 14) CABLES.push([prev, eavesLine[0]]);
+      if (eavesLine.length) lastHook.set(rowKey, eavesLine[eavesLine.length - 1]);
+      if (idx % 3 === 0 && (stall.x < -8 || stall.x > 25)) {
+        const wallX = stall.x < 0 ? FACE + 0.05 : 35 - 0.05;
+        const eaves = new Vector3(0, back[1] - 0.15, back[0]).applyMatrix4(base);
+        CABLES.push([new Vector3(wallX, STREET + 4.8 + (idx % 2) * 0.7, stall.z), eaves]);
+      }
       // Under the high canvas one lamp hangs on a rod from the ridge.
       if (under) {
-        const lamp = new Vector3(...under).applyMatrix4(matrixAt(spot));
+        const lamp = new Vector3(...under).applyMatrix4(base);
         hang(lamp, 1.6);
         build("iron", boxAt(lamp.x, lamp.y + 1, lamp.z, 0.03, 2, 0.03));
       }
-    }
+
+      // Modular wares, merchant tools, aprons and shelf stock (distance-culled in `draw.ts`).
+      if (stall.name === "grocer") {
+        ware("market-street-ware-citrus", localAt(base, -2.2, 1.3, -0.62, 0.04));
+        ware("market-street-ware-greens", localAt(base, -0.4, 1.3, -0.62, -0.04));
+        ware("market-street-ware-citrus", localAt(base, 1.35, 1.3, -0.62, -0.06));
+        ware("market-street-ware-scale", localAt(base, 2.75, 1.3, -0.58, -0.15));
+        ware("market-street-ware-apron", localAt(base, -3.55, 2.15, -0.14, Math.PI / 2));
+        ware("market-street-ware-shelf-food", localAt(base, -1.6, 1.67, -(d - 0.34)));
+        ware("market-street-ware-shelf-food", localAt(base, 0.4, 1.67, -(d - 0.34)));
+      } else if (stall.name === "kitchen") {
+        ware("market-street-ware-cashbox", localAt(base, -2.4, 1.3, -0.54, 0.08));
+        ware("market-street-ware-apron", localAt(base, -3.12, 2.1, -0.18, Math.PI / 2));
+        ware("market-street-ware-shelf-food", localAt(base, -1.5, 1.67, -(d - 0.34)));
+        ware("market-street-ware-shelf-food", localAt(base, 0.4, 1.67, -(d - 0.34)));
+      } else if (top) {
+        const trade = TRADES[(openIndex * 2 + (stall.side > 0 ? 1 : 0)) % TRADES.length];
+        openIndex++;
+        const cy = top[0];
+        const cz = stall.name === "fruit" ? -0.62 : -0.53;
+        if (w >= 4.8) {
+          ware(`market-street-${trade.wares[0]}`, localAt(base, -w * 0.27, cy, cz, (idx % 3 - 1) * 0.04));
+          ware(`market-street-${trade.wares[1]}`, localAt(base, w * 0.04, cy, cz, ((idx + 1) % 3 - 1) * 0.05));
+          const tool = trade.wares[1].includes("scale") ? "ware-cashbox" : "ware-scale";
+          ware(`market-street-${tool}`, localAt(base, w * 0.33, cy, cz + 0.03, -0.1));
+        } else {
+          ware(`market-street-${trade.wares[0]}`, localAt(base, -w * 0.17, cy, cz, (idx % 3 - 1) * 0.04));
+          const tool = trade.wares[1].includes("scale") || trade.wares[1].includes("cashbox") ? trade.wares[1] : idx % 2 ? "ware-scale" : "ware-cashbox";
+          ware(`market-street-${tool}`, localAt(base, w * 0.25, cy, cz + 0.03, -0.08));
+        }
+        if (trade.steam && POTS.length < 7) {
+          POTS.push(new Vector3(-w * 0.27 - 0.34, cy + 0.34, cz).applyMatrix4(base));
+        }
+        const shelfSide = SHELF_SIDE[stall.name] ?? -1;
+        ware(`market-street-${trade.shelf}`, localAt(base, shelfSide * w * 0.18, 1.37, -(d - 0.34)));
+        if (idx % 2 === 0) {
+          const postSide = idx % 4 === 0 ? -1 : 1;
+          ware("market-street-ware-apron", localAt(base, postSide * (w / 2 - 0.14), 1.68, -0.14, -postSide * Math.PI / 2));
+        }
+      }
+    });
     put("market-street-soup", SOUP);
+    ware("market-street-ware-apron", localAt(matrixAt(SOUP), 4.12, 1.62, -0.45, -Math.PI / 2));
     const corner = (along: number, high: number, out: number) => new Vector3(along, high, out).applyMatrix4(matrixAt(SOUP));
     HEMS.push([corner(-0.05, 1.85, 0.2), corner(4.5, 1.85, 0.2)]);
     SHEETS.push([corner(-0.05, 2.9, -1.25), corner(4.5, 0, 0).sub(corner(-0.05, 0, 0)), corner(0, 2.1, 0.14).sub(corner(0, 2.9, -1.25))]);
@@ -236,6 +334,26 @@ export const marketStreet: Place = {
     const fire = corner(1.1, 1.02, 0.12);
     light(fire.x, fire.y, fire.z, 1.6, AMBER, 0.5);
     for (const [x, z, turn] of [[0.1, -180.7, 2], [-10.4, -201.6, 1], [6.4, -291, 0], [-10.6, -269, 2.4], [30.5, -240, 1], [30.6, -308, 3], [-19.6, -224.6, 0.6], [2.6, -138.6, 1.2]]) put("market-street-barrels", { x, y: STREET, z, turn });
+    // Purposeful clutter: stacked empty crates behind and beside the stalls they belong to, parked handcarts and tarped goods.
+    for (const [kind, x, z, turn] of [
+      ["food", -14.2, -206.5, 1.52], ["steam", -14.2, -214.5, 1.65], ["food", -14.2, -242.0, 1.48],
+      ["steam", -14.2, -258.5, 1.62], ["food", -14.2, -274.2, 1.55], ["steam", -14.2, -289.8, 1.45],
+      ["food", -14.2, -310.8, 1.6], ["food", 8.2, -231.0, -1.5], ["steam", 8.2, -252.5, -1.62],
+      ["food", 8.2, -281.5, -1.48], ["steam", 32.5, -221.0, -1.55], ["food", 32.5, -263.5, -1.62],
+      ["food", -14.1, -177.5, 1.58], ["steam", 2.5, -189.2, 0.15],
+    ] as const) {
+      put(`market-street-clutter-crates-${kind}`, { x, y: STREET, z, turn });
+    }
+    for (const [x, z, turn] of [[-15.3, -225.5, 0.18], [-15.2, -265.0, 3.02], [8.8, -217.5, -0.25], [33.2, -246.0, 2.95]] as const) {
+      put("market-street-handcart", { x, y: STREET, z, turn });
+    }
+    for (const [x, z, turn] of [[-14.6, -235.0, 1.55], [-14.6, -298.0, 1.6], [8.4, -267.0, 1.52], [32.7, -285.0, 1.62], [-14.4, -193.5, 1.5]] as const) {
+      put("market-street-tarp", { x, y: STREET, z, turn });
+    }
+    // Citrus peelings and stray greens leaves washed up around the drains near food stalls.
+    for (const [x, z, turn] of [[-5.5, -168.3, 0.4], [-6.6, -182.4, 2.1], [-5.4, -203, 1.2], [-4.4, -226, 3.8], [-6, -249, 0.9], [-4.2, -277, 2.7]] as const) {
+      ware("market-street-peelings", matrixAt({ x, y: STREET + 0.032, z, turn }));
+    }
     for (const [i, [x, z, turn]] of [[-4.2, -222, 0.3], [-6.4, -268, 2.9], [-3.6, -306, 0.1], [-5.4, -118, 3]].entries()) put(`market-street-walker-${i % 3}`, { x, y: STREET + 0.03, z, turn });
 
     // ---------------------------------------------------------------- the main

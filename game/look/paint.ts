@@ -646,6 +646,9 @@ ${SLATES}
     wetHere = KIND == 4 || KIND == 7 || KIND == 20 || KIND == 21 || KIND == 31 ? 0. : level * max(pooled * .8, min(1., wetness) * mix(mix(.12, .25, uOpen), 1., standing));
     #if KIND == 13
       wetHere = level * min(1., wetness) * (.45 + .55 * tone13) * (1. - .8 * joint13); bumpN = normalize(bumpN + lean13);
+    #elif KIND == 34
+      roughHere = mix(roughHere, .15, damp * .9);
+      wetHere = max(wetHere, damp * smoothstep(.05, .7, flatN.y) * .55);
     #endif
   #endif
 #endif
@@ -661,6 +664,10 @@ for (int i = 0; i < ${LAMPS}; i++) {
   directLight.color = uLampColor[i] * uLampPower * fall * fall * 26. / (d2 + 1.6);
   directLight.visible = true;
   RE_Direct(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
+  #if KIND == 34
+    float through_ = .25 + .75 * max(0., -dot(geometryNormal, directLight.direction));
+    reflectedLight.directDiffuse += pow(max(diffuseColor.rgb, vec3(.02)), vec3(.75)) * directLight.color * through_ * .9;
+  #endif
 }
 `;
 
@@ -746,6 +753,9 @@ reflectedLight.directSpecular *= mix(vec3(1.), vec3(1., .82, .5), uOpen) / (1. +
   // The sun comes through the glass as color.
   float through = pow(max(0., dot(normalize(vWorld - cameraPosition), uSun)), 3.) * .8 + .2;
   reflectedLight.directDiffuse += diffuseColor.rgb * (1. - bar) * through * 2.2 * sunThrough(vWorld, uSun) * uSunColor;
+#elif KIND == 34
+  // Daylight warms the underside of a canvas awning.
+  reflectedLight.directDiffuse += pow(max(diffuseColor.rgb, vec3(.02)), vec3(.8)) * uSunColor * sunThrough(vWorld, uSun) * (.18 + .55 * max(0., -dot(worldFlat, uSun))) * .32;
 #endif
 #ifdef FLAPS
   // Sun on the far side shines through the cloth, less where a fold lies double.
@@ -826,7 +836,7 @@ export function texture(name: string, colors: boolean) {
 }
 export const texturesLoaded = () => Promise.all(loading);
 
-const KINDS = { room: 1, facade: 2, petal: 3, pitch: 4, harlequin: 6, leaf: 7, pool: 8, hall: 9, net: 10, mark: 11, stucco: 12, blocks: 13, parlor: 14, sand: 15, lamplit: 16, swell: 17, wet: 18, citrusLeaf: 19, amberGlass: 19, slope: 20, canopy: 21, house: 25, slates: 26, paved: 27, formed: 28, wires: 29, sea: 30, baked: 31, coach: 32, cells: 33 };
+const KINDS = { room: 1, facade: 2, petal: 3, pitch: 4, harlequin: 6, leaf: 7, pool: 8, hall: 9, net: 10, mark: 11, stucco: 12, blocks: 13, parlor: 14, sand: 15, lamplit: 16, swell: 17, wet: 18, citrusLeaf: 19, amberGlass: 19, slope: 20, canopy: 21, house: 25, slates: 26, paved: 27, formed: 28, wires: 29, sea: 30, baked: 31, coach: 32, cells: 33, canvas: 34 };
 /** Kinds that are drawn after the rest: those with holes, and the hillsides, which the city and the woods hide most of. */
 const LATE = new Set(["leaf", "net", "wires", "mark", "swell", "sea", "canopy", "slope"]);
 /** Pom's face is glazed, though the model calls it cream like cloth. */
