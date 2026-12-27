@@ -31,13 +31,25 @@ describe("The swell", () => {
 
   test("The waves turn in towards the cliffs on both sides of the estuary", () => {
     for (const z of [-820, -780, -740]) expect(off(110, z, 1, 0)).toBeLessThan(50);
-    for (const z of [-680, -650, -620]) expect(off(-74 - (z + 680) / 8, z, -1, 0)).toBeLessThan(50);
+    for (const z of [-660, -640, -620]) expect(off(-84, z, -1, 0)).toBeLessThan(45);
   });
 
   test("The waves reach around the point into the bay under the weir, and are lower there", () => {
     expect(course(130, -550).east).toBeGreaterThan(0.8);
     expect(sea.open[WAVES.at(130, -550)]).toBeLessThan(0.6);
     expect(sea.open[WAVES.at(0, -650)]).toBeGreaterThan(0.95);
+  });
+
+  test("The waves break over the outer sand of the harbor and are low by the pier", () => {
+    expect(sea.open[WAVES.at(40, -515)]).toBeGreaterThan(0.95);
+    expect(sea.open[WAVES.at(40, -466)]).toBeLessThan(0.4);
+  });
+
+  test("No swell gets into the pool behind the pier", () => {
+    WAVES.each((x, z, i) => {
+      const wet = !chart.land[Math.floor(z + 940) * WAVES.wide * 2 + Math.floor(x + 300)];
+      if (wet && x > 5 && x < 75 && z > -450 && z < -430) expect(sea.open[i]).toBe(0);
+    });
   });
 
   test("The waves run straight down the duct of the fan works", () => {
@@ -56,6 +68,10 @@ describe("The swell", () => {
       if (i < WAVES.wide) expect(Math.abs(sea.along[i] - z) + Math.abs(sea.across[i] - x)).toBeLessThan(0.1);
     });
   });
+});
+
+test("The cove behind the fan works is open sea up to its rocks", () => {
+  for (const [x, z] of [[-83, -722], [-83, -706], [-95, -738]]) expect(chart.land[(z + 940) * WAVES.wide * 2 + x + 300]).toBe(0);
 });
 
 describe("The current", () => {

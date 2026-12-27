@@ -87,8 +87,9 @@ export const fanWorks: Place = {
   weather: "dusk",
   mood: { sky: [0.22, 0.32, 0.56], bounce: 0.7, drama: 1.35, haze: 0.8, lamps: 1, exposure: 1 },
   edge: 7,
-  // The cliff stands steeper than the land of the hills knows.
+  // The cliff stands steeper than the land of the hills knows. Near the edge of the place it sinks under water, and the hills take over.
   cliff(x, z) {
+    if (inside(x, z) < 12) return false;
     const { x: along, z: out } = new Vector3(x, 0, z).sub(shaft).applyQuaternion(back);
     return Math.abs(along) > 30 && along > HEADLAND.from && along < HEADLAND.to && out < cliffAt(along) + 4;
   },
