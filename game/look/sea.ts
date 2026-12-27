@@ -49,7 +49,7 @@ vec2 fromShaft(vec2 xz) { return TO_SHAFT * (xz - vec2(${f(shaft.x)}, ${f(shaft.
 /** How much of the swell gets to a spot, how close it lies to a shore, whether there is sea, and bed depth in 64ths of a meter with 32 at the waterline. */
 vec4 chart(vec2 xz) { return texture(uChart, (xz - vec2(${CHART[0]}., ${CHART[1]}.)) / vec2(${CHART[2]}., ${CHART[3]}.)); }
 /** Where the fan works draw the water themselves, from 0 to 1. */
-float inDuct(vec2 q) { return smoothstep(46., 30., q.y) * smoothstep(44., 36., abs(q.x)); }
+float inDuct(vec2 q) { return smoothstep(42., 30., q.y) * smoothstep(37., 33., abs(q.x)); }
 /** How high the waves run, from 0 to 1. The draft pulls a swell into the duct in any weather. */
 float runs(vec2 q, float open) { return open * mix(uSea, max(uSea, .8), smoothstep(48., 20., q.y) * smoothstep(48., 34., abs(q.x))); }
 float ridge(float a) { return 1. - abs(sin(a)); }

@@ -121,7 +121,7 @@ void main() {
   // Foam lies on the crests, trails down their backs, and piles up along the walls.
   float shore = inside * smoothstep(5.5, .6, sqrt(max(0., 31.7 * 31.7 - p.y * p.y)) - abs(p.x));
   float rim = (1. - inside) * smoothstep(11., 2., p.z - 28. - 27. * smoothstep(33., 47., -p.x) + .33 * max(0., p.x - 46.)) * smoothstep(20., 30., abs(p.x) + 6.);
-  float crest = smoothstep(mix(.0, -.1, inside), mix(.9, .75, inside), h) * .9 + .8 * max(shore, rim);
+  float crest = smoothstep(mix(.0, -.1, inside), mix(.9, .75, inside), h) * .9 + .8 * max(shore, rim * ours * ours);
   float grit, foam = foamAt(p.xz, uTime, crest, high, away, grit);
   #ifndef GILDED
   c = mix(c, vec3(.52, .52, .50) * (.45 + .75 * grit) * (mix(vec3(dot(uAirLight, vec3(.33))), uAirLight, .5) * mix(1.9, .5, inside) + vec3(.34, .31, .26) * inside) + gold * lit * .45 * (.4 + grit), foam * .9 * (1. - .75 * blur));

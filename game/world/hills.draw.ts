@@ -53,6 +53,8 @@ export function drawHills() {
     }
     return THREE.MathUtils.clamp(0.62 - (sum / count) * 1.5, 0, 1);
   };
+  /** Whether a place draws the land of a spot itself. */
+  const ofPlace = (x: number, z: number) => PLACES.some(({ hilly, area: [x0, x1, z0, z1] }) => !hilly && x > x0 && x < x1 && z > z0 && z < z1);
   const CHUNK = 40;
   for (let from = 0; from < zs.length - 1; from += CHUNK) for (const half of [0, 1]) {
     const [i0, i1] = half ? [xs.length >> 1, xs.length - 1] : [0, xs.length >> 1];
@@ -62,6 +64,7 @@ export function drawHills() {
     const normal: number[] = [];
     const uv: number[] = [];
     const index: number[] = [];
+    const banks: { top: number[]; foot: number[]; out: number[] }[] = [];
     const across = new THREE.Vector3();
     for (let k = from; k <= to; k++) for (let i = i0; i <= i1; i++) {
       const [x, z] = [xs[i], zs[k]];
@@ -72,13 +75,29 @@ export function drawHills() {
       uv.push(open(i, k), woodsAt(x, z) / 2);
       if (k === to || i === i1) continue;
       const [cx, cz] = [(x + xs[i + 1]) / 2, (z + zs[k + 1]) / 2];
-      if (PLACES.some(({ hilly, area: [x0, x1, z0, z1] }) => !hilly && cx > x0 && cx < x1 && cz > z0 && cz < z1)) continue;
+      if (ofPlace(cx, cz)) continue;
       const floor = (cz < -470 ? WATER : GROUND) - 5;
       if (Math.max(height[k][i], height[k][i + 1], height[k + 1][i], height[k + 1][i + 1]) < floor) continue;
       const at = (k - from) * wide + i - i0;
       // The shorter diagonal follows ledges better.
       if (Math.abs(height[k][i] - height[k + 1][i + 1]) < Math.abs(height[k][i + 1] - height[k + 1][i])) index.push(at, at + wide, at + wide + 1, at, at + wide + 1, at + 1);
       else index.push(at, at + wide, at + 1, at + 1, at + wide, at + wide + 1);
+      // Where a place takes over, the land ends in a bank, so that nobody sees in under it.
+      const corners = [[i, k], [i, k + 1], [i + 1, k + 1], [i + 1, k]];
+      corners.forEach(([a, b], side) => {
+        const [c, d] = corners[(side + 1) % 4];
+        const [out, away] = [Math.sign(b - d), Math.sign(c - a)];
+        if (!ofPlace(cx + out * (xs[i + 1] - x), cz + away * (zs[k + 1] - z))) return;
+        const [top, next] = [height[b][a], height[d][c]];
+        banks.push({ top: [xs[a], top, zs[b], xs[c], next, zs[d]], foot: [xs[a], Math.min(top, floor), zs[b], xs[c], Math.min(next, floor), zs[d]], out: [out, 0, away] });
+      });
+    }
+    for (const { top, foot, out } of banks) {
+      const at = position.length / 3;
+      position.push(...top, ...foot);
+      normal.push(...out, ...out, ...out, ...out);
+      uv.push(0.3, 0, 0.3, 0, 0.3, 0, 0.3, 0);
+      index.push(at, at + 2, at + 1, at + 1, at + 2, at + 3);
     }
     if (!index.length) continue;
     const geometry = new THREE.BufferGeometry()

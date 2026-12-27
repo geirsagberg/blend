@@ -89,6 +89,8 @@ export const fanWorks: Place = {
     const { x: along, z: out } = new Vector3(x, 0, z).sub(shaft).applyQuaternion(back);
     return Math.abs(along) > 30 && along > HEADLAND.from && along < HEADLAND.to && out < cliffAt(along) + 4;
   },
+  // Deep right up to the rock, which goes down as far.
+  seabed: (x, z) => (inside(x, z) > 0 ? SEA - 5 : undefined),
   shore: { laps: [[-15, 62], [-20, 30], [0, 19], [22, 29], [46, 32]].map(([x, z]) => at(x, 0, z)).map(({ x, z }) => [x, z]) },
   views: {
     mouth: { stand: at(-14, -23.5, 77).toArray(), yaw: bearing - 0.52, pitch: 0.15, weather: "dusk", at: 2 },

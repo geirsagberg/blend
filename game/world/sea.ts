@@ -38,16 +38,18 @@ function open(x: number, z: number) {
   return lerp(out, 1, smoothstep(-Math.hypot(x - mouth.x, z - mouth.z), -170, -70));
 }
 
+/** How high the ground under the water lies. Where places meet, the highest covers the rest. */
+export function bedAt(x: number, z: number) {
+  const beds = PLACES.flatMap((place) => place.seabed?.(x, z) ?? []);
+  return beds.length ? Math.max(...beds) : groundAt(x, z);
+}
+
 /** The chart that `look/sea.ts` reads: how open a spot lies, how close to land, whether the sea gets there and how deep it is. */
 function chart() {
   const [x0, z0, columns, rows] = CHART;
   const depth = Float32Array.from({ length: columns * rows }, (_, i) => {
     const [x, z] = [x0 + ((i % columns) + 0.5), z0 + (Math.floor(i / columns) + 0.5)];
-    for (const place of PLACES) {
-      const bed = place.seabed?.(x, z);
-      if (bed !== undefined) return WATER - bed;
-    }
-    return WATER - groundAt(x, z);
+    return WATER - bedAt(x, z);
   });
   const land = depth.map((deep, i) => Number(deep < 0 || PLACES.some((place) => place.cliff?.(x0 + ((i % columns) + 0.5), z0 + (Math.floor(i / columns) + 0.5)))));
   // Mark the footprints of walls and piers where they cross still water.

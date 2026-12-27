@@ -4,6 +4,8 @@ import { STEP, createPlayer, step } from "../../movement/player";
 import { raycast } from "../../movement/solid";
 import { CLIFF_STAIR, CLIFF_WALK, FACE, HEADLAND, SEA, at, fanWorks, headland } from "./fan-works";
 import { sandAt } from "../harbor/harbor";
+import { WATER } from "../../world/level";
+import { bedAt } from "../../world/sea";
 
 test("The top of the headland is solid where it is drawn", () => {
   const [x0, x1, z0, z1] = fanWorks.area;
@@ -69,4 +71,11 @@ test("Pim runs up the stair along the cliff without a vault, and it sounds like 
   }
   expect(player.position.distanceTo(to)).toBeLessThan(2);
   expect([...steps]).toEqual(["steel_stair"]);
+});
+
+test("The sea reaches the rock beside the mouth", () => {
+  for (let out = 48; out < 60; out += 2) for (let along = -40; along <= -28; along += 2) {
+    const spot = at(along, 0, out);
+    expect(bedAt(spot.x, spot.z)).toBeLessThan(WATER - 3);
+  }
 });
