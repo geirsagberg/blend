@@ -161,7 +161,7 @@ const route: Box[] = [
     if (kind.counter) shapes.push(canvas(w, kind), part("stall", 0, h / 2, 0.06 - d, w, h, 0.2));
     return solid(stallSpot(stall), ...shapes);
   }),
-  ...solid(SOUP, part("stall", 2.15, 0.45, -0.43, 4.3, 0.9, 0.86), part("stall", 2.25, 2.54, -0.55, 4.6, 0.12, 1.65, 0.53), part("brick_soot", 1.4, 1.4, -2.65, 5.8, 2.8, 0.3), part("stall", 4.3, 1.3, -1.5, 0.1, 2.6, 2)),
+  ...solid(SOUP, part("stall", 2.15, 0.45, -0.43, 4.3, 0.9, 0.86), part("stall", 2.25, 2.54, -0.55, 4.6, 0.12, 1.65, 0.53), part("stall", 2.15, 1.3, -2.5, 4.3, 2.6, 0.12), part("stall", 4.3, 1.3, -1.5, 0.1, 2.6, 2)),
 ];
 
 /** A ridge that runs from the street to the back of a house: two slopes that meet at `rise` over the eaves. */
