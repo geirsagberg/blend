@@ -17,7 +17,7 @@ These are single samples. The comparison does not test how precisely a model can
 
 ## Painting from text alone
 
-[Graft Quay](graft-quay/README.md) tests seven versions of the same prompt without a reference. Seedream makes the jump easiest to read. GPT Image 2.6 Sunburst gives Pom the clearest rail. Compare the full paintings before judging surface detail.
+[Graft Quay](graft-quay/README.md) tests nine versions of the same prompt without a reference. Seedream makes the jump easiest to read. GPT Image 2.6 Sunburst gives Pom the clearest rail. Compare the full paintings before judging surface detail.
 
 ## What works: Seedream 5.5
 

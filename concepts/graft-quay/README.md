@@ -2,7 +2,7 @@
 
 A rooftop nursery ships mature orange trees across Saltcourt. Pim can run off the loading ramp, catch the rail under the passing freight deck and swing to the next terrace.
 
-[Compare the paintings](https://geirsagberg.github.io/blend/compare/#graft-quay). Each is a single attempt with the same text and no reference. The six Leonardo requests use no style preset and turn prompt enhancement off wherever the model offers it. The Codex tool takes the same text but does not identify the exact model in the output. Image sizes vary by model.
+[Compare the paintings](https://geirsagberg.github.io/blend/compare/#graft-quay). Each is a single attempt with the same text and no reference. The Leonardo requests use no style preset and turn prompt enhancement off wherever the model offers it. The Codex tool takes the same text but does not identify the exact model in the output. Each Flare and Sunburst pair uses high quality at the same size (1648 × 928 for 2.5, 1792 × 1008 for 2.6).
 
 | Painting | What to look at |
 | --- | --- |
@@ -10,7 +10,9 @@ A rooftop nursery ships mature orange trees across Saltcourt. Pim can run off th
 | [Nano Banana 3](nano-banana-3.webp) | The truss and suspension look convincing. The ramp points past the ship and hides much of the drop. |
 | [FLUX 3.1](flux-3.1.webp) | The trees have weight and the concrete shows heavy wear. The rail becomes a tether to the dock. |
 | [Krea 3](krea-3.webp) | Warm haze and broad shadows suit the upper city. The bar sticks out sideways and the quay looks continuous. |
+| [GPT Image 2.5 Flare](gpt-image-2.5-flare.webp) | Clear sky separates the whole deck from both terraces. The long rail stands out, but the worker looks a long way off. |
 | [GPT Image 2.5 Sunburst](gpt-image-2.5-sunburst.webp) | Deep shade frames a busy working harbor. The rail reads well but the deck disappears into the building on the left. |
+| [GPT Image 2.6 Flare](gpt-image-2.6-flare.webp) | Haze gives the harbor depth. The rail sits so close to the shadow under the deck that the two almost merge. |
 | [GPT Image 2.6 Sunburst](gpt-image-2.6-sunburst.webp) | A single bar against open sky and a clear gap on either side of the deck. The far terrace has a railing across the landing. |
 | [Codex built-in](codex.webp) | Clean planes and an unmistakable bar. The open gate by the worker gives Pim a landing. The ship overlaps the near wall. |
 
