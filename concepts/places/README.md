@@ -22,6 +22,8 @@ Two paintings belong to spots on the route that already exist.
 | The leap | 0, −105 | Out from the last terrace, down through the steam | [Between](../core/painted/between.webp) |
 | The swing | 14, −190 | Past the train, over the market | [Swing](../core/painted/swing.webp), [Crosswind](../studies/crosswind.webp) |
 
+[Wash Steps](../wash-steps/README.md) explores a second way down east of the leap, through a public laundry under the roof garden.
+
 ## Harbor
 
 The orchard line lands here. Ships are repaired on stands that keep them dry at low tide. Worn stone steps lead from the quay down to wet cobbles and tidal sand. A small ferry quay with a green tin roof keeps one lamp lit. Pim can climb the ship, run its deck and swing from its crane.
