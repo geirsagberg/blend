@@ -5,7 +5,7 @@ import { AIR, LAMPS } from "../../look/air";
 import { view } from "../../look/drift";
 import { ROOFS } from "../../look/roofs";
 import { paint, shared } from "../../look/paint";
-import { GROUND, STREET } from "../../world/level";
+import { STREET } from "../../world/level";
 import { moved, partsOf } from "../../world/models";
 import { random } from "../../world/place";
 import type { Drawing } from "../place";

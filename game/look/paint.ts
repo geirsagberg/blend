@@ -647,7 +647,7 @@ ${SLATES}
     #if KIND == 13
       wetHere = level * min(1., wetness) * (.45 + .55 * tone13) * (1. - .8 * joint13); bumpN = normalize(bumpN + lean13);
     #elif KIND == 34
-      roughHere = mix(roughHere, .15, damp * .9);
+      roughHere = mix(roughHere, .46, damp * .9);
       wetHere = max(wetHere, damp * smoothstep(.05, .7, flatN.y) * .55);
     #endif
   #endif
