@@ -94,7 +94,7 @@ def crown(p, rng, lobes, leaves, fruit, size=.27, fine=False):
             q = c + d * r * 1.05
             if not hidden(q):
                 for k in range(rng.choice([1, 1, 2, 3])):
-                    p.blob(q + Vector((.1 * math.cos(2.4 * k + a), .1 * math.sin(2.4 * k + a), -.06 * k)), (.088, .088, .085), "orchards_fruit", rings=8 if fine else 5, sides=12 if fine else 7)
+                    p.blob(q + Vector((.07 * math.cos(2.4 * k + a), .07 * math.sin(2.4 * k + a), -.045 * k)), (.062, .062, .059), "orchards_fruit", rings=8 if fine else 5, sides=12 if fine else 7)
 
 
 def tree(seed, distance="middle"):
@@ -117,9 +117,9 @@ def tree(seed, distance="middle"):
             p.at(rz=i * 2.4)
             p.tube([(.06, 0, .21), (.19, 0, .085), (.35, .08, .052), (.45 + i * .03, .06, .01)], [.09, .07, .043, .014], "orchards_bark", 5, caps=False)
         p.at()
-        crown(p, rng, lobes, 3600, 26, .25, True)
+        crown(p, rng, lobes, 3600, 38, .25, True)
     elif distance == "middle":
-        crown(p, rng, lobes, 1000, 26, .42)
+        crown(p, rng, lobes, 1000, 38, .42)
     else:
         for c, r in lobes:
             p.blob(c, (r * .85, r * .85, r * .8), "orchards_shade", bumps=.35, freq=2, seed=int(c.x * 50), rings=6, sides=9)
@@ -131,7 +131,7 @@ def hedge():
     p = Part("orchards_hedge")
     rng = random.Random(77)
     lobes = [(Vector((i * .62 - .93, rng.uniform(-.1, .1), rng.uniform(.42, .7))), rng.uniform(.4, .52)) for i in range(4)]
-    crown(p, rng, lobes, 1300, 7, .28)
+    crown(p, rng, lobes, 1300, 10, .28)
     return p.build()
 
 
