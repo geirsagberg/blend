@@ -30,9 +30,10 @@ function grid(n: number, m: number, point: (i: number, j: number) => THREE.Vecto
 }
 
 function walk(world: THREE.Group) {
-  const add = (geometry: THREE.BufferGeometry, surface: string) => {
+  const add = (geometry: THREE.BufferGeometry, surface: string, casts = true) => {
     const mesh = new THREE.Mesh(geometry, paint(surface));
-    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.castShadow = casts;
+    mesh.receiveShadow = true;
     world.add(mesh);
   };
   /** Sweeps a profile along the path. Its corners stay sharp, and the edges wander a little, as worn concrete does. */
@@ -45,7 +46,8 @@ function walk(world: THREE.Group) {
     });
     const uv = geometry.getAttribute("uv");
     for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * length, uv.getY(i) ? to[0] : from[0]);
-    add(geometry, name);
+    // A level strip would only throw a shadow on itself.
+    add(geometry, name, from[1] !== to[1]);
   });
   strip("weir_path", [-3, -19], [-3, 0], [2.5, 0]);
   strip("weir_path", [2.95, 0], [5.4, 0], [5.4, -19]);

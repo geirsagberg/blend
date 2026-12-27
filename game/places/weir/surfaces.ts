@@ -12,8 +12,8 @@ export const surfaces: Record<string, Surface> = {
   weir_rail: { map: "paint", tile: 0.6, color: "#5e6167", rough: 0.32, metal: 0.25, bump: 1.4, rust: 0.35 },
   /** Sheltered water has smaller waves. */
   weir_basin: { color: "#0a2a30", rough: 0.1, tile: 0.3, kind: "swell" },
-  /** Split bedrock beside the path, grayer than the hill. */
-  weir_rock: { map: "cliff", tile: 9, color: "#85888c", rough: 0.9, bump: 3, kind: "slope" },
+  /** Split bedrock beside the path. */
+  weir_rock: { map: "cliff", tile: 13, color: "#6d6c69", rough: 0.9, bump: 3, kind: "slope" },
   weir_leaf: { ...leaf, color: "#a9ab3e" },
   weir_leaf_dark: { ...leaf, color: "#5c6f2f" },
   weir_flower: { ...leaf, color: "#f6f3e6" },

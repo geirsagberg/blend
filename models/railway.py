@@ -367,6 +367,14 @@ def mouth():
         part.tube(rounded_path([(s * 4.35, 0.62, 9.7), (s * 4.35, 0.62, 0.4), (s * 4.35, 0.95, 0.1)], 0.15, 4), 0.07, "sleeper_iron", 8)
         for z in (1.6, 4.6, 7.6):
             lathe(part, (s * 4.35, 0.62, z), (0, 0, 1), [(-0.05, 0.07), (-0.05, 0.09), (0.05, 0.09), (0.05, 0.07)], "sleeper_iron", 8, False)
+    # The abutment: ballast between two copings on a stone bed, as far out as the land is cut away.
+    part.add([(-3.5, 0.5, -0.34), (3.5, 0.5, -0.34), (3.5, 9.1, -0.34), (-3.5, 9.1, -0.34)], [(0, 1, 2, 3)], "ballast", False)
+    for s in (-1, 1):
+        part.add([(s * 3.8, 0.5, -5), (s * 3.8, 9.3, -5), (s * 3.8, 9.3, -0.4), (s * 3.8, 0.5, -0.4)], [(0, 1, 2, 3)[::s]], "tunnel_stone", False, [(0, 0), (8.8, 0), (8.8, 4.6), (0, 4.6)])
+        for k in range(5):
+            slab(part, (s * 3.68, 1.4 + 1.76 * k, -0.3), (0.5, 1.74, 0.28), "tunnel_block", 0.035)
+    part.add([(-3.8, 9.3, -5), (3.8, 9.3, -5), (3.8, 9.3, -0.4), (-3.8, 9.3, -0.4)], [(0, 1, 2, 3)[::-1]], "tunnel_stone", False, [(0, 0), (7.6, 0), (7.6, 4.6), (0, 4.6)])
+    slab(part, (0, 9.2, -0.42), (6.9, 0.4, 0.28), "tunnel_block", 0.035)
     return part.build()
 
 

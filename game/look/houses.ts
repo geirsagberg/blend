@@ -35,15 +35,44 @@ float opening(vec2 p, vec4 o) {
 vec3 bricks(float t) {
   return t < .5 ? vec3(.040, .026, .022) : t < 1.5 ? vec3(.092, .041, .031) : t < 2.5 ? vec3(.051, .039, .042) : t < 3.5 ? vec3(.045, .047, .050) : t < 4.5 ? vec3(.095, .066, .040) : vec3(.42, .32, .21);
 }
-/** Lamps, columns and machines in warm haze, a few meters behind the glass. */
-float workshopGlow(vec2 at, vec2 slant, float seed) {
-  vec2 far = at - slant * 5., near = at - slant * 1.4;
-  vec2 lamp = vec2((fract(far.x / 3.1 + seed) - .5) * 3.1, far.y - 4.4);
-  float glow = exp(-1.7 * length(lamp)) * 1.5 + .16 + .2 * smoothstep(0., 5., far.y);
-  float bench = 1.7 + 1.1 * hash(vec3(floor(near.x / 1.1), seed * 50., 1.));
-  vec2 hub = vec2(mod(near.x + seed * 40., 9.) - 4.5, near.y - 2.7);
-  float wheel = max(smoothstep(.2, .12, abs(length(hub) - 1.4)), step(length(hub), 1.4) * smoothstep(.12, .06, abs(sin(atan(hub.y, hub.x) * 3.)) * length(hub)));
-  return glow * (1. - .82 * max(wheel, smoothstep(.05, -.05, near.y - bench)));
+/** A workshop behind the glass, from its floor up to \`top\`: brick at the back, lamps under the ceiling, a shaft with belts, and machines. Smaller things than \`soft\` blur. */
+float workshopGlow(vec2 at, vec2 slant, float seed, float top, float soft) {
+  float s = soft + .015, deep = 5.5;
+  bool below = at.y - slant.y * deep < 0., above = at.y - slant.y * deep > top;
+  if (below) deep = at.y / slant.y;
+  if (above) deep = (at.y - top) / slant.y;
+  vec2 hit = at - slant * deep;
+  float bay = fract(hit.x / 3.1 + seed) - .5;
+  // Each lamp stands three meters in, so what lies nearer or deeper gets less of it.
+  float light = .13 + 1.15 * exp(-.85 * length(vec3(bay * 3.1, hit.y - top + 1.2, (deep - 3.) * .8)));
+  float made = 1.;
+  if (below) made = .5 * (.8 + .3 * hash(vec3(floor(hit.x / .3), 3., seed))) * (1. - .5 * smoothstep(s, .0, abs(fract(hit.x / .3) - .5) * .3 - .135 + s));
+  else if (above) made = mix(.34, .8, smoothstep(.12, .16, abs(fract(deep / .9) - .5)));
+  else {
+    // Pilasters between the bays, and shelves with stock on them.
+    float shelf = fract(hit.y / .62), stock = hash(vec3(floor(hit.x / .27), floor(hit.y / .62), seed * 31.));
+    made = .8 + .25 * noise(vec3(hit * vec2(4., 12.), seed));
+    if (abs(bay) < .3 && hit.y < top - 1.7) made *= shelf < .08 + s ? .35 : shelf < .2 + .62 * stock ? .3 + .6 * fract(stock * 9.) : 1.;
+    made *= mix(1., .55, smoothstep(.40, .42, abs(bay)));
+  }
+  float glow = 1.1 * pow(light, 1.5) * made;
+  // The lamps themselves: a cord, a tin shade and the bulb under it.
+  vec2 lamp = at - slant * 3.; lamp = vec2((fract(lamp.x / 3.1 + seed) - .5) * 3.1, lamp.y - top + 1.15);
+  float shade = smoothstep(s, -s, max(abs(lamp.x) - .04 - .9 * max(0., .22 - lamp.y), abs(lamp.y - .1) - .12)), cord = smoothstep(.012 + s, .012, abs(lamp.x)) * step(.2, lamp.y);
+  glow = mix(glow, .08, max(shade, cord * .7)) + 2.6 * smoothstep(.09 + s, .05, length(lamp + vec2(0., .05))) + .5 * exp(-4.5 * length(lamp + vec2(0., .08)));
+  // A shaft runs along the room under the ceiling, and a belt goes down from it to every machine.
+  vec2 near = at - slant * 1.9; float along = near.x / 2.7 + seed * 40., own = hash(vec3(floor(along), seed * 50., 1.)), x = (fract(along) - .5) * 2.7;
+  float shaft = top - .75, wheel = .34 + .3 * own, hub = 1.5 + .5 * own;
+  float dark = smoothstep(.035 + s, .035 - s, abs(near.y - shaft));
+  dark = max(dark, smoothstep(s, -s, max(abs(x) - .09, abs(near.y - shaft) - .24)));
+  dark = max(dark, .8 * smoothstep(.022 + s, .022, abs(abs(x) - mix(wheel * .92, .2, (near.y - hub) / (shaft - hub)))) * step(hub, near.y) * step(near.y, shaft));
+  // The machine: a flywheel with spokes and a cast bed with a head at one end. Light catches their upper edges.
+  vec2 round = vec2(x, near.y - hub); float r = length(round);
+  float spokes = smoothstep(.03 + s, .03 - s, abs(sin(atan(round.y, round.x) * 2.5 + own * 6.)) * r * .4) * step(r, wheel);
+  float body = min(max(abs(x) - 1.05, near.y - hub + .22), max(abs(x - .72) - .2 - .1 * own, near.y - hub - .2 - .3 * own));
+  float cast_ = max(max(smoothstep(.05 + s, .05 - s, abs(r - wheel)), smoothstep(.09 + s, .09, r)), max(spokes, smoothstep(s, -s, body)));
+  float rim = smoothstep(.05, .0, abs(body)) * .3 + smoothstep(.03, .0, abs(r - wheel - .03)) * .3 * step(0., round.y);
+  return mix(glow, .05 + rim * light, max(dark * .85, cast_));
 }
 `;
 
@@ -175,12 +204,15 @@ export const HOUSE_WALL = /* glsl */ `
     } else {
       behind = mix(style == 6 ? vec3(.030, .036, .040) : vec3(.012, .015, .018), vec3(.030, .032, .033), bar);
       vec3 flame = works ? vec3(1., .40, .085) : mix(vec3(1., .34, .05), vec3(1., .46, .10), fract(h * 57.));
-      float shine = lit < .5 ? 0. : works ? workshopGlow(q + vec2(column * each + storey * 3., 0.), slant, fract(seed * 7. + column * .13)) * 1.25 : dot(room(vec2(q.x, q.y - (o.y + o.z) * .5), vec3(-slant, 1.), fract(h * 57.)), vec3(.5, .5, 0.)) * (.55 + .75 * fract(h * 131.));
+      float shine = lit < .5 ? 0. : works ? workshopGlow(q + vec2(column * each + storey * 3., 0.), slant, fract(seed * 7. + column * .13), o.z + .55, soft) * 1.25 : dot(room(vec2(q.x, q.y - (o.y + o.z) * .5), vec3(-slant, 1.), fract(h * 57.)), vec3(.5, .5, 0.)) * (.55 + .75 * fract(h * 131.));
       // Some have a blind half down.
       if (!works && fract(h * 37.) > .62) shine *= mix(1., .35, step(mix(o.y, o.z, fract(h * 113.)), q.y));
+      // Soot gathers along the bars and in the corners. No two panes are equally clean, and a broken one is boarded over.
+      float pane = hash(vec3(floor(q / grid), h * 7.)), grime = smoothstep(.11, .0, min(bars.x, bars.y)) * (.4 + .6 * noise(vec3(q * 9., h * 5.))) * smoothstep(.12, .04, soft);
+      shine *= (.82 + .3 * pane) * (1. - .55 * grime) * (works && pane > .965 ? .06 : 1.);
       glow_ = flame * shine * lit * power * (1. - .94 * bar) * glass;
       roughHere = mix(roughHere, mix(.09, .5, bar), inside * glass);
-      bumpN = normalize(mix(bumpN, flatN + (hash(vec3(floor(q / grid + .5), h)) - .5) * .05 * right, inside * glass));
+      bumpN = normalize(mix(bumpN, flatN + (pane - .5) * .05 * right, inside * glass));
     }
     vec3 reveal_ = wall * .55 * shade_;
     diffuseColor.rgb = mix(wall, mix(reveal_, behind, glass), inside);

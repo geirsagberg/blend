@@ -729,6 +729,19 @@ function layOut(tools: Tools) {
   // ---------------------------------------------------------------- brick houses at the foot
   buildHouses(tools, [[127.6, -50, 13, 13, 9], [127, -74, 12, 14, 9], [121.5, -91, 12, 14, 7], [119, -30, 13, 16, 8]].map(([x, z, wide, deep, storeys]) => boxAt(x, GROUND + 0.8 + 3.2 * storeys, z, wide, 60, deep)));
 
+  // A wall holds the hill back from the street on both sides of the public stair. Shrubs grow in the bed on top and hang over its edge.
+  for (const [z0, z1] of [[-56.4, -38.1], [-83.8, -66.2]]) {
+    bed(119.2, 121.4, z0, z1, GROUND + 2.6, GROUND - 1);
+    grow(119.6, 120.9, z0 + 0.4, z1 - 0.4, GROUND + 2.6, Math.round((z1 - z0) * 1.3));
+    const face = corner(119.2, GROUND, (z0 + z1) / 2, VALLEY);
+    for (let u = 0.8 - (z1 - z0) / 2; u < (z1 - z0) / 2 - 0.6; u += 1.5 + roll() * 1.6) face.put("spill", u, 2.97, 0.05, 0, 0.7 + roll() * 0.6);
+  }
+  // Scrub covers the hill where it shows between the houses.
+  for (const [z0, z1, count] of [[-43, -38.6, 30], [-83.6, -81.4, 14]]) for (let i = 0; i < count; i++) {
+    const x = 122 + roll() * 22;
+    put("bush", { x, y: hillAt(x) - 0.3, z: z0 + roll() * (z1 - z0), turn: roll() * 6, scale: 0.8 + roll() * 0.9 });
+  }
+
   // ---------------------------------------------------------------- the public stair, down to the street
   const CUT = -57.2;
   let y = 8.4;

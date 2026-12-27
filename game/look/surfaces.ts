@@ -19,7 +19,7 @@ export const COMMON: Record<string, Surface> = {
   ashlar: { map: "ashlar", tile: 2.2, color: "#8f8371", rough: 0.85, stain: 0.8 },
   /** Pale stone for copings and rims, worn smooth. */
   limestone: { map: "render", tile: 1.3, color: "#b3a68c", rough: 0.6, bump: 1.4, stain: 0.35 },
-  soil: { map: "concrete", tile: 0.9, color: "#33271d", rough: 0.95, bump: 2.5 },
+  soil: { map: "concrete", tile: 0.9, color: "#3a2c20", rough: 0.95, kind: "earth" },
   brick: { map: "brick", tile: 1.6, color: "#7d5445", rough: 0.82, stain: 0.6 },
   brick_dark: { map: "brick", tile: 1.6, color: "#40383a", rough: 0.78, stain: 0.6 },
   brick_red: { map: "brick", tile: 1.3, color: "#8f5640", rough: 0.8, stain: 0.2 },
@@ -35,13 +35,13 @@ export const COMMON: Record<string, Surface> = {
   facade_plaster: { map: "peeling", tile: 2.6, color: "#85745f", rough: 0.88, stain: 0.75, kind: "facade" },
   estate: { ...concrete, color: "#7d766c", kind: "facade" },
   /** Scrub and thin soil on the valley sides. */
-  hillside: { map: "render", tile: 5, color: "#474a2a", rough: 0.95, bump: 2, stain: 0.6 },
+  hillside: { map: "cliff", tile: 20, color: "#5f5e5b", rough: 0.93, bump: 3, kind: "slope" },
   /** The hills around the valley: bare rock where they are steep, and thin soil, grass and scrub where they are not. */
   slope: { map: "cliff", tile: 20, color: "#5f5e5b", rough: 0.93, bump: 3, kind: "slope" },
   cliff: { map: "cliff", tile: 16, color: "#6d685f", rough: 0.92, bump: 2, stain: 0.4 },
   /** Walls laid by hand between the terraces on the hill. */
   drystone: { map: "ashlar", tile: 5.5, color: "#7d7360", rough: 0.92, bump: 1.6, stain: 0.3 },
-  gravel: { map: "render", tile: 2, color: "#8a7f6c", rough: 0.95 },
+  gravel: { map: "render", tile: 0.6, color: "#8a7f6c", rough: 0.95, kind: "stones" },
   roof_tiles: { map: "corrugated", tile: 2, color: "#7a5344", rough: 0.85, stain: 0.6 },
   hill_shutter: { map: "wood", tile: 0.7, color: "#4b5c48", rough: 0.75, stain: 0.3 },
   // metal
@@ -80,7 +80,7 @@ export const COMMON: Record<string, Surface> = {
   tunnel_lime: { map: "render", tile: 2.2, color: "#b3ab98", rough: 0.92, stain: 0.6 },
   sleeper: { map: "wood", tile: 1.1, color: "#4d4238", rough: 0.9, bump: 1.8, stain: 0.3 },
   sleeper_iron: { map: "rust", tile: 0.7, color: "#4a392f", rough: 0.75, metal: 0.4 },
-  ballast: { map: "render", tile: 0.8, color: "#4f4a43", rough: 0.95, bump: 3 },
+  ballast: { map: "render", tile: 0.8, color: "#5d5850", rough: 0.95, kind: "stones" },
   /** The sky at the top of an air shaft. */
   daylight: { color: "#b9d2df", glow: 1.6 },
   // the trains
@@ -137,6 +137,7 @@ export const COMMON: Record<string, Surface> = {
   skin: { map: "leather", tile: 0.045, color: "#b27a58", rough: 0.6, bump: 0.32 },
   skin_dark: { color: "#7a4d3a", rough: 0.55 },
   nail: { color: "#c49273", rough: 0.35 },
+  burlap: { map: "cloth", tile: 0.11, color: "#786446", rough: 0.95, bump: 1.1, stain: 0.3 },
   jacket: { ...woven, color: "#33313a" },
   trousers: { ...woven, color: "#3f434d" },
   indigo: { ...woven, color: "#2c3057" },
