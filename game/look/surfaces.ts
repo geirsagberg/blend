@@ -61,7 +61,7 @@ export const COMMON: Record<string, Surface> = {
   livery_line: { ...painted, tile: 3, color: "#cbb994", rough: 0.35, rust: 0.1 },
   roof: { ...painted, tile: 2, color: "#5a5d5e", rough: 0.5, rust: 0.2, stain: 0.7 },
   corrugated: { map: "corrugated", tile: 2.7, color: "#5f6160", rough: 0.5, metal: 0.4, rust: 0.35 },
-  ceramic: { map: "render", tile: 2.4, color: "#c3beb2", rough: 0.16, bump: 0.25, stain: 0.55 },
+  ceramic: { map: "render", tile: 2.4, color: "#c3beb2", rough: 0.16, bump: 0.25 },
   glaze: { map: "glaze", tile: 1, color: "#557468", rough: 0.16, stain: 0.3 },
   tread: { map: "tread", tile: 0.9, color: "#a88a55", rough: 0.7, stain: 0.3 },
   rubber: { map: "rubber", tile: 2, color: "#7d4a38", rough: 0.9 },
@@ -82,7 +82,7 @@ export const COMMON: Record<string, Surface> = {
   tunnel_walk: { map: "slabs", tile: 3, color: "#66645e", rough: 0.75, stain: 0.3 },
   tunnel_plate: { map: "paint", tile: 1.2, color: "#454a49", rough: 0.55, metal: 0.4, rust: 0.7, stain: 0.5 },
   /** The main has hung in the smoke of the old trains, and nobody polishes its collars down here. */
-  tunnel_main: { map: "peeling", tile: 0.9, color: "#6f685a", rough: 0.78, bump: 0.8, stain: 1 },
+  tunnel_main: { map: "peeling", tile: 0.9, color: "#6f685a", rough: 0.78, bump: 0.8 },
   tunnel_collar: { map: "paint", tile: 0.5, color: "#6b4c28", rough: 0.6, metal: 0.5, rust: 0.8, stain: 0.7 },
   tunnel_lime: { map: "render", tile: 2.2, color: "#b3ab98", rough: 0.92, stain: 0.6 },
   sleeper: { map: "wood", tile: 1.1, color: "#4d4238", rough: 0.9, bump: 1.8, stain: 0.3 },

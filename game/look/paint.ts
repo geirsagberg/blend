@@ -400,9 +400,9 @@ float falling = uRain * (1. - roof), wetness = max(uWet * (1. - .85 * roof), uSo
   {
     // The model says how far it is to the nearest joint. Soot lies on top, thickest where steam leaks out, and rain washes it down the sides.
     // Iron and lime weep from the joint and run down under it.
-    float joint31 = vCloth.x < 1. ? 9. : vCloth.x - 1., leak31 = exp(-2.6 * max(0., joint31 - .2));
+    float joint31 = vCloth.x < 1. ? 9. : vCloth.x - 1., leak31 = smoothstep(.65, .18, joint31) * smoothstep(.24, .62, patches);
     float run31 = noise(vec3(along * 11., flatN.y * .8 + vSpot.y * .5, 3.)) * .65 + noise(vec3(along * 31., flatN.y * 1.7, 8.)) * .35;
-    float dust31 = smoothstep(-.35, .85, flatN.y + 1.1 * (run31 - .5) * smoothstep(-1., .4, flatN.y) + 1.3 * (patches - .5) + .55 * exp(-joint31 * 1.3)) * (.6 + .5 * patches + .35 * leak31);
+    float dust31 = smoothstep(-.35, .85, flatN.y + 1.3 * (patches - .5) + .9 * (noise(vSpot * 1.7) - .5) + .5 * (noise(vSpot * 9.) - .5) + leak31 * (.55 + 1.2 * (run31 - .5))) * (.6 + .5 * patches + .35 * leak31);
     float weep31 = smoothstep(.52, .78, run31 * (.75 + .5 * noise(vSpot * 1.3)) + .32 * leak31) * smoothstep(.75, .1, flatN.y) * smoothstep(.2, .7, leak31);
     float lime31 = smoothstep(.56, .70, noise(vec3(along * 17., flatN.y * .6, 21.)) + .25 * leak31) * smoothstep(.3, -.6, flatN.y) * leak31;
     bool below31 = vWorld.y < 0.;
