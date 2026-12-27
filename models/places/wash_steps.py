@@ -200,9 +200,12 @@ def paving():
     low_wall(p, (44.66, 115.14), (50.4, 115.14), 13)
     low_wall(p, (46.87, 118.25), (46.87, 139.25), 13)
     low_wall(p, (30.75, 127.3), (30.75, 132.5), 13)
-    # Leave a clear loading bay at the back.
+    # The bay at the back opens the same way, for loads that go by the street.
     low_wall(p, (38.2, 140.8), (39.34, 140.8), 13)
     low_wall(p, (44.2, 140.8), (45.5, 140.8), 13)
+    for x, lean in ((39.34, -.3), (44.2, .3)):
+        low_wall(p, (x, 140.8), (x + lean, 139.35), 13)
+    p.box((41.77, 140.83, 13.012), (4.6, .22, .024), "brass")
     lit(p)
     return p.build()
 

@@ -198,6 +198,7 @@ function layOut(tools: Tools) {
   guard(47.55, -115.14, 5.7, .08);
   guard(38.77, -140.8, 1.14, .08);
   guard(44.85, -140.8, 1.3, .08);
+  for (const x of [39.19, 44.35]) guard(x, -140.08, .3, 1.45);
   diagonalGuard(1.25, 5.38, 2.5, .08);
   diagonalGuard((8 + ACROSS.length()) / 2, 5.38, ACROSS.length() - 8, .08);
   for (const along of [2.33, 8.17]) diagonalGuard(along, 4.64, .34, 1.5);
@@ -280,8 +281,8 @@ export const washSteps: Place = {
   area: [20, 51, -142, -111.7],
   views: {
     hall: { stand: [19, 20, -92], yaw: -0.52, pitch: -0.05, weather: "dusk" },
-    walk: { stand: [43, FLOOR, -117], yaw: 0.55, pitch: 0.2, weather: "dusk" },
-    lane: { stand: [30, GROUND, -141], yaw: 2.95, pitch: 0.38, weather: "harvest" },
+    walk: { stand: [42, FLOOR, -120], yaw: -0.25, pitch: 0.2, weather: "dusk" },
+    lane: { stand: [42.6, GROUND, -145.5], yaw: 2.65, pitch: 0.5, weather: "harvest" },
   },
   weather: "harvest",
   washing: { tubs: TUBS, sheets: [new Vector3(29, 18, -122), new Vector3(27.4, 21.5, -126)] },
