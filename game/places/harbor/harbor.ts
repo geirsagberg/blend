@@ -203,6 +203,14 @@ const PIER = { from: 3.1, to: 75, out: -455.9 };
 const SHORE = { x: -86, out: -449 };
 /** The steps down to the hard: where they start, how many, and how high and deep each is. */
 const STEPS = { x: -4.9, count: 15, rise: 0.2, tread: 0.36, deep: 3.2 };
+/** Handcarts take freight from the stores to the ferry, the fishing boats and the gangway. */
+export const quayCarts = [
+  [[-2.95, -428.85], [-1.3, -433], [-1.7, -442], [0, -446.1], [2.2, -446.65], [4, -446.5], [8, -448], [12, -451], [22, -451.6], [SKIFFS[0], -454]],
+  [[7.8, -430], [6.3, -437], [7.5, -445], [9, -449], [16, -452], [29, -450.2], [SKIFFS[1], -453.9]],
+  [[16, -450.3], [28, -452.3], [46, -451], [61, -451.7], [SKIFFS[2], -454]],
+  [[-100.6, -432.55], [-100, -429], [-94, -428], [-89, -431.8], [-88, -439.5]],
+].map((path) => path.map(([x, z]) => new Vector3(x, QUAY_TOP, z)));
+
 /** Bollards: x, z and size. */
 const BOLLARDS = [
   [1.9, -445.5, 0.78], [5.8, -449, 0.76], [4.25, -454.9, 0.73], [3.55, -452.3, 0.65], ...[17.5, 30, 43, 57, 70].map((x) => [x, -454.8, 0.97]),

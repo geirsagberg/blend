@@ -35,10 +35,20 @@ test("Silt lies against the foot of a railway pier, and less of it out on the op
 });
 
 test("Wheels leave two tracks with a rougher crown between them", () => {
-  const along = Array.from({ length: 40 }, (_, i) => -390 + i);
-  // The middle value, since footpaths cross the lane here and there.
-  const across = (x: number) => along.map((z) => at(x, z).traffic).sort((a, b) => a - b)[along.length / 2];
-  const crown = across(-90), left = Math.max(...[-91.4, -91.1, -90.8, -90.5].map(across)), right = Math.max(...[-89.5, -89.2, -88.9, -88.6].map(across));
-  expect(left).toBeGreaterThan(crown + 40);
-  expect(right).toBeGreaterThan(crown + 40);
+  // Cross the road where the carts pass the mills, before the footpath cuts across it.
+  for (const [x, z] of [[-89.5, -376], [-89.75, -374]]) {
+    const crown = at(x, z).traffic;
+    expect(at(x - .75, z).traffic).toBeGreaterThan(crown + 40);
+    expect(at(x + .75, z).traffic).toBeGreaterThan(crown + 40);
+  }
+});
+
+test("The cart tracks bend towards the last fishing boat and fade at the landing", () => {
+  for (const [x, z] of [[61, -451.95], [64, -452.7]]) {
+    const crown = at(x, z).traffic;
+    expect(at(x, z - .75).traffic).toBeGreaterThan(crown + 40);
+    expect(at(x, z + .75).traffic).toBeGreaterThan(crown + 40);
+  }
+  expect(at(68, -454.75).traffic).toBeLessThan(20);
+  expect(at(68, -453.25).traffic).toBeLessThan(20);
 });

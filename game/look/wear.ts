@@ -1,5 +1,6 @@
 // Seen from above, the streets and the terraces occupy separate halves of one map.
-import { DataTexture, LinearFilter, Vector3 } from "three";
+import { CatmullRomCurve3, DataTexture, LinearFilter, MathUtils, Vector3 } from "three";
+import { quayCarts } from "../places/harbor/harbor";
 import type { Tools } from "../world/city";
 import { dressing, props } from "../world/houses";
 import { GROUND, STREET, route } from "../world/level";
@@ -49,37 +50,68 @@ export function buildWear({ solid, marks, spots, vents, rounds }: Tools) {
     }
   }
 
-  // The wheels wander a little, and press hollows where the rain stands. At a junction they fan out into the crossing road.
+  // Each wheel follows the axle around the bend. The hollows that hold rain outlast the polish on the stones.
+  function cart(points: Vector3[]) {
+    const path = new CatmullRomCurve3(points);
+    const steps = Math.ceil(path.getLength() * 1.5);
+    for (const side of [-.76, .76]) {
+      let prev: Vector3 | undefined;
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps, p = path.getPointAt(t), dir = path.getTangentAt(t);
+        p.x += dir.z * side;
+        p.z -= dir.x * side;
+        if (prev) {
+          const fade = Math.min(1, (i - .5) / 5, (steps - i + .5) / 5);
+          const press = noise(p.x * .16, p.z * .16);
+          stroke(FEET, prev, p, .5 + .24 * press, fade * MathUtils.smoothstep(press, .1, .64) * 230);
+          stroke(WATER, prev, p, .38 + .65 * press, fade * (40 + 215 * press * press));
+        }
+        prev = p;
+      }
+    }
+  }
+
+  const loading = props.filter(({ name }) => /^(entry-(shutter|works)|yard-(cart|crates|coal|barrels|spares))/.test(name))
+    .map(({ place }) => new Vector3(0, 0, 2.5).applyMatrix4(place)).filter((p) => Math.abs(p.y - GROUND) < .3);
   for (const [cx, cz, width, depth] of lanes) {
     const across = width > depth, half = Math.max(width, depth) / 2, edge = Math.min(width, depth) / 2 - .2;
     const at = (s: number, t: number) => new Vector3(cx + (across ? t : s), GROUND, cz + (across ? s : t));
+    // Through traffic on long roads. In a yard the tracks lead only to a loading bay or a stack of goods.
+    if (half >= 15) {
+      const spans = Math.ceil(half / 6);
+      cart(Array.from({ length: spans + 1 }, (_, i) => at((noise(cx + i, cz) - .5) * edge * .55, half * (2 * i / spans - 1))));
+    }
+    for (const stop of loading) {
+      const s = across ? stop.z - cz : stop.x - cx, t = across ? stop.x - cx : stop.z - cz;
+      if (Math.abs(s) > edge + .4 || Math.abs(t) > half) continue;
+      const approach = (t < 0 ? 1 : -1) * Math.min(15, half + Math.abs(t));
+      cart([at(-.27 * s, t + approach), at(0, t + approach * .48), at(s * .36, t + approach * .16), stop]);
+    }
     for (const side of [-1, 1]) {
       const a = at(side * edge, .4 - half), b = at(side * edge, half - .4);
       bank(a, b, .6);
       stroke(WATER, a, b, .83, 125);
-      const wheel = (t: number) => at(side * .78 + .32 * Math.sin((cx + cz + t) * .18), t);
-      for (let t = -half; t < half; t += 3) {
-        const p = wheel(t), q = wheel(Math.min(t + 3, half));
-        const press = noise(p.x * .13, p.z * .13);
-        stroke(FEET, p, q, .45 + .35 * press, 150 + 105 * press);
-        stroke(WATER, p, q, .3 + press, 40 + 215 * press * press);
-      }
       const end = at(0, side * half);
       for (const [mx, mz, mw, md] of lanes) {
         if (across === (mw > md) || Math.abs(end.x - mx) > mw / 2 + .2 || Math.abs(end.z - mz) > md / 2 + .2) continue;
         const turn = across ? mx - cx : mz - cz;
         for (const s of [-1, 1]) {
-          let prev = at(0, turn - side * 6);
-          for (let i = 1; i <= 5; i++) {
-            const t = i / 5, next = at(s * 6 * t * t, turn - side * 6 * (1 - t) ** 2);
-            if (Math.abs(next.x - mx) > mw / 2 && Math.abs(next.z - mz) > md / 2) break;
-            stroke(FEET, prev, next, 1.5, 150);
-            prev = next;
-          }
+          const exit = at(s * 7, turn);
+          if (Math.abs(exit.x - mx) <= mw / 2 && Math.abs(exit.z - mz) <= md / 2)
+            cart([at(0, turn - side * 8), at(s * 1.5, turn - side * 1.5), exit]);
         }
       }
     }
   }
+  // At the goods arches carts cross the siding and pull up at the mouth, clear of the steps.
+  for (const { name, place } of props) if (name.startsWith("yard-arch")) {
+    const at = (x: number, z: number) => new Vector3(x, 0, z).applyMatrix4(place).setY(GROUND);
+    const mouth = at(0, -10.8), road = at(0, -23);
+    const load = loading.filter((p) => Math.abs(p.z - road.z) < 5 && Math.abs(p.x - road.x) > 6 && Math.abs(p.x - road.x) < 26)
+      .sort((a, b) => a.distanceToSquared(mouth) - b.distanceToSquared(mouth))[0];
+    if (load) cart([load, road.clone().lerp(load, .6), at((load.x - mouth.x) * .2, -18), mouth]);
+  }
+  for (const path of quayCarts) cart(path);
 
   for (const at of grates) stroke(WATER, at, at, 1.5, 229);
 
@@ -186,7 +218,7 @@ export function buildWear({ solid, marks, spots, vents, rounds }: Tools) {
     }
   });
 
-  // Carts run down the middle of the quays. Waves wash the edge, and ropes and boots polish it around the bollards.
+  // Waves wash the edge, and ropes and boots polish it around the bollards.
   for (const { center, half, surface } of solid) {
     const at = (x: number, z: number) => new Vector3(center.x + x, center.y + half.y, center.z + z);
     if (surface === "harbor_iron" && Math.abs(center.y - half.y - STREET) < .1) stroke(FEET, at(0, 0), at(0, 0), 1.7, 255);
@@ -196,7 +228,6 @@ export function buildWear({ solid, marks, spots, vents, rounds }: Tools) {
       stroke(WATER, a, b, 1.1, 115);
       bank(a, b, .6);
     }
-    for (const s of [-.78, .78]) stroke(FEET, half.x > half.z ? at(-u, s) : at(s, -v), half.x > half.z ? at(u, s) : at(s, v), .7, 200);
   }
 
   for (const { name, place } of props) {
