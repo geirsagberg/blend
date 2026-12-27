@@ -7,7 +7,7 @@ import { HILL_SHAPES, groundAt, layOutHills } from "./hills";
 import { overlap } from "../movement/overlap";
 import { HOUSE_SHAPES, buildHouses, dressing } from "./houses";
 import { type Box, GROUND, PYLONS, QUAY, STAIR, STREET, TRACK_LENGTH, TUNNELS, WATER, MOUTHS, alongTrack, beams, besideLine, branch, branchBy, fromBranch, oldStreet, orchardLine, route } from "./level";
-import { AMBER, CITRUS, COVER, DANGER, ESTUARY, GRATE, MOSS, PALE, PATCH, RUNOFF, RUST, SALTS, SEVEN, THREE, TRAIN, TWELVE, type Spot, boxAt, matrixAt, random } from "./place";
+import { AMBER, CITRUS, COVER, DANGER, ESTUARY, GRATE, MOSS, PALE, PATCH, RUNOFF, RUST, SALTS, SEVEN, SOOT, THREE, TRAIN, TWELVE, type Spot, boxAt, matrixAt, random } from "./place";
 import { PLACES, placeAt } from "../places";
 import type { Round } from "./people";
 import { SHAPES as COMMON, type Shape } from "./shapes";
@@ -568,12 +568,21 @@ function layOut() {
       if (i % 15 === 4) place("rail-signal", m);
       if (i % 5) return;
       tools.solid.push(boxAt(at.x, at.y - 1.75, at.z, 3.6, 0.9, 3.6, "concrete"));
-      trim("concrete", boxAt(at.x, at.y - 2.1, at.z, 3.6, 0.55, 3.6));
-      trim("limestone", boxAt(at.x, at.y - 2.05, at.z, 3.68, 0.14, 3.68));
+      // Soot and oily water drop from the line onto the cap first, and run over its edge.
+      trim("rail_cap", boxAt(at.x, at.y - 2.1, at.z, 3.6, 0.55, 3.6), boxAt(at.x, at.y - 2.05, at.z, 3.68, 0.14, 3.68));
+      const spill = random(Math.round(at.x * 43 + at.z * 97));
+      for (let side = 0; side < 4; side++) {
+        const a = (side * Math.PI) / 2, long = 1.6 + spill() * 2.6;
+        mark(SOOT, at.x + Math.sin(a) * 1.8, at.y - 2.42, at.z + Math.cos(a) * 1.8, 3.56, 0.6 + spill() * 0.3, a);
+        mark(SOOT, at.x + Math.sin(a), at.y - 2.62 - long / 2, at.z + Math.cos(a), 1.96, long, a);
+      }
       const across = new Vector3(at.z - next.z, 0, next.x - at.x).normalize();
       for (const side of [-1, 1]) {
         const seat = at.clone().addScaledVector(across, side * 1.1);
         trim("steel", boxAt(seat.x, at.y - 1.88, seat.z, 0.68, 0.18, 0.68));
+        // The iron seat rusts, and the cap shows it on the side that is nearest.
+        const flat = Math.abs(across.x) > Math.abs(across.z), way = Math.sign(side * (flat ? across.x : across.z));
+        mark(RUST, flat ? at.x + way * 1.8 : seat.x, at.y - 2.42, flat ? seat.z : at.z + way * 1.8, 0.8, 0.52, flat ? way * Math.PI / 2 : way > 0 ? 0 : Math.PI);
       }
       const foot = pier("boards", at.x, at.y - 2.5, at.z, 2);
       put("rail-foot", { x: at.x, y: foot, z: at.z });

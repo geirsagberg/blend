@@ -625,6 +625,12 @@ ${LEAVES}  #ifndef NO_DISCARD
     float off11 = abs(at11.x - .5 + .22 * (noise(vec3(down11 * 2.6, own11 * 3., 5.)) - .5)), wide11 = mix(.13, .30, smoothstep(0., .5, down11));
     mark11 = vec4(mix(vec3(.105, .058, .033), vec3(.066, .042, .029), thread11), .9 * smoothstep(wide11, wide11 * .15, off11) * smoothstep(.18, .62, thread11) * smoothstep(1., .25, down11));
   }
+  if (floor(cell11) == vec2(3., 3.)) {
+    // Soot that rain has washed over an edge: a black curtain, with threads that hang down unlike each other.
+    float down11 = 1. - at11.y, own11 = (vWorld.x + vWorld.z) * .9;
+    float thread11 = noise(vec3(at11.x * 7., down11 * .6, own11)) * .75 + noise(vec3(at11.x * 23., down11 * 1.2, own11)) * .25;
+    mark11 = vec4(.027, .025, .023, .8 * smoothstep(1., .0, down11 / (.15 + 1.4 * thread11)) * smoothstep(1., .7, down11) * smoothstep(0., .06, min(at11.x, 1. - at11.x)));
+  }
   if (mark11.a < .12 + .76 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))))) discard;
   diffuseColor.rgb = mark11.rgb * .8;
 #elif KIND == 12
