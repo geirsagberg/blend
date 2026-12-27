@@ -277,7 +277,7 @@ export function createSound<C extends Context>(context: C) {
     ease(froth.level, 0.15 * falling * falling * (0.85 + 0.15 * Math.sin(at * 2.1 + 1) * Math.sin(at * 0.73)), 0.2);
     ease(froth.frequency, 900 + 1100 * falling, 0.2);
     for (const water of [roar, froth]) ease(water.pan, pan(p, fall) * 0.6, 0.2);
-    const [tub, washed] = nearestOf(tubs, p.position, 12);
+    const [tub, washed] = nearestOf(tubs, p.position, 18);
     ease(taps.level, 0.34 * washed ** 1.5 * (0.8 + 0.2 * Math.sin(at * 5.7) * Math.sin(at * 2.9)), 0.2);
     ease(taps.frequency, 1900 + 250 * Math.sin(at * 3.7) * Math.sin(at * 1.3), 0.1);
     ease(taps.pan, pan(p, tub) * 0.7, 0.2);
@@ -395,7 +395,7 @@ export function createSound<C extends Context>(context: C) {
       synth.burst({ at: at + 0.24, type: "bandpass", from: 1300, to: 520, q: 1.3, length: 0.4, attack: 0.07, gain: 0.55 * washed, pan: side, out: near });
     }
     // Wet cloth fills with wind and snaps.
-    const [sheet, blown] = nearestOf(sheets, p.position, 15);
+    const [sheet, blown] = nearestOf(sheets, p.position, 22);
     if (blown > 0.12 && at > nextSnap) {
       nextSnap = at + 0.5 + synth.random() * 1.7;
       const side = pan(p, sheet) * 0.8;
