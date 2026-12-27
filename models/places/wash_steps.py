@@ -18,6 +18,21 @@ def edge(d, out):
     return (31.6 + d * cos(TURN) + out * sin(TURN), 126.5 + d * sin(TURN) - out * cos(TURN))
 
 
+# Lamps hang inside the wide arch, so that it glows towards the leap when the sky is dark. wash-steps.ts lights the same spots.
+PENDANTS = [(*edge(d, -1.5), 18.9) for d in (3.4, 8.6, 13.8)]
+
+
+def lit(p):
+    """The warmth of the hanging lamps on a model."""
+    p.at()
+    for x, y, z in PENDANTS:
+        p.emit((x, y, z), 8.5, 1.5)
+    # The hall under the floor gets its light from the lanterns on the piers.
+    for d in (2.2, 15):
+        x, y = edge(d, -1)
+        p.emit((x, y, 7.2), 8, 1.3)
+
+
 def low_wall(p, a, b, z, high=1.1):
     """Iron balustrade on flanged feet with a polished top rail."""
     dx, dy = b[0] - a[0], b[1] - a[1]
@@ -103,6 +118,7 @@ def hall():
         p.box((x, -2.66, 11.87), (.28, 5.3, .46), "girder")
     p.box((SPAN / 2, -5.25, 11.8), (SPAN, .34, .6), "girder")
     p.box((SPAN / 2, -5.25, 11.52), (SPAN, .45, .1), "steel")
+    lit(p)
     return p.build()
 
 
@@ -135,7 +151,7 @@ def paving():
     kit.PALETTE.update(dict.fromkeys(colors + ["wash_mend", "wash_grout"], "#456468"))
     border = [edge(0, 5.5), edge(SPAN, 5.5), (44.66, 115), (50.4, 115), (50.4, 116.7),
               (46.95, 116.7), (46.95, 141), (30.6, 141), (30.6, 126.5), FRONT]
-    slab(p, border, 12.1, 12.993, "wash_grout")
+    slab(p, border, 12.1, 12.998, "wash_grout")
     for j in range(376, 470):
         y = j * .3
         row = cut(cut(border, 1, y + .004, 1), 1, y + .296, -1)
@@ -153,9 +169,9 @@ def paving():
                 a, b, c, d = rim
                 k = rng.uniform(.05, .24)
                 rim = [(a[0] + k*(b[0]-a[0]), a[1] + k*(b[1]-a[1])), b, c, d, (a[0]+.08*(d[0]-a[0]), a[1]+.08*(d[1]-a[1]))]
-            z = 13 + rng.uniform(-.0015, .002)
+            z = 13 + rng.uniform(0, .001)
             n = len(rim)
-            p.add([(a, b, 12.992) for a, b in rim] + [(a + (x+.15-a)*.024, b + (y+.15-b)*.024, z) for a, b in rim],
+            p.add([(a, b, 12.9988) for a, b in rim] + [(a + (x+.15-a)*.06, b + (y+.15-b)*.06, z) for a, b in rim],
                   [tuple(range(n, 2*n))] + [(k, (k+1)%n, n+(k+1)%n, n+k) for k in range(n)], mat)
     # The gallery lip folds over the exposed edge.
     p.at(*FRONT, rz=TURN)
@@ -195,6 +211,12 @@ def rooms():
                           (32.4, 133.3, 7.12, pi/2), (37.4, 139.2, 7.1, 0), (45.4, 140, -20.6, -pi/2)):
         lantern(p, x, y, z, turn)
         p.emit((x + .56*sin(turn), y - .56*cos(turn), z), 3.5, 2)
+    for x, y, z in PENDANTS:
+        p.at(x, y, z)
+        p.tube([(0,0,3.5), (0,0,.42)], .02, "iron", 6)
+        p.tube([(0,0,h) for h in (.44, .36, .22, .04, 0)], [.05, .1, .2, .42, .43], "riveted", 20, caps=False)
+        p.tube([(0,0,h) for h in (.16, .02, -.1, -.15)], [.1, .15, .1, .03], "baths_lamp", 14)
+    lit(p)
     return p.build()
 
 

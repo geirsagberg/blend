@@ -263,6 +263,11 @@ function layOut(tools: Tools) {
   put("entry-home-1", { x: 45.39, y: FLOOR, z: FRONT, turn: -Math.PI / 2, scale: .94 });
   for (const [x, y, z] of [[44.84, 15.74, FRONT], [37.4, 16.15, -138.64], [32.96, 15.94, -133.3], [31.6, 16.32, -125.14], [44.84, 16.2, BACK], [44.84, 7.24, FRONT], [32.96, 7.12, -133.3], [37.4, 7.1, -138.64], [44.84, -20.6, BACK]]) light(x, y, z, 10, AMBER, x < 38 ? 1.25 : 2.3);
   tools.pool(34.7, 16, -137.8, 8, AMBER, 2);
+  // The hanging lamps inside the wide arch.
+  for (const along of [3.4, 8.6, 13.8]) {
+    const { x, z } = FROM.clone().addScaledVector(ACROSS, along / ACROSS.length()).addScaledVector(OUT, -1.5);
+    light(x, 18.8, z, 13, AMBER, 2.2);
+  }
   light(40, 9.5, -122, 16, AMBER, 1.2);
   light(40, 9.5, -136, 16, AMBER, 1.2);
   light(48.5, 4, -138, 12, PALE, 1);
