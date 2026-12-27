@@ -284,5 +284,13 @@ export const baths: Place = {
     // Trees on the walls and up the hill.
     for (let i = 0; i < 26; i++) put("tree", { x: X + 13 + roll() * 5, y: STREET + 5.2, z: Z - 33 - i * 1.8, turn: roll() * 6, scale: 0.75 + roll() * 0.4 });
     for (const [x, y, n, scale] of [[20.2, 7.6, -8.4, 1.35], [23, 7.6, -14, 1.1], [21, 7.6, -21, 1.3]]) put("tree", { x: X + x, y: STREET + y, z: Z - n, turn: roll() * 6, scale });
+    // The gardener plants in rows across the beds, and leaves a path of bare earth between them.
+    for (const [x0, x1, top, from, to] of [[19.9, 25.6, 7.7, -39, -6], [13.4, 19.6, 5.4, 32, 78]]) {
+      for (let n = from; n < to; n += 2.7) for (let x = x0 + roll() * 0.5; x < x1; x += 1.25 + roll() * 0.7) {
+        if (roll() < 0.18) continue;
+        const kind = roll();
+        put(kind < 0.62 ? "bush" : kind < 0.85 ? "baths-shrub" : "baths-bloom", { x: X + x, y: STREET + top - 0.04, z: Z - n - roll() * 0.4, turn: roll() * 6, scale: (kind < 0.62 ? 0.75 : 0.6) + roll() * 0.4 });
+      }
+    }
   },
 };

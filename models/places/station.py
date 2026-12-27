@@ -461,6 +461,13 @@ def kiosk():
     for k in (-1.5, -.5, .5, 1.5):
         p.box((x1 + .32, 4.1 + k * .56, FLOOR + 1.62), (.05, .05, 1.16), "station_iron")
     p.box((x1 + .32, 4.1, FLOOR + 1.86), (.04, 1.7, .04), "station_iron")
+    # Paneling to the height of a desk, and a blind half drawn, so that the light falls in between.
+    p.box((x1 + .065, 4.1, FLOOR + 1.2), (.02, 1.66, .34), "wood")
+    p.box((x1 + .3, 4.1, FLOOR + 2.09), (.02, 1.68, .24), "station_stone")
+    p.box((x1 + .3, 4.1, FLOOR + 1.965), (.035, 1.68, .025), "station_seam")
+    # The clerk's coat and cap hang by the rack.
+    p.box((x1 + .1, 4.72, FLOOR + 1.64), (.07, .26, .46), "station_seam")
+    p.box((x1 + .1, 4.72, FLOOR + 1.9), (.09, .16, .07), "shutter")
     for k in range(6):
         p.box((x1 + .12, 3.4 + k * .16, FLOOR + 1.72), (.12, .02, .5), "wood")
         p.box((x1 + .12, 3.8, FLOOR + 1.47 + k * .1), (.12, .82, .015), "wood")
