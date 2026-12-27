@@ -720,7 +720,8 @@ function layOut() {
     if (high < 1.5) {
       trim("slab", boxAt(center.x, top, center.z, wide, 0.3, deep));
       trim("concrete", boxAt(center.x, top - 0.3, center.z, wide - 0.3, high - 0.3, deep - 0.3));
-      for (let z = center.z - half.z + 1.5; z < center.z + half.z; z += 7.2) pier("concrete", center.x, top - 1, z, 1);
+      // The landing is short and rests on the walls beside it.
+      if (deep > 7.2) for (let z = center.z - half.z + 1.5; z < center.z + half.z; z += 7.2) pier("concrete", center.x, top - 1, z, 1);
       continue;
     }
     trim("slab", boxAt(center.x, top, center.z, wide + 0.6, 0.35, deep));
