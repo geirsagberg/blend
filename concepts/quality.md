@@ -8,19 +8,19 @@ Edit freely. A number under **Geir** counts instead of the average, and a new ro
 
 | | What | Score | Astra | Neon | Geir | Worst flaw | Next step | State |
 | --: | --- | --: | --: | --: | --: | --- | --- | --- |
-| 1 | Stairs, railings and ledges | 2 | | 2 | | The railing at the tunnel clips the kerb; handrails on the ship lack brackets | Brackets, and rails cut to fit | reworked |
-| 2 | Station | 2 | | 2 | | The platform is bare and flat | Joints, wear and signs of the crowd | reworked |
+| 1 | Stairs, railings and ledges | 2 | | 2 | | Neither flaw from the last review was found again | A new review | reworked |
+| 2 | Station | 2 | | 2 | | The far platform is bare | Signs of the crowd | reworked |
 | 3 | Hillside homes | 2 | | 2 | | From the train the slope reads as one repeated grid of lit boxes | Break the grid, and give the rooms depth | reworked |
-| 4 | Plants, bushes and hillsides up close | 2 | | 2 | | Leaves are flat polygons, and the soil is smeared | Leaves with veins and thin edges; sharper soil | reworked |
+| 4 | Plants, bushes and hillsides up close | 2 | | 2 | | Leaves have hard, angular edges up close | Rounder leaves near the paths | reworked |
 | 5 | Where things meet: walls, ground, rocks, undersides | 2.5 | 3 | 2 | | Bare earth in the wedge between the garden walls looks unfinished | Planting, stones and steps in leftover corners | reworked |
-| 6 | Sea and still water | 2.5 | 3 | 2 | | Parallel ripples in the mud are too regular | Break up the ripples | reworked |
+| 6 | Sea and still water | 2.5 | 3 | 2 | | The mud's ripples were broken up after this score | A new review | reworked |
 | 7 | Terraces and football pitch | 2.5 | 3 | 2 | | Flat turf and empty decks | Wear, drains, things people use | |
 | 8 | Steam mains and pipes | 3 | 4 | 2 | | The tunnel main looks new against old masonry | Soot and rust on the mains | reworked |
-| 9 | Orchards | 3 | 4 | 2 | | Identical black runoff stains repeat on neighboring planters | Vary the stains | reworked |
+| 9 | Orchards | 3 | 4 | 2 | | The planters' stains were varied after this score | A new review | reworked |
 | 10 | Paving, kerbs and drains | 3 | 4 | 2 | | Wide streets meet the walls with hardly any kerb or drain; the new gutters are too clean | Kerbs along the wide streets, and silt in the gutters | reworked |
 | 11 | Weir | 3 | | 3 | | Dark rock and cyan water stand in too regular stripes along the crest | A white, broken lip, and uneven strands | reworked |
-| 12 | Roofs | 3 | | 3 | | Chimneys stand on the felt without a step or flashing | Lead flashing around every chimney | reworked |
-| 13 | Harbor | 3 | | 3 | | Dark blocks with bright seams on the west quay, and a hard-edged puddle on the deck | Softer puddles, and a worn quay edge | reworked |
+| 12 | Roofs | 3 | | 3 | | The felt is bare between the chimneys | Things a roof collects: aerials, buckets, a loose board | reworked |
+| 13 | Harbor | 3 | | 3 | | Dark blocks with bright seams on the west quay | A worn quay edge | reworked |
 | 14 | Elevated railway and piers | 3 | | 3 | | Piers lack grime and do not blend into the ground | Grime and dirt at the foot of every pier | reworked |
 | 15 | Plain houses in the lower city | 3 | 3 | | | Roof shapes and window spacing repeat | More roof shapes, and bays of different widths | reworked |
 | 16 | Open ground of the lower city | 3 | 3 | | | Wide paving is empty and evenly clean, and loading yards look alike | Wear, spills and work in progress | reworked |
