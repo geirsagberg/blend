@@ -176,21 +176,25 @@ const saw = (wide: number, eaves: number, deep: number): Shape[] =>
     const long = deep / 3;
     return [part("zinc", 0, eaves + 1.45, -(i + 0.5) * long, wide, 0.16, Math.hypot(long, 2.9), -Math.atan2(2.9, long)), part("steel", 0, eaves + 1.4, -i * long - 0.1, wide, 2.8, 0.2)];
   });
-const parapet = (wide: number, eaves: number, deep: number): Shape[] => [
+/** A flat roof: its walls, two skylights and a great stack on one side. Where the stack stands on the right, there is a water tank too. */
+const parapet = (wide: number, eaves: number, deep: number, stack: -1 | 1): Shape[] => [
+  ...[-0.27, -0.02].map((x) => part("lead", x * wide, eaves + 0.45, -3, 3.1, 0.9, 1.3)),
+  part("brick", stack * wide * 0.4, eaves + 2.5, -deep * 0.86, 1.8, 5, 0.9),
+  ...(stack > 0 ? [part("timber", wide * 0.2, eaves + 3.9, -deep * 0.35, 3, 2.6, 3)] : []),
   ...[-1, 1].map((s) => part("slab", s * (wide / 2 - 0.2), eaves + 0.46, -deep / 2, 0.42, 0.92, deep)),
   ...[0.2, deep - 0.2].map((z) => part("slab", 0, eaves + 0.46, -z, wide - 0.8, 0.92, 0.42)),
 ];
 const WALK = 10.2;
 const shapes: Record<string, Shape[]> = {
   "market-street-arches": [...ridge(7.5, 14.9, 5.2, 15, 17), ...ridge(-7.5, 14.9, 4.2, 15, 17)],
-  "market-street-works": parapet(20.5, 32, 17),
+  "market-street-works": parapet(20.5, 32, 17, -1),
   "market-street-pottery": [...ridge(-5.9, 5.2, 2.7, 11.4, 8.6), ...ridge(0.6, 7.8, 4.3, 11.4, 8.6), ...ridge(6.5, 4, 2.5, 11.4, 8.6)],
   "market-street-house-a": [...ridge(-11 + 6.38, 12.76, 5.36, 24, 17), ...ridge(11 - 4.62, 9.24, 3.33, 24, 17)],
-  "market-street-house-b": parapet(23, 41, 17),
+  "market-street-house-b": parapet(23, 41, 17, -1),
   "market-street-house-c": saw(18, 14.5, 17),
   "market-street-house-d": ridge(0, 21, 6.72, 26, 17),
-  "market-street-house-e": parapet(24, 19.5, 17),
-  "market-street-house-f": parapet(23, 40, 17),
+  "market-street-house-e": parapet(24, 19.5, 17, 1),
+  "market-street-house-f": parapet(23, 40, 17, 1),
   "market-street-house-g": saw(22, 21, 17),
   "market-street-main": [part("ceramic", 0, 0, 0, 6, 1.8, 1.7)],
   "market-street-rise": [part("ceramic", 0, 4, 0, 1.8, 9.6, 1.8), part("ceramic", 1.4, 0, 0, 1.2, 1.8, 1.7)],

@@ -40,6 +40,10 @@ PALETTE |= {
     "pewter": "#6f6a62",
     "ashlar_wet": "#7a7567",
     "apple": "#9c2f1c",
+    "tar": "#2b2521",
+    "tar_red": "#5a2a22",
+    "tar_pale": "#4c4036",
+    "lead": "#4a4f55",
 }
 
 
@@ -301,9 +305,75 @@ def course(part, w, z, high=0.3, out=0.16, mat="stone_dark"):
     part.box((0, 0.1 - out / 2, z), (w + out, 0.3 + out, high), mat)
 
 
+def felted(part, w, h, d, seed):
+    """Tarred felt laid in strips that lap, turned up the walls under lead, with what a flat roof needs: outlets, skylights, a hatch and boards to walk on."""
+    rng = random.Random(seed + 500)
+    part.box((0, d / 2, h - 0.1), (w - 0.2, d - 0.2, 0.2), "tar")
+    inner = w - 0.8
+    count = round(inner / 1.05)
+    each = inner / count
+    for i in range(count):
+        x = -inner / 2 + (i + 0.5) * each
+        mat = rng.choices(("tar", "tar_pale"), (3, 1))[0]
+        cut = rng.uniform(d * 0.25, d * 0.75)
+        for a, b, up in ((0.4, cut + 0.12, 0.018), (cut, d - 0.4, 0.012)):
+            part.box((x + 0.03, (a + b) / 2, h + up / 2 + i % 2 * 0.005), (each + 0.08, b - a, up), mat)
+    for _ in range(7):  # patches, with tar around their edges
+        x, y, a, b = rng.uniform(-0.4, 0.4) * w, rng.uniform(1.4, d - 1.4), rng.uniform(0.4, 1.3), rng.uniform(0.4, 0.9)
+        part.at(x, y, h + 0.026, rz=rng.uniform(-0.2, 0.2))
+        part.box((0, 0, 0), (a + 0.16, b + 0.16, 0.012), "ink")
+        part.box((0, 0, 0.006), (a, b, 0.014), rng.choice(("tar_pale", "tar", "tar_red")))
+        part.at()
+    for s in (-1, 1):
+        part.box((s * (w / 2 - 0.43), d / 2, h + 0.13), (0.05, d - 0.8, 0.26), "lead")
+        part.box((s * (w / 2 - 0.52), d / 2, h + 0.03), (0.2, d - 0.8, 0.03), "lead")
+        y = 0.43 if s < 0 else d - 0.43
+        part.box((0, y, h + 0.13), (w - 0.8, 0.05, 0.26), "lead")
+        part.box((0, y - s * 0.09, h + 0.03), (w - 0.8, 0.2, 0.03), "lead")
+        # Rain leaves through a grating in each back corner.
+        part.tube([(s * (w / 2 - 0.85), d - 0.85, h + 0.02), (s * (w / 2 - 0.85), d - 0.85, h + 0.05)], 0.2, "lead", 14, smooth=False)
+        for k in range(6):
+            a = TAU * k / 6
+            part.tube([(s * (w / 2 - 0.85) + 0.12 * math.cos(a), d - 0.85 + 0.12 * math.sin(a), h + 0.03), (s * (w / 2 - 0.85) + 0.05 * math.cos(a), d - 0.85 + 0.05 * math.sin(a), h + 0.2), (s * (w / 2 - 0.85), d - 0.85, h + 0.22)], 0.012, "iron", 5)
+    # Skylights on kerbs, one with a pane propped open. `market-street.ts` has the same numbers.
+    for n, x in enumerate((-0.27 * w, -0.02 * w)):
+        y = 3
+        part.box((x, y, h + 0.17), (3.1, 1.9, 0.34), "lead")
+        for s in (-1, 1):
+            quad = [(x - 1.5, y + s * 0.9, h + 0.34), (x + 1.5, y + s * 0.9, h + 0.34), (x + 1.5, y, h + 0.95), (x - 1.5, y, h + 0.95)]
+            part.add(quad, [(0, 1, 2, 3)[::-s]], "amber_dim" if n == seed % 2 else "pane")
+            for k in range(6):
+                bx = x - 1.5 + 0.6 * k
+                part.beam((bx, y + s * 0.92, h + 0.36), (bx, y, h + 0.98), 0.05, "iron")
+            part.add([(x + s * 1.49, y - 0.9, h + 0.34), (x + s * 1.49, y + 0.9, h + 0.34), (x + s * 1.49, y, h + 0.95)], [(0, 1, 2)[::s]], "lead")
+        part.box((x, y, h + 0.98), (3.1, 0.16, 0.06), "lead")
+    # The hatch, and boards from it past the skylights and along the roof.
+    x = 0.27 * w
+    part.box((x, 2.4, h + 0.13), (1.1, 1.3, 0.26), "lead")
+    part.box((x, 2.4, h + 0.29), (1.2, 1.4, 0.06), "timber")
+    for s in (-1, 1):
+        part.box((x + s * 0.35, 2.4, h + 0.33), (0.08, 1.3, 0.03), "iron")
+    part.tube([(x - 0.12, 1.85, h + 0.32), (x - 0.12, 1.85, h + 0.39), (x + 0.12, 1.85, h + 0.39), (x + 0.12, 1.85, h + 0.32)], 0.015, "iron", 5)
+    for long, at in ((w * 0.62, (-0.04 * w, 4.7, 0)), (d - 6.6, (0.27 * w, (d + 3.0) / 2, math.pi / 2))):
+        part.at(at[0], at[1], h, rz=at[2])
+        for y in (-0.22, 0, 0.22):
+            for k in range(int(long / 2.4)):
+                part.box((-long / 2 + 1.2 + k * 2.4 + rng.uniform(-0.03, 0.03), y, 0.095), (2.36, 0.17, 0.035), "oak_worn")
+        for k in range(int(long / 1.2) + 1):
+            part.box((-long / 2 + 0.05 + k * 1.2, 0, 0.055), (0.09, 0.66, 0.05), "timber")
+        part.at()
+    # Pipes and cowls stand along the back wall.
+    for k in range(3 + seed % 2):
+        x, high = -w * 0.1 + k * 1.15 + rng.uniform(-0.2, 0.2), rng.uniform(0.7, 1.5)
+        y = d - 1.2
+        part.tube([(x, y, h), (x, y, h + 0.08)], 0.22, "lead", 12, smooth=False)
+        part.tube([(x, y, h), (x, y, h + high)], 0.085, "iron" if k % 2 else "lead", 10)
+        part.tube([(x, y, h + high), (x, y, h + high + 0.05), (x, y, h + high + 0.17)], [0.19, 0.2, 0.04], "iron", 10, smooth=False)
+
+
 def flat_roof(part, w, h, d, seed=0, tank=False):
     rng = random.Random(seed)
-    part.box((0, d / 2, h - 0.1), (w - 0.2, d - 0.2, 0.2), "shingle")
+    felted(part, w, h, d, seed)
     for s in (-1, 1):
         part.box((s * (w / 2 - 0.2), d / 2, h + 0.4), (0.42, d, 0.8), "brick")
         part.box((s * (w / 2 - 0.2), d / 2, h + 0.86), (0.6, d + 0.2, 0.14), "stone_dark")
@@ -311,7 +381,9 @@ def flat_roof(part, w, h, d, seed=0, tank=False):
         part.box((0, y, h + 0.4), (w - 0.8, 0.42, 0.8), "brick")
         part.box((0, y, h + 0.86), (w - 0.6, 0.6, 0.14), "stone_dark")
     for i in range(2 + seed % 2):
-        x, y = rng.uniform(-w * 0.35, w * 0.35), rng.uniform(d * 0.35, d * 0.8)
+        x, y = rng.uniform(-w * 0.35, w * 0.18), rng.uniform(d * 0.38, d * 0.78)
+        for s in (-1, 1):
+            part.box((x, y + s * 0.5, h + 0.12), (1.0 + (2 + i % 2) * 0.42, 0.14, 0.22), "lead")
         chimney(part, x, y, h, rng.uniform(2.2, 3.6), 2 + i % 2)
     # The front rises to a step in the middle, or at one end, and a great stack stands at the back.
     x, wide, rise = rng.choice((0, -w * 0.28, w * 0.28)), w * rng.uniform(0.26, 0.4), rng.uniform(1.0, 2.2)
