@@ -207,17 +207,22 @@ export async function drawBaths(): Promise<Drawing> {
       vertexShader: "out vec3 vAt; out float vDeep; void main() { vAt = position; vec4 v = viewMatrix * vec4(position, 1.); vDeep = -v.z; gl_Position = projectionMatrix * v; }",
     }),
   );
+  const frustum = new THREE.Frustum();
+  const proj = new THREE.Matrix4();
+  const reach = new THREE.Box3(new THREE.Vector3(X0 - 26, STREET - 15, Z0 - 26), new THREE.Vector3(X1 + 26, Math.max(WATER_TOP, GLASS + 7), Z1 + 26));
+  let seen = true;
   return {
     world: new THREE.Group().add(water, floats()),
     air: mist,
-    update(_, eye) {
+    update(_, eye, camera) {
       const away = Math.hypot(eye.x - (X0 + X1) / 2, eye.z - (Z0 + Z1) / 2);
       // The ripples cost time, so they fade out where they are hard to see: from far away, and from the railway above.
       const bright = THREE.MathUtils.clamp((85 - away) / 20, 0, 1) * THREE.MathUtils.clamp((4 - eye.y) / 8, 0, 1);
       shared.uPoolGlass.value.y = bright;
+      seen = bright > 0 && (!camera || frustum.setFromProjectionMatrix(proj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)).intersectsBox(reach));
     },
     ahead(renderer) {
-      if (shared.uPoolGlass.value.y > 0) light.draw(renderer);
+      if (seen) light.draw(renderer);
     },
   };
 }

@@ -130,7 +130,7 @@ export async function buildWorld() {
       birds.update(time);
       houses.update(eye);
       still.update(eye);
-      for (const place of places) place.update?.(time, eye);
+      for (const place of places) place.update?.(time, eye, camera);
       plumes.update(time, eye);
       chooseLamps(all, eye);
     },

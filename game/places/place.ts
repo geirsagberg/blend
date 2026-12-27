@@ -1,5 +1,5 @@
 // What a place tells the rest of the city about itself.
-import type { Object3D, Vector3, WebGLRenderer } from "three";
+import type { Camera, Object3D, Vector3, WebGLRenderer } from "three";
 import type { Surface } from "../look/surface";
 import type { Mood, WeatherName } from "../look/weather";
 import type { Tools } from "../world/city";
@@ -57,4 +57,4 @@ export type Place = {
 };
 
 /** What a place draws itself. `world` is lit and solid to look at. `air` holds steam, spray and other things to see through. `ahead` draws pictures that the world shows, before the world itself. */
-export type Drawing = { world?: Object3D; air?: Object3D; update?(time: number, eye: Vector3): void; ahead?(renderer: WebGLRenderer): void };
+export type Drawing = { world?: Object3D; air?: Object3D; update?(time: number, eye: Vector3, camera?: Camera): void; ahead?(renderer: WebGLRenderer): void };
