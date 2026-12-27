@@ -137,6 +137,7 @@ export const COMMON: Record<string, Surface> = {
   skin: { map: "leather", tile: 0.045, color: "#b27a58", rough: 0.6, bump: 0.32 },
   skin_dark: { color: "#7a4d3a", rough: 0.55 },
   nail: { color: "#c49273", rough: 0.35 },
+  burlap: { map: "cloth", tile: 0.11, color: "#786446", rough: 0.95, bump: 1.1, stain: 0.3 },
   jacket: { ...woven, color: "#33313a" },
   trousers: { ...woven, color: "#3f434d" },
   indigo: { ...woven, color: "#2c3057" },

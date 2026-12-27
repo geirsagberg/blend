@@ -8,13 +8,29 @@ import random
 
 from houses import PALETTE, TAU, hoop
 from kit import Part, rounded_path
+from mathutils import Vector
 from places.market_street import barrel
 
 PALETTE |= {
     "soot": "#26231f",
     "canvas_moss": "#434831",
+    "burlap": "#7d6a4a",
     "canvas_red": "#5a1c20",
 }
+
+
+def flange(part, a, b, r, bolts=8):
+    """A bolted joint around a pipe of radius `r`: two rings face to face, with a gasket between them."""
+    a, b = Vector(a), Vector(b)
+    way = (b - a).normalized()
+    side = way.orthogonal().normalized()
+    up = way.cross(side)
+    part.tube([a, a + way * 0.006, b - way * 0.006, b], [r * 0.98, r * 1.24, r * 1.24, r * 0.98], "collar", 20, caps=False, smooth=False)
+    middle = a.lerp(b, 0.5)
+    part.tube([middle - way * 0.008, middle + way * 0.008], r * 1.255, "soot", 20, smooth=False)
+    for i in range(bolts):
+        at = (side * math.cos(TAU * i / bolts) + up * math.sin(TAU * i / bolts)) * r * 1.12
+        part.tube([a + at - way * 0.018, b + at + way * 0.018], 0.018, "iron", 6)
 
 
 def crate(part, x, y, z, size, turn=0.0):
@@ -77,6 +93,38 @@ def wheel(part, x, y, r):
         part.beam((x, y, r), (x, y + r * math.cos(a), r + r * math.sin(a)), 0.045, "wood")
 
 
+def sack(part, x, y, z, turn, lean, seed, mat="burlap"):
+    """A full sack that lies on its side, tied at the neck. Its corners stick out and its middle has settled."""
+    rng = random.Random(seed)
+    w, d, h = 0.27 * rng.uniform(0.92, 1.1), 0.42 * rng.uniform(0.92, 1.08), 0.19 * rng.uniform(0.9, 1.15)
+    part.at(x, y, z, rz=turn, rx=lean)
+    rows, sides, verts, uvs = 14, 18, [], []
+    for i in range(rows + 1):
+        t = i / rows
+        # A blunt bottom, a full belly, then the neck and the frill above the string.
+        if t < 0.14:
+            full = 0.45 + 0.55 * math.sqrt(t / 0.14)
+        elif t < 0.58:
+            full = 1
+        elif t < 0.86:
+            full = 0.24 + 0.76 * (0.5 + 0.5 * math.cos(math.pi * (t - 0.58) / 0.28))
+        else:
+            full = 0.24 + 1.8 * (t - 0.86)
+        wide, high = full, min(1, full * 1.05)
+        for j in range(sides):
+            a = TAU * j / sides
+            c, s = math.cos(a), math.sin(a)
+            pucker = 1 + 0.07 * math.sin(a * 6 + seed) * max(0, (t - 0.55) / 0.35)
+            lump = 1 + 0.05 * math.sin(3 * a + 5 * t + seed) + 0.04 * math.sin(9 * t + 2 * a)
+            px = w * wide * abs(c) ** 0.75 * (1 if c > 0 else -1) * pucker * lump
+            pz = h * high * abs(s) ** 0.8 * (1 if s > 0 else -0.75) * pucker * lump
+            verts.append((px, -d + 2 * d * t, pz + h * 0.75 - 0.25 * max(0, t - 0.7)))
+            uvs.append((a * w, 2 * d * t))
+    part.add(verts, [(i * sides + j, i * sides + (j + 1) % sides, (i + 1) * sides + (j + 1) % sides, (i + 1) * sides + j) for i in range(rows) for j in range(sides)] + [tuple(range(sides))[::-1]], mat, True)
+    part.tube([(0, d * 0.70, h * 0.58), (0, d * 0.75, h * 0.56)], w * 0.25, "rope", 8)
+    part.at()
+
+
 def cart():
     """A handcart that rests on its shafts, with sacks and a crate under a sheet of canvas."""
     part = Part("yard_cart")
@@ -88,8 +136,8 @@ def cart():
     part.box((0, -1.0, 0.52), (1.4, 0.09, 0.09), "iron")
     for k in range(5):
         part.box((-0.48 + k * 0.24, -0.95, 0.8), (0.22, 2.0, 0.05), "wood")
-    for x, y, z, r in ((-0.25, -0.5, 1.02, 0.36), (0.28, -0.7, 1.0, 0.34), (0.0, -0.6, 1.32, 0.33), (-0.1, -1.4, 0.98, 0.32)):
-        part.blob((x, y, z), (r, r * 1.25, r * 0.6), "canvas_moss", bumps=0.08, freq=3, seed=int(r * 100), rings=6, sides=10)
+    for x, y, z, turn, lean, seed in ((-0.29, -0.5, 0.83, 0.08, 0, 1), (0.27, -0.55, 0.83, -0.12, 0, 2), (-0.02, -0.52, 1.06, 0.2, 0.05, 3), (-0.24, -1.42, 0.83, 3.0, 0, 4), (0.28, -1.38, 0.83, 3.3, 0, 5)):
+        sack(part, x, y, z, turn, lean, seed)
     return part.build()
 
 
@@ -100,17 +148,17 @@ def spares():
         part.box((x, -0.85, 0.06), (0.16, 1.7, 0.12), "wood")
         part.box((x, -1.68, 0.2), (0.12, 0.12, 0.24), "wood")
     for y, z in ((-0.35, 0.37), (-0.87, 0.37), (-1.39, 0.37), (-0.61, 0.82), (-1.13, 0.82)):
-        part.tube([(-1.75, y, z), (1.75, y, z)], 0.25, "glazed", 12, caps=False)
+        part.tube([(-1.75, y, z), (1.75, y, z)], 0.25, "glazed", 20, caps=False)
         part.tube([(-1.7, y, z), (1.7, y, z)], 0.2, "soot", 10)
-        part.tube([(1.55, y, z), (1.78, y, z)], 0.285, "collar", 12, caps=False, smooth=False)
+        flange(part, (1.62, y, z), (1.74, y, z), 0.25)
     return part.build()
 
 
 def run():
     """A steam main along a wall, 4 m of it on an iron saddle."""
     part = Part("yard_run")
-    part.tube([(-2, -0.55, 0.75), (2, -0.55, 0.75)], 0.3, "glazed", 12, caps=False)
-    part.tube([(-0.1, -0.55, 0.75), (0.1, -0.55, 0.75)], 0.36, "collar", 12, caps=False, smooth=False)
+    part.tube([(-2, -0.55, 0.75), (2, -0.55, 0.75)], 0.3, "glazed", 20, caps=False)
+    flange(part, (-0.07, -0.55, 0.75), (0.07, -0.55, 0.75), 0.3)
     part.tube([(-2, -0.16, 1.3), (2, -0.16, 1.3)], 0.07, "iron", 6, caps=False)
     part.box((0, -0.5, 0.24), (0.16, 0.5, 0.48), "iron")
     part.box((0, -0.5, 0.05), (0.4, 0.8, 0.1), "house_coping")
@@ -124,7 +172,7 @@ def run_end(s):
     for x in (-0.36, 0.36):
         for y in (-0.36, 0.36):
             part.tube([(s * 0.9 + x, y - 0.55, 0.07), (s * 0.9 + x, y - 0.55, 0.12)], 0.04, "collar", 6)
-    part.tube(rounded_path([(0, -0.55, 0.75), (s * 0.9, -0.55, 0.75), (s * 0.9, -0.55, -0.1)], 0.4, 4), 0.3, "glazed", 12, caps=False)
+    part.tube(rounded_path([(0, -0.55, 0.75), (s * 0.9, -0.55, 0.75), (s * 0.9, -0.55, -0.1)], 0.4, 4), 0.3, "glazed", 20, caps=False)
     part.tube([(s * 0.9, -0.55, 0), (s * 0.9, -0.55, 0.14)], 0.4, "collar", 12, smooth=False)
     part.tube([(s * 0.35, -0.55, 0.9), (s * 0.35, -0.55, 1.35)], 0.06, "iron", 8)
     ring = [(s * 0.35 + 0.24 * math.cos(TAU * i / 14), -0.55 + 0.24 * math.sin(TAU * i / 14), 1.35) for i in range(15)]

@@ -118,8 +118,9 @@ void main() {
   vCenterDeep = -v0.z;
   vTol = .12 + .14 * near / max(.35, abs(uEye.y - at.y));
   vShow = show; vAge = age; vLean = (h2 - .5) * .72; vVar = h3; vDown = down;
-  vec3 col = uAirLight * 2.7 + lampGlow(at, 22.) * uLampPower;
-  vColor = min(col, vec3(4.0));
+  // Drops are clear: they show the light around them, and in a dark street there is little of it.
+  vec3 col = uAirLight * 1.5 * skyOpen(at.y) + lampGlow(at, 9.) * uLampPower;
+  vColor = min(col, vec3(1.8));
   vec4 v = viewMatrix * vec4(at, 1.); vDeep = -v.z; vAt = position.xy * 2.; gl_Position = projectionMatrix * v;
 }`;
 const SPLASH_FRAGMENT = /* glsl */ `
