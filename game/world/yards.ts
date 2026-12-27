@@ -6,10 +6,12 @@ import type { Tools } from "./city";
 import { BRICKS, type Look, around, coped, dressing, fronts, mossy, props, upright } from "./houses";
 import { type Box, GROUND, STREET, route } from "./level";
 import { AMBER, COVER, GRATE, boxAt, matrixAt, random } from "./place";
+import { byBaths, streets } from "./streets";
 import { type Shape, part } from "./shapes";
 
 /** The solid parts of the models. They have to match `models/yards.py`. */
 const SHAPES: Record<string, Shape[]> = {
+  "yard-pump": [part("stone_house", 0, 0.32, 0.53, 1.94, 0.64, 1), part("iron", 0.71, 1.16, 0.53, 0.3, 1.04, 0.3)],
   "yard-crates": [part("wood", -0.02, 0.43, 0.63, 2.5, 0.85, 0.95), part("wood", -0.5, 1.2, 0.62, 1, 0.7, 0.8), part("wood", 1.75, 0.3, 0.7, 0.9, 0.6, 0.9)],
   "yard-barrels": [part("wood", -0.09, 0.48, 0.46, 2.1, 0.95, 0.7), part("wood", -0.4, 0.48, 1.1, 0.68, 0.95, 0.68)],
   "yard-coal": [part("wood", 0, 0.45, 0.95, 3.1, 0.9, 1.9)],
@@ -80,13 +82,14 @@ export function layYards(tools: Tools, blocks: Box[]) {
 
   for (const box of route) if (box.surface === "house" && box.half.y > 7) back(tools, put, box);
   longHouse(tools, put);
+  streets(tools, put);
 }
 
 /** The back of a house on the market street. Its model has bare brick there, so it gets a front in the way of the other houses. */
 function back({ light }: Tools, put: (name: string, place: Matrix4) => void, { center, half, turn }: Box) {
   const roll = random(Math.round(center.x * 13 + center.z * 61));
   const place = new Matrix4().compose(center, turn, new Vector3(1, 1, 1)).multiply(new Matrix4().makeRotationY(Math.PI));
-  const [foot, head] = [GROUND - center.y, half.y];
+  const [foot, head] = [(byBaths(center) ? STREET : GROUND) - center.y, half.y];
   const [wide, tall] = [half.x * 2, head - foot];
   const kind = roll() < 0.45 ? "warehouse" : roll() < 0.5 ? "store" : "homes";
   const brick = Math.floor(roll() * 3);
