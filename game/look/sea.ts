@@ -74,8 +74,9 @@ float swell_(vec2 xz, float t) {
   return h + (cloud(vec3(xz * .26, t * .3)).r - .5) * (1. - .6 * to.z) - .85;
 }
 float chop(vec2 xz, float t) { return .5 * (cloud(vec3(xz * .8 - WIND * t * .8, t * .5)).g - .5) + .17 * (cloud(vec3(xz * 2.6 - WIND * t * 1.2, t)).r - .5); }
-/** The height of the sea in meters over still water. A high sea also stands higher. */
-float seaAt(vec2 xz, float t, float high) { return high * (1.6 + mix(.95, 1.15, smoothstep(36., 20., fromShaft(xz).y)) * swell_(xz, t)); }
+/** The height of the sea in meters over still water, for a swell of that shape. A high sea also stands higher. */
+float height_(vec2 xz, float shape, float high) { return high * (1.6 + mix(.95, 1.15, smoothstep(36., 20., fromShaft(xz).y)) * shape); }
+float seaAt(vec2 xz, float t, float high) { return height_(xz, swell_(xz, t), high); }
 float detail(vec2 xz, float t, float high) { return mix(.22, 1., high) * chop(xz, t); }
 /** Foam breaks on the crests, tears into lace and drifts off with the current. \`grit\` is its grain, and \`away\` how far the eye is: grain smaller than a pixel melts together. */
 float foamAt(vec2 xz, float t, float crest, float high, float away, out float grit) {

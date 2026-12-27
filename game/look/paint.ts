@@ -717,10 +717,11 @@ ${LEAVES}  #ifndef NO_DISCARD
   vec2 q30 = fromShaft(vWorld.xz); vec4 chart30 = chart(vWorld.xz);
   if (chart30.b < .5 || inDuct(q30) > turns(gl_FragCoord.xy)) discard;
   float away30 = length(vViewPosition), high30 = runs(q30, chart30.r), near30 = smoothstep(260., 30., away30), step30 = .16 + away30 * .004;
-  #define HEIGHT30(xz) (seaAt(xz, uTime, high30) + (near30 > 0. ? near30 * detail(xz, uTime, high30) : 0.))
+  #define HEIGHT30(xz, shape) (height_(xz, shape, high30) + (near30 > 0. ? near30 * detail(xz, uTime, high30) : 0.))
   float crest30 = swell_(vWorld.xz, uTime);
-  float level30 = HEIGHT30(vWorld.xz);
-  vec3 lean30 = normalize(vec3(level30 - HEIGHT30(vWorld.xz + vec2(step30, 0.)), step30, level30 - HEIGHT30(vWorld.xz + vec2(0., step30))));
+  float level30 = HEIGHT30(vWorld.xz, crest30);
+  vec2 east30 = vWorld.xz + vec2(step30, 0.), south30 = vWorld.xz + vec2(0., step30);
+  vec3 lean30 = normalize(vec3(level30 - HEIGHT30(east30, swell_(east30, uTime)), step30, level30 - HEIGHT30(south30, swell_(south30, uTime))));
   bumpN = normalize(mix(lean30, vec3(0., 1., 0.), smoothstep(30., 400., away30) * .8));
   // Green where a crest is thin.
   diffuseColor.rgb = mix(vec3(.010, .050, .070), vec3(.030, .155, .180), smoothstep(-.4, 1.3, crest30 * mix(.5, 1., high30)));
