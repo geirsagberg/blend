@@ -161,7 +161,7 @@ export const COMMON: Record<string, Surface> = {
   iron: { map: "paint", tile: 0.9, color: "#303437", rough: 0.3, metal: 0.3, bump: 2, rust: 0.3 },
   shutter: { map: "paint", tile: 0.9, color: "#5b5248", rough: 0.32, metal: 0.35, stain: 0.5 },
   /** The glaze of the old main has crazed and grayed, and its collars are kept bright. */
-  glazed: { map: "crackle", tile: 1.7, color: "#8d877c", rough: 0.2, bump: 0.9, stain: 1 },
+  glazed: { map: "crackle", tile: 0.48, color: "#b1aa9c", rough: 0.24, bump: 0.23, stain: 1 },
   collar: { map: "paint", tile: 0.7, color: "#c48a38", rough: 0.24, metal: 0.6, stain: 0.3 },
   canvas_red: { map: "canvas", tile: 2.2, color: "#682224", rough: 0.86, bump: 0.22, stain: 0.3, kind: "canvas" },
   canvas_moss: { map: "canvas", tile: 2.2, color: "#434d2c", rough: 0.86, bump: 0.22, stain: 0.3, kind: "canvas" },

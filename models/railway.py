@@ -27,7 +27,7 @@ PALETTE |= {
 RAIL = [(-0.065, -0.16), (0.065, -0.16), (0.065, -0.148), (0.012, -0.132), (0.01, -0.045), (0.035, -0.032), (0.035, -0.008), (0.022, 0.0), (-0.022, 0.0), (-0.035, -0.008), (-0.035, -0.032), (-0.01, -0.045), (-0.012, -0.132), (-0.065, -0.148)]
 
 
-def track(part, long, count):
+def track(part, long, count, chair="sleeper_iron"):
     """Two rails in iron chairs on sleepers."""
     n = len(RAIL)
     for x in (-0.75, 0.75):
@@ -41,13 +41,27 @@ def track(part, long, count):
         for x in (-0.75, 0.75):
             # Its foot is inside the sleeper, so only five sides count.
             x0, x1, y0, y1, z0, z1 = x - 0.16, x + 0.16, y - 0.08, y + 0.08, -0.17, -0.09
-            part.add([(x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0), (x - 0.07, y - 0.05, z1), (x + 0.07, y - 0.05, z1), (x + 0.07, y + 0.05, z1), (x - 0.07, y + 0.05, z1)], [(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7), (4, 5, 6, 7)], "sleeper_iron")
+            part.add([(x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0), (x - 0.07, y - 0.05, z1), (x + 0.07, y - 0.05, z1), (x + 0.07, y + 0.05, z1), (x - 0.07, y + 0.05, z1)], [(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7), (4, 5, 6, 7)], chair)
+
+
+def open_track(part):
+    """Six metres of exposed track with bolted chairs and paired fishplates."""
+    track(part, 6, 8, "close_steel")
+    for x in (-0.75, 0.75):
+        for i in range(8):
+            y = (i - 3.5) * 0.75
+            for side in (-1, 1):
+                # The chair slopes down towards the sleeper.
+                part.box((x + side * 0.117, y, -0.126), (0.044, 0.048, 0.065), "close_steel")
+        part.box((x, 0, -0.084), (0.066, 0.6, 0.073), "close_steel")
+        for y in (-0.22, -0.09, 0.09, 0.22):
+            part.box((x, y, -0.084), (0.1, 0.037, 0.037), "close_steel")
 
 
 def rail_bay():
     """6 m of single track on two trusses."""
     part = Part("rail_bay")
-    track(part, 6, 8)
+    open_track(part)
     for x in (-1.1, 1.1):
         for z0, z1, wide in ((-0.76, -0.34, 0.3), (-1.88, -1.58, 0.26)):
             # A rolled beam: two flanges and the web between them.
@@ -56,18 +70,64 @@ def rail_bay():
             part.add([(x + u, y, z) for y in (-3.01, 3.01) for u, z in shape], [(i, (i + 1) % 12, 12 + (i + 1) % 12, 12 + i)[::-1] for i in range(12)], "steel")
         s = math.copysign(1, x)
         for y0, z0, y1, z1 in ((-3, -1.6, 0, -0.74), (0, -0.74, 3, -1.6)):
-            part.beam((x + s * 0.03, y0, z0), (x + s * 0.03, y1, z1), 0.11, "steel")
-            part.beam((x - s * 0.03, y0, z0), (x - s * 0.03, y1, z1), 0.11, "steel")
+            part.beam((x, y0, z0), (x, y1, z1), 0.15, "steel")
         part.box((x, 0, -1.17), (0.12, 0.12, 0.9), "steel")
         # Plates where the bars meet.
         for y, z, wide, high in ((0, -0.86, 0.72, 0.4), (-2.86, -1.5, 0.5, 0.36), (2.86, -1.5, 0.5, 0.36)):
             part.box((x + s * 0.1, y, z), (0.025, wide, high), "steel")
+            for dy in (-0.14, 0.14):
+                for dz in (-0.1, 0.1):
+                    part.box((x + s * 0.12, y + dy, z + dz), (0.035, 0.052, 0.052), "close_steel")
         part.box((x, 0, -1.9), (0.2, 6, 0.04), "rail")
     for y in (-3, 0):
-        part.beam((-1.1, y, -1.72), (1.1, y, -1.72), 0.14, "steel")
+        part.box((0, y, -1.69), (2.2, 0.055, 0.36), "steel")
+        part.box((0, y, -1.87), (2.3, 0.23, 0.05), "sleeper_iron")
+        for side in (-1, 1):
+            part.beam((side * 1.1, y, -1.64), (side * 0.42, y, -0.56), 0.09, "steel")
+            part.box((side * 0.99, y, -1.9), (0.39, 0.38, 0.04), "steel")
         part.beam((-1.1, y, -0.55), (1.1, y, -0.55), 0.16, "steel")
     part.beam((-1.1, -3, -1.72), (1.1, 0, -1.72), 0.07, "steel")
     part.beam((1.1, 0, -1.72), (-1.1, 3, -1.72), 0.07, "steel")
+    return part.build()
+
+
+def rail_walk():
+    """A cantilevered service walk with a covered cable trough at the toe."""
+    part = Part("rail_walk")
+    part.box((1.76, 0, -0.23), (0.83, 6.04, 0.09), "tunnel_walk")
+    part.box((2.11, 0, -0.105), (0.16, 6.04, 0.17), "steel")
+    part.box((2.11, 0, -0.015), (0.19, 5.98, 0.03), "steel")
+    for y in (-3, -1, 1):
+        part.box((1.65, y, -0.34), (1.14, 0.11, 0.14), "steel")
+        part.beam((1.1, y, -1.31), (2.1, y, -0.35), 0.085, "steel")
+        part.box((2.15, y, 0.29), (0.065, 0.065, 1.36), "steel")
+    for z in (0.41, 0.95):
+        part.box((2.15, 0, z), (0.065, 6.12, 0.065), "steel")
+    return part.build()
+
+
+def rail_signal():
+    part = Part("rail_signal")
+    part.box((2.15, 0, 1.16), (0.13, 0.13, 2.9), "steel")
+    slab(part, (2.15, 0, 2.6), (0.44, 0.26, 0.91), "steel", 0.07)
+    for z, mat in ((2.42, "lamp"), (2.78, "ink")):
+        part.tube([(2.15, 0.12, z), (2.15, 0.16, z)], 0.13, mat, 12)
+        part.box((2.15, 0.21, z + 0.14), (0.34, 0.28, 0.035), "steel")
+    return part.build()
+
+
+def rail_foot():
+    """Dress the 2.9 m plinth where it meets the paving and the pier shaft."""
+    part = Part("rail_foot")
+    slab(part, (0, 0, 0.045), (3.22, 3.22, 0.16), "tunnel_stone", 0.035)
+    slab(part, (0, 0, 0.51), (2.94, 2.94, 0.15), "tunnel_block", 0.035)
+    part.box((0, 0, 0.62), (2.64, 2.64, 0.09), "steel")
+    part.box((0, 0, 0.78), (2.25, 2.25, 0.26), "steel", 0.91)
+    for i in range(4):
+        part.at(rz=i * math.pi / 2)
+        for x in (-1.14, -0.48, 0.48):
+            part.tube([(x, 1.18, 0.66), (x, 1.18, 0.76)], 0.085, "close_steel", 6, smooth=False)
+            part.tube([(x, 1.18, 0.75), (x, 1.18, 0.8)], 0.045, "close_steel", 6)
     return part.build()
 
 
@@ -324,6 +384,9 @@ def vent():
 
 MODELS = {
     "rail-bay": rail_bay,
+    "rail-walk": rail_walk,
+    "rail-signal": rail_signal,
+    "rail-foot": rail_foot,
     "tunnel-ring": ring,
     "tunnel-niche": niche,
     "tunnel-shaft": shaft,

@@ -344,6 +344,11 @@ float roof = roofed(vWorld + worldFlat * .4), falling = uRain * (1. - roof), wet
 #if KIND != 7 && KIND != 20 && KIND != 21 && KIND != 31
   float patches = away_ > 150. ? noise(vSpot * .23 + 3.) * .55 + .225 : fbm(vSpot * .23 + 3.);
   diffuseColor.rgb *= mix(1., .62 + .76 * patches, .65);
+#ifdef LAGGING
+  // Soot settles on top. Condensate carries iron down under the jacket.
+  diffuseColor.rgb *= mix(vec3(1.), flatN.y > 0. ? vec3(.52) : vec3(.76, .42, .24),
+    smoothstep(.32, .8, patches) * smoothstep(.25, .92, abs(flatN.y)));
+#endif
   float upright = 1. - smoothstep(.3, .7, abs(flatN.y));
   float streak = 0.;
   if ((KIND == 25 || upright * uStain > 0.) && away_ < 160.) {
@@ -1099,6 +1104,7 @@ export function paint(name: string, options: Options = {}) {
     ...(options.flaps && { FLAPS: "" }),
     ...(options.catch && { CATCH: "" }),
     ...(name === "trunk" && { BARK: "" }),
+    ...(name === "glazed" && { LAGGING: "" }),
     ...(options.sprout && { SPROUT: "" }),
     ...(options.crown && { CROWN: "" }),
     ...(options.cover && { COVER: "" }),

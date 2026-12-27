@@ -7,6 +7,7 @@ from city import leaves
 from hills import crown
 from kit import PALETTE, Part, bezier
 from mathutils import Vector, noise
+from railway import open_track
 
 PALETTE.update(weir_lime="#b6aca0", weir_rail="#2b2c2e", weir_flower="#cfcdbd", weir_rock="#85888c", weir_soffit="#a89070", weir_leaf="#8f9438", weir_leaf_dark="#5c6f2f")
 
@@ -32,9 +33,13 @@ def arch():
             g, h = rim(i + 1, 0.88)
             part.add([(a, y * 1.01, b), (e, y * 1.01, f), (g, y * 1.01, h), (c, y * 1.01, d)], [(0, 1, 2, 3)], "concrete_dark")
     part.box((0, 0, 4.62), (42, 7, 0.76), "slab")
+    for x in range(-18, 19, 6):
+        part.at(x, 0, 5.2, rz=math.pi / 2)
+        open_track(part)
+    part.at()
     for s in (-1, 1):
         part.box((s * 19.5, 0, -1.8), (3, 6.4, 12.4), "weir_lime")
-        part.box((0, s * 0.84, 5.1), (42, 0.13, 0.2), "steel")
+        part.box((0, s * 2.85, 5.09), (42, 0.32, 0.18), "concrete_dark")
         part.box((0, s * 3.46, 4.38), (42, 0.14, 0.18), "concrete_dark")
         for z in (5.5, 6.08):
             part.tube([(-21, s * 3.36, z), (21, s * 3.36, z)], 0.046, "steel", 6)

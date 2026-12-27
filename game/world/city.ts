@@ -190,6 +190,7 @@ function createTools() {
       const { x, z } = end.clone().addScaledVector(along, way * 2.1);
       const foot = floorAt(x, z, end.y);
       for (let y = end.y - 4; y > foot - 4; y -= 4) put("main-drop", { x, y, z, turn: wall ?? facing });
+      put("main-frame", { x, y: foot + 0.4, z });
       build("concrete_dark", boxAt(x, foot + 0.4, z, 2, 0.6, 2));
     }
   };
@@ -492,9 +493,24 @@ function layOut() {
       const m = new Matrix4().lookAt(next, at, new Vector3(0, 1, 0)).multiply(new Matrix4().makeRotationY(Math.PI));
       if (laid[i]) return;
       place("rail-bay", m.setPosition(at.clone().add(next).multiplyScalar(0.5)));
-      if (i % 5 || placeAt(at.x, at.z)?.carries?.(at)) return;
-      build("concrete", boxAt(at.x, at.y - 1.75, at.z, 3.6, 0.9, 3.6));
+      if (placeAt(at.x, at.z)?.carries?.(at)) return;
+      place("rail-walk", m);
+      if (i % 15 === 4) place("rail-signal", m);
+      if (i % 5) return;
+      tools.solid.push(boxAt(at.x, at.y - 1.75, at.z, 3.6, 0.9, 3.6, "concrete"));
+      trim("concrete", boxAt(at.x, at.y - 2.1, at.z, 3.6, 0.55, 3.6));
+      trim("limestone", boxAt(at.x, at.y - 2.05, at.z, 3.68, 0.14, 3.68));
+      const across = new Vector3(at.z - next.z, 0, next.x - at.x).normalize();
+      for (const side of [-1, 1]) {
+        const seat = at.clone().addScaledVector(across, side * 1.1);
+        trim("steel", boxAt(seat.x, at.y - 1.88, seat.z, 0.68, 0.18, 0.68));
+      }
       const foot = pier("boards", at.x, at.y - 2.5, at.z, 2);
+      put("rail-foot", { x: at.x, y: foot, z: at.z });
+      for (let y = foot + 3.2; y < at.y - 2.7; y += 3.2)
+        trim("concrete_dark", boxAt(at.x, y, at.z, 2.025, 0.045, 2.025));
+      trim("steel", boxAt(at.x - 0.67, at.y - 2.36, at.z + 1.47, 0.21, 0.15, 0.99));
+      mark(RUNOFF, at.x - 0.67, at.y - 4.05, at.z + 1, 0.56, 2.8);
       if (i % 3 === 0) mark([THREE, TWELVE, SEVEN][(i / 5) % 3], at.x, at.y - 5.4, at.z + 1, 1.2, 1.1);
       mark(RUST, at.x + 0.4, at.y - 4.1, at.z + 1, 0.5, 1.4);
       // High up and where it runs straight, the line is a viaduct.
