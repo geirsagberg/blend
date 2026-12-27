@@ -488,14 +488,12 @@ function layOut(tools: Tools) {
 
   // ---------------------------------------------------------------- above the landing
   home({ x: 161.5, y: 20.6, z: -41, wide: 9, floors: [[["kitchen", -2], ["tall", 2.2]]], roof: "garden" });
-  mine("olive", 160.2, 20.6, -38.2, 0, 1.1);
-  mine("olive", 159.6, 20.6, -43.6, 2, 0.9);
   home({ x: 166.5, y: 23.8, z: -31, wide: 10, floors: [[["tall", -3], ["kitchen", 1.6]]], roof: "rail" });
   home({ x: 167, y: 24.6, z: -51, wide: 9, floors: [[["kitchen", 1]]], roof: "garden" });
   mine("citrus", 164, 22, -50.4, 0, 1.1);
   home({ x: 172.5, y: 27, z: -41, wide: 8.5, floors: [[["tall", 1.6], ["bedroom", -2]]], roof: "garden" });
   home({ x: 178, y: 30.4, z: -31, wide: 9, floors: [[["kitchen", -1]]], roof: "wall" });
-  for (const [x, z, s] of [[166, -46, 1.3], [171.5, -47.2, 1.5], [177, -36.5, 1.5]]) mine("olive", x, hillAt(x) + 5.5, z, z, s);
+  for (const [x, z, s] of [[166, -46, 1.3], [171.5, -47.2, 1.5], [177, -36.5, 1.5]]) mine("olive", x, hillAt(x) - 0.1, z, z, s);
 
   // ---------------------------------------------------------------- the old goods cable from the railway, for swinging in and back up
   const [low, high] = [at(69, 47, -117), at(163.5, 38, -48)];
@@ -575,7 +573,14 @@ function layOut(tools: Tools) {
   }
 
   // ---------------------------------------------------------------- woods between them and over the ridge
-  const oak = (x: number, z: number, size: number) => mine(z < -72 ? "oak-far" : "oak", x, hillAt(x) - 0.4, z, roll() * 6, size);
+  const oak = (x: number, z: number, size: number) => {
+    const spot = { x, y: hillAt(x) - 0.4, z, turn: roll() * 6, scale: size };
+    const crowded = solid.some(({ center, half, turn }) => {
+      const from = new Vector3(x - center.x, 0, z - center.z).applyQuaternion(turn.clone().invert());
+      return center.y + half.y > spot.y + 2 && Math.abs(from.x) < half.x + size * 3 && Math.abs(from.z) < half.z + size * 3;
+    });
+    if (!crowded) put(z < -72 ? `${NAME}-oak-far` : x * 10 % 2 < 1 ? "hill-oak-0" : "hill-oak-1", spot);
+  };
   for (let i = 0; i < 46; i++) {
     const z = -19 - roll() * 152;
     const x = ridgeAt(z) - 5 - roll() * 17;
@@ -784,7 +789,6 @@ const shapes: Record<string, Shape[]> = {
   "hillside-homes-tomatoes": [part("cast", 0, 0.23, 0, 0.5, 0.46, 0.5)],
   "hillside-homes-citrus": [part("wood", 0, 0.8, 0, 0.18, 1.6, 0.18)],
   "hillside-homes-olive": [part("wood", 0, 0.8, 0, 0.18, 1.6, 0.18)],
-  "hillside-homes-oak": [part("wood", 0, 2, 0, 0.7, 4, 0.7)],
 };
 
 export const hillsideHomes: Place = {
@@ -799,6 +803,6 @@ export const hillsideHomes: Place = {
     eye: { stand: [153.55, 17.4, -35.75], yaw: -0.32, pitch: -0.14, weather: "sunset" },
   },
   shapes,
-  shadowless: ["oak", "oak-far", "spill", "bush", "bush-pink", "bush-white", "lavender", "climber", "wisteria"].map((name) => `${NAME}-${name}`),
+  shadowless: ["oak-far", "spill", "bush", "bush-pink", "bush-white", "lavender", "climber", "wisteria"].map((name) => `${NAME}-${name}`),
   layOut,
 };

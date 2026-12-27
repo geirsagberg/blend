@@ -656,8 +656,7 @@ MODELS = {
     "hillside-homes-lavender": lavender,
     "hillside-homes-citrus": partial(citrus, 5, True),
     "hillside-homes-olive": partial(citrus, 11, False),
-    "hillside-homes-oak": partial(oak, 2, 105, 0.42, 8),
-    # The same tree from afar.
+    # An oak as it looks from the street below.
     "hillside-homes-oak-far": partial(oak, 2, 38, 0.66, 6),
     "hillside-homes-tomatoes": tomatoes,
     "hillside-homes-potted": partial(potted, 3),
