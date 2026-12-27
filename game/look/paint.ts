@@ -327,6 +327,26 @@ vec3 bumpN = flatN;
 #endif
 float roughHere = roughness + roughTone, metalHere = metalness;
 float away_ = length(vViewPosition);
+#ifdef ROCKY
+  // Close by, the stone shows its cracks and grain again at a seventh of the size, with lichen on its faces and moss on top.
+  float rocky_ = 1. - smoothstep(10., 28., away_);
+  #if KIND == 20
+    rocky_ *= step(.2, 1. - flatN.y); // gentle slopes are grown over
+  #endif
+  vec3 fine_ = vSpot / (uTile * .14) + .37, fineX_ = dFdx(fine_), fineY_ = dFdy(fine_);
+  if (rocky_ > 0.) {
+    #define FACING(v) (w3.y > max(w3.x, w3.z) ? (v).xz : w3.x > w3.z ? (v).zy : (v).xy)
+    vec3 crack_ = textureGrad(uMap, FACING(fine_), FACING(fineX_), FACING(fineY_)).rgb * 4.;
+    vec2 cut_ = (textureGrad(uRelief, FACING(fine_), FACING(fineX_), FACING(fineY_)).rg * 2. - 1.) * uBump * rocky_ * .6;
+    float speck_ = noise(vSpot * 31.) - .5, spread_ = noise(vSpot * 2.7);
+    vec3 close_ = max(tone, vec3(.5)) / max(tone, vec3(.02)) * (.3 + .8 * max(crack_, vec3(.12)));
+    close_ *= mix(vec3(1.), vec3(1.5, 1.52, 1.22), smoothstep(.6, .66, noise(vSpot * 5.3) + .22 * speck_));
+    close_ *= mix(vec3(1.), vec3(.62, .84, .34), smoothstep(.62, .86, flatN.y + .7 * (spread_ - .5) + .2 * speck_));
+    diffuseColor.rgb *= mix(vec3(1.), close_, rocky_);
+    bumpN = normalize(bumpN + (w3.y > max(w3.x, w3.z) ? vec3(cut_.x, 0., cut_.y) : w3.x > w3.z ? vec3(0., cut_.yx) : vec3(cut_, 0.)));
+    roughHere += .1 * rocky_ * speck_;
+  }
+#endif
 #ifdef BARK
   float closeBark = 1. - smoothstep(6., 22., away_);
   if (closeBark > 0.) {
@@ -680,9 +700,7 @@ ${LEAVES}  #ifndef NO_DISCARD
     float outline = length(blade * vec2(1., 2.3 + 3. * abs(blade.x)));
     float litter = smoothstep(.34, .29, outline) * smoothstep(.93 - .62 * land20.y, .98 - .62 * land20.y, turn);
     earth = mix(earth, vec3(.24, .123, .026) * (.75 + .5 * grit + .4 * smoothstep(.02, .0, abs(blade.y))), litter);
-    float seam = abs(fract(vSpot.y * 2.1 + .7 * tuft20 + .09 * bed) - .5);
-    vec3 ledge = stone20 * (.65 + .65 * bed) * (.45 + .55 * smoothstep(.012, .09, seam));
-    vec3 soil = mix(earth, ledge, rock20) * (.42 + 1.12 * grit) * mix(.35, 1.15, land20.x);
+    vec3 soil = mix(earth * (.42 + 1.12 * grit), stone20 * (.86 + .28 * grit), rock20) * mix(.35, 1.15, land20.x);
     diffuseColor.rgb = mix(diffuseColor.rgb, soil, .74 * close20);
     bumpN = normalize(bumpN + close20 * (vec3(bed, grit, noise(vSpot * 35.)) - .5) * .84);
   }
@@ -1211,6 +1229,7 @@ export function paint(name: string, options: Options = {}) {
     ...(laid && { LAID: "" }),
     ...(trodden && { TRODDEN: "" }),
     ...(rust && { RUSTS: "" }),
+    ...(map === "cliff" && { ROCKY: "" }),
     ...((kind === "baked" || kind === "harlequin" || kind === "petal" || kind === "leaf" || kind === "hall" || kind === "mark" || kind === "lamplit" || kind === "slope" || kind === "parlor" || kind === "wet" || kind === "swell" || kind === "citrusLeaf" || kind === "amberGlass" || laid) && { USE_UV_: "" }),
     ...((options.held || options.rides || options.flaps || options.own || options.bones) && { OWN_SPACE: "" }),
     ...(kind === "amberGlass" && { GLASS: "" }),

@@ -75,28 +75,9 @@ def rock(name, seed):
     rng = random.Random(seed)
     slabs = [(0, 0, 1.0, 0.36, 0.3)] + [(rng.uniform(-0.3, 0.3), rng.uniform(-0.3, 0.3), rng.uniform(0.45, 0.85), rng.uniform(0.2, 0.32), rng.uniform(0.18, 0.28)) for _ in range(4)]
     for k, (x, y, high, wide, deep) in enumerate(slabs):
-        turn, lean = rng.uniform(-0.35, 0.35) + (k % 2) * 1.3, rng.uniform(0.05, 0.16)
-        verts, uvs, faces = [], [], []
-        sides, rings = 9, 7
-        for i in range(rings + 1):
-            t = i / rings
-            z = -1 + high * t if i < rings else -1 + high * 1.02
-            # Upright walls that break off to a sloping top.
-            round_ = 1 - 0.22 * t - 0.5 * max(0, t - 0.72) ** 1.3 * 2.6
-            for j in range(sides):
-                a = 2 * math.pi * j / sides
-                square = 1 / max(abs(math.cos(a)), abs(math.sin(a))) ** 0.55
-                n = noise.noise(Vector((math.cos(a) * 1.7, math.sin(a) * 1.7, t * 1.3 + seed + k * 7)))
-                r = square * round_ * (1 + 0.42 * n)
-                u, v = math.cos(a) * wide * r, math.sin(a) * deep * r
-                verts.append((x + u * math.cos(turn) - v * math.sin(turn) + lean * t * 0.6, y + u * math.sin(turn) + v * math.cos(turn), z + 0.1 * n * t))
-                uvs.append((0.45 + 0.5 * t + 0.3 * n, 2))  # exported as open to the sky, and bare rock
-        for i in range(rings):
-            for j in range(sides):
-                p, q = i * sides + j, i * sides + (j + 1) % sides
-                faces += [(p, q, q + sides), (p, q + sides, p + sides)]
-        faces.append(tuple(range(rings * sides, (rings + 1) * sides)))
-        part.add(verts, faces, "weir_rock", True, uvs)
+        part.at(x, y, 0, rz=rng.uniform(-0.35, 0.35) + (k % 2) * 1.3, rx=rng.uniform(-0.12, 0.12), ry=rng.uniform(0.03, 0.12))
+        # Exported as open to the sky, and bare rock.
+        part.stone((0, 0, -1 + high / 2), (wide, deep, high / 2), "weir_rock", seed * 10 + k, 9, uv=lambda t: (0.45 + 0.5 * t, 2))
     return part.build()
 
 

@@ -3,6 +3,7 @@
 import math
 import random
 
+import bmesh
 import bpy
 from mathutils import Matrix, Vector, noise
 
@@ -237,6 +238,30 @@ class Part:
                 a, b = i * sides + j, i * sides + (j + 1) % sides
                 faces.append((a, a + sides, b + sides, b))
         return self.add(verts, faces, mat, smooth)
+
+    def stone(self, center, size, mat, seed=0, cuts=12, worn=0.03, uv=None):
+        """A block that has split along flat planes, with edges worn by `worn`. `size` is from the middle out, and `uv` maps a height from 0 to 1 to a UV."""
+        rng, s = random.Random(seed), Vector(size)
+        bm = bmesh.new()
+        bmesh.ops.create_cube(bm, size=2)
+        bmesh.ops.scale(bm, vec=s, verts=bm.verts)
+        for _ in range(cuts):
+            way = Vector((rng.gauss(0, 1), rng.gauss(0, 1), abs(rng.gauss(0, 0.7)))).normalized()  # the foot stays whole, and stands in the ground
+            reach = Vector((way.x * s.x, way.y * s.y, way.z * s.z)).length * rng.uniform(0.82, 1.08)
+            cut = bmesh.ops.bisect_plane(bm, geom=[*bm.verts, *bm.edges, *bm.faces], plane_co=way * reach, plane_no=way, clear_outer=True)
+            edges = [e for e in cut["geom_cut"] if isinstance(e, bmesh.types.BMEdge)]
+            if len(edges) > 2:
+                bmesh.ops.contextual_create(bm, geom=edges)
+        bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=min(s) * 0.06)
+        if worn:
+            bmesh.ops.bevel(bm, geom=bm.edges[:], offset=min(s) * worn * 2, segments=1, affect="EDGES", clamp_overlap=True)
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        bm.verts.index_update()
+        verts = [v.co + Vector(center) for v in bm.verts]
+        faces = [[v.index for v in f.verts] for f in bm.faces]
+        uvs = [uv(0.5 + v.co.z / s.z / 2) for v in bm.verts] if uv else None
+        bm.free()
+        return self.add(verts, faces, mat, uvs=uvs)
 
     def build(self):
         mesh = bpy.data.meshes.new(self.name)

@@ -130,8 +130,9 @@ export function ground(x: number, z: number) {
   const { d, side } = fromPath(x, z);
   const level = middle[d].y - 0.35;
   const back = side - 4.3;
+  const beside = d < length || x > 88;
   let y = SEABED;
-  if (d < length || x > 88) {
+  if (beside) {
     if (back > 0) {
       const hill = smoothstep(x, 98, 150);
       y = level + (1.4 + 3.2 * hill * noise(d / 9, 3)) * smoothstep(back, 0, 2.4) + Math.max(0, back - 2) * (0.66 * hill - 0.4 * (1 - hill));
@@ -146,7 +147,7 @@ export function ground(x: number, z: number) {
   const flank = Math.max(0, z + 619) * 1.15 + Math.max(0, -632 - z) * 0.85;
   if (back > 0 || (x < 88 && z < -606)) {
     const top = profile(HEADLAND, x) - flank;
-    const shelf = back > 0 ? smoothstep(back, 0, 3) : 1;
+    const shelf = beside && back > 0 ? smoothstep(back, 0, 3) : 1;
     y = Math.max(y, lerp(level, top + rugged(x, top, z), shelf));
   }
   // Toward the quay the ordinary slope takes over.
