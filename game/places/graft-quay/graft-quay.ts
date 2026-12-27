@@ -1,12 +1,15 @@
 // Graft Quay: a rooftop tree nursery on a single forked trunk, north of the orchards. A freight airship circles it with whole trees.
 import { Quaternion, Vector3 } from "three";
 import { type Box, GROUND } from "../../world/level";
-import { boxAt } from "../../world/place";
+import { AMBER, RUNOFF, boxAt, matrixAt } from "../../world/place";
+import { part } from "../../world/shapes";
 import type { Tools } from "../../world/city";
 import type { Place } from "../place";
 import { GATE } from "../orchards/orchards";
 import { ship } from "./ship";
+import { FACING, MAST, blades } from "./sail";
 import { SHIP_SURFACES } from "./ship.surfaces";
+import { NURSERY_SURFACES } from "./surfaces";
 
 /** The deck: x from and to, z from and to, its top and how thick the slab is. */
 export const QUAY = { x0: -107.4, x1: -83, z0: -63, z1: -45, top: 40, thick: 1.3 };
@@ -33,31 +36,46 @@ export const HATCH = { x0: -106.3, x1: -103.2, z0: -57.6, z1: -50.6 };
 export const turnsAt = (flight: number) => (flight < LOW ? [STAIR.south, STAIR.north] : [HATCH.z1 + 0.2, HATCH.z0 - 0.2]);
 export const lanesAt = (flight: number) => (flight < LOW ? [-101.3, -102.8] : [-104, -105.5]);
 
-function layOut(tools: Tools) {
-  const { build, trim, solid, hold } = tools;
-  const { x0, x1, z0, z1, top, thick } = QUAY;
-  const slab = (a: number, b: number, c: number, d: number) => build("concrete", boxAt((a + b) / 2, top, (c + d) / 2, b - a, thick, d - c));
-  slab(x0, HATCH.x0, z0, z1);
-  slab(HATCH.x1, x1, z0, z1);
-  slab(HATCH.x0, HATCH.x1, z0, HATCH.z0);
-  slab(HATCH.x0, HATCH.x1, HATCH.z1, z1);
+/** The orange trees on the deck in their tubs: x, z, how far they are turned, how big, and which tree. */
+export const TREES = [
+  [-101.7, -48.2, 0.05, 1, 0], [-101.6, -51.1, 1.62, 0.86, 1], [-101.75, -57.3, 3.1, 0.94, 2], [-101.6, -60.7, 0.02, 0.78, 0],
+  [-85.3, -50.2, 1.5, 0.92, 1], [-84.9, -53.1, 4.75, 0.72, 2], [-104.8, -61, 0.1, 0.66, 1],
+] as const;
 
-  build("cast", boxAt(TRUNK.x, TRUNK.fork, TRUNK.z, TRUNK.wide, TRUNK.fork - GROUND, TRUNK.deep));
+function layOut(tools: Tools) {
+  const { build, trim, solid, put, place, mark, light, hold } = tools;
+  const { x0, x1, z0, z1, top, thick } = QUAY;
+  const at = { x: TRUNK.x, y: 0, z: TRUNK.z };
+  for (const name of ["trunk", "deck", "stair"]) put(`graft-quay-${name}`, at);
+  put("graft-quay-beam", { ...at, z: BEAM.z });
+
+  const slabs = [[x0, HATCH.x0, z0, z1], [HATCH.x1, x1, z0, z1], [HATCH.x0, HATCH.x1, z0, HATCH.z0], [HATCH.x0, HATCH.x1, HATCH.z1, z1]];
+  for (const [a, b, c, d] of slabs) {
+    solid.push(boxAt((a + b) / 2, top, (c + d) / 2, b - a, thick, d - c, "slab"));
+    trim("quay_paving", boxAt((a + b) / 2, top, (c + d) / 2, b - a, 0.1, d - c));
+  }
+  // Rain runs across the deck to a drain before the landing, and from the scuppers down the edge of the slab.
+  trim("quay_steel", boxAt(-94, top + 0.006, z1 - 1.4, 17.6, 0.02, 0.34));
+  trim("grating", boxAt(-94, top + 0.012, z1 - 1.4, 17.6, 0.02, 0.26));
+  for (const [x, z, turn] of [[-105.6, z1, 0], [-83.5, z1, 0], [-103, z0, Math.PI], [-86, z0, Math.PI], [x1, -50.5, Math.PI / 2], [x1, -60, Math.PI / 2], [x0, -48, -Math.PI / 2], [x0, -60, -Math.PI / 2]]) mark(RUNOFF, x, top - 0.9, z, 0.7, 0.9, turn);
+
+  solid.push(boxAt(TRUNK.x, TRUNK.fork, TRUNK.z, TRUNK.wide, TRUNK.fork - GROUND, TRUNK.deep, "cast"));
   const SLICES = 9;
   for (let i = 0; i < SLICES; i++) {
     const [low, high] = [i, i + 1].map((k) => TRUNK.fork + (UNDER - TRUNK.fork) * Math.sin((k / SLICES) * (Math.PI / 2)));
     const { x, z, wide, deep } = branchAt((low + high) / 2);
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) build("cast", boxAt(TRUNK.x + sx * x, high, TRUNK.z + sz * z, wide, high - low, deep));
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) solid.push(boxAt(TRUNK.x + sx * x, high, TRUNK.z + sz * z, wide, high - low, deep, "cast"));
   }
-  build("girder", boxAt(TRUNK.x, BEAM.y + 0.8, BEAM.z, BEAM.half * 2 + 1, 0.7, 0.5));
-  trim("rail", boxAt(TRUNK.x, BEAM.y + 0.07, BEAM.z, BEAM.half * 2 - 0.4, 0.12, 0.12));
+  solid.push(boxAt(TRUNK.x, BEAM.y + 0.8, BEAM.z, BEAM.half * 2 + 0.3, 0.7, 0.5, "girder"));
   hold(new Vector3(TRUNK.x - BEAM.half + 0.8, BEAM.y, BEAM.z), new Vector3(TRUNK.x + BEAM.half - 0.8, BEAM.y, BEAM.z));
 
   // A curb and paving around the foot, like that of the houses.
-  build("pavement", boxAt(TRUNK.x, GROUND + 0.14, TRUNK.z, TRUNK.wide + 5, 0.3, TRUNK.deep + 3.4));
+  build("pavement", boxAt(TRUNK.x, GROUND + 0.14, TRUNK.z, TRUNK.wide + 5, 0.3, TRUNK.deep + 5));
+  light(TRUNK.x + 1.2, GROUND + 2.9, TRUNK.z + 5.5, 8, AMBER, 0.9);
 
   // The stair winds up in two lanes. A landing joins them at every turn.
-  const guard = (x: number, y: number, z: number, wide: number, deep: number) => build("steel", boxAt(x, y + 1.1, z, wide || 0.07, 1.1, deep || 0.07));
+  const guard = (x: number, y: number, z: number, wide: number, deep: number) => solid.push(boxAt(x, y + 1.1, z, wide || 0.07, 1.1, deep || 0.07, "steel"));
+  const walk = (x: number, z: number, wide: number, deep: number, y: number = TRUNK.fork) => solid.push(boxAt(x, y, z, wide, 0.16, deep, "grating"));
   for (let i = 0; i + 1 < LEVELS.length; i++) {
     const [low, high] = [LEVELS[i], LEVELS[i + 1]];
     const [from, to] = i % 2 ? turnsAt(i).toReversed() : turnsAt(i);
@@ -66,38 +84,65 @@ function layOut(tools: Tools) {
     const turn = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -Math.atan(rise / run));
     const half = new Vector3(STAIR.wide / 2, 0.12, Math.hypot(rise, run) / 2);
     const middle = new Vector3(x, (low + high) / 2, (from + to) / 2);
-    const flight: Box = { center: middle.clone().add(new Vector3(0, -half.y, 0).applyQuaternion(turn)), half, turn, surface: "stair" };
-    trim("grating", flight);
-    solid.push(flight);
-    for (const s of [-1, 1]) build("steel", { center: middle.clone().add(new Vector3(s * (STAIR.wide / 2 + 0.02), 0.62, 0)), half: new Vector3(0.035, 0.45, half.z - 0.2), turn, surface: "steel" });
+    solid.push({ center: middle.clone().add(new Vector3(0, -half.y, 0).applyQuaternion(turn)), half, turn, surface: "stair" });
+    for (const s of [-1, 1]) solid.push({ center: middle.clone().add(new Vector3(s * (STAIR.wide / 2 + 0.02), 0.62, 0)), half: new Vector3(0.035, 0.45, half.z - 0.2), turn, surface: "steel" });
     if (i + 2 === LEVELS.length) continue;
     const end = to + Math.sign(run) * STAIR.landing;
     const [inner, outer] = [lanesAt(i)[0] + STAIR.wide / 2, lanesAt(i + 1)[1] - STAIR.wide / 2];
-    build("grating", boxAt((inner + outer) / 2, high, (to + end) / 2, inner - outer, 0.16, STAIR.landing));
+    walk((inner + outer) / 2, (to + end) / 2, inner - outer, STAIR.landing, high);
     guard((inner + outer) / 2, high, end, inner - outer, 0);
     for (const side of [inner, outer]) guard(side, high, (to + end) / 2, 0, STAIR.landing);
+    // The same lamps as in stair() of graft_quay.py.
+    if (i % 2) light(inner - 0.47, high + 2.1, end - Math.sign(run) * 0.12, 6, AMBER, 0.7);
   }
   // At the fork a short gangway leads from the landing to the next flight, and a gallery along the trunk and in between the two western branches.
   const [near, short] = [lanesAt(LOW)[0], turnsAt(LOW)[0]];
-  build("grating", boxAt(near, TRUNK.fork, (STAIR.south + short) / 2, STAIR.wide, 0.16, STAIR.south - short));
+  walk(near, (STAIR.south + short) / 2, STAIR.wide, STAIR.south - short);
   for (const s of [-1, 1]) guard(near + s * STAIR.wide / 2, TRUNK.fork, (STAIR.south + short) / 2, 0, STAIR.south - short);
   const [wall, edge, end] = [TRUNK.x - TRUNK.wide / 2, lanesAt(0)[0] - STAIR.wide / 2, TRUNK.z - 1.8];
-  build("grating", boxAt((edge + wall) / 2, TRUNK.fork, (STAIR.south + end) / 2, wall - edge, 0.16, STAIR.south - end));
+  walk((edge + wall) / 2, (STAIR.south + end) / 2, wall - edge, STAIR.south - end);
   guard((edge + wall) / 2, TRUNK.fork, end, wall - edge, 0);
   guard(edge, TRUNK.fork, (STAIR.south + end) / 2, 0, STAIR.south - end);
 
-  // Rails guard the hatch and the edges of the deck. The landing in front and the way out at the back are open.
-  guard(HATCH.x0, top, (HATCH.z0 + HATCH.z1) / 2, 0, HATCH.z1 - HATCH.z0);
-  guard(HATCH.x1, top, (HATCH.z0 + HATCH.z1) / 2, 0, HATCH.z1 - HATCH.z0);
-  guard((HATCH.x0 + HATCH.x1) / 2, top, HATCH.z1, HATCH.x1 - HATCH.x0, 0);
-  for (const x of [x0 + 0.2, x1 - 0.2]) guard(x, top, (z0 + z1) / 2, 0, z1 - z0 - 0.4);
-  for (const [z, west, east] of [[z1 - 0.2, OPEN.front[0], OPEN.front[1]], [z0 + 0.2, OPEN.back[0], OPEN.back[1]]]) {
-    guard((x0 + 0.2 + west) / 2, top, z, west - x0 - 0.2, 0);
-    guard((x1 - 0.2 + east) / 2, top, z, x1 - 0.2 - east, 0);
+  // The same railing as in the orchard guards the hatch and the edges of the deck. The landing in front and the way out at the back are open.
+  const fence = (x: number, z: number, dx: number, dz: number) => {
+    const n = Math.max(1, Math.round((Math.abs(dx) + Math.abs(dz)) / 2)), turn = dx ? 0 : Math.PI / 2;
+    for (let i = 0; i <= n; i++) {
+      place("orchards-post", matrixAt({ x: x + (dx * i) / n, y: top + 0.05, z: z + (dz * i) / n, turn }));
+      if (i < n) place("orchards-rail", matrixAt({ x: x + (dx * (i + 0.5)) / n, y: top + 0.05, z: z + (dz * (i + 0.5)) / n, turn }).scale(new Vector3((Math.abs(dx) + Math.abs(dz)) / n / 2, 1, 1)));
+    }
+    guard(x + dx / 2, top, z + dz / 2, Math.abs(dx), Math.abs(dz));
+  };
+  for (const x of [HATCH.x0, HATCH.x1]) fence(x, HATCH.z0, 0, HATCH.z1 - HATCH.z0);
+  fence(HATCH.x0, HATCH.z1, HATCH.x1 - HATCH.x0, 0);
+  for (const x of [x0 + 0.2, x1 - 0.2]) fence(x, z0 + 0.2, 0, z1 - z0 - 0.4);
+  for (const [z, [west, east]] of [[z1 - 0.2, OPEN.front], [z0 + 0.2, OPEN.back]] as const) {
+    fence(x0 + 0.2, z, west - x0 - 0.2, 0);
+    fence(east, z, x1 - 0.2 - east, 0);
   }
 
+  // The nursery itself: orange trees that wait for the ship, this winter's grafts, and the bench where they are made.
+  for (const [x, z, turn, scale, kind] of TREES) {
+    put("graft-quay-tub", { x, y: top, z, turn: turn * 0.06 });
+    put(`orchards-tree-near-${kind}`, { x, y: top + 1.2, z, turn: turn * 2, scale });
+    solid.push(boxAt(x, top + 1.37, z, 1.98, 1.37, 1.98, "wood"), boxAt(x, top + 2.6, z, 0.24, 1.3, 0.24, "wood"));
+  }
+  for (const [x, z, turn] of [[-105.6, -47.6, 0], [-85.4, -46.6, 0]]) {
+    put("graft-quay-trough", { x, y: top, z, turn });
+    solid.push(boxAt(x, top + 0.7, z, 3.05, 0.7, 1.35, "wood"));
+  }
+  put("graft-quay-bench", { x: -84.2, y: top, z: -55.6, turn: -Math.PI / 2 });
+  solid.push(boxAt(-84.2, top + 0.93, -55.6, 0.85, 0.93, 2.4, "wood"), boxAt(-83.8, top + 1.78, -55.6, 0.08, 0.85, 2.3, "wood"));
+  put("graft-quay-reel", { x: -90, y: top, z: -62.2, turn: Math.PI });
+  solid.push(boxAt(-90, top + 1.05, -62.2, 0.62, 1.05, 0.7, "steel"));
+
+  put("graft-quay-mast", { x: MAST.x, y: MAST.y, z: MAST.z, turn: FACING });
+  const mast = matrixAt({ x: MAST.x, y: MAST.y, z: MAST.z, turn: FACING });
+  for (const shape of [part("concrete", 0, 0.3, 0, 3, 0.6, 3), part("steel", 0, 2, 0, 2.2, 2.8, 2.2), part("steel", 0, 4.8, 0, 1.4, 2.8, 1.4), part("steel", 0, 6.9, 0, 0.6, 1.4, 1.8)]) solid.push(shape(mast));
+
   // The open gate in the rail of the orchard, and a plate to run out over.
-  build("steel", boxAt(GATE.x - GATE.wide / 2, 41.1, -21, 0.1, 1.1, 1.6), boxAt(GATE.x + GATE.wide / 2, 41.1, -21, 0.1, 1.1, 1.6));
+  put("graft-quay-gate", { x: GATE.x, y: top, z: -21.8 });
+  for (const s of [-1, 1]) solid.push(boxAt(GATE.x + s * (GATE.wide / 2 + 0.03), 41.15, -20.9, 0.1, 1.15, 1.8, "steel"));
 }
 
 export const graftQuay: Place = {
@@ -109,7 +154,7 @@ export const graftQuay: Place = {
     dusk: { stand: [-126, 51, -42], yaw: -1.25, pitch: -0.2, weather: "dusk", at: 6 },
     pier: { stand: [-109, -12, -86], yaw: 3.6, pitch: 0.55, weather: "afternoon" },
   },
-  movers: [ship],
-  surfaces: SHIP_SURFACES,
+  movers: [ship, ...blades],
+  surfaces: { ...SHIP_SURFACES, ...NURSERY_SURFACES },
   layOut,
 };
