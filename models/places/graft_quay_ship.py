@@ -157,10 +157,121 @@ def grab(p):
         rivet(p, [(s * 5.5 + .206 * cos(i * tau / 6), .206 * sin(i * tau / 6), 1.437) for i in range(6)], (0, 0, -1), .035, "polished")
 
 
+def tubs(p):
+    rng = Random(38)
+    for x in TUBS:
+        p.at(x, 0, 2.2)
+        p.box((0, 0, .125), (1.92, 1.92, .12), "orchards_timber")
+        p.box((0, 0, .716), (1.79, 1.79, 1.095), "orchards_soil")
+        for d in SIDES:
+            p.box((0, .74 * d, .048), (1.94, .17, .087), "orchards_timber")
+        for i in range(4):
+            p.at(x, 0, 2.2, rz=i * pi / 2)
+            for j in range(8):
+                mat = "orchards_pine" if rng.random() < .8 else "orchards_timber"
+                p.stone(((j - 3.5) * .226, -.925, .704), (.112, .039, .541 + rng.uniform(-.01, .01)), mat, cuts=0, worn=.1)
+            p.stone((.911, -.911, .72), (.077, .077, .578), "orchards_timber", cuts=0, worn=.085)
+            p.stone((0, -.927, 1.26), (.852, .07, .048), "orchards_pine", cuts=0, worn=.13)
+            for z in (.298, 1.078):
+                p.box((0, -.99, z), (2, .021, .081), FRAME)
+                rivet(p, [(u, -1.008, z) for u in (-.91, -.34, .34, .91)], (0, -1, 0), .025, "polished")
+            # A rope sling on each corner runs down to a horn on the deck.
+            p.box((.91, -1.008, 1.078), (.176, .052, .14), FRAME)
+            p.tube([(.91, -1.025, 1.078), (.91, -1.105, 1.078)], .057, GOLD, 8)
+            p.box((1.13, -1.16, .03), (.255, .153, .056), FRAME)
+            p.tube([(1.13, -1.16, .03), (1.13, -1.16, .135)], .048, FRAME, 7)
+            p.tube([(.994, -1.16, .16), (1.13, -1.16, .13), (1.267, -1.16, .16)], [.02, .043, .02], "polished", 7)
+            p.tube([(.85, -1.06, 1.07), (.87, -1.06, 1.133), (.94, -1.06, 1.146), (.99, -1.06, 1.093),
+                    (1.196, -1.16, .106), (1.17, -1.218, .082), (1.092, -1.21, .083), (1.068, -1.16, .11), (.85, -1.06, 1.07)], .024, "rope", 6, caps=False)
+            for z in (.23, .92):
+                u = 1.151 - .22 * z
+                p.tube([(u + .005, -1.17 + z * .106, z - .03), (u - .005, -1.17 + z * .106, z + .03)], .096, "rope", 8)
+    p.at()
+
+
+def helm(p):
+    p.at(6.4, 0, 2.2)
+    p.stone((0, 0, .09), (.305, .477, .086), FRAME, cuts=0, worn=.12)
+    p.box((0, 0, .644), (.45, .74, 1), RED, 1.15)
+    p.stone((0, 0, 1.17), (.311, .534, .074), RED, cuts=0, worn=.23)
+    for d in SIDES:
+        for z in (.43, .5, .57, .64):
+            p.box((0, d * (.378 + z * .052), z), (.263, .025, .022), FRAME)
+        p.tube([(.05, .37 * d, 1.21), (.05, .37 * d, 1.295)], .082, FRAME, 10)
+        p.tube([(.05, .37 * d, 1.28), (.03 + d * .069, .37 * d, 1.5)], .021, "polished", 7)
+        p.blob((.03 + d * .069, .37 * d, 1.52), (.048, .048, .072), "orchards_timber", rings=5, sides=8)
+    # Compass under a brass hood and a spoked wheel on the aft face.
+    p.tube([(0, 0, 1.241), (0, 0, 1.303), (0, 0, 1.351)], [.195, .184, .165], GOLD, 16)
+    p.tube([(0, 0, 1.346), (0, 0, 1.36)], .143, FRAME, 20)
+    for i in range(8):
+        a = i * pi / 4
+        p.tube([(.1 * cos(a), .1 * sin(a), 1.361), (.13 * cos(a), .13 * sin(a), 1.361)], .006, "ship_ivory", 4)
+    p.tube([(-.1, 0, 1.366), (.1, 0, 1.366)], [.023, .004], RED, 5)
+    p.tube([(-u, 0, 1) for u in (.21, .36, .46, .49)], [.127, .083, .101, .077], GOLD, 12)
+    rim = [(-.412, .32 * cos(i * tau / 32), 1 + .32 * sin(i * tau / 32)) for i in range(33)]
+    p.tube(rim, .034, "orchards_timber", 8, caps=False)
+    for point in rim[:-1:4]:
+        p.tube([(-.412, 0, 1), point], .017, "polished", 6)
+    p.at(-6.19, -.35, 2.2)
+    # One working end is made fast around the bollard.
+    p.stone((0, 0, .059), (.31, .165, .056), FRAME, cuts=0, worn=.1)
+    for s in SIDES:
+        p.tube([(s * .155, 0, .102), (s * .155, 0, .344), (s * .161, 0, .379)], [.083, .077, .113], FRAME, 10)
+    coil = []
+    for i in range(97):
+        a = -tau * i / 16
+        r = .147 + .0029 * i
+        coil.append((r * cos(a), 1 + r * sin(a), .024))
+    p.tube(coil + [(.415, .62, .028), (.272, .04, .141), (.236, -.092, .17), (-.197, -.101, .17),
+                   (-.269, -.013, .178), (-.216, .089, .18), (.179, .11, .21), (.26, .013, .206)], .023, "rope", 6)
+    p.at()
+
+
+def propellers(p):
+    # Curved lips on short ducts. The motor sits on three fixed spokes ahead of the blades.
+    for d in SIDES:
+        p.at(-7.52, d * 2.48, 3.18)
+        for y in (.07, .65):
+            p.beam((.26, -d * .57, -.58), (.76, -d * (.91 + y), -1.169), .122, FRAME)
+        p.tube([(-.28, 0, 0), (-.21, 0, 0), (.2, 0, 0), (.28, 0, 0)], [.843, .896, .896, .843], RED, 32, caps=False)
+        p.tube([(-.28, 0, 0), (.28, 0, 0)], .814, FRAME, 32, caps=False)
+        for s in SIDES:
+            p.tube([(s * .272, .832 * cos(i * tau / 32), .832 * sin(i * tau / 32)) for i in range(33)], .041, "polished", 6, caps=False)
+        p.tube([(-.18, 0, 0), (.217, 0, 0), (.38, 0, 0)], [.108, .17, .05], FRAME, 12)
+        for i in range(3):
+            p.tube([(.2, 0, 0), (.2, .84 * cos(tau * i / 3), .84 * sin(tau * i / 3))], .045, FRAME, 6)
+    p.at()
+    rotor = Part("propeller")
+    for i in range(4):
+        rotor.at(rx=i * pi / 2)
+        rotor.add([(-.065, -.046, .086), (.054, .062, .086), (.04, .178, .56), (0, .16, .767),
+                   (-.036, .07, .78), (-.068, -.044, .53)], [(0, 1, 2, 5), (2, 3, 4, 5)], "polished", True)
+    rotor.tube([(-.25, 0, 0), (-.147, 0, 0), (-.052, 0, 0)], [.05, .152, .143], "polished", 12)
+    rotor.build().location = (-7.52, 2.48, 3.18)
+
+
+def windsock(p):
+    p.at(6.79, -1.63, 2.2)
+    p.tube([(0, 0, 0), (0, 0, 2.98)], [.05, .027], FRAME, 8)
+    p.tube([(0, 0, 2.737), (0, 0, 2.912)], .047, GOLD, 8)
+    p.at()
+    sock = Part("windsock")
+    for s in SIDES:
+        sock.tube([(0, 0, 0), (-.32, 0, s * .225)], .011, FRAME, 5)
+    path = [(-.32 - .32 * i, .062 * sin(i * 1.7), -.012 * i * i) for i in range(6)]
+    for i in range(5):
+        sock.tube(path[i:i + 2], [.225 - i * .026, .199 - i * .026], RED if i % 2 == 0 else "ship_ivory", 12, caps=False)
+    sock.build().location = (6.79, -1.63, 5.04)
+
+
 def ship():
     p = Part("gondola")
     deck(p)
     grab(p)
+    tubs(p)
+    helm(p)
+    propellers(p)
+    windsock(p)
     p.build()
     p = Part("lift")
     envelope(p)

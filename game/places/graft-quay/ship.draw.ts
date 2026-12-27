@@ -19,6 +19,8 @@ async function cargo(x: number, kind: number) {
 
 export async function drawShip(): Promise<Drawing> {
   const [world, trees] = await Promise.all([load("graft-quay-ship"), Promise.all(TUBS.map(cargo))]);
+  const rotor = world.getObjectByName("propeller")!;
+  const sock = world.getObjectByName("windsock")!;
   repaint(world);
   world.traverse(node => {
     if (!(node instanceof Mesh)) return;
@@ -26,11 +28,18 @@ export async function drawShip(): Promise<Drawing> {
     node.frustumCulled = true;
     node.castShadow = ["ship_red", "ship_ivory", "orchards_pine"].includes(node.material.name);
   });
+  const other = rotor.clone();
+  other.position.z *= -1;
+  world.add(other);
   const lift = world.getObjectByName("lift")!;
   for (const { root } of trees) world.add(root);
   const here = new Vector3();
   return { world, update(time, eye) {
     course(time, world.position, world.quaternion);
+    rotor.rotation.x = time * 3.4;
+    other.rotation.x = -rotor.rotation.x;
+    sock.rotation.y = .08 * Math.sin(time * 4) - .03;
+    sock.rotation.z = .1 * Math.sin(time * 3.1);
     const breath = .004 * Math.sin(time * 1.4);
     lift.scale.y = 1 + breath;
     lift.position.y = -DECK.y * breath;

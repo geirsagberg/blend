@@ -74,6 +74,18 @@ export const BAG = { y: 14.2, long: 29, radius: 5.4 };
 export const TUBS = [-4.2, 0, 4.2];
 export const TUB = { wide: 2, high: 1.3 };
 
+// The deck loses 80 cm at each corner. A square on its point fills the cut up to the guard.
+const bevel = (x: number, z: number, rail: boolean): ReturnType<typeof part> => {
+  const at = rail ? .36 : 0;
+  const box = part("steel", x * (6.2 + at), DECK.y + (rail ? .55 : -.17), z * (1.7 + at), 1.13, rail ? 1.1 : .34, rail ? .08 : 1.13);
+  const turn = new Quaternion().setFromAxisAngle(UP, x * z * Math.PI / 4);
+  return place => {
+    const shape = box(place);
+    shape.turn.multiply(turn);
+    return shape;
+  };
+};
+
 export const ship: Mover = {
   course,
   reach: 24,
@@ -81,16 +93,29 @@ export const ship: Mover = {
   propelled: true,
   grips: Array.from({ length: 11 }, (_, i) => new Vector3((i / 10 - 0.5) * 2 * (RAIL.half - 0.4), 0, 0)),
   shapes: [
-    part("steel", 0, 0, 0, RAIL.half * 2, 0.14, 0.14),
-    part("steel", 0, DECK.y - 0.3, 0, DECK.long, 0.6, DECK.wide),
-    ...[-1, 1].flatMap((s) => [
-      part("steel", 0, DECK.y + 0.55, s * (DECK.wide / 2 - 0.05), DECK.long, 1.1, 0.08),
-      part("steel", s * (DECK.long / 2 - 0.05), DECK.y + 0.55, 0, 0.08, 1.1, DECK.wide),
+    part("steel", 0, 0, 0, RAIL.half * 2, .19, .19),
+    part("steel", 0, DECK.y - .17, 0, 12.4, .34, DECK.wide),
+    part("steel", 0, DECK.y - .17, 0, DECK.long, .34, 3.4),
+    part("steel", 6.37, DECK.y + .62, 0, .68, 1.24, 1.06),
+    ...[-1, 1].flatMap(s => [
+      part("steel", s * RAIL.half, .77, 0, .24, 1.54, .24),
+      part("steel", s * RAIL.half, 1.7, 0, .35, .34, 3.56),
+      part("steel", 0, 1.73, s * 1.72, 12, .3, .18),
+      part("steel", 0, DECK.y + .55, s * 2.44, 12.4, 1.1, .08),
+      part("steel", s * 6.94, DECK.y + .55, 0, .08, 1.1, 3.4),
+      ...[-1, 1].flatMap(d => [bevel(s, d, false), bevel(s, d, true)]),
+      part("steel", -7.52, 3.18, s * 2.48, .55, 1.68, 1.32),
     ]),
-    ...TUBS.map((x) => part("wood", x, DECK.y + TUB.high / 2, 0, TUB.wide, TUB.high, TUB.wide)),
-    // Three boxes in each other come close to the round bag.
-    part("canvas", 0, BAG.y, 0, BAG.long * 0.8, BAG.radius * 1.2, BAG.radius * 1.2),
-    part("canvas", 0, BAG.y, 0, BAG.long * 0.55, BAG.radius * 1.9, BAG.radius * 0.9),
-    part("canvas", 0, BAG.y, 0, BAG.long * 0.55, BAG.radius * 0.9, BAG.radius * 1.9),
+    ...TUBS.flatMap(x => [
+      part("wood", x, DECK.y + TUB.high / 2, 0, TUB.wide, TUB.high, TUB.wide),
+      part("wood", x, DECK.y + TUB.high + .48, 0, .3, .96, .3),
+      part("steel", x, 8, 0, .2, .3, 5.24),
+    ]),
+    // Crossed boxes follow the taper of the envelope out to the nose and tail.
+    ...[5, 8.5, 11, 12.8, 14, 14.5].flatMap((half, i, ends) => {
+      const x = (half + (ends[i - 1] ?? 0)) / BAG.long;
+      const diameter = 2 * BAG.radius * Math.sqrt(1 - x * x);
+      return [0, 1, 2, 3].map(k => part("canvas", 0, BAG.y, 0, half * 2, diameter * .97, diameter * .32, k * Math.PI / 4));
+    }),
   ],
 };
