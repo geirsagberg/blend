@@ -589,6 +589,35 @@ ${LEAVES}  #ifndef NO_DISCARD
     diffuseColor.rgb *= mix(vec3(1.), vec3(.42, .43, .42), wet18 * .75);
     diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.62, .72, .36), smoothstep(.55, .75, fbm(vSpot * .8 + 20.)) * .6);
     diffuseColor.rgb *= mix(.5, 1., smoothstep(.004, .02, joint18)) * mix(.35, 1., smoothstep(.022, .03, hole18));
+  } else if (flatN.y > .5) {
+    // What lies level is paved with slabs. Moss grows in the joints, lichen on the stone, and leaves stay where the wind drops them.
+    vec2 at28 = vSpot.xz / .8; at28.x += .5 * mod(floor(at28.y), 2.);
+    vec2 id28 = floor(at28), in28 = (.5 - abs(fract(at28) - .5)) * .8;
+    float soft28 = .003 + away_ * .0009, joint28 = min(in28.x, in28.y) + .004 * (noise(vSpot * 23.) - .5), own28 = hash(vec3(id28, 3.));
+    float grit28 = away_ > 25. ? .5 : noise(vSpot * 61.), damp28 = fbm(vSpot * .55 + 7.), spot28 = noise(vSpot * 6.1) + .25 * (grit28 - .5);
+    vec3 slab28 = diffuse * (.62 + .3 * own28) * (.8 + .4 * grit28) * mix(1.12, .6, smoothstep(.4, .66, damp28));
+    slab28 = mix(slab28, slab28 * vec3(1.5, 1.45, 1.1), smoothstep(.7, .76, spot28));
+    float moss28 = smoothstep(.035 + .06 * smoothstep(.45, .7, damp28), .0, joint28) * smoothstep(.36, .56, damp28 + .3 * (spot28 - .5));
+    slab28 *= mix(.34, 1., smoothstep(.005 - soft28, .009 + soft28, joint28));
+    diffuseColor.rgb = mix(slab28, vec3(.050, .066, .020) * (.6 + .8 * grit28), moss28);
+    bumpN = normalize(flatN + vec3(hash(vec3(id28, 5.)) - .5, 0., hash(vec3(id28, 6.)) - .5) * .05 + (vec3(grit28, 0., noise(vSpot * 61. + 9.)) - .5) * .3 * smoothstep(25., 10., away_));
+    vec2 leaf28 = vSpot.xz * 3.1; float turn28 = hash(vec3(floor(leaf28), 8.));
+    vec2 blade28 = mat2(cos(turn28 * 90.), sin(turn28 * 90.), -sin(turn28 * 90.), cos(turn28 * 90.)) * (fract(leaf28) - .5);
+    diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.25, .12, .025), vec3(.15, .14, .04), fract(turn28 * 71.)), step(.965 - .06 * smoothstep(.5, .7, damp28), turn28) * smoothstep(.02 + soft28, -.02, length(blade28 * vec2(1., 2.2 + 3. * abs(blade28.x))) - .2));
+    roughHere = mix(roughHere, .95, moss28);
+  }
+#elif KIND == 37 // a rill: ripples on what lies level, and threads of water where it falls
+  if (flatN.y > .5) {
+    vec3 at37 = vec3(vWorld.xz * 6., uTime * 1.2), fine37 = vec3(vWorld.xz * 17., uTime * 2.3);
+    bumpN = normalize(flatN + (vec3(noise(at37), 0., noise(at37 + 9.)) - .5) * .3 + (vec3(noise(fine37), 0., noise(fine37 + 9.)) - .5) * .14);
+  } else {
+    float sway37 = along + .03 * noise(vec3(vWorld.y * .8, uTime * .7, 4.));
+    float thread37 = noise(vec3(sway37 * 8., 2., uTime * .3)) * .5 + noise(vec3(sway37 * 27., vWorld.y * .8 + uTime * 5., 7.)) * .5;
+    if (thread37 < .43) discard;
+    float white37 = smoothstep(.46, .72, thread37 + .3 * (noise(vec3(sway37 * 60., vWorld.y * 5. + uTime * 17., 1.)) - .5));
+    diffuseColor.rgb = mix(vec3(.05, .09, .09), vec3(.62, .70, .72), white37);
+    bumpN = normalize(flatN + (vec3(noise(vec3(sway37 * 27., vWorld.y * 3. + uTime * 9., 3.))) - .5) * .9);
+    roughHere = .18;
   }
 #elif KIND == 17 // ripples in a basin
   float away17 = length(vViewPosition), fine17 = smoothstep(260., 20., away17), step17 = .06 + away17 * .0025;
@@ -1092,9 +1121,9 @@ export function texture(name: string, colors: boolean) {
 }
 export const texturesLoaded = () => Promise.all(loading);
 
-const KINDS = { room: 1, facade: 2, petal: 3, pitch: 4, harlequin: 6, leaf: 7, pool: 8, hall: 9, net: 10, mark: 11, stucco: 12, blocks: 13, parlor: 14, sand: 15, lamplit: 16, swell: 17, wet: 18, citrusLeaf: 19, amberGlass: 19, slope: 20, canopy: 21, house: 25, slates: 26, paved: 27, formed: 28, wires: 29, sea: 30, baked: 31, coach: 32, cells: 33, canvas: 34, stones: 35, earth: 36 };
+const KINDS = { room: 1, facade: 2, petal: 3, pitch: 4, harlequin: 6, leaf: 7, pool: 8, hall: 9, net: 10, mark: 11, stucco: 12, blocks: 13, parlor: 14, sand: 15, lamplit: 16, swell: 17, wet: 18, citrusLeaf: 19, amberGlass: 19, slope: 20, canopy: 21, house: 25, slates: 26, paved: 27, formed: 28, wires: 29, sea: 30, baked: 31, coach: 32, cells: 33, canvas: 34, stones: 35, earth: 36, rill: 37 };
 /** Kinds that are drawn after the rest: those with holes, and the hillsides, which the city and the woods hide most of. */
-const LATE = new Set(["leaf", "net", "wires", "mark", "swell", "sea", "canopy", "slope"]);
+const LATE = new Set(["leaf", "net", "wires", "mark", "swell", "sea", "canopy", "slope", "rill"]);
 /** Pom's face is glazed, though the model calls it cream like cloth. */
 const HELD_NAMES: Record<string, string> = { cream: "mask", ceramic: "mask" };
 
