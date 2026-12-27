@@ -447,9 +447,26 @@ def saw_roof(part, w, h, d, teeth=3):
             part.add([(s * w / 2, y, h), (s * w / 2, y + 0.2, h + 2.85), (s * w / 2, y + deep, h)], [(0, 1, 2)], "brick")
 
 
-def pipe_down(part, x, h, out=0.18, x_eaves0=None, x_eaves1=None):
-    """Rainwater from the eaves gutter through a hopper head to a street gutter channel."""
-    fronts.gutter_downpipe(part, x, h, x_eaves0, x_eaves1, out)
+def clear(holes, near, low, high, room, reach):
+    """The spot closest to `near` where a pipe can run up the front from `low` to `high` without crossing a window, its sill or a door. `room` is half the width it needs, and `reach` how far from the middle it may stand."""
+    taken = [(x0 - 0.25 - room, x1 + 0.25 + room) for x0, x1, z0, z1 in holes if z1 > low and z0 < high]
+    spots = [near, *(x for span in taken for x in span)]
+    return min((x for x in spots if abs(x) <= reach and not any(a + 1e-6 < x < b - 1e-6 for a, b in taken)), key=lambda x: abs(x - near), default=None)
+
+
+def stovepipe(part, holes, near, low, h, reach, elbow=False):
+    """A stovepipe up the front, out of the lowest spot from which it has a free way to the roof."""
+    for start in (low, *sorted(z1 + 0.5 for *_, z1 in holes if low < z1 < h - 5)):
+        x = clear(holes, near, start, h, 0.19, reach)
+        if x is not None:
+            fronts.stovepipe(part, x, start, h, elbow=elbow and clear(holes, x + 0.55, start + 2, h, 0.19, reach) == x + 0.55, out=0.42)
+            return
+
+
+def pipe_down(part, x, h, holes=(), x_eaves0=None, x_eaves1=None):
+    """Rainwater from the eaves gutter through a hopper head to a street gutter channel, down the free wall closest to `x`."""
+    free = clear(holes, x, 0, h, 0.14, 99)
+    fronts.gutter_downpipe(part, x if free is None else free, h, x_eaves0, x_eaves1, out=0.34)
 
 
 def workshop_arches():
@@ -485,8 +502,8 @@ def workshop_arches():
     fronts.cellar_hatch(part, -2.6, 1.4)
     fronts.wall_lantern(part, 3.85, 3.35)
     fronts.wall_lantern(part, -9.0, 3.45)
-    pipe_down(part, -0.05, h, x_eaves0=-14.8, x_eaves1=0.2)
-    pipe_down(part, 14.65, h, x_eaves0=0.2, x_eaves1=14.8)
+    pipe_down(part, -0.05, h, holes, x_eaves0=-14.8, x_eaves1=0.2)
+    pipe_down(part, 14.65, h, holes, x_eaves0=0.2, x_eaves1=14.8)
     # The flange where the main goes into the wall.
     part.tube([(-8.5, 0.05, 14.5), (-8.5, -0.14, 14.5)], 1.42, "stone_dark", 28, smooth=False)
     return part.build()
@@ -531,10 +548,12 @@ def workshop_tower():
     fronts.cellar_hatch(part, -8.3, 1.35)
     fronts.wall_lantern(part, -1.7, 3.25)
     fronts.wall_lantern(part, 1.1, 3.25)
-    fronts.stovepipe(part, -3.5, 6.2, h, elbow=True)
+    # The shutters take room beside their windows.
+    taken = [*holes, (-9.8, -7.4, 15.3, 17.9), (-6.6, -4.2, 8.6, 11.3)]
+    stovepipe(part, taken, -3.5, 6.2, h, w / 2 - 0.9)
     for x in (-9.9, 9.9):
         part.box((x, -0.12, h / 2), (0.7, 0.36, h), "brick")
-    pipe_down(part, -6.9, h, 0.2, x_eaves0=-10.0, x_eaves1=10.0)
+    pipe_down(part, -6.9, h, taken, x_eaves0=-10.0, x_eaves1=10.0)
     return part.build()
 
 
@@ -591,8 +610,8 @@ def pottery():
     part.box((6.5, -0.02, h + 0.74), (1.0, 0.05, 0.95), "night")
     part.box((6.5, -0.08, h + 0.2), (1.3, 0.24, 0.16), "stone_dark")
     chimney(part, -3.3, 5.4, h, 4.4, 2)
-    pipe_down(part, -3.3, h, x_eaves0=-8.3, x_eaves1=0.0)
-    pipe_down(part, 6.05, h, x_eaves0=0.0, x_eaves1=8.3)
+    pipe_down(part, -3.3, h, holes + lower, x_eaves0=-8.3, x_eaves1=0.0)
+    pipe_down(part, 6.05, h, holes + lower, x_eaves0=0.0, x_eaves1=8.3)
     # The corner stones stand out from the brick.
     for s in (-1, 1):
         for i in range(6):
@@ -677,6 +696,8 @@ def house(name, w, h, seed, roof, ground="stone", floors=None, d=17, lit=0.3, do
         levels.append((z, high))
         z += high
     shutter_mat = fronts.SHOP_PAINTS[(seed + 1) % len(fronts.SHOP_PAINTS)]
+    # Where nothing else can go: shutters, and the railings of the bridges at the doors.
+    beside = [(x - 1.5, x + 1.5, z - 0.4, z + 2.9) for x, z in doors]
     for f, (z, high) in enumerate(levels):
         was = False
         for i, (x, ww, kind) in enumerate(columns):
@@ -697,6 +718,8 @@ def house(name, w, h, seed, roof, ground="stone", floors=None, d=17, lit=0.3, do
                 holes.append((x - ww / 2, x + ww / 2, middle - hh / 2, middle + hh / 2))
             else:
                 use_shutters = shutter_mat if (f <= 1 and kind in ("sash", "tall") and (i + seed) % 3 == 0) else None
+                if use_shutters:
+                    beside.append((x - ww / 2 - 0.6, x + ww / 2 + 0.6, middle - hh / 2, middle + hh / 2))
                 use_box = f <= 1 and kind in ("sash", "tall") and (i + f + seed) % 3 == 1
                 use_cage = f == 0 and kind in ("sash", "tall") and i == (seed % max(1, len(columns)))
                 use_mended = f == 1 and (i + seed) % 4 == 2
@@ -724,7 +747,7 @@ def house(name, w, h, seed, roof, ground="stone", floors=None, d=17, lit=0.3, do
     pipe_down(part, -w / 2 + 0.26, h, x_eaves0=-w / 2 + 0.1, x_eaves1=w / 2 - 0.1)
     # External stovepipe climbing the front, varied between straight and cranked elbow.
     sx = columns[len(columns) // 2][0] - columns[len(columns) // 2][1] / 2 - 0.42
-    fronts.stovepipe(part, sx, first, h, elbow=(seed % 2 == 1))
+    stovepipe(part, holes + beside, sx, first + 0.25, h, w / 2 - 0.9, elbow=(seed % 2 == 1))
     # Recessed end-wall windows inside stone masonry frames on both sides of the chimney breast.
     for s in (-1, 1):
         part.at(s * w / 2, d / 2, 0, rz=s * math.pi / 2)
@@ -798,11 +821,11 @@ def cottage(seed, w, h, d, lit=2):
     if h > 5.5:
         rear += [sash(part, x * w, 5.1, 0.95, 1.3, lit=(i + seed) % 3 == 0, columns=2, rows=3, shutters=paint if i else None, seed=seed + 90 + i) for i, x in enumerate((-0.26, 0.24))]
     wall(part, -w / 2 + 0.4, w / 2 - 0.4, 0, h, rear, wall_mat, 0.4)
-    pipe_down(part, w * 0.17, h, out=0.16)
+    pipe_down(part, w * 0.17, h, rear)
     part.at()
     wall(part, -w / 2, w / 2, 0, 0.65, holes, "stone_dark", 0.34, -0.2)
-    pipe_down(part, -w / 2 + 0.22, h, out=0.16, x_eaves0=-w / 2 - 0.1, x_eaves1=w / 2 + 0.1)
-    fronts.stovepipe(part, w / 2 - 0.55, 2.8, h + 1.2, elbow=(seed % 2 == 0), out=0.18)
+    pipe_down(part, -w / 2 + 0.22, h, x_eaves0=-w / 2 - 0.1, x_eaves1=w / 2 + 0.1)
+    stovepipe(part, holes, w / 2 - 0.55, 3.5, h + 1.2, w / 2 - 0.4)
     rise = d * 0.36
     for s, y in ((-1, 0), (1, d)):
         part.add([(-w / 2 - 0.3, y + s * 0.35, h - 0.2), (w / 2 + 0.3, y + s * 0.35, h - 0.2), (w / 2 + 0.3, d / 2, h + rise), (-w / 2 - 0.3, d / 2, h + rise)], [(0, 1, 2, 3)], "shingle")
