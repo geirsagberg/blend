@@ -94,9 +94,9 @@ float foamAt(vec2 xz, float t, float crest, float high, float away, out float gr
   // Threads run where two fields of noise meet. They are wide where the foam is fresh.
   float thread = abs(lace.g * .62 + fine.r * .38 - .5), wide = mix(.018, .075, smoothstep(-.12, .2, body)) + .0002 * away;
   float web = smoothstep(wide, wide * .3, thread) * smoothstep(-.20, .02, body) * smoothstep(.03, .2, high);
-  // In a lower sea long threads drift apart, drawn out along the waves.
+  // In a lower sea long threads drift apart, drawn out along the waves. From far off their grain would repeat.
   float drawn = abs(long_ * .55 + lace.g * .45 - .5), fine_ = mix(.08, .05, high) + .0002 * away;
-  float threads = smoothstep(fine_, fine_ * .5, drawn + .07 * (.5 - crumb)) * smoothstep(.42, .54, lace.r * .6 + fine.g * .4) * smoothstep(.15, .6, high) * mix(.35, 1., smoothstep(.0, .35, crest)) * mix(1., .25, smoothstep(.4, .9, high));
+  float threads = smoothstep(fine_, fine_ * .5, drawn + .07 * (.5 - crumb)) * smoothstep(.42, .54, lace.r * .6 + fine.g * .4) * smoothstep(.15, .6, high) * mix(.35, 1., smoothstep(.0, .35, crest)) * mix(1., .25, smoothstep(.4, .9, high)) * smoothstep(130., 40., away);
   // Where the ebb runs fast it gathers foam in long lines, and carries them out to sea.
   float lines = uTide < 0. ? smoothstep(.45, 1.1, length(tide)) : 0.;
   if (lines > 0.) {
