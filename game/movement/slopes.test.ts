@@ -14,11 +14,18 @@ test("Pim runs on the hillside as it is drawn, without a hidden edge", () => {
   for (let tries = 0; runs < 60 && tries < 6000; tries++) {
     const [x, z] = [(roll() < 0.5 ? -1 : 1) * (122 + roll() * 70), 140 - roll() * 700];
     const y = landAt(x, z);
-    // Open land, with nothing that stands on it.
-    if (!(y > -20) || near(x, z, x, z, 13).some((i) => i < HILL)) continue;
+    const yaw = roll() * Math.PI * 2;
+    const ahead = new Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+    // Nothing stands in the way, such as a tree.
+    const clear = [...near(x, z, x + ahead.x * 13, z + ahead.z * 13, 1)].every((i) => {
+      if (i >= HILL) return true;
+      const { center, half } = solids[i];
+      const along = Math.max(0, Math.min(13, (center.x - x) * ahead.x + (center.z - z) * ahead.z));
+      return Math.hypot(center.x - x - ahead.x * along, center.z - z - ahead.z * along) > Math.hypot(half.x, half.z) + 0.6;
+    });
+    if (!(y > -20) || !clear) continue;
     runs++;
     const p = createPlayer(new Vector3(x, y, z));
-    const yaw = roll() * Math.PI * 2;
     let fastest = 0;
     for (let i = 0; i < 1.2 / STEP; i++) {
       step(p, { move: { x: 0, y: 1 }, yaw, pitch: 0, jump: false, hook: false });

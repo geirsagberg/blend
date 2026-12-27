@@ -52,8 +52,19 @@ const chimneys = (high: number) => [part("brick", 3.2, high / 2, -6.2, 1.1, high
 /** A sloping roof from `rise` high down to nothing over `run` meters. */
 const slope = (surface: string, wide: number, z: number, run: number, rise: number, way: number) => part(surface, 0, rise / 2, z, wide, 0.2, Math.hypot(run, rise), way * Math.atan2(rise, run));
 
+/** Too high to climb, even from a jump. */
+const trunk = (x: number, z: number) => part("wood", x, 3.5, z, 0.5, 9, 0.5);
+
 export const SHAPES: Record<string, Shape[]> = {
   tree: [part("wood", 0, 1.2, 0, 0.4, 2.4, 0.4)],
+  // The trees on the hills. They have to match `oak`, `pine`, `cypress` and `wood` in `models/hills.py`.
+  "hill-oak-0": [trunk(0, 0)],
+  "hill-oak-1": [trunk(0, 0)],
+  "hill-blossom": [trunk(0, 0)],
+  "hill-pine": [trunk(0, 0)],
+  "hill-cypress": [trunk(0, 0)],
+  "hill-wood-0": [trunk(-0.07, -0.23), trunk(3.13, -5.2), trunk(-4.72, -1.62), trunk(-4.64, 3.93), trunk(1.3, 4.61), trunk(6.18, 0.12)],
+  "hill-wood-1": [trunk(-0.24, 0), trunk(1.93, -4.24), trunk(-5.15, -3.41), trunk(-3.01, 3.6), trunk(0.56, 4.82), trunk(5.29, 1.83)],
   "solar-fan": [part("steel", 0, 7, -1.5, 1.2, 14, 1.2)],
   "street-lamp": [part("steel", 0, 2.5, 0, 0.2, 5, 0.2)],
   goal: [
