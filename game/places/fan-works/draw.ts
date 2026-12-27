@@ -57,7 +57,7 @@ ${CHAMBER}
 in vec3 p, n, local;
 layout(location = 0) out vec4 color;
 layout(location = 1) out vec4 data;
-uniform float polish;
+uniform float polish, uFill;
 uniform vec3 tone, uLampAt[${LAMPS.length}], uAirLight;
 uniform sampler2D paintMap, rustMap;
 
@@ -146,6 +146,11 @@ void main() {
   rust *= mix(1., .6 + .4 * texture(rustMap, uv / 1.3).r * 4., close_);
   vec3 base = tone;
   float gloss = polish;
+  // Out in the harbor the steel lies under the open sky.
+  float open = smoothstep(30., 44., p.z) * (1. + uFill);
+  #ifdef GRATE
+    base = mix(base, vec3(.30, .32, .32), smoothstep(30., 44., p.z)); // zinc, which the sea air keeps free of soot
+  #endif
   #ifdef PLATES
     // Big plates, each rolled and painted on its own, with a seam and rivets around it.
     vec2 size = vec2(8.3, 8.), cell = floor(uv / size + vec2(0., .06)), in_ = (fract(uv / size + vec2(0., .06)) - .5) * size;
@@ -218,6 +223,7 @@ void main() {
   c = base * (dusk * (1.3 + .9 * N.z) + warm * (5.5 + 4. * N.y));
   c += base * gold * near_ * (8. * facing + 3. * wrap) * mix(1., .55, smoothstep(-6., -16., p.y) * smoothstep(20., 0., abs(p.z + 4.)));
   c += base * uAirLight * .5 * front * max(0., N.z);
+  c += base * uAirLight * open * (.5 + .5 * N.y);
   // Shine: mist mirrored in wet steel, and the long gleam of dusk from the mouth.
   vec3 R = reflect(-V, N);
   float toMist = max(0., dot(R, lead));
@@ -256,6 +262,8 @@ void main() {
     vec3 L = reflect(-V, up_), aim = normalize(vec3(mix(p.x, SOURCE.x, -.1), 1., -9.) - p);
     vec2 miss = vec2(atan(L.x, -L.z) - atan(aim.x, -aim.z), 0.);
     float streak = exp(-miss.x * miss.x * 110.) * smoothstep(-.1, .5, L.y + .3);
+    // The zinc mirrors the sky, more the flatter it is seen.
+    c += uAirLight * open * bars * (.05 + .5 * pow(1. - max(0., dot(up_, V)), 4.)) * (.4 + .6 * fleck) * step(.5, N.y);
     c += gold * streak * bars * (.5 + 1.8 * fleck * patchy) * smoothstep(31., 10., p.z) * smoothstep(26., 6., away) * step(.5, N.y);
     for (int i = 0; i < ${LAMPS.length}; i++) {
       vec3 to = uLampAt[i] - p; if (dot(to, to) > 200.) continue;
@@ -370,7 +378,7 @@ export async function drawFanWorks(): Promise<Drawing> {
   const material = (tone: string, polish: number, ...kinds: string[]) => new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3, vertexShader, fragmentShader, side: THREE.DoubleSide, defines: Object.fromEntries(kinds.map((kind) => [kind, 1])),
     uniforms: {
-      ...chamber, uTime: shared.uTime, uAirLight: view.uAirLight, polish: { value: polish }, tone: { value: new THREE.Color(tone) },
+      ...chamber, uTime: shared.uTime, uFill: shared.uFill, uAirLight: view.uAirLight, polish: { value: polish }, tone: { value: new THREE.Color(tone) },
       uLampAt: { value: LAMPS.map((spot) => new THREE.Vector3(...spot)) },
       paintMap: { value: texture("paint", true) }, rustMap: { value: texture("rust", true) },
     },
