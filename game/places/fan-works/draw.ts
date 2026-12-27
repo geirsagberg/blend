@@ -173,6 +173,26 @@ void main() {
     base *= mix(.25, 1., smoothstep(.008, .03, joint)) * (1. + .7 * smoothstep(.07, .03, joint) * smoothstep(.01, .03, joint));
     base = mix(base, vec3(.070, .036, .018) * (.4 + .7 * rust), .4 * smoothstep(.56, .80, cloud(vec3(local.z * 2.4, local.y * .22, 2.)).r));
   #endif
+  #if defined(ROTOR) && !defined(EDGE)
+    // Each blade is riveted together from overlapping plates. The edge that meets the air is worn to bare metal, and oil creeps out from the shaft.
+    float t_ = clamp((r - 3.75) / 25.95, 0., 1.), half_ = 1.4 + 3.2 * sin(2.51327 * pow(t_, .9));
+    float across = (fract((atan(local.y, local.x) - .36 * (t_ - .5)) * .95493 + .5) - .5) * 1.0472 * r;
+    float row = floor(r / 2.3), shift = .5 * mod(row, 2.);
+    vec2 in_ = vec2((fract(across / 1.7 + shift) - .5) * 1.7, (fract(r / 2.3) - .5) * 2.3), off = vec2(.85, 1.15) - abs(in_);
+    float own = hash(vec3(floor(across / 1.7 + shift), row, 4.)), seam = min(off.x, off.y), sharp = smoothstep(60., 18., away);
+    float streak_ = texture(paintMap, vec2(across * .8, r * .09)).r * 4.;
+    base = mix(vec3(.060, .052, .050), vec3(.118, .100, .086), own) * (.5 + .5 * streak_);
+    base = mix(base, vec3(.095, .048, .026) * (.4 + .7 * rust), .75 * smoothstep(.52, .78, cloud(vec3(across * .7, r * .16, own * 9.)).r));
+    float bare = smoothstep(.95, .1, half_ - across + .5 * (fleck - 1.));
+    base = mix(base, vec3(.24, .215, .185) * (.45 + .6 * scuff), bare * .8);
+    base *= mix(1., .3, smoothstep(9.5, 4.5, r + 2.2 * (streak_ - 1.)));
+    base *= mix(1., mix(.25, 1., smoothstep(.012, .04, seam)) * (1. + .6 * smoothstep(.12, .06, seam) * smoothstep(.03, .06, seam)), sharp);
+    vec2 one = off.x < off.y ? vec2(off.x - .13, (fract(in_.y / .23) - .5) * .23) : vec2((fract(in_.x / .243) - .5) * .243, off.y - .13);
+    float stud = smoothstep(.042, .034, length(one)) * smoothstep(26., 9., away);
+    base = mix(base * (1. - .45 * smoothstep(.085, .04, length(one)) * smoothstep(26., 9., away)), base * 1.7 + .012, stud);
+    N = normalize(N + (vec3(fleck, scuff, rust) - 1.) * .10 * close_ + stud * 9. * vec3(one, 0.));
+    gloss = mix(gloss, 1.8, bare);
+  #endif
   // Rust gathers where paint has let go, and more of it low down.
   float low = smoothstep(-6., -27., p.y);
   float gone = smoothstep(.64, .8, patchy * .7 + broad * .3 + .12 * low);
@@ -206,7 +226,8 @@ void main() {
   // An edge with the light behind it burns.
   float rim = pow(1. - abs(dot(N, V)), 4.) * pow(max(0., dot(-V, normalize(SOURCE - eye))), 3.);
   #ifdef ROTOR
-    c *= .2;
+    // From the mouth the blades stand black against the mist. Close by, the eye gets used to the dark.
+    c *= mix(.2, 1.5, smoothstep(34., 10., away));
     #ifdef EDGE
       c += gold * (.05 + 1.1 * smoothstep(-.35, .5, dot(N, normalize(vec3(SOURCE.xy, -9.) - p)))) * .55 * (.35 + .65 * rust);
     #endif
