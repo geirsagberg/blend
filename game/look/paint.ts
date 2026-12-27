@@ -2,6 +2,7 @@
 // weathering, and the light of the steam city.
 import * as THREE from "three";
 import { AIR, LAMPS, noiseGrid } from "./air";
+import { WEAR } from "./wear";
 import { FLOORS, ROOFS } from "./roofs";
 import { SEA } from "./sea";
 import { HOUSE_HEAD, HOUSE_VERTEX, HOUSE_WALL, SLATES } from "./houses";
@@ -149,7 +150,15 @@ in float vWarm;
 #if KIND == 19
 in vec3 vCrown;
 #endif
-uniform sampler2D uMap, uRelief, uRustMap, uCityLight;
+uniform sampler2D uMap, uRelief, uRustMap, uCityLight, uWear;
+vec4 wearAt(vec3 p, vec2 dx, vec2 dz) {
+  vec2 span = vec2(${WEAR.wide}.0, ${WEAR.deep}.0);
+  vec2 uv = (p.xz - vec2(${WEAR.x}.0, ${WEAR.z}.0)) / span;
+  if (any(greaterThan(abs(uv - .5), vec2(.5))) || (p.y > -19. && p.y < ${WEAR.upper}.0)) return vec4(0.);
+  uv.x = (uv.x + step(${WEAR.upper}.0, p.y)) * .5;
+  span.x *= 2.;
+  return textureGrad(uWear, uv, dx / span, dz / span);
+}
 uniform float uTile, uBump, uRust, uStain, uGlow, uWet, uRain, uLampPower, uLure, uFill; uniform vec3 uWindows; uniform float uAwake; uniform vec2 uCatch; uniform vec3 uSun;
 uniform vec4 uLamp[${LAMPS}]; uniform vec3 uLampColor[${LAMPS}]; uniform vec4 uLampBounds;
 uniform float uSoaked;
@@ -375,6 +384,7 @@ float roof = roofed(vWorld + worldFlat * .4), falling = uRain * (1. - roof), wet
 #ifndef HELD
   float along = abs(flatN.x) > abs(flatN.z) ? vSpot.z : vSpot.x;
 #if KIND != 7 && KIND != 20 && KIND != 21 && KIND != 31
+  #if !defined(TRODDEN) && KIND != 28
   float patches = away_ > 150. ? noise(vSpot * .23 + 3.) * .55 + .225 : fbm(vSpot * .23 + 3.);
   diffuseColor.rgb *= mix(1., .62 + .76 * patches, .65);
 #ifdef LAGGING
@@ -382,6 +392,7 @@ float roof = roofed(vWorld + worldFlat * .4), falling = uRain * (1. - roof), wet
   diffuseColor.rgb *= mix(vec3(1.), flatN.y > 0. ? vec3(.52) : vec3(.76, .42, .24),
     smoothstep(.32, .8, patches) * smoothstep(.25, .92, abs(flatN.y)));
 #endif
+  #endif
   float upright = 1. - smoothstep(.3, .7, abs(flatN.y));
   float streak = 0.;
   if ((KIND == 25 || upright * uStain > 0.) && away_ < 160.) {
@@ -396,53 +407,40 @@ float roof = roofed(vWorld + worldFlat * .4), falling = uRain * (1. - roof), wet
   diffuseColor.rgb = mix(diffuseColor.rgb, rust, gone); roughHere = mix(roughHere, .88, gone); metalHere *= 1. - gone;
 #endif
 
-#ifdef TRODDEN
-  // What years of feet, carts and repairs leave on a floor.
-  float underfoot = smoothstep(.9, .97, flatN.y) * smoothstep(75., 40., away_);
+vec2 wearDx = dFdx(vWorld.xz), wearDz = dFdy(vWorld.xz);
+#if defined(TRODDEN) || KIND == 28
+  float underfoot = smoothstep(.9, .97, flatN.y) * smoothstep(84., 48., away_);
+  vec4 wear = vec4(0.);
+  float pool = 0.;
   if (underfoot > 0.) {
     vec2 g_ = vWorld.xz; float soft_ = .004 + away_ * .0012;
     bool below_ = vWorld.y < 0.;
-    float quiet = noise(vec3(g_ * .13, 8.)), joint_ = smoothstep(.8, .35, dot(tone, vec3(.33)));
-    // Where few feet go, moss fills the joints. Where many go, the stone is pale and smooth.
-    vec3 grown = mix(diffuseColor.rgb, vec3(.050, .064, .024), .65 * joint_ * smoothstep(.5, .64, quiet + .15 * (patches - .5)));
-    grown *= 1. + .2 * smoothstep(.46, .3, quiet) * (1. - joint_);
-    // Spills soak in below. Above, only water has stood.
-    float spill = noise(vec3(g_ * .62, 14.)) + .3 * noise(vec3(g_ * 2.9, 15.));
-    float spilt = smoothstep(.86, .9, spill);
-    grown *= mix(1., below_ ? .5 : .84, spilt);
-    // A hole was dug and closed again with stone from another cart.
-    vec2 plot = floor(g_ / 6.5), at_ = fract(g_ / 6.5) * 6.5;
-    float dug_ = hash(vec3(plot, 51.)), h2_ = fract(dug_ * 37.), h3_ = fract(dug_ * 91.);
-    if (dug_ < .27) {
-      vec2 d_ = abs(at_ - 1.7 - 3.1 * vec2(h2_, h3_)) - vec2(.5 + 1.1 * h3_, .45 + .9 * h2_);
-      float box_ = max(d_.x, d_.y);
-      grown *= mix(1., h2_ < .5 ? 1.34 : .66, smoothstep(soft_, -soft_, box_)) * mix(1., .45, smoothstep(.022 + soft_, .008, abs(box_)));
-    }
-    // Iron lids over what runs below.
-    vec2 yard_ = floor(g_ / 17.), lid_ = fract(g_ / 17.) * 17. - 4. - 9. * vec2(hash(vec3(yard_, 53.)), hash(vec3(yard_, 54.)));
-    float r_ = length(lid_), iron_ = 0.;
-    if (r_ < .6 && hash(vec3(yard_, 55.)) < .5) {
-      grown = mix(grown, vec3(.115, .110, .100) * (.5 + .5 * tone.r), smoothstep(.52 + soft_, .52 - soft_, r_));
-      iron_ = smoothstep(.4 + soft_, .4 - soft_, r_);
-      vec2 stud_ = fract(lid_ * 9.) - .5; float knob = smoothstep(.36, .26, max(abs(stud_.x), abs(stud_.y))) * step(r_, .33);
-      grown = mix(grown, mix(vec3(.026, .022, .020), vec3(.105, .088, .074), max(knob, smoothstep(.345, .36, r_))), iron_);
-      grown *= mix(.3, 1., smoothstep(.0, .02, abs(r_ - .4)));
-      bumpN = normalize(mix(bumpN, flatN + vec3(stud_.x, 0., stud_.y) * 1.4 * smoothstep(.2, .4, length(stud_)) * step(r_, .33), iron_));
-    }
+    wear = wearAt(vWorld, wearDx, wearDz);
+    float edge = noise(vec3(g_ * 3.2, 7.)) * .6 + noise(vec3(g_ * 21., 4.)) * .4 - .5;
+    float joint_ = smoothstep(.88, .34, dot(tone, vec3(.33)));
+    float traffic = wear.g * (1. - .75 * joint_);
+    float silt = smoothstep(.18, .78, wear.r + .36 * edge) * (1. - wear.g);
+    float oil = below_ ? smoothstep(.3, .68, wear.a + .41 * edge + .09 * joint_) : 0.;
+    pool = smoothstep(.33, .52, wear.b + .41 * edge + .06 * joint_ + .12 * (min(1., wetness) - .5)) * underfoot;
+    vec3 grown = diffuseColor.rgb * (1. + .37 * traffic);
+    grown = mix(grown, (below_ ? vec3(.041, .030, .020) : vec3(.18, .155, .104)) * (.55 + .6 * tone), silt * .77);
+    grown = mix(grown, vec3(.046, .062, .021), .8 * joint_ * silt * wear.b);
+    grown *= mix(vec3(1.), vec3(.44, .39, .36), oil);
+    roughHere += underfoot * (.19 * silt - .23 * oil - .16 * traffic);
+    bumpN = normalize(mix(bumpN, flatN, .32 * underfoot * traffic));
     // Leaves above, and straw and paper below, gather where the wind drops them.
     if (away_ < 26.) {
       vec2 q_ = g_ * 2.7 + 9.; vec3 id_ = vec3(floor(q_), 61.);
       float s_ = hash(id_), a_ = s_ * 251.;
-      if (s_ > .994 - .16 * smoothstep(.5, .75, noise(vec3(g_ * .34, 4.)))) {
+      if (s_ > 1. - silt * (below_ ? .68 : .31)) {
         vec2 b_ = mat2(cos(a_), sin(a_), -sin(a_), cos(a_)) * (fract(q_) - .5);
         float kind_ = fract(s_ * 733.);
-        float out_ = below_ ? (kind_ < .6 ? max(abs(b_.x) - .3, abs(b_.y) * 9. - .17) : max(abs(b_.x) - .17 + .07 * sin(b_.y * 31. + a_), abs(b_.y + .22 * b_.x) - .10 + .05 * sin(b_.x * 23. + a_ * 3.))) : length(b_ * vec2(1., 2.2 + 3. * abs(b_.x))) - .27;
-        vec3 what_ = below_ ? (kind_ < .6 ? vec3(.23, .17, .075) : vec3(.135, .118, .090)) : mix(vec3(.30, .13, .025), vec3(.17, .16, .04), kind_);
+        float out_ = below_ && kind_ < .65 ? (kind_ < .4 ? max(abs(b_.x) - .3, abs(b_.y) * 9. - .17) : max(abs(b_.x) - .17 + .07 * sin(b_.y * 31. + a_), abs(b_.y + .22 * b_.x) - .10 + .05 * sin(b_.x * 23. + a_ * 3.))) : length(b_ * vec2(1., 2.2 + 3. * abs(b_.x))) - .27;
+        vec3 what_ = below_ && kind_ < .65 ? (kind_ < .4 ? vec3(.23, .17, .075) : vec3(.135, .118, .090)) : mix(vec3(.30, .13, .025), vec3(.17, .16, .04), kind_);
         grown = mix(grown, what_ * (.8 + .4 * smoothstep(.0, .04, abs(b_.y))), smoothstep(.02 + soft_ * 2., -.02, out_) * smoothstep(26., 16., away_));
       }
     }
     diffuseColor.rgb = mix(diffuseColor.rgb, grown, underfoot);
-    roughHere += underfoot * ((below_ ? -.2 : 0.) * spilt - .25 * iron_ - .1 * smoothstep(.46, .3, quiet));
   }
 #endif
 
@@ -601,23 +599,19 @@ ${LEAVES}  #ifndef NO_DISCARD
     diffuseColor.rgb *= .84 + .3 * h18;
     float wet18 = smoothstep(.52, .72, noise(vec3(along * 5., floor(at18.y) * 3., 4.)) * .6 + noise(vec3(along * 14., vSpot.y * .5, 9.)) * .4) * smoothstep(-.6, .6, in18.y);
     diffuseColor.rgb *= mix(vec3(1.), vec3(.42, .43, .42), wet18 * .75);
-    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.62, .72, .36), smoothstep(.55, .75, fbm(vSpot * .8 + 20.)) * .6);
     diffuseColor.rgb *= mix(.5, 1., smoothstep(.004, .02, joint18)) * mix(.35, 1., smoothstep(.022, .03, hole18));
   } else if (flatN.y > .5) {
     // What lies level is paved with slabs. Moss grows in the joints, lichen on the stone, and leaves stay where the wind drops them.
     vec2 at28 = vSpot.xz / .8; at28.x += .5 * mod(floor(at28.y), 2.);
     vec2 id28 = floor(at28), in28 = (.5 - abs(fract(at28) - .5)) * .8;
     float soft28 = .003 + away_ * .0009, joint28 = min(in28.x, in28.y) + .004 * (noise(vSpot * 23.) - .5), own28 = hash(vec3(id28, 3.));
-    float grit28 = away_ > 25. ? .5 : noise(vSpot * 61.), damp28 = fbm(vSpot * .55 + 7.), spot28 = noise(vSpot * 6.1) + .25 * (grit28 - .5);
-    vec3 slab28 = diffuse * (.62 + .3 * own28) * (.8 + .4 * grit28) * mix(1.12, .6, smoothstep(.4, .66, damp28));
+    float grit28 = away_ > 25. ? .5 : noise(vSpot * 61.), damp28 = wear.b, spot28 = noise(vSpot * 6.1) + .25 * (grit28 - .5);
+    vec3 slab28 = diffuseColor.rgb * (.62 + .3 * own28) * (.8 + .4 * grit28) * mix(1.12, .6, smoothstep(.4, .66, damp28));
     slab28 = mix(slab28, slab28 * vec3(1.5, 1.45, 1.1), smoothstep(.7, .76, spot28));
-    float moss28 = smoothstep(.035 + .06 * smoothstep(.45, .7, damp28), .0, joint28) * smoothstep(.36, .56, damp28 + .3 * (spot28 - .5));
+    float moss28 = smoothstep(.035 + .06 * smoothstep(.45, .7, damp28), .0, joint28) * wear.r * (1. - wear.g) * smoothstep(.36, .56, damp28 + .3 * (spot28 - .5));
     slab28 *= mix(.34, 1., smoothstep(.005 - soft28, .009 + soft28, joint28));
     diffuseColor.rgb = mix(slab28, vec3(.050, .066, .020) * (.6 + .8 * grit28), moss28);
     bumpN = normalize(flatN + vec3(hash(vec3(id28, 5.)) - .5, 0., hash(vec3(id28, 6.)) - .5) * .05 + (vec3(grit28, 0., noise(vSpot * 61. + 9.)) - .5) * .3 * smoothstep(25., 10., away_));
-    vec2 leaf28 = vSpot.xz * 3.1; float turn28 = hash(vec3(floor(leaf28), 8.));
-    vec2 blade28 = mat2(cos(turn28 * 90.), sin(turn28 * 90.), -sin(turn28 * 90.), cos(turn28 * 90.)) * (fract(leaf28) - .5);
-    diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.25, .12, .025), vec3(.15, .14, .04), fract(turn28 * 71.)), step(.965 - .06 * smoothstep(.5, .7, damp28), turn28) * smoothstep(.02 + soft28, -.02, length(blade28 * vec2(1., 2.2 + 3. * abs(blade28.x))) - .2));
     roughHere = mix(roughHere, .95, moss28);
   }
 #elif KIND == 37 // a rill: ripples on what lies level, and threads of water where it falls
@@ -994,7 +988,9 @@ ${SLATES}
       roughHere *= mix(.48, 1., smoothstep(-.46, 0., line));
     }
   #endif
-  #if KIND == 18
+  #if defined(TRODDEN) || KIND == 28
+    float puddle = pool;
+  #elif KIND == 18
     float puddle = level * film18 * .8;
   #elif KIND == 4 || KIND == 7 || KIND == 20 || KIND == 21 || KIND == 31
     float puddle = 0.;
@@ -1234,6 +1230,7 @@ export const shared = {
   uRoofs: { value: null as THREE.Texture | null },
   uFloors: { value: null as THREE.Texture | null },
   /** Baked 2D map of warm window, shopfront and lamp pools across the lower city. See `city-light.ts`. */
+  uWear: { value: null as THREE.Texture | null },
   uCityLight: { value: null as THREE.Texture | null },
 };
 

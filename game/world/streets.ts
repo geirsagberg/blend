@@ -106,7 +106,6 @@ export function streets({ build, mark, put, light, pool, lamps, solid, trim, spo
     for (const side of [-1, 1]) {
       const edge = side * (width / 2 - 0.2);
       dressing.push(strip(rim, edge, PAVING + 0.01, 0.4), part(rim, 0, PAVING - 0.05, side * (length / 2 - 0.2), width - 0.8, 0.12, 0.4)(frame));
-      if (road && !grove) dressing.push(strip("setts_dark", side * 0.78, PAVING + 0.01, 0.16, length - 0.8));
       const drains = Math.ceil(length / 20);
       for (let i = 0; i < drains; i++) {
         const at = new Vector3(edge, PAVING + 0.015, length * ((i + 0.5) / drains - 0.5)).applyMatrix4(frame);

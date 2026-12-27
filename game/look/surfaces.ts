@@ -9,7 +9,7 @@ export const COMMON: Record<string, Surface> = {
   wall: { ...concrete, color: "#8d877d" },
   concrete: { ...concrete, color: "#8b857b" },
   concrete_dark: { ...concrete, color: "#5f5c59" },
-  slab: { ...concrete, color: "#9a9286" },
+  slab: { trodden: true, ...concrete, color: "#9a9286" },
   /** Concrete cast against rough boards, for whatever carries a load. */
   boards: { map: "boards", tile: 2.4, color: "#7f7a72", rough: 0.88, stain: 0.75 },
   street: { map: "setts", tile: 2.6, color: "#55544f", rough: 0.62, bump: 1.2, trodden: true },
@@ -200,7 +200,7 @@ export const COMMON: Record<string, Surface> = {
   house: { map: "brick", tile: 1.6, color: "#ffffff", rough: 0.8, stain: 0.3, kind: "house" },
   slates: { map: "concrete", tile: 1.9, color: "#ffffff", rough: 0.45, bump: 0.7, kind: "slates" },
   pavement: { map: "slabs", tile: 3.4, color: "#4b4b49", rough: 0.5, bump: 1.3, stain: 0.3, soaked: 0.45, trodden: true },
-  kerb: { map: "concrete", tile: 1.7, color: "#5f5c54", rough: 0.55, bump: 1.6, soaked: 0.45 },
+  kerb: { trodden: true, map: "concrete", tile: 1.7, color: "#5f5c54", rough: 0.55, bump: 1.6, soaked: 0.45 },
   brick_house: { map: "brick", tile: 1.6, color: "#563b33", rough: 0.75, bump: 1.2, stain: 0.8 },
   brick_blue: { map: "brick", tile: 1.6, color: "#3c3d3f", rough: 0.7, bump: 1.2, stain: 0.8 },
   brick_tan: { map: "brick", tile: 1.6, color: "#574938", rough: 0.78, bump: 1.2, stain: 0.9 },

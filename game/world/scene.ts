@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { LAMPS } from "../look/air";
 import { buildCityLight } from "../look/city-light";
+import { buildWear } from "../look/wear";
 import { drifting } from "../look/drift";
 import { paint, shared } from "../look/paint";
 import type { Player } from "../movement/player";
@@ -34,6 +35,7 @@ const markGeometry = ({ cell, place }: Mark) => {
 const SHADOWLESS = new Set(["ground", "net"]);
 
 export async function buildWorld() {
+  shared.uWear.value = buildWear(city);
   shared.uCityLight.value = buildCityLight(city.lamps, city.pools, fronts);
   const world = new THREE.Scene();
   const air = new THREE.Scene();
