@@ -90,12 +90,13 @@ vec2 wash(vec2 xz, float crests, float height) {
 }
 /** Small waves in the wind. The smallest have sharp crests. */
 float chop(vec2 xz, float t) { return .5 * (cloud(vec3(xz * .8 - WIND * t * .8, t * .5)).g - .5) + .13 * (.7 - 2. * abs(cloud(vec3(xz * 2. - WIND * t * 1.6, t * .8)).r - .5)); }
-/** How much ripples too small for \`chop\` tilt the water. They lie across the wind, and each size is gone where the eye could no longer make it out. */
+/** How much ripples too small for \`chop\` tilt the water. They lie across the wind and have sharp edges, and each size is gone where the eye could no longer make it out. */
 vec2 ripples(vec2 xz, float t, float away) {
-  vec2 q = vec2(dot(xz, WIND), dot(xz, vec2(-WIND.y, WIND.x))) * vec2(1., .45);
-  vec2 tilt = 1.2 * smoothstep(70., 15., away) * (cloud(vec3(q * 5. - vec2(t * 2.6, 0.), t * 1.1)) - .5);
-  if (away < 25.) tilt += 1.2 * smoothstep(25., 6., away) * (cloud(vec3(q * 13. - vec2(t * 4.5, 0.), t * 2.)) - .5);
-  tilt.y *= .5;
+  vec2 q = vec2(dot(xz, WIND), dot(xz, vec2(-WIND.y, WIND.x))) * vec2(1., .4);
+  #define RIPPLE(scale, speed) (vec2(.22, .0) - vec2(1., 0.) * abs(2. * cloud(vec3(q * scale - vec2(t * speed, 0.), t * speed * .4)).r - 1.) + vec2(0., .6) * (cloud(vec3(q * scale - vec2(t * speed, 0.), t * speed * .4)).g - .5))
+  vec2 tilt = .9 * smoothstep(80., 20., away) * RIPPLE(3.6, 2.2);
+  if (away < 35.) tilt += .8 * smoothstep(35., 10., away) * RIPPLE(9., 3.6);
+  if (away < 14.) tilt += .7 * smoothstep(14., 5., away) * RIPPLE(22., 6.);
   return tilt.x * WIND + tilt.y * vec2(-WIND.y, WIND.x);
 }
 /** The height of the sea in meters over still water, for a swell of that shape. A high sea also stands higher. */

@@ -722,7 +722,7 @@ ${LEAVES}  #ifndef NO_DISCARD
   float level30 = HEIGHT30(vWorld.xz, crest30);
   vec2 east30 = vWorld.xz + vec2(step30, 0.), south30 = vWorld.xz + vec2(0., step30);
   vec3 lean30 = normalize(vec3(level30 - HEIGHT30(east30, swell_(east30, uTime).x), step30, level30 - HEIGHT30(south30, swell_(south30, uTime).x)));
-  if (away30 < 70.) lean30.xz += lean30.y * mix(.6, 1., high30) * ripples(vWorld.xz, uTime, away30);
+  if (away30 < 80.) lean30.xz += lean30.y * mix(.6, 1., high30) * ripples(vWorld.xz, uTime, away30);
   bumpN = normalize(mix(lean30, vec3(0., 1., 0.), smoothstep(30., 400., away30) * .8));
   // No ripple tilts so far away that it mirrors what lies below the horizon.
   float dip30 = reflect(normalize(vWorld - cameraPosition), bumpN).y;
