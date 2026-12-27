@@ -503,7 +503,8 @@ float roof = roofed(vWorld + worldFlat * .4), falling = uRain * (1. - roof), wet
       bumpN = normalize(mix(flatN * sign(dot(flatN, out_) + .001), normalize(out_), .45));
       sunHere = smoothstep(-.35, .45, dot(normalize(vCrown), uSun)) * smoothstep(.2, .8, depth);
     #endif
-    diffuseColor.rgb *= ((.76 + .48 * grain) + .5 * smoothstep(.05, .0, rib) * smoothstep(14., 5., length(vViewPosition))) * mix(.4, 1.08, depth);
+    float near19 = smoothstep(14., 5., away_), vein19 = smoothstep(.09, .0, abs(fract(vCloth.x * 7. - rib * 2.4) - .5)) * smoothstep(9., 3., away_);
+    diffuseColor.rgb *= ((.76 + .48 * grain) + .5 * smoothstep(.05, .0, rib) * near19 + .24 * vein19) * mix(.4, 1.08, depth);
     // A leaf between the eye and the sun lets the light through.
     glowColor = diffuseColor.rgb * uSunColor * vec3(1.1, 1., .35);
     glowing = .42 * max(0., -dot(worldFlat, uSun)) * sunHere;
@@ -753,12 +754,16 @@ ${LEAVES}  #ifndef NO_DISCARD
     vec3 earth = mix(vec3(.108, .064, .034), vec3(.073, .108, .025), moss);
     earth = mix(earth, vec3(.185, .153, .084), smoothstep(.64, .78, bed + .18 * (grit - .5)));
     // Dry leaves settle under the trees, catching light along their midribs.
-    vec2 fallen = vSpot.xz * 5.7;
-    float turn = hash(vec3(floor(fallen), 7.));
-    vec2 blade = mat2(cos(turn * 86.), sin(turn * 86.), -sin(turn * 86.), cos(turn * 86.)) * (fract(fallen) - .5);
-    float outline = length(blade * vec2(1., 2.3 + 3. * abs(blade.x)));
-    float litter = smoothstep(.34, .29, outline) * smoothstep(.93 - .62 * land20.y, .98 - .62 * land20.y, turn);
-    earth = mix(earth, vec3(.24, .123, .026) * (.75 + .5 * grit + .4 * smoothstep(.02, .0, abs(blade.y))), litter);
+    for (int i = 0; i < 2; i++) {
+      vec2 fallen = vSpot.xz * (i > 0 ? 12.7 : 8.1) + float(i) * 3.7;
+      float own = hash(vec3(floor(fallen), 7. + float(i))), turn = own * 86.;
+      vec2 blade = fract(fallen) - .5 - .24 * (vec2(fract(own * 31.), fract(own * 53.)) - .5);
+      blade = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * blade * (1. + .7 * fract(own * 17.));
+      float outline = length(blade * vec2(1., 2. + 3.4 * abs(blade.x + .1))), litter = smoothstep(.34, .30, outline) * step(.86 - .56 * land20.y, fract(own * 7.));
+      // Curled, so that one half catches the light, and browner the longer it has lain.
+      vec3 dry = mix(vec3(.20, .105, .030), vec3(.060, .040, .022), smoothstep(.1, .75, fract(own * 91.))) * (blade.y > 0. ? 1.15 : .7) * (.8 + .4 * grit);
+      earth = mix(earth * (1. - .4 * smoothstep(.46, .34, outline) * step(.86 - .56 * land20.y, fract(own * 7.))), dry, litter);
+    }
     vec3 soil = mix(earth * (.42 + 1.12 * grit), stone20 * (.86 + .28 * grit), rock20) * mix(.35, 1.15, land20.x);
     diffuseColor.rgb = mix(diffuseColor.rgb, soil, .74 * close20);
     bumpN = normalize(bumpN + close20 * (vec3(bed, grit, noise(vSpot * 35.)) - .5) * .84);
