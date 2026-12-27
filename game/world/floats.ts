@@ -38,11 +38,16 @@ export const floats: Float[] = [
   // Two more stand aside, for another way through.
   lid(-96, 15.5, -289, GROUND),
   lid(-45, 13.5, -345, GROUND),
-  lamp(22, -4, -485, 17, -488),
-  lamp(28, -3, -530, 24, -533),
-  lamp(39, -2, -574, 43, -571),
-  lamp(54, -2, -615, 50, -618),
-  lamp(6, -4, -560, 3, -557),
+  lamp(22, -5, -485, 17, -488),
+  lamp(28, 2, -530, 24, -533),
+  lamp(39, -4, -574, 43, -571),
+  lamp(54, 5, -615, 50, -618),
+  lamp(6, -1, -560, 3, -557),
+  // From the ship to the deck in front of the fan. The last joins the two rows.
+  lamp(-34, -3, -516, -30, -519),
+  lamp(-59, 5, -546, -55, -548),
+  lamp(-86, -2, -562, -82, -560),
+  lamp(-24, 8, -554, -21, -550),
 ];
 
 /** Where Pom can hold on, from the middle of each kind before it is turned. */

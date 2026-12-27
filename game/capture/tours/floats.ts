@@ -55,3 +55,4 @@ function tourOf(start: [number, number, number], length: number, first: number, 
 }
 export const combs = tourOf([-76, 40, -6.4], 18, 0, 6, { 0: [[-70.4, -11.6], [-66.5, -15.5]] }, [-97, -22, -437], -0.8);
 export const lamps = tourOf([33, -22, -451], 8.2, 9, 12, {}, [92, -10, -628]);
+export const fanLamps = tourOf([-26, -4.8, -478], 8.1, 14, 16, {}, [-118, -17, -560], 0.3);

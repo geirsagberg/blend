@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { Vector3 } from "three";
 import { type Player, createPlayer, step } from "../../movement/player";
 import { floats, onFloat } from "../../world/floats";
-import { combs, lamps } from "./floats";
+import { combs, fanLamps, lamps } from "./floats";
 import type { Tour } from "./index";
 
 function play(tour: Tour, each: (p: Player) => void = () => {}) {
@@ -26,6 +26,13 @@ test("Pim swings from the orchards to the harbor on three combs and four lids", 
 
 test("Pim swings along the channel from lamp to lamp", () => {
   expect(play(lamps).caught).toEqual([9, 10, 11, 12]);
+});
+
+test("Pim swings from the ship to the deck in front of the fan on three lamps", () => {
+  const { p, caught } = play(fanLamps);
+  expect(caught).toEqual([14, 15, 16]);
+  expect(p.surface).toBe("steel");
+  expect(Math.hypot(p.position.x + 118, p.position.z + 560)).toBeLessThan(8);
 });
 
 test("Whatever floats gives when Pim hangs from it, keeps hold of the line, and comes back to rest", () => {
