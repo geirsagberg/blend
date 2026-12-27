@@ -50,7 +50,7 @@ function triangles(geometry: THREE.BufferGeometry, off: number) {
     // Loose leaves are thinner than what a shape may be off by, and would vanish from the tree.
     const whole = area(array, short) > areas.get(geometry)! * (normal ? 0.55 : 0.4);
     // From far enough away every other leaf will do. A leaf is two triangles.
-    lists.set(wanted, whole ? short : wanted >= 0.5 ? from.filter((_, i) => Math.floor(i / 6) % 2 === 0) : from);
+    lists.set(wanted, whole ? short : wanted >= 0.25 ? from.filter((_, i) => Math.floor(i / 6) % 2 === 0) : from);
   }
   return lists.get(wanted)!;
 }
