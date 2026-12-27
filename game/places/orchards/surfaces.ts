@@ -13,7 +13,7 @@ export const surfaces: Record<string, Surface> = {
   orchards_timber: { map: "wood", tile: 2, color: "#97806a", rough: 0.8, stain: 0.7 },
   orchards_soil: { map: "concrete", tile: 0.9, color: "#5a4230", rough: 0.95, kind: "earth" },
   orchards_bark: { map: "wood", tile: 0.7, color: "#6b5744", rough: 0.92, bump: 1.6 },
-  orchards_shade: { color: "#1c290c", rough: 0.95 },
+  orchards_shade: { color: "#223010", rough: 0.8, kind: "thicket" },
   orchards_citrus: { color: "#42540a", rough: 0.36, kind: "citrusLeaf" },
   orchards_shoot: { color: "#7a7d10", rough: 0.4, kind: "citrusLeaf" },
 };

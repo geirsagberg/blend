@@ -780,6 +780,20 @@ ${LEAVES}  #ifndef NO_DISCARD
   float tree21 = fract(vOne * 23.);
   diffuseColor.rgb *= mix(vec3(.72, .9, .85), vec3(1.45, 1.22, .75), tree21 * tree21) * (.12 + 1.75 * tuft21) * mix(.32, 1.12, smoothstep(-.7, .75, flatN.y));
   bumpN = normalize(flatN + (vec3(spray21, leaf21, clump21) - .5) * 1.9);
+#elif KIND == 40 // the leaves deep in a crown, seen in the gaps between those in front
+  vec2 at40 = abs(flatN.y) > .6 ? vSpot.xz : vec2(along, vSpot.y);
+  float tone40 = .22, sharp40 = 1. - smoothstep(.02, .07, fwidth(at40.x) + fwidth(at40.y));
+  for (int k = 0; k < 3; k++) {
+    vec2 q = at40 / .15 + float(k) * vec2(.37, .61), cell = floor(q); q = fract(q) - .5;
+    float own = hash(vec3(cell, float(k) + vOne * 9.)), turn = own * 6.283;
+    q = vec2(q.x * cos(turn) + q.y * sin(turn), q.y * cos(turn) - q.x * sin(turn));
+    float blade = .23 * (1. - q.x * q.x * 4.6) - abs(q.y);
+    tone40 = mix(tone40, (.7 + 2.4 * fract(own * 31.)) * (q.y > 0. ? 1. : .72) * (.75 + .25 * smoothstep(.0, .02, abs(q.y))), smoothstep(0., .03, blade) * step(.2, fract(own * 17.)));
+  }
+  #ifndef NO_DISCARD
+    if (tone40 < .3 && sharp40 > .5 && abs(dot(worldFlat, normalize(cameraPosition - vWorld))) < .62) discard;
+  #endif
+  diffuseColor.rgb *= mix(1., tone40, sharp40) * mix(.7, 1.25, smoothstep(-.6, .8, flatN.y));
 #elif KIND == 13 // dressed stone in courses, or flags on the ground. Each block has a tone of its own, and damp climbs up from the street.
   vec2 at13 = abs(flatN.y) > .6 ? vSpot.zx : vec2(along, vSpot.y), size13 = abs(flatN.y) > .6 ? vec2(1.5, 1.05) : vec2(1.06, .5);
   float soft13 = max(fwidth(at13.x) + fwidth(at13.y), .004), row13 = floor(at13.y / size13.y);
@@ -1233,7 +1247,7 @@ export function texture(name: string, colors: boolean) {
 }
 export const texturesLoaded = () => Promise.all(loading);
 
-const KINDS = { room: 1, facade: 2, petal: 3, pitch: 4, harlequin: 6, leaf: 7, pool: 8, hall: 9, net: 10, mark: 11, stucco: 12, blocks: 13, parlor: 14, sand: 15, lamplit: 16, swell: 17, wet: 18, citrusLeaf: 19, amberGlass: 19, slope: 20, canopy: 21, house: 25, slates: 26, paved: 27, formed: 28, wires: 29, sea: 30, baked: 31, coach: 32, cells: 33, canvas: 34, stones: 35, earth: 36, rill: 37, felt: 38, deck: 39 };
+const KINDS = { room: 1, facade: 2, petal: 3, pitch: 4, harlequin: 6, leaf: 7, pool: 8, hall: 9, net: 10, mark: 11, stucco: 12, blocks: 13, parlor: 14, sand: 15, lamplit: 16, swell: 17, wet: 18, citrusLeaf: 19, amberGlass: 19, slope: 20, canopy: 21, house: 25, slates: 26, paved: 27, formed: 28, wires: 29, sea: 30, baked: 31, coach: 32, cells: 33, canvas: 34, stones: 35, earth: 36, rill: 37, felt: 38, deck: 39, thicket: 40 };
 /** Kinds that are drawn after the rest: those with holes, and the hillsides, which the city and the woods hide most of. */
 const LATE = new Set(["leaf", "net", "wires", "mark", "swell", "sea", "canopy", "slope", "rill"]);
 /** Pom's face is glazed, though the model calls it cream like cloth. */
