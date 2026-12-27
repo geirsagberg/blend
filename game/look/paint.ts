@@ -823,6 +823,11 @@ ${LEAVES}  #ifndef NO_DISCARD
     vec2 tilt35 = vec2(hash(vec3(stone35, 13.)), hash(vec3(stone35, 17.))) - .5;
     bumpN = normalize(bumpN + vec3(tilt35.x * 1.5 - off35.x * .7, 0., tilt35.y * 1.5 - off35.y * .7) * near35);
     diffuseColor.rgb *= mix(vec3(1.), mix(vec3(1.), vec3(1.14, .98, .84), step(.8, fract(tint35 * 23.))) * (.62 + .9 * tint35) * (.12 + 1.05 * gap35), near35);
+    // Where people walk, the stones have sunk into their own dust. Elsewhere they lie loose, and dark ones gather.
+    float way35 = fbm(vec3(vWorld.xz * .23, 6.)) + .10 * (noise(vWorld * 7.) - .5), sunk35 = smoothstep(.50, .62, way35) * near35;
+    vec3 dust35 = diffuse * (.62 + .30 * noise(vWorld * 90.) + .16 * noise(vWorld * 23.));
+    diffuseColor.rgb = mix(diffuseColor.rgb * mix(1., .74, smoothstep(.46, .34, way35)), dust35, sunk35 * smoothstep(.95, .25, tint35 * gap35 + .25 * (1. - sunk35)));
+    bumpN = normalize(mix(bumpN, flatN, .6 * sunk35));
   }
 #elif KIND == 36 // turned earth: clods, crumbs, small stones and what the trees have dropped
   float near36 = smoothstep(16., 4., away_) * smoothstep(.5, .8, flatN.y), clod36 = fbm(vWorld * 6.);

@@ -44,6 +44,8 @@ MATERIALS = {
 }
 # What peels off these has another color than what stays, which would look wrong under any other tint.
 GRAY = {"peeling"}
+# The bright chips of these would show as the same spots on every wall.
+CHIPPED = {"wood"}
 SKIES = {
     "storm": "overcast_soil_puresky",
     "afternoon": "table_mountain_2_puresky",
@@ -86,6 +88,11 @@ def pack_material(name, source):
     linear = (color / 255) ** 2.2
     if name in GRAY:
         linear = np.repeat(linear.mean(axis=2, keepdims=True), 3, axis=2)
+    if name in CHIPPED:
+        level, usual = linear.mean(axis=2, keepdims=True), np.median(linear, axis=(0, 1))
+        over = np.maximum(level / usual.mean() - 1.15, 0)
+        calm = usual * (1.15 + 0.15 * np.tanh(over))
+        linear = np.where(over > 0, calm + (linear - calm) * np.exp(-3 * over) * 0.6, linear)
     even = linear / linear.mean(axis=(0, 1)) * 0.25
     kb = save(name, 255 * even ** (1 / 2.2), 62)
     kb += save(f"{name}-relief", np.dstack([normal[..., 0], normal[..., 1], rough[..., 0]]), 66)
