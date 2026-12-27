@@ -1,13 +1,20 @@
-// The air of market street: a shaft of daylight, rain between the houses, steam from the soup, and what the wet slates mirror.
+// The air of market street: a shaft of daylight, rain between the houses, steam from the soup, what the wet slates mirror, and near-only wares and lamp cables.
 import * as THREE from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { AIR, LAMPS } from "../../look/air";
 import { RAIN_LAYER, view } from "../../look/drift";
 import { ROOFS } from "../../look/roofs";
-import { shared } from "../../look/paint";
+import { paint, shared } from "../../look/paint";
 import { GROUND, STREET } from "../../world/level";
+import { moved, partsOf } from "../../world/models";
 import { random } from "../../world/place";
 import type { Drawing } from "../place";
-import { EDGES, FLAMES, HEMS, LANE, LANTERNS, POTS, SHAFT, SHEETS, SLATE } from "./market-street";
+import { CABLES, EDGES, FLAMES, HEMS, LANE, LANTERNS, POTS, SHAFT, SHEETS, SLATE, WARES } from "./market-street";
+
+/** How far away small stall wares and cables stay visible. Beyond this they cost zero triangles. */
+const WARE_RANGE = 48;
+/** Spatial chunk length along the street for distance-culled wares. */
+const WARE_CHUNK = 30;
 
 /** How many lanterns the slates mirror at once. */
 const NEAR = 30;
@@ -274,7 +281,61 @@ void main() {
 }`;
 
 export async function drawMarketStreet(): Promise<Drawing> {
+  const world = new THREE.Group();
   const air = new THREE.Group();
+  // Distance-culled chunks of small wares, merchant tools and drain peelings.
+  const warePaints = new Map<string, THREE.Material>();
+  const shadeWare = (surface: string) => warePaints.get(surface) ?? warePaints.set(surface, paint(surface, { merged: true })).get(surface)!;
+  const loadedWares = await Promise.all([...WARES].map(async ([name, places]) => ({ places, ...(await partsOf(name)) })));
+  const byChunk = new Map<number, Map<string, THREE.BufferGeometry[]>>();
+  for (const { parts, places } of loadedWares) {
+    for (const place of places) {
+      const cell = Math.floor(place.elements[14] / WARE_CHUNK);
+      const surfaces = byChunk.get(cell) ?? byChunk.set(cell, new Map()).get(cell)!;
+      for (const { geometry, local, surface } of parts) {
+        const matrix = place.clone().multiply(local);
+        const piece = moved(geometry, matrix, ["position", "normal", "uv"]);
+        const [x, y, z] = matrix.elements.slice(12);
+        const one = x * 0.317 + y * 0.731 + z * 0.173;
+        piece.setAttribute("aOne", new THREE.Float32BufferAttribute(new Float32Array(piece.getAttribute("position").count).fill(one - Math.floor(one)), 1));
+        const list = surfaces.get(surface);
+        if (list) list.push(piece);
+        else surfaces.set(surface, [piece]);
+      }
+    }
+  }
+  const chunks: { group: THREE.Group; box: THREE.Box3 }[] = [];
+  for (const surfaces of byChunk.values()) {
+    const group = new THREE.Group();
+    const box = new THREE.Box3();
+    for (const [surface, pieces] of surfaces) {
+      const geometry = mergeGeometries(pieces);
+      geometry.computeBoundingBox();
+      geometry.computeBoundingSphere();
+      box.union(geometry.boundingBox!);
+      const mesh = new THREE.Mesh(geometry, shadeWare(surface));
+      mesh.receiveShadow = true;
+      group.add(mesh);
+    }
+    group.visible = false;
+    world.add(group);
+    chunks.push({ group, box });
+  }
+
+  // Overhead cables feeding the stall lanterns, merged into one light mesh.
+  const cableMeshes: THREE.BufferGeometry[] = [];
+  for (const [a, b] of CABLES) {
+    const mid = a.clone().lerp(b, 0.5);
+    mid.y -= Math.min(0.45, a.distanceTo(b) * 0.08 + 0.08);
+    cableMeshes.push(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(a, mid, b), 6, 0.011, 4, false));
+  }
+  let cables: THREE.Mesh | undefined;
+  if (cableMeshes.length) {
+    cables = new THREE.Mesh(mergeGeometries(cableMeshes), paint("cable"));
+    cables.visible = false;
+    world.add(cables);
+  }
+
   const add = (geometry: THREE.BufferGeometry, material: THREE.ShaderMaterial, order: number) => {
     const mesh = new THREE.Mesh(geometry, material);
     mesh.frustumCulled = false;
@@ -291,10 +352,11 @@ export async function drawMarketStreet(): Promise<Drawing> {
   const floor = new THREE.PlaneGeometry(57, 316).rotateX(-Math.PI / 2).translate(6.5, STREET + 0.045, -238);
   add(floor, see(MIRROR_VERTEX, MIRROR_FRAGMENT, true), -3);
   const shaft = add(sheet().translate(0, 0.5, 0), see(SHAFT_VERTEX, SHAFT_FRAGMENT, true), -2);
+  const steams: { mesh: THREE.Mesh; pot: THREE.Vector3 }[] = [];
   for (const pot of POTS) {
     const steam = see(STEAM_VERTEX, STEAM_FRAGMENT);
     steam.uniforms.uPot = { value: pot };
-    add(many(9), steam, -1);
+    steams.push({ mesh: add(many(9), steam, -1), pot });
   }
   const drops = many(RAIN);
   const roll = random(8);
@@ -345,13 +407,19 @@ export async function drawMarketStreet(): Promise<Drawing> {
   add(wet, see(GLINT_VERTEX, GLINT_FRAGMENT, true), 0);
 
   return {
+    world,
     air,
     update(_, eye) {
+      const inStreet = eye.x > -60 && eye.x < 80 && eye.z > -430 && eye.z < -40;
+      const showWares = inStreet && eye.y < 14;
+      for (const { group, box } of chunks) group.visible = showWares && box.distanceToPoint(eye) < WARE_RANGE;
+      if (cables) cables.visible = showWares && eye.z < -130 && eye.z > -355;
       own.uDeep.value = 1 - THREE.MathUtils.smoothstep(eye.y, -8, 14);
-      air.visible = eye.x > -60 && eye.x < 80 && eye.z > -430 && eye.z < -40;
+      air.visible = inStreet;
       if (!air.visible) return;
       // From above the roofs only the shaft shows.
       for (const mesh of air.children) mesh.visible = mesh === shaft || own.uDeep.value > 0;
+      for (const { mesh, pot } of steams) mesh.visible = own.uDeep.value > 0 && pot.distanceTo(eye) < 52;
       const near = [...LANTERNS].sort((a, b) => a.distanceToSquared(eye) - b.distanceToSquared(eye)).slice(0, NEAR);
       own.uFlame.value.forEach((flame, i) => near[i] && flame.copy(near[i]));
     },

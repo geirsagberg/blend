@@ -40,7 +40,8 @@ export async function partsOf(variant: string, moves = false) {
   model.traverse((node) => {
     if (!(node instanceof THREE.Mesh)) return;
     const made = (node.material as THREE.Material).name;
-    const surface = wall && made === "brick" ? wall : made;
+    const swap = wall && (wall.startsWith("canvas_") ? made === "canvas_gold" : made === "brick");
+    const surface = swap ? wall : made;
     const crown = (hillPlant.test(name) || gardenPlant.test(name)) && /^(canopy.*|leaf|pine|weir_leaf|weir_leaf_dark)$/.test(surface);
     const options = { crown, flaps: name.includes("washing") && CLOTH.has(surface), catch: surface === "rail", rides: name.startsWith("train"), own: moves || surface === "pane" || surface === "window" };
     parts.push({ geometry: node.geometry, local: node.matrixWorld.clone(), surface, options });

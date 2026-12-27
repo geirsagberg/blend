@@ -52,40 +52,10 @@ def solar_fan():
 
 
 def market_stall(seed, awning):
-    """A noodle counter with a scalloped awning, a cook and regulars. Customers sit on the -Y side."""
-    rng = random.Random(seed)
-    part = Part(f"stall_{seed}")
-    w = 5.4
-    part.box((0, 1.9, 1.5), (w, 0.2, 3.0), "wood")
-    part.box((0, 1.78, 1.7), (w - 0.5, 0.06, 1.6), "window")
-    for i in range(6):
-        part.box((-w / 2 + 0.7 + i * 0.8, 1.7, 1.7), (0.07, 0.08, 1.7), "frame")
-    part.box((0, 0.2, 0.5), (w, 0.8, 1.0), "wood")
-    part.box((0, 0.1, 1.04), (w + 0.2, 1.1, 0.1), "slab")
-    for x in (-w / 2, w / 2):
-        part.beam((x, -0.9, 0), (x, -0.9, 2.7), 0.12, "steel")
-        part.beam((x, 1.9, 0), (x, 1.9, 3.4), 0.12, "steel")
-    stripes = 12
-    for i in range(stripes):
-        x0, x1 = -w / 2 - 0.3 + (w + 0.6) * i / stripes, -w / 2 - 0.3 + (w + 0.6) * (i + 1) / stripes
-        mat = awning if i % 2 or (seed == 3 and i % 6) else "cream"
-        top, mid, low = (2.1, 3.5), (0.4, 3.02), (-1.5, 2.62)
-        verts = [(x, y, z) for y, z in (top, mid, low) for x in (x0, x1)]
-        part.add(verts, [(0, 1, 3, 2), (2, 3, 5, 4)], mat)
-        m = (x0 + x1) / 2
-        part.add([(x0, -1.5, 2.62), (x1, -1.5, 2.62), (x1, -1.52, 2.4), (m, -1.52, 2.27), (x0, -1.52, 2.4)], [(0, 1, 2, 3, 4)], mat)
-    for i in range(4):
-        x = -w / 2 + 0.6 + i * (w - 1.2) / 3
-        part.beam((x, -1.2, 2.6), (x, -1.2, 2.2), 0.025, "ink")
-        part.blob((x, -1.2, 1.98), (0.2, 0.2, 0.25), "lamp", rings=8, sides=12)
-        part.box((x, -1.2, 2.22), (0.18, 0.18, 0.05), "awning")
-        part.tube([(x, -0.95, 0), (x, -0.95, 0.5)], [0.18, 0.16], "awning", 10)
-        if rng.random() < 0.85:
-            person(part, x, -0.95, 0.02, sitting=True, seed=seed * 10 + i)
-        part.tube([(x, 0.0, 1.09), (x, 0.0, 1.2)], [0.09, 0.16], "ceramic", 12)
-    part.tube([(0.9, 0.45, 1.09), (0.9, 0.45, 1.5)], 0.3, "ceramic", 14)
-    person(part, -0.4, 1.1, 0, rz=math.pi, seed=seed + 90)
-    return part.build()
+    """A carpenter-built market stall with a sagging patched awning, framed back doorway and trade wares. Customers stand on -Y."""
+    import stalls
+    mats = {"awning": "canvas_red", "awning_gold": "canvas_gold", "purple": "canvas_wine"}
+    return stalls.city_stall(seed, mats.get(awning, "canvas_gold"))
 
 
 def grapple():

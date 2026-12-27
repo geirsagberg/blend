@@ -9,6 +9,8 @@ from functools import partial
 from doors import entrance
 from kit import PALETTE, Part, bezier, rounded_path
 from mathutils import Vector
+import stalls
+from stalls import barrel
 
 TAU = 2 * math.pi
 PALETTE |= {
@@ -686,137 +688,6 @@ def main_in(side):
 
 
 # ---------------------------------------------------------------- stalls
-def canvas(part, x0, x1, back, front, drop, mats, seed, scallop=0.0, belly=0.07, stripe=0.36):
-    """Wet canvas from a bar at `back` (y, z) down to one at `front`, with a hem that hangs over it. It sags between its ribs, heavy folds run down it, and its lengths are sewn together."""
-    rng = random.Random(seed)
-    w = x1 - x0
-    ribs = max(2, round(w / 1.6))
-    nx, ny = round(w / (stripe / 8 if scallop else 0.08)), 14
-    # Broad folds first, and then sharp ones between them.
-    folds = [(rng.uniform(0, w), rng.uniform(-0.6, 0.6), rng.uniform(0.12, 0.26), rng.uniform(-0.03, 0.07)) for _ in range(round(w * 1.3))]
-    folds += [(rng.uniform(0, w), rng.uniform(-0.8, 0.8), rng.uniform(0.04, 0.07), rng.uniform(-0.028, 0.018)) for _ in range(round(w * 1.6))]
-    phase = [rng.uniform(0, TAU) for _ in range(4)]
-
-    def spot(x, t):
-        u = x / w
-        sag = 1.35 * belly * math.sin(math.pi * u * ribs) ** 2 * math.sin(math.pi * min(1, t * 1.05)) ** 0.7
-        fold = sum(high * math.exp(-(((x - at - lean * t) / wide) ** 2)) for at, lean, wide, high in folds) * (0.35 + 0.65 * t)
-        # Water has pulled it down in slack bands across.
-        slack = 0.01 * math.sin(t * 21 + 1.6 * math.sin(x * 1.3 + phase[1]) + phase[2]) * math.sin(math.pi * t)
-        return (x0 + x, back[0] + (front[0] - back[0]) * t, back[1] + (front[1] - back[1]) * t - 0.05 * math.sin(math.pi * t) - sag - fold + slack)
-
-    verts, faces, colors = [], [], []
-    for j in range(ny + 1):
-        verts += [spot(w * i / nx, j / ny) for i in range(nx + 1)]
-    hem = 5
-    for j in range(1, hem + 1):
-        t = j / hem
-        for i in range(nx + 1):
-            x = w * i / nx
-            wave = (math.sin(x * 5.2 + phase[2]) * 0.12 + math.sin(x * 13 + phase[3]) * 0.07) * drop * t
-            cut = scallop * abs(math.sin(math.pi * x / stripe)) ** 0.6 * t if scallop else (0.05 * math.sin(x * 2.1 + phase[1]) + 0.025 * math.sin(x * 7 + phase[0])) * t
-            verts.append((x0 + x, front[0] - 0.07 * math.sin(math.pi * t / 2) + wave, verts[ny * (nx + 1) + i][2] - (drop - scallop) * t - cut))
-    cols = nx + 1
-    for j in range(ny + hem):
-        for i in range(nx):
-            a = j * cols + i
-            faces.append((a, a + 1, a + cols + 1, a + cols))
-            colors.append(mats[int((i + 0.5) / nx * w / stripe) % len(mats)])
-    part.add(verts, faces, colors, True)
-    # A seam stands up where two lengths meet, and one runs along the hem.
-    for k in range(1, max(2, round(w / 1.15))):
-        x = w * k / max(2, round(w / 1.15))
-        part.tube([Vector(spot(x, j / 14)) + Vector((0, 0, 0.004)) for j in range(15)], 0.012, mats[int(x / stripe) % len(mats)], 3, caps=False)
-    part.tube([Vector(spot(w * i / nx, 1)) + Vector((0, -0.004, 0.004)) for i in range(0, nx + 1, 2)], 0.012, mats[0], 3, caps=False)
-    # The bars and ribs lie under the cloth.
-    for (y, z), low in ((back, -0.02), (front, 0.16)):
-        part.tube([(x0 + 0.03, y + low * 0.6, z - low), (x1 - 0.03, y + low * 0.6, z - low)], 0.03, "iron", 8)
-    for i in range(ribs + 1):
-        x = x0 + w * i / ribs
-        part.tube([(x, back[0], back[1] - 0.12), (x, (back[0] + front[0]) / 2, (back[1] + front[1]) / 2 - 0.26), (x, front[0] + 0.08, front[1] - 0.16)], 0.022, "iron", 6)
-
-
-def post(part, x, y, top, arm=0.0, thick=1.0):
-    """A cast-iron post on a block, with a curved brace towards the front."""
-    k = thick
-    part.box((x, y, 0.18 * k), (0.32 * k, 0.32 * k, 0.36 * k), "iron")
-    part.tube([(x, y, z) for z in (0.36 * k, 0.42 * k, 0.8 * k, 0.86 * k, 0.92 * k, top)], [r * k for r in (0.13, 0.1, 0.1, 0.13, 0.08, 0.075)], "iron", 10, smooth=False)
-    part.tube([(x, y, top - 0.5 * k), (x, y, top - 0.42 * k)], 0.11 * k, "iron", 10, smooth=False)
-    if arm:
-        part.tube(bezier((x, y, top - 0.75 * k), (x, y - arm * 0.15, top - 0.35 * k), (x, y - arm * 0.5, top - 0.18), (x, y - arm, top - 0.12), 8), 0.035 * k, "iron", 6)
-
-
-def crate(part, x, y, z, w, d, h, fruit, seed, turn=0.0):
-    """A slatted crate, heaped with what it sells."""
-    rng = random.Random(seed)
-    part.at(x, y, z, rz=turn)
-    boards = "wood" if fruit else "oak"
-    rows = max(2, round(h / (0.16 if fruit else 0.3)))
-    for k in range(rows):
-        for s in (-1, 1):
-            part.box((0, s * d / 2, (k + 0.5) * h / rows), (w, 0.03, h / rows - 0.02), boards)
-            part.box((s * w / 2, 0, (k + 0.5) * h / rows), (0.03, d, h / rows - 0.02), boards)
-    for sx in (-1, 1):
-        for sy in (-1, 1):
-            part.box((sx * (w / 2 - 0.02), sy * (d / 2 - 0.02), h / 2), (0.1, 0.1, h + 0.02), boards)
-    part.box((0, 0, h - 0.14), (w - 0.04, d - 0.04, 0.04), "timber")
-    if fruit == "greens":
-        for i in range(round(w * d * 26)):
-            part.blob((rng.uniform(-0.42, 0.42) * w, rng.uniform(-0.4, 0.4) * d, h + rng.uniform(-0.03, 0.14)), (0.12, 0.12, 0.09), "greens", 0.9, 3.0, seed + i, 4, 6, smooth=False)
-    elif fruit:
-        step = 0.13 if fruit != "bread" else 0.2
-        for i in range(int(w / step)):
-            for j in range(int(d / step)):
-                px, py = (i + 0.5) * step - w / 2 + rng.uniform(-0.02, 0.05), (j + 0.5) * step - d / 2 + rng.uniform(-0.02, 0.05)
-                heap = 0.13 * math.cos(px / w * 2.6) * math.cos(py / d * 2.6)
-                r = 0.068 if fruit != "bread" else 0.11
-                part.blob((px, py, h - 0.06 + heap + rng.uniform(-0.01, 0.03)), (r, r, r * 0.92), rng.choice(FRUIT[fruit]), rings=4, sides=6)
-    part.at()
-
-
-FRUIT = {"orange": ["orange", "orange", "canvas_gold"], "apple": ["apple", "apple", "canvas_red", "orange"], "bread": ["canvas_gold", "wood"]}
-
-
-def barrel(part, x, y, z=0.0, r=0.32, h=0.86, lid=True):
-    shape = [(0, 0.82), (0.2, 0.95), (0.5, 1.0), (0.8, 0.95), (1, 0.82)]
-    part.tube([(x, y, z + t * h) for t, _ in shape], [r * k for _, k in shape], "wood", 16, caps=False)
-    for t, k in ((0.06, 0.88), (0.26, 0.985), (0.74, 0.985), (0.94, 0.88)):
-        part.tube([(x, y, z + t * h - 0.03), (x, y, z + t * h + 0.03)], r * k + 0.012, "iron", 16, smooth=False, caps=False)
-    part.tube([(x, y, z + h - 0.06), (x, y, z + h - 0.04)], r * 0.82, "wood" if lid else "night", 16)
-
-
-def planks(part, x, y, z, w, h, d, mat="timber"):
-    """A wall of boards with battens over some of the joints."""
-    part.box((x, y, z + h / 2), (w, d, h), mat)
-    along = w > d
-    count = round((w if along else d) / 0.62)
-    for i in range(count + 1):
-        k = (i / count - 0.5) * (w if along else d)
-        part.box((x + (k if along else 0), y + (0 if along else k), z + h / 2), (0.07 if along else w + 0.05, d + 0.05 if along else 0.07, h), mat)
-
-
-def booth(part, w, d, h=2.75, sides=(True, True)):
-    """The back and the sides of a stall. The front is at y = 0."""
-    planks(part, 0, d - 0.06, 0, w, h, 0.1)
-    for s, there in zip((-1, 1), sides):
-        if there:
-            planks(part, s * (w / 2 - 0.05), d / 2 + 0.3, 0, 0.1, h - 0.3, d - 0.7)
-    for s in (-1, 1):
-        part.box((s * (w / 2 - 0.09), d - 0.14, h / 2 + 0.2), (0.2, 0.2, h + 0.4), "timber")
-
-
-def slates(part, w, d, low, high, over=0.35):
-    """A lean-to roof that falls towards the front, with a ridge of lead."""
-    a, b = (-over, low), (d + 0.15, high)
-    part.add([(-w / 2 - 0.2, a[0], a[1]), (w / 2 + 0.2, a[0], a[1]), (w / 2 + 0.2, b[0], b[1]), (-w / 2 - 0.2, b[0], b[1]), (-w / 2 - 0.2, a[0], a[1] - 0.09), (w / 2 + 0.2, a[0], a[1] - 0.09), (w / 2 + 0.2, b[0], b[1] - 0.09), (-w / 2 - 0.2, b[0], b[1] - 0.09)], [(0, 1, 2, 3), (4, 7, 6, 5), (0, 4, 5, 1), (1, 5, 6, 2), (3, 2, 6, 7), (0, 3, 7, 4)], "shingle")
-    for i in range(5):
-        t = (i + 0.5) / 5
-        y, z = a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t
-        part.box((0, y, z + 0.015), (w + 0.42, 0.035, 0.03), "iron")
-    part.box((0, b[0], b[1] + 0.03), (w + 0.5, 0.2, 0.08), "zinc")
-    part.tube([(-w / 2 - 0.3, a[0] - 0.05, a[1] - 0.06), (w / 2 + 0.3, a[0] - 0.05, a[1] - 0.06)], 0.06, "iron", 8)
-
-
 def lantern_arm(part, x, y, z, out=0.55):
     """An iron arm from a post at (x, y) that holds a lantern `out` in front. The lantern itself hangs at z - 0.1."""
     part.tube(bezier((x, y - 0.08, z - 0.35), (x, y - 0.12, z + 0.05), (x, y - out * 0.6, z + 0.12), (x, y - out, z), 8), 0.028, "iron", 6)
@@ -824,29 +695,37 @@ def lantern_arm(part, x, y, z, out=0.55):
 
 
 def fruit_stall(tall):
-    """Gold canvas over crates of greens and oranges: 7.6 m wide and high by the service walk, 5.8 m wide and low elsewhere."""
+    """Carpenter-framed produce & market hall: 7.6 m wide and high by the service walk, 5.8 m wide and low elsewhere.
+    Primary awning uses `canvas_gold` so placement can swap canvas colors; wares are placed modularly on top."""
     part = Part("market_street_grocer" if tall else "market_street_fruit")
     w, d = 7.6 if tall else 5.8, 3.6
     down = 0 if tall else 2.25
-    booth(part, w, d, 5.6 - down)
-    canvas(part, -w / 2, w / 2, (d - 0.9, 6.8 - down * 1.25), (-0.6, 4.95 - down), 0.5, ["canvas_gold"], 2, belly=0.3 if tall else 0.14)
-    planks(part, 0, d - 0.5, 5.4 - down, w, 1.3 - down * 0.25, 0.1)
-    thick = 1.45 if tall else 1
-    for x in (-3.7, -1.3, 1.5) if tall else (-2.8, 0.1, 2.8):
-        post(part, x, 0.0, 4.86 - down, 0.55, thick)
-        if tall:
-            part.beam((x, 0, 4.0), (x + 0.75, 0, 4.8), 0.08, "iron")
-    base = 1.0 if tall else 0.5
-    move = 0 if tall else -1.45
-    for x, y, ww, dd, h in ((0.25, 0.75, 1.9, 1.25, 1.25), (2.75, 0.7, 1.7, 1.2, 1.3), (-2.6, 0.75, 1.8, 1.25, 1.2)):
-        if tall or x > 0:
-            crate(part, x + move, y, 0, ww, dd, h * base, None, int(x * 10 + 40), 0.03 * math.sin(x * 5))
-    for x, y, z, ww, dd, fruit in (
-        (-0.2, 0.45, 1.22, 0.85, 0.62, "greens"), (0.72, 0.42, 1.22, 0.85, 0.6, "orange"), (-0.15, 1.1, 1.42, 0.9, 0.62, "orange"), (0.75, 1.1, 1.42, 0.8, 0.6, "greens"),
-        (2.35, 0.42, 1.27, 0.75, 0.6, "apple"), (3.15, 0.45, 1.27, 0.78, 0.62, "orange"), (2.4, 1.05, 1.47, 0.8, 0.6, "orange"), (3.2, 1.05, 1.47, 0.7, 0.6, "apple"),
-        (-3.0, 0.45, 1.17, 0.85, 0.62, "apple"), (-2.1, 0.45, 1.17, 0.8, 0.6, "greens"), (-2.6, 1.1, 1.37, 1.5, 0.6, "orange")):
-        if tall or x > -1:
-            crate(part, x + move, y, z * base, ww, dd, 0.24, fruit, int(x * 17 + y * 40), 0.05 * math.sin(x * 9))
+    h = 5.6 - down
+    dx, dw = stalls.framed_back(part, w, d, h, 41 if tall else 43, door_kind="dutch" if tall else "curtain", vent=True, curtain_mat="canvas_cream")
+    stalls.framed_side(part, -w / 2 + 0.06, 0.08, d - 0.16, h, 47 if tall else 51, open_top=not tall)
+    stalls.framed_side(part, w / 2 - 0.06, 0.08, d - 0.16, h, 49 if tall else 53, open_top=False)
+    stalls.interior_fitout(part, w, d, h, 59 if tall else 61, door_x=dx, door_w=dw)
+    # Upper gable/valance boarding between the back wall and the raised canvas ridge.
+    stalls.framed_panel(part, -w / 2 + 0.08, w / 2 - 0.08, h - 0.15, 6.75 - down * 1.25, d - 0.5, 67 if tall else 71, horizontal=True)
+    stalls.canvas_awning(
+        part, -w / 2 - 0.1, w / 2 + 0.1,
+        (d - 0.9, 6.8 - down * 1.25), (-0.6, 4.95 - down),
+        0.46, ["canvas_gold"], 2 if tall else 12, sag=0.11 if tall else 0.075,
+    )
+    thick = 1.35 if tall else 1.0
+    posts_x = (-3.7, -1.3, 1.5, 3.7) if tall else (-2.8, 0.0, 2.8)
+    for x in posts_x:
+        stalls.iron_post(part, x, 0.0, 4.86 - down, 0.55, thick)
+        if x < w / 2 - 0.4:
+            stalls.knee_brace(part, (x, 0.0, 4.1 - down), (x + 0.65, 0.0, 4.82 - down), 0.07, "stall_frame")
+    # Heavy carpenter trestle stands carrying the display crates (matches `counter: [1.3, 1.3]` or `[0.75, 1.3]`).
+    top = 1.3 if tall else 0.75
+    stalls.carpenter_counter(part, -w / 2 + 0.25, w / 2 - 0.25, 0.08, 1.22, top, 73 if tall else 79)
+    # Hanging trade sign board tucked cleanly under the front eaves purlin.
+    sign_z = 4.6 - down if tall else 2.46
+    part.box((-w * 0.24, -0.05, sign_z), (1.35, 0.05, 0.3), "stall_frame")
+    part.box((-w * 0.24, -0.08, sign_z), (1.22, 0.02, 0.22), "chalk_slate")
+    part.box((-w * 0.24, -0.095, sign_z + 0.02), (0.85, 0.01, 0.03), "cream")
     if tall:
         for x in (1.5, -3.7):
             lantern_arm(part, x + 0.12, -0.02, 3.72, 0.62)
@@ -857,138 +736,178 @@ def fruit_stall(tall):
 
 
 def shuttered(seed, w, mat, up=0.0):
-    """A stall that has closed for the night, with its shutter down under wet canvas."""
+    """A closed carpenter-framed shop stall with rolled shutter, sagging patched canvas, slate roof and working back doorway."""
     part = Part(f"market_street_shuttered_{seed}")
     d = 3.8
-    booth(part, w, d, 2.8 + up)
-    canvas(part, -w / 2 - 0.2, w / 2 + 0.2, (d * 0.62, 3.45 + up * 1.5), (-0.85, 2.5 + up), 0.4, [mat], seed, belly=0.12)
-    planks(part, -w / 2 + 0.45, 0.35, 0, 0.9, 2.7 + up, 0.12)
-    planks(part, w / 2 - 0.35, 0.35, 0, 0.7, 2.7 + up, 0.12)
-    shutter(part, 0.1, 1.28 + up / 2, w - 1.75, 2.4 + up, y=0.3)
-    part.box((0.1, 0.28, 2.62 + up), (w - 1.4, 0.24, 0.3), "timber")
-    part.box((0.1, 0.2, 0.05), (w - 1.6, 0.3, 0.1), "stone_dark")
-    post(part, w / 2 - 0.05, 0.0, 2.6 + up, 0.6)
-    post(part, -w / 2 + 0.05, 0.0, 2.6 + up, 0.6)
-    slates(part, w, d, 2.75 + up * 1.4, 3.4 + up * 1.5, -d * 0.6)
+    h = 2.8 + up
+    stalls.framed_back(part, w, d, h, seed * 19 + 3, door_kind="plank" if seed % 2 else "dutch", vent=True)
+    stalls.framed_side(part, -w / 2 + 0.05, 0.36, d - 0.14, h, seed * 23 + 1)
+    stalls.framed_side(part, w / 2 - 0.05, 0.36, d - 0.14, h, seed * 23 + 2)
+    stalls.canvas_awning(part, -w / 2 - 0.2, w / 2 + 0.2, (d * 0.62, 3.45 + up * 1.5), (-0.85, 2.5 + up), 0.38, ["canvas_gold"], seed, sag=0.065)
+    # Framed timber pilasters flanking the corrugated shutter.
+    stalls.framed_panel(part, -w / 2 + 0.06, -w / 2 + 0.88, 0.1, h - 0.1, 0.34, seed + 11, horizontal=False)
+    stalls.framed_panel(part, w / 2 - 0.72, w / 2 - 0.06, 0.1, h - 0.1, 0.34, seed + 13, horizontal=False)
+    shutter(part, 0.08, 1.28 + up / 2, w - 1.72, 2.38 + up, y=0.3)
+    # Shutter hood box, threshold stone and pull handle.
+    part.box((0.08, 0.24, 2.6 + up), (w - 1.4, 0.28, 0.32), "stall_frame")
+    part.box((0.08, 0.16, 0.06), (w - 1.56, 0.34, 0.12), "stone_dark")
+    part.box((0.08, 0.2, 0.42), (0.34, 0.06, 0.06), "brass")
+    # Small chalked hours board hung beside the shutter.
+    part.box((-w / 2 + 0.46, 0.27, 1.65), (0.42, 0.03, 0.52), "stall_pale")
+    part.box((-w / 2 + 0.46, 0.25, 1.65), (0.34, 0.02, 0.44), "chalk_slate")
+    part.box((-w / 2 + 0.46, 0.235, 1.72), (0.22, 0.008, 0.02), "cream")
+    part.box((-w / 2 + 0.46, 0.235, 1.62), (0.18, 0.008, 0.02), "cream")
+    for sx in (-1, 1):
+        px = sx * (w / 2 - 0.05)
+        stalls.iron_post(part, px, 0.0, 2.6 + up, 0.6)
+        stalls.knee_brace(part, (px, 0.0, 2.0 + up), (px - sx * 0.55, 0.0, 2.55 + up), 0.06, "stall_frame")
+    stalls.slated_roof(part, w, d, 2.75 + up * 1.4, 3.4 + up * 1.5, -d * 0.6, seed=seed)
     lantern_arm(part, -w / 2 + 0.05, 0.0, 2.15 + up * 0.6)
     if seed % 2:
-        barrel(part, w / 2 + 0.55, -0.15)
+        stalls.barrel(part, w / 2 + 0.55, -0.15, lid=False, tilt_lid=True)
     return part.build()
 
 
 def timber_booth(seed, w, h, lit, up=0.0):
-    """A small shop of black boards under slates, with one window. `up` raises the window."""
+    """A carpenter-built timber shop booth under a framed slate roof, with window display sill, framed door and back entry."""
     rng = random.Random(seed)
     part = Part(f"market_street_booth_{seed}")
     d = 3.6
-    booth(part, w, d, h)
-    ww, hh = w * rng.uniform(0.3, 0.42), rng.uniform(1.1, 1.4)
-    x = -rng.uniform(0.04, 0.2) * w
+    stalls.framed_back(part, w, d, h, seed * 29 + 5, door_kind="dutch" if seed % 2 else "plank", vent=True)
+    stalls.framed_side(part, -w / 2 + 0.05, 0.14, d - 0.14, h, seed * 31 + 1)
+    stalls.framed_side(part, w / 2 - 0.05, 0.14, d - 0.14, h, seed * 31 + 2)
+
+    ww, hh = w * rng.uniform(0.32, 0.42), rng.uniform(1.1, 1.38)
+    x = -rng.uniform(0.04, 0.18) * w
     c = 1.65 + up
-    lit_pane(part, x, 0.2, c, ww, hh) if lit else part.box((x, 0.2, c), (ww, 0.03, hh), "night")
-    bars(part, x, c, ww, hh, 4, 3, y=0.12, mat="timber")
+    lit_pane(part, x, 0.22, c, ww, hh) if lit else part.box((x, 0.22, c), (ww, 0.03, hh), "night")
+    bars(part, x, c, ww, hh, 4, 3, y=0.14, mat="stall_frame")
     left, right = x - ww / 2, x + ww / 2
-    planks(part, (left - w / 2) / 2, 0.14, 0, left + w / 2, h, 0.12)
-    planks(part, (right + w / 2) / 2, 0.14, 0, w / 2 - right, h, 0.12)
-    planks(part, x, 0.14, 0, ww, c - hh / 2, 0.12)
-    part.box((x, 0.14, (c + hh / 2 + h) / 2), (ww, 0.12, h - c - hh / 2), "timber")
-    part.box((x, 0.0, c - hh / 2 - 0.05), (ww + 0.3, 0.34, 0.1), "timber")
-    part.box((x, 0.04, c + hh / 2 + 0.05), (ww + 0.2, 0.16, 0.1), "timber")
-    part.box((w * 0.36, 0.05, 1.02), (0.9, 0.1, 2.04), "timber")
-    part.box((w * 0.36 + 0.3, -0.03, 1.0), (0.05, 0.08, 0.18), "brass")
-    slates(part, w, d, h, h + 0.95, 0.45)
+    # Framed carpentry front (warm stall_wood & stall_frame, stone plinth).
+    part.box((0, 0.12, 0.06), (w, 0.22, 0.12), "stone_dark")
+    stalls.framed_panel(part, -w / 2 + 0.08, left, 0.12, h - 0.08, 0.14, seed + 1, horizontal=True)
+    stalls.framed_panel(part, right, w / 2 - 0.08, 0.12, h - 0.08, 0.14, seed + 2, horizontal=True)
+    stalls.framed_panel(part, left, right, 0.12, c - hh / 2, 0.14, seed + 3, horizontal=False)
+    stalls.framed_panel(part, left, right, c + hh / 2, h - 0.08, 0.14, seed + 4, horizontal=True)
+    for px in (-w / 2 + 0.07, left - 0.03, right + 0.03, w / 2 - 0.07):
+        part.box((px, 0.12, h / 2), (0.1, 0.15, h), "stall_frame")
+    # Wide display sill with wooden brackets and a couple of displayed jars/goods on the sill!
+    part.box((x, -0.02, c - hh / 2 - 0.05), (ww + 0.34, 0.38, 0.09), "oak_worn")
+    for sx in (-1, 1):
+        stalls.knee_brace(part, (x + sx * (ww * 0.42), 0.1, c - hh / 2 - 0.34), (x + sx * (ww * 0.42), -0.14, c - hh / 2 - 0.08), 0.045, "stall_frame")
+    for k in range(3):
+        jx = x - ww * 0.32 + k * ww * 0.32
+        part.tube([(jx, -0.04, c - hh / 2), (jx, -0.04, c - hh / 2 + 0.16 + (k % 2) * 0.06)], [0.055, 0.04], ["glass_amber", "glass_green", "glaze"][(seed + k) % 3], 7)
+    # Sloped wooden rain-hood over the shop window.
+    part.box((x, -0.02, c + hh / 2 + 0.06), (ww + 0.34, 0.32, 0.08), "stall_frame")
+    # Real framed front shop door with Z-brace, strap hinges, brass handle & threshold.
+    door_x = w * 0.34
+    dw = min(0.92, w / 2 - right - 0.14)
+    if dw > 0.55:
+        part.box((door_x, 0.04, 0.07), (dw + 0.14, 0.28, 0.14), "stone_dark")
+        stalls.framed_panel(part, door_x - dw / 2, door_x + dw / 2, 0.14, 2.08, 0.07, seed + 17, horizontal=False)
+        stalls.knee_brace(part, (door_x - dw / 2 + 0.08, 0.03, 0.24), (door_x + dw / 2 - 0.08, 0.03, 1.88), 0.045, "stall_frame")
+        for hz in (0.38, 1.78):
+            part.box((door_x - dw / 2 + 0.16, 0.02, hz), (0.3, 0.02, 0.045), "iron")
+        part.box((door_x + dw / 2 - 0.12, 0.0, 1.02), (0.04, 0.07, 0.16), "brass")
+    # Hanging trade sign bracket out front on the left post.
+    part.tube([(-w / 2 + 0.06, 0.05, h - 0.42), (-w / 2 + 0.06, -0.58, h - 0.42)], 0.018, "iron", 5)
+    part.box((-w / 2 + 0.06, -0.32, h - 0.64), (0.04, 0.42, 0.3), "stall_pale")
+    part.box((-w / 2 + 0.06, -0.32, h - 0.64), (0.05, 0.34, 0.22), "chalk_slate")
+    stalls.slated_roof(part, w, d, h, h + 0.95, 0.45, seed=seed)
     if seed % 3 == 0:
-        part.tube([(w * 0.3, d * 0.6, h), (w * 0.3, d * 0.6, h + 1.9)], 0.12, "iron", 10)
-        part.tube([(w * 0.3, d * 0.6, h + 1.9), (w * 0.3, d * 0.6, h + 2.1)], [0.22, 0.05], "iron", 10)
+        part.tube([(w * 0.3, d * 0.6, h), (w * 0.3, d * 0.6, h + 1.9)], 0.11, "iron", 8)
+        part.tube([(w * 0.3, d * 0.6, h + 1.9), (w * 0.3, d * 0.6, h + 2.1)], [0.22, 0.05], "iron", 8)
     lantern_arm(part, -w * 0.47, 0.08, 2.1 + up)
     return part.build()
 
 
 def awning_shop():
-    """A shop on the corner by the service walk, shut under steep wine-red canvas. A lamp burns behind the window in its end."""
+    """A shop on the corner by the service walk, shut under steep wine-red patched canvas with a warm side window."""
     part = Part("market_street_awning_shop")
-    w, d = 3.5, 3.4
-    booth(part, w, d, 4.6)
-    canvas(part, -w / 2 - 0.1, w / 2 + 0.1, (0.75, 5.35), (-0.6, 4.2), 0.62, ["canvas_wine"], 31, belly=0.22)
-    slates(part, w, d, 4.3, 5.3, -0.7)
+    w, d, h = 3.5, 3.4, 4.6
+    stalls.framed_back(part, w, d, h, 31, door_kind="plank", vent=True)
+    stalls.framed_side(part, -w / 2 + 0.05, 0.36, d - 0.14, h, 32)
+    stalls.framed_side(part, w / 2 - 0.05, 0.36, d - 0.14, h, 33)
+    stalls.canvas_awning(part, -w / 2 - 0.1, w / 2 + 0.1, (0.75, 5.35), (-0.6, 4.2), 0.56, ["canvas_wine"], 31, sag=0.09, patch_mat="canvas_ochre")
+    stalls.slated_roof(part, w, d, 4.3, 5.3, -0.7, seed=31)
     shutter(part, 0, 1.75, w - 1.0, 3.2, y=0.3)
+    stalls.framed_panel(part, -w / 2 + 0.04, -w / 2 + 0.5, 0.1, 4.2, 0.34, 33, horizontal=False)
+    stalls.framed_panel(part, w / 2 - 0.5, w / 2 - 0.04, 0.1, 4.2, 0.34, 35, horizontal=False)
     for s in (-1, 1):
-        planks(part, s * (w / 2 - 0.26), 0.35, 0, 0.5, 4.2, 0.12)
-        post(part, s * (w / 2 - 0.02), -0.05, 4.15, 0.5, 1.3)
+        stalls.iron_post(part, s * (w / 2 - 0.02), -0.05, 4.15, 0.5, 1.25)
     part.at(w / 2 + 0.03, 1.55, 0, rz=math.pi / 2)
     lit_pane(part, 0, 0.0, 2.3, 1.9, 2.4)
-    bars(part, 0, 2.3, 1.9, 2.4, 5, 4, y=-0.05, mat="timber")
-    part.box((0, -0.06, 1.05), (2.1, 0.2, 0.1), "timber")
-    part.box((0, -0.06, 3.55), (2.1, 0.2, 0.1), "timber")
+    bars(part, 0, 2.3, 1.9, 2.4, 5, 4, y=-0.05, mat="stall_frame")
+    part.box((0, -0.08, 1.05), (2.15, 0.26, 0.1), "oak_worn")
+    part.box((0, -0.06, 3.55), (2.15, 0.24, 0.1), "stall_frame")
     part.at()
     return part.build()
 
 
 def kitchen():
-    """A cook shop under worn stripes, with a long counter and a kettle on the boil."""
+    """A cook shop under striped patched canvas, with a joiner's oak counter, steaming kettles and warm back entry."""
     part = Part("market_street_kitchen")
-    w, d, top = 6.6, 3.2, 1.3
-    booth(part, w, d, 4.5, (True, False))
-    canvas(part, -w / 2 - 0.1, w / 2 + 0.1, (d - 1.5, 5.25), (-0.55, 4.15), 0.5, ["canvas_gold", "canvas_cream"], 37, scallop=0.14, belly=0.1, stripe=0.4)
-    slates(part, w, d, 4.7, 5.2, -1.6)
-    planks(part, 0, 0.22, 0, w - 0.2, top - 0.1, 0.12)
+    w, d, h, top = 6.6, 3.2, 4.5, 1.3
+    dx, dw = stalls.framed_back(part, w, d, h, 37, door_kind="dutch", vent=True)
+    stalls.framed_side(part, -w / 2 + 0.05, 0.1, d - 0.14, h, 38, open_top=False)
+    stalls.framed_side(part, w / 2 - 0.05, 0.1, d - 0.14, h, 39, open_top=True)
+    stalls.interior_fitout(part, w, d, h, 40, door_x=dx, door_w=dw)
+    stalls.canvas_awning(part, -w / 2 - 0.1, w / 2 + 0.1, (d - 1.5, 5.25), (-0.55, 4.15), 0.48, ["canvas_gold", "canvas_cream"], 37, scallop=0.12, sag=0.075, stripe=0.44)
+    stalls.slated_roof(part, w, d, 4.7, 5.2, -1.6, seed=37)
+    stalls.carpenter_counter(part, -w / 2 + 0.1, w / 2 - 0.1, 0.08, 1.02, top, 41)
     for s in (-1, 1):
-        planks(part, s * (w / 2 - 0.15), 0.6, 0, 0.12, top - 0.1, 0.8)
-        post(part, s * (w / 2 - 0.02), 0.02, 4.08, 0.45, 1.3)
-        lantern_arm(part, s * (w / 2 - 0.02), -0.04, 3.15, 0.6)
-    for y in (0.16, 0.44, 0.72, 1.0):
-        part.box((0, y, top - 0.05), (w - 0.1, 0.27, 0.1), "oak")
-    for x, r, tall in ((1.95, 0.42, 0.42), (-1.2, 0.3, 0.32)):
-        part.tube([(x, 0.55, top), (x, 0.55, top + 0.06)], r * 0.9, "hearth", 20)
-        part.tube([(x, 0.55, top + z) for z in (0.06, 0.1, tall - 0.03, tall, tall)], [r * 0.94, r, r, r * 1.07, r * 0.94], "pewter", 26, caps=False)
-        part.tube([(x, 0.55, top + tall - 0.08), (x, 0.55, top + tall - 0.07)], r * 0.95, "canvas_gold", 22)
-    for x, y in ((2.75, 0.3), (2.95, 0.62), (1.2, 0.3), (0.85, 0.5), (0.45, 0.28)):
-        bowl(part, x, y, top, 1.5)
-    for z in (1.9, 2.6, 3.3):
-        part.box((0, d - 0.35, z), (w - 0.5, 0.42, 0.06), "timber")
-        for i in range(11):
-            r = 0.12 + 0.05 * (i * 7 % 3)
-            part.tube([(-2.8 + i * 0.55, d - 0.35, z + 0.03), (-2.8 + i * 0.55, d - 0.35, z + 0.22 + 0.08 * (i * 5 % 4)), (-2.8 + i * 0.55, d - 0.35, z + 0.32 + 0.08 * (i * 5 % 4))], [r, r, r * 0.5], ["coral", "ceramic", "brass", "glaze"][(i * 3 + round(z)) % 4], 10)
+        px = s * (w / 2 - 0.02)
+        stalls.iron_post(part, px, 0.02, 4.08, 0.45, 1.25)
+        stalls.knee_brace(part, (px, 0.02, 3.4), (px - s * 0.65, 0.02, 4.02), 0.07, "stall_frame")
+        lantern_arm(part, px, -0.04, 3.15, 0.6)
+    # Steaming kettle (matches POTS[1]) and second broth pot on glowing braziers.
+    for x, r, tall in ((1.95, 0.4, 0.42), (-1.2, 0.28, 0.32)):
+        part.tube([(x, 0.55, top), (x, 0.55, top + 0.06)], r * 0.9, "hearth", 16)
+        part.tube([(x, 0.55, top + z) for z in (0.06, 0.1, tall - 0.03, tall, tall)], [r * 0.94, r, r, r * 1.07, r * 0.94], "pewter", 18, caps=False)
+        part.tube([(x, 0.55, top + tall - 0.08), (x, 0.55, top + tall - 0.07)], r * 0.94, "canvas_gold", 16)
+    for x, y, n in ((2.75, 0.32, 2), (2.92, 0.62, 1), (1.15, 0.34, 3), (0.78, 0.52, 1), (0.4, 0.3, 2)):
+        for i in range(n):
+            bowl(part, x, y, top + 0.04 * i, 1.35)
+    # Chopping board with greens and resting ladle.
+    part.box((-0.3, 0.45, top + 0.016), (0.44, 0.28, 0.032), "stall_pale")
+    part.blob((-0.28, 0.45, top + 0.05), (0.12, 0.08, 0.035), "greens", bumps=0.4, freq=3, seed=42, rings=3, sides=5, smooth=False)
     figure(part, 0.5, 1.7, 0, 0.2, hat=True, size=1.1)
-    barrel(part, w / 2 + 0.5, 0.2, r=0.42, h=1.15, lid=False)
+    stalls.barrel(part, w / 2 + 0.5, 0.2, r=0.4, h=1.1, lid=False, tilt_lid=True)
     return part.build()
 
 
 def bowl(part, x, y, z, size=1.0):
     """A glazed soup bowl on its foot."""
     k = size
-    part.tube([(x, y, z + t * k) for t in (0, 0.012, 0.014, 0.03, 0.06, 0.098, 0.1, 0.07, 0.035)], [r * k for r in (0.05, 0.052, 0.062, 0.092, 0.106, 0.112, 0.107, 0.095, 0.05)], "ceramic", 24, caps=False)
+    part.tube([(x, y, z + t * k) for t in (0, 0.014, 0.035, 0.07, 0.1, 0.07, 0.035)], [r * k for r in (0.05, 0.062, 0.094, 0.108, 0.112, 0.096, 0.05)], "ceramic", 14, caps=False)
 
 
 def counter_stall(seed, w, mats, goods):
-    """An open counter under canvas, with shelves behind."""
-    rng = random.Random(seed)
+    """A carpenter-built open market counter under sagging patched canvas, with framed back doorway, shelves, hooks and stool.
+    Uses `canvas_gold` as primary awning color so placement can swap canvas colors; wares are placed modularly on top."""
     part = Part(f"market_street_counter_{seed}")
     d = 3.7
-    booth(part, w, d, sides=(seed % 2 == 0, True))
-    canvas(part, -w / 2 - 0.2, w / 2 + 0.2, (d - 0.4, 3.5), (-0.55, 2.45), 0.36, mats, seed, scallop=0.12 if len(mats) > 1 else 0, belly=0.1)
-    planks(part, 0, 0.42, 0, w - 0.3, 0.86, 0.1)
-    part.box((0, 0.68, 0.92), (w - 0.1, 0.86, 0.1), "oak")
-    for x in (-w / 2 + 0.08, w / 2 - 0.08):
-        post(part, x, 0.1, 2.5, 0.55)
-    for z in (1.25, 1.8, 2.35):
-        part.box((0, d - 0.35, z), (w - 0.4, 0.4, 0.05), "oak")
-        x = -w / 2 + 0.5
-        while x < w / 2 - 0.4:
-            r, tall = rng.uniform(0.08, 0.16), rng.uniform(0.18, 0.4)
-            part.tube([(x, d - 0.35, z + 0.03), (x, d - 0.35, z + tall * 0.7), (x, d - 0.35, z + tall)], [r, r, r * 0.5], rng.choice(["coral", "glaze", "canvas_cream", "wood", "brass"]), 9)
-            x += r * 2 + rng.uniform(0.06, 0.4)
-    x = -w / 2 + 0.6
-    for i, fruit in enumerate(goods):
-        if fruit == "pot":
-            part.tube([(x, 0.7, 0.97), (x, 0.7, 1.3)], 0.26, "zinc", 18)
-            part.tube([(x, 0.7, 1.3), (x, 0.7, 1.31)], 0.23, "canvas_gold", 18)
-        else:
-            crate(part, x, 0.68, 0.97, 0.72, 0.6, 0.22, fruit, seed + i)
-        x += (w - 1.2) / max(1, len(goods) - 1)
+    h = 2.95
+    door_kinds = ["dutch", "curtain", "plank", "curtain"]
+    dx, dw = stalls.framed_back(part, w, d, h, seed * 17 + 3, door_kind=door_kinds[seed % 4], vent=True, curtain_mat="canvas_cream" if seed % 2 else "canvas_slate")
+    stalls.framed_side(part, -w / 2 + 0.05, 0.14, d - 0.14, h, seed * 19 + 1, open_top=(seed % 2 == 1))
+    stalls.framed_side(part, w / 2 - 0.05, 0.14, d - 0.14, h, seed * 19 + 2, open_top=(seed % 3 == 0))
+    stalls.interior_fitout(part, w, d, h, seed * 23 + 5, door_x=dx, door_w=dw)
+    # Primary canvas is `canvas_gold` (striped with `canvas_cream` on even seeds) so `variant/canvas_*` produces many combinations.
+    stripe_mats = ["canvas_gold", "canvas_cream"] if len(mats) > 1 or seed % 2 == 0 else ["canvas_gold"]
+    stalls.canvas_awning(
+        part, -w / 2 - 0.2, w / 2 + 0.2,
+        (d - 0.4, 3.5), (-0.55, 2.45),
+        0.34, stripe_mats, seed, scallop=0.1 if len(stripe_mats) > 1 else 0.0, sag=0.065, stripe=0.42,
+    )
+    stalls.carpenter_counter(part, -w / 2 + 0.12, w / 2 - 0.12, 0.1, 0.86, 0.97, seed * 29)
+    for sx in (-1, 1):
+        px = sx * (w / 2 - 0.08)
+        stalls.iron_post(part, px, 0.1, 2.5, 0.55)
+        stalls.knee_brace(part, (px, 0.1, 1.95), (px - sx * 0.55, 0.1, 2.45), 0.06, "stall_frame")
     if seed % 2:
-        figure(part, 0.4, 1.7, 0, 0, hat=True)
-    barrel(part, -w / 2 - 0.45, 0.35)
+        figure(part, 0.35, 1.75, 0, 0.15, hat=True)
     lantern_arm(part, w / 2 - 0.08, 0.1, 2.05)
     lantern_arm(part, -w / 2 + 0.08, 0.1, 2.05)
     return part.build()
@@ -998,60 +917,68 @@ def soup_stall():
     """The soup counter. Its corner at the far end of the lane is the origin, and the counter runs along +X."""
     part = Part("market_street_soup")
     w, d, top = 4.3, 2.5, 0.9
-    # The counter: thick oak with a rounded, worn edge on dark boards.
-    planks(part, w / 2, 0.16, 0, w, top - 0.09, 0.12)
-    planks(part, 0.06, 0.55, 0, 0.12, top - 0.09, 0.8)
-    for y in (0.1, 0.32, 0.54, 0.76):
-        part.box((w / 2, y, top - 0.045), (w + 0.1, 0.212, 0.09), "oak")
-        part.box((-0.053, y, top - 0.012), (0.012, 0.2, 0.026), "oak_worn")
-    # Elbows have worn the front edge round and pale.
-    part.tube([(-0.05, 0, top - 0.045), (w + 0.05, 0, top - 0.045)], 0.045, "oak_worn", 10)
-    # The post stands through it in an iron shoe.
+    stalls.carpenter_counter(part, 0.0, w, 0.02, 0.84, top, 99)
+    # The main post stands through the counter in an iron shoe with bolted plates.
     px, py = 1.38, 0.62
-    part.box((px, py, 1.07), (0.2, 0.2, 1.94), "oak")
-    part.box((px, py, top + 0.07), (0.27, 0.27, 0.14), "iron")
-    for s in (-1, 1):
-        for t in (-1, 1):
-            part.blob((px + s * 0.08, py - 0.14, top + 0.07 + t * 0.03), (0.018, 0.014, 0.018), "iron", rings=4, sides=6)
-            part.blob((px - 0.14, py + s * 0.08, top + 0.07 + t * 0.03), (0.014, 0.018, 0.018), "iron", rings=4, sides=6)
-    part.box((3.9, py, 1.05), (0.18, 0.18, 1.9), "oak")
-    # A curved arm holds the lantern over the pot.
-    part.tube(bezier((px - 0.1, py, 1.44), (px - 0.13, py, 1.86), (px - 0.24, py, 2.02), (px - 0.5, py, 1.98), 12), [0.036 - 0.0008 * i for i in range(13)], "iron", 10)
-    part.tube([(px - 0.5, py, 1.94), (px - 0.5, py, 2.03)], 0.05, "iron", 10)
+    part.box((px, py, 1.07), (0.19, 0.19, 1.94), "stall_frame")
+    part.box((px, py, top + 0.07), (0.26, 0.26, 0.14), "iron")
+    stalls.knee_brace(part, (px, py, 1.55), (px + 0.45, py, 2.05), 0.055, "stall_frame")
+    part.box((3.9, py, 1.05), (0.17, 0.17, 1.9), "stall_frame")
+    # Curved iron arm holding the lantern over the steaming soup pot.
+    part.tube(bezier((px - 0.1, py, 1.44), (px - 0.13, py, 1.86), (px - 0.24, py, 2.02), (px - 0.5, py, 1.98), 10), [0.034 - 0.0008 * i for i in range(11)], "iron", 8)
+    part.tube([(px - 0.5, py, 1.94), (px - 0.5, py, 2.03)], 0.048, "iron", 8)
     part.box((px - 0.12, py, 1.42), (0.04, 0.17, 0.3), "iron")
-    for z in (1.33, 1.51):
-        part.blob((px - 0.15, py, z), (0.02, 0.026, 0.026), "zinc", rings=4, sides=8)
-    # The pot on its burner.
+    # The soup pot on its glowing burner (matches POTS[0]).
     x, y = 1.0, 0.33
     k = 0.9
-    part.tube([(x, y, top), (x, y, top + 0.018)], 0.285, "iron", 28, smooth=False)
-    part.tube([(x, y, top + 0.018), (x, y, top + 0.05)], 0.2, "amber", 28, caps=False)
-    for i in range(14):
-        a = TAU * i / 14
+    part.tube([(x, y, top), (x, y, top + 0.018)], 0.285, "iron", 20, smooth=False)
+    part.tube([(x, y, top + 0.018), (x, y, top + 0.05)], 0.2, "amber", 20, caps=False)
+    for i in range(12):
+        a = TAU * i / 12
         part.box((x + math.cos(a) * 0.21, y + math.sin(a) * 0.21, top + 0.034), (0.03, 0.03, 0.034), "iron")
     shape = [(0.05, 0.235), (0.062, 0.25), (0.262, 0.252), (0.27, 0.268), (0.285, 0.268), (0.285, 0.243), (0.2, 0.24)]
-    part.tube([(x, y, top + z * k) for z, _ in shape], [r * k for _, r in shape], "pewter", 32, caps=False)
-    part.tube([(x, y, top + 0.235 * k), (x, y, top + 0.24 * k)], 0.243 * k, "canvas_gold", 24)
+    part.tube([(x, y, top + z * k) for z, _ in shape], [r * k for _, r in shape], "pewter", 22, caps=False)
+    part.tube([(x, y, top + 0.235 * k), (x, y, top + 0.24 * k)], 0.243 * k, "canvas_gold", 18)
     for s in (-1, 1):
-        part.tube(rounded_path([(x + s * dx * k, y + dy, top + 0.21 * k) for dx, dy in ((0.24, -0.05), (0.33, -0.05), (0.33, 0.05), (0.24, 0.05))], 0.04, 4), 0.014, "pewter", 8)
-    # Bowls, stacked and single.
-    for bx, by, n in ((0.12, 0.5, 1), (0.38, 0.4, 1), (1.45, 0.17, 1), (2.2, 0.3, 3), (2.6, 0.5, 2)):
+        part.tube(rounded_path([(x + s * dx * k, y + dy, top + 0.21 * k) for dx, dy in ((0.24, -0.05), (0.33, -0.05), (0.33, 0.05), (0.24, 0.05))], 0.04, 3), 0.014, "pewter", 6)
+    # Bowls, stacked and single, plus spice tins & wooden ladle.
+    for bx, by, n in ((0.16, 0.48, 1), (0.42, 0.38, 1), (1.52, 0.18, 1), (2.2, 0.3, 3), (2.6, 0.5, 2)):
         for i in range(n):
             bowl(part, bx, by, top + 0.035 * i, 0.95)
-    # The hood: deep canvas in worn stripes, on iron arms.
-    canvas(part, -0.05, w + 0.25, (1.25, 2.95), (-0.14, 2.14), 0.27, ["canvas_gold", "canvas_cream"], 9, scallop=0.08, belly=0.05, stripe=0.235)
-    for x in (0.05, 3.9):
-        part.tube(bezier((x, d - 0.1, 2.0), (x, d * 0.6, 2.5), (x, 0.7, 2.4), (x, -0.04, 1.92), 8), 0.03, "iron", 6)
-    # An old wall behind keeps the wind out, with a ladle rack and shelves on it.
+    part.tube([(0.95, 0.34, top + 0.22), (1.24, 0.44, top + 0.46)], 0.012, "stall_pale", 5)
+    # Chalk price slate propped on the right end of the counter.
+    part.at(3.25, 0.36, top + 0.16, rz=-0.22, rx=0.25)
+    part.box((0, 0, 0), (0.36, 0.024, 0.28), "stall_pale")
+    part.box((0, -0.009, 0), (0.3, 0.016, 0.22), "chalk_slate")
+    part.box((0, -0.019, 0.04), (0.2, 0.004, 0.012), "cream")
+    part.box((-0.02, -0.019, -0.02), (0.16, 0.004, 0.012), "cream")
+    part.at()
+    # Patched striped hood on carpenter rafters and iron arms.
+    stalls.canvas_awning(part, -0.05, w + 0.25, (1.25, 2.95), (-0.14, 2.14), 0.26, ["canvas_gold", "canvas_cream"], 9, scallop=0.08, sag=0.05, stripe=0.28)
+    for rx in (0.05, 3.9):
+        part.tube(bezier((rx, d - 0.1, 2.0), (rx, d * 0.6, 2.5), (rx, 0.7, 2.4), (rx, -0.04, 1.92), 7), 0.028, "iron", 6)
+    # Brick back wall with stone coping, timber side partition with framed doorway, shelves, ladle rack, duckboard & stool.
     wall(part, -1.5, w, 0, 2.75, [], "brick_soot", 0.3, d)
     part.box((w / 2 - 0.75, d + 0.15, 2.81), (w + 1.66, 0.46, 0.13), "stone_dark")
-    planks(part, w, d / 2 + 0.3, 0, 0.1, 2.6, d - 0.7)
-    for z in (1.3, 1.75):
-        part.box((w / 2 + 0.8, d - 0.2, z), (w - 1.8, 0.3, 0.05), "oak")
-        for i in range(9):
-            part.tube([(1.6 + i * 0.27, d - 0.2, z + 0.03), (1.6 + i * 0.27, d - 0.2, z + 0.2 + 0.05 * (i % 3))], [0.09, 0.07], ["coral", "ceramic", "brass", "glaze"][i % 4], 10)
+    stalls.framed_side(part, w, 0.5, d - 0.05, 2.6, 98, open_top=False)
+    stalls.duckboard(part, 2.2, 1.6, 2.2, 0.75)
+    stalls.stool(part, 1.95, 1.65, 0, h=0.49, turn=0.6)
+    for z in (1.3, 1.78):
+        part.box((w / 2 + 0.65, d - 0.2, z), (w - 1.9, 0.32, 0.045), "stall_pale")
+        for bx in (1.7, 2.8, 3.8):
+            stalls.knee_brace(part, (bx, d - 0.04, z - 0.2), (bx, d - 0.34, z - 0.02), 0.03, "stall_frame")
+        for i in range(6):
+            if i == 3:
+                continue
+            sx = 1.65 + i * 0.38
+            part.tube([(sx, d - 0.2, z + 0.025), (sx, d - 0.2, z + 0.22 + 0.06 * (i % 3))], [0.085, 0.065], ["coral", "ceramic", "brass", "glaze", "glass_green", "copper_worn"][i % 6], 8)
+    # Hanging iron ladle rack & herb bundles above the top shelf.
+    part.tube([(1.5, d - 0.2, 2.22), (3.9, d - 0.2, 2.22)], 0.014, "iron", 5)
+    for hx in (1.85, 2.25, 2.65, 3.25):
+        part.tube([(hx, d - 0.2, 2.22), (hx, d - 0.2, 1.92)], 0.009, "pewter", 5)
+        part.blob((hx, d - 0.2, 1.9), (0.045, 0.03, 0.045), "pewter" if hx < 2.8 else "greens", rings=3, sides=5)
     figure(part, 2.6, 1.5, 0, 0.3, hat=True)
-    barrel(part, w + 0.5, 0.45, lid=False)
+    stalls.barrel(part, w + 0.5, 0.45, lid=False, tilt_lid=True)
     return part.build()
 
 
@@ -1159,10 +1086,11 @@ def drain():
 
 def barrels():
     part = Part("market_street_barrels")
-    barrel(part, 0, 0)
-    barrel(part, 0.75, 0.2, lid=False, h=0.78)
-    crate(part, 0.3, 0.95, 0, 1.0, 0.7, 0.5, None, 3, 0.2)
-    crate(part, 0.35, 0.95, 0.5, 0.8, 0.6, 0.4, "orange", 4, -0.1)
+    stalls.barrel(part, 0, 0)
+    stalls.barrel(part, 0.75, 0.2, lid=False, h=0.78, tilt_lid=True)
+    stalls.crate_box(part, 0.3, 0.95, 0, 1.0, 0.7, 0.5, turn=0.2, mat="stall_wood")
+    stalls.crate_box(part, 0.35, 0.95, 0.5, 0.8, 0.6, 0.34, turn=-0.1, mat="stall_pale", liner="paper_wrap")
+    stalls.heap_fruit(part, 0.35, 0.95, 0.5, 0.8, 0.6, 0.34, ["orange", "orange", "citrus_lemon", "canvas_gold"], 401, radius=(0.046, 0.064), turn=-0.1, gap_side=1)
     return part.build()
 
 
@@ -1229,5 +1157,25 @@ MODELS = {
     "market-street-pier": pier,
     "market-street-drain": drain,
     "market-street-barrels": barrels,
+    "market-street-ware-citrus": stalls.ware_citrus,
+    "market-street-ware-greens": stalls.ware_greens,
+    "market-street-ware-fish": stalls.ware_fish,
+    "market-street-ware-bread": stalls.ware_bread,
+    "market-street-ware-glass": stalls.ware_glass,
+    "market-street-ware-fittings": stalls.ware_fittings,
+    "market-street-ware-rope": stalls.ware_rope,
+    "market-street-ware-tea": stalls.ware_tea,
+    "market-street-ware-tools": stalls.ware_tools,
+    "market-street-ware-cloth": stalls.ware_cloth,
+    "market-street-ware-scale": stalls.ware_scale,
+    "market-street-ware-cashbox": stalls.ware_cashbox,
+    "market-street-ware-apron": stalls.ware_apron,
+    "market-street-ware-shelf-food": stalls.ware_shelf_food,
+    "market-street-ware-shelf-steam": stalls.ware_shelf_steam,
+    "market-street-clutter-crates-food": partial(stalls.clutter_crates, "food"),
+    "market-street-clutter-crates-steam": partial(stalls.clutter_crates, "steam"),
+    "market-street-handcart": stalls.clutter_handcart,
+    "market-street-tarp": stalls.clutter_tarp,
+    "market-street-peelings": stalls.clutter_peelings,
     **{f"market-street-walker-{i}": partial(walker, i) for i in range(3)},
 }

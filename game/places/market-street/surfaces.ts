@@ -9,10 +9,10 @@ export const surfaces: Record<string, Surface> = {
   /** Where hands and elbows have rubbed it pale. */
   oak_worn: { map: "wood", tile: 0.7, color: "#7d6146", rough: 0.24, bump: 1.6 },
   pewter: { map: "paint", tile: 0.6, color: "#b8b0a2", rough: 0.3, metal: 0.25 },
-  /** Wet canvas glistens, and lamps under it shine through a little. */
-  canvas_gold: { map: "canvas", tile: 2.6, color: "#74501e", rough: 0.22, bump: 0.6, stain: 0.9, glow: 0.02 },
-  canvas_wine: { map: "canvas", tile: 2.6, color: "#451f2c", rough: 0.32, bump: 0.4, stain: 0.5 },
-  canvas_cream: { map: "canvas", tile: 2.6, color: "#94835a", rough: 0.34, bump: 0.4, stain: 0.7, glow: 0.03 },
+  /** Wet canvas glistens in rain and lets lamplight through. */
+  canvas_gold: { map: "canvas", tile: 2.2, color: "#8a5f24", rough: 0.72, bump: 0.65, stain: 0.8, kind: "canvas" },
+  canvas_wine: { map: "canvas", tile: 2.2, color: "#552330", rough: 0.72, bump: 0.65, stain: 0.75, kind: "canvas" },
+  canvas_cream: { map: "canvas", tile: 2.2, color: "#a49268", rough: 0.72, bump: 0.65, stain: 0.7, kind: "canvas" },
   /** A lit wall behind a shop window. */
   hearth: { color: "#d08a2a", glow: 0.85 },
   amber: { color: "#e09022", rough: 0.15, glow: 1.15 },
