@@ -142,7 +142,7 @@ function createMason({ build, trim, put, solid, mark, light }: Tools, roll: () =
 
   /** A small window on a side wall, with a sill under it. `v` is its lower edge. */
   const pane = (c: ReturnType<typeof corner>, u: number, v: number, wide = 1.1, high = 1.3, lit = true) => {
-    trim(lit ? "window" : "pane", c.box(u, v + high - 0.01, 0.02, wide, high - 0.02, 0.04));
+    trim(lit ? "window" : "glass", c.box(u, v + high - 0.01, 0.02, wide, high - 0.02, 0.04));
     for (const s of [-1, 0, 1]) trim("frame", c.box(u + (s * wide) / 2, v + high, 0.05, 0.06, high, 0.08));
     for (const up of [0.06, high]) trim("frame", c.box(u, v + up, 0.05, wide, 0.06, 0.08));
     trim("cast", c.box(u, v, 0.1, wide + 0.3, 0.1, 0.24), c.box(u, v + high + 0.18, 0.12, wide + 0.4, 0.12, 0.3));
@@ -156,7 +156,7 @@ function createMason({ build, trim, put, solid, mark, light }: Tools, roll: () =
   const flank = (c: ReturnType<typeof corner>, wide: number, top: number, bottom: number, ground: (u: number) => number, green = 0.6) => {
     for (let v = top - 2.4; v > bottom; v -= 3.1) {
       trim("cast", c.box(0, v + 2.35, 0.05, wide, 0.16, 0.14));
-      for (let u = -wide / 2 + 1.2 + roll(); u < wide / 2 - 0.9; u += 2.1 + roll() * 1.6) if (v > ground(u) + 0.7 && roll() < 0.72) pane(c, u, v, roll() < 0.3 ? 0.7 : 1.2, 1.35, roll() < 0.7);
+      for (let u = -wide / 2 + 1.2 + roll(); u < wide / 2 - 0.9; u += 2.1 + roll() * 1.6) if (v > ground(u) + 0.7 && roll() < 0.72) pane(c, u, v, roll() < 0.3 ? 0.7 : 1.2, 1.35, roll() < 0.22);
     }
     const at = (roll() < 0.5 ? -1 : 1) * (wide / 2 - 0.45);
     pipe(c, at, top - 0.2, Math.max(bottom, ground(at)));
@@ -171,7 +171,7 @@ function createMason({ build, trim, put, solid, mark, light }: Tools, roll: () =
     // The lowest corner decides, or the downhill side would hang in the air.
     const lowest = Math.min(...[-1, 1].flatMap((s) => [0, -deep].map((w) => hillAt(c.point((s * wide) / 2, 0, w).x))));
     const down = base ?? Math.max(1, y - lowest + 0.5);
-    wall(c.box(0, -0.25, -deep / 2, wide - 0.06, down - 0.25, deep - 0.06));
+    build("drystone", c.box(0, -0.25, -deep / 2, wide - 0.06, down - 0.25, deep - 0.06));
     if (near) weather(c, 0, -0.25, -0.03, wide, Math.min(4, down - 0.3));
     floors.forEach((holes, floor) => {
       const at = floor * high;
@@ -188,18 +188,28 @@ function createMason({ build, trim, put, solid, mark, light }: Tools, roll: () =
           trim("cast", c.box(u, at + sill + 0.03, -0.05, w + 0.16, 0.08, 0.3));
         }
         if (clear - sill - h > 0.01) wall(c.box(u, at + clear, -THICK / 2, w, clear - sill - h, THICK));
-        if (near) c.put(fill, u, at + sill, 0);
+        const furnished = near || (z > -85 && roll() < 0.22);
+        if (furnished) c.put(fill, u, at + sill, 0);
         else {
-          // From afar a lit window is enough, and a loggia is a lit window further in.
+          // The curtains sit just inside the frame, in front of the room.
           const back = open ? -1.6 : -0.2;
-          trim(!open && roll() < 0.25 ? "pane" : "window", c.box(u, at + sill + h - 0.01, back, w, h - 0.02, 0.04));
+          const lit = z <= -85 && roll() < 0.2;
+          if (lit || roll() < 0.38) {
+            const cloth = w * (0.12 + roll() * 0.24);
+            for (const side of [-1, 1]) {
+              const edge = u + side * w / 2;
+              const fold = (i: number) => c.point(edge - side * cloth * i / 4, at + sill + h / 2, back + (i % 2 ? 0.075 : 0.03));
+              for (let i = 0; i < 4; i++) trim("linen", barOf(fold(i), fold(i + 1), 0.012, h - 0.08));
+            }
+          }
+          trim(lit ? "window" : "glass", c.box(u, at + sill + h - 0.01, back, w, h - 0.02, 0.04));
           const bars = Math.round(w / 0.9);
-          for (let i = 0; i <= bars; i++) trim("frame", c.box(u + (i / bars - 0.5) * (w - 0.07), at + sill + h, back + 0.05, 0.07, h, 0.07));
-          for (const v of [0.07, h * 0.3, h]) trim("frame", c.box(u, at + sill + v, back + 0.05, w, 0.06, 0.07));
+          for (let i = 0; i <= bars; i++) trim("frame", c.box(u + (i / bars - 0.5) * (w - 0.07), at + sill + h, back + 0.12, 0.07, h, 0.07));
+          for (const v of [0.07, h * 0.3, h]) trim("frame", c.box(u, at + sill + v, back + 0.12, w, 0.06, 0.07));
         }
         if (open) {
           rail(c.point(from, at, -0.12), c.point(from + w, at, -0.12), 0.95, near ? 0.13 : 0.65);
-          wall(c.box(u, at + clear, near ? -2.75 : -1.75, w + 0.7, clear, 0.2));
+          wall(c.box(u, at + clear, furnished ? -2.75 : -1.75, w + 0.7, clear, 0.2));
           if (shutters && near) for (const s of [-1, 1]) c.put("shutter", u + s * (w / 2 + 0.01), at + 0.02, 0.05, s < 0 ? Math.PI : 0);
         } else solid.push({ ...c.box(u, at + sill + h, -0.16, w, h, 0.1), surface: "glass" });
         if (near && !fill.startsWith("door")) c.light(u, at + sill + h * 0.6, open ? -0.8 : 1.1, 6, AMBER, open ? 0.12 : 0.4);
@@ -211,10 +221,10 @@ function createMason({ build, trim, put, solid, mark, light }: Tools, roll: () =
     });
     const top = floors.length * high;
     wall(c.box(0, top, -deep / 2 + 0.06, wide + 0.12, 0.3, deep + 0.24));
+    weather(c, 0, top - 0.3, 0.012, wide, 2.6, 0, near ? 1 : 0.55, floors.at(-1));
     if (near) {
-      weather(c, 0, top - 0.3, 0.012, wide, 2.6, 0, 1, floors.at(-1));
       for (const s of [-1, 1]) weather(c, s * (wide / 2 + 0.012), top - 0.3, -deep / 2, deep, Math.min(6, top + 1), (s * Math.PI) / 2, 0.8);
-    }
+    } else pipe(c, wide / 2 - 0.18, top - 0.1, -0.12);
     const edge = roof === "wall" ? 0.75 : roof === "garden" ? 0.42 : 0;
     if (edge) {
       wall(c.box(0, top + edge, 0, wide + 0.12, edge, 0.22));
@@ -423,7 +433,7 @@ function layOut(tools: Tools) {
   mine("potted", 142.6, 8.4, -36.6, 2, 1.2);
 
   // ---------------------------------------------------------------- the house with the tall windows, under the landing
-  const glazed = home({ x: 150.5, y: 12.9, z: -32.4, wide: 10.8, deep: 8, floors: [[["tall", -3.55], ["parlor", 1.15]]], roof: "garden" });
+  const glazed = home({ walls: "limestone", x: 150.5, y: 12.9, z: -32.4, wide: 10.8, deep: 8, floors: [[["tall", -3.55], ["parlor", 1.15]]], roof: "garden" });
   glazed.put("wisteria", -1.9, 3.6, 0.15);
   glazed.put("bush-white", -4.7, 3.3, 0.1, 0, 1.0);
   glazed.put("bush-white", -3.9, 3.35, -0.2, 2, 0.8);
@@ -437,7 +447,7 @@ function layOut(tools: Tools) {
   glazed.put("bush", 0.2, 0, 1.0, 2, 0.8);
 
   // ---------------------------------------------------------------- the terrace that looks out over it all
-  home({ x: 140, y: 13.6, z: -23.9, wide: 9.8, deep: 6, floors: [[["parlor", 0.5]]], roof: "bare" });
+  home({ walls: "lime", x: 140, y: 13.6, z: -23.9, wide: 9.8, deep: 6, floors: [[["parlor", 0.5]]], roof: "bare" });
   // A garden between it and the house with the tall windows.
   bed(140.2, 149.2, -33.5, -28.8, LANE - 0.4);
   grow(140.8, 148.6, -33, -29.4, LANE - 0.4, 16, 0.9);
@@ -474,7 +484,7 @@ function layOut(tools: Tools) {
   rail(at(145.45, GLASS, -53.3), at(145.45, GLASS, -46.2));
   for (const [x, z, s] of [[146, -47, 1.1], [147.1, -46.9, 0.8], [150.9, -47.4, 1.2], [151, -49.2, 1], [145.9, -51.6, 1]]) mine("potted", x, GLASS, z, x * 3, s);
   const VINE = 10.1;
-  const vine = home({ x: 139.5, y: VINE, z: -49.6, wide: 5.4, deep: 6, floors: [[["bedroom", 0.8]]], roof: "rail" });
+  const vine = home({ walls: "harbor_timber", x: 139.5, y: VINE, z: -49.6, wide: 5.4, deep: 6, floors: [[["bedroom", 0.8]]], roof: "rail" });
   plant(vine, -2.6, 2.6, 3.25, 0.08, true, 0.6);
   const vineSide = home({ x: 141.7, y: VINE, z: -46.88, wide: 4.3, deep: 4, turn: -VALLEY, floors: [[["bedroom", -0.7]]], roof: "bare" });
   vineSide.put("spill", 1.2, 3.25, 0.1, 0, 0.9);
@@ -487,12 +497,12 @@ function layOut(tools: Tools) {
   rail(at(139.6, VINE + 0.05, -46.8), at(139.6, VINE + 0.05, -41.4), 0.75);
 
   // ---------------------------------------------------------------- above the landing
-  home({ x: 161.5, y: 20.6, z: -41, wide: 9, floors: [[["kitchen", -2], ["tall", 2.2]]], roof: "garden" });
-  home({ x: 166.5, y: 23.8, z: -31, wide: 10, floors: [[["tall", -3], ["kitchen", 1.6]]], roof: "rail" });
+  home({ walls: "terracotta", x: 161.5, y: 20.6, z: -41, wide: 9, floors: [[["kitchen", -2], ["tall", 2.2]]], roof: "garden" });
+  home({ walls: "limestone", x: 166.5, y: 23.8, z: -31, wide: 10, floors: [[["tall", -3], ["kitchen", 1.6]]], roof: "rail" });
   home({ x: 167, y: 24.6, z: -51, wide: 9, floors: [[["kitchen", 1]]], roof: "garden" });
   mine("citrus", 164, 22, -50.4, 0, 1.1);
-  home({ x: 172.5, y: 27, z: -41, wide: 8.5, floors: [[["tall", 1.6], ["bedroom", -2]]], roof: "garden" });
-  home({ x: 178, y: 30.4, z: -31, wide: 9, floors: [[["kitchen", -1]]], roof: "wall" });
+  home({ walls: "lime", x: 172.5, y: 27, z: -41, wide: 8.5, floors: [[["tall", 1.6], ["bedroom", -2]]], roof: "garden" });
+  home({ walls: "cast_damp", x: 178, y: 30.4, z: -31, wide: 9, floors: [[["kitchen", -1]]], roof: "wall" });
   for (const [x, z, s] of [[166, -46, 1.3], [171.5, -47.2, 1.5], [177, -36.5, 1.5]]) mine("olive", x, hillAt(x) - 0.1, z, z, s);
 
   // ---------------------------------------------------------------- the old goods cable from the railway, for swinging in and back up
@@ -523,52 +533,67 @@ function layOut(tools: Tools) {
     [6.2, [["loggia-0", 0]]], [6.4, [["tall", -1.4], ["bedroom", 1.5]]], [8.6, [["parlor", 0.8]]], [7.2, [["kitchen", 0.6]]], [9.4, [["kitchen", -2.4], ["loggia-1", 1.8]]],
     [8.2, [["bedroom", -2.4], ["kitchen", 1.4]]], [6, [["tall", 0.5]]], [9.8, [["tall", -2.8], ["parlor", 1.7]]], [7, [["bedroom", -1.6], ["bedroom", 1.6]]],
   ];
-  // The wooded cut beside the loggias is left open for the swing back up.
-  const taken = (x: number, z: number, wide: number) => (z + wide / 2 > (x > 144 ? GULLY.from - 0.3 : -57) && x < 197 && x > 133) || (x < 144 && z + wide / 2 > -67) || (x < 140 && z + wide / 2 > -58);
-  let pick = 3;
-  for (let row = 0; row < 14; row++) {
-    const middle = 119 + row * 5.6;
-    for (let z = -20 - roll() * 4; z > -166; ) {
-      const [wide, holes] = FRONTS[(pick += 1 + Math.floor(roll() * 7)) % FRONTS.length];
-      const x = middle + (roll() - 0.5) * 2.4;
-      // Those beside the gully stand right up to its wall.
-      if (x > 144 && x < 197 && z < -50 && z > GULLY.from - 0.6) z = GULLY.from - 0.6 - roll() * 0.5;
+  const finishes = ["cast", "limestone", "lime", "cast_damp", "terracotta", "harbor_timber", "render"];
+  // Follow the bends in the hillside. Neighbours share a wall or leave a cut for a garden.
+  const contour = (z: number) => 3.6 * Math.sin(z / 18) + 1.8 * Math.sin(z / 8);
+  for (let row = 0; row < 10; row++) {
+    const middle = 121 + row * 8.2;
+    for (let z = -66 - roll() * 3; z > -166; ) {
+      const [wide, holes] = FRONTS[Math.floor(roll() * FRONTS.length)];
       const spot = z - wide / 2;
-      z -= wide + (roll() < 0.35 ? 3 + roll() * 5 : roll() * 0.8);
-      if (taken(x, spot, wide + 1) || spot - wide / 2 < -171 || x > ridgeAt(spot) - 21) continue;
-      const tall = roll() < 0.24 ? 2 : 1;
-      const y = hillAt(x) + 3.6 + roll() * 1.6;
-      const floors = tall === 2 ? [FRONTS[(pick + 4) % FRONTS.length][0] < wide ? FRONTS[(pick + 4) % FRONTS.length][1] : holes, holes] : [holes];
-      home({ x, y, z: spot, wide, turn: (roll() - 0.5) * 0.22, deep: 6 + roll() * 2, floors, roof: (["garden", "wall", "rail", "garden"] as const)[Math.floor(roll() * 4)], shutters: roll() < 0.5 }, false);
-      const front_ = corner(x, y, spot, VALLEY);
-      const roofAt = y + floors.length * 3.2;
-      // A room on the roof, a canopy, or a bay that hangs out over the garden keeps the row from looking like a stack of boxes.
+      const gap = roll() < 0.4 ? 3 + roll() * 6 : roll() * 0.9;
+      z -= wide + gap;
+      const x = middle + contour(spot) + (roll() - 0.5) * 2.6;
+      if (x < 119 || spot - wide / 2 < -171 || x > ridgeAt(spot) - 21) continue;
+      const turn = spot + wide / 2 > -70.5 ? 0 : Math.atan((contour(spot + 3) - contour(spot - 3)) / 6) + (roll() - 0.5) * 0.14;
+      const y = hillAt(x) + 2.8 + roll() * 2.1;
+      const high = 3.1 + roll() * 0.55;
+      const floors = [holes];
+      const upper = FRONTS[Math.floor(roll() * FRONTS.length)];
+      if (roll() < 0.35) floors.push(upper[0] <= wide ? upper[1] : holes);
+      const walls = finishes[Math.floor(roll() * finishes.length)];
       const shape = roll();
-      if (shape < 0.42) {
-        const [w, u] = [wide * (0.35 + roll() * 0.2), (roll() - 0.5) * wide * 0.4];
-        build("cast", front_.box(u, roofAt + 2.5 - y, -4.2, w, 2.5, 3.6), front_.box(u, roofAt + 2.62 - y, -4, w + 0.5, 0.16, 4.3));
-        trim("window", front_.box(u, roofAt + 2.1 - y, -2.38, w * 0.6, 1.3, 0.05));
-        for (const s of [-1, 0, 1]) trim("frame", front_.box(u + s * w * 0.3, roofAt + 2.1 - y, -2.34, 0.07, 1.3, 0.07));
-      } else if (shape < 0.72) {
-        const u = (roll() - 0.5) * (wide - 3.4);
-        build("cast", front_.box(u, 2.95, 0.55, 2.9, 2.75, 1.3));
-        trim("window", front_.box(u, 2.39, 1.22, 2.3, 1.48, 0.05));
-        for (const s of [-1, 0, 1]) trim("frame", front_.box(u + s * 1.12, 2.4, 1.25, 0.08, 1.5, 0.08));
-        trim("frame", front_.box(u, 0.98, 1.25, 2.3, 0.08, 0.08), front_.box(u, 2.4, 1.25, 2.3, 0.08, 0.08));
-      } else build("cast", front_.box(0, 3.0, 0.5, wide * 0.8, 0.16, 1.4));
-      // The first one beside the gully shows its side.
-      if (spot + wide / 2 > -70.5 && x > 140) {
-        const side = corner(x + 3.4, y, spot + wide / 2 + 0.05, 0);
-        flank(side, 6.4, floors.length * 3.2, -3, (u) => hillAt(x + 3.4 + u) - y);
+      const roof = shape < 0.35 ? "garden" : shape < 0.65 ? "bare" : shape < 0.85 ? "rail" : "wall";
+      const c = home({ x, y, z: spot, wide, turn, deep: 5.5, floors, high, walls, roof }, false);
+      const top = floors.length * high;
+      if (shape < 0.18) {
+        const tank = c.point(wide * 0.22, top, -2.7);
+        put("house-tank", { ...tank, turn: c.turn, scale: 0.45 + roll() * 0.22 });
+      } else if (roof === "bare") {
+        // The panels rest on two unequal rails.
+        for (const [w, h] of [[-0.6, 0.15], [-2.5, 0.72]]) trim("zinc", c.box(0, top + h, w, wide - 1, h, 0.11));
+        for (const side of [-1, 1]) {
+          const u = side * (wide - 1) / 4;
+          build("cells", barOf(c.point(u, top + 0.15, -0.45), c.point(u, top + 0.81, -2.65), (wide - 1.1) / 2, 0.09));
+        }
+      } else if (roof === "rail") {
+        const cloth = roll() < 0.5 ? "awning_gold" : "awning";
+        trim(cloth, barOf(c.point(0, high - 0.24, 0), c.point(0, high - 0.69, 1.45), wide - 1, 0.06), c.box(0, high - 0.68, 1.45, wide - 1, 0.19, 0.05));
+        for (const u of [0.6 - wide / 2, wide / 2 - 0.6]) trim("frame", barOf(c.point(u, high - 1.2, 0), c.point(u, high - 0.73, 1.42), 0.05));
       }
-      // Its garden lies in front, on the roof of the home below.
-      const front = 1.6 + roll() * 1.6;
-      block(x - front, x, spot - wide / 2 + 0.3, spot + wide / 2 - 0.3, y - 0.2);
-      const edge = corner(x - front, y - 0.2, spot, VALLEY);
-      if (roll() < 0.6) build("cast", edge.box(0, 0.6, -0.12, wide - 0.6, 0.6, 0.24));
-      else rail(edge.point(-wide / 2 + 0.4, 0, -0.1), edge.point(wide / 2 - 0.4, 0, -0.1), 1.05, 0.65);
-      plant(edge, -wide / 2 + 0.3, wide / 2 - 0.3, 0.15, 0, false);
-      if (roll() < 0.22) mine("oak-far", x - front * 0.6, y - 0.4, spot + (roll() - 0.5) * (wide - 2), roll() * 6, 0.32 + roll() * 0.2);
+      if (spot + wide / 2 > -70.5 && x > 140) {
+        const side = corner(x + 2.75, y, spot + wide / 2 + 0.05, 0);
+        flank(side, 5.4, top, -3, (u) => hillAt(x + 2.75 + u) - y);
+      }
+      const front = 2 + roll() * 0.75;
+      const half = wide / 2 - 0.3;
+      const depth = y - Math.min(...[-half, half].map(u => hillAt(c.point(u, 0, front).x))) + 0.5;
+      build("drystone", c.box(0, -0.2, front / 2, half * 2, depth, front));
+      build("cast", c.box(0, -0.12, front / 2, half * 2 + 0.12, 0.18, front + 0.1));
+      build("cast", c.box(0, 0.48, front - 0.12, half * 2, 0.6, 0.24));
+      plant(c, -half, half, -0.08, front - 0.18, false);
+      if (gap > 5 && z > -169) {
+        const tree = c.point(-half - gap * 0.7, 0, -1.4);
+        mine("oak-far", tree.x, hillAt(tree.x) - 0.35, tree.z, roll() * 6, 0.8 + roll() * 0.55);
+        const u = -half - 0.8;
+        build("drystone", c.box(u, -0.12, front - 0.7, 1.6, depth, 1.4));
+        // Each tread descends 17 cm while the ground rises beneath it.
+        const start = c.point(u, -0.12, front - 1.4);
+        const steps = Math.round((start.y - hillAt(start.x)) / (0.17 + 0.26 * SLOPE * Math.cos(turn)));
+        const stair = flight(start.x, start.y, start.z, c.turn + Math.PI, steps, { wide: 1.6, body: depth });
+        rail(stair.point(0.75, 0, -1.35), stair.point(0.75, 0, 0), 1, 0.4);
+        rail(stair.point(0.75, 0, 0), stair.point(0.75, -steps * 0.17, steps * 0.26), 1, 0.4);
+      }
     }
   }
 
@@ -631,7 +656,7 @@ function layOut(tools: Tools) {
   }
   for (let i = 0; i < 22; i++) {
     const [x, z] = [125 + roll() * 58, -62 - roll() * 106];
-    if (!taken(x, z, 8)) oak(x, z, 0.4 + roll() * 0.3);
+    if (z < GULLY.from - 6) oak(x, z, 0.4 + roll() * 0.3);
   }
 
   // ---------------------------------------------------------------- the gully: terraces with a channel of water down the middle, a stair beside it, and a court with a pool at its foot
