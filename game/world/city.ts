@@ -596,6 +596,8 @@ function layOut() {
         light(middle.x, middle.y + 9.4, middle.z, 15, PALE, 3);
       }
       const upright = ring.clone().setPosition(a);
+      if (i === 0 && MOUTHS.some(({ at }) => at.distanceTo(a) < 2)) place("tunnel-end-back", upright);
+      if (i === count - 1 && MOUTHS.some(({ at }) => at.distanceTo(b) < 2)) place("tunnel-end", ring.clone().setPosition(b));
       place(kind, ring.scale(new Vector3(1, 1, a.distanceTo(b) / 3)).setPosition(middle));
       if (i % 4 === 0) place("tunnel-rib", upright);
       if (i % 5 !== 2) continue;

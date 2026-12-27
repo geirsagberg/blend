@@ -3,6 +3,7 @@
 Everything runs along +Y with the top of the rails at z = 0. The solid parts are repeated in `game/world/shapes.ts` and have to match."""
 
 import math
+from functools import partial
 import random
 
 from kit import PALETTE, Part, rounded_path
@@ -302,6 +303,24 @@ def rib():
     return part.build()
 
 
+def end(way):
+    """Where the lining stops: the main turns into the right wall through a flange, and the cables go into a box on the left."""
+    part = Part("tunnel_end")
+    x, z = WIDE - 0.24, 3.5
+    part.tube(rounded_path([(x, -0.02 * way, z), (x, 0.3 * way, z), (WIDE + 0.12, 0.3 * way, z)], 0.17, 6), 0.15, "glazed", 14, caps=False)
+    lathe(part, (WIDE - 0.02, 0.3 * way, z), (-1, 0, 0), [(0, 0.15), (0, 0.27), (0.035, 0.27), (0.035, 0.18), (0.07, 0.165), (0.07, 0.15)], "collar", 16, False)
+    for k in range(8):
+        t = math.tau * (k + 0.5) / 8
+        lathe(part, (WIDE - 0.055, 0.3 * way + 0.225 * math.cos(t), z + 0.225 * math.sin(t)), (-1, 0, 0), [(-0.01, 0.018), (0.01, 0.018), (0.016, 0)], "sleeper_iron", 6)
+    slab(part, (0.09 - WIDE, 0.17 * way, 2.44), (0.2, 0.36, 0.92), "sleeper_iron", 0.03)
+    slab(part, (0.2 - WIDE, 0.17 * way, 2.44), (0.03, 0.3, 0.84), "coach_dark", 0.015)
+    for side in (-1, 1):
+        for up in (2.1, 2.78):
+            lathe(part, (0.215 - WIDE, 0.17 * way + side * 0.12, up), (1, 0, 0), [(-0.01, 0.014), (0.01, 0.014), (0.016, 0)], "brass", 6)
+    part.tube([(0.1 - WIDE, 0.17 * way, 1.99), (0.1 - WIDE, 0.17 * way, 0.1)], 0.05, "sleeper_iron", 8)
+    return part.build()
+
+
 def lamp():
     """A lamp in a cage under a tin shade, on the right wall."""
     part = Part("tunnel_lamp")
@@ -401,6 +420,8 @@ MODELS = {
     "tunnel-patched": patched,
     "tunnel-rib": rib,
     "tunnel-lamp": lamp,
+    "tunnel-end": partial(end, 1),
+    "tunnel-end-back": partial(end, -1),
     "tunnel-mouth": mouth,
     "tunnel-vent": vent,
 }
