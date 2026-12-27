@@ -136,6 +136,12 @@ function createTools() {
   const pier = (surface: string, x: number, top: number, z: number, width: number) => {
     const foot = floorAt(x, z, top);
     build(surface, boxAt(x, top, z, width, top - foot, width), boxAt(x, foot + 0.5, z, width + 0.9, 0.5, width + 0.9));
+    // Water drips from the deck over a pier and runs down one or two of its sides, longest below a corner.
+    const drip = random(Math.round(x * 71 + z * 193));
+    if (surface === "boards") for (let side = 0; side < 4; side++) {
+      const a = (side * Math.PI) / 2, wide = 0.5 + drip() * 0.6, long = Math.min((top - foot) * 0.6, 3 + drip() * 6), s = (drip() < 0.5 ? -1 : 1) * (width / 2 - wide / 2 - 0.05);
+      if (drip() < 0.6) mark(RUNOFF, x + Math.sin(a) * width / 2 + Math.cos(a) * s, top - long / 2, z + Math.cos(a) * width / 2 - Math.sin(a) * s, wide, long, a);
+    }
     return foot;
   };
   /** What holds a floor up: rows of piers with a girder across each, and shallow brick vaults from girder to girder. */
@@ -571,8 +577,14 @@ function layOut() {
       }
       const foot = pier("boards", at.x, at.y - 2.5, at.z, 2);
       put("rail-foot", { x: at.x, y: foot, z: at.z });
-      for (let y = foot + 3.2; y < at.y - 2.7; y += 3.2)
+      const weep = random(Math.round(at.x * 37 + at.z * 59));
+      for (let y = foot + 3.2; y < at.y - 2.7; y += 3.2) {
         trim("concrete_dark", boxAt(at.x, y, at.z, 2.025, 0.045, 2.025));
+        // Lime weeps from a joint that was cast badly.
+        if (weep() > 0.45) continue;
+        const a = Math.floor(weep() * 4) * Math.PI / 2, wide = 0.6 + weep() * 0.8, s = (weep() - 0.5) * (2 - wide), long = 0.6 + weep() * 0.9;
+        mark(SALTS, at.x + Math.sin(a) * 1.005 + Math.cos(a) * s, y - long / 2, at.z + Math.cos(a) * 1.005 - Math.sin(a) * s, wide, long, a);
+      }
       trim("steel", boxAt(at.x - 0.67, at.y - 2.36, at.z + 1.47, 0.21, 0.15, 0.99));
       mark(RUNOFF, at.x - 0.67, at.y - 4.05, at.z + 1, 0.56, 2.8);
       if (i % 3 === 0) mark([THREE, TWELVE, SEVEN][(i / 5) % 3], at.x, at.y - 5.4, at.z + 1, 1.2, 1.1);
