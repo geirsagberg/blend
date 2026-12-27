@@ -43,6 +43,9 @@ for (const s of [-1, 1]) {
 }
 for (const [x, z] of [[-7.4, 4], [-7.4, -16], [7.4, -20], [-8, -38], [6, -38]]) block("planter", x, x < -7.9 || x === 6 ? 39.8 : 40.8, z, 1.8, 0.8, 5);
 
+block("planter", -7.4, 40.8, 11.6, 1.8, .8, 5);
+block("planter", -7.7, 41.8, -52, 1.8, .8, 5);
+
 // The street under the steam, with a station whose roof is level with the train roofs.
 block("street", 6.5, STREET, -267, 57, 4, 254);
 block("stop", 11.5, -7.4, -336, 6, 14.6, 25);

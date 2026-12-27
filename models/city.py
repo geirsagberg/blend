@@ -211,15 +211,24 @@ def goal():
         part.beam((x, 0, 0), (x, 0, 2.1), 0.11, "ceramic")
         part.beam((x, 0, 2.1), (x, -1.2, 0), 0.05, "ceramic")
     part.beam((-2.2, 0, 2.1), (2.2, 0, 2.1), 0.11, "ceramic")
+    part.beam((-2.2, -1.2, .025), (2.2, -1.2, .025), .05, "steel")
+    for x in (-2.2, 2.2):
+        part.beam((x, 0, .025), (x, -1.2, .025), .05, "steel")
+        part.tube([(x, 0, 0), (x, 0, .18)], .091, "steel", 8)
+        for j in range(1, 10):
+            t = j / 10
+            part.tube([(x, 0, 2.1 * (1 - t)), (x, -1.2 * t, 2.1 * (1 - t))], .012, "cream", 3, caps=False)
+            part.tube([(x, -1.2 * t, 0), (x, -1.2 * t, 2.1 * (1 - t))], .012, "cream", 3, caps=False)
+
     def net(x, t):
         sag = (1 - (x / 2.2) ** 2) * 4 * t * (1 - t)
-        return (x, -1.2 * t - .38 * sag, 2.1 * (1 - t) - .15 * sag)
+        return (x, -1.2 * t - .52 * sag, 2.1 * (1 - t) - .22 * sag)
 
     for i in range(21):
         x = -2.2 + .22 * i
-        part.tube([net(x, j / 10) for j in range(11)], .009, "cream", 4, caps=False)
+        part.tube([net(x, j / 10) for j in range(11)], .014, "cream", 3, caps=False)
     for j in range(1, 11):
-        part.tube([net(-2.2 + .22 * i, j / 10) for i in range(21)], .009, "cream", 4, caps=False)
+        part.tube([net(-2.2 + .44 * i, j / 10) for i in range(11)], .014, "cream", 3, caps=False)
     return part.build()
 
 
