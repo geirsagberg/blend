@@ -3,7 +3,7 @@
 import { Matrix4, Vector3 } from "three";
 import type { Tools } from "./city";
 import { dressing } from "./houses";
-import { RUST, THREE, TWELVE } from "./place";
+import { RUST, THREE, TWELVE, noise } from "./place";
 import { part } from "./shapes";
 
 export type Story = "openings" | "neighbor" | "ties" | "number" | "crack";
@@ -67,13 +67,16 @@ export function tell({ mark }: Pick<Tools, "mark">, { frame, room, from, high, o
     add(other, x, from + 0.6, 1.1, 1, 0.012);
     add("stone_house", x, from + 1.19, 1.5, 0.2, 0.06);
   } else if (story === "ties") {
-    // Iron rods hold the floors together through the house. Each ends in a cross on the wall.
-    const count = room > 3.4 ? 3 : 2, level = from + 2.9;
-    for (let y = level; y < Math.min(high - 1.5, level + 4); y += 3.2) for (let i = 0; i < count; i++) {
-      const x = ((i + 0.5) / count - 0.5) * room;
-      for (const s of [-1, 1]) add("iron", x, y, 0.8, 0.1, s > 0 ? 0.045 : 0.06, s * (0.75 + (roll() - 0.5) * 0.14));
+    // Only floors that pull away from the wall need ties. The rods pick up individual joists.
+    const pull = noise(frame.elements[12], frame.elements[14]);
+    const bays = room > 3.4 ? 3 : 2, level = from + 2.8;
+    for (let y = level; y < Math.min(high - 1.5, level + 4); y += 3.2) for (let i = 0; i < bays; i++) {
+      const joist = roll(), lean = roll(), width = roll(), length = roll();
+      if (joist > pull * .78) continue;
+      const x = ((i + .5) / bays - .5) * room + (lean - .5) * (room / bays - .8);
+      for (const s of [-1, 1]) add("iron", x, y, 0.8, 0.1, s > 0 ? 0.045 : 0.06, s * .75 + (lean - .5) * .16);
       add("iron", x, y, 0.17, 0.17, 0.11);
-      hang(RUST, x, y - 0.05, 0.5 + roll() * 0.3, 1.1 + roll() * 1.2);
+      hang(RUST, x, y - 0.05, 0.5 + width * 0.3, 1.1 + length * 1.2);
     }
   } else if (story === "number") {
     const size = Math.min(2.6, room * 0.7);
