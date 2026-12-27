@@ -280,8 +280,8 @@ export const washSteps: Place = {
   area: [20, 51, -142, -111.7],
   views: {
     hall: { stand: [19, 20, -92], yaw: -0.52, pitch: -0.05, weather: "dusk" },
-    walk: { stand: [31.6, FLOOR, -123.4], yaw: -1.35, pitch: 0.05, weather: "dusk" },
-    lane: { stand: [36.6, GROUND, -152], yaw: Math.PI - 0.12, pitch: 0.55, weather: "harvest" },
+    walk: { stand: [43, FLOOR, -117], yaw: 0.55, pitch: 0.2, weather: "dusk" },
+    lane: { stand: [43.5, GROUND, -143], yaw: 2.55, pitch: 0.4, weather: "harvest" },
   },
   weather: "harvest",
   washing: { tubs: TUBS, sheets: [new Vector3(29, 18, -122), new Vector3(27.4, 21.5, -126)] },
