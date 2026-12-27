@@ -414,10 +414,15 @@ float falling = uRain * (1. - roof), wetness = max(uWet * (1. - .85 * roof), uSo
 #endif
   #endif
   float upright = 1. - smoothstep(.3, .7, abs(flatN.y));
-  float streak = 0.;
+  float weathering = 0.;
   if ((KIND == 25 || upright * uStain > 0.) && away_ < 160.) {
-    streak = noise(vec3(along * 2.3, vSpot.y * .11, 5.)) * .6 + noise(vec3(along * 7., vSpot.y * .3, 9.)) * .4;
-    diffuseColor.rgb *= mix(vec3(1.), vec3(.42, .40, .37), smoothstep(.46, .78, streak) * upright * uStain);
+    #ifdef MASONRY
+    // Damp spreads through the wall in patches. Only the joints and fittings laid out on it leave runs.
+    weathering = noise(vSpot * .38) * .48 + noise(vSpot * 1.2) * .32 + .09;
+    #else
+    weathering = noise(vec3(along * 2.3, vSpot.y * .11, 5.)) * .6 + noise(vec3(along * 7., vSpot.y * .3, 9.)) * .4;
+    #endif
+    diffuseColor.rgb *= mix(vec3(1.), vec3(.42, .40, .37), smoothstep(.46, .78, weathering) * upright * uStain);
   }
 #endif
 #endif
@@ -648,8 +653,11 @@ ${LEAVES}  #ifndef NO_DISCARD
     float h18 = hash(vec3(id18, 7.)), joint18 = min(size18.x * .5 - abs(in18.x), size18.y * .5 - abs(in18.y));
     float hole18 = length(vec2(abs(in18.x) - .6, in18.y - .2));
     diffuseColor.rgb *= .84 + .3 * h18;
-    float wet18 = smoothstep(.52, .72, noise(vec3(along * 5., floor(at18.y) * 3., 4.)) * .6 + noise(vec3(along * 14., vSpot.y * .5, 9.)) * .4) * smoothstep(-.6, .6, in18.y);
-    diffuseColor.rgb *= mix(vec3(1.), vec3(.42, .43, .42), wet18 * .75);
+    // A few tie holes seep, leaving a fan of damp beneath the plug.
+    float leak18 = hash(vec3(id18, sign(in18.x))), down18 = .2 - in18.y;
+    float wet18 = smoothstep(.66, .87, leak18) * step(0., down18) * smoothstep(.22 + .56 * fract(leak18 * 17.), .0, down18);
+    float width18 = .035 + max(0., down18) * (.14 + .5 * fract(leak18 * 43.));
+    diffuseColor.rgb *= 1. - wet18 * smoothstep(width18, .0, abs(abs(in18.x) - .6)) * .52;
     diffuseColor.rgb *= mix(.5, 1., smoothstep(.004, .02, joint18)) * mix(.35, 1., smoothstep(.022, .03, hole18));
   } else if (flatN.y > .5) {
     // What lies level is paved with slabs. Moss grows in the joints, lichen on the stone, and leaves stay where the wind drops them.
@@ -1499,6 +1507,7 @@ export function paint(name: string, options: Options = {}) {
     ...(laid && { LAID: "" }),
     ...(trodden && { TRODDEN: "" }),
     ...(rust && { RUSTS: "" }),
+    ...(map && ["ashlar", "boards", "brick", "concrete", "render", "peeling", "slabs", "paving"].includes(map) && { MASONRY: "" }),
     ...(map === "cliff" && { ROCKY: "" }),
     ...((name === "glazed" || kind === "baked" || kind === "harlequin" || kind === "petal" || kind === "leaf" || kind === "hall" || kind === "mark" || kind === "lamplit" || kind === "slope" || kind === "parlor" || kind === "wet" || kind === "swell" || kind === "citrusLeaf" || kind === "amberGlass" || laid) && { USE_UV_: "" }),
     ...((options.held || options.rides || options.flaps || options.own || options.bones) && { OWN_SPACE: "" }),

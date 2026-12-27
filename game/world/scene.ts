@@ -19,7 +19,7 @@ import { boxGeometry, scatter, shadowOf, stand } from "./models";
 import { drawPeople } from "./people.draw";
 import { plantings } from "./plantings";
 import { drawPlants } from "./plants.draw";
-import { matrixAt } from "./place";
+import { RUNOFF, matrixAt } from "./place";
 import { drawPlaces } from "../places/draw";
 import { drawSea } from "./sea";
 import { drawTrains } from "./trains.draw";
@@ -28,7 +28,9 @@ import { drawTrains } from "./trains.draw";
 const markGeometry = ({ cell, place }: Mark) => {
   const flat = new THREE.PlaneGeometry(1, 1);
   const uv = flat.getAttribute("uv");
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, ((cell % 4) + uv.getX(i)) / 4, 1 - (Math.floor(cell / 4) + 1 - uv.getY(i)) / 4);
+  // The wall already has a ledge. Take just the water below the painted one.
+  const height = cell === RUNOFF ? 0.84 : 1;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, ((cell % 4) + uv.getX(i)) / 4, 1 - (Math.floor(cell / 4) + 1 - uv.getY(i) * height) / 4);
   return flat.applyMatrix4(place);
 };
 /** Wide ground and thin nets cast no shadow worth drawing. */

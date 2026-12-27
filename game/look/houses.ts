@@ -88,7 +88,7 @@ export const HOUSE_WALL = /* glsl */ `
   float soot = patches;
   vec3 brick = bricks(vHouse.z) * tone * mix(.85, 1.75, soot) * mix(.7, 1., smoothstep(0., 6., f.y));
   // Rain blackens pale bricks. On dark ones it leaves a dull gray film.
-  float washed = smoothstep(.5, .8, streak);
+  float washed = smoothstep(.5, .8, weathering);
   brick = dot(bricks(vHouse.z), vec3(.33)) > .05 ? brick * mix(vec3(1.), vec3(.5, .49, .47), washed * .7) : mix(brick, vec3(.105, .102, .096) * tone, washed * .5);
   vec3 stone = vec3(.115, .112, .103) * mix(.7, 1.4, soot) * mix(1., tone.g, .5);
   float bay = ${lookup("wide")}, base = ${lookup("ground")};

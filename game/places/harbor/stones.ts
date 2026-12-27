@@ -1,7 +1,7 @@
 // Lays the paving, walls and copings of the harbor stone by stone. No two that lie next to each other look alike.
 import { Matrix4, Quaternion, Vector3 } from "three";
 import type { Tools } from "../../world/city";
-import { random } from "../../world/place";
+import { RUNOFF, random } from "../../world/place";
 
 /** The stones of one kind come from different beds. */
 const BEDS: Record<string, string[]> = {
@@ -11,8 +11,8 @@ const BEDS: Record<string, string[]> = {
 };
 type Flat = readonly [x: number, z: number];
 
-export function mason({ place }: Tools, seed: number) {
-  const roll = random(seed);
+export function mason({ place, mark }: Tools, seed: number) {
+  const roll = random(seed), seep = random(seed + 1);
   const between = (a: number, b: number) => a + (b - a) * roll();
   /** One stone around a center. Its worn face looks towards `face` and `long` runs along it, in meters along, across and through. */
   const stone = (kind: "sett" | "flag" | "nose", surface: string, center: Vector3, face: Vector3, long: Vector3, size: [number, number, number], lean = 0) => {
@@ -54,6 +54,12 @@ export function mason({ place }: Tools, seed: number) {
         const wide = long * between(0.6, 1.35);
         const [p, q] = [Math.max(0, at), Math.min(length, at + wide)];
         if (q - p > 0.1) stone("flag", surface, from.clone().addScaledVector(way, (p + q) / 2).addScaledVector(face, between(-0.2, -0.13)).setY(top - (row + 0.5) * course), face, way, [q - p - 0.022, course - 0.022, 0.4]);
+        // Water finds an open joint in the top course. The wall below it may stand a little proud.
+        if (row === 0 && q < length - 0.4 && seep() < 0.19) {
+          const joint = from.clone().addScaledVector(way, q).addScaledVector(face, 0.065);
+          const down = (top - foot) * (0.18 + 0.78 * seep());
+          mark(RUNOFF, joint.x, top - down / 2, joint.z, 0.24 + 0.72 * seep(), down, Math.atan2(face.x, face.z));
+        }
         at += wide;
       }
   };
