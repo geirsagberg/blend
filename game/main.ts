@@ -89,8 +89,14 @@ const ask = (text: string, open: boolean) => {
   field.placeholder = text;
   field.disabled = !open;
 };
-/** Hands the picture, what is in it and the last seconds of play to the server it came from. Where nobody listens, they are downloaded. */
-const report = async (note: string) => {
+/** Hands something to the server that the page came from, and shows how many reports are in the batch there. Says whether anybody listened. */
+const tellServer = async (body?: FormData) => {
+  const count = await fetch("./reports", { method: body ? "POST" : "GET", body }).then((answer) => (answer.ok ? answer.json() : undefined), () => undefined);
+  document.body.dataset.batch = document.querySelector("#batch")!.textContent = `${count ?? 0}`;
+  return count !== undefined;
+};
+/** Hands over the picture, what is in it and the last seconds of play. Where nobody listens, they are downloaded. */
+const report = async (note: string, later: boolean) => {
   const files = {
     "picture.png": await ink.picture(),
     "report.json": new Blob([JSON.stringify({ ...createReport(game, note, ink.marks()), pace: recorder.pace(), cost: game.profile() }, (_, value) => (typeof value === "number" ? Number(value.toFixed(3)) : value), 1)], { type: "application/json" }),
@@ -98,20 +104,28 @@ const report = async (note: string) => {
   };
   const body = new FormData();
   for (const [name, file] of Object.entries(files)) body.append(name, file, name);
-  const sent = await fetch("./reports", { method: "POST", body }).then(({ ok }) => ok, () => false);
+  if (later) body.append("batch", "");
+  const sent = await tellServer(body);
   if (!sent) for (const [name, file] of Object.entries(files)) download(`${spot()} ${name}`, file);
-  ask(sent ? "Sent" : "Downloaded", false);
+  ask(sent ? (later ? "In the batch" : "Sent") : "Downloaded", false);
+};
+const submit = (later: boolean) => {
+  const note = field.value;
+  ask("Sending", false);
+  report(note, later);
 };
 form.addEventListener("submit", (event) => {
   event.preventDefault();
-  const note = field.value;
-  ask("Sending", false);
-  report(note);
+  submit(false);
 });
 // What is typed is not a shortcut.
 field.addEventListener("keydown", (event) => {
   event.stopPropagation();
   if (event.key === "Escape") form.hidden = true;
+  if (event.key === "Enter" && event.shiftKey) {
+    event.preventDefault();
+    submit(true);
+  }
 });
 
 document.addEventListener("keydown", (event) => {
@@ -130,14 +144,20 @@ document.addEventListener("keydown", (event) => {
     if (event.code === "KeyS") ink.picture().then((picture) => download(`${spot()}.png`, picture));
     if (event.code === "KeyR") {
       form.hidden = false;
-      ask("What should the agent look at?", true);
+      ask("Enter sends, Shift+Enter adds to the batch", true);
       field.focus();
+    }
+    if (event.code === "KeyB" && Number(document.body.dataset.batch)) {
+      form.hidden = false;
+      ask("Sending", false);
+      tellServer(new FormData()).then((sent) => ask(sent ? "Sent" : "Not sent", false));
     }
     if (event.code === "KeyP") lock();
   } else if (event.code === "KeyP") {
     ink.clear();
     form.hidden = true;
     enter("paused");
+    tellServer();
     document.exitPointerLock();
   } else if (event.code === "KeyM") {
     sound?.toggleMusic();
