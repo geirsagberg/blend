@@ -82,8 +82,24 @@ void main() {
   float glitter = smoothstep(.53,.8,.44 * bead + .36 * thread + .2 * stream);
   float band = exp(-abs(h - .07 + .07 * (stream - .5)) * 9.);
   float sun = band * (.13 + glitter * 4.6) * mix(.35, 1.4, bulk) + glitter * .12 * (1. - h);
-  color = vec4(mix(water,light, mix(white,1.,churn)) + sun * uSunColor * vec3(1.8, 1.2, .42), 1.);
-  data = vec4(-.7,.12,0.,1.);
+  // The crest has settled unevenly. Water gathers in chutes, and between them it only trickles over the stone of the spillway.
+  float dip = .62 * noise(vec3(x * .31, 2., 21.)) + .38 * noise(vec3(x * 1.07, 5., 33.));
+  float full = smoothstep(.37, .47, dip + .1 * h + .16 * (noise(vec3(x * 2.3, h * 5. - uTime * .4, 40.)) - .5) + .1 * (thread - .5));
+  // Here and there a stone stands out and breaks the thinner water into white.
+  float place = x / 2.6 + .5 * noise(vec3(x * .5, 8., 1.)), jut = hash(vec3(floor(place), 9., 9.)), top = .22 + .5 * jut + .05 * pow(abs(fract(place) - .5) * 2., 2.);
+  float ledge = (1. - smoothstep(.45, .66, dip)) * step(.35, fract(jut * 13.)) * smoothstep(top, top + .05, h + .05 * (thread - .5)) * smoothstep(top + .4, top + .05, h) * smoothstep(0., .22, .5 - abs(fract(place) - .5));
+  white = max(white, ledge * smoothstep(.3, .62, .5 * thread + .5 * stream));
+  vec2 block = vec2(x / 1.9, h * 16.4 / .85); block.x += .5 * mod(floor(block.y), 2.);
+  vec2 joint = min(fract(block), 1. - fract(block)) * vec2(1.9, .85);
+  float own = hash(vec3(floor(block), 6.)), grain = noise(vec3(x * 5., h * 70., 3.));
+  vec3 stone = mix(vec3(.030, .034, .036), vec3(.085, .083, .072), own) * (.5 + grain);
+  stone = mix(stone, vec3(.020, .043, .016) * (.6 + grain), smoothstep(.42, .66, noise(vec3(x * .9, h * 13., 9.)) + .2 * h));
+  stone *= mix(.3, 1., smoothstep(.015, .07, min(joint.x, joint.y)));
+  float trickle = smoothstep(.55, .74, thread * .65 + .35 * noise(vec3(x * 6., 1., 50.)));
+  stone = stone * uAirLight * 1.3 + (trickle * .2 + .1 * bead * grain) * light;
+  vec3 falling = mix(water, light, mix(white, 1., churn)) + sun * uSunColor * vec3(1.8, 1.2, .42);
+  color = vec4(mix(stone, falling, max(full, churn)), 1.);
+  data = vec4(-.7, .12, .06 * (1. - full), 1.);
 }`;
 
 function water(world: THREE.Group) {

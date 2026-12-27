@@ -17,6 +17,8 @@ export type Surface = {
   stain?: number;
   /** Light of its own. */
   glow?: number;
+  /** People walk on it: it gets repairs, iron covers, moss in the joints, stains and litter. */
+  trodden?: boolean;
   /** How wet it stays when the weather is dry. Above 1, water stands on more of it. */
   soaked?: number;
   /** A surface with a pattern of its own, drawn in `paint.ts`. */

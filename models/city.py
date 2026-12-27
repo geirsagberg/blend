@@ -7,7 +7,7 @@ import steam
 
 from doors import entrance
 from kit import PALETTE, Part, bezier, person, rounded_path
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 TAU = 2 * math.pi
 
@@ -71,13 +71,79 @@ def grapple():
     return part.build()
 
 
-def bird():
-    """A gull with a flat wing pose; the film flaps it."""
-    part = Part("bird")
-    part.blob((0, 0, 0), (0.09, 0.34, 0.08), "ink", rings=6, sides=8)
+def feather(part, base, tip, width, mat):
+    """A flat blade with a rounded end. Its middle stands a little higher than its edges."""
+    base, tip = Vector(base), Vector(tip)
+    along = tip - base
+    side = along.cross(Vector((0, 0, 1))).normalized() * width / 2
+    up = Vector((0, 0, width * 0.12))
+    at = lambda t, s, h=0: base + along * t + side * s + up * h
+    part.add([at(0, -0.6), at(0, 0.6), at(0.7, -1), at(0.7, 1), at(0.94, -0.6), at(0.94, 0.6), at(1, 0), at(0, 0, 1), at(0.8, 0, 1)],
+             [(0, 2, 8, 7), (7, 8, 3, 1), (2, 4, 6, 8), (8, 6, 5, 3)], mat, True)
+
+
+def wing_plate(part, sections, mat):
+    """The feathered arm: a thin curved plate through sections of (x, front, back, height)."""
+    verts, faces = [], []
+    for x, front, back, z in sections:
+        for t, h in ((0, 0), (0.12, 0.024), (0.4, 0.026), (1, 0), (0.4, 0.006), (0.12, -0.008)):
+            verts.append((x, front + (back - front) * t, z + h))
+    for i in range(len(sections) - 1):
+        for j in range(6):
+            a, b = i * 6 + j, i * 6 + (j + 1) % 6
+            faces.append((a, b, b + 6, a + 6))
+    part.add(verts, faces, mat, True)
+
+
+def gull_body(part):
+    path = [(0, y, z) for y, z in ((0.40, 0.012), (0.375, 0.016), (0.33, 0.022), (0.28, 0.022), (0.21, 0.01), (0.1, 0), (-0.05, -0.004), (-0.2, 0.004), (-0.3, 0.012))]
+    part.tube(path, [0.02, 0.043, 0.055, 0.053, 0.056, 0.086, 0.09, 0.057, 0.02], "gull", 10)
+    part.tube([(0, 0.39, 0.012), (0, 0.45, 0.006), (0, 0.475, -0.008)], [0.017, 0.012, 0.004], "gull_bill", 6)
     for s in (-1, 1):
-        verts = [(0, 0.14, 0.03), (0, -0.12, 0.03), (s * 0.5, 0.18, 0.16), (s * 0.5, -0.06, 0.16), (s * 1.1, -0.08, 0.02)]
-        part.add(verts, [(0, 1, 3, 2), (2, 3, 4)], "ink")
+        part.blob((s * 0.043, 0.345, 0.034), (0.008, 0.01, 0.01), "ink", rings=4, sides=6)
+        part.tube([(s * 0.03, -0.12, -0.075), (s * 0.03, -0.3, -0.03)], 0.008, "gull_bill", 4)
+    for i in range(7):
+        a = (i - 3) * 0.13
+        feather(part, (0.012 * (i - 3), -0.24, 0.012 - 0.001 * abs(i - 3)), (0.3 * math.sin(a), -0.24 - 0.23 * math.cos(a), 0.008), 0.06, "gull")
+
+
+def gull_wing(part):
+    """From the shoulder at x = 0 to the wrist at x = 0.4."""
+    for i in range(9):
+        x = 0.02 + i * 0.044
+        feather(part, (x, -0.02, 0.008), (x + 0.02, -0.17 + 0.03 * abs(i / 8 - 0.4), -0.004), 0.066, "gull_back")
+    wing_plate(part, [(0, 0.09, -0.1, 0), (0.12, 0.115, -0.09, 0.006), (0.27, 0.13, -0.07, 0.006), (0.4, 0.14, -0.045, 0)], "gull_back")
+
+
+def gull_tip(part):
+    """From the wrist to the end of the wing."""
+    for i in range(9):
+        t = i / 8
+        a = -1.35 + 1.45 * t ** 0.8
+        long = 0.17 + 0.4 * t ** 1.1
+        root = (0.015 + 0.13 * t, 0.02 + 0.05 * t, 0.006)
+        tip = (root[0] + long * math.cos(a), root[1] + long * math.sin(a) - 0.04 * t, -0.006)
+        feather(part, root, tip, 0.056, "gull_back" if i < 4 else "ink")
+    wing_plate(part, [(0, 0.08, -0.105, 0), (0.1, 0.09, -0.05, 0.002), (0.2, 0.072, 0.0, 0), (0.29, 0.045, 0.02, -0.002)], "gull_back")
+
+
+def bird():
+    """A gull that holds its wings still."""
+    part = Part("bird")
+    gull_body(part)
+    for s in (-1, 1):
+        part.at(s * 0.045, 0.02, 0.035, ry=-0.16 * s, scale=1)
+        part.matrix = part.matrix @ Matrix.Scale(s, 4, (1, 0, 0))
+        gull_wing(part)
+        part.matrix = part.matrix @ Matrix.Translation((0.4, 0.05, 0)) @ Matrix.Rotation(0.3, 4, "Y")
+        gull_tip(part)
+    return part.build()
+
+
+def bird_piece(name, make):
+    """A piece of the gull that moves on its own."""
+    part = Part(name)
+    make(part)
     return part.build()
 
 

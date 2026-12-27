@@ -5,17 +5,17 @@ import { type Surface, concrete, painted, cloth, woven, leaf } from "./surface";
 /** What the city and more than one place are made of. */
 export const COMMON: Record<string, Surface> = {
   // stone, concrete and brick
-  terrace: { map: "paving", tile: 3, color: "#8f877b", rough: 0.8, stain: 0.5 },
+  terrace: { map: "paving", tile: 3, color: "#8f877b", rough: 0.8, stain: 0.5, trodden: true },
   wall: { ...concrete, color: "#8d877d" },
   concrete: { ...concrete, color: "#8b857b" },
   concrete_dark: { ...concrete, color: "#5f5c59" },
   slab: { ...concrete, color: "#9a9286" },
   /** Concrete cast against rough boards, for whatever carries a load. */
   boards: { map: "boards", tile: 2.4, color: "#7f7a72", rough: 0.88, stain: 0.75 },
-  street: { map: "setts", tile: 2.6, color: "#55544f", rough: 0.62, bump: 1.2 },
+  street: { map: "setts", tile: 2.6, color: "#55544f", rough: 0.62, bump: 1.2, trodden: true },
   /** Smooth flagstones where people walk the most. */
-  flags: { map: "slabs", tile: 3.4, color: "#6b6a66", rough: 0.55, stain: 0.3 },
-  ground: { map: "setts", tile: 4, color: "#3c3e40", rough: 0.75, soaked: 0.5 },
+  flags: { map: "slabs", tile: 3.4, color: "#6b6a66", rough: 0.55, stain: 0.3, trodden: true },
+  ground: { map: "setts", tile: 4, color: "#3c3e40", rough: 0.75, soaked: 0.5, trodden: true },
   ashlar: { map: "ashlar", tile: 2.2, color: "#8f8371", rough: 0.85, stain: 0.8 },
   /** Pale stone for copings and rims, worn smooth. */
   limestone: { map: "render", tile: 1.3, color: "#b3a68c", rough: 0.6, bump: 1.4, stain: 0.35 },
@@ -144,6 +144,9 @@ export const COMMON: Record<string, Surface> = {
   glove: { map: "leather", tile: 0.11, color: "#2b2729", rough: 0.74, bump: 1.6 },
   glove_light: { map: "leather", tile: 0.11, color: "#4f474a", rough: 0.7, bump: 1.6 },
   ink: { color: "#17151b", rough: 0.6 },
+  gull: { color: "#b9b6ad", rough: 0.8 },
+  gull_back: { color: "#6d757c", rough: 0.75 },
+  gull_bill: { color: "#a87b22", rough: 0.5 },
   mask: { map: "render", tile: 0.2, color: "#ddd3c0", rough: 0.35, bump: 0.2 },
   brow: { color: "#2a3fae", rough: 0.45 },
   iris: { color: "#8a5426", rough: 0.1 },
@@ -155,7 +158,7 @@ export const COMMON: Record<string, Surface> = {
   brick_soot: { map: "brick", tile: 1.6, color: "#392a28", rough: 0.4, bump: 1.4, stain: 1 },
   ashlar_wet: { map: "ashlar", tile: 3.1, color: "#8a877c", rough: 0.55, stain: 0.8 },
   brick_pale: { map: "brick", tile: 1.6, color: "#a8957a", rough: 0.8, bump: 1.2, stain: 0.6 },
-  setts_dark: { map: "setts", tile: 2.6, color: "#2f3335", rough: 0.55, bump: 1.2 },
+  setts_dark: { map: "setts", tile: 2.6, color: "#2f3335", rough: 0.55, bump: 1.2, trodden: true },
   timber: { map: "wood", tile: 1.1, color: "#262322", rough: 0.36, bump: 1.8, stain: 0.7 },
   oak: { map: "wood", tile: 0.7, color: "#33271f", rough: 0.26, bump: 2.2, stain: 0.5 },
   iron: { map: "paint", tile: 0.9, color: "#303437", rough: 0.3, metal: 0.3, bump: 2, rust: 0.3 },
@@ -191,7 +194,7 @@ export const COMMON: Record<string, Surface> = {
   // the houses of the lower city, painted in `houses.ts`
   house: { map: "brick", tile: 1.6, color: "#ffffff", rough: 0.8, stain: 0.3, kind: "house" },
   slates: { map: "concrete", tile: 1.9, color: "#ffffff", rough: 0.45, bump: 0.7, kind: "slates" },
-  pavement: { map: "slabs", tile: 3.4, color: "#4b4b49", rough: 0.5, bump: 1.3, stain: 0.3, soaked: 0.45 },
+  pavement: { map: "slabs", tile: 3.4, color: "#4b4b49", rough: 0.5, bump: 1.3, stain: 0.3, soaked: 0.45, trodden: true },
   kerb: { map: "concrete", tile: 1.7, color: "#5f5c54", rough: 0.55, bump: 1.6, soaked: 0.45 },
   brick_house: { map: "brick", tile: 1.6, color: "#563b33", rough: 0.75, bump: 1.2, stain: 0.8 },
   brick_blue: { map: "brick", tile: 1.6, color: "#3c3d3f", rough: 0.7, bump: 1.2, stain: 0.8 },
@@ -216,7 +219,7 @@ export const COMMON: Record<string, Surface> = {
   copper_worn: { map: "paint", tile: 1.2, color: "#8f5234", rough: 0.3, metal: 0.75, stain: 0.4 },
   comb_wire: { color: "#a9b3ad", rough: 0.35, metal: 0.2, kind: "wires" },
   // what several places share
-  flagged: { map: "concrete", tile: 3.1, color: "#585c60", rough: 0.4, bump: 0.8, soaked: 0.55, kind: "blocks" },
+  flagged: { map: "concrete", tile: 3.1, color: "#585c60", rough: 0.4, bump: 0.8, soaked: 0.55, kind: "blocks", trodden: true },
   /** Steel under many coats of blue-gray paint, worn at the edges. */
   riveted: { ...painted, tile: 1.6, color: "#3e464b", rough: 0.62, metal: 0.05, rust: 0.12, stain: 0.45 },
   /** Red canvas that has faded in the sun. */
