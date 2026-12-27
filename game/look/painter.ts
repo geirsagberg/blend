@@ -309,7 +309,7 @@ export class Painter {
     this.renderer.shadowMap.autoUpdate = false;
     this.renderer.info.autoReset = false;
     this.costs = createCosts(this.renderer);
-    // The graphics card skips what is hidden behind something solid that is drawn already. So solid things come first, and then woods and hillsides, from near to far.
+    // Draw woods and hillsides from near to far so that nearer surfaces hide the ones behind them.
     this.renderer.setOpaqueSort((a, b) => {
       const late = a.material.userData.late ?? 0;
       return a.renderOrder - b.renderOrder || late - (b.material.userData.late ?? 0) || (late && this.away(a.object) - this.away(b.object)) || a.material.id - b.material.id || a.id - b.id;
@@ -533,13 +533,20 @@ export class Painter {
         eye.layers.mask = worldMask;
       } else {
         const { mask: worldMask } = eye.layers;
-        renderer.render(scene, eye);
-        renderer.shadowMap.needsUpdate = false;
-        if (this.foliage.some(({ mesh }) => mesh.visible)) {
+        // Let close leaves hide the city before shading it. Their color still goes on after the solids.
+        const leaves = this.foliage.some(({ mesh }) => mesh.visible);
+        if (leaves) {
           eye.layers.set(FOLIAGE_LAYER);
           for (const item of this.foliage) item.mesh.material = item.depth;
           renderer.render(scene, eye);
+          renderer.shadowMap.needsUpdate = false;
           for (const item of this.foliage) item.mesh.material = item.color;
+          eye.layers.mask = worldMask;
+        }
+        renderer.render(scene, eye);
+        renderer.shadowMap.needsUpdate = false;
+        if (leaves) {
+          eye.layers.set(FOLIAGE_LAYER);
           renderer.render(scene, eye);
         }
         eye.layers.set(LATE_LAYER);
