@@ -11,7 +11,7 @@ Edit freely. A number under **Geir** counts instead of the average, and a new ro
 | 1 | Sea and still water | 3 | 3 | | | Storm waves form parallel bands | Waves from more than one direction | reworked |
 | 2 | Plants, bushes and hillsides up close | 3 | 3 | | | Leaves are angular, and the fruit is too glossy | Rounder leaves near the paths, and duller peel | reworked |
 | 3 | Steam mains and pipes | 3 | 3 | | | The soot is faint, and the pipes are too even | Patches, repairs and rust along the mains | reworked |
-| 4 | Paving, kerbs and drains | 3 | 4 | 2 | | Wide streets meet the walls with hardly any kerb or drain; the new gutters are too clean | Kerbs along the wide streets, and silt in the gutters | reworked |
+| 4 | Paving, kerbs and drains | 3 | 4 | 2 | | The dark rims along the roads read a little like tram tracks, and the gutters are too clean | Silt, leaves and wear in the gutters | reworked |
 | 5 | Roofs | 3 | | 3 | | The felt is bare between the chimneys | Things a roof collects: aerials, buckets, a loose board | reworked |
 | 6 | Harbor | 3 | | 3 | | Dark blocks with bright seams on the west quay | A worn quay edge | reworked |
 | 7 | Elevated railway and piers | 3 | | 3 | | Piers lack grime and do not blend into the ground | Grime and dirt at the foot of every pier | reworked |
