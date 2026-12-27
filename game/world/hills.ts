@@ -267,6 +267,8 @@ export function layOutHills({ build, trim, put, solid }: Tools) {
       const box = (x: number, wide: number, y: number, high: number): Box => ({ center: new Vector3(side * x, y - high / 2, at), half: new Vector3(wide / 2, high / 2, 3.5), turn: new Quaternion(), surface: "wall" });
       build("ashlar", box(118.4, 8.4, top, 9));
       trim("limestone", box(114.4, 0.7, top + 0.3, 0.32));
+      // The hill has slid out over the stones behind the coping and taken root there.
+      trim("hillside", box(118.62, 7.7, top + 0.12, 0.2));
       // It stands on a footing course, and water from the hill runs off in a gutter along it.
       trim("ashlar", box(114.3, 0.7, GROUND + 0.46, 0.6));
       trim("kerb", box(113.82, 0.3, GROUND + 0.075, 0.2), box(113.32, 0.18, GROUND + 0.13, 0.25));
