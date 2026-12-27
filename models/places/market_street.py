@@ -1173,9 +1173,11 @@ def soup_stall():
     stalls.canvas_awning(part, -0.05, w + 0.25, (1.25, 2.95), (-0.14, 2.14), 0.26, ["canvas_gold", "canvas_cream"], 9, scallop=0.08, sag=0.05, stripe=0.28)
     for rx in (0.05, 3.9):
         part.tube(bezier((rx, d - 0.1, 2.0), (rx, d * 0.6, 2.5), (rx, 0.7, 2.4), (rx, -0.04, 1.92), 7), 0.028, "iron", 6)
-    # Brick back wall with stone coping, timber side partition with framed doorway, shelves, ladle rack, duckboard & stool.
-    wall(part, -1.5, w, 0, 2.75, [], "brick_soot", 0.3, d)
-    part.box((w / 2 - 0.75, d + 0.15, 2.81), (w + 1.66, 0.46, 0.13), "stone_dark")
+    # Boarded back and side with framed doorway, shelves, ladle rack, duckboard & stool.
+    stalls.framed_panel(part, 0, w, 0, 2.6, d, 97)
+    for x in (0, w * 0.36, w * 0.7, w):
+        stalls.timber_post(part, x, d, 0, 2.72)
+    part.box((w / 2, d, 2.68), (w + 0.2, 0.17, 0.1), "stall_frame")
     stalls.framed_side(part, w, 0.5, d - 0.05, 2.6, 98, open_top=False)
     stalls.duckboard(part, 2.2, 1.6, 2.2, 0.75)
     stalls.stool(part, 1.95, 1.65, 0, h=0.49, turn=0.6)
