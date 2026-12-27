@@ -335,8 +335,9 @@ function layStones(tools: Tools) {
     [[-31, EDGE], [-31, -425], [-1, 0]], [[STEPS.x - 1.8, EDGE], [-31, EDGE], [0, -1]], [[PIER.from, EDGE], [STEPS.x, EDGE], [0, -1]],
     [[PIER.from, PIER.out], [PIER.from, EDGE], [-1, 0]], [[PIER.to, PIER.out], [PIER.from, PIER.out], [0, -1]], [[11, EDGE], [PIER.to, EDGE], [0, 1]], [[11, -425], [11, EDGE], [1, 0]],
     [[-31, -425], [SHORE.x, -425], [0, -1]], [[SHORE.x, -425], [SHORE.x, SHORE.out], [1, 0]], [[SHORE.x, SHORE.out], [-114, SHORE.out], [0, -1]], [[75, -425], [11, -425], [0, -1]],
+    [[-114, SHORE.out], [-114, -425], [-1, 0]], [[-114, -425], [SHORE.x, -425], [0, 1]],
     // The side of the sea wall that looks at the streets.
-    [[SHORE.x, -424.4], [-31, -424.4], [0, 1]], [[11, -424.4], [75, -424.4], [0, 1]],
+    [[SHORE.x, -424.4], [-29.6, -424.4], [0, 1]], [[11, -424.4], [75, -424.4], [0, 1]],
   ];
   for (const [[ax, az], [bx, bz], out] of runs) {
     const far = Math.max(Math.abs(ax), Math.abs(bx)) > 31;
