@@ -8,22 +8,22 @@ Edit freely. A number under **Geir** counts instead of the average, and a new ro
 
 | | What | Score | Astra | Neon | Geir | Worst flaw | Next step | State |
 | --: | --- | --: | --: | --: | --: | --- | --- | --- |
-| 1 | Stairs, railings and ledges | 2 | | 2 | | Neither flaw from the last review was found again | A new review | reworked |
-| 2 | Where things meet: walls, ground, rocks, undersides | 2.5 | 3 | 2 | | Bare earth in the wedge between the garden walls looks unfinished | Planting, stones and steps in leftover corners | reworked |
-| 3 | Sea and still water | 2.5 | 3 | 2 | | The mud's ripples were broken up after this score | A new review | reworked |
-| 4 | Plants, bushes and hillsides up close | 3 | 3 | | | Leaves are angular, and the fruit is too glossy | Rounder leaves near the paths, and duller peel | reworked |
-| 5 | Steam mains and pipes | 3 | 3 | | | The soot is faint, and the pipes are too even | Patches, repairs and rust along the mains | reworked |
-| 6 | Paving, kerbs and drains | 3 | 4 | 2 | | Wide streets meet the walls with hardly any kerb or drain; the new gutters are too clean | Kerbs along the wide streets, and silt in the gutters | reworked |
-| 7 | Roofs | 3 | | 3 | | The felt is bare between the chimneys | Things a roof collects: aerials, buckets, a loose board | reworked |
-| 8 | Harbor | 3 | | 3 | | Dark blocks with bright seams on the west quay | A worn quay edge | reworked |
-| 9 | Elevated railway and piers | 3 | | 3 | | Piers lack grime and do not blend into the ground | Grime and dirt at the foot of every pier | reworked |
-| 10 | Plain houses in the lower city | 3 | 3 | | | Roof shapes and window spacing repeat | More roof shapes, and bays of different widths | reworked |
-| 11 | Open ground of the lower city | 3 | 3 | | | Wide paving is empty and evenly clean, and loading yards look alike | Wear, spills and work in progress | reworked |
-| 12 | Steam and spray | 3 | 3 | | | Plumes merge into an even gray blanket | Shape in the steam seen from above | reworked |
-| 13 | Baths | 3 | 3.5 | 2.5 | | Water light on dry paving; bare plazas | Pool edges, benches, people's things | |
-| 14 | Fan works | 3 | 3.5 | 2.5 | | Blades are black shapes up close | Plates, rivets, worn edges | |
-| 15 | Sky and weather | 3.5 | 4 | 3 | | Fog lies as an even band | | |
-| 16 | Station | 4 | 4 | | | The ticket office is empty and evenly lit | A lamp, a clerk's desk and shadows inside | reworked |
+| 1 | Sea and still water | 3 | 3 | | | Storm waves form parallel bands | Waves from more than one direction | reworked |
+| 2 | Plants, bushes and hillsides up close | 3 | 3 | | | Leaves are angular, and the fruit is too glossy | Rounder leaves near the paths, and duller peel | reworked |
+| 3 | Steam mains and pipes | 3 | 3 | | | The soot is faint, and the pipes are too even | Patches, repairs and rust along the mains | reworked |
+| 4 | Paving, kerbs and drains | 3 | 4 | 2 | | Wide streets meet the walls with hardly any kerb or drain; the new gutters are too clean | Kerbs along the wide streets, and silt in the gutters | reworked |
+| 5 | Roofs | 3 | | 3 | | The felt is bare between the chimneys | Things a roof collects: aerials, buckets, a loose board | reworked |
+| 6 | Harbor | 3 | | 3 | | Dark blocks with bright seams on the west quay | A worn quay edge | reworked |
+| 7 | Elevated railway and piers | 3 | | 3 | | Piers lack grime and do not blend into the ground | Grime and dirt at the foot of every pier | reworked |
+| 8 | Plain houses in the lower city | 3 | 3 | | | Roof shapes and window spacing repeat | More roof shapes, and bays of different widths | reworked |
+| 9 | Open ground of the lower city | 3 | 3 | | | Wide paving is empty and evenly clean, and loading yards look alike | Wear, spills and work in progress | reworked |
+| 10 | Steam and spray | 3 | 3 | | | Plumes merge into an even gray blanket | Shape in the steam seen from above | reworked |
+| 11 | Baths | 3 | 3.5 | 2.5 | | Water light on dry paving; bare plazas | Pool edges, benches, people's things | |
+| 12 | Fan works | 3 | 3.5 | 2.5 | | Blades are black shapes up close | Plates, rivets, worn edges | |
+| 13 | Sky and weather | 3.5 | 4 | 3 | | Fog lies as an even band | | |
+| 14 | Stairs, railings and ledges | 4 | 4 | | | Railing posts and stone caps repeat too evenly | Mended posts, chipped caps | reworked |
+| 15 | Where things meet: walls, ground, rocks, undersides | 4 | 4 | | | Earth meets the hillside in a straight seam | Stones and scrub along the seam | reworked |
+| 16 | Station | 4 | 4 | | | The far platform is bare | Signs of the crowd | reworked |
 | 17 | Hillside homes | 4 | 4 | | | The lower walls of the tall house are blank | Doors, repairs and planting at its foot | reworked |
 | 18 | Terraces and football pitch | 4 | 4 | | | The mown stripes are too regular | Uneven stripes and worn runs | reworked |
 | 19 | Orchards | 4 | 4 | | | Tree shapes and planter spacing repeat | More tree shapes, and a gap or a young tree here and there | reworked |
