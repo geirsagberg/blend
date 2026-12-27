@@ -717,12 +717,16 @@ ${LEAVES}  #ifndef NO_DISCARD
   vec2 q30 = fromShaft(vWorld.xz); vec4 chart30 = chart(vWorld.xz);
   if (chart30.b < .5 || inDuct(q30) > turns(gl_FragCoord.xy)) discard;
   float away30 = length(vViewPosition), high30 = runs(q30, chart30.r), near30 = smoothstep(260., 30., away30), step30 = .16 + away30 * .004;
-  #define HEIGHT30(xz, shape) (height_(xz, shape, high30) + (near30 > 0. ? near30 * detail(xz, uTime, high30) : 0.) + (away30 < 50. ? .05 * smoothstep(50., 10., away30) * cloud(vec3(xz * 4.5 - WIND * uTime * .9, uTime * 1.2)).r : 0.))
+  #define HEIGHT30(xz, shape) (height_(xz, shape, high30) + (near30 > 0. ? near30 * detail(xz, uTime, high30) : 0.))
   vec2 swell30 = swell_(vWorld.xz, uTime); float crest30 = swell30.x;
   float level30 = HEIGHT30(vWorld.xz, crest30);
   vec2 east30 = vWorld.xz + vec2(step30, 0.), south30 = vWorld.xz + vec2(0., step30);
   vec3 lean30 = normalize(vec3(level30 - HEIGHT30(east30, swell_(east30, uTime).x), step30, level30 - HEIGHT30(south30, swell_(south30, uTime).x)));
+  if (away30 < 70.) lean30.xz += lean30.y * mix(.6, 1., high30) * ripples(vWorld.xz, uTime, away30);
   bumpN = normalize(mix(lean30, vec3(0., 1., 0.), smoothstep(30., 400., away30) * .8));
+  // No ripple tilts so far away that it mirrors what lies below the horizon.
+  float dip30 = reflect(normalize(vWorld - cameraPosition), bumpN).y;
+  if (dip30 < .1) bumpN = normalize(bumpN + vec3(0., .1 - dip30, 0.));
   // Green where a crest is thin.
   diffuseColor.rgb = mix(vec3(.010, .050, .070), vec3(.030, .155, .180), smoothstep(-.4, 1.3, crest30 * mix(.15, 1., high30)));
   // The fan works swallow the light as well as the sea.
@@ -733,7 +737,7 @@ ${LEAVES}  #ifndef NO_DISCARD
   vec4 to30 = waves(vWorld.xz);
   float surf30 = smoothstep(.4, .9, to30.z) * smoothstep(.05, .4, depth30);
   float broken30 = max(smoothstep(0., .9, crest30) * mix(mix(.3, 1., high30), 1.3 * uSea, surf30), surf30 > 0. ? 1.3 * surf30 * uSea * surf(vWorld.xz, swell30.y) : 0.);
-  vec2 wash_ = surf30 > 0. ? surf30 * wash(vWorld.xz, swell30.y) : vec2(0.);
+  vec2 wash_ = surf30 > 0. ? surf30 * wash(vWorld.xz, swell30.y, level30) : vec2(0.);
   // Along the shore there is only as much foam as the waves can make there.
   float beat30 = smoothstep(0., .4, max(to30.z, to30.w));
   float shore30 = beat30 * smoothstep(.25, 1., chart30.g) * mix(.35, 1., uSea), grit30, foam30 = foamAt(vWorld.xz - wash_, uTime, broken30 + .7 * shore30, high30, away30, grit30);

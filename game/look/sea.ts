@@ -80,16 +80,24 @@ vec2 swell_(vec2 xz, float t) {
 /** The foam of a breaker over sand: white water down its front, and then what it leaves behind, less and less until the next one comes. Some stretches of each wave break less. */
 float surf(vec2 xz, float crests) {
   float since = fract(crests);
-  return max(1. - since, smoothstep(.88, .94, since)) * mix(.45, 1., smoothstep(.35, .6, cloud(vec3(waves(xz).x * .07, 3.7 * floor(crests + .12), 1.)).r));
+  return max(1. - since, smoothstep(.86, .90, since)) * mix(.45, 1., smoothstep(.35, .6, cloud(vec3(waves(xz).x * .07, 3.7 * floor(crests + .12), 1.)).r));
 }
-/** How far the foam over sand has moved: in with a wave, and then back out with the water. */
-vec2 wash(vec2 xz, float crests) {
+/** How far the foam over sand has moved: in with a wave, and then back out with the water. It lies along the slope of a wave, so \`height\` counts too. */
+vec2 wash(vec2 xz, float crests, float height) {
   float since = fract(crests), here = waves(xz).y;
   vec2 in_ = vec2(waves(xz + vec2(2., 0.)).y, waves(xz + vec2(0., 2.)).y) - here;
-  return normalize(in_ + vec2(0., .001)) * 5. * (since < .2 ? since * 5. : 1.25 * (1. - since));
+  return normalize(in_ + vec2(0., .001)) * (3. * (since < .4 ? since * 2.5 : (1. - since) / .6) + 1.5 * height);
 }
 /** Small waves in the wind. The smallest have sharp crests. */
-float chop(vec2 xz, float t) { return .5 * (cloud(vec3(xz * .8 - WIND * t * .8, t * .5)).g - .5) + .2 * (.7 - 2. * abs(cloud(vec3(xz * 2. - WIND * t * 1.6, t * .8)).r - .5)); }
+float chop(vec2 xz, float t) { return .5 * (cloud(vec3(xz * .8 - WIND * t * .8, t * .5)).g - .5) + .13 * (.7 - 2. * abs(cloud(vec3(xz * 2. - WIND * t * 1.6, t * .8)).r - .5)); }
+/** How much ripples too small for \`chop\` tilt the water. They lie across the wind, and each size is gone where the eye could no longer make it out. */
+vec2 ripples(vec2 xz, float t, float away) {
+  vec2 q = vec2(dot(xz, WIND), dot(xz, vec2(-WIND.y, WIND.x))) * vec2(1., .45);
+  vec2 tilt = 1.2 * smoothstep(70., 15., away) * (cloud(vec3(q * 5. - vec2(t * 2.6, 0.), t * 1.1)) - .5);
+  if (away < 25.) tilt += 1.2 * smoothstep(25., 6., away) * (cloud(vec3(q * 13. - vec2(t * 4.5, 0.), t * 2.)) - .5);
+  tilt.y *= .5;
+  return tilt.x * WIND + tilt.y * vec2(-WIND.y, WIND.x);
+}
 /** The height of the sea in meters over still water, for a swell of that shape. A high sea also stands higher. */
 float height_(vec2 xz, float shape, float high) { return high * (1.6 + mix(.95, 1.15, smoothstep(36., 20., fromShaft(xz).y)) * shape); }
 float seaAt(vec2 xz, float t, float high) { return height_(xz, swell_(xz, t).x, high); }

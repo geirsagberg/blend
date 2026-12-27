@@ -131,7 +131,8 @@ const COMPOSE = /* glsl */ `
 precision highp float; in vec2 vUv; out vec4 c;
 uniform sampler2D uColor, uSteamed, uShade; uniform vec4 uLamp[${LAMPS}]; uniform vec3 uLampColor[${LAMPS}]; uniform float uLampPower, uWet, uDisc, uMist, uIndoors;
 ${AIR}${ROOFS}${SKY}${VIEW}
-/** What a wet surface shows: the scene upside down, found by walking along the reflected ray. The sea is too rough to need small steps. */
+bool isSea(float thing) { return thing > 1.1 && thing < 1.4; }
+/** What a wet surface shows: the scene upside down, found by walking along the reflected ray. The sea is too rough to need small steps, or to show itself. */
 vec4 mirrored(vec3 p, vec3 r, float jitter, bool sea) {
   float t = .5 + jitter * .6, reach = sea ? .4 : .2;
   for (int i = 0; i < (sea ? 13 : 24); i++) {
@@ -139,7 +140,7 @@ vec4 mirrored(vec3 p, vec3 r, float jitter, bool sea) {
     vec2 uv = q.xy / q.w * .5 + .5;
     if (q.w < .1 || any(greaterThan(abs(uv - .5), vec2(.5)))) return vec4(0.);
     vec4 data = texture(uData, uv);
-    if (data.w > .5 && data.w < 3.5) {
+    if (data.w > .5 && data.w < 3.5 && !(sea && isSea(data.w))) {
       float d = metres(uv);
       if (d < q.w && q.w - d < 1.2 + t * reach) { vec2 edge = smoothstep(vec2(.5), vec2(.36), abs(uv - .5)); return vec4(min(texture(uColor, uv).rgb, vec3(12.)), edge.x * edge.y); }
     }
@@ -178,7 +179,7 @@ void main() {
     if (data.z > .03) {
       vec3 n = unoct(data.xy), r = reflect(dir, n); r.y = abs(r.y);
       float fresnel = .04 + .96 * pow(1. - max(0., dot(-dir, n)), 5.), clear_ = data.z * clamp(fresnel * 1.6 + .05 + .28 * uOpen, 0., .85);
-      bool sea = data.w > 1.1 && data.w < 1.4;
+      bool sea = isSea(data.w);
       vec4 m = sea && clear_ < .05 ? vec4(0.) : mirrored(p, r, jitter, sea);
       // The sky was already reflected, so what stands in its way takes its place.
       col = mix(col, m.rgb, m.a * clear_);
