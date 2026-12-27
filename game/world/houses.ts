@@ -499,6 +499,7 @@ function house({ build, trim, solid, vents, light, mark }: Tools, block: Box, ro
     if (spot && (roll() < 0.62 || kind === "store")) {
       claim(spot[0], spot[1], 2.4, 17, 2.4);
       stand(`house-stack/${bricks}`, spot[0], 0.1, spot[1]);
+      flash(spot[0], 0.1, spot[1], 2.4, 2.4);
       smoke(spot[0], 15, spot[1], 7.5);
     }
   }
