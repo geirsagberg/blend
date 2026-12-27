@@ -95,6 +95,12 @@ def hall():
             arch(p.at(31.6, (a + b) / 2, rz=pi/2), b - a - 1.6, spring, rise, z, .5)
         high = 3.6 if z > 20 else 5
         arch(p.at(*edge(SPAN / 2, 0), rz=TURN), SPAN - 1.92, z - high - 1.2, high, z, .6)
+        # A collar around each pier is wide enough for its foot.
+        spring = z - high - 1.2
+        for x, y in (FRONT, BACK):
+            p.at(x, y)
+            for w, low, top, mat in ((2.32, -.12, 0, "capital"), (2.08, -.4, -.12, "boards"), (1.84, -.52, -.4, "capital")):
+                p.box((0, 0, spring + (low + top)/2), (w, w, top - low), mat)
     # The power truss sits in a saddle suspended from two straps over the keystone.
     p.at(38.45, 122.25, rz=TURN)
     for x in (-.82, .82):
@@ -184,6 +190,10 @@ def paving():
         p.box((SPAN/2, y, z), (SPAN, w, h), mat)
     for a, b in ((0, 2.5), (8, SPAN)):
         low_wall(p, (a, -5.38), (b, -5.38), 13)
+    # The gates of the loading bay stand open, and a brass sill marks where loads come in.
+    for x, lean in ((2.5, -.35), (8, .35)):
+        low_wall(p, (x, -5.38), (x + lean, -3.9), 13)
+    p.box((5.25, -5.36, 13.012), (5.2, .2, .024), "brass")
     for x in (.08, SPAN-.08):
         low_wall(p, (x, -5.38), (x, -.83 if x < 1 else -3), 13)
     p.at()
@@ -337,9 +347,13 @@ def laundry():
     p.at()
     for z in (13.11, 13.34):
         p.tube([(33.2, 130.9, z), (33.2, 139.4, z)], .072, "copper", 10)
+        for y in (130.9, 139.4):
+            p.tube([(33.2, y-.05, z), (33.2, y+.05, z)], .1, "brass", 10)
         for y in (139, 136.73, 134.53, 132.33):
             p.tube([(33.2, y, z), (34.68, y, z)], .041, "brass", 8)
             p.tube([(33.2, y-.055, z), (33.2, y+.055, z)], .092, "brass", 9)
+    p.tube([(33.2, 132.3, 13), (33.2, 132.3, 13.5)], .1, "copper", 10)
+    p.tube([(33.2, 132.3, 13.5), (33.2, 132.3, 13.56)], .13, "brass", 10)
     for x, y, a, side in ((33, 128.4, -pi/2, 1), (42.1, 115.64, TURN+pi, -1)):
         mangle(p.at(x, y, 13, rz=a), side)
         draped(p, -.41, .22, -.64, .8, .52, .2, "linen", rng)
@@ -470,6 +484,25 @@ def garden():
                  ((34.97,126.86),(34.97,137.74)), ((46.53,126.86),(46.53,137.74)),
                  ((48.52,126.88),(48.52,139.24)), ((48.52,126.88),(50.54,126.88)), ((50.54,126.88),(50.54,139.24))):
         low_wall(p, a, b, 0)
+    for a, b, inner in (((35.1,127),(46.4,127),(0,1)), ((35.1,137.6),(46.4,137.6),(0,-1)), ((35.1,127),(35.1,137.6),(1,0)), ((46.4,127),(46.4,137.6),(-1,0))):
+        long = hypot(b[0]-a[0], b[1]-a[1])
+        n = round(long/1.18)
+        along = 0 if a[1] == b[1] else 1
+        for i in range(n):
+            t0, t1 = [a[along] + long*k/n + e for k, e in ((i,.006), (i+1,-.006))]
+            across = sorted((a[1-along]-.3*inner[1-along], a[1-along]+.07*inner[1-along]))
+            if along:
+                stone(p, *across, t0, t1, -.02, .13, "coping", .025)
+            else:
+                stone(p, t0, t1, *across, -.02, .13, "coping", .025)
+        mid = [(a[0]+b[0])/2, (a[1]+b[1])/2]
+        for depth, wide, high, mat in ((.05,.1,.1,"copper"), (.95,.05,.06,"boards"), (1.75,.05,.06,"boards"), (2.5,.16,.2,"coping")):
+            size = (wide, long, high) if along else (long, wide, high)
+            p.box((mid[0]+inner[0]*wide/2, mid[1]+inner[1]*wide/2, -depth), size, mat)
+        for i in range(1, round(long/2.65)):
+            t = i*long/round(long/2.65)
+            at = (a[0]+.02*inner[0], a[1]+t) if along else (a[0]+t, a[1]+.02*inner[1])
+            p.box((*at, -1.35), (.06,.07,2.3) if along else (.07,.06,2.3), "coping")
     for bounds in ((30.65,32.66,128.2,137.85), (32.8,38.4,138.28,140.29), (47.06,49.82,116,120), (46.82,47.24,128,133.83)):
         bed(p, *bounds)
     p.at(*edge(0, .38), 25, rz=TURN)
@@ -607,6 +640,14 @@ def works():
                     p.beam((mid+side*w/2,0,3.75), (mid+side*w/2,-1.08,4.36), .06, "iron")
                     p.box((mid+side*w/2,-.03,4.1), (.1,.06,.9), "iron")
     p.at()
+    # A sawn-off barrel with flowers stands by the corner.
+    p.at(39.55, 132.5, -24)
+    for i in range(22):
+        a = i*tau/22
+        p.beam((.4*cos(a), .4*sin(a), .02), (.5*cos(a), .5*sin(a), .74), .15, "wood")
+    for h, w in ((.14,.5), (.58,.565)):
+        p.tube([(0,0,h), (0,0,h+.05)], w, "iron", 30, caps=False)
+    p.tube([(0,0,.6),(0,0,.68)], .47, "soil", 22)
     # The flue has a cleanout door, stays and bands to hold the hot brickwork together.
     p.at(22.53,126.68,-7.5)
     p.box((0,0,.32), (2.73,2.73,.64), "boards")
@@ -636,10 +677,10 @@ def works():
 def mains():
     """One white main climbs from the lane to the garden outside the corner pier, and a branch heats the tubs."""
     p = Part("wash_steps_mains")
-    kit.PALETTE.update(close_steel="#333339")
+    kit.PALETTE.update(close_steel="#333339", wash_main="#d9d3c5")
     x, y = 29.6, 133.3
     stops = (-20.6, -15.2, -9.8, -4.4, 1, 6.4, 11.8, 17.2, 22.3)
-    p.main(rounded_path([(x,y,-24.05), (x,y,23.6), (31.41,y,23.6)], .9, 8), .41, "glazed", [(x,y,z) for z in stops], 24)
+    p.tube(rounded_path([(x,y,-24.05), (x,y,23.6), (31.41,y,23.6)], .9, 8), .41, "wash_main", 24)
     stone(p, x-.62, x+.62, y-.62, y+.62, -24, -23.72, "capital", .05)
     for z in stops:
         steam.flange(p, (x,y,z-.12), (x,y,z+.12), .47)

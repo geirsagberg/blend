@@ -200,6 +200,7 @@ function layOut(tools: Tools) {
   guard(44.85, -140.8, 1.3, .08);
   diagonalGuard(1.25, 5.38, 2.5, .08);
   diagonalGuard((8 + ACROSS.length()) / 2, 5.38, ACROSS.length() - 8, .08);
+  for (const along of [2.33, 8.17]) diagonalGuard(along, 4.64, .34, 1.5);
   diagonalGuard(.08, 3.1, .08, 4.55);
   diagonalGuard(ACROSS.length() - .08, 4.2, .08, 2.35);
   for (const [x, z] of [[35.7, -137.3], [35.7, -132.9], [43.5, -118], [38.1, -121.7]]) mark(GRATE, x, FLOOR, z, .44, .45, 0, true);
@@ -253,7 +254,9 @@ function layOut(tools: Tools) {
   block("glazed", boxAt(29.6, GARDEN.top - 1, -133.3, .82, GARDEN.top - 1 - GROUND, .82), boxAt(30.6, GARDEN.top - 1, -133.3, 1.6, .82, .82));
   tools.vents.push({ at: new Vector3(22.53, 5.85, -126.68), size: 2.2, rise: 7 });
   put("baths-hamper", { x: 34.3, y: GROUND, z: -132.45, turn: .1 });
-  put("baths-pot", { x: 39.5, y: GROUND, z: -132.5 });
+  put("baths-shrub", { x: 39.55, y: GROUND + .62, z: -132.5, scale: .62, turn: 1.2 });
+  put("baths-bloom", { x: 39.55, y: GROUND + .66, z: -132.5, scale: .6 });
+  block("wood", boxAt(39.55, GROUND + .74, -132.5, 1, .74, 1));
   for (const [x, z] of [[39.4, -114.3], [39.4, -126.8], [34.7, -132.35], [27, -132.35]]) light(x, GROUND + 2.63, z, 11, AMBER, 2.3);
   for (const z of [-116.36, -127.7]) mark(GRATE, 39.3, GROUND + .01, z, .54, .54, 0, true);
 
@@ -282,7 +285,7 @@ export const washSteps: Place = {
   },
   weather: "harvest",
   washing: { tubs: TUBS, sheets: [new Vector3(29, 18, -122), new Vector3(27.4, 21.5, -126)] },
-  clears: new Box3(new Vector3(GARDEN.x0 - 0.1, GROUND - 1, GARDEN.z0 - 0.1), new Vector3(GARDEN.x1 + 0.1, 45, GARDEN.z1 + 0.1)),
+  clears: new Box3(new Vector3(GARDEN.x0 - 0.1, GROUND - 4, GARDEN.z0 - 0.1), new Vector3(GARDEN.x1 + 0.1, 45, GARDEN.z1 + 0.1)),
   floors: [boxAt((WORKS.x0 + WORKS.x1) / 2, WORKS.top, (WORKS.z0 + WORKS.z1) / 2, WORKS.x1 - WORKS.x0, 16, WORKS.z1 - WORKS.z0)],
   layOut,
 };
