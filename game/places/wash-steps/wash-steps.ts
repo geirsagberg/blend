@@ -1,7 +1,7 @@
 // Wash Steps: a public laundry in the arches under the roof garden east of the leap. Pim swings through the hall below its floor.
 import { Box3, Quaternion, Vector3 } from "three";
 import { AMBER, PALE, boxAt } from "../../world/place";
-import { GROUND } from "../../world/level";
+import { type Box, GROUND } from "../../world/level";
 import type { Tools } from "../../world/city";
 import type { Place } from "../place";
 
@@ -40,13 +40,13 @@ const WORKS = { x0: 20.5, x1: 37.4, z0: -130.5, z1: -113.5, top: -7.5 };
 /** The curve of an arch over a bay: how high it is above its spring, `t` from 0 to 1 across the bay. */
 const crown = (t: number, wide: number, rise: number) => rise * Math.sqrt(Math.max(0, 1 - (2 * t - 1) ** 2)) * Math.min(1, wide);
 
-function arcade({ build }: Tools, along: "x" | "z", at: number, from: number, to: number, spring: number, rise: number, top: number, thick: number) {
+function arcade({ solid }: Tools, along: "x" | "z", at: number, from: number, to: number, spring: number, rise: number, top: number, thick: number) {
   const STEPS = 12;
   for (let i = 0; i < STEPS; i++) {
     const t = (i + 0.5) / STEPS;
     const low = spring + crown(t, to - from, rise);
     const middle = from + (to - from) * t, wide = (to - from) / STEPS;
-    build("concrete", along === "x" ? boxAt(middle, top, at, wide, top - low, thick) : boxAt(at, top, middle, thick, top - low, wide));
+    solid.push(along === "x" ? boxAt(middle, top, at, wide, top - low, thick) : boxAt(at, top, middle, thick, top - low, wide));
   }
 }
 
@@ -64,7 +64,8 @@ function flight({ build, solid, trim }: Tools, x: number, from: [y: number, z: n
 
 function layOut(tools: Tools) {
   const { build, trim, put, hold, lineUp, light, mark } = tools;
-  void mark;
+  const block = (surface: string, ...boxes: Box[]) => tools.solid.push(...boxes.map((box) => ({ ...box, surface })));
+  put("wash-steps-hall", { x: 0, y: 0, z: 0 });
   const { x0, x1, z0, z1, top, thick } = GARDEN;
   // The garden deck, around its opening and the head of the stair.
   const slab = (a: number, b: number, c: number, d: number) => build("terrace", boxAt((a + b) / 2, top, (c + d) / 2, b - a, thick, d - c));
@@ -101,7 +102,7 @@ function layOut(tools: Tools) {
   const piers = [[PIERS[2], FRONT], ...PIERS.map((x) => [x, BACK]), ...SIDE.slice(0, 2).map((z) => [PIERS[0], z])];
   for (const [x, z] of piers) {
     const foot = x < WORKS.x1 && z > WORKS.z0 ? WORKS.top : GROUND;
-    build("boards", boxAt(x, CEILING, z, PIER, CEILING - foot, PIER), boxAt(x, foot + 0.5, z, PIER + 0.8, 0.5, PIER + 0.8));
+    block("boards", boxAt(x, CEILING, z, PIER, CEILING - foot, PIER), boxAt(x, foot + 0.5, z, PIER + 0.8, 0.5, PIER + 0.8));
   }
   const bays = (list: number[]) => list.slice(1).map((b, i) => [Math.min(list[i], b) + PIER / 2, Math.max(list[i], b) - PIER / 2]);
   for (const [z, list] of [[BACK, PIERS]] as const) for (const [a, b] of bays(list)) {
@@ -118,9 +119,16 @@ function layOut(tools: Tools) {
     for (let i = 0; i < 16; i++) {
       const t = (i + 0.5) / 16, low = y - rise - 1.2 + crown(t, ACROSS.length(), rise);
       const { x, z } = FROM.clone().addScaledVector(ACROSS, 0.5 + (t - 0.5) * clear);
-      build("concrete", { ...boxAt(x, y, z, (ACROSS.length() * clear) / 16, y - low, 1.2), turn: DIAGONAL });
+      block("concrete", { ...boxAt(x, y, z, (ACROSS.length() * clear) / 16, y - low, 1.2), turn: DIAGONAL });
     }
   }
+  for (const pier of [FROM, TO]) {
+    for (const [out, y, high] of [[1.45, 9.6, 1.4], [2.25, 10.4, .8], [3.45, 11.2, .8], [5.4, 12.1, 1]]) {
+      const { x, z } = pier.clone().addScaledVector(OUT, out / 2);
+      block("boards", { ...boxAt(x, y, z, 1.22, high, out), turn: DIAGONAL });
+    }
+  }
+  block("girder", { ...boxAt(TRUSS_END.x, CEILING, TRUSS_END.z, 2.1, CEILING - 19.05, 1.5), turn: DIAGONAL });
   // The far side is a wall, with the stair along it.
   build("brick", boxAt(x1 + 0.65, CEILING, (z0 + z1) / 2, 0.5, CEILING - GROUND, z1 - z0));
   // The back of the washrooms.
@@ -148,7 +156,7 @@ function layOut(tools: Tools) {
   
 
   // The beam under the floor, and what the truss ends on.
-  build("girder", boxAt((BEAM.x0 + inner) / 2, UNDER, BEAM.z, inner - BEAM.x0, 0.9, 0.5));
+  block("girder", boxAt((BEAM.x0 + inner) / 2, UNDER, BEAM.z, inner - BEAM.x0, 0.9, 0.5));
   hold(new Vector3(BEAM.x0 + 1, BEAM.y, BEAM.z), new Vector3(BEAM.x1 - 0.6, BEAM.y, BEAM.z));
   const [a, b] = [new Vector3(29.43, 19.4, -114.93), TRUSS_END.clone()];
   lineUp("beam-bay", a, b);
