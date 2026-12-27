@@ -77,6 +77,14 @@ export const HOUSE_WALL = /* glsl */ `
   float tall = ground ? base : 3.2, y = f.y - foot;
   float h = hash(vec3(column + 7. * side, storey, seed * 77.)), hc = hash(vec3(column, 5. + side, seed * 31.));
   vec4 o = vec4(0., 9., 9., 99.); vec2 grid = vec2(.5, .62); float lit = 0., power = 1.; bool works = false, planks = false, sealed = style == 0;
+  // Paired bays share a pier. Doors and stone surrounds fix the spacing at street level.
+  if (!ground && style <= 4 && count > 1.) {
+    float shift = (fract(seed * 17.) - .5) * .34 * each;
+    float left = mod(column, 2.) * shift, rightEdge = column + 1. < count ? (1. - mod(column, 2.)) * shift : 0.;
+    x -= .5 * (left + rightEdge);
+    each += rightEdge - left;
+    sealed = sealed || (style == 2 && h < .13);
+  }
   float topStorey = 1. + floor((high - base - .5) / 3.2) - 1.;
   if (style == 1) {
     if (ground) { o = vec4(each * .5 - .42, .95, 2.75, 99.); grid = vec2(.75, 3.); lit = step(1. - awake * 1.4, h); planks = h < .3; }
@@ -104,6 +112,11 @@ export const HOUSE_WALL = /* glsl */ `
     else if (!ground && count > 1.) { o = vec4(.42, 1.25, 2.05, .5); grid = vec2(.42, .4); sealed = h < .34; lit = step(1. - awake * .5, fract(h * 31.)); }
   } else if (style == 5) {
     x = f.x - wide * .5; y = f.y; foot = 0.; tall = high; h = fract(seed * 91. + side * .3);
+    // Faded trade marks painted on either side of the loft window.
+    vec2 stamp = vec2(abs(x) - wide * .26, y - high * .26) / min(1., high * .21);
+    float rim = h < .5 ? length(stamp) : abs(stamp.x) + abs(stamp.y);
+    float ink = min(abs(rim - .65) - .105, max(abs(stamp.x) - .29, abs(stamp.y) - .09));
+    wall = mix(wall, mix(vec3(.44, .33, .18), vec3(.33, .05, .02), step(.6, seed)), .7 * soot * smoothstep(soft, -soft, ink));
     float r = clamp(high * .17, .45, .95);
     o = fract(seed * 17.) < .5 ? vec4(r, high * .4, high * .4, .001) : vec4(r * .75, high * .16, high * .16 + r * 1.5, r * .4);
     if (o.w < .01) o.y = high * .4 - .001;

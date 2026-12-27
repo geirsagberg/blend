@@ -203,7 +203,7 @@ function layOut() {
   /** Chance for wear and tear, apart from the one that lays out the city. */
   const wear = random(77);
   const tools = createTools();
-  const { vents, gather, stroll, light, place, put, trim, build, mark, coping, holds, nextBeam, hold, lineUp, blocks, floorAt, pier, carry, main } = tools;
+  const { vents, gather, stroll, light, pool, place, put, trim, build, mark, coping, holds, nextBeam, hold, lineUp, blocks, floorAt, pier, carry, main } = tools;
   const of = (...surfaces: string[]) => route.filter((b) => surfaces.includes(b.surface));
   trim("terrace", ...of("terrace"));
   // Low walls of brick under pale coping stones.
@@ -736,13 +736,30 @@ function layOut() {
   for (const { center, half, turn } of of("stair")) {
     const { x, wide, top, head, foot } = STAIR;
     const [rise, run] = [top - STREET, head - foot];
-    const steps = Math.round(rise / 0.18);
-    for (const [y, z] of [[top, head - 0.75], [STREET, foot + 0.75]]) trim("slab", boxAt(x, y + 0.012, z, wide, 0.1, 1.5));
-    for (let k = 0; k < steps; k++) {
-      const [y, z] = [top - (rise * (k + 0.5)) / steps, head - (run * (k + 0.5)) / steps];
-      trim("slab", boxAt(x, y, z, wide, 0.1, Math.abs(run) / steps));
-      trim("nosing", boxAt(x, y + 0.005, z - run / (2 * steps), wide, 0.045, 0.07));
-      trim("brick", boxAt(x, y - 0.1, z, wide - 0.1, y - 0.1 - STREET, Math.abs(run) / steps));
+    // Three flights share the same straight collision ramp. Each landing straddles its third point.
+    const steps = Math.round(rise / 3 / 0.19);
+    const landing = 1.05, tread = (-run / 3 - landing) / steps;
+    for (let flight = 0; flight <= 3; flight++) {
+      const y = top - rise * flight / 3, z = head - run * flight / 3;
+      trim("slab", boxAt(x, y + .008, z, wide, .1, landing));
+      if (flight < 3) trim("brick", boxAt(x, y - .092, z, wide - .1, y - .092 - STREET, landing));
+      if (flight === 1 || flight === 2) {
+        const post = x + (flight === 1 ? -2.05 : 2.05);
+        trim("steel", boxAt(post, y + 2.35, z, .1, 2.48, .1), boxAt(post, y + 2.81, z, .42, .09, .42));
+        trim("lamp", boxAt(post, y + 2.72, z, .29, .39, .29));
+        light(post, y + 2.53, z, 9, AMBER);
+        pool(x, y + 1, z, 5, AMBER, .8);
+      }
+      if (flight === 3) break;
+      for (let k = 0; k < steps; k++) {
+        const height = y - rise * (k + .5) / (3 * steps);
+        const at = z + landing / 2 + (k + .5) * tread;
+        trim("slab", boxAt(x, height, at, wide, .1, tread));
+        trim("nosing", boxAt(x, height + .005, at + tread / 2, wide, .045, .07));
+        const worn = 1.35 + .19 * Math.sin(k * 4 + flight);
+        trim("kerb", boxAt(x, height + .008, at + tread / 2, worn, .038, .076));
+        trim("brick", boxAt(x, height - .1, at, wide - .1, height - STREET, tread));
+      }
     }
     for (const s of [-1, 1]) {
       const rail = (surface: string, up: number, thick: number) => build(surface, { center: center.clone().add(new Vector3(s * (half.x + 0.05), 0.5 + up, 0)), half: new Vector3(thick / 2, thick / 2, half.z), turn, surface: "stair" });

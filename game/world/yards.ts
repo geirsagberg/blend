@@ -176,6 +176,17 @@ function longHouse(tools: Tools, put: (name: string, place: Matrix4) => void) {
   stand(`house-chimney/${bricks}`, 4, -401.6);
   for (const [px, pz] of [[-12, -399.5], [-41, -392], [-67, -400]]) stand("house-vent", px, pz);
   stand("house-flue", -37, -390);
+  for (const [name, px, pz] of [
+    ["roof-bench", -34.5, -400.9], ["roof-repair", -33, -398.5], ["roof-wash", -27, -401.3],
+    ["roof-loft", -53, -389], ["roof-garden", -57, -389], ["roof-garden", 8, -401],
+    ["roof-repair", 4, -399.6], ["roof-bench", -16, -389],
+  ] as const) stand(name, px, pz, pz > z ? Math.PI : 0);
+  // The inspection door and air inlets face the roof walk.
+  stand("roof-service/door_red", -31, -396.65);
+  for (const s of [-1, 1]) {
+    dressing.push(boxAt(-31, top + 3.7, -397.5 + s * .68, 3.8, .88, .12, "iron"));
+    for (let i = 0; i < 5; i++) dressing.push(boxAt(-31, top + 3.64 - i * .16, -397.5 + s * .76, 3.7, .065, .16, "lead"));
+  }
 
   // ---------------------------------------------------------------- the quay behind it
   // Coal and fruit come along a siding by the sea wall. The rails lie level with the setts.
@@ -227,6 +238,7 @@ export function groundFloors({ solid, light, lamps }: Tools) {
         const layout = Math.floor(seed * 3);
         const finish = ["red", "green", "tar", "blue", "gray"][Math.floor(seed * 5)];
         props.push({ name: kind === "shutter" ? "entry-shutter" : `entry-${kind}${layout ? "-" + layout : ""}/door_${finish}`, place });
+        if (kind === "shutter") props.push({ name: "mill-hoist", place });
         const lamp = new Vector3(0, 3.05, 0.95).applyMatrix4(place);
         if (kind !== "cellar" && !lamps.some(({ at }) => at.distanceToSquared(lamp) < 9)) {
           props.push({ name: "house-lamp", place: place.clone().multiply(new Matrix4().makeTranslation(0, 3.38, 0)) });

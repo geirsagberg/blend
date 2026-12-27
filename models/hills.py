@@ -3,6 +3,7 @@
 import math
 import random
 
+from city import leaves
 from kit import Part, bezier
 from mathutils import Vector
 
@@ -264,16 +265,20 @@ def base(part, w, deep=7):
     part.box((0, -1.35, 0.45), (w + 1.4, 0.4, 0.9), "drystone")
     part.box((0, -1.35, 0.95), (w + 1.5, 0.56, 0.14), "limestone")
     rng = random.Random(int(w * 10))
-    for i in range(3):
-        x = (rng.random() - 0.5) * w
-        part.blob((x, -1.3, 0.9), (rng.uniform(0.7, 1.5), 0.6, 0.75), "canopy", 0.4, 2, i, 4, 7)
-    part.blob((-w / 2 + 0.4, -1.5, -0.6), (1.4, 0.5, 1.8), "canopy", 0.5, 2, 7, 5, 7)
+    for i in range(4):
+        x = (i / 3 - .5) * (w - .6)
+        part.box((x, -1.35, 1.13), (.86, .42, .27), "wood")
+        leaves(part, (x, -1.36, 1.36), (.56, .33, .29), 54, "leaf", rng, .18)
+    for i in range(6):
+        x = -w / 2 + .42 + .23 * math.sin(i)
+        part.beam((x, -1.58, 1.35 - i * .42), (x, -1.66, .89 - i * .42), .04, "trunk")
+        leaves(part, (x, -1.69, 1.13 - i * .42), (.38, .2, .35), 34, "leaf", rng, .17)
 
 
-def body(part, x, y, w, d, floors, rows, rng, shutters="hill_shutter", door=True):
+def body(part, x, y, w, d, floors, rows, rng, shutters="hill_shutter", door=True, wall="hill_wall"):
     """Walls with windows on the front and both sides. `rows` is how many windows the front has."""
     high = floors * 3.1 + 0.4
-    part.box((x, y + d / 2, high / 2 - 0.5), (w, d, high + 1), "hill_wall")
+    part.box((x, y + d / 2, high / 2 - 0.5), (w, d, high + 1), wall)
     for floor in range(floors):
         for i in range(rows):
             at = x + ((i + 0.5) / rows - 0.5) * (w - 0.6)
@@ -287,10 +292,40 @@ def body(part, x, y, w, d, floors, rows, rng, shutters="hill_shutter", door=True
     return high
 
 
+def apiary(p):
+    for i, x in enumerate((-3.95, -3.12, -2.29)):
+        for side in (-1, 1):
+            p.box((x + side * .24, -.6, .15), (.09, .6, .3), "wood")
+        for k in range(3 + i % 2):
+            p.box((x, -.6, .38 + k * .2), (.65, .63, .19), "awning_gold" if k % 2 else "hill_wall")
+            p.box((x, -.93, .38 + k * .2), (.26, .04, .035), "wood")
+        p.box((x, -.6, .91 + i % 2 * .2), (.76, .75, .085), "lead")
+        p.box((x, -.95, .29), (.65, .26, .05), "wood")
+
+
+def easel(p):
+    p.at(-1.78, -.63, 0, rz=.23)
+    for x in (-.42, .42):
+        p.beam((x, -.2, 0), (0, 0, 1.72), .055, "wood")
+    p.beam((0, .38, 0), (0, 0, 1.55), .055, "wood")
+    p.box((0, -.2, .69), (1, .23, .06), "wood")
+    p.box((0, -.19, 1.12), (.87, .06, .81), "hill_wall")
+    p.box((0, -.222, .97), (.78, .01, .39), "glaze")
+    p.tube([(.19, -.22, 1.3), (.19, -.24, 1.3)], .109, "awning_gold", 14)
+    p.at()
+
+
+def swing(p):
+    for x in (1.36, 2.48):
+        p.beam((x, -.86, 2.65), (x, -.86, .56), .026, "wood")
+    p.box((1.92, -.86, .55), (1.32, .42, .085), "wood")
+
+
 def villa():
     """Two floors under a hipped roof, 9 m wide."""
     part, rng = Part("hill-villa"), random.Random(2)
     base(part, 9)
+    apiary(part)
     top = body(part, 0, 0, 9, 7, 2, 4, rng)
     part.box((0, 0, 3.2), (9.1, 0.16, 0.14), "limestone")
     hip_roof(part, 0, 3.5, top, 9, 7, 2.1)
@@ -302,13 +337,14 @@ def cottage():
     """One floor and a pergola, 7 m wide."""
     part, rng = Part("hill-cottage"), random.Random(5)
     base(part, 7, 6)
-    top = body(part, 0, 0, 7, 6, 1, 3, rng)
+    swing(part)
+    top = body(part, 0, 0, 7, 6, 1, 3, rng, "awning", wall="limestone")
     hip_roof(part, 0, 3, top, 7, 6, 1.9)
     chimney(part, -2, 3.8, top + 0.5, 1.8)
     for x in (-3.6, 0, 3.6):
         part.box((x, -1.4, 1.3), (0.16, 0.16, 2.6), "wood")
     part.box((0, -0.75, 2.66), (7.8, 1.7, 0.1), "wood")
-    part.blob((1, -0.8, 2.85), (3, 1, 0.42), "canopy", 0.5, 1.6, 3, 4, 9)
+    leaves(part, (1, -.8, 2.85), (3, .9, .39), 330, "leaf", rng, .3)
     return part.build()
 
 
@@ -317,7 +353,7 @@ def long_house():
     part, rng = Part("hill-long"), random.Random(9)
     base(part, 13)
     top = body(part, -2, 0, 9, 7, 2, 4, rng)
-    low = body(part, 4.6, 0.8, 4, 6, 1, 1, rng, door=False)
+    low = body(part, 4.6, 0.8, 4, 6, 1, 1, rng, "wood", door=False, wall="drystone")
     hip_roof(part, -2, 3.5, top, 9, 7, 1.9)
     hip_roof(part, 4.6, 3.8, low, 4, 6, 1.2)
     chimney(part, -5, 3.4, top + 0.6, 1.9)
@@ -342,7 +378,8 @@ def stepped():
     part.box((0, 0, 3.6), (10.3, 0.3, 0.8), "hill_wall")
     part.box((0, 3.4, 3.42), (10.2, 7.2, 0.2), "limestone")
     for x in (-4, -2.6, 0.4, 3.4):
-        part.blob((x, 0.6, 3.9), (0.9, 0.6, 0.6), "canopy", 0.4, 2, x, 4, 7)
+        part.box((x, .65, 3.72), (1.15, .64, .4), "wood")
+        leaves(part, (x, .65, 4.08), (.68, .42, .4), 85, "leaf", rng, .21)
     return part.build()
 
 
@@ -350,7 +387,8 @@ def tower():
     """A narrow house of three floors, 6 m wide."""
     part, rng = Part("hill-tower"), random.Random(17)
     base(part, 6.4, 6.4)
-    top = body(part, 0, 0, 6.4, 6.4, 3, 2, rng)
+    easel(part)
+    top = body(part, 0, 0, 6.4, 6.4, 3, 2, rng, "glaze")
     part.box((0, 3.2, 6.3), (6.55, 6.55, 0.14), "limestone")
     hip_roof(part, 0, 3.2, top, 6.4, 6.4, 1.7)
     chimney(part, 1.7, 4.4, top + 0.4, 1.7)

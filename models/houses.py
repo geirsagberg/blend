@@ -200,7 +200,188 @@ def door_lamp():
     return part.build()
 
 
+def bench():
+    """A repairer's bench under a striped, sloping canvas."""
+    p = Part("roof_bench")
+    for x in (-1.22, 1.22):
+        for y, h in ((-.65, 1.95), (.65, 2.35)):
+            p.box((x, y, .08), (.26, .26, .16), "lead")
+            p.beam((x, y, 0), (x, y, h), .075, "wood")
+        p.beam((x, -.8, 1.9), (x, .8, 2.4), .08, "wood")
+        p.beam((x, .63, 1.54), (x, .08, 2.18), .055, "wood")
+    for i in range(9):
+        x = (i - 4) * .31
+        p.at(x, 0, 2.2, rx=.3)
+        p.box((0, 0, 0), (.31, 1.8, .036), "awning" if i % 3 else "house_coping")
+        p.at()
+        p.box((x, -.85, 1.86), (.31, .045, .18), "awning" if i % 3 else "house_coping")
+    for x in (-.9, .9):
+        for y in (-.17, .43):
+            p.box((x, y, .42), (.09, .09, .84), "wood")
+    for i in range(4):
+        p.box((0, -.16 + i * .2, .85), (2.1, .19, .08), "wood")
+    p.box((0, .14, .22), (1.9, .58, .06), "wood")
+    for x, y, h in ((.73, .3, .33), (.43, .17, .18), (-.75, .32, .24)):
+        p.tube([(x, y, .89), (x, y, .89 + h)], .13, "lead", 10)
+        p.tube([(x, y, .91), (x, y, .86 + h)], .134, "awning", 10)
+    for z in (.29, .36, .43):
+        p.box((.25, .12, z), (1.22, .4, .065), "wood")
+    return p.build()
+
+
+def repairs():
+    """Rolls of roofing felt, a tar pail and boards over a fresh patch."""
+    p = Part("roof_repair")
+    p.box((0, 0, .024), (2.5, 1.34, .055), "iron")
+    for x in (-.92, -.57):
+        p.tube([(x, -.55, .22), (x, .55, .22)], .17, "lead", 12)
+        p.tube([(x, -.57, .22), (x, .57, .22)], .06, "wood", 8)
+    p.tube([(.68, .28, .05), (.68, .28, .42)], [.15, .19], "lead", 12)
+    p.tube([(.68, .28, .42), (.68, .28, .43)], .17, "iron", 12)
+    p.tube([(.49, .28, .38), (.58, .28, .61), (.78, .28, .61), (.87, .28, .38)], .014, "iron", 5)
+    for i in range(3):
+        p.box((.43, -.52 + i * .18, .08), (1.48, .17, .06), "wood")
+    return p.build()
+
+
+def loft():
+    p = Part("roof_loft")
+    for x in (-.88, .88):
+        for y in (-.35, .35):
+            p.box((x, y, .39), (.1, .1, .8), "wood")
+        p.beam((x, -.35, .06), (x, .35, .8), .07, "wood")
+    p.box((0, 0, 1.22), (2, .9, 1.05), "wood")
+    for z in (.86, 1.35):
+        p.box((0, -.55, z), (2.14, .38, .055), "wood")
+        for x in (-.72, -.24, .24, .72):
+            p.box((x, -.46, z + .15), (.24, .03, .26), "iron")
+            p.box((x, -.48, z + .32), (.32, .08, .04), "lead")
+    for s in (-1, 1):
+        p.at(0, s * .3, 1.91, rx=-s * .53)
+        p.box((0, 0, 0), (2.24, .75, .085), "lead")
+    p.at()
+    for x in (-1, 1):
+        p.add([(x, -.5, 1.72), (x, .5, 1.72), (x, 0, 2.08)], [(0, 1, 2) if x > 0 else (2, 1, 0)], "wood")
+    return p.build()
+
+
+def garden():
+    from city import leaves
+    p = Part("roof_garden")
+    rng = random.Random(4)
+    for x, y in ((-.68, .26), (.56, .28), (-.33, -.48)):
+        for s in (-1, 1):
+            p.box((x + s * .54, y, .22), (.05, .62, .44), "wood")
+            for i in range(3):
+                p.box((x, y + s * .32, .08 + i * .145), (1.14, .05, .125), "wood")
+        p.box((x, y, .37), (1.06, .6, .04), "iron")
+        for dx in (-.32, 0, .32):
+            leaves(p, (x + dx, y, .53), (.2, .21, .16), 18, "leaf", rng, .16)
+    return p.build()
+
+
+def washing():
+    p = Part("roof_wash")
+    for x in (-1.32, 1.32):
+        p.box((x, 0, .12), (.34, .34, .24), "house_coping")
+        p.beam((x, 0, .2), (x, 0, 2), .07, "wood")
+    p.tube([(-1.32, 0, 1.94), (0, 0, 1.81), (1.32, 0, 1.94)], .016, "lead", 5)
+    for i, mat in enumerate(("awning", "house_coping", "hill_shutter", "house_coping")):
+        x = (i - 1.5) * .62
+        high = 1.81 + abs(x) * .1
+        for s in (-1, 1):
+            p.box((x + s * .21, 0, high), (.034, .07, .14), "wood")
+        for s in (-1, 1):
+            p.at(x, 0, high, rz=math.copysign(.1, x), rx=.14 * s)
+            p.box((0, 0, -.42), (.55, .02, .88), mat)
+    return p.build()
+
+
+def gallery():
+    """Fire escape along a pair of upper floors. Doors open onto both landings."""
+    p = Part("mill_gallery")
+    for s in (-1, 1):
+        x, z = s * 3.12, 1.6 + s * 1.6
+        p.box((x, -.61, z - .09), (1.44, 1.28, .18), "lead")
+        p.box((x, -.14, z + 1.12), (1.42, .28, 2.28), "iron")
+        p.box((x, -.295, z + 1.08), (1.2, .06, 2.16), "awning")
+        p.box((x, -.34, z + 1.52), (.8, .05, .64), "skylight")
+        for dx in (-.64, .64):
+            p.beam((x + dx, 0, z - 1.15), (x + dx, -1.17, z - .12), .1, "iron")
+            p.beam((x + dx, -1.21, z), (x + dx, -1.21, z + 1.1), .065, "iron")
+        for h in (.56, 1.08):
+            p.beam((x - .72, -1.21, z + h), (x + .72, -1.21, z + h), .055, "iron")
+            p.beam((x + s * .68, 0, z + h), (x + s * .68, -1.21, z + h), .055, "iron")
+    for i in range(16):
+        p.box((-2.25 + i * .3, -.62, .2 * i + .12), (.34, 1.18, .08), "lead")
+    for y in (-.1, -1.17):
+        p.beam((-2.46, y, -.12), (2.46, y, 3.16), .19, "iron")
+    for h in (.56, 1.08):
+        p.beam((-2.48, -1.21, h), (2.48, -1.21, 3.2 + h), .06, "iron")
+    for i in range(1, 4):
+        p.box(((i - 2) * 1.2, -1.21, .8 * i + .5), (.065, .065, 1.22), "iron")
+    return p.build()
+
+
+def hoist():
+    p = Part("mill_hoist")
+    for x in (-1.43, 1.43):
+        p.beam((x, 0, 2.58), (x, -1.18, 3.47), .1, "iron")
+        p.beam((x, 0, 3.65), (x, -1.36, 3.45), .13, "iron")
+        p.box((x, -.25, .38), (.16, .5, .76), "wood")
+    p.at(0, -.68, 3.61, rx=.15)
+    p.box((0, 0, 0), (3.24, 1.5, .09), "lead")
+    for i in range(-4, 5):
+        p.box((i * .35, 0, .055), (.025, 1.5, .045), "iron")
+    p.at()
+    p.beam((0, 0, 4.2), (0, -1.87, 4.2), .19, "iron")
+    p.beam((0, 0, 5.2), (0, -1.76, 4.26), .08, "iron")
+    p.tube([(-.11, -1.71, 4), (.11, -1.71, 4)], .18, "awning", 10)
+    p.tube([(0, -1.78, 4), (0, -1.78, 3.24), (0, -1.9, 3.16), (0, -1.98, 3.27)], .028, "iron", 5)
+    return p.build()
+
+
+def chair():
+    """A slatted chair and a pot of herbs."""
+    from city import leaves
+    p = Part("roof_chair")
+    for x in (-.25, .25):
+        p.beam((x, -.24, 0), (x, -.24, .63), .06, "wood")
+        p.beam((x, .19, 0), (x, .31, .99), .06, "wood")
+        p.beam((x, -.28, .64), (x, .26, .64), .065, "wood")
+    for i in range(5):
+        p.box((0, -.24 + .11 * i, .43), (.58, .095, .055), "wood")
+    for i in range(3):
+        p.box((0, .255 + i * .014, .71 + .11 * i), (.58, .055, .095), "hill_shutter")
+    p.tube([(.59, 0, 0), (.59, 0, .28)], [.12, .17], "clay", 10)
+    leaves(p, (.59, 0, .41), (.22, .22, .22), 32, "leaf", random.Random(7), .14)
+    return p.build()
+
+
+def service_door():
+    """Ribbed steel doors to a roof plant room, with a louvred intake."""
+    p = Part("roof_service")
+    p.box((0, -.05, 1.18), (2.06, .22, 2.36), "iron")
+    for s in (-1, 1):
+        p.box((s * .475, -.16, 1.14), (.93, .08, 2.22), "door_red")
+        for x in (.23, .46, .69):
+            p.box((s * x, -.208, .78), (.035, .035, 1.4), "door_red")
+        p.box((s * .475, -.21, 1.81), (.7, .06, .5), "iron")
+        for i in range(5):
+            p.box((s * .475, -.25, 1.62 + i * .09), (.68, .07, .035), "lead")
+        for z in (.25, 1.12, 2):
+            p.box((s * .91, -.22, z), (.2, .05, .075), "iron")
+        p.tube([(s * .1, -.18, .88), (s * .1, -.29, .88), (s * .1, -.29, 1.2), (s * .1, -.18, 1.2)], .024, "lead", 6)
+    p.box((0, -.22, 2.4), (2.3, .56, .09), "lead")
+    p.box((0, -.22, .035), (2.12, .55, .07), "lead")
+    return p.build()
+
+
 MODELS = {
+    "roof-service": service_door,
+    "roof-chair": chair,
+    "mill-gallery": gallery, "mill-hoist": hoist,
+    "roof-bench": bench, "roof-repair": repairs, "roof-loft": loft, "roof-garden": garden, "roof-wash": washing,
     "house-pipes": lambda: pipes(False),
     "house-pipes-top": lambda: pipes(True),
     "house-lamp": door_lamp,

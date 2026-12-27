@@ -148,6 +148,12 @@ export function streets({ build, mark, put, light, pool, lamps, solid, trim, spo
     trim("nosing", boxAt(-2.5, top + 0.005, z + 0.2, 5, 0.045, 0.07));
     for (const x of [-5.2, 0.2]) build("stone_house", boxAt(x, top + 0.35, z, 0.4, 2.45 - i * 0.2, 0.4));
   }
+  // Recessed lamps throw light across the treads under the viaduct.
+  for (const [x, y, z] of [[-5, STREET - .35, -78.6], [0, STREET - 1.15, -77]]) {
+    trim("lamp", boxAt(x, y, z, .05, .12, .28));
+    light(x + Math.sign(-2.5 - x) * .25, y, z, 3.2, AMBER, .42);
+    pool(-2.5, y + .5, z, 3.6, AMBER, .45);
+  }
   for (const [lx, ly, lz, dir] of [[-5.6, GROUND, -75.4, 0], [0.6, STREET, -80.4, Math.PI]] as const) {
     put("street-lamp", { x: lx, y: ly, z: lz, turn: dir });
     light(lx + (dir ? -0.9 : 0.9), ly + 4.84, lz, 14, AMBER, 1.0);
