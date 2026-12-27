@@ -796,6 +796,10 @@ ${LEAVES}  #ifndef NO_DISCARD
 #elif KIND == 15 // sand that the tide has left in ripples
   float bend15 = fbm(vWorld * .35) * 9. + noise(vWorld * 1.7) * 1.6, wave15 = vWorld.z * 13. + vWorld.x * 3.5 + bend15 * 2.;
   float fade15 = smoothstep(55., 12., length(vViewPosition)) * smoothstep(.25, .6, noise(vWorld * .22 + 9.));
+  // The current turns the ripples from bank to bank, two sets meet and fork, and in between the mud lies smooth.
+  float turn15 = fbm(vec3(vWorld.xz * .11, 31.)), calm15 = fbm(vec3(vWorld.xz * .34, 37.));
+  wave15 += (turn15 - .5) * 46. + 1.9 * sin(vWorld.x * 2.3 + bend15) * smoothstep(.46, .6, turn15);
+  fade15 *= mix(.12, 1.25, smoothstep(.38, .58, calm15));
   bumpN = normalize(bumpN + vec3(.26, 0., .97) * cos(wave15) * .17 * fade15);
   diffuseColor.rgb *= (1. + .13 * sin(wave15) * fade15) * (.72 + .56 * fbm(vWorld * .9 + 5.));
   float near15 = smoothstep(12., 3., away_), grain15 = noise(vWorld * 90.), shell15 = hash(floor(vWorld * vec3(24., 0., 24.)) + 3.);
