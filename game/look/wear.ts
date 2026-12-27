@@ -60,7 +60,7 @@ export function buildWear({ solid, marks, spots, vents, rounds }: Tools) {
       const wheel = (t: number) => at(side * .78 + .32 * Math.sin((cx + cz + t) * .18), t);
       for (let t = -half; t < half; t += 3) {
         const p = wheel(t), q = wheel(Math.min(t + 3, half));
-        stroke(FEET, p, q, .62, 150 + 100 * noise(p.x * .2, p.z * .2));
+        stroke(FEET, p, q, .62, 185 + 70 * noise(p.x * .2, p.z * .2));
         stroke(WATER, p, q, .46, 100);
       }
       const end = at(0, side * half);
@@ -83,22 +83,25 @@ export function buildWear({ solid, marks, spots, vents, rounds }: Tools) {
   for (const at of grates) stroke(WATER, at, at, 1.5, 229);
 
   // Splashes and what the wind carries settle at the foot of whatever stands on the ground, most on the side away from the sea.
+  // Around a pier it lies in a ring. People sweep and walk along a house, so only a narrow strip stays, and in places none.
   const decks = solid.filter(({ surface }) => surface === "terrace");
   for (const { center, half, turn, surface } of [...route, ...solid]) {
     if (surface === "rock" || surface === "sand" || surface === "hillside" || SURFACES[surface]?.trodden) continue;
     const foot = center.y - half.y, head = center.y + half.y;
     const floor = [GROUND, STREET, ...decks.filter((d) => Math.abs(d.center.x - center.x) < d.half.x && Math.abs(d.center.z - center.z) < d.half.z).map((d) => d.center.y + d.half.y)]
-      .find((y) => foot < y + .3 && foot > y - 4 && head > y + .4);
+      .find((y) => foot < y + .3 && head > y + .4);
     if (floor === undefined) continue;
     const at = (a: number, b: number) => new Vector3(a, 0, b).applyQuaternion(turn).add(center).setY(floor);
     const [u, v] = [half.x, half.z];
     for (const [a, b] of [[at(u, -v), at(u, v)], [at(-u, v), at(u, v)], [at(-u, -v), at(-u, v)], [at(-u, -v), at(u, -v)]]) {
       const lee = a.clone().add(b).multiplyScalar(.5).sub(center).setY(0).normalize().dot(LEE);
-      const wide = Math.min(1.2, .3 + .52 * Math.min(u, v)) * (1 + .3 * lee);
+      const house = Math.min(u, v) > 2.5;
+      const wide = (house ? .5 : Math.min(1.2, .3 + .52 * Math.min(u, v))) * (1 + .3 * lee);
       const count = Math.ceil(a.distanceTo(b) / 1.6);
       for (let i = 0; i < count; i++) {
         const p = a.clone().lerp(b, i / count), q = a.clone().lerp(b, (i + 1) / count);
-        stroke(SILT, p, q, wide * (.6 + .7 * noise(p.x * .4, p.z * .4)), 165 + 60 * lee);
+        const load = noise(p.x * .4, p.z * .4);
+        stroke(SILT, p, q, wide * (.6 + .7 * load), house ? 250 * load * load + 50 * lee : 165 + 60 * lee);
       }
       stroke(WATER, a, b, wide * 1.25, 122);
     }
@@ -110,6 +113,12 @@ export function buildWear({ solid, marks, spots, vents, rounds }: Tools) {
     if ((surface === "stair" && Math.abs(turn.x) > .03) || surface === "bridge") {
       const a = surface === "bridge" ? half.x : 0, b = a ? 0 : half.z + 1;
       stroke(FEET, at(-a, -b), at(a, b), 1.3, 200);
+      // Nobody walks along the sides of a stair, so the dirt stays there.
+      if (b) for (const s of [-1, 1]) {
+        const side = s * (half.x - .15);
+        stroke(SILT, at(side, -b), at(side, b), .75, 215);
+        stroke(WATER, at(side, -b), at(side, b), .6, 120);
+      }
     }
     if (surface === "terrace" || surface === "pavement" || surface === "fan_flags") {
       const lip = surface === "pavement" ? .34 : 0;

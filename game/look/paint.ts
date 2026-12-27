@@ -400,7 +400,7 @@ float roof = roofed(vWorld + worldFlat * .4), falling = uRain * (1. - roof), wet
     float lime31 = smoothstep(.56, .70, noise(vec3(along * 17., flatN.y * .6, 21.)) + .25 * leak31) * smoothstep(.3, -.6, flatN.y) * leak31;
     bool below31 = vWorld.y < 0.;
     diffuseColor.rgb = mix(diffuseColor.rgb, below31 ? vec3(.034, .031, .029) : vec3(.20, .175, .135), min(.86, dust31 * (below31 ? .95 : .55)));
-    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.135, .056, .021) * (.6 + .8 * run31), weep31 * .85);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.120, .054, .023) * (.25 + 1.5 * noise(vSpot * vec3(47., 19., 47.))), weep31 * .85);
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.40, .385, .34), lime31 * .7);
     roughHere += .5 * max(max(dust31, weep31), lime31);
   }
@@ -438,8 +438,8 @@ vec2 wearDx = dFdx(vWorld.xz), wearDz = dFdy(vWorld.xz);
     float work = below_ ? smoothstep(.2, .6, ragged.a) : 0.;
     pool = smoothstep(.33, .52, ragged.b + .12 * (min(1., wetness) - .5)) * (1. - .7 * silt) * underfoot;
     // Wheels and feet polish the stone pale and pack the joints with dust. Where nobody goes it stays dark, with moss in the joints.
-    vec3 grown = diffuseColor.rgb * mix(below_ ? vec3(.76, .77, .73) : vec3(.90, .89, .84), vec3(below_ ? 1.42 : 1.22), trod);
-    grown /= mix(vec3(1.), max(tone, vec3(.25)), .35 * trod);
+    vec3 grown = diffuseColor.rgb * mix(below_ ? vec3(.76, .77, .73) : vec3(.90, .89, .84), vec3(below_ ? 1.6 : 1.22), trod);
+    grown /= mix(vec3(1.), max(tone, vec3(.25)), .45 * trod);
     grown = mix(grown, below_ ? vec3(.036, .050, .017) : vec3(.085, .096, .040), (below_ ? .85 : .5) * joint_ * (1. - trod) * (.3 + .7 * smoothstep(.02, .4, max(ragged.b, ragged.r))));
     // Silt dries to a crust with grit in it. Coal dust makes it black.
     vec3 mud = (below_ ? vec3(.083, .069, .051) : vec3(.27, .235, .165)) * (.3 + 1.2 * grit + .5 * edge);
@@ -454,15 +454,16 @@ vec2 wearDx = dFdx(vWorld.xz), wearDz = dFdy(vWorld.xz);
       vec4 east = wearAt(vWorld + vec3(.12, 0., 0.), wearDx, wearDz), south = wearAt(vWorld + vec3(0., 0., .12), wearDx, wearDz);
       bumpN = normalize(bumpN + vec3(wear.r - east.r, 0., wear.r - south.r) * 1.5 * silt + (vec3(grit, 0., noise(vec3(g_ * 47., 9.))) - .5) * .5 * silt * smoothstep(22., 9., away_));
     }
-    // Leaves above, and leaves, straw and paper below, gather where the wind and the water drop them.
+    // Leaves above, and leaves and straw below, gather where the wind and the water drop them.
     if (silt > .1 && away_ < 26.) for (float layer_ = 0.; layer_ < 2.; layer_++) {
       vec2 q_ = mat2(.8, .6, -.6, .8) * g_ * (5.2 + 2.3 * layer_) + 9. * layer_; vec3 id_ = vec3(floor(q_), 61. + layer_);
       float s_ = hash(id_), a_ = s_ * 251.;
       if (s_ > 1. - silt * (below_ ? .3 : .4)) {
         vec2 b_ = mat2(cos(a_), sin(a_), -sin(a_), cos(a_)) * (fract(q_) - .5);
         float kind_ = fract(s_ * 733.);
-        float out_ = below_ && kind_ < .72 ? (kind_ < .64 ? max(abs(b_.x) - .42, abs(b_.y) * 9. - .2) : max(abs(b_.x) - .3 + .07 * sin(b_.y * 31. + a_), abs(b_.y + .22 * b_.x) - .2 + .05 * sin(b_.x * 23. + a_ * 3.))) : length(b_ * vec2(1., 2.2 + 3. * abs(b_.x))) - .33;
-        vec3 what_ = below_ && kind_ < .72 ? (kind_ < .64 ? vec3(.15, .112, .055) : vec3(.125, .110, .085)) : mix(vec3(.17, .078, .024), vec3(.105, .092, .032), fract(kind_ * 17.)) * (below_ ? .7 : 1.4);
+        bool straw_ = below_ && kind_ < .64;
+        float out_ = straw_ ? max(abs(b_.x) - .42, abs(b_.y) * 9. - .2) : length(b_ * vec2(1., 2.2 + 3. * abs(b_.x))) - .33;
+        vec3 what_ = straw_ ? vec3(.15, .112, .055) : mix(vec3(.17, .078, .024), vec3(.105, .092, .032), fract(kind_ * 17.)) * (below_ ? .7 : 1.4);
         grown = mix(grown, what_ * (.8 + .4 * smoothstep(.0, .04, abs(b_.y))), smoothstep(.02 + soft_ * 3., -.02, out_) * smoothstep(26., 14., away_));
       }
     }
@@ -982,6 +983,19 @@ ${SLATES}
 // Where a wall meets the ground, rain splashes dirt up on it, moss holds on to the damp, and a dark joint is left.
 #if !defined(OWN_SPACE) && !defined(HELD) && !defined(GLASS) && KIND != 7 && KIND != 8 && KIND != 15 && KIND != 17 && KIND != 19 && KIND != 20 && KIND != 21 && KIND != 30 && KIND != 31
   float wall_ = (1. - smoothstep(.3, .6, abs(flatN.y))) * smoothstep(60., 35., away_) * step(glowing, .01);
+  #ifdef TRODDEN
+  const float ledge_ = 0.;
+  #else
+  float ledge_ = smoothstep(.6, .9, flatN.y) * smoothstep(60., 35., away_) * step(glowing, .01);
+  #endif
+  if (ledge_ > 0. && vWorld.y < 0.) {
+    // Low ledges, such as the plinth of a pier, hold what the wind and the wheels throw up.
+    float over_ = overGround(vWorld);
+    vec4 foot_ = wearAt(vWorld, wearDx, wearDz);
+    float lies_ = ledge_ * smoothstep(1.3, .5, over_) * smoothstep(-.2, .1, over_) * smoothstep(.25, .62, noise(vSpot * 2.1) * .5 + noise(vSpot * 19.) * .25 + .5 * foot_.r);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.066, .056, .042) * (.5 + noise(vSpot * 53.)), lies_ * .82);
+    roughHere = mix(roughHere, .95, lies_);
+  }
   if (wall_ > 0.) {
     float over_ = overGround(vWorld + worldFlat * .45);
     if (over_ > -.3 && over_ < 1.2) {

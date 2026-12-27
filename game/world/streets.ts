@@ -159,7 +159,7 @@ export function streets({ build, mark, put, light, pool, lamps, solid, trim, spo
   const ramp = part("stair", -2.5, STREET - 1, -78, 5, 0.4, Math.hypot(4, 2), Math.atan(0.5))(new Matrix4());
   ramp.center.add(new Vector3(0, -0.2, 0).applyQuaternion(ramp.turn));
   solid.push(ramp);
-  for (const [y, z] of [[STREET, -80.75], [GROUND, -75.25]]) trim("slab", boxAt(-2.5, y + 0.012, z, 5, 0.1, 1.5));
+  for (const [y, z] of [[STREET, -80.75], [GROUND, -75.25]]) trim("kerb", boxAt(-2.5, y + 0.012, z, 5, 0.1, 1.5));
   for (let i = 0; i < 10; i++) {
     const top = STREET - i * 0.2, z = -79.8 + i * 0.4;
     trim("slab", boxAt(-2.5, top, z, 5, 2.1 - i * 0.2, 0.4));
