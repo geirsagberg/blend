@@ -379,7 +379,14 @@ vec3 glowColor = diffuse;
 #if KIND == 7 || KIND == 21
 float roof = 0., falling = 0., wetness = max(uWet, uSoaked);
 #else
-float roof = roofed(vWorld + worldFlat * .4), falling = uRain * (1. - roof), wetness = max(uWet * (1. - .85 * roof), uSoaked);
+#ifdef TRODDEN
+// The wind drives rain in under the edge of what is overhead, so the dry ground has a ragged border.
+vec3 blown = (noise(vWorld * 1.3) * .7 + noise(vWorld * 5.1) * .3 - .5) * vec3(2.6, 0., 1.9);
+float roof = .5 * (roofed(vWorld + worldFlat * .4 + blown) + roofed(vWorld + worldFlat * .4 + blown * .4 + vec3(.35, 0., .35)));
+#else
+float roof = roofed(vWorld + worldFlat * .4);
+#endif
+float falling = uRain * (1. - roof), wetness = max(uWet * (1. - .85 * roof), uSoaked);
 #endif
 
 // Age: broad patches, streaks that run down from ledges, and rust where paint has let go.
@@ -431,28 +438,31 @@ vec2 wearDx = dFdx(vWorld.xz), wearDz = dFdy(vWorld.xz);
     wear = wearAt(vWorld, wearDx, wearDz);
     float grit = away_ > 30. || max(wear.r, wear.a) < .05 ? .5 : noise(vec3(g_ * 47., 4.)) * .5 + noise(vec3(g_ * 113., 2.)) * .5;
     float edge = max(max(wear.r, wear.g), max(wear.b, wear.a)) < .004 ? 0. : noise(vec3(g_ * 3.2, 7.)) * .6 + noise(vec3(g_ * 17., 4.)) * .4 - .5;
-    float joint_ = max(smoothstep(.88, .34, dot(tone, vec3(.33))), smoothstep(.985, .9, flatN.y));
+    float joint_ = max(smoothstep(.88, .34, dot(tone, vec3(.33))), smoothstep(.93, .8, flatN.y));
     vec4 ragged = wear + edge * min(vec4(1.), wear * 4.) * vec4(.42, .55, .41, .5);
     float trod = smoothstep(.12, .7, ragged.g) * (1. - .35 * joint_);
-    float silt = smoothstep(.2, .62, ragged.r) * (1. - .8 * trod);
+    // Silt fills the joints first and then closes over the stones, so its border follows the paving.
+    float silt = smoothstep(.40, .52, ragged.r + .22 * joint_ - .1) * (1. - .85 * trod);
     float work = below_ ? smoothstep(.2, .6, ragged.a) : 0.;
-    pool = smoothstep(.33, .52, ragged.b + .12 * (min(1., wetness) - .5)) * (1. - .7 * silt) * underfoot;
+    // Water stands first where the map leads it. The harder it rains, the higher it rises over the low ground around.
+    float rise = min(1., wetness);
+    pool = smoothstep(.48, .60, fbm(vec3(g_ * .21, 2.)) + mix(-.36, .05, rise) + .42 * ragged.b - .10 * silt) * underfoot;
     // Wheels and feet polish the stone pale and pack the joints with dust. Where nobody goes it stays dark, with moss in the joints.
     vec3 grown = diffuseColor.rgb * mix(below_ ? vec3(.76, .77, .73) : vec3(.90, .89, .84), vec3(below_ ? 1.48 : 1.22), trod);
     grown /= mix(vec3(1.), max(tone, vec3(.25)), .45 * trod);
     grown = mix(grown, below_ ? vec3(.036, .050, .017) : vec3(.085, .096, .040), (below_ ? .85 : .5) * joint_ * (1. - trod) * (.3 + .7 * smoothstep(.02, .4, max(ragged.b, ragged.r))));
     // Silt dries to a crust with grit in it. Coal dust makes it black.
-    vec3 mud = (below_ ? vec3(.083, .069, .051) : vec3(.27, .235, .165)) * (.3 + 1.2 * grit + .5 * edge);
+    vec3 mud = (below_ ? vec3(.058, .053, .046) : vec3(.25, .225, .175)) * (.35 + 1.1 * grit + .5 * edge);
     if (below_) mud *= mix(1., .4, smoothstep(.58, .72, grit));
     grown = mix(grown, mud, silt * .9);
     grown = mix(grown, below_ ? vec3(.017, .016, .015) * (.6 + grit) : grown, work * (.72 + .2 * silt));
-    dull = max(silt, .8 * joint_) * underfoot;
+    dull = max(silt, .8 * joint_ * (1. - .7 * rise)) * underfoot;
     roughHere = mix(roughHere, .93, dull);
     roughHere += underfoot * (-.3 * work * (1. - silt) - .16 * trod);
     bumpN = normalize(mix(bumpN, flatN, .5 * underfoot * max(trod, silt)));
     if (silt > 0. && away_ < 22.) {
       vec4 east = wearAt(vWorld + vec3(.12, 0., 0.), wearDx, wearDz), south = wearAt(vWorld + vec3(0., 0., .12), wearDx, wearDz);
-      bumpN = normalize(bumpN + vec3(wear.r - east.r, 0., wear.r - south.r) * 1.5 * silt + (vec3(grit, 0., noise(vec3(g_ * 47., 9.))) - .5) * mix(.5, .12, min(1., wetness)) * silt * smoothstep(22., 9., away_));
+      bumpN = normalize(bumpN + vec3(wear.r - east.r, 0., wear.r - south.r) * 3. * silt + (vec3(grit, 0., noise(vec3(g_ * 47., 9.))) - .5) * mix(.6, .3, rise) * silt * smoothstep(22., 9., away_));
     }
     // Leaves above, and leaves and straw below, gather where the wind and the water drop them.
     if (silt > .1 && away_ < 26.) for (float layer_ = 0.; layer_ < 2.; layer_++) {
@@ -993,12 +1003,12 @@ ${SLATES}
     float over_ = overGround(vWorld);
     vec4 foot_ = wearAt(vWorld, wearDx, wearDz);
     float lies_ = ledge_ * smoothstep(1.3, .5, over_) * smoothstep(-.2, .1, over_) * smoothstep(.25, .62, noise(vSpot * 2.1) * .5 + noise(vSpot * 19.) * .25 + .5 * foot_.r);
-    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.066, .056, .042) * (.5 + noise(vSpot * 53.)), lies_ * .82);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.052, .047, .040) * (.5 + noise(vSpot * 53.)), lies_ * .82);
     roughHere = mix(roughHere, .95, lies_);
   }
   if (wall_ > 0.) {
     float over_ = overGround(vWorld + worldFlat * .45);
-    if (over_ > -.3 && over_ < 1.2) {
+    if (over_ > -.3 && over_ < 1.5) {
       // What lies on the ground beside it climbs the wall. The map ends between the two cities, where the damp is even.
       vec3 beside_ = vWorld + worldFlat * .3;
       vec4 foot_ = charted(beside_) ? wearAt(beside_, wearDx, wearDz) : vec4(.45, 0., .4, 0.);
@@ -1007,11 +1017,14 @@ ${SLATES}
       float splash_ = smoothstep(1., .1, high_ / (.12 + .85 * foot_.r + .3 * foot_.b) + .9 * rag_) * smoothstep(0., .25, foot_.r + foot_.b);
       float moss_ = smoothstep(.7, .1, high_ / (.1 + .5 * foot_.b) + 1.2 * rag_) * smoothstep(.2, .5, foot_.b) * (1. - foot_.g);
       float crust_ = smoothstep(.16, .02, high_ - .22 * foot_.r * (1. + rag_) + .05) * smoothstep(.1, .5, foot_.r) * (1. - .7 * foot_.g);
-      vec3 mud_ = below_ ? vec3(.083, .069, .051) : vec3(.27, .235, .165);
+      vec3 mud_ = below_ ? vec3(.058, .053, .046) : vec3(.27, .235, .165);
       diffuseColor.rgb *= mix(vec3(1.), below_ ? vec3(.46, .42, .35) : vec3(.66, .58, .46), splash_ * wall_ * .85);
       diffuseColor.rgb = mix(diffuseColor.rgb, below_ ? vec3(.034, .044, .017) : vec3(.080, .092, .034), moss_ * wall_ * .7);
       diffuseColor.rgb = mix(diffuseColor.rgb, mud_ * (.75 + .6 * rag_), crust_ * wall_ * .85);
       diffuseColor.rgb *= 1. - .55 * wall_ * foot_.a * step(vWorld.y, 0.) * smoothstep(.9, .1, high_ + .8 * rag_);
+      // Where many pass close to a wall or a corner, their hands and shoulders leave it dark and smooth.
+      float rub_ = smoothstep(.32, .08, abs(over_ - 1.08 + .3 * rag_)) * smoothstep(.45, .8, foot_.g) * smoothstep(-.25, .1, rag_) * wall_;
+      diffuseColor.rgb *= 1. - .4 * rub_; roughHere -= .2 * rub_;
       float dirty_ = max(max(splash_ * .5, moss_), crust_) * wall_;
       #ifdef HANDLED
         // Boots scuff a door along its foot, and hands leave it dark and smooth around the latch.
@@ -1084,8 +1097,8 @@ ${SLATES}
     }
     wetHere = KIND == 4 || KIND == 7 || KIND == 20 || KIND == 21 || KIND == 31 ? 0. : level * max(pooled * .8, min(1., wetness) * mix(mix(.12, .25, uOpen), 1., standing));
     #if defined(TRODDEN) || KIND == 28
-      // Silt and moss drink the rain and stay dull.
-      wetHere *= 1. - .75 * dull; roughHere = mix(roughHere, .92, .85 * dull * (1. - standing));
+      // Silt and moss drink the rain. They darken and get a soft gloss, but mirror nothing.
+      wetHere *= 1. - .75 * dull * (1. - standing); roughHere = mix(roughHere, mix(.93, .62, damp), .85 * dull * (1. - standing));
     #endif
     #if KIND == 15
       wetHere *= mix(.05, 1., standing); roughHere = mix(max(roughHere, .62), roughHere, standing);

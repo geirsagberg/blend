@@ -54,8 +54,8 @@ export function buildWear({ solid, marks, spots, vents, rounds }: Tools) {
     const across = width > depth, half = Math.max(width, depth) / 2, edge = Math.min(width, depth) / 2 - .2;
     const at = (s: number, t: number) => new Vector3(cx + (across ? t : s), GROUND, cz + (across ? s : t));
     for (const side of [-1, 1]) {
-      const a = at(side * (edge - .2), .4 - half), b = at(side * (edge - .2), half - .4);
-      bank(a, b, .85);
+      const a = at(side * edge, .4 - half), b = at(side * edge, half - .4);
+      bank(a, b, .6);
       stroke(WATER, a, b, .83, 125);
       const wheel = (t: number) => at(side * .78 + .32 * Math.sin((cx + cz + t) * .18), t);
       for (let t = -half; t < half; t += 3) {
@@ -122,18 +122,26 @@ export function buildWear({ solid, marks, spots, vents, rounds }: Tools) {
       }
     }
     if (surface === "terrace" || surface === "pavement" || surface === "fan_flags") {
-      const lip = surface === "pavement" ? .34 : 0;
+      const lip = surface === "pavement" ? .42 : 0;
       for (const s of [-1, 1]) {
         const u = s * (half.x + lip), v = s * (half.z + lip);
         for (const [a, b] of [[at(u, -half.z), at(u, half.z)], [at(-half.x, v), at(half.x, v)]]) {
           a.y = b.y = head;
-          bank(a, b, lip ? .75 : .6);
+          bank(a, b, lip ? .55 : .6);
           stroke(WATER, a, b, .79, 120);
           if (surface === "terrace") stroke(WATER, a.setY(GROUND), b.setY(GROUND), .87, 154);
         }
       }
     }
     if (surface === "terrace") stroke(FEET, at(0, -half.z), at(0, half.z), 2, 143);
+    // On a pavement people keep to the middle, and step up and down over the curb.
+    if (surface === "pavement") for (const [inside, wide, strength] of [[.75, .75, 165], [-.05, .36, 215]]) {
+      const [u, v] = [half.x - inside, half.z - inside], y = head;
+      for (const s of [-1, 1]) {
+        stroke(FEET, at(s * u, -v).setY(y), at(s * u, v).setY(y), wide, strength);
+        stroke(FEET, at(-u, s * v).setY(y), at(u, s * v).setY(y), wide, strength);
+      }
+    }
   }
 
   for (const { from, to, wide } of rounds) stroke(FEET, from, to, wide + .45, 166);

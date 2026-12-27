@@ -36,7 +36,8 @@ test("Silt lies against the foot of a railway pier, and less of it out on the op
 
 test("Wheels leave two tracks with a rougher crown between them", () => {
   const along = Array.from({ length: 40 }, (_, i) => -390 + i);
-  const across = (x: number) => along.reduce((sum, z) => sum + at(x, z).traffic, 0) / along.length;
+  // The middle value, since footpaths cross the lane here and there.
+  const across = (x: number) => along.map((z) => at(x, z).traffic).sort((a, b) => a - b)[along.length / 2];
   const crown = across(-90), left = Math.max(...[-91.4, -91.1, -90.8, -90.5].map(across)), right = Math.max(...[-89.5, -89.2, -88.9, -88.6].map(across));
   expect(left).toBeGreaterThan(crown + 40);
   expect(right).toBeGreaterThan(crown + 40);
