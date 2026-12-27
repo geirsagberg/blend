@@ -130,7 +130,7 @@ export function swell(chart: Survey) {
     across, along, open,
     // Shallow sand, where the waves line up and break, and steep rock and walls, which throw them back.
     beach: soften(Float32Array.from(deep, (d) => 1 - smoothstep(d, 1, 5))),
-    wall: soften(Float32Array.from(shore, (far, i) => smoothstep(-far, -26, -3) * smoothstep(deep[i], 1, 4) * open[i])),
+    wall: soften(Float32Array.from(WAVES.each((x, z, i) => (inDuct(x, z) ? 0 : smoothstep(-shore[i], -26, -3) * smoothstep(deep[i], 1, 4) * open[i])))),
   };
 }
 
