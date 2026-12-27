@@ -1,6 +1,6 @@
 # Graft Quay
 
-A rooftop nursery ships mature orange trees across Saltcourt. Pim can run off the loading ramp, catch the rail under the passing freight deck and swing to the next terrace.
+[The site study](site/README.md) puts the nursery across a gap from the orchard. Seedream 5.5 sets the direction. GPT Image 2.6 Sunburst and Nano Banana 3 provide additional references for the airship.
 
 [Compare the paintings](https://geirsagberg.github.io/blend/compare/#graft-quay). Each is a single attempt with the same text and no reference. The Leonardo requests use no style preset and turn prompt enhancement off wherever the model offers it. The Codex tool takes the same text but does not identify the exact model in the output. Each Flare and Sunburst pair uses high quality at the same size (1648 × 928 for 2.5, 1792 × 1008 for 2.6).
 
