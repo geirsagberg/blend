@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { SunLight } from "three/addons/lights/SunLight.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { FXAAShader } from "three/addons/shaders/FXAAShader.js";
+import { raycast } from "../movement/solid";
 import { QUAY, STEAM, WATER } from "../world/level";
 import { SHADOW_LAYER } from "../world/models";
 import { AIR, LAMPS, direction } from "./air";
@@ -128,7 +129,7 @@ void main() {
 /** Puts the air into the lit world and lays reflections on wet ground. */
 const COMPOSE = /* glsl */ `
 precision highp float; in vec2 vUv; out vec4 c;
-uniform sampler2D uColor, uSteamed, uShade; uniform vec4 uLamp[${LAMPS}]; uniform vec3 uLampColor[${LAMPS}]; uniform float uLampPower, uWet, uDisc, uMist;
+uniform sampler2D uColor, uSteamed, uShade; uniform vec4 uLamp[${LAMPS}]; uniform vec3 uLampColor[${LAMPS}]; uniform float uLampPower, uWet, uDisc, uMist, uIndoors;
 ${AIR}${ROOFS}${SKY}${VIEW}
 /** What a wet surface shows: the scene upside down, found by walking along the reflected ray. */
 vec4 mirrored(vec3 p, vec3 r, float jitter) {
@@ -195,7 +196,7 @@ void main() {
     // Haze is thicker low down.
     float low = exp(-max(0., min(p.y, uEye.y) - STREET) / 60.);
     float far = 1. - exp(-pow(max(0., dist - uVeil.w) * uHaze * mix(.0011, .0024, low), 1.15));
-    vec3 haze = hazeColor(dir) * mix(1., skyOpen(mix(p.y, uEye.y, .5)), .75) * (1. - .9 * roofed(uEye) * roofed(p));
+    vec3 haze = hazeColor(dir) * mix(1., skyOpen(mix(p.y, uEye.y, .5)), .75) * (1. - .9 * uIndoors * roofed(p));
     col = mix(col, haze, far);
     if (uMist > 0.) {
       // It thins out over a few meters of height, and ends where the city meets the sea.
@@ -258,6 +259,17 @@ void main() {
 }`;
 
 const tint = new THREE.Vector3();
+const spot = new THREE.Vector3();
+const UP = new THREE.Vector3(0, 1, 0);
+/** How closed-in the eye is from above, from 0 to 1. A bridge overhead does not make a room, and nor does a deck far above the street. */
+function enclosed(eye: THREE.Vector3) {
+  let roofs = 0;
+  for (let i = 0; i < 8; i++) {
+    const [turn, far] = [(i * Math.PI) / 4 + 0.4, i % 2 ? 6.5 : 1.8];
+    if (raycast(spot.set(eye.x + Math.cos(turn) * far, eye.y, eye.z + Math.sin(turn) * far), UP, 25) < 25) roofs++;
+  }
+  return THREE.MathUtils.smoothstep(roofs / 8, 0.7, 1);
+}
 const sphere = new THREE.Sphere();
 
 export class Painter {
@@ -279,6 +291,7 @@ export class Painter {
   private exposure = 1;
   private previous: THREE.Matrix4 | null = null;
   private adapted = -1;
+  private fresh = true;
   private shaded = false;
   private aways = new Map<THREE.Mesh, number>();
   private foliage: { mesh: THREE.Mesh; color: THREE.Material; depth: THREE.Material }[] | null = null;
@@ -323,7 +336,7 @@ export class Painter {
     view.uData.value = this.world.textures[1];
     const u: Record<string, THREE.IUniform> = {
       ...shared, ...view,
-      uVeil: value(new THREE.Vector4(1, 1, 1, 0)), uVeiled: value(0), uDisc: value(0), uMist: value(0),
+      uVeil: value(new THREE.Vector4(1, 1, 1, 0)), uVeiled: value(0), uDisc: value(0), uMist: value(0), uIndoors: value(0),
       uSky: value(null), uSkyShape: value(new THREE.Vector2()), uSkyColor: value(new THREE.Vector3()),
       uSkyNext: value(null), uSkyShapeNext: value(new THREE.Vector2()), uSkyColorNext: value(new THREE.Vector3()),
       uRay: value(new THREE.Matrix4()), uView: value(new THREE.Matrix4()),
@@ -431,6 +444,7 @@ export class Painter {
   /** Eyes start out used to the light, as after a cut. */
   settle() {
     this.adapted = -1;
+    this.fresh = true;
   }
 
   /** The light of the sky as the materials read it. */
@@ -482,6 +496,10 @@ export class Painter {
     // Eyes get used to the darker streets over a second or so.
     const deep = THREE.MathUtils.smoothstep(STEAM + 6 - u.uEye.value.y, 0, 26);
     this.adapted = this.adapted < 0 ? deep : this.adapted + (deep - this.adapted) * Math.min(1, elapsed * 1.6);
+    // Inside a building or a tunnel no light from the sky lies in the air. The mist comes and goes as slowly as the eyes adapt.
+    const indoors = enclosed(u.uEye.value);
+    u.uIndoors.value += (indoors - u.uIndoors.value) * (this.fresh ? 1 : Math.min(1, elapsed * 1.6));
+    this.fresh = false;
     u.toneMappingExposure.value = this.exposure * (1 + 0.45 * this.adapted * (1 - shared.uOpen.value));
 
     if (costs.pass("ahead")) this.ahead(renderer);
