@@ -6,6 +6,7 @@ import type { Tools } from "../../world/city";
 import type { Place } from "../place";
 import { GATE } from "../orchards/orchards";
 import { ship } from "./ship";
+import { SHIP_SURFACES } from "./ship.surfaces";
 
 /** The deck: x from and to, z from and to, its top and how thick the slab is. */
 export const QUAY = { x0: -107.4, x1: -83, z0: -63, z1: -45, top: 40, thick: 1.3 };
@@ -109,5 +110,6 @@ export const graftQuay: Place = {
     pier: { stand: [-109, -12, -86], yaw: 3.6, pitch: 0.55, weather: "afternoon" },
   },
   movers: [ship],
+  surfaces: SHIP_SURFACES,
   layOut,
 };
