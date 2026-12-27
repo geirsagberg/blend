@@ -14,7 +14,7 @@ import { CABLES, EDGES, FLAMES, HEMS, LANE, LANTERNS, POTS, SHAFT, SHEETS, SLATE
 /** How far away small stall wares and cables stay visible. Beyond this they cost zero triangles. */
 const WARE_RANGE = 48;
 /** Spatial chunk length along the street for distance-culled wares. */
-const WARE_CHUNK = 30;
+const WARE_CHUNK = 56;
 
 /** How many lanterns the slates mirror at once. */
 const NEAR = 30;
@@ -230,24 +230,31 @@ void main() {
 export async function drawMarketStreet(): Promise<Drawing> {
   const world = new THREE.Group();
   const air = new THREE.Group();
-  // Distance-culled chunks of small wares, merchant tools and drain peelings.
+  // Distance-culled chunks of small wares, merchant tools, trade signs, upper props and drain peelings.
   const warePaints = new Map<string, THREE.Material>();
-  const shadeWare = (surface: string) => warePaints.get(surface) ?? warePaints.set(surface, paint(surface, { merged: true })).get(surface)!;
+  const shadeWare = (surface: string, warm: boolean) => {
+    const key = warm ? `${surface} w` : surface;
+    return warePaints.get(key) ?? warePaints.set(key, paint(surface, { merged: true, warm })).get(key)!;
+  };
   const loadedWares = await Promise.all([...WARES].map(async ([name, places]) => ({ places, ...(await partsOf(name)) })));
-  const byChunk = new Map<number, Map<string, THREE.BufferGeometry[]>>();
+  const byChunk = new Map<number, Map<string, { surface: string; warm: boolean; pieces: THREE.BufferGeometry[] }>>();
   for (const { parts, places } of loadedWares) {
     for (const place of places) {
       const cell = Math.floor(place.elements[14] / WARE_CHUNK);
       const surfaces = byChunk.get(cell) ?? byChunk.set(cell, new Map()).get(cell)!;
-      for (const { geometry, local, surface } of parts) {
+      for (const { geometry, local, surface, options } of parts) {
         const matrix = place.clone().multiply(local);
-        const piece = moved(geometry, matrix, ["position", "normal", "uv"]);
+        const piece = moved(geometry, matrix, ["position", "normal", "uv", "aWarm"]);
         const [x, y, z] = matrix.elements.slice(12);
         const one = x * 0.317 + y * 0.731 + z * 0.173;
         piece.setAttribute("aOne", new THREE.Float32BufferAttribute(new Float32Array(piece.getAttribute("position").count).fill(one - Math.floor(one)), 1));
-        const list = surfaces.get(surface);
-        if (list) list.push(piece);
-        else surfaces.set(surface, [piece]);
+        const bucket = surfaces.get(surface);
+        if (bucket) {
+          if (options.warm) bucket.warm = true;
+          bucket.pieces.push(piece);
+        } else {
+          surfaces.set(surface, { surface, warm: options.warm, pieces: [piece] });
+        }
       }
     }
   }
@@ -255,12 +262,13 @@ export async function drawMarketStreet(): Promise<Drawing> {
   for (const surfaces of byChunk.values()) {
     const group = new THREE.Group();
     const box = new THREE.Box3();
-    for (const [surface, pieces] of surfaces) {
+    for (const { surface, warm, pieces } of surfaces.values()) {
+      if (!warm) for (const p of pieces) p.deleteAttribute("aWarm");
       const geometry = mergeGeometries(pieces);
       geometry.computeBoundingBox();
       geometry.computeBoundingSphere();
       box.union(geometry.boundingBox!);
-      const mesh = new THREE.Mesh(geometry, shadeWare(surface));
+      const mesh = new THREE.Mesh(geometry, shadeWare(surface, warm));
       mesh.receiveShadow = true;
       group.add(mesh);
     }
@@ -365,7 +373,7 @@ export async function drawMarketStreet(): Promise<Drawing> {
     air,
     update(_, eye) {
       const inStreet = eye.x > -60 && eye.x < 80 && eye.z > -430 && eye.z < -40;
-      const showWares = inStreet && eye.y < 14;
+      const showWares = inStreet && eye.y < 2;
       for (const { group, box } of chunks) group.visible = showWares && box.distanceToPoint(eye) < WARE_RANGE;
       if (cables) cables.visible = showWares && eye.z < -130 && eye.z > -355;
       own.uDeep.value = 1 - THREE.MathUtils.smoothstep(eye.y, -8, 14);

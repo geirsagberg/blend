@@ -128,12 +128,21 @@ export const HOUSE_WALL = /* glsl */ `
   // Dressed stone around it, bright where rain runs off the sill, and a stain under that.
   float trim_ = style == 6 ? 0. : smoothstep(.17 + soft, .17 - soft, hole) * (style == 2 || sealed ? .35 : 1.);
   wall = mix(wall, stone * 1.25, trim_ * step(y, o.y + tall));
+  float sill = 0.;
   if (o.x > .05 && style < 5) {
-    float sill = smoothstep(soft, -soft, max(abs(y - o.y + .09) - .08, abs(x) - o.x - .24)) * step(.1, o.y);
+    sill = smoothstep(soft, -soft, max(abs(y - o.y + .09) - .08, abs(x) - o.x - .24)) * step(.1, o.y);
     wall = mix(wall, stone * 2.1, sill);
     wall *= 1. - .5 * smoothstep(.09, .16, o.y - y) * smoothstep(1.5, .2, o.y - y) * smoothstep(o.x + .3, o.x, abs(x));
   }
   diffuseColor.rgb = wall;
+  // Warm spill from a lit window onto its stone sill, lintel and the brick around it.
+  if (lit > .5 && o.x > .05 && !sealed && !planks && hole >= -soft) {
+    vec3 warm_ = (works ? vec3(1., .44, .11) : vec3(1., .48, .15)) * power * uLampPower * uWindows;
+    float edge_ = exp(-max(0., hole) * 2.8) * (.18 + .26 * smoothstep(o.z, o.y - .35, y));
+    float catch_ = sill * .78 + trim_ * smoothstep(.28, 0., max(0., hole)) * .36 + edge_;
+    glowColor = wall * warm_;
+    glowing = catch_ * (1. - inside);
+  }
   if (hole < soft) {
     // Look into the opening: the brick beside it first, then the glass or the boards at its back.
     float deep = style == 6 ? .1 : sealed ? .1 : .26; vec2 q = vec2(x, y) - slant * deep;
@@ -160,8 +169,17 @@ export const HOUSE_WALL = /* glsl */ `
       roughHere = mix(roughHere, mix(.09, .5, bar), inside * glass);
       bumpN = normalize(mix(bumpN, flatN + (hash(vec3(floor(q / grid + .5), h)) - .5) * .05 * right, inside * glass));
     }
-    diffuseColor.rgb = mix(wall, mix(wall * .55 * shade_, behind, glass), inside);
-    glowColor = glow_ * inside * uWindows; glowing = lit * .95 * inside * glass;
+    vec3 reveal_ = wall * .55 * shade_;
+    diffuseColor.rgb = mix(wall, mix(reveal_, behind, glass), inside);
+    // Warm bounce onto the recessed brick reveal when the room is lit.
+    vec3 revealGlow_ = vec3(0.);
+    if (lit > .5 && !sealed && !planks) {
+      vec3 warm_ = (works ? vec3(1., .44, .11) : vec3(1., .48, .15)) * power * uLampPower * uWindows;
+      float low_ = .45 + .55 * smoothstep(o.z, o.y, y);
+      revealGlow_ = wall * warm_ * low_ * .95 * (1. - glass);
+    }
+    glowColor = (glow_ * uWindows + revealGlow_) * inside;
+    glowing = lit * inside * mix(.85, .95, glass);
   }
 }
 `;

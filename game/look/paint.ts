@@ -42,6 +42,9 @@ out vec2 vCloth;
 #if defined(MERGED) || defined(USE_INSTANCING)
 flat out float vOne;
 #endif
+#ifdef WARM
+in float aWarm; out float vWarm;
+#endif
 #if KIND == 19
 out vec3 vCrown;
 #endif
@@ -105,6 +108,9 @@ vWorld = (modelMatrix * spot_).xyz;
 #ifdef USE_UV_
   vCloth = uv;
 #endif
+#ifdef WARM
+  vWarm = aWarm;
+#endif
 #if KIND == 25
   ${HOUSE_VERTEX.tail}
 #endif
@@ -131,10 +137,13 @@ flat in float vOne;
 #else
 const float vOne = 0.;
 #endif
+#ifdef WARM
+in float vWarm;
+#endif
 #if KIND == 19
 in vec3 vCrown;
 #endif
-uniform sampler2D uMap, uRelief, uRustMap;
+uniform sampler2D uMap, uRelief, uRustMap, uCityLight;
 uniform float uTile, uBump, uRust, uStain, uGlow, uWet, uRain, uLampPower, uLure, uFill; uniform vec3 uWindows; uniform float uAwake; uniform vec2 uCatch; uniform vec3 uSun;
 uniform vec4 uLamp[${LAMPS}]; uniform vec3 uLampColor[${LAMPS}]; uniform vec4 uLampBounds;
 uniform float uSoaked;
@@ -697,6 +706,23 @@ if (uLampPower > 0. && dot(toLamps_, toLamps_) < uLampBounds.w) {
     #endif
   }
 }
+#ifdef WARM
+  reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1., .54, .18) * (vWarm * 2.4 * uLampPower);
+#endif
+#if !defined(HELD) && KIND != 7 && KIND != 17 && KIND != 19 && KIND != 20 && KIND != 21 && KIND != 30
+if (vWorld.y < -12.) {
+  vec2 cuv_ = vec2((vWorld.x + 136.) * .00367647, (vWorld.z + 472.) * .00154321);
+  if (cuv_.x > 0. && cuv_.x < 1. && cuv_.y > 0. && cuv_.y < 1.) {
+    vec4 cl_ = textureLod(uCityLight, cuv_, 0.);
+    if (cl_.a > .005) {
+      float cy_ = -24. + ((cl_.a * 255. - 2.) * .0948617);
+      float vt_ = max(0., 1. - abs(vWorld.y - cy_) * .17);
+      float face_ = .46 + .54 * smoothstep(-.6, .8, worldFlat.y);
+      reflectedLight.directDiffuse += diffuseColor.rgb * cl_.rgb * (2.6 * uLampPower * vt_ * vt_ * face_);
+    }
+  }
+}
+#endif
 `;
 
 /** The light of the sky, on its way from one weather to the next. */
@@ -723,6 +749,18 @@ float shut_ = 0.;
   if (near_ > 0.) { shut_ = sheltered(vWorld + worldFlat * .6); shut_ *= shut_ * near_ * (1. - smoothstep(0., 3., hall_)); }
 #endif
 irradiance *= 1. - .8 * shut_; radiance *= 1. - .92 * shut_;
+#if !defined(HELD) && KIND != 17 && KIND != 30
+{
+  // Below the steam, keep shadows in a cool slate-teal tone where brick and stone stay legible, leaving the solar city above untouched.
+  float underSky_ = smoothstep(STEAM + 2., STEAM - 12., vWorld.y);
+  if (underSky_ > 0.) {
+    float skyDir_ = .48 + .52 * smoothstep(-.8, .9, worldFlat.y);
+    vec3 coolShadow_ = vec3(.14, .23, .31) * skyDir_ * (1. - .34 * shut_) * mix(1., .42, uOpen);
+    irradiance = max(irradiance, coolShadow_ * underSky_);
+    radiance = max(radiance, coolShadow_ * .28 * underSky_);
+  }
+}
+#endif
 #if !defined(HELD) && KIND != 7 && KIND != 21
   // Inside a hall only what faces the opening mirrors the sky, and the city outside hides most of that.
   if (hall_ > 0.) {
@@ -834,6 +872,8 @@ export const shared = {
   uSea: { value: 0 },
   /** How high the topmost solid thing is, all over the city. See `roofs.ts`. */
   uRoofs: { value: null as THREE.Texture | null },
+  /** Baked 2D map of warm window, shopfront and lamp pools across the lower city. See `city-light.ts`. */
+  uCityLight: { value: null as THREE.Texture | null },
 };
 
 /** Unpacks pictures beside the game, so that the graphics card takes them as they are. It reads them from the bottom up. */
@@ -1010,7 +1050,7 @@ function depthPaint(kind: number, side: THREE.Side, options: Options) {
   return depthPaints.get(key)!;
 }
 
-type Options = { crown?: boolean; sprout?: boolean; cover?: boolean; held?: boolean; line?: boolean; grain?: number; flaps?: boolean; catch?: boolean; rides?: boolean; own?: boolean; merged?: boolean; dug?: boolean; bones?: THREE.DataTexture };
+type Options = { crown?: boolean; sprout?: boolean; cover?: boolean; held?: boolean; line?: boolean; grain?: number; flaps?: boolean; catch?: boolean; rides?: boolean; own?: boolean; merged?: boolean; dug?: boolean; warm?: boolean; bones?: THREE.DataTexture };
 export function paint(name: string, options: Options = {}) {
   const surface = SURFACES[(options.held && HELD_NAMES[name]) || name];
   if (!surface) throw new Error(`No surface called ${name}`);
@@ -1041,6 +1081,7 @@ export function paint(name: string, options: Options = {}) {
     ...(options.cover && { COVER: "" }),
     ...(options.dug && { DUG: "" }),
     ...(options.merged && { MERGED: "" }),
+    ...(options.warm && { WARM: "" }),
     ...(options.bones && { POSED: "" }),
   });
   const own = {

@@ -34,37 +34,72 @@ type Standing = { name: string; spot: Spot; size: [number, number, number] };
 const FACE = -17;
 const house = (name: string, brick: string, x: number, z: number, width: number, top: number, depth = 17): Standing =>
   ({ name: `market-street-${name}/${brick}`, spot: { x, y: STREET, z, turn: x < 0 ? WEST : EAST }, size: [width, top, depth] });
-/** Every house with its brick, its front and middle, and then its width, height and depth. No two neighbors are the same. */
+/** Every house with its brick, its front and middle, and then its width, height and depth. No two neighbors share brick, roof or trade. */
 const HOUSES = [
   house("arches", "brick_soot", FACE, -160.5, 30, 15),
-  house("works", "brick_soot", FACE, -185.75, 20.5, 32),
-  house("house-a", "brick_dark", FACE, -211, 22, 24),
-  house("house-c", "brick_soot", -26, -231.2, 18, 14.5),
-  house("house-b", "brick_soot", FACE, -251.5, 23, 41),
-  house("house-d", "brick_dark", FACE, -275.5, 21, 26),
-  house("house-f", "brick_dark", FACE, -303, 23, 40),
-  house("house-g", "brick_soot", FACE, -327, 22, 21),
-  house("house-e", "brick_dark", FACE, -352, 24, 19.5),
-  house("house-c", "brick_soot", FACE, -375, 18, 14.5),
-  house("pottery", "brick_soot", 5.6, -183.2, 17, 11.4, 8.6),
-  house("house-d", "brick_soot", 35, -178, 21, 26),
-  house("house-e", "brick_dark", 34.7, -202, 24, 19.5),
-  house("house-g", "brick_soot", 36, -225.2, 22, 21),
-  house("house-f", "brick_soot", 33, -247.9, 23, 40),
-  house("house-a", "brick_dark", 35, -271.7, 22, 24),
-  house("house-b", "brick_soot", 33, -296.4, 23, 41),
-  house("house-c", "brick_dark", 36, -321, 18, 14.5),
+  house("works", "brick_blue", FACE, -185.75, 20.5, 32),
+  house("house-a", "brick_house", FACE, -211, 22, 24),
+  house("house-c", "brick_tan", -26, -231.2, 18, 14.5),
+  house("house-b", "brick_dark", FACE, -251.5, 23, 41),
+  house("house-d", "brick_house", FACE, -275.5, 21, 26),
+  house("house-f", "brick_soot", FACE, -303, 23, 40),
+  house("house-g", "brick_tan", FACE, -327, 22, 21),
+  house("house-e", "brick_blue", FACE, -352, 24, 19.5),
+  house("house-c", "brick_house", FACE, -375, 18, 14.5),
+  house("pottery", "brick_house", 5.6, -183.2, 17, 11.4, 8.6),
+  house("house-d", "brick_tan", 35, -178, 21, 26),
+  house("house-e", "brick_soot", 34.7, -202, 24, 19.5),
+  house("house-g", "brick_house", 36, -225.2, 22, 21),
+  house("house-f", "brick_blue", 33, -247.9, 23, 40),
+  house("house-a", "brick_tan", 35, -271.7, 22, 24),
+  house("house-b", "brick_dark", 33, -296.4, 23, 41),
+  house("house-c", "brick_house", 36, -321, 18, 14.5),
   house("house-a", "brick_soot", 35, -345, 22, 24),
-  house("house-d", "brick_dark", 36, -369, 21, 26),
+  house("house-d", "brick_blue", 36, -369, 21, 26),
   // Up the street, past the bridge.
-  house("cottage-a", "brick_soot", 1.4, -128, 11, 4.4, 7),
-  house("cottage-d", "brick_dark", 1.8, -114.5, 12, 7.6, 9),
-  house("cottage-c", "brick_soot", 1.4, -99.5, 13, 5, 8),
-  house("cottage-c", "brick_dark", -10.6, -121, 13, 5, 8),
-  house("cottage-b", "brick_soot", -10.8, -108.5, 9, 6.6, 7.5),
-  house("cottage-d", "brick_soot", -10.4, -95.5, 12, 7.6, 9),
-  house("house-c", "brick_dark", 21, -122, 18, 14.5),
-  house("house-a", "brick_dark", 30, -103, 22, 24),
+  house("cottage-a", "brick_house", 1.4, -128, 11, 4.4, 7),
+  house("cottage-d", "brick_tan", 1.8, -114.5, 12, 7.6, 9),
+  house("cottage-c", "brick_blue", 1.4, -99.5, 13, 5, 8),
+  house("cottage-c", "brick_soot", -10.6, -121, 13, 5, 8),
+  house("cottage-b", "brick_house", -10.8, -108.5, 9, 6.6, 7.5),
+  house("cottage-d", "brick_dark", -10.4, -95.5, 12, 7.6, 9),
+  house("house-c", "brick_tan", 21, -122, 18, 14.5),
+  house("house-a", "brick_house", 30, -103, 22, 24),
+];
+
+type TradeName = "glassblower" | "valves" | "chandler" | "tailor" | "bakery" | "pawnshop" | "tearoom" | "lamps" | "pottery" | "home";
+type BlindColor = "gold" | "wine" | "red" | "moss" | "slate";
+type FrontPlan = { trade: TradeName; trade2?: TradeName; blind?: BlindColor; upper?: ("boxes" | "washing" | "hoist" | "cage")[] };
+/** Unique trade, blind and upper-floor combinations for each of the 28 fronts in `HOUSES`. */
+const FRONT_PLANS: FrontPlan[] = [
+  { trade: "glassblower", trade2: "valves", blind: "slate" },
+  { trade: "valves", trade2: "lamps", blind: "gold" },
+  { trade: "bakery", trade2: "tailor", blind: "red", upper: ["boxes"] },
+  { trade: "tearoom", trade2: "chandler", blind: "moss", upper: ["washing", "boxes"] },
+  { trade: "chandler", trade2: "pawnshop", blind: "wine", upper: ["hoist"] },
+  { trade: "lamps", trade2: "glassblower", blind: "gold", upper: ["cage"] },
+  { trade: "glassblower", trade2: "bakery", blind: "slate", upper: ["washing"] },
+  { trade: "tailor", trade2: "tearoom", blind: "wine", upper: ["boxes"] },
+  { trade: "bakery", trade2: "valves", blind: "gold", upper: ["hoist"] },
+  { trade: "pawnshop", trade2: "lamps", blind: "red", upper: ["cage"] },
+  { trade: "pottery", blind: "red", upper: ["boxes"] },
+  { trade: "tailor", trade2: "chandler", blind: "wine", upper: ["boxes"] },
+  { trade: "bakery", trade2: "tearoom", blind: "gold", upper: ["washing"] },
+  { trade: "pawnshop", trade2: "lamps", blind: "slate", upper: ["cage"] },
+  { trade: "valves", trade2: "glassblower", blind: "moss", upper: ["hoist"] },
+  { trade: "chandler", trade2: "tailor", blind: "red", upper: ["boxes"] },
+  { trade: "glassblower", trade2: "bakery", blind: "gold", upper: ["washing"] },
+  { trade: "tearoom", trade2: "pawnshop", blind: "moss", upper: ["cage"] },
+  { trade: "lamps", trade2: "valves", blind: "wine", upper: ["hoist"] },
+  { trade: "bakery", trade2: "chandler", blind: "red", upper: ["boxes"] },
+  { trade: "tearoom" },
+  { trade: "lamps", upper: ["boxes"] },
+  { trade: "home", upper: ["cage"] },
+  { trade: "chandler" },
+  { trade: "tailor", upper: ["boxes"] },
+  { trade: "bakery", upper: ["washing"] },
+  { trade: "pawnshop", blind: "slate" },
+  { trade: "home", upper: ["boxes"] },
 ];
 
 type Stall = { name: string; x: number; z: number; side: -1 | 1 };
@@ -204,9 +239,86 @@ export const marketStreet: Place = {
   shadowless: ["market-street-clutter-crates-food", "market-street-clutter-crates-steam", "market-street-barrels"],
   // The bridge stands on two stone piers, clear of the lane.
   carries: ({ x, z }) => z > -160 && x > -13 && x < 9,
-  layOut({ put, place, trim, build, light, mark, hold, lineUp, vents, gather, stroll, solid: solids }) {
+  layOut({ put, place, trim, build, light, pool, mark, hold, lineUp, vents, gather, stroll, solid: solids }) {
     const roll = random(41);
-    for (const { name, spot } of HOUSES) put(name, spot);
+    const ware = (name: string, matrix: Matrix4) => {
+      const list = WARES.get(name);
+      if (list) list.push(matrix);
+      else WARES.set(name, [matrix]);
+    };
+    const localAt = (base: Matrix4, x: number, y: number, z: number, turn = 0) =>
+      base.clone().multiply(matrixAt({ x, y, z, turn }));
+
+    HOUSES.forEach(({ name, spot, size: [w, h] }, idx) => {
+      put(name, spot);
+      const plan = FRONT_PLANS[idx];
+      if (!plan) return;
+      const base = matrixAt(spot);
+      const model = name.split("/")[0];
+      const isCottage = model.startsWith("market-street-cottage");
+      // Primary & secondary ground-floor shopfront bay coordinates matching `models/places/market_street.py`.
+      const primaryX =
+        model === "market-street-arches" ? 10.4 :
+        model === "market-street-works" ? -5.0 :
+        model === "market-street-pottery" ? -2.2 :
+        isCottage ? -w * 0.21 : -w * 0.27;
+      const narrowRight = model === "market-street-house-b" || model === "market-street-house-d" || model === "market-street-house-e" || model === "market-street-house-f";
+      const secondaryX =
+        model === "market-street-arches" ? 0.6 :
+        model === "market-street-works" ? 5.2 :
+        narrowRight ? w * 0.37 :
+        model === "market-street-house-g" ? w * 0.22 : w * 0.18;
+
+      // Place primary trade kit (window display, 3D hanging sign, tools by the door).
+      if (isCottage) {
+        ware(`market-street-trade-${plan.trade}`, localAt(base, primaryX, -0.08, 0).scale(new Vector3(0.84, 0.88, 1)));
+      } else {
+        ware(`market-street-trade-${plan.trade}`, localAt(base, primaryX, 0, 0));
+      }
+      if (plan.trade2 && !isCottage) {
+        const m = localAt(base, secondaryX, 0, 0);
+        if (narrowRight) m.scale(new Vector3(0.76, 1, 1));
+        ware(`market-street-trade-${plan.trade2}`, m);
+      }
+      if (plan.blind && !isCottage) {
+        ware(`market-street-blind-${plan.blind}`, localAt(base, primaryX, 0, 0));
+      }
+      // Modular upper-floor props (window boxes, washing, hoist beams, birdcages) so repeated shells never look alike.
+      if (plan.upper && h > 5.5) {
+        for (const prop of plan.upper) {
+          if (prop === "boxes") {
+            ware("market-street-upper-boxes", localAt(base, isCottage ? -w * 0.26 : -w * 0.26, isCottage ? 4.35 : 5.85, 0));
+            if (!isCottage) ware("market-street-upper-boxes", localAt(base, w * 0.26, 9.15, 0));
+          } else if (prop === "washing") {
+            ware("market-street-upper-washing", localAt(base, isCottage ? 0 : -w * 0.16, isCottage ? 4.25 : 7.8, 0));
+          } else if (prop === "hoist") {
+            ware("market-street-upper-hoist", localAt(base, w * 0.12, Math.min(h - 2.2, 11.4), 0));
+          } else if (prop === "cage") {
+            ware("market-street-upper-cage", localAt(base, isCottage ? w * 0.28 : -w * 0.34, isCottage ? 5.05 : 7.4, 0));
+          }
+        }
+      }
+      // Every lit shopfront window throws a warm pool onto the paving in front of it and reflects in the wet slates.
+      const spillAt = (bx: number, power = 0.9, radius = 5.4) => {
+        const p = new Vector3(bx, 1.5, 1.75).applyMatrix4(base);
+        pool(p.x, p.y, p.z, radius, AMBER, power);
+        LANTERNS.push(new Vector3(bx, 2.2, 0.25).applyMatrix4(base));
+      };
+      spillAt(primaryX, isCottage ? 0.85 : 1.0, isCottage ? 4.8 : 5.8);
+      if (plan.trade2 && !isCottage) spillAt(secondaryX, 0.8, 5.0);
+      // Warm real doorway / facade lantern lights on the cottages and shopfronts so near fronts have real light & shadows.
+      const lampLocal = isCottage ? new Vector3(w * 0.06, 2.35, 0.8) : new Vector3(primaryX + 2.2, 2.95, 0.85);
+      const lampWorld = lampLocal.applyMatrix4(base);
+      light(lampWorld.x, lampWorld.y, lampWorld.z, isCottage ? 11.5 : 12.5, AMBER, isCottage ? 0.85 : 0.78);
+      FLAMES.push(lampWorld);
+      LANTERNS.push(lampWorld);
+      if (model === "market-street-arches") {
+        const southLamp = new Vector3(-9.0, 3.15, 0.85).applyMatrix4(base);
+        light(southLamp.x, southLamp.y, southLamp.z, 12, AMBER, 0.85);
+        FLAMES.push(southLamp);
+        LANTERNS.push(southLamp);
+      }
+    });
     // A few people are out in the rain, on their way up or down the street.
     for (const [x, from, to] of [[-6.2, -160, -214], [-5.4, -262, -200]]) stroll(new Vector3(x, STREET, from), new Vector3(x, STREET, to));
     gather(-8.6, STREET, -230.5);
@@ -228,13 +340,6 @@ export const marketStreet: Place = {
     for (const [x, z] of [[-5.5, -168.3], [-6.6, -182.4], [-3.8, -156], [-5.4, -203], [-4.4, -226], [-6, -249], [-4.2, -277], [-5.6, -301], [-5, -335]]) put("market-street-drain", { x, y: STREET + 0.034, z });
 
     // ---------------------------------------------------------------- the stalls
-    const ware = (name: string, matrix: Matrix4) => {
-      const list = WARES.get(name);
-      if (list) list.push(matrix);
-      else WARES.set(name, [matrix]);
-    };
-    const localAt = (base: Matrix4, x: number, y: number, z: number, turn = 0) =>
-      base.clone().multiply(matrixAt({ x, y, z, turn }));
     const hang = (at: Vector3, power = 0.2) => {
       put("market-street-lantern", { ...at });
       const flame = at.clone().setY(at.y - 0.34);
