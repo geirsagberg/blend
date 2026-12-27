@@ -56,19 +56,19 @@ float inDuct(vec2 q) { return smoothstep(42., 30., q.y) * smoothstep(37., 33., a
 /** How high the waves run, from 0 to 1. The draft pulls a swell into the duct in any weather. */
 float runs(vec2 q, float open) { return open * mix(uSea, max(uSea, .8), smoothstep(48., 20., q.y) * smoothstep(48., 34., abs(q.x))); }
 const vec2 WIND = vec2(.84, .54);
-float ridge(float a) { return 1. - abs(sin(a)); }
+/** A wave with a sharp crest and a wide trough, from 0 to 1. */
+float ridge(float a) { float r = 1. - abs(sin(a)); return r * sqrt(r); }
 /** The shape of the swell without its size. Three trains of waves cross each other, and each runs in groups, so that no crest is long. */
 float swell_(vec2 xz, float t) {
   vec4 to = waves(xz); vec2 w = to.xy;
-  // The groups travel with the waves, and bend their crests.
-  // Over sand they fall into line.
+  // The groups travel with the waves and bend their crests. Over sand they fall into line.
   vec2 wild = mix(cloud(vec3(xz * .11, w.y * .04 - t * .16)).rg, vec2(.62), .75 * to.z), group = smoothstep(.25, .75, wild);
   w += (wild - .5) * 13.;
-  float h = 1.55 * mix(.25, 1., group.r) * pow(ridge(w.y * .115 + w.x * .03 - t * .46), 1.7)
-    + 1.15 * mix(1., .15, group.r) * pow(ridge(w.y * .135 - w.x * .095 - t * .52 + 1.), 1.6)
-    + .75 * mix(.2, 1., group.g) * pow(ridge(w.y * .17 + w.x * .19 - t * .66), 1.5);
+  float h = 1.55 * mix(.25, 1., group.r) * ridge(w.y * .115 + w.x * .03 - t * .46)
+    + 1.15 * mix(1., .15, group.r) * ridge(w.y * .135 - w.x * .095 - t * .52 + 1.)
+    + .75 * mix(.2, 1., group.g) * ridge(w.y * .17 + w.x * .19 - t * .66);
   // Steep rock throws them back, and they meet the ones that follow.
-  if (to.w > 0.) h += .9 * to.w * (pow(ridge(w.y * .15 + w.x * .06 + t * .58), 1.6) - .3);
+  if (to.w > 0.) h += .9 * to.w * (ridge(w.y * .15 + w.x * .06 + t * .58) - .3);
   return h + (cloud(vec3(xz * .26, t * .3)).r - .5) * (1. - .6 * to.z) - .85;
 }
 float chop(vec2 xz, float t) { return .5 * (cloud(vec3(xz * .8 - WIND * t * .8, t * .5)).g - .5) + .17 * (cloud(vec3(xz * 2.6 - WIND * t * 1.2, t)).r - .5); }
@@ -78,16 +78,16 @@ float seaAt(vec2 xz, float t, float high) { return height_(xz, swell_(xz, t), hi
 float detail(vec2 xz, float t, float high) { return mix(.22, 1., high) * chop(xz, t); }
 /** Foam breaks on the crests, tears into lace and drifts off with the current. \`grit\` is its grain, and \`away\` how far the eye is: grain smaller than a pixel melts together. */
 float foamAt(vec2 xz, float t, float crest, float high, float away, out float grit) {
-  // It follows the current for six seconds and starts again, in two layers that take turns.
+  // It follows the current for six seconds and starts again as other foam, in two layers that take turns.
   vec4 current = texture(uDrift, onChart(xz));
   vec2 tide = uTide * current.zw, flow = (current.xy + tide) * 6.;
   float age = fract(t / 6.), turn = abs(2. * age - 1.), even = inversesqrt(turn * turn + (1. - turn) * (1. - turn));
-  vec2 one = xz - flow * age, two = xz - flow * fract(age + .5), a = TO_SHAFT * one, b = TO_SHAFT * two + 37.;
+  vec2 one = xz - flow * age, two = xz - flow * fract(age + .5), again = 17. * floor(t / 6. + vec2(0., .5)), a = TO_SHAFT * one + again.x, b = TO_SHAFT * two + again.y + 37.;
   #define BOTH(scale, speed) (.5 + even * (mix(cloud(vec3(a * scale, t * speed)), cloud(vec3(b * scale, t * speed)), turn) - .5))
   vec2 lace = BOTH(.5, .16);
   vec2 fine = away < 170. ? mix(BOTH(1.9, .3), vec2(.5), smoothstep(50., 170., away)) : vec2(.5);
   float crumb = away < 60. ? mix(cloud(vec3(xz * 6.5, t * .5)).r, .5, smoothstep(15., 60., away)) : .5;
-  a = waves(one).xy; b = waves(two).xy + 37.;
+  a = waves(one).xy + again.x; b = waves(two).xy + again.y + 37.;
   float long_ = BOTH(vec2(.24, .9), .12).g;
   grit = mix(fine.g, crumb, .5);
   float body = crest * .62 + long_ * .34 + lace.r * .22 + fine.r * .24 + crumb * .20 - .80;
@@ -100,8 +100,10 @@ float foamAt(vec2 xz, float t, float crest, float high, float away, out float gr
   // Where the ebb runs fast it gathers foam in long lines, and carries them out to sea.
   float lines = uTide < 0. ? smoothstep(.45, 1.1, length(tide)) : 0.;
   if (lines > 0.) {
-    #define LINE(at) smoothstep(.56, .84, cloud(vec3(at.x + 4. * cloud(vec3(at * .06, 9.)).r, at.y * .03, 2.)).r) * smoothstep(.48, .64, cloud(vec3(at * vec2(.10, .03), 5.)).g)
-    float line = mix(LINE(a), LINE(b), turn);
+    #define LINE(at) smoothstep(.56, .84, cloud(vec3(at.x + 4. * cloud(vec3(at * .06, 9.)).r, at.y * .05, 2.)).r) * smoothstep(.48, .64, cloud(vec3(at * vec2(.10, .05), 5.)).g)
+    float old = t / 20.;
+    a = waves(xz - tide * 20. * fract(old)).xy + 17. * floor(old); b = waves(xz - tide * 20. * fract(old + .5)).xy + 17. * floor(old + .5) + 37.;
+    float line = mix(LINE(a), LINE(b), abs(2. * fract(old) - 1.));
     lines *= smoothstep(.02 + .10 * line, .10 * line, thread) * smoothstep(0., .3, line);
   }
   return max(max(max(web, threads), lines) * .8, smoothstep(.10, .42, body) * (.55 + .45 * crumb));
