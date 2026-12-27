@@ -21,6 +21,7 @@ Use Leonardo MCP for image generation when available. Otherwise, use the built-i
 
 Prioritize gameplay mechanics and visuals over audio.
 
+- **Raise the floor.** When improving how the game looks, always fix the lowest open row in [the quality table](concepts/quality.md) first, everywhere it occurs. Update the row afterwards.
 - **It stays quick.** Every view draws in under 16 ms on the Mac mini.
 - **Movement comes first.** Carry momentum between running, swinging and landing. Player input always wins over an animation, and the camera never turns on its own.
 - **Arms obey anatomy.** Shoulder to wrist never exceeds 55 cm, the elbow bends, and hands touch what they appear to touch. The arms leave the view when nothing needs them.
