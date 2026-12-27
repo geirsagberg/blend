@@ -10,17 +10,17 @@ Edit freely. A number under **Geir** counts instead of the average, and a new ro
 | --: | --- | --: | --: | --: | --: | --- | --- | --- |
 | 1 | Sea and still water | 3 | 3 | | | Storm waves form parallel bands | Waves from more than one direction | reworked |
 | 2 | Plants, bushes and hillsides up close | 3 | 3 | | | Leaves are angular, and the fruit is too glossy | Rounder leaves near the paths, and duller peel | reworked |
-| 3 | Steam mains and pipes | 3 | 3 | | | The soot is faint, and the pipes are too even | Patches, repairs and rust along the mains | reworked |
-| 4 | Paving, kerbs and drains | 3 | 4 | 2 | | The dark rims along the roads read a little like tram tracks, and the gutters are too clean | Silt, leaves and wear in the gutters | reworked |
-| 5 | Roofs | 3 | | 3 | | The felt is bare between the chimneys | Things a roof collects: aerials, buckets, a loose board | reworked |
-| 6 | Harbor | 3 | | 3 | | Dark blocks with bright seams on the west quay | A worn quay edge | reworked |
-| 7 | Elevated railway and piers | 3 | | 3 | | Piers lack grime and do not blend into the ground | Grime and dirt at the foot of every pier | reworked |
-| 8 | Plain houses in the lower city | 3 | 3 | | | Roof shapes and window spacing repeat | More roof shapes, and bays of different widths | reworked |
-| 9 | Open ground of the lower city | 3 | 3 | | | Wide paving is empty and evenly clean, and loading yards look alike | Wear, spills and work in progress | reworked |
-| 10 | Steam and spray | 3 | 3 | | | Plumes merge into an even gray blanket | Shape in the steam seen from above | reworked |
-| 11 | Baths | 3 | 3.5 | 2.5 | | Water light on dry paving; bare plazas | Pool edges, benches, people's things | |
-| 12 | Fan works | 3 | 3.5 | 2.5 | | Blades are black shapes up close | Plates, rivets, worn edges | |
-| 13 | Sky and weather | 3.5 | 4 | 3 | | Fog lies as an even band | | |
+| 3 | Roofs | 3 | | 3 | | The felt is bare between the chimneys | Things a roof collects: aerials, buckets, a loose board | reworked |
+| 4 | Steam and spray | 3 | 3 | | | Plumes merge into an even gray blanket | Shape in the steam seen from above | reworked |
+| 5 | Baths | 3 | 3.5 | 2.5 | | Water light on dry paving; bare plazas | Pool edges, benches, people's things | |
+| 6 | Fan works | 3 | 3.5 | 2.5 | | Blades are black shapes up close | Plates, rivets, worn edges | |
+| 7 | Steam mains and pipes | 3.5 | 3.5 | | | Dark streaks repeat evenly along the pipe, also between joints | Streaks only where a joint, strap or repair causes them | reworked |
+| 8 | Harbor | 3.5 | 3.5 | | | Stains on some quay walls are evenly spaced | Stains below the things that drip | reworked |
+| 9 | Elevated railway and piers | 3.5 | 3.5 | | | Soot nearly blacks out whole pier caps | Lighter caps that show how they are built | reworked |
+| 10 | Open ground of the lower city | 3.5 | 3.5 | | | Wheel tracks run too straight and parallel across broad yards | Tracks that turn, cross and fade | reworked |
+| 11 | Sky and weather | 3.5 | 4 | 3 | | Fog lies as an even band | | |
+| 12 | Paving, kerbs and drains | 4 | 4 | | | Dark gutters sometimes swallow the grates | Grates washed clean by the water they take | reworked |
+| 13 | Plain houses in the lower city | 4 | 4 | | | Tie plates sit in identical grids, and roof shapes repeat | Fewer and uneven tie plates, and more roof shapes | reworked |
 | 14 | Stairs, railings and ledges | 4 | 4 | | | Railing posts and stone caps repeat too evenly | Mended posts, chipped caps | reworked |
 | 15 | Where things meet: walls, ground, rocks, undersides | 4 | 4 | | | Earth meets the hillside in a straight seam | Stones and scrub along the seam | reworked |
 | 16 | Station | 4 | 4 | | | The far platform is bare | Signs of the crowd | reworked |
