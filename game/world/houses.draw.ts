@@ -58,7 +58,7 @@ async function drawParts() {
       if (!(node instanceof THREE.Mesh)) return;
       const made = (node.material as THREE.Material).name;
       const geometry = (node.geometry as THREE.BufferGeometry).clone().applyMatrix4(place.clone().multiply(node.matrixWorld));
-      add(made === "brick" ? bricks : made, kind.startsWith("entry-") ? "entry" : BIG.has(kind) ? "big" : kind.startsWith("yard-") ? "yard" : "small", place.elements[12], place.elements[14], geometry);
+      add(made === "brick" || made.startsWith("door_") ? bricks : made, kind.startsWith("entry-") ? "entry" : BIG.has(kind) ? "big" : kind.startsWith("yard-") ? "yard" : "small", place.elements[12], place.elements[14], geometry);
     });
   }
   for (const box of dressing) add(box.surface, "small", box.center.x, box.center.z, boxGeometry(box));
@@ -67,7 +67,7 @@ async function drawParts() {
     const [surface, size] = key.split("/");
     if (!materials.has(surface)) materials.set(surface, outside(surface));
     const made = new THREE.Mesh(mergeGeometries(geometries), materials.get(surface));
-    made.geometry.computeBoundingSphere();
+    made.geometry.computeBoundingBox();
     made.receiveShadow = true;
     return { part: made, size: size as Size };
   });
@@ -81,12 +81,12 @@ export async function drawHouses() {
     geometry.setAttribute("aHouse", each(({ front, seed, brick, awake }) => [front, seed, brick, awake]));
   });
   const parts = await drawParts();
-  const squares = parts.map(({ part, size }) => ({ part, size, ...part.geometry.boundingSphere! }));
+  const squares = parts.map(({ part, size }) => ({ part, size, bounds: part.geometry.boundingBox! }));
   return {
     world: [walls, mesh(slopes, "slates"), ...parts.map(({ part }) => part)],
     update(eye: THREE.Vector3) {
-      for (const { part, size, center, radius } of squares) {
-        const gap = center.distanceTo(eye) - radius;
+      for (const { part, size, bounds } of squares) {
+        const gap = bounds.distanceToPoint(eye);
         part.visible = gap < SIZES[size].reach;
         part.castShadow = size === "big" && gap < 80;
       }
