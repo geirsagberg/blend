@@ -46,16 +46,24 @@ const setRaw = (on: boolean) => {
 setRaw(localStorage.getItem("raw") !== "false");
 let sound: ReturnType<typeof createSound<AudioContext>> | undefined;
 
-// The picture is drawn at up to 900 lines and scaled, which keeps it quick on every screen.
+/** How many lines the picture is drawn with at most. It is scaled to the screen. */
+const SHARPNESS = [720, 900, 1080, 1440];
+let sharpness = Number(localStorage.getItem("sharpness")) || 900;
 const fit = () => {
-  const lines = Math.min(900, innerHeight * devicePixelRatio);
+  const lines = Math.min(sharpness, innerHeight * devicePixelRatio);
   game.resize(Math.round((lines * innerWidth) / innerHeight), Math.round(lines));
   ink.clear();
   if (mode === "paused") redraw();
 };
 const redraw = () => game.frame(0, () => input);
 addEventListener("resize", fit);
-fit();
+const setSharpness = (lines: number) => {
+  sharpness = lines;
+  localStorage.setItem("sharpness", `${lines}`);
+  document.querySelector("#sharpness")!.textContent = `${lines}`;
+  fit();
+};
+setSharpness(sharpness);
 
 const lock = async () => {
   try {
@@ -182,6 +190,8 @@ document.addEventListener("keydown", (event) => {
   } else if (event.code === "KeyI") {
     setRaw(!raw);
     lock();
+  } else if (event.code === "KeyL") {
+    setSharpness(SHARPNESS[(SHARPNESS.indexOf(sharpness) + 1) % SHARPNESS.length]);
   } else if (event.code === "KeyT") {
     slowed = (slowed + 1) % SPEEDS.length;
     document.querySelector("#speed")!.textContent = SPEEDS[slowed];
