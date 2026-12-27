@@ -14,7 +14,7 @@ export const COMMON: Record<string, Surface> = {
   boards: { map: "boards", tile: 2.4, color: "#7f7a72", rough: 0.88, stain: 0.75 },
   street: { map: "setts", tile: 2.6, color: "#55544f", rough: 0.62, bump: 1.2, trodden: true },
   /** Smooth flagstones where people walk the most. */
-  flags: { map: "slabs", tile: 3.4, color: "#6b6a66", rough: 0.55, stain: 0.3 },
+  flags: { map: "slabs", tile: 3.4, color: "#6b6a66", rough: 0.55, stain: 0.3, trodden: true },
   ground: { map: "setts", tile: 4, color: "#3c3e40", rough: 0.75, soaked: 0.5, trodden: true },
   ashlar: { map: "ashlar", tile: 2.2, color: "#8f8371", rough: 0.85, stain: 0.8 },
   /** Pale stone for copings and rims, worn smooth. */

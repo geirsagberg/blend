@@ -4,7 +4,7 @@ export const surfaces: Record<string, Surface> = {
   orchards_pine: { map: "wood", tile: 1.1, color: "#e0b27c", rough: 0.7, stain: 0.3 },
   orchards_roof: { ...painted, tile: 2.2, color: "#6d8a68", rough: 0.75, rust: 0.9, metal: 0.05, stain: 0.6 },
   orchards_window: { color: "#ee9a30", rough: 0.22, kind: "amberGlass", glow: 0.25 },
-  orchards_stone: { map: "slabs", tile: 6, color: "#8a6f50", rough: 0.75, stain: 0.4 },
+  orchards_stone: { map: "slabs", tile: 6, color: "#8a6f50", rough: 0.75, stain: 0.4, trodden: true },
   orchards_concrete: { ...concrete, color: "#93826a" },
   orchards_fruit: { color: "#a05800", rough: 0.36, metal: 0.4, glow: 0.5 },
   orchards_amber: { color: "#b8790c", rough: 0.35, kind: "amberGlass", glow: 0.3 },
