@@ -1,5 +1,5 @@
 // What a place tells the rest of the city about itself.
-import type { Camera, Object3D, Vector3, WebGLRenderer } from "three";
+import type { Box3, Camera, Object3D, Vector3, WebGLRenderer } from "three";
 import type { Surface } from "../look/surface";
 import type { Mood, WeatherName } from "../look/weather";
 import type { Tools } from "../world/city";
@@ -35,6 +35,8 @@ export type Place = {
   laysRails?(at: Vector3): boolean;
   /** Where the city leaves out its ground, because the place digs deeper: x from and to, then z from and to. */
   dug?: [number, number, number, number];
+  /** What the rest of the city lays out in this box is taken away, because the place builds there itself. */
+  clears?: Box3;
   /** Where it builds the ordinary houses itself: x from and to, then z from and to. */
   houses?: [number, number, number, number];
   /** Boxes that piers of the rest of the city may stand on here. */

@@ -6,6 +6,7 @@ import { hillsideHomes } from "./hillside-homes/hillside-homes";
 import { marketStreet } from "./market-street/market-street";
 import { orchards } from "./orchards/orchards";
 import { station } from "./station/station";
+import { washSteps } from "./wash-steps/wash-steps";
 import { weir } from "./weir/weir";
 import type { Place } from "./place";
 
@@ -18,6 +19,7 @@ export const PLACES: Place[] = [
   station,
   fanWorks,
   harbor,
+  washSteps,
 ];
 
 /** The place at a spot on the map, or one within `wide` and `deep` of it. */
