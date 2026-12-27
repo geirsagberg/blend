@@ -545,9 +545,7 @@ ${LEAVES}  #ifndef NO_DISCARD
   float break30 = max(wash30, smoothstep(.12, .86, chart30.g) * (.72 + .28 * crest30));
   foam30 = max(foam30, smoothstep(.84, 1.33, break30 * .8 + .78 * grit30) * (.26 + .63 * uSea));
   float shoal30 = smoothstep(2., 0., depth30);
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.075, .19, .155), shoal30 * .68);
-  // Let the real bed show through between glints, chiefly when looking down.
-  if (turns(gl_FragCoord.xy) < shoal30 * (1. - foam30) * .42 * max(0., (cameraPosition.y - vWorld.y) / away30) * smoothstep(66., 12., away30)) discard;
+  diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.075, .19, .155), vec3(.17, .2, .13), shoal30 * shoal30 * (.4 + .6 * grit30)), shoal30 * .72);
   foam30 *= 1. - .6 * smoothstep(80., 400., away30);
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.68, .74, .75) * (.5 + .8 * grit30) * (1. - .3 * maw30), foam30 * .9);
   roughHere = mix(mix(.10, .32, smoothstep(40., 500., away30)), .8, foam30); wetHere = mix(.7, .15, high30) * (1. - foam30);
