@@ -516,6 +516,17 @@ def hoist():
     p.at()
     for s in (0,1):
         p.tube([(30.3-5.95*t, 125.35+1.4*t, 21.6+s*.36+.75*t-(.28-.1*s)*sin(t*pi)) for t in [i/20 for i in range(21)]], .016, "rope", 6)
+    # A third line crosses the lane, from the corner of the boiler house to the pier.
+    p.beam((38.6,131.7,-9.64), (38.9,131.9,-9.64), .1, "girder")
+    p.beam((45.85,139.25,-9.94), (45.6,138.95,-9.94), .1, "girder")
+    p.box((45.85,139.19,-9.94), (.42,.06,.6), "riveted")
+    for x, y, z in ((38.9,131.9,-9.82), (45.6,138.95,-10.12)):
+        p.at(x,y,z,rz=atan2(7.05,6.7))
+        p.tube([(0,-.045,0),(0,.045,0)], .18, "brass", 18)
+        p.tube([(0,-.09,0),(0,.09,0)], .06, "iron", 8)
+    p.at()
+    for s in (0,1):
+        p.tube([(38.9+6.7*t, 131.9+7.05*t, -10+s*.36-.3*t-(.45-.15*s)*sin(t*pi)) for t in [i/20 for i in range(21)]], .016, "rope", 6)
     for s in (-1,1):
         p.tube([(30.86-7.08*t, 124.84-13.84*t, 15.32+14.81*t+s*.36-.8*sin(t*pi)) for t in [i/30 for i in range(31)]], .021, "rope", 6)
     return p.build()
@@ -528,34 +539,33 @@ def works():
     p = Part("wash_steps_works")
     rng = Random(511)
     kit.PALETTE.update(close_steel="#333339", stall_pale="#a59067")
-    # The laundry office and the stokehold share the east front along the lane.
-    for i, (x, y, turn, length) in enumerate(((37.4,122,pi/2,17), (28.95,130.5,pi,16.9),
-                                               (20.5,122,-pi/2,17), (28.95,113.5,0,16.9))):
+    # Two brick fronts lean against the back of the house on the market street: the way in for the laundry faces up the lane,
+    # and the office and the stokehold face the paving.
+    fronts = ((38.8, 122.2, pi/2, 18.2,
+               [(-6.2, 2.1, 0, 2.17, .8, "door"), (-2.5, 2.7, 1.1, 3.2, 1.3, "window"), (1.5, 2.7, 1.1, 3.2, 1.3, "window"), (5.9, 2.4, 0, 2.48, 1.1, "door")],
+               [(-6.2, 2.5), (-2.1, 2.9), (2.1, 2.9), (6.2, 2.5)]),
+              (29.65, 131.75, pi, 18.3,
+               [(-7, 2.5, 0, 2.6, 1.2, "door"), (-2.9, 3.3, 1, 3.2, 1.6, "window"), (1.6, 3.3, 1, 3.2, 1.6, "window"), (6.4, 2.6, 1, 3.3, 1.25, "window")],
+               [(-6.4, 3), (-2.13, 3.2), (2.13, 3.2), (6.4, 3)]))
+    for i, (x, y, turn, length, holes, top) in enumerate(fronts):
         p.at(x,y,-24,rz=turn)
-        holes = [[(-5.56, 2.06, 0, 2.17, .75, "door"), (-2.07, 2.54, 1.16, 3.3, 1.2, "window"),
-                  (1.95, 2.6, .98, 3.3, 1.2, "window"), (5.75, 2.34, 0, 2.48, 1.18, "door")],
-                 [(-4.21, 3.23, 1.24, 3.86, 1.4, "window"), (.48, 2.55, 0, 2.46, 1.21, "door")],
-                 [(3.58, 3.07, 1.45, 4.05, 1.22, "window")],
-                 [(-5.04, 2.72, 0, 3.65, 1.3, "door"), (-.83, 2.31, 1.92, 3.85, .9, "window")]][i]
-        wall(p, 0, 0, 0, -length/2, length/2, 0, 6.05, holes, .48, "brick", 482+i)
-        top = [(-5.84,2.89), (-1.8,2.52), (2.35,2.55), (5.96,2.27)] if i%2 == 0 else [(-5.31,3.4), (0,3.48), (5.31,3.4)]
+        wall(p, 0, 0, 0, -length/2, length/2, 0, 6.05, holes, .22, "brick", 482+i)
         wall(p, 0, 0, 0, -length/2, length/2, 6.05, 16.13,
-             [(a, w, 7.01, 11.85 + .26*i, 1.63, "window") for a, w in top], .49, "brick_red", 427+i, i > 0)
-        for a in (-length/2+.26, length/2-.26):
-            p.box((a, -.08, 8), (.56,.36,16), "brick")
-            p.box((a, -.09, .67), (.72,.49,1.34), "ashlar")
+             [(a, w, 7.4, 11.3, w/2, "window") for a, w in top], .22, "brick_red", 427+i)
+        for a in (-length/2+.3, length/2-.3):
+            p.box((a, -.08, 8), (.6,.36,16), "brick")
+            p.box((a, -.09, .67), (.76,.49,1.34), "ashlar")
         for h, d, mat in ((5.85,.14,"brick_red"), (6.08,.28,"coping"), (14.82,.16,"brick"), (15.98,.32,"boards"), (16.27,.41,"copper")):
             p.box((0, -.04, h), (length+.34, d*2, d), mat)
-        low_wall(p, (-length/2+.24,.26), (length/2-.24,.26), 16.5)
+        p.box((0, .37, 16.36), (length, .82, .28), "boards")
         for mid, w, sill, *_ in holes:
             if sill == 0:
-                lantern(p, mid+w/2+.22, 0, 2.63, 0)
-                p.emit((mid+w/2+.22,-.56,2.63), 3.2, 2.4)
-                p.box((mid,-.57,3.96), (w+.83,1.23,.105), "copper")
+                lantern(p, mid+w/2+.62, 0, 2.63, 0)
+                p.emit((mid+w/2+.62,-.56,2.63), 3.2, 2.4)
+                p.box((mid,-.57,4.4), (w+.83,1.23,.105), "copper")
                 for side in (-1,1):
-                    p.beam((mid+side*w/2,0,4.73), (mid+side*w/2,-1.08,3.96), .046, "iron")
+                    p.beam((mid+side*w/2,0,5.1), (mid+side*w/2,-1.08,4.4), .046, "iron")
     p.at()
-    stone(p, 20.46, 37.44, 113.46, 130.54, -7.93, -7.5, "felt")
     # The flue has a cleanout door, stays and bands to hold the hot brickwork together.
     p.at(22.53,126.68,-7.5)
     p.box((0,0,.32), (2.73,2.73,.64), "boards")
@@ -567,14 +577,8 @@ def works():
     p.box((1.09,0,1.55), (.2,.91,1.33), "iron")
     p.box((1.21,0,1.55), (.08,.71,1.08), "soot")
     p.box((1.28,-.19,1.55), (.1,.08,.46), "brass")
-    for x, y in ((26,116), (26,121.5), (33,116.5)):
-        p.at(x,y,-7.5)
-        p.box((0,0,.28), (2.7,2.74,.56), "brick")
-        p.box((0,0,.61), (2.91,2.94,.17), "copper")
-        for j in range(8):
-            p.box(((j-3.5)*.34,0,.76), (.31,2.69,.18), "grating")
     # The coal bunker is outside the stokehold, behind low planks and iron stanchions.
-    p.at(38.08, 122, -24, rz=pi/2)
+    p.at(25.4, 132.5, -24, rz=pi)
     for s in (-1,1):
         p.box((1.41*s,0,.44), (.09,1.29,.88), "iron")
         for i in range(4):
