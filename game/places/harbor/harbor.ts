@@ -130,6 +130,11 @@ const hull = [
   part("harbor_iron", -9.6, DECK + 8.6, 0, 0.5, 17.2, 0.5),
   part("harbor_timber", -3.2, DECK + 0.47, 0, 7.6, 0.95, 5.1),
   part("soot", -12.6, DECK + 0.6, 0, 1.3, 1.2, 1.9),
+  // The boat, the new planks, the lockers and the ventilators.
+  part("harbor_timber", 4.6, DECK + 0.65, -5, 6, 1.3, 1.8),
+  part("pine_board", 13.4, DECK + 0.22, -3.92, 4, 0.44, 1.5),
+  ...[[-14.6, -6.55], [17.8, -6.45]].map(([x, z]) => part("harbor_timber", x, DECK + 0.36, z, 1.8, 0.72, 0.74)),
+  ...[[-14.9, 3.1], [2.2, 3.6], [2, -3.4], [21.6, -4.6]].map(([x, z]) => part("harbor_iron", x, DECK + 0.39, z, 0.4, 0.78, 0.4)),
   part("harbor_iron", 27.6, FORE + 0.6, 0, 1.4, 1.2, 3),
   ...crane,
 ];

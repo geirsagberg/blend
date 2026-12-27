@@ -37,7 +37,7 @@ function walk(world: THREE.Group) {
     world.add(mesh);
   };
   /** Sweeps a profile along the path. Its corners stay sharp, and the edges wander a little, as worn concrete does. */
-  const strip = (name: string, ...profile: number[][]) => profile.slice(1).forEach((to, j) => {
+  const strip = (name: string, casts: boolean, ...profile: number[][]) => profile.slice(1).forEach((to, j) => {
     const from = profile[j];
     const geometry = grid(length * 2, 1, (i, k) => {
       const [side, up] = k ? to : from;
@@ -46,13 +46,14 @@ function walk(world: THREE.Group) {
     });
     const uv = geometry.getAttribute("uv");
     for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * length, uv.getY(i) ? to[0] : from[0]);
-    // A level strip would only throw a shadow on itself.
-    add(geometry, name, from[1] !== to[1]);
+    add(geometry, name, casts);
   });
-  strip("weir_path", [-3, -19], [-3, 0], [2.5, 0]);
-  strip("weir_path", [2.95, 0], [5.4, 0], [5.4, -19]);
-  strip("weir_kerb", [2.5, 0], [2.5, 0.48], [2.56, 0.55], [2.9, 0.55], [2.95, 0.48], [2.95, 0]);
-  strip("weir_kerb", [-3.04, -0.12], [-3.04, 0.18], [-3, 0.22], [-2.5, 0.22], [-2.44, 0.16], [-2.44, 0]);
+  // The faces of the wall would throw shadows on themselves, so a core inside it does that for them.
+  strip("weir_path", false, [-3, -19], [-3, 0], [2.5, 0]);
+  strip("weir_path", false, [2.95, 0], [5.4, 0], [5.4, -19]);
+  strip("weir_path", true, [-2.5, -19], [-2.5, -0.5], [4.9, -0.5], [4.9, -19]);
+  strip("weir_kerb", true, [2.5, 0], [2.5, 0.48], [2.56, 0.55], [2.9, 0.55], [2.95, 0.48], [2.95, 0]);
+  strip("weir_kerb", true, [-3.04, -0.12], [-3.04, 0.18], [-3, 0.22], [-2.5, 0.22], [-2.44, 0.16], [-2.44, 0]);
   for (const [up, radius] of [[0.57, 0.026], [1.035, 0.044]]) {
     const along = Array.from({ length: length + 1 }, (_, i) => path(i, RAIL, up));
     // Round the corner and across the end of the path.

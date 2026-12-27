@@ -379,9 +379,29 @@ def base():
     # The bank behind the platform is held back by a wall.
     for i in range(5):
         y0 = 1.5 + i * 7.6
-        p.box((LEFT - .5, y0 + 3.8, 2.2 - i * .1), (1, 7.56, 15.6 - i * 1.2), "station_shell")
-        p.box((LEFT - .4, y0 + 3.8, 10.05 - i * .7), (1.3, 7.6, .26), "station_edge")
-        p.box((LEFT + .1, y0 + .3, 2.0 - i * .1), (.9, 1, 15 - i * 1.2), "station_rib", .85)
+        top = 10 - i * .7
+        p.box((LEFT - .5, y0 + 3.8, 2.2 - i * .1), (1, 7.56, 15.6 - i * 1.2), "station_stone")
+        p.box((LEFT - .4, y0 + 3.8, top + .05), (1.3, 7.6, .26), "station_edge")
+        p.box((LEFT + .1, y0 + .3, 2.0 - i * .1), (.9, 1, 15 - i * 1.2), "station_stone", .85)
+        p.box((LEFT + .12, y0 + .3, top - .42), (1.02, 1.14, .2), "station_edge")
+        p.box((LEFT + .04, y0 + 4.1, top - .95), (.2, 6.6, .16), "station_edge")
+        # Two blind arches of brick in every bay, with a keystone and a spout that drains the bank behind.
+        for middle in (y0 + 2.45, y0 + 5.75):
+            spring = top - 2.75
+            points = [(middle - 1.3, -5)] + [(middle - 1.3 * cos(pi * k / 12), spring + 1.3 * sin(pi * k / 12)) for k in range(13)] + [(middle + 1.3, -5)]
+            p.add([(LEFT + .012, a, b) for a, b in points], [tuple(range(len(points)))], "station_brick")
+            for (a, b), (c, d) in zip(points, points[1:]):
+                p.beam((LEFT + .04, a, b), (LEFT + .04, c, d), .26, "station_edge")
+            p.box((LEFT + .1, middle, spring + 1.36), (.3, .3, .46), "station_edge", 1.25)
+            p.tube([(LEFT - .05, middle, FLOOR + 1.1), (LEFT + .24, middle, FLOOR + 1.04)], .07, "station_iron", 10, caps=False)
+            p.tube([(LEFT + .02, middle, FLOOR + 1.09), (LEFT + .05, middle, FLOOR + 1.08)], .13, "station_iron", 10)
+        # Cables sag from one buttress to the next.
+        if i < 4:
+            for k in range(3):
+                high, low = top - 1.5 - k * .16, top - 2.2 - k * .16
+                run = [(LEFT + .62, y0 + .3 + 7.6 * n / 10, high + (low - high) * n / 10 - (.2 + .07 * k) * sin(pi * n / 10)) for n in range(11)]
+                p.tube(run, .03, "station_seam", 6)
+            p.box((LEFT + .58, y0 + .3, top - 1.66), (.08, .1, .56), "station_iron")
     return p.build()
 
 

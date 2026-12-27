@@ -5,7 +5,7 @@ export const surfaces: Record<string, Surface> = {
   red_lead: { ...painted, color: "#c84224", rough: 0.64 },
   hull: { map: "paint", tile: 2.6, color: "#9c5a42", rough: 0.52, metal: 0.1, bump: 1.4, rust: 0.42, stain: 0.75 },
   belly: { map: "concrete", tile: 2.2, color: "#55524a", rough: 0.66, bump: 1.6, stain: 0.5 },
-  cream_paint: { ...painted, tile: 1.8, color: "#c9b893", rough: 0.5, rust: 0.42, stain: 0.9 },
+  cream_paint: { ...painted, tile: 3.7, color: "#c9b893", rough: 0.5, rust: 0.42, stain: 0.9 },
   buff: { ...painted, tile: 1.8, color: "#c08a3a", rough: 0.5, rust: 0.4, stain: 0.9 },
   harbor_iron: { map: "paint", tile: 1.1, color: "#5f4d40", rough: 0.46, metal: 0.35, bump: 1.3, rust: 0.7, stain: 0.3 },
   harbor_green: { map: "paint", tile: 1.1, color: "#64705a", rough: 0.34, metal: 0.25, rust: 0.75, stain: 0.5 },
