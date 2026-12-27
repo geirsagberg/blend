@@ -333,6 +333,9 @@ function layStones(tools: Tools) {
   // The mole: setts of their own near the edge, where the eye comes close.
   paved("sett", "sett", [-9.7, 10.6, EDGE + 0.5, -435.5], QUAY_TOP, 0.5, 0.29, (x, z) => !(x < -4.1 && z > -444.3) && !(x > 1 && x < 4.5 && z > -444.3));
   paved("sett", "sett", [3.4, 16.5, PIER.out + 0.5, EDGE + 0.5], QUAY_TOP, 0.44, 0.27);
+  // A course of granite holds the setts where the older paving begins.
+  for (const [a, b] of [[[16.72, PIER.out + 0.6], [16.72, EDGE - 0.4]], [[-4.1, -435.28], [1, -435.28]], [[4.5, -435.28], [10.6, -435.28]]] as [number, number][][])
+    coping("granite", a, b, QUAY_TOP + 0.012, 0.44, 0.2);
   const foot = -27.6;
   const runs: [number[], number[], [number, number]][] = [
     [[-31, EDGE], [-31, -425], [-1, 0]], [[STEPS.x - 1.8, EDGE], [-31, EDGE], [0, -1]], [[PIER.from, EDGE], [STEPS.x, EDGE], [0, -1]],
@@ -356,6 +359,11 @@ function layStones(tools: Tools) {
     for (const [x, z] of ropes) tools.mark(RUST, x + out[0] * 0.4, QUAY_TOP - 1.3, z + out[1] * 0.4, 0.9, 2, Math.atan2(out[0], out[1]));
     coping("granite", [ax - out[0] * 0.3, az - out[1] * 0.3], [bx - out[0] * 0.3, bz - out[1] * 0.3], QUAY_TOP + 0.03, 0.72, 0.34, far ? 1.9 : 0.92, ropes);
     weed([ax, az], [bx, bz], -25.3, out, Math.hypot(bx - ax, bz - az) * (far ? 0.7 : 2.4), 1);
+  }
+  // Rust runs out from under the plate of every bollard, over the stones.
+  for (const [x, z, size] of BOLLARDS) for (const k of [0, 1, 2]) {
+    const turn = x * 3 + z + k * 2.1 + noise(x, z + k), out = 0.52 * size + 0.3;
+    tools.mark(RUST, x + Math.sin(turn) * out, QUAY_TOP + 0.022, z + Math.cos(turn) * out, 0.75, 0.9, turn, true);
   }
   // The landing and the steps, whose far side runs down under sloping stones.
   const { x, count, rise, tread, deep } = STEPS;

@@ -18,7 +18,7 @@ PALETTE |= {
     "blossom_white": "#cfd0cc", "milk_glass": "#c98a4a", "dark_stone": "#4b4742",
     "gravel": "#8a7f6c", "linen": "#b8ad98", "canvas_slate": "#2c3f4a", "canvas_ochre": "#9c712c",
 }
-PALETTE |= {"harbor_brick": "#765545", "granite_dark": "#645c4e", "granite_moss": "#6b6a3c", "sett_dark": "#605950", "wet_flag_dark": "#6a6258"}
+PALETTE |= {"rope_worn": "#9a948a", "harbor_brick": "#765545", "granite_dark": "#645c4e", "granite_moss": "#6b6a3c", "sett_dark": "#605950", "wet_flag_dark": "#6a6258"}
 # From the game's axes to Blender's.
 SWAP = Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))
 
@@ -1256,15 +1256,19 @@ def worn(name, seed, corner, edge, uneven, dome):
     for i in range(4):  # one side after the other, each with a rounded corner and an uneven run
         a = Matrix.Rotation(-i * TAU / 4, 3, "Y")
         for x, z in ((-0.5 + corner, -0.5), (-0.17, -0.5), (0.17, -0.5), (0.5 - corner, -0.5), (0.5 - corner * 0.3, -0.5 + corner * 0.3)):
-            outline.append(a @ Vector((x, 0, z + rng.uniform(0, uneven))))
+            outline.append(a @ Vector((x, 0, z + rng.uniform(0, uneven if abs(x) < 0.2 else corner * 0.2))))
     sides = len(outline)
+    # The three points that round a corner chip alike. They also stay close to their corner. Otherwise they pass each other and the stone folds.
     chips = [rng.uniform(0.5, 1.7) for _ in outline]
+    for i in range(0, sides, 5):
+        chips[i - 2] = chips[i - 1] = chips[i]
     verts = []
-    for y, inward in ((-0.5, 0), (0.5 - dome - edge * 2.2, 0), (0.5 - dome - edge * 0.7, 0.35), (0.5 - dome, 1), (0.5 - dome * 0.9, 2.6)):
-        verts += [p * (1 - inward * edge * 2 * k) + Vector((0, y + (rng.uniform(-0.1, 0.4) * dome if inward > 1 and dome > 0.02 else 0), 0)) for p, k in zip(outline, chips)]
+    for y, inward in ((-0.5, 0), (0.5 - dome - edge * 2.2, 0), (0.5 - dome - edge * 0.7, 0.35), (0.5 - dome, 1), (0.5 - dome * 0.9, 1.3), (0.5 - dome * 0.7, 6)):
+        # The chips end at the bevel. Inside them the crown is even, so that no facet shows.
+        verts += [p * (1 - (min(inward, 1) * k + max(inward - 1, 0)) * edge * 2) + Vector((0, y + (rng.uniform(-0.06, 0.06) * dome if inward > 1 else 0), 0)) for p, k in zip(outline, chips)]
     verts.append(Vector((rng.uniform(-0.1, 0.1), 0.5 - dome * 0.7, rng.uniform(-0.1, 0.1))))
-    faces = [(k * sides + (i + 1) % sides, k * sides + i, (k + 1) * sides + i, (k + 1) * sides + (i + 1) % sides) for k in range(4) for i in range(sides)]
-    faces += [(4 * sides + (i + 1) % sides, 4 * sides + i, 5 * sides) for i in range(sides)]
+    faces = [(k * sides + (i + 1) % sides, k * sides + i, (k + 1) * sides + i, (k + 1) * sides + (i + 1) % sides) for k in range(5) for i in range(sides)]
+    faces += [(5 * sides + (i + 1) % sides, 5 * sides + i, 6 * sides) for i in range(sides)]
     part.add(verts, faces, "brick", True)
     return part.build()
 
@@ -1295,6 +1299,8 @@ def bollard():
     part.stone((0, 0.05, 0), (1.05, 0.24, 1.05), "granite", rng, 0.05)
     part.tube([(0, 0.15, 0), (0, 0.27, 0)], [0.42, 0.34], "harbor_iron", 22, smooth=False)
     part.tube([(0, 0.25, 0), (0, 0.36, 0), (0, 0.8, 0)], [0.28, 0.25, 0.24], "harbor_iron", 22)
+    # Ropes keep the waist bright.
+    part.tube([(0, 0.44, 0), (0, 0.5, 0), (0, 0.62, 0), (0, 0.7, 0)], [0.247, 0.252, 0.251, 0.244], "rope_worn", 22)
     cap = [(0.78, 0.26), (0.8, 0.36), (0.86, 0.405), (0.94, 0.4), (1.0, 0.34), (1.03, 0.2), (1.035, 0.02)]
     part.tube([(0, h, 0) for h, _ in cap], [q for _, q in cap], "harbor_iron", 24)
     for i in range(4):
