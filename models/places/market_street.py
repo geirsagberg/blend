@@ -896,7 +896,7 @@ def takeoff():
 def main_length():
     """6 m of the main along +X, its middle at the origin, on one bracket."""
     part = Part("market_street_main")
-    part.tube([(-3, 0, 0), (3, 0, 0)], MAIN, "glazed", 36, caps=False)
+    part.main([(-3, 0, 0), (3, 0, 0)], MAIN, "glazed", [(-3, 0, 0), (0, 0, 0), (3, 0, 0)], 36)
     for x in (-3, -1.5, 1.7):
         part.tube([(x - 0.012, 0, 0), (x + 0.012, 0, 0)], MAIN + 0.006, "timber", 36, smooth=False, caps=False)
     collar(part, (-0.27, 0, 0), (0.27, 0, 0))
@@ -910,7 +910,7 @@ def main_rise():
     """The main comes from +X at z = 0, turns up at the origin and goes into the wall at y = OFF, 8 m higher."""
     part = Part("market_street_rise")
     up = 8.0
-    part.tube(rounded_path([(2.0, 0, 0), (0, 0, 0), (0, 0, up), (0, OFF + 0.2, up)], 1.35, 9), MAIN, "glazed", 36, caps=False)
+    part.main(rounded_path([(2.0, 0, 0), (0, 0, 0), (0, 0, up), (0, OFF + 0.2, up)], 1.35, 9), MAIN, "glazed", [(1.58, 0, 0), (0, 0, 1.68), (0, 0, up - 1.72), (0, OFF, up)], 36)
     collar(part, (1.4, 0, 0), (1.75, 0, 0))
     collar(part, (0, 0, 1.5), (0, 0, 1.85))
     collar(part, (0, 0, up - 1.9), (0, 0, up - 1.55))
@@ -929,7 +929,7 @@ def flange(part, z):
 def main_in(side):
     """The main comes from `side` along X, turns at the origin and goes into the wall at y = OFF."""
     part = Part(f"market_street_socket_{side}")
-    part.tube(rounded_path([(side * 2.0, 0, 0), (0, 0, 0), (0, OFF + 0.2, 0)], 1.2, 9), MAIN, "glazed", 36, caps=False)
+    part.main(rounded_path([(side * 2.0, 0, 0), (0, 0, 0), (0, OFF + 0.2, 0)], 1.2, 9), MAIN, "glazed", [(side * 1.65, 0, 0), (0, OFF, 0)], 36)
     collar(part, (side * 1.4, 0, 0), (side * 1.9, 0, 0))
     bracket(part, side * 1.65)
     flange(part, 0)

@@ -169,7 +169,7 @@ def main():
     """A steam main that comes over the edge of a roof and dives down along the wall. The edge is at y = -2.5."""
     part = Part("house_main")
     path = rounded_path([(0, 2.5, -0.2), (0, 2.5, 0.8), (0, -2.95, 0.8), (0, -2.95, -9)], 0.8, 6)
-    part.tube(path, 0.5, "glazed", 16)
+    part.main(path, 0.5, "glazed", [(0, 1.32, 0.8), (0, -1.98, 0.8), (0, -2.95, -0.28), (0, -2.95, -4.48), (0, -2.95, -8.8)], 16)
     for a, b in (((0, 1.4, 0.8), (0, 1.25, 0.8)), ((0, -1.9, 0.8), (0, -2.05, 0.8)), ((0, -2.95, -0.2), (0, -2.95, -0.36)), ((0, -2.95, -4.4), (0, -2.95, -4.56)), ((0, -2.95, -8.7), (0, -2.95, -8.9))):
         part.tube([a, b], 0.6, "collar", 16, smooth=False)
     for y in (0.6, -1.3):

@@ -1533,7 +1533,7 @@ def shore():
     part.box((x0 + 2.4, floor + 1.6, z1 + 0.1), (1.6, 3.2, 0.14), "harbor_green")
     # The main comes out of the hill, along the wall and down into the engine house.
     path = rounded_path([(-114.5, -17.6, -429.9), (-96.4, -17.6, -429.9), (-96.4, floor, -429.9)], 2.0, 10)
-    part.tube(path, 1.0, "ceramic", 26, caps=False)
+    part.main(path, 1.0, "glazed", [(-110.85, -17.6, -429.9), (-104.85, -17.6, -429.9), (-99.45, -17.6, -429.9), (-96.4, -20.55, -429.9), (-96.4, -23.55, -429.9)], 26)
     for a, b in (((-111, -17.6), (-110.7, -17.6)), ((-105, -17.6), (-104.7, -17.6)), ((-99.6, -17.6), (-99.3, -17.6)), ((-96.4, -20.4), (-96.4, -20.7)), ((-96.4, -23.4), (-96.4, -23.7))):
         part.tube([(*a, -429.9), (*b, -429.9)], 1.14, "harbor_iron", 26, smooth=False)
     for x in (-110.85, -104.85):
@@ -1578,6 +1578,8 @@ MODELS = {
     "harbor-ship": ship, "harbor-weed": weed, "harbor-cradles": cradles, "harbor-ramp": ramp, "harbor-house": house, "harbor-ferry": ferry, "harbor-shore": shore,
     **{f"harbor-sett-{k}": lambda k=k: worn(f"harbor_sett_{k}", k, 0.07, 0.03, 0.05, 0.03) for k in (1, 2, 3)},
     **{f"harbor-flag-{k}": lambda k=k: worn(f"harbor_flag_{k}", 10 + k, 0.035, 0.014, 0.02, 0.012) for k in (1, 2, 3)},
+    # The edge of the quay has been knocked by boats for as long as it has stood.
+    **{f"harbor-nose-{k}": lambda k=k: worn(f"harbor_nose_{k}", 20 + k, 0.075, 0.034, 0.055, 0.03) for k in (1, 2, 3)},
     "harbor-tuft": tuft, "harbor-bollard": bollard,
     "harbor-crate-1": lambda: fruit_crate("harbor_crate_1", 2, (1.35, 0.72, 0.85), 0.11),
     "harbor-crate-2": lambda: fruit_crate("harbor_crate_2", 8, (1.0, 0.6, 0.8), 0.09),

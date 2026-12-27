@@ -120,6 +120,7 @@ export function streets({ build, mark, put, light, pool, lamps, solid, trim, spo
       const bulb = new Vector3(side * (width / 2 - 1.77), 4.98, along).applyMatrix4(frame);
       light(bulb.x, bulb.y, bulb.z, reach, AMBER, strength);
     };
+    let pumped: number | undefined;
     if (!road && !grove) {
       const leave = (name: string, place: Matrix4) => {
         const { min, max } = around(part("", 0, 1, 0.6, 2.4, 1, 1)(place));
@@ -128,10 +129,26 @@ export function streets({ build, mark, put, light, pool, lamps, solid, trim, spo
       const roll = random(x * 977 + z * 31);
       const onSide = (along: number) => frame.clone().multiply(new Matrix4().makeTranslation(width / 2 - 0.35, PAVING, along))
         .multiply(new Matrix4().makeRotationY(-Math.PI / 2));
-      if (roll() < 0.35) leave("yard-pump", onSide((roll() - 0.5) * 5));
+      if (roll() < 0.35) {
+        const along = (roll() - 0.5) * 5;
+        leave("yard-pump", onSide(along));
+        pumped = along + 3.1;
+      }
       else {
         leave(roll() < 0.5 ? "yard-crates" : "yard-barrels", onSide(-length / 4));
         leave(roll() < 0.6 ? "yard-cart" : "yard-spares", onSide(length / 4));
+      }
+    }
+    // Someone is always in the middle of something. Each yard has its own job lying about, close to the other rim.
+    if (!road && !grove && length >= 14) {
+      const roll = random(x * 131 + z * 17);
+      const job = pumped ? "yard-hose" : ["yard-ash", "yard-setts", "yard-planks", ""][Math.floor(roll() * 4)];
+      const place = frame.clone().multiply(new Matrix4().makeTranslation(pumped ? width / 2 - 1.9 : -width / 2 + 1.5, PAVING, pumped ?? (roll() - 0.5) * (length - 9)))
+        .multiply(new Matrix4().makeRotationY(Math.PI / 2 + (roll() - 0.5) * 0.5));
+      if (job) {
+        const { min, max } = around(part("", 0, 0.6, 0, 3.4, 1, 2.6)(place));
+        const taken = [...route.filter(({ surface }) => surface !== "ground" && surface !== "street"), ...solid].map(around).some((b) => b.max.y > GROUND + 0.3 && b.min.y < GROUND + 1 && b.min.x < max.x && b.max.x > min.x && b.min.z < max.z && b.max.z > min.z);
+        if (!taken) goods(job, place);
       }
     }
     if (road) for (let along = 6; along < length - 3; along += 24) lamp(along % 48 === 6 ? -1 : 1, along - length / 2, 13, 0.9);

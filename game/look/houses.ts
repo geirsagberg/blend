@@ -174,7 +174,10 @@ export const HOUSE_WALL = /* glsl */ `
   if (o.x > .05 && style < 5) {
     sill = smoothstep(soft, -soft, max(abs(y - o.y + .09) - .08, abs(x) - o.x - .24)) * step(.1, o.y);
     wall = mix(wall, stone * 2.1, sill);
-    wall *= 1. - .5 * smoothstep(.09, .16, o.y - y) * smoothstep(1.5, .2, o.y - y) * smoothstep(o.x + .3, o.x, abs(x));
+    // Rain leaves the sill at its two ends and carries the soot down in threads. Between them it only drips.
+    float under_ = o.y - .17 - y, ends_ = exp(-9. * abs(abs(x) - o.x - .17)), thread_ = noise(vec3(f.x * 13., y * .5, seed * 40.)) * .6 + noise(vec3(f.x * 37., y * .9, seed * 9.)) * .4;
+    float long_ = mix(.5, 2.1, ends_) * (.5 + thread_);
+    wall *= 1. - (.35 + .35 * ends_) * step(0., under_) * smoothstep(long_, .0, under_) * smoothstep(.3, .62, thread_ + .35 * ends_) * smoothstep(o.x + .5, o.x + .2, abs(x));
   }
   diffuseColor.rgb = wall;
   // Warm spill from a lit window onto its stone sill, lintel and the brick around it.

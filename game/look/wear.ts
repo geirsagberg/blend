@@ -100,7 +100,7 @@ export function buildWear({ solid, marks, spots, vents, rounds }: Tools) {
         const p = a.clone().lerp(b, i / count), q = a.clone().lerp(b, (i + 1) / count);
         stroke(SILT, p, q, wide * (.6 + .7 * noise(p.x * .4, p.z * .4)), 165 + 60 * lee);
       }
-      stroke(WATER, a, b, wide, 95);
+      stroke(WATER, a, b, wide * 1.25, 122);
     }
   }
 
@@ -133,11 +133,62 @@ export function buildWear({ solid, marks, spots, vents, rounds }: Tools) {
       stroke(WATER, center.clone().setY(GROUND), center, 1.2, 245);
   }
 
+  // People take the straight way from one door or counter to the next, where nothing stands between them.
+  const doors = [
+    ...props.filter(({ name }) => name.startsWith("entry-") || name === "yard-pump").map(({ place }) => place),
+    ...[...spots].filter(([name]) => /^market-street-(booth|counter|fruit|grocer)|^door-bay/.test(name)).flatMap(([, places]) => places),
+  ].map((place) => new Vector3(0, 0, 2.2).applyMatrix4(place)).filter(({ y }) => y < STREET + 1);
+  const walls = [...route, ...solid].filter(({ center, half, surface }) => center.y - half.y < STREET + 1 && center.y + half.y > GROUND + .6 && !SURFACES[surface]?.trodden && surface !== "rock" && surface !== "sand" && surface !== "hillside");
+  const open = (a: Vector3, b: Vector3) => {
+    const steps = Math.ceil(a.distanceTo(b));
+    const near = walls.filter(({ center, half }) => center.x + half.x > Math.min(a.x, b.x) - 1 && center.x - half.x < Math.max(a.x, b.x) + 1 && center.z + half.z > Math.min(a.z, b.z) - 1 && center.z - half.z < Math.max(a.z, b.z) + 1 && center.y + half.y > a.y + .5 && center.y - half.y < a.y + 1.5);
+    for (let i = 1; i < steps; i++) {
+      const p = a.clone().lerp(b, i / steps);
+      if (near.some(({ center, half }) => Math.abs(p.x - center.x) < half.x + .4 && Math.abs(p.z - center.z) < half.z + .4)) return false;
+    }
+    return true;
+  };
+  doors.forEach((a, i) => {
+    const next = doors.filter((b, k) => k !== i && Math.abs(b.y - a.y) < .5 && b.distanceToSquared(a) < 26 * 26 && b.distanceToSquared(a) > 9)
+      .sort((p, q) => p.distanceToSquared(a) - q.distanceToSquared(a)).slice(0, 5).filter((b) => open(a, b)).slice(0, 2);
+    for (const b of next) {
+      const bend = b.clone().sub(a).applyAxisAngle(new Vector3(0, 1, 0), Math.PI / 2).multiplyScalar(.12 * (noise(a.x, b.z) - .5));
+      let prev = a;
+      for (let k = 1; k <= 8; k++) {
+        const p = a.clone().lerp(b, k / 8).addScaledVector(bend, Math.sin(k / 8 * Math.PI));
+        stroke(FEET, prev, p, .95, 105 + 70 * noise(p.x * .3, p.z * .3));
+        prev = p;
+      }
+    }
+  });
+
+  // Carts run down the middle of the quays. Waves wash the edge, and ropes and boots polish it around the bollards.
+  for (const { center, half, surface } of solid) {
+    const at = (x: number, z: number) => new Vector3(center.x + x, center.y + half.y, center.z + z);
+    if (surface === "harbor_iron" && Math.abs(center.y - half.y - STREET) < .1) stroke(FEET, at(0, 0), at(0, 0), 1.7, 255);
+    if (surface !== "setts") continue;
+    const [u, v] = [half.x - .5, half.z - .5];
+    for (const [a, b] of [[at(-u, -v), at(u, -v)], [at(-u, v), at(u, v)], [at(-u, -v), at(-u, v)], [at(u, -v), at(u, v)]]) {
+      stroke(WATER, a, b, 1.1, 115);
+      bank(a, b, .6);
+    }
+    for (const s of [-.78, .78]) stroke(FEET, half.x > half.z ? at(-u, s) : at(s, -v), half.x > half.z ? at(u, s) : at(s, v), .7, 200);
+  }
+
   for (const { name, place } of props) {
     const at = (x: number, z: number) => new Vector3(x, 0, z).applyMatrix4(place);
     if (name.startsWith("entry-")) {
       stroke(FEET, at(0, .2), at(0, 2.9), 1.32, 225);
       if (/works|shutter/.test(name)) stroke(WORK, at(-.7, .3), at(.46, 2), 1.05, 165);
+    } else if (name === "house-pipes" && place.elements[13] < STREET + 1) {
+      stroke(WATER, at(.35, .3).setY(GROUND), at(.35, .9).setY(GROUND), .8, 215);
+      stroke(SILT, at(-.4, .5).setY(GROUND), at(1, .5).setY(GROUND), .5, 170);
+    } else if (/^yard-(ash|setts|planks|hose)$/.test(name)) {
+      const kind = name.slice(5);
+      if (kind === "ash") stroke(WORK, at(-.7, 0), at(1.1, .3), 1.4, 255);
+      if (kind === "setts" || kind === "ash") stroke(SILT, at(-.7, .2), at(1.2, 0), 1.5, 215);
+      if (kind === "hose") stroke(WATER, at(.2, 0), at(2.2, .3), 1.1, 255);
+      stroke(FEET, at(-1.6, 1.4), at(1.6, 1.4), .8, 175);
     } else if (name.startsWith("yard-run")) {
       stroke(WATER, at(-2, .62), at(2, .62), .58, 165);
     } else if (name.startsWith("yard-") && !name.startsWith("yard-arch")) {

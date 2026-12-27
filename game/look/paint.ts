@@ -390,9 +390,20 @@ float roof = roofed(vWorld + worldFlat * .4), falling = uRain * (1. - roof), wet
   float patches = away_ > 150. ? noise(vSpot * .23 + 3.) * .55 + .225 : fbm(vSpot * .23 + 3.);
   diffuseColor.rgb *= mix(1., .62 + .76 * patches, .65);
 #ifdef LAGGING
-  // Soot settles on top. Condensate carries iron down under the jacket.
-  diffuseColor.rgb *= mix(vec3(1.), flatN.y > 0. ? vec3(.52) : vec3(.76, .42, .24),
-    smoothstep(.32, .8, patches) * smoothstep(.25, .92, abs(flatN.y)));
+  {
+    // The model says how far it is to the nearest joint. Soot lies on top, thickest where steam leaks out, and rain washes it down the sides.
+    // Iron and lime weep from the joint and run down under it.
+    float joint31 = vCloth.x < 1. ? 9. : vCloth.x - 1., leak31 = exp(-joint31 * 2.6);
+    float run31 = noise(vec3(along * 11., flatN.y * .8 + vSpot.y * .5, 3.)) * .65 + noise(vec3(along * 31., flatN.y * 1.7, 8.)) * .35;
+    float dust31 = smoothstep(-.25, .85, flatN.y + .9 * (run31 - .5)) * (.42 + .5 * patches + .55 * leak31);
+    float weep31 = smoothstep(.40, .66, run31 + .34 * leak31 - .10) * smoothstep(.9, -.2, flatN.y) * smoothstep(.12, .5, leak31);
+    float lime31 = smoothstep(.56, .70, noise(vec3(along * 17., flatN.y * .6, 21.)) + .25 * leak31) * smoothstep(.3, -.6, flatN.y) * leak31;
+    bool below31 = vWorld.y < 0.;
+    diffuseColor.rgb = mix(diffuseColor.rgb, below31 ? vec3(.034, .031, .029) : vec3(.20, .175, .135), min(.86, dust31 * (below31 ? .95 : .55)));
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.135, .056, .021) * (.6 + .8 * run31), weep31 * .85);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.40, .385, .34), lime31 * .7);
+    roughHere += .5 * max(max(dust31, weep31), lime31);
+  }
 #endif
   #endif
   float upright = 1. - smoothstep(.3, .7, abs(flatN.y));
@@ -411,16 +422,16 @@ float roof = roofed(vWorld + worldFlat * .4), falling = uRain * (1. - roof), wet
 
 vec2 wearDx = dFdx(vWorld.xz), wearDz = dFdy(vWorld.xz);
 #if defined(TRODDEN) || KIND == 28
-  float underfoot = smoothstep(.9, .97, flatN.y) * smoothstep(84., 48., away_);
+  float underfoot = smoothstep(.6, .8, flatN.y) * smoothstep(84., 48., away_);
   vec4 wear = vec4(0.);
-  float pool = 0.;
+  float pool = 0., dull = 0.;
   if (underfoot > 0.) {
     vec2 g_ = vWorld.xz; float soft_ = .004 + away_ * .0012;
     bool below_ = vWorld.y < 0.;
     wear = wearAt(vWorld, wearDx, wearDz);
     float grit = away_ > 30. ? .5 : noise(vec3(g_ * 47., 4.)) * .5 + noise(vec3(g_ * 113., 2.)) * .5;
     float edge = noise(vec3(g_ * 3.2, 7.)) * .6 + noise(vec3(g_ * 17., 4.)) * .4 - .5;
-    float joint_ = smoothstep(.88, .34, dot(tone, vec3(.33)));
+    float joint_ = max(smoothstep(.88, .34, dot(tone, vec3(.33))), smoothstep(.985, .9, flatN.y));
     vec4 ragged = wear + edge * min(vec4(1.), wear * 4.) * vec4(.42, .55, .41, .5);
     float trod = smoothstep(.12, .7, ragged.g) * (1. - .35 * joint_);
     float silt = smoothstep(.2, .62, ragged.r) * (1. - .8 * trod);
@@ -429,13 +440,14 @@ vec2 wearDx = dFdx(vWorld.xz), wearDz = dFdy(vWorld.xz);
     // Wheels and feet polish the stone pale and pack the joints with dust. Where nobody goes it stays dark, with moss in the joints.
     vec3 grown = diffuseColor.rgb * mix(below_ ? vec3(.76, .77, .73) : vec3(.90, .89, .84), vec3(below_ ? 1.42 : 1.22), trod);
     grown /= mix(vec3(1.), max(tone, vec3(.25)), .35 * trod);
-    grown = mix(grown, below_ ? vec3(.036, .050, .017) : vec3(.085, .096, .040), (below_ ? .8 : .45) * joint_ * (1. - trod));
+    grown = mix(grown, below_ ? vec3(.036, .050, .017) : vec3(.085, .096, .040), (below_ ? .85 : .5) * joint_ * (1. - trod) * (.3 + .7 * smoothstep(.02, .4, max(ragged.b, ragged.r))));
     // Silt dries to a crust with grit in it. Coal dust makes it black.
     vec3 mud = (below_ ? vec3(.098, .076, .052) : vec3(.27, .235, .165)) * (.3 + 1.2 * grit + .5 * edge);
     if (below_) mud *= mix(1., .4, smoothstep(.58, .72, grit));
     grown = mix(grown, mud, silt * .9);
     grown = mix(grown, below_ ? vec3(.017, .016, .015) * (.6 + grit) : grown, work * (.72 + .2 * silt));
-    roughHere = mix(roughHere, .93, silt * underfoot);
+    dull = max(silt, .8 * joint_) * underfoot;
+    roughHere = mix(roughHere, .93, dull);
     roughHere += underfoot * (-.3 * work * (1. - silt) - .16 * trod);
     bumpN = normalize(mix(bumpN, flatN, .5 * underfoot * max(trod, silt)));
     if (silt > 0. && away_ < 22.) {
@@ -813,7 +825,7 @@ ${LEAVES}  #ifndef NO_DISCARD
     if (tone40 < .3 && sharp40 > .5 && abs(dot(worldFlat, normalize(cameraPosition - vWorld))) < .62) discard;
   #endif
   diffuseColor.rgb *= mix(1., tone40, sharp40) * mix(.7, 1.25, smoothstep(-.6, .8, flatN.y));
-#elif KIND == 13 // dressed stone in courses, or flags on the ground. Each block has a tone of its own, and damp climbs up from the street.
+#elif KIND == 13 // dressed stone in courses, or flags on the ground. Each block has a tone of its own.
   vec2 at13 = abs(flatN.y) > .6 ? vSpot.zx : vec2(along, vSpot.y), size13 = abs(flatN.y) > .6 ? vec2(1.5, 1.05) : vec2(1.06, .5);
   float soft13 = max(fwidth(at13.x) + fwidth(at13.y), .004), row13 = floor(at13.y / size13.y);
   at13.x += size13.x * (.5 * mod(row13, 2.) + .22 * hash(vec3(row13, 2., 7.)));
@@ -828,8 +840,6 @@ ${LEAVES}  #ifndef NO_DISCARD
   // No two flags lie quite level, so each gives back its own piece of a reflection.
   vec3 lean13 = abs(flatN.y) > .6 ? vec3(fract(tone13 * 7.) - .5, 0., fract(tone13 * 31.) - .5) * .045 + vec3(noise(vSpot * 3.1) - .5, 0., noise(vSpot * 3.1 + 9.) - .5) * .018 : vec3(0.);
   bumpN = normalize(bumpN + lean13);
-  float foot13 = upright * smoothstep(2.1, .1, vWorld.y - STREET + 1.7 * (fbm(vSpot * .9) - .5));
-  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * mix(vec3(.50, .50, .46), vec3(.46, .56, .26), smoothstep(.4, .62, fbm(vSpot * 2.2 + 4.))), foot13 * .7);
   roughHere = mix(roughHere, roughHere * (.8 + .4 * tone13), .7);
 #elif KIND == 14 // the back wall of a lit room, brightest by its lamp
   glowing *= (.28 + 1.25 * exp(-3.2 * length((vCloth - vec2(.5, .72)) * vec2(1., .8)))) * (.75 + .5 * noise(vSpot * vec3(5., 1.3, 5.)));
@@ -989,6 +999,12 @@ ${SLATES}
       diffuseColor.rgb = mix(diffuseColor.rgb, mud_ * (.75 + .6 * rag_), crust_ * wall_ * .85);
       diffuseColor.rgb *= 1. - .55 * wall_ * foot_.a * step(vWorld.y, 0.) * smoothstep(.9, .1, high_ + .8 * rag_);
       float dirty_ = max(max(splash_ * .5, moss_), crust_) * wall_;
+      #ifdef HANDLED
+        // Boots scuff a door along its foot, and hands leave it dark and smooth around the latch.
+        float kick_ = smoothstep(.42, .1, over_ + .5 * rag_) * smoothstep(-.12, .1, rag_ + .3 * foot_.g), hand_ = smoothstep(.34, .04, abs(over_ - 1.05)) * smoothstep(-.3, .2, rag_);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.105, .080, .056) * tone, kick_ * wall_ * .75);
+        diffuseColor.rgb *= 1. - .38 * hand_ * wall_; roughHere -= .16 * hand_ * wall_;
+      #endif
       roughHere = mix(roughHere, .95, dirty_); metalHere *= 1. - .8 * dirty_;
     }
   }
@@ -1053,6 +1069,9 @@ ${SLATES}
       bumpN = normalize(bumpN + vec3(off_.x, 0., off_.y) / max(r_, 1e-3) * crest_ * .16 * falling * smoothstep(.04, .32, standing) * step(.32, hash(vec3(id_, turn_ + 5.))));
     }
     wetHere = KIND == 4 || KIND == 7 || KIND == 20 || KIND == 21 || KIND == 31 ? 0. : level * max(pooled * .8, min(1., wetness) * mix(mix(.12, .25, uOpen), 1., standing));
+    #if defined(TRODDEN) || KIND == 28
+      wetHere *= 1. - .75 * dull; // silt and moss drink the rain
+    #endif
     #if KIND == 15
       wetHere *= mix(.05, 1., standing); roughHere = mix(max(roughHere, .62), roughHere, standing);
     #endif
@@ -1437,7 +1456,7 @@ export function paint(name: string, options: Options = {}) {
     ...(trodden && { TRODDEN: "" }),
     ...(rust && { RUSTS: "" }),
     ...(map === "cliff" && { ROCKY: "" }),
-    ...((kind === "baked" || kind === "harlequin" || kind === "petal" || kind === "leaf" || kind === "hall" || kind === "mark" || kind === "lamplit" || kind === "slope" || kind === "parlor" || kind === "wet" || kind === "swell" || kind === "citrusLeaf" || kind === "amberGlass" || laid) && { USE_UV_: "" }),
+    ...((name === "glazed" || kind === "baked" || kind === "harlequin" || kind === "petal" || kind === "leaf" || kind === "hall" || kind === "mark" || kind === "lamplit" || kind === "slope" || kind === "parlor" || kind === "wet" || kind === "swell" || kind === "citrusLeaf" || kind === "amberGlass" || laid) && { USE_UV_: "" }),
     ...((options.held || options.rides || options.flaps || options.own || options.bones) && { OWN_SPACE: "" }),
     ...(kind === "amberGlass" && { GLASS: "" }),
     ...(options.held && { HELD: "" }),
@@ -1445,6 +1464,7 @@ export function paint(name: string, options: Options = {}) {
     ...(options.catch && { CATCH: "" }),
     ...(name === "trunk" && { BARK: "" }),
     ...(name === "glazed" && { LAGGING: "" }),
+    ...(name.startsWith("door_") && { HANDLED: "" }),
     ...(name === "hillside" && { BANK: "" }),
     ...(options.sprout && { SPROUT: "" }),
     ...(options.crown && { CROWN: "" }),

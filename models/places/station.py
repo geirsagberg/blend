@@ -409,7 +409,7 @@ def main():
     """The white main on the left wall. It has cracked with age, and collars of brass hold it."""
     p = Part("station_main")
     x, z, r = -9.35, FLOOR + 3.05, .46
-    p.tube([(x, BACK, z), (x, .6, z)], r, "glazed", 28, uv_scale=(1, .4))
+    p.main([(x, BACK, z), (x, .6, z)], r, "glazed", [(x, BACK + 1.2 + i * 2.75, z) for i in range(13)], 28)
     for i in range(13):
         y = BACK + 1.2 + i * 2.75
         p.tube([(x, y - .13, z), (x, y - .1, z), (x, y + .1, z), (x, y + .13, z)], [r + .03, r + .07, r + .07, r + .03], "collar", 28)

@@ -224,6 +224,22 @@ class Part:
         self.add(verts, [(0, 1, 4, 3), (1, 2, 5, 4)], mat, False,
                  [(x * across.length / leaf, y) for y in (0, pairs) for x in (-1, 0, 1)])
 
+    def main(self, path, radius, mat, joints, sides=20):
+        """A length of pipe that knows its joints: the first texture coordinate is 1 plus the distance to the nearest one, where soot and rust gather."""
+        path, joints = [Vector(p) for p in path], [Vector(p) for p in joints]
+        points = [path[0]]
+        for a, b in zip(path, path[1:]):
+            way = b - a
+            stops = sorted(t for t in ((j - a).dot(way) / way.dot(way) for j in joints) if 0.02 < t < 0.98)
+            stops += [(s + t) / 2 for s, t in zip(stops, stops[1:])]
+            points += [a + way * t for t in sorted(stops)] + [b]
+        self.tube(points, radius, mat, sides, caps=False)
+        near = [1 + min((p - j).length for j in joints) for p in points]
+        for n in range(len(points) - 1):
+            for face in self.uvs[len(self.uvs) - (len(points) - 1 - n) * sides:][:sides]:
+                for i, k in enumerate((n, n, n + 1, n + 1)):
+                    face[i] = (near[k], face[i][1])
+
     def beam(self, a, b, width, mat):
         """A square beam between two points."""
         return self.tube([a, b], width / math.sqrt(2), mat, sides=4, smooth=False)

@@ -379,7 +379,7 @@ def home_bay():
 def main_run():
     """12 m of ceramic steam main along +Y on two trestles. The ground is at z = 0 and the pipe's middle at z = 6."""
     part = Part("main_run")
-    part.tube([(0, -6, 6), (0, 6, 6)], 0.95, "ceramic", 28, caps=False)
+    part.main([(0, -6, 6), (0, 6, 6)], 0.95, "glazed", [(0, -4, 6), (0, 4, 6)], 28)
     for y in (-6, -2, 2):
         part.tube([(0, y - 0.02, 6), (0, y + 0.02, 6)], 0.965, "concrete_dark", 28, smooth=False)
     for y in (-4, 4):
@@ -397,7 +397,7 @@ def main_run():
 def main_end():
     """The main comes along +Y at z = 6, bends at the origin and goes down into the street."""
     part = Part("main_end")
-    part.tube(rounded_path([(0, -2, 6), (0, 1.2, 6), (0, 1.2, 0)], 1.9, 9), 0.95, "ceramic", 28)
+    part.main(rounded_path([(0, -2, 6), (0, 1.2, 6), (0, 1.2, 0)], 1.9, 9), 0.95, "glazed", [(0, 1.2, 1.5)], 28)
     part.tube([(0, 1.2, 0), (0, 1.2, 0.5)], 1.35, "concrete_dark", 28, smooth=False)
     part.tube([(0, 1.2, 1.3), (0, 1.2, 1.7)], 1.06, "brass", 28, smooth=False)
     return part.build()
@@ -527,7 +527,7 @@ def truss_main():
     for x in (-1.25, 1.25):
         part.tube([(x, 0, 2.45), (x + 0.045, 0, 2.45)], 0.611, "steel", 20, caps=False)
     part.tube([(0, -0.77, 1.84), (0, 0.77, 1.84)], 0.12, "brass", 10)
-    part.tube([(-2, 0, 2.45), (2, 0, 2.45)], 0.6, "glazed", 20, caps=False)
+    part.main([(-2, 0, 2.45), (2, 0, 2.45)], 0.6, "glazed", [(0, 0, 2.45)])
     steam.flange(part, (-0.14, 0, 2.45), (0.14, 0, 2.45), 0.68)
     part.box((0, 0, 1.85), (0.34, 1.5, 0.22), "steel")
     for s in (-1, 1):
@@ -549,7 +549,7 @@ def truss_main_end():
     part.at(-0.6, 0, 2.45)
     steam.bellows(part, 0.6)
     part.at()
-    part.tube(rounded_path([(-0.1, 0, 2.45), (2.1, 0, 2.45), (2.1, 0, 0)], 1.4, 8), 0.6, "glazed", 20, caps=False)
+    part.main(rounded_path([(-0.1, 0, 2.45), (2.1, 0, 2.45), (2.1, 0, 0)], 1.4, 8), 0.6, "glazed", [(0, 0, 2.45), (0.57, 0, 2.45), (2.1, 0, 0.82)])
     steam.flange(part, (0.45, 0, 2.45), (0.7, 0, 2.45), 0.68)
     steam.flange(part, (2.1, 0, 0.95), (2.1, 0, 0.7), 0.68)
     return part.build()
@@ -568,7 +568,7 @@ def main_frame():
 def main_drop():
     """4 m of the same main standing up from the origin, held to a wall or a pier 2.1 m away along -X."""
     part = Part("main_drop")
-    part.tube([(0, 0, 0), (0, 0, 4)], 0.6, "glazed", 20, caps=False)
+    part.main([(0, 0, 0), (0, 0, 4)], 0.6, "glazed", [(0, 0, 2)])
     steam.flange(part, (0, 0, 1.9), (0, 0, 2.1), 0.68)
     part.beam((0, 0, 2), (-2.1, 0, 2), 0.16, "steel")
     return part.build()
@@ -640,7 +640,7 @@ def tray_bay():
 def hung_main():
     """4 m of steam main along +X, slung under a floor. It lies as high over the origin as `truss_main`, with a rail under it."""
     part = Part("hung_main")
-    part.tube([(-2, 0, 2.45), (2, 0, 2.45)], 0.6, "glazed", 20, caps=False)
+    part.main([(-2, 0, 2.45), (2, 0, 2.45)], 0.6, "glazed", [(0, 0, 2.45)])
     steam.flange(part, (-0.1, 0, 2.45), (0.1, 0, 2.45), 0.68)
     ring(part, (-2, 0, 2.45), (-1.88, 0, 2.45), 0.66)
     for y in (-0.7, 0.7):

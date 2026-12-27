@@ -19,6 +19,9 @@ export const COMMON: Record<string, Surface> = {
   ashlar: { map: "ashlar", tile: 2.2, color: "#8f8371", rough: 0.85, stain: 0.8 },
   /** Pale stone for copings and rims, worn smooth. */
   limestone: { map: "render", tile: 1.3, color: "#b3a68c", rough: 0.6, bump: 1.4, stain: 0.35 },
+  /** Ash, clinker and coal dust, swept together. */
+  cinders: { map: "render", tile: 0.5, color: "#4a4642", rough: 0.96, bump: 1.6 },
+  sand_heap: { map: "render", tile: 0.6, color: "#7d6d56", rough: 0.95, bump: 1.4 },
   soil: { map: "concrete", tile: 0.9, color: "#3a2c20", rough: 0.95, kind: "earth" },
   brick: { map: "brick", tile: 1.6, color: "#7d5445", rough: 0.82, stain: 0.6 },
   brick_dark: { map: "brick", tile: 1.6, color: "#40383a", rough: 0.78, stain: 0.6 },

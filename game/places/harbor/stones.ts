@@ -15,7 +15,7 @@ export function mason({ place }: Tools, seed: number) {
   const roll = random(seed);
   const between = (a: number, b: number) => a + (b - a) * roll();
   /** One stone around a center. Its worn face looks towards `face` and `long` runs along it, in meters along, across and through. */
-  const stone = (kind: "sett" | "flag", surface: string, center: Vector3, face: Vector3, long: Vector3, size: [number, number, number], lean = 0) => {
+  const stone = (kind: "sett" | "flag" | "nose", surface: string, center: Vector3, face: Vector3, long: Vector3, size: [number, number, number], lean = 0) => {
     const bed = BEDS[surface] ?? [surface];
     const flip = roll() < 0.5 ? -1 : 1;
     const turned = new Matrix4().makeBasis(long.clone().multiplyScalar(flip), face, long.clone().cross(face).multiplyScalar(flip));
@@ -57,14 +57,23 @@ export function mason({ place }: Tools, seed: number) {
         at += wide;
       }
   };
-  /** A row of coping stones from one spot on the map to another. */
-  const coping = (surface: string, a: Flat, b: Flat, top: number, deep: number, high: number, every = 0.95) => {
+  /** A row of coping stones from one spot on the map to another. `ropes` have sawn grooves into it where they run over the edge. */
+  const coping = (surface: string, a: Flat, b: Flat, top: number, deep: number, high: number, every = 0.95, ropes: Flat[] = []) => {
     const way = new Vector3(b[0] - a[0], 0, b[1] - a[1]);
     const length = way.length();
     way.normalize();
     for (let at = 0; at < length - 0.05; ) {
       const wide = length - at < every * 1.4 ? length - at : every * between(0.75, 1.25);
-      stone("flag", surface, new Vector3(a[0], top - high / 2 + between(-0.01, 0.01), a[1]).addScaledVector(way, at + wide / 2), UP, way, [wide - 0.02, deep * between(0.96, 1.03), high], 0.003);
+      const middle = new Vector3(a[0], top - high / 2 + between(-0.01, 0.01), a[1]).addScaledVector(way, at + wide / 2);
+      if (ropes.some(([x, z]) => Math.hypot(x - middle.x, z - middle.z) < wide / 2 + 0.3)) {
+        const [grooves, groove] = [2 + Math.floor(roll() * 2), 0.075];
+        const ridge = (wide - 0.02 - grooves * groove) / (grooves + 1);
+        for (let i = 0; i <= grooves; i++) {
+          const from = 0.01 - wide / 2 + i * (ridge + groove);
+          stone("nose", surface, middle.clone().addScaledVector(way, from + ridge / 2), UP, way, [ridge, deep, high]);
+          if (i < grooves) stone("nose", surface, middle.clone().addScaledVector(way, from + ridge + groove / 2).setY(middle.y - between(0.035, 0.06)), UP, way, [groove + 0.02, deep - 0.03, high]);
+        }
+      } else stone("nose", surface, middle, UP, way, [wide - 0.02, deep * between(0.96, 1.03), high], 0.003);
       at += wide;
     }
   };

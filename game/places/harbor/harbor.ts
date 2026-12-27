@@ -3,7 +3,7 @@
 import { MathUtils, Matrix4, Quaternion, Vector3 } from "three";
 import type { Tools } from "../../world/city";
 import { GROUND, QUAY, WATER } from "../../world/level";
-import { AMBER, boxAt, matrixAt, noise } from "../../world/place";
+import { AMBER, RUST, boxAt, matrixAt, noise } from "../../world/place";
 import { type Shape, part } from "../../world/shapes";
 import type { Place } from "../place";
 import { surfaces } from "./surfaces";
@@ -246,7 +246,7 @@ const JIB_RAIL = [new Vector3(-18, 4.3, -471.6), new Vector3(-12.9, 9.2, -471)];
 export const harbor: Place = {
   surfaces,
   name: "harbor",
-  shadowless: ["harbor-sett-1", "harbor-sett-2", "harbor-sett-3", "harbor-flag-1", "harbor-flag-2", "harbor-flag-3", "harbor-tuft", "harbor-weed"],
+  shadowless: ["harbor-sett-1", "harbor-sett-2", "harbor-sett-3", "harbor-flag-1", "harbor-flag-2", "harbor-flag-3", "harbor-nose-1", "harbor-nose-2", "harbor-nose-3", "harbor-tuft", "harbor-weed"],
   area: [-112, 75, -600, -410],
   dug: [-129, 75, -470, -425],
   seabed: (x, z) => (x > BASIN[0] && x < BASIN[1] && z > BASIN[2] && z < BASIN[3] ? sandAt(x, z) : undefined),
@@ -346,7 +346,15 @@ function layStones(tools: Tools) {
     const far = Math.max(Math.abs(ax), Math.abs(bx)) > 31;
     wall("granite", [ax, az], [bx, bz], QUAY_TOP - 0.3, az === -424.4 ? GROUND : foot, out, far ? 1.9 : 0.95, far ? 0.8 : 0.5);
     if (az === -424.4) continue;
-    coping("granite", [ax - out[0] * 0.3, az - out[1] * 0.3], [bx - out[0] * 0.3, bz - out[1] * 0.3], QUAY_TOP + 0.03, 0.72, 0.34, far ? 1.9 : 0.92);
+    // Ropes run straight from the bollards over the edge, and rust runs down the wall below them.
+    const ropes = BOLLARDS.flatMap(([x, z]) => {
+      const [along, off] = out[0] ? [z, (x - ax) * out[0]] : [x, (z - az) * out[1]];
+      const [from, to] = out[0] ? [az, bz] : [ax, bx];
+      if (off > 0 || off < -2.6 || along < Math.min(from, to) || along > Math.max(from, to)) return [];
+      return [(out[0] ? [ax - out[0] * 0.3, z] : [x, az - out[1] * 0.3]) as [number, number]];
+    });
+    for (const [x, z] of ropes) tools.mark(RUST, x + out[0] * 0.4, QUAY_TOP - 1.3, z + out[1] * 0.4, 0.9, 2, Math.atan2(out[0], out[1]));
+    coping("granite", [ax - out[0] * 0.3, az - out[1] * 0.3], [bx - out[0] * 0.3, bz - out[1] * 0.3], QUAY_TOP + 0.03, 0.72, 0.34, far ? 1.9 : 0.92, ropes);
     weed([ax, az], [bx, bz], -25.3, out, Math.hypot(bx - ax, bz - az) * (far ? 0.7 : 2.4), 1);
   }
   // The landing and the steps, whose far side runs down under sloping stones.

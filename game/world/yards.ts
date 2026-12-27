@@ -18,6 +18,7 @@ const SHAPES: Record<string, Shape[]> = {
   "yard-cart": [part("wood", 0, 0.6, 0.95, 1.6, 1.2, 2)],
   "yard-spares": [part("ceramic", 0, 0.32, 0.87, 3.5, 0.62, 1.6), part("ceramic", 0, 0.82, 0.87, 3.5, 0.5, 1.02)],
   "yard-run": [part("ceramic", 0, 0.53, 0.5, 4, 1.06, 0.7)],
+  ...Object.fromEntries(["length", "sleeve", "straps"].map((mend) => [`yard-run-${mend}`, [part("ceramic", 0, 0.53, 0.5, 4, 1.06, 0.7)]])),
   "yard-run-end": [part("ceramic", 0.6, 0.53, 0.55, 1.2, 1.06, 0.7)],
   "yard-run-start": [part("ceramic", -0.6, 0.53, 0.55, 1.2, 1.06, 0.7)],
   "yard-arch": [
@@ -40,6 +41,7 @@ export function layYards(tools: Tools, blocks: Box[]) {
 
   for (const { center, half } of blocks) {
     const roll = random(Math.round(center.x * 31 + center.z * 977) + 11);
+    const mends = random(Math.round(center.x * 53 + center.z * 389) + 5);
     const [wide, deep] = [half.x * 2, half.z * 2];
     build("pavement", boxAt(center.x, CURB, center.z, wide + PAVED * 2, 0.3, deep + PAVED * 2));
     trim("kerb", boxAt(center.x, CURB - 0.015, center.z, wide + PAVED * 2 + 0.36, 0.3, deep + PAVED * 2 + 0.36));
@@ -64,7 +66,7 @@ export function layYards(tools: Tools, blocks: Box[]) {
       if (roll() < 0.3 && size > 11) {
         const count = Math.floor((size - 5) / 4);
         if (claim(0, count * 4 + 2.6, 1.2)) {
-          for (let i = 0; i < count; i++) put("yard-run", at((i - (count - 1) / 2) * 4));
+          for (let i = 0; i < count; i++) put(`yard-run${mends() < 0.22 ? ["-length", "-sleeve", "-straps"][Math.floor(mends() * 3)] : ""}`, at((i - (count - 1) / 2) * 4));
           put("yard-run-end", at(count * 2));
           put("yard-run-start", at(-count * 2));
           continue;

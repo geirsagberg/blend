@@ -16,6 +16,13 @@ PALETTE |= {
     "canvas_moss": "#434831",
     "burlap": "#7d6a4a",
     "canvas_red": "#5a1c20",
+    "glaze": "#557468",
+    "stone_house": "#5a5850",
+    "tar": "#2b2521",
+    "polished": "#a8a49b",
+    "cinders": "#6b6660",
+    "sand_heap": "#6f6254",
+    "straw": "#7b7036",
 }
 
 
@@ -31,6 +38,14 @@ def flange(part, a, b, r, bolts=8):
     for i in range(bolts):
         at = (side * math.cos(TAU * i / bolts) + up * math.sin(TAU * i / bolts)) * r * 1.12
         part.tube([a + at - way * 0.018, b + at + way * 0.018], 0.018, "iron", 6)
+
+
+def clamp(part, x, y, z, r, wide=0.07):
+    """An iron band around a pipe along X, drawn tight by a bolt on top."""
+    part.tube([(x - wide / 2, y, z), (x + wide / 2, y, z)], r + 0.012, "iron", 20, smooth=False)
+    for s in (-1, 1):
+        part.box((x, y + s * 0.022, z + r + 0.035), (wide, 0.014, 0.07), "iron")
+    part.tube([(x, y - 0.06, z + r + 0.045), (x, y + 0.06, z + r + 0.045)], 0.011, "iron", 6)
 
 
 def crate(part, x, y, z, size, turn=0.0):
@@ -148,16 +163,40 @@ def spares():
         part.box((x, -0.85, 0.06), (0.16, 1.7, 0.12), "wood")
         part.box((x, -1.68, 0.2), (0.12, 0.12, 0.24), "wood")
     for y, z in ((-0.35, 0.37), (-0.87, 0.37), (-1.39, 0.37), (-0.61, 0.82), (-1.13, 0.82)):
-        part.tube([(-1.75, y, z), (1.75, y, z)], 0.25, "glazed", 20, caps=False)
+        part.main([(-1.75, y, z), (1.75, y, z)], 0.25, "glazed", [(1.68, y, z)])
         part.tube([(-1.7, y, z), (1.7, y, z)], 0.2, "soot", 10)
         flange(part, (1.62, y, z), (1.74, y, z), 0.25)
     return part.build()
 
 
-def run():
-    """A steam main along a wall, 4 m of it on an iron saddle."""
+def run(mend=None):
+    """A steam main along a wall, 4 m of it on an iron saddle. `mend` says how it has been repaired."""
     part = Part("yard_run")
-    part.tube([(-2, -0.55, 0.75), (2, -0.55, 0.75)], 0.3, "glazed", 20, caps=False)
+    y, z = -0.55, 0.75
+    joint = (0, y, z)
+    if mend == "length":
+        # A cracked length was cut out, and one of another make put in between two clamps.
+        part.main([(-2, y, z), (0.5, y, z)], 0.3, "glazed", [joint, (0.5, y, z)])
+        part.main([(0.5, y, z), (1.6, y, z)], 0.295, "glaze", [(0.5, y, z), (1.6, y, z)])
+        part.main([(1.6, y, z), (2, y, z)], 0.3, "glazed", [(1.6, y, z)])
+        for x in (0.5, 1.6):
+            clamp(part, x, y, z, 0.3)
+    elif mend == "sleeve":
+        # Two half shells of iron plate, riveted along their edges over a crack.
+        part.main([(-2, y, z), (2, y, z)], 0.3, "glazed", [(-1.35, y, z), (-0.75, y, z), joint])
+        part.tube([(-1.35, y, z), (-0.75, y, z)], 0.318, "iron", 20, smooth=False)
+        for s in (-1, 1):
+            part.box((-1.05, y + s * 0.33, z), (0.6, 0.07, 0.05), "iron")
+            for k in range(6):
+                part.tube([(-1.3 + k * 0.1, y + s * 0.345, z - 0.045), (-1.3 + k * 0.1, y + s * 0.345, z + 0.045)], 0.014, "iron", 6)
+    elif mend == "straps":
+        # Tarred canvas wound around a leak and held by three straps.
+        part.main([(-2, y, z), (2, y, z)], 0.3, "glazed", [joint, (1.0, y, z)])
+        part.tube([(0.62, y, z), (0.68, y, z), (0.9, y, z), (1.1, y, z), (1.32, y, z), (1.38, y, z)], [0.3, 0.325, 0.33, 0.322, 0.33, 0.3], "tar", 20, caps=False)
+        for x in (0.74, 1.0, 1.26):
+            clamp(part, x, y, z, 0.328, 0.03)
+    else:
+        part.main([(-2, y, z), (2, y, z)], 0.3, "glazed", [joint])
     flange(part, (-0.07, -0.55, 0.75), (0.07, -0.55, 0.75), 0.3)
     part.tube([(-2, -0.16, 1.3), (2, -0.16, 1.3)], 0.07, "iron", 6, caps=False)
     part.box((0, -0.5, 0.24), (0.16, 0.5, 0.48), "iron")
@@ -172,11 +211,12 @@ def run_end(s):
     for x in (-0.36, 0.36):
         for y in (-0.36, 0.36):
             part.tube([(s * 0.9 + x, y - 0.55, 0.07), (s * 0.9 + x, y - 0.55, 0.12)], 0.04, "collar", 6)
-    part.tube(rounded_path([(0, -0.55, 0.75), (s * 0.9, -0.55, 0.75), (s * 0.9, -0.55, -0.1)], 0.4, 4), 0.3, "glazed", 20, caps=False)
+    part.main(rounded_path([(0, -0.55, 0.75), (s * 0.9, -0.55, 0.75), (s * 0.9, -0.55, -0.1)], 0.4, 4), 0.3, "glazed", [(s * 0.35, -0.55, 0.9), (s * 0.9, -0.55, 0.14)])
     part.tube([(s * 0.9, -0.55, 0), (s * 0.9, -0.55, 0.14)], 0.4, "collar", 12, smooth=False)
     part.tube([(s * 0.35, -0.55, 0.9), (s * 0.35, -0.55, 1.35)], 0.06, "iron", 8)
     ring = [(s * 0.35 + 0.24 * math.cos(TAU * i / 14), -0.55 + 0.24 * math.sin(TAU * i / 14), 1.35) for i in range(15)]
-    part.tube(ring, 0.03, "canvas_red", 5, caps=False)
+    # Hands have worn the paint off the rim.
+    part.tube(ring, 0.03, "polished", 6, caps=False)
     for a in (0, math.pi / 2):
         x, y = 0.24 * math.cos(a), 0.24 * math.sin(a)
         part.beam((s * 0.35 - x, -0.55 - y, 1.35), (s * 0.35 + x, -0.55 + y, 1.35), 0.04, "canvas_red")
@@ -251,6 +291,77 @@ def pump():
     return part.build()
 
 
+def ash():
+    """Ash and clinker swept into a heap, with the broom left on it."""
+    part = Part("yard_ash")
+    rng = random.Random(9)
+    part.blob((0, 0, -0.02), (0.62, 0.5, 0.3), "cinders", bumps=0.35, freq=3.2, seed=6, rings=9, sides=18)
+    part.blob((0.5, -0.22, -0.03), (0.36, 0.28, 0.15), "cinders", bumps=0.4, freq=4, seed=2, rings=7, sides=14)
+    for _ in range(26):
+        a, d, r = rng.uniform(0, TAU), rng.uniform(0.45, 0.95), rng.uniform(0.014, 0.045)
+        part.blob((d * math.cos(a), d * 0.8 * math.sin(a), r * 0.4), (r, r * 0.8, r * 0.7), rng.choice(["soot", "cinders"]), rings=3, sides=5, smooth=False)
+    part.beam((-0.15, 0.1, 0.32), (-1.35, 0.55, 0.05), 0.032, "wood")
+    part.box((-0.13, 0.09, 0.31), (0.1, 0.42, 0.08), "straw", 0.8)
+    return part.build()
+
+
+def setts():
+    """A repair in the paving, half done: a bed of sand, the first new rows, and the rest of the stones in a stack."""
+    part = Part("yard_setts")
+    rng = random.Random(12)
+    part.blob((0, 0, -0.015), (1.02, 0.72, 0.05), "sand_heap", bumps=0.25, freq=2.2, seed=3, rings=6, sides=20)
+    stone = lambda x, y, z, turn=0.0: (part.at(x, y, z, rz=turn, rx=rng.uniform(-0.04, 0.04), ry=rng.uniform(-0.04, 0.04)), part.box((0, 0, 0), (0.27, 0.16, 0.13), "stone_house", 0.9))
+    for row in range(3):
+        for k in range(5 - row):
+            stone(-0.72 + k * 0.285 + (row % 2) * 0.14, -0.42 + row * 0.175, 0.012)
+    for layer in range(3):
+        for k in range(4 - layer):
+            for n in range(2):
+                stone(1.32 + n * 0.29, -0.35 + k * 0.175 + layer * 0.08, 0.065 + layer * 0.132, rng.uniform(-0.05, 0.05))
+    for x, y, a in ((0.55, 0.5, 0.7), (0.95, 0.62, 2.0), (-0.95, 0.55, 1.2)):
+        stone(x, y, 0.06, a)
+    part.at()
+    part.beam((-0.2, 0.32, 0.07), (0.32, 0.18, 0.07), 0.035, "wood")
+    part.box((0.36, 0.17, 0.08), (0.12, 0.2, 0.1), "iron")
+    return part.build()
+
+
+def planks():
+    """Boards laid over a hole in the paving, held down by two stones, with a trestle at the end."""
+    part = Part("yard_planks")
+    rng = random.Random(4)
+    for k in range(6):
+        part.at(-0.62 + k * 0.25, rng.uniform(-0.06, 0.06), 0.075 + rng.uniform(0, 0.012), rz=rng.uniform(-0.03, 0.03))
+        part.box((0, 0, 0), (0.225, 2.0 + rng.uniform(-0.15, 0.15), 0.04), "wood")
+    part.at()
+    for y in (-0.75, 0.75):
+        part.box((0, y, 0.03), (1.6, 0.1, 0.06), "wood")
+    for x, y in ((-0.5, 0.72), (0.55, -0.7)):
+        part.at(x, y, 0.16, rz=rng.uniform(0, 3))
+        part.box((0, 0, 0), (0.28, 0.17, 0.13), "stone_house", 0.9)
+    part.at()
+    for x in (-0.6, 0.6):
+        for s in (-1, 1):
+            part.beam((x, 1.3 + s * 0.22, 0), (x, 1.3, 0.72), 0.05, "wood")
+    part.box((0, 1.3, 0.74), (1.5, 0.05, 0.16), "wood")
+    return part.build()
+
+
+def hose():
+    """A canvas hose coiled on the ground, with its brass end lying out."""
+    part = Part("yard_hose")
+    path = []
+    for i in range(121):
+        t = i / 120
+        a = TAU * 4.2 * t
+        r = 0.42 - 0.05 * (4.2 * t % 1.7) + 0.015 * math.sin(a * 3)
+        path.append((r * math.cos(a), r * math.sin(a), 0.035 + 0.05 * min(3, int(4.2 * t)) * 0.9))
+    path += [(0.55, 0.25, 0.1), (0.85, -0.05, 0.035), (1.3, -0.2, 0.035)]
+    part.tube(path, 0.032, "burlap", 7)
+    part.tube([(1.28, -0.195, 0.035), (1.5, -0.25, 0.03)], [0.04, 0.02], "collar", 10)
+    return part.build()
+
+
 MODELS = {
     "yard-pump": pump,
     "yard-crates": crates,
@@ -259,6 +370,13 @@ MODELS = {
     "yard-cart": cart,
     "yard-spares": spares,
     "yard-run": run,
+    "yard-run-length": lambda: run("length"),
+    "yard-run-sleeve": lambda: run("sleeve"),
+    "yard-run-straps": lambda: run("straps"),
+    "yard-ash": ash,
+    "yard-setts": setts,
+    "yard-planks": planks,
+    "yard-hose": hose,
     "yard-run-end": lambda: run_end(1),
     "yard-run-start": lambda: run_end(-1),
     "yard-arch": arch,
