@@ -119,7 +119,7 @@ export const baths: Place = {
       const [middle, long] = [(from + to) / 2, to - from];
       const ridge = [[-18, high + 3.3, middle], [-7.7, high + 3.3, middle]];
       return [
-        solid("dressed", -18, -8, 0, high + 0.45, from, to),
+        solid("dressed", -18, -8, -2.2, high + 0.45, from, to),
         solid("brick", -11.4, -10.6, high, high + 4, from + long * 0.2 - 0.45, from + long * 0.2 + 0.45),
         ...(gable ? [from, to].map((n) => leaning("copper", [[-18, high + 0.4, n], [-7.7, high + 0.4, n]], ridge)) : hipRoof(-18, -8, from, to, high + 0.5, 2, 0.3)),
         ...(hood ? [awning(-7.95, from + long * 0.08, to - long * 0.08, 4, 2.95, 1.7)] : []),
@@ -194,6 +194,9 @@ export const baths: Place = {
     box("limestone", -16, -9.6, 10.75, 10.95, 0, 31);
     box("limestone", 12.4, 16, 10.75, 10.95, 0, 31);
     box("dressed", -16.3, -15.9, 0, 11.9, 0, 31);
+    // Behind them the ground lies two meters lower, so they stand on a plinth.
+    box("dressed", -30.12, -12, -2.2, 0, -0.32, 9.12);
+    box("dressed", -16.42, -12, -2.2, 0, 9, 31.12);
     // Earth behind the walls of the garden.
     box("soil", 14.8, 17.6, 0, 3.8, -40, -5.4);
     box("soil", 18.3, 26, 0, 7.7, -40, -5.4);
@@ -205,10 +208,12 @@ export const baths: Place = {
     /** A block for a house: its middle on the map, its size, and how many storeys it has over the ground it stands on. */
     const block = (x: number, z: number, wide: number, deep: number, storeys: number, ground: number) => boxAt(x, ground + 0.8 + 3.2 * storeys, z, wide, 60, deep);
     // Brick houses behind the west bathhouse.
-    buildHouses(tools, [[61, -280, 10, 11, 12], [69, -294, 13, 14, 9], [64, -312, 15, 18, 5], [75, -328, 12, 16, 4], [63, -334, 11, 14, 4]].map(([x, z, wide, deep, storeys]) => block(x, z, wide, deep, storeys, GROUND)));
+    buildHouses(tools, [[61, -280, 10, 11, 12], [69, -294, 13, 14, 9], [64, -312, 15, 18, 5], [74.2, -328, 11, 16, 4], [63, -334, 11, 14, 4]].map(([x, z, wide, deep, storeys]) => block(x, z, wide, deep, storeys, GROUND)));
 
     // The street goes on as an avenue between houses and trees. Where it bends towards the quay, more houses close the view.
     box("flagged", -12, 26, -2.2, -0.02, 79, 141);
+    box("dressed", -20.15, -12, -2.2, 0, 77.85, 123.15);
+    box("dressed", -13.65, -12, -2.2, 0, 125.85, 140.15);
     buildHouses(tools, [[-13.5, 84.5, 13, 13, 3], [-13.5, 99, 13, 14, 4], [-13.5, 115, 13, 16, 3], [-7, 133, 13, 14, 4], [4.5, 136, 9, 10, 3], [21, 131, 12, 15, 4]]
       .map(([x, n, wide, long, storeys]) => block(X + x, Z - n, wide, long, storeys, STREET)), undefined, STREET);
     // Carts keep to the setts in the middle. A gutter runs along each kerb, and the trees stand in beds in the pavements.
@@ -218,7 +223,7 @@ export const baths: Place = {
       trim("kerb", boxAt(X + 4.8 + s * 6.9, STREET + 0.012, Z - 101.5, 0.36, 0.05, 45));
       for (let n = 84; n < 123; n += 9) trim("grating", boxAt(X + 4.8 + s * 6.9, STREET + 0.02, Z - n, 0.3, 0.03, 0.5));
     }
-    for (let n = 82; n < 124; n += 6.5) for (const x of [-4.2, 13.5]) {
+    for (let n = 82; n < 120; n += 6.5) for (const x of [-4.2, 13.5]) {
       const [tx, tz] = [X + x + roll(), Z - n - roll() * 2];
       put("tree", { x: tx, y: STREET, z: tz, turn: roll() * 6, scale: 0.85 + roll() * 0.35 });
       trim("soil", boxAt(tx, STREET + 0.04, tz, 1.5, 0.12, 1.5));
