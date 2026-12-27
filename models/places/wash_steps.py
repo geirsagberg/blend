@@ -159,10 +159,10 @@ def paving():
     slab(p, border, 12.1, 12.998, "wash_grout")
     for j in range(376, 470):
         y = j * .3
-        row = cut(cut(border, 1, y + .004, 1), 1, y + .296, -1)
+        row = cut(cut(border, 1, y + .007, 1), 1, y + .293, -1)
         for i in range(95, 168):
             x = i * .3
-            rim = cut(cut(row, 0, x + .004, 1), 0, x + .296, -1)
+            rim = cut(cut(row, 0, x + .007, 1), 0, x + .293, -1)
             if len(rim) < 3:
                 continue
             mat = rng.choice(colors)
