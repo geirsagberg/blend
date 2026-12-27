@@ -49,7 +49,7 @@ export function buildWear({ solid, marks, spots, vents, rounds }: Tools) {
     }
   }
 
-  // The wheels wander a little. At a junction they fan out into the crossing road.
+  // The wheels wander a little, and press hollows where the rain stands. At a junction they fan out into the crossing road.
   for (const [cx, cz, width, depth] of lanes) {
     const across = width > depth, half = Math.max(width, depth) / 2, edge = Math.min(width, depth) / 2 - .2;
     const at = (s: number, t: number) => new Vector3(cx + (across ? t : s), GROUND, cz + (across ? s : t));
@@ -60,8 +60,9 @@ export function buildWear({ solid, marks, spots, vents, rounds }: Tools) {
       const wheel = (t: number) => at(side * .78 + .32 * Math.sin((cx + cz + t) * .18), t);
       for (let t = -half; t < half; t += 3) {
         const p = wheel(t), q = wheel(Math.min(t + 3, half));
-        stroke(FEET, p, q, .62, 185 + 70 * noise(p.x * .2, p.z * .2));
-        stroke(WATER, p, q, .46, 100);
+        const press = noise(p.x * .13, p.z * .13);
+        stroke(FEET, p, q, .45 + .35 * press, 150 + 105 * press);
+        stroke(WATER, p, q, .3 + press, 40 + 215 * press * press);
       }
       const end = at(0, side * half);
       for (const [mx, mz, mw, md] of lanes) {

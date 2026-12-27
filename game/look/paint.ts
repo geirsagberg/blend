@@ -438,7 +438,7 @@ vec2 wearDx = dFdx(vWorld.xz), wearDz = dFdy(vWorld.xz);
     float work = below_ ? smoothstep(.2, .6, ragged.a) : 0.;
     pool = smoothstep(.33, .52, ragged.b + .12 * (min(1., wetness) - .5)) * (1. - .7 * silt) * underfoot;
     // Wheels and feet polish the stone pale and pack the joints with dust. Where nobody goes it stays dark, with moss in the joints.
-    vec3 grown = diffuseColor.rgb * mix(below_ ? vec3(.76, .77, .73) : vec3(.90, .89, .84), vec3(below_ ? 1.6 : 1.22), trod);
+    vec3 grown = diffuseColor.rgb * mix(below_ ? vec3(.76, .77, .73) : vec3(.90, .89, .84), vec3(below_ ? 1.48 : 1.22), trod);
     grown /= mix(vec3(1.), max(tone, vec3(.25)), .45 * trod);
     grown = mix(grown, below_ ? vec3(.036, .050, .017) : vec3(.085, .096, .040), (below_ ? .85 : .5) * joint_ * (1. - trod) * (.3 + .7 * smoothstep(.02, .4, max(ragged.b, ragged.r))));
     // Silt dries to a crust with grit in it. Coal dust makes it black.
@@ -452,7 +452,7 @@ vec2 wearDx = dFdx(vWorld.xz), wearDz = dFdy(vWorld.xz);
     bumpN = normalize(mix(bumpN, flatN, .5 * underfoot * max(trod, silt)));
     if (silt > 0. && away_ < 22.) {
       vec4 east = wearAt(vWorld + vec3(.12, 0., 0.), wearDx, wearDz), south = wearAt(vWorld + vec3(0., 0., .12), wearDx, wearDz);
-      bumpN = normalize(bumpN + vec3(wear.r - east.r, 0., wear.r - south.r) * 1.5 * silt + (vec3(grit, 0., noise(vec3(g_ * 47., 9.))) - .5) * .5 * silt * smoothstep(22., 9., away_));
+      bumpN = normalize(bumpN + vec3(wear.r - east.r, 0., wear.r - south.r) * 1.5 * silt + (vec3(grit, 0., noise(vec3(g_ * 47., 9.))) - .5) * mix(.5, .12, min(1., wetness)) * silt * smoothstep(22., 9., away_));
     }
     // Leaves above, and leaves and straw below, gather where the wind and the water drop them.
     if (silt > .1 && away_ < 26.) for (float layer_ = 0.; layer_ < 2.; layer_++) {
@@ -1084,7 +1084,8 @@ ${SLATES}
     }
     wetHere = KIND == 4 || KIND == 7 || KIND == 20 || KIND == 21 || KIND == 31 ? 0. : level * max(pooled * .8, min(1., wetness) * mix(mix(.12, .25, uOpen), 1., standing));
     #if defined(TRODDEN) || KIND == 28
-      wetHere *= 1. - .75 * dull; // silt and moss drink the rain
+      // Silt and moss drink the rain and stay dull.
+      wetHere *= 1. - .75 * dull; roughHere = mix(roughHere, .92, .85 * dull * (1. - standing));
     #endif
     #if KIND == 15
       wetHere *= mix(.05, 1., standing); roughHere = mix(max(roughHere, .62), roughHere, standing);
