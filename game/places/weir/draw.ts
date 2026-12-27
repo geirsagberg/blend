@@ -65,7 +65,7 @@ function walk(world: THREE.Group) {
 
 /** How much water runs over the crest at a spot along it. It gathers in chutes, and thins out between them. */
 const CHUTES = /* glsl */ `
-float dipAt(float x) { return .62 * noise(vec3(x * .31, 2., 21.)) + .38 * noise(vec3(x * 1.07, 5., 33.)); }
+float dipAt(float x) { return .42 * noise(vec3(x * .087, 7., 13.)) + .36 * noise(vec3(x * .37, 2., 21.)) + .22 * noise(vec3(x * 1.31, 5., 33.)); }
 /** How far the water stands out from the wall, from 0 to 1. */
 float thick(float x) { return smoothstep(.36, .62, dipAt(x)) * (.8 + .4 * noise(vec3(x * 1.9, 3., 71.))); }
 `;
@@ -101,6 +101,8 @@ void main() {
   float place = x / 2.6 + .5 * noise(vec3(x * .5, 8., 1.)), jut = hash(vec3(floor(place), 9., 9.)), top = .22 + .5 * jut + .05 * pow(abs(fract(place) - .5) * 2., 2.);
   float ledge = (1. - smoothstep(.45, .66, dip)) * step(.35, fract(jut * 13.)) * smoothstep(top, top + .05, h + .05 * (thread - .5)) * smoothstep(top + .4, top + .05, h) * smoothstep(0., .22, .5 - abs(fract(place) - .5));
   white = max(white, ledge * smoothstep(.3, .62, .5 * thread + .5 * stream));
+  // The edge is chipped, so the water turns white where it lets go.
+  white = max(white, smoothstep(.085, .01, abs(h - .035 - .05 * (stream - .5))) * smoothstep(.34, .62, .6 * thread + .4 * noise(vec3(x * 3.1, 4., 90.))));
   // Which way along the crest the light comes from.
   vec2 crest_ = normalize(dFdx(vSpot.xz) * dFdx(x) + dFdy(vSpot.xz) * dFdy(x));
   float way = -dot(crest_, normalize(uSun.xz));
