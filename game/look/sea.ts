@@ -51,8 +51,6 @@ vec2 onChart(vec2 xz) { return (xz - vec2(${CHART[0]}., ${CHART[1]}.)) / vec2(${
 vec4 chart(vec2 xz) { return texture(uChart, onChart(xz)); }
 /** Where a spot lies in the swell, in meters: x runs along the crests, and y the way they travel. Then how much of a beach it is, and how close to steep rock. */
 vec4 waves(vec2 xz) { return vec4(xz, 0., 0.) + texture(uWaves, onChart(xz)); }
-/** The current in meters a second. */
-vec2 drift(vec2 xz) { vec4 d = texture(uDrift, onChart(xz)); return d.xy + uTide * d.zw; }
 /** Where the fan works draw the water themselves, from 0 to 1. */
 float inDuct(vec2 q) { return smoothstep(42., 30., q.y) * smoothstep(37., 33., abs(q.x)); }
 /** How high the waves run, from 0 to 1. The draft pulls a swell into the duct in any weather. */
@@ -81,7 +79,8 @@ float detail(vec2 xz, float t, float high) { return mix(.22, 1., high) * chop(xz
 /** Foam breaks on the crests, tears into lace and drifts off with the current. \`grit\` is its grain, and \`away\` how far the eye is: grain smaller than a pixel melts together. */
 float foamAt(vec2 xz, float t, float crest, float high, float away, out float grit) {
   // It follows the current for six seconds and starts again, in two layers that take turns.
-  vec2 flow = drift(xz) * 6.;
+  vec4 current = texture(uDrift, onChart(xz));
+  vec2 tide = uTide * current.zw, flow = (current.xy + tide) * 6.;
   float age = fract(t / 6.), turn = abs(2. * age - 1.), even = inversesqrt(turn * turn + (1. - turn) * (1. - turn));
   vec2 one = xz - flow * age, two = xz - flow * fract(age + .5), a = TO_SHAFT * one, b = TO_SHAFT * two + 37.;
   #define BOTH(scale, speed) (.5 + even * (mix(cloud(vec3(a * scale, t * speed)), cloud(vec3(b * scale, t * speed)), turn) - .5))
@@ -98,7 +97,14 @@ float foamAt(vec2 xz, float t, float crest, float high, float away, out float gr
   // In a lower sea long threads drift apart, drawn out along the waves.
   float drawn = abs(long_ * .55 + lace.g * .45 - .5), fine_ = mix(.08, .05, high) + .0002 * away;
   float threads = smoothstep(fine_, fine_ * .5, drawn + .07 * (.5 - crumb)) * smoothstep(.42, .54, lace.r * .6 + fine.g * .4) * smoothstep(.15, .6, high) * mix(.35, 1., smoothstep(.0, .35, crest)) * mix(1., .25, smoothstep(.4, .9, high));
-  return max(max(web, threads) * .8, smoothstep(.10, .42, body) * (.55 + .45 * crumb));
+  // Where the ebb runs fast it gathers foam in long lines, and carries them out to sea.
+  float lines = uTide < 0. ? smoothstep(.45, 1.1, length(tide)) : 0.;
+  if (lines > 0.) {
+    #define LINE(at) smoothstep(.56, .84, cloud(vec3(at.x + 4. * cloud(vec3(at * .06, 9.)).r, at.y * .03, 2.)).r) * smoothstep(.48, .64, cloud(vec3(at * vec2(.10, .03), 5.)).g)
+    float line = mix(LINE(a), LINE(b), turn);
+    lines *= smoothstep(.02 + .10 * line, .10 * line, thread) * smoothstep(0., .3, line);
+  }
+  return max(max(max(web, threads), lines) * .8, smoothstep(.10, .42, body) * (.55 + .45 * crumb));
 }
 /** Neighbours take turns, so that two waters can fade into each other. */
 float turns(vec2 pixel) { return fract(52.9829189 * fract(dot(pixel, vec2(.06711056, .00583715)))); }
