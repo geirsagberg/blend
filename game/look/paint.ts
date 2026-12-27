@@ -429,8 +429,8 @@ float roof = roofed(vWorld + worldFlat * .4), falling = uRain * (1. - roof), wet
       if (s_ > .994 - .16 * smoothstep(.5, .75, noise(vec3(g_ * .34, 4.)))) {
         vec2 b_ = mat2(cos(a_), sin(a_), -sin(a_), cos(a_)) * (fract(q_) - .5);
         float kind_ = fract(s_ * 733.);
-        float out_ = below_ ? (kind_ < .6 ? max(abs(b_.x) - .3, abs(b_.y) * 9. - .17) : max(abs(b_.x) - .17, abs(b_.y + .1 * b_.x) - .11)) : length(b_ * vec2(1., 2.2 + 3. * abs(b_.x))) - .27;
-        vec3 what_ = below_ ? (kind_ < .6 ? vec3(.23, .17, .075) : vec3(.27, .25, .20)) : mix(vec3(.30, .13, .025), vec3(.17, .16, .04), kind_);
+        float out_ = below_ ? (kind_ < .6 ? max(abs(b_.x) - .3, abs(b_.y) * 9. - .17) : max(abs(b_.x) - .17 + .07 * sin(b_.y * 31. + a_), abs(b_.y + .22 * b_.x) - .10 + .05 * sin(b_.x * 23. + a_ * 3.))) : length(b_ * vec2(1., 2.2 + 3. * abs(b_.x))) - .27;
+        vec3 what_ = below_ ? (kind_ < .6 ? vec3(.23, .17, .075) : vec3(.135, .118, .090)) : mix(vec3(.30, .13, .025), vec3(.17, .16, .04), kind_);
         grown = mix(grown, what_ * (.8 + .4 * smoothstep(.0, .04, abs(b_.y))), smoothstep(.02 + soft_ * 2., -.02, out_) * smoothstep(26., 16., away_));
       }
     }
@@ -926,7 +926,7 @@ ${SLATES}
     float puddle = 0.;
   #elif KIND == 15
     // The ebb stands in wide pools, and in the troughs between the ripples around them.
-    float puddle = away_ > 350. ? 0. : level * smoothstep(.55, .62, fbm(vec3(vWorld.xz * .16, 2.)) - .055 * cos(wave15 + 1.2) * fade15);
+    float puddle = away_ > 350. ? 0. : smoothstep(.972, .994, flatN.y) * smoothstep(.55, .62, fbm(vec3(vWorld.xz * .16, 2.)) - .055 * cos(wave15 + 1.2) * fade15);
   #else
     float puddle = level <= 0. || wetness <= .05 || away_ > 350. ? 0. : level * smoothstep(.50, .62, fbm(vec3(vWorld.xz * mix(.21, .8, uOpen), 2.)) + (wetness - .5) * .1 - .085 * uOpen);
   #endif
@@ -951,7 +951,7 @@ ${SLATES}
     }
     wetHere = KIND == 4 || KIND == 7 || KIND == 20 || KIND == 21 || KIND == 31 ? 0. : level * max(pooled * .8, min(1., wetness) * mix(mix(.12, .25, uOpen), 1., standing));
     #if KIND == 15
-      wetHere *= mix(.45, 1., standing); roughHere = mix(max(roughHere, .5), roughHere, standing);
+      wetHere *= mix(.05, 1., standing); roughHere = mix(max(roughHere, .62), roughHere, standing);
     #endif
     #if KIND == 13
       wetHere = level * min(1., wetness) * (.45 + .55 * tone13) * (1. - .8 * joint13); bumpN = normalize(bumpN + lean13);
