@@ -724,7 +724,7 @@ ${LEAVES}  #ifndef NO_DISCARD
   vec3 lean30 = normalize(vec3(level30 - HEIGHT30(east30, swell_(east30, uTime).x), step30, level30 - HEIGHT30(south30, swell_(south30, uTime).x)));
   bumpN = normalize(mix(lean30, vec3(0., 1., 0.), smoothstep(30., 400., away30) * .8));
   // Green where a crest is thin.
-  diffuseColor.rgb = mix(vec3(.010, .050, .070), vec3(.030, .155, .180), smoothstep(-.4, 1.3, crest30 * mix(.5, 1., high30)));
+  diffuseColor.rgb = mix(vec3(.010, .050, .070), vec3(.030, .155, .180), smoothstep(-.4, 1.3, crest30 * mix(.15, 1., high30)));
   // The fan works swallow the light as well as the sea.
   float maw30 = smoothstep(110., 34., q30.y) * smoothstep(75., 30., abs(q30.x));
   diffuseColor.rgb *= 1. - .75 * maw30;

@@ -88,7 +88,8 @@ vec2 wash(vec2 xz, float crests) {
   vec2 in_ = vec2(waves(xz + vec2(2., 0.)).y, waves(xz + vec2(0., 2.)).y) - here;
   return normalize(in_ + vec2(0., .001)) * 5. * (since < .2 ? since * 5. : 1.25 * (1. - since));
 }
-float chop(vec2 xz, float t) { return .5 * (cloud(vec3(xz * .8 - WIND * t * .8, t * .5)).g - .5) + .17 * (cloud(vec3(xz * 2.6 - WIND * t * 1.2, t)).r - .5); }
+/** Small waves in the wind. The smallest have sharp crests. */
+float chop(vec2 xz, float t) { return .5 * (cloud(vec3(xz * .8 - WIND * t * .8, t * .5)).g - .5) + .2 * (.7 - 2. * abs(cloud(vec3(xz * 2. - WIND * t * 1.6, t * .8)).r - .5)); }
 /** The height of the sea in meters over still water, for a swell of that shape. A high sea also stands higher. */
 float height_(vec2 xz, float shape, float high) { return high * (1.6 + mix(.95, 1.15, smoothstep(36., 20., fromShaft(xz).y)) * shape); }
 float seaAt(vec2 xz, float t, float high) { return height_(xz, swell_(xz, t).x, high); }
@@ -121,7 +122,10 @@ float foamAt(vec2 xz, float t, float crest, float high, float away, out float gr
     float old = t / 20.;
     a = waves(xz - tide * 20. * fract(old)).xy + 17. * floor(old); b = waves(xz - tide * 20. * fract(old + .5)).xy + 17. * floor(old + .5) + 37.;
     float line = mix(LINE(a), LINE(b), abs(2. * fract(old) - 1.));
-    lines *= .8 * smoothstep(.02 + .11 * line, 0., thread) * smoothstep(0., .5, line) * mix(.6, 1., crest);
+    // Strands drawn out along the current, torn by the finer foam.
+    #define STRAND(at) abs(cloud(vec3(at.x * 1.1 + 2. * cloud(vec3(at * .16, 3.)).g, at.y * .16, 7.)).r - .5)
+    float strand = mix(STRAND(a), STRAND(b), abs(2. * fract(old) - 1.));
+    lines *= smoothstep(.04 + .15 * line, .02 * line, strand + .5 * thread) * smoothstep(0., .4, line) * mix(.5, 1., crest);
   }
   return max(max(max(web, threads), lines) * .8, smoothstep(.10, .42, body) * (.55 + .45 * crumb));
 }
