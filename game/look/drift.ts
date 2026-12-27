@@ -1,6 +1,6 @@
 // Things in the air that you see through: puffs of steam and streaks of wind. They are drawn over the finished world.
 import * as THREE from "three";
-import { AIR } from "./air";
+import { AIR, LAMPS } from "./air";
 import { ROOFS } from "./roofs";
 import { shared } from "./paint";
 
@@ -19,32 +19,85 @@ export const RAIN_LAYER = 2;
 /** Thick air, which costs too much to work out for every pixel. It is drawn into the half-size picture of the steam. */
 export const THICK_LAYER = 4;
 
-const VERTEX = /* glsl */ `
+const STREAK_VERTEX = /* glsl */ `
 out vec2 vUv; out float vDeep, vOne; out vec3 vAt;
 void main() {
   vec4 w = instanceMatrix * vec4(position, 1.); vAt = w.xyz; vUv = uv; vOne = fract(float(gl_InstanceID) * .618);
   vec4 v = viewMatrix * w; vDeep = -v.z; gl_Position = projectionMatrix * v;
 }`;
+const PUFF_VERTEX = /* glsl */ `
+in vec2 aInfo;
+uniform vec4 uLamp[${LAMPS}]; uniform vec3 uLampColor[${LAMPS}]; uniform vec3 uEye;
+out vec2 vUv, vInfo; out float vDeep, vOne, vRadius; out vec3 vAt, vRight, vUp, vFwd, vLamp, vLampDir;
+void main() {
+  float radius = length(instanceMatrix[0].xyz) * .5;
+  if (radius < .01) { gl_Position = vec4(2., 2., 2., 1.); return; }
+  vec3 center = instanceMatrix[3].xyz;
+  vec4 w = instanceMatrix * vec4(position, 1.);
+  vAt = w.xyz; vUv = uv; vInfo = aInfo; vOne = fract(float(gl_InstanceID) * .618); vRadius = radius;
+  vRight = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
+  vUp = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
+  vFwd = normalize(uEye - center);
+  vec3 lampSum = vec3(0.), lampDir = vec3(0., .001, 0.);
+  for (int i = 0; i < ${LAMPS}; i++) {
+    vec3 to = uLamp[i].xyz - center; float d2 = dot(to, to), reach = uLamp[i].w * 1.45;
+    if (d2 >= reach * reach) continue;
+    float f = 1. - d2 / (reach * reach);
+    vec3 add_ = uLampColor[i] * f * f * 20. / (d2 * .3 + 2.0);
+    lampSum += add_;
+    lampDir += normalize(to) * dot(add_, vec3(.33));
+  }
+  vLamp = lampSum; vLampDir = normalize(lampDir);
+  vec4 v = viewMatrix * w; vDeep = -v.z; gl_Position = projectionMatrix * v;
+}`;
 const HEAD = /* glsl */ `
-precision highp float; in vec2 vUv; in float vDeep, vOne; in vec3 vAt; out vec4 c;
-uniform highp sampler2D uDepth; uniform sampler2D uData; uniform vec2 uPixel; uniform vec3 uAirLight, uSunColor, uSun, uEye; uniform float uShow;
+precision highp float; out vec4 c;
+uniform highp sampler2D uDepth; uniform sampler2D uData; uniform vec2 uPixel; uniform vec3 uAirLight, uSunColor, uSun, uEye; uniform float uShow, uLampPower;
 ${AIR}
 /** Distance to the world behind, less the distance to this. */
-float gap() { vec2 uv = gl_FragCoord.xy * uPixel; if (texture(uData, uv).w > 3.5) return -1.; float z = texture(uDepth, uv).r * 2. - 1.; return 2. * .12 * 3000. / (3000.12 - z * 2999.88) - vDeep; }
+float gap(float deep) { vec2 uv = gl_FragCoord.xy * uPixel; if (texture(uData, uv).w > 3.5) return -1.; float z = texture(uDepth, uv).r * 2. - 1.; return 2. * .12 * 3000. / (3000.12 - z * 2999.88) - deep; }
 `;
 const PUFF = /* glsl */ `${HEAD}
+in vec2 vUv, vInfo; in float vDeep, vOne, vRadius; in vec3 vAt, vRight, vUp, vFwd, vLamp, vLampDir;
 void main() {
-  float room = gap(); if (room < 0.) discard;
-  vec2 e = (vUv - .5) * 2.;
-  float curl = fbm(vec3(vUv * 3.4 + vOne * 17. - vec2(0., uTime * .12), uTime * .25 + vOne * 5.));
-  float body_ = smoothstep(.42, .95, curl * 1.25 + (1. - length(e)) * .75 - .3) * (1. - smoothstep(.45, 1., length(e)));
-  float a = body_ * .34 * smoothstep(0., 1.6, room) * smoothstep(1.5, 5., vDeep) * smoothstep(170., 90., vDeep);
-  vec3 lit = uAirLight * mix(.45, 1., skyOpen(vAt.y)) * (.75 + .4 * e.y) + uSunColor * .16 * sunThrough(vAt, uSun);
+  vec2 e = (vUv - .5) * 2.; float r2 = dot(e, e);
+  if (r2 >= 1.) discard;
+  float sphere = sqrt(1. - r2);
+  float thick = max(.35, vRadius * sphere);
+  float depthFade = smoothstep(-thick * .35, thick * 1.3, gap(vDeep));
+  if (depthFade < .004) discard;
+
+  float life = vInfo.x;
+  float ang = vInfo.y + (vOne > .5 ? 1. : -1.) * (life * 1.6 + uTime * .14);
+  float ca = cos(ang), sa = sin(ang);
+  vec2 re = mat2(ca, -sa, sa, ca) * e;
+  vec3 p0 = vec3(re * 1.35 + vOne * 17., uTime * .13 + vOne * 9. - life * .9);
+  float n1 = noise(p0);
+  float n2 = noise(p0 * 2.2 + vec3(n1 * .9, -life * .75 - uTime * .18, 7.3));
+  float billow = n1 * .58 + n2 * .42;
+
+  float radial = smoothstep(1., .12, sqrt(r2));
+  float thresh = mix(.24, .62, life);
+  float body_ = smoothstep(thresh, thresh + .52, billow * .88 + radial * .7) * radial;
+  float env = smoothstep(0., .06, life) * (1. - smoothstep(.38, 1., life));
+  float a = body_ * env * depthFade * .48 * smoothstep(1.2, 4.4, vDeep) * smoothstep(185., 105., vDeep);
+  if (a < .003) discard;
+
+  // Soft 3D normal shaped by the inner billows so the sun and nearby lamps light one side and leave the other in shadow.
+  vec2 grad = vec2(n2 - n1, billow - .5) * .95;
+  vec3 n = normalize(vRight * (e.x * .8 + grad.x) + vUp * (e.y * .8 + grad.y) + vFwd * max(.15, sphere));
+  vec3 lit = uAirLight * mix(.36, 1., skyOpen(vAt.y)) * (.55 + .45 * n.y + .2 * (1. - body_));
+  float sunSide = clamp(dot(n, uSun) * .6 + .4, 0., 1.);
+  float silver = pow(max(0., dot(normalize(vAt - uEye), uSun)), 3.) * (1. - body_ * .55);
+  lit += uSunColor * sunThrough(vAt, uSun) * (.06 + .56 * sunSide * sunSide + .36 * silver);
+  float lampSide = clamp(dot(n, vLampDir) * .55 + .45, 0., 1.);
+  lit += vLamp * uLampPower * (.35 + .85 * lampSide);
   c = vec4(lit * a, a);
 }`;
 const STREAK = /* glsl */ `${HEAD}
+in vec2 vUv; in float vDeep, vOne; in vec3 vAt;
 void main() {
-  if (gap() < 0.) discard;
+  if (gap(vDeep) < 0.) discard;
   float a = (1. - pow(abs(vUv.x * 2. - 1.), 2.)) * (1. - pow(abs(vUv.y * 2. - 1.), 2.)) * .13 * (.4 + .6 * vOne) * uShow;
   c = vec4(uAirLight * 1.3 * a, a * .5);
 }`;
@@ -52,12 +105,23 @@ void main() {
 export function drifting(kind: "puff" | "streak", count: number) {
   const show = { value: 1 };
   const material = new THREE.ShaderMaterial({
-    glslVersion: THREE.GLSL3, vertexShader: VERTEX, fragmentShader: kind === "puff" ? PUFF : STREAK, uniforms: { ...shared, ...view, uShow: show },
+    glslVersion: THREE.GLSL3, vertexShader: kind === "puff" ? PUFF_VERTEX : STREAK_VERTEX, fragmentShader: kind === "puff" ? PUFF : STREAK, uniforms: { ...shared, ...view, uShow: show },
     depthTest: false, depthWrite: false, transparent: true, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
   });
-  const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), material, count);
+  const geometry = new THREE.PlaneGeometry(1, 1);
+  const info = kind === "puff" ? new THREE.InstancedBufferAttribute(Float32Array.from({ length: count * 2 }, (_, i) => (i % 2 ? (i >> 1) * 2.39996 : 0.38)), 2) : null;
+  if (info) geometry.setAttribute("aInfo", info);
+  const mesh = new THREE.InstancedMesh(geometry, material, count);
   mesh.frustumCulled = false;
-  return { mesh, show };
+  return {
+    mesh,
+    show,
+    setInfo(slot: number, life: number, spin: number) {
+      if (!info) return;
+      info.setXY(slot, life, spin);
+      info.needsUpdate = true;
+    },
+  };
 }
 
 const PANE_VERTEX = /* glsl */ `

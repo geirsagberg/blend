@@ -186,7 +186,7 @@ export const station: Place = {
     }
     const far = at(-6, 2.4, -30);
     light(far.x, far.y, far.z, 14, PALE, 0.7);
-    for (const [x, y, n, size, rise] of [[-9.05, FLOOR + 6.4, 2.6, 3.6, 9], [-8.6, FLOOR + 7.4, 3.2, 4.6, 11], [2.1, -0.4, 7, 2.4, 2.6], [-4, 0, 27, 5, 6], [6, -3, 31, 6, 8], [12, -4, 33, 6, 9], [-7, 3, 36, 12, 14], [2, 2, 38, 13, 12], [11, 0, 34, 12, 14]]) vents.push({ at: at(x, y, n), size, rise });
+    vents.push({ at: at(-9.05, FLOOR + 6.4, 2.6), size: 3.6, rise: 9 });
 
     // Ama Rask listens for leaks along the main.
     meet("ama", at(-7.9, FLOOR, -23.6), at(-5, FLOOR, -14));

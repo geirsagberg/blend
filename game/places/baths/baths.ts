@@ -221,7 +221,7 @@ export const baths: Place = {
 
     for (const [x, y, n, reach, power] of [[-10, 3.7, -7.45, 11, 1], [-7.3, 3.3, -1.3, 9, 0.8], [-7, 3.5, 5.05, 12, 1.35], [-7.2, 3.5, 21.7, 10, 0.9], [10.2, 3.7, -1.55, 10, 1]] as const) light(X + x, STREET + y, Z - n, reach, AMBER, power * 1.7);
     for (const n of [36.7, 45.4, 54.3, 62.8, 71.3]) light(X - 6.5, STREET + 2.6, Z - n, 12, PALE, 0.5);
-    for (const [x, y, n] of [[16.9, 16, -2.2], [13.4, 15, -1.6]]) vents.push({ at: new Vector3(X + x, STREET + y, Z - n), size: 3.4, rise: 4.5 });
+    for (const [x, y, n] of [[16.9, 16, -2.2], [13.4, 14.7, -1.6]]) vents.push({ at: new Vector3(X + x, STREET + y, Z - n), size: 3.4, rise: 5 });
 
     // White flowers in pots, by the doors and along the street.
     for (const [x, n, scale] of [[-9.5, -9.35, 1.3], [-9.6, -2.55, 0.92], [-7, 34.2, 0.9], [-7.05, 40, 0.8], [-7.05, 46.3, 0.95], [-7.05, 50.4, 1], [-7.05, 58.4, 0.85], [-7.05, 65.6, 0.95], [-7.05, 72, 0.8]] as const) put("baths-pot", { x: X + x, y: STREET, z: Z - n, turn: n, scale });
