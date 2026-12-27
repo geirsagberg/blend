@@ -11,7 +11,7 @@ import { AMBER, CITRUS, COVER, DANGER, ESTUARY, GRATE, MOSS, PALE, PATCH, RUNOFF
 import { PLACES, placeAt } from "../places";
 import type { Round } from "./people";
 import { SHAPES as COMMON, type Shape } from "./shapes";
-import { layYards } from "./yards";
+import { groundFloors, layYards } from "./yards";
 
 /** The ordinary street stands here until a place takes its ground. */
 const ordinary = !placeAt(-5, -240);
@@ -654,6 +654,7 @@ function layOut() {
   // The houses come last, because they make room for everything that stands on them.
   buildHouses(tools, blocks);
   layYards(tools, blocks);
+  groundFloors(tools);
   return tools;
 }
 

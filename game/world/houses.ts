@@ -9,7 +9,7 @@ import { AMBER, MOSS, boxAt, matrixAt, random } from "./place";
 import { type Shape, part } from "./shapes";
 
 /** A wall with a front on it: its corners from the lower left around, each with its place on the wall in meters. */
-export type Front = { corners: Vector3[]; at: [number, number][]; size: [number, number]; front: number; seed: number; brick: number; awake: number };
+export type Front = { closed?: number; corners: Vector3[]; at: [number, number][]; size: [number, number]; front: number; seed: number; brick: number; awake: number };
 export const fronts: Front[] = [];
 /** Slated faces that are not boxes, such as the sides of a hipped roof. */
 export const slopes: Vector3[][] = [];
