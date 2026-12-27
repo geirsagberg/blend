@@ -1,13 +1,13 @@
 """Graft Quay's tree carrier. X points to the bow, Z up from the grab rail."""
 
-from math import atan2, cos, pi, sin, sqrt, tau
+from math import atan2, cos, hypot, pi, sin, sqrt, tau
 from random import Random
 
 from kit import PALETTE, Part, rounded_path
 from mathutils import Vector
 from places.baths import rivet
 
-PALETTE.update(ship_red="#c63d22", ship_ivory="#ded2b5", ship_tape="#b39d77", ship_rail="#e4b263", ship_frame="#485256")
+PALETTE.update(ship_red="#c63d22", ship_ivory="#ded2b5", ship_tape="#b39d77", ship_rail="#ffc464", ship_frame="#485256")
 SIDES = (-1, 1)
 TUBS = (-4.2, 0, 4.2)
 RED, FRAME, GOLD = "ship_red", "ship_frame", "ship_rail"
@@ -30,23 +30,25 @@ def envelope(p):
             faces.append((a, b, b + sides, a + sides))
             mats.append("ship_tape" if (i // 4, j // 4) in {(2, 9), (4, 12), (7, 10), (6, 3), (8, 14), (3, 0)} else "ship_ivory")
     p.add(verts, faces, mats, True)
+
     # Bias-cut tape follows the cloth even where it bellies away from a hoop.
-    def tape(points, across, mat):
+    def tape(points, across):
         strip = []
         for x, y, z in points:
             radial = Vector((x / 7.3, y, z - 14.2)).normalized()
             side = Vector((0, 14.2 - z, y)).normalized()
             width = side if across else side.cross(radial)
             strip.extend(Vector((x, y, z)) + radial * .014 + width * d for d in (-.03, .03))
-        p.add(strip, [(i, i + 1, i + 3, i + 2) for i in range(0, len(strip) - 2, 2)], mat, True)
+        p.add(strip, [(i, i + 1, i + 3, i + 2) for i in range(0, len(strip) - 2, 2)], "ship_tape", True)
+
     for j in range(0, sides, 4):
-        tape(verts[j::sides][1:-1], True, "ship_tape")
+        tape(verts[j::sides][1:-1], True)
     for i in range(4, rows, 4):
         hoop = verts[i * sides:(i + 1) * sides]
         if i in (8, 12, 28, 32):
             p.tube(hoop + [hoop[0]], .052, FRAME, 5, caps=False)
         else:
-            tape(hoop + [hoop[0]], False, "ship_tape")
+            tape(hoop + [hoop[0]], False)
     for s in SIDES:
         p.tube([(s * x, 0, 14.2) for x in (14.19, 14.28, 14.51, 14.72)], [1.12, 1.09, .54, .16], FRAME, 32)
         p.tube([(s * x, 0, 14.2) for x in (14.66, 15.13)], [.21, .045], GOLD, 12)
@@ -65,6 +67,7 @@ def suspension(p):
     # An oval keel just outside the envelope, tied into the load bands.
     def keel(a):
         return (8.52 * cos(a), 3.18 * sin(a), 9.43)
+
     p.tube([keel(tau * i / 56) for i in range(57)], .093, FRAME, 8, caps=False)
     for i in range(12):
         x, y, z = keel(i * tau / 12)
@@ -73,12 +76,16 @@ def suspension(p):
     for s in SIDES:
         for d in SIDES:
             shoe = (s * 5.95, d * 2.42, 2.17)
-            for anchor in [(s * 11.73, d * 2.18, 12.04), keel((pi if s < 0 else 0) + s * d * pi / 4)]:
-                p.tube([shoe, anchor], .037, FRAME, 6)
+            for anchor in [(s * 11.73, d * 2.18, 12.04), keel(atan2(d, s))]:
+                p.tube([shoe, anchor], .04, FRAME, 6)
+                p.tube([Vector(shoe).lerp(Vector(anchor), t) for t in (.947, .96, .99, 1)], [.042, .072, .073, .154], FRAME, 7)
                 p.tube([Vector(shoe).lerp(Vector(anchor), t) for t in (.03, .075, .081, .15, .154, .19)],
                        [.058, .06, .095, .095, .057, .057], "polished", 7)
             p.box(shoe, (.36, .25, .34), FRAME)
-            p.tube([(s * 2.1, d * 2.42, 2.21), keel(atan2(d * 8.25, s * 2.1))], .046, FRAME, 6)
+            stay = [(s * 2.1, d * 2.42, 2.21), keel(atan2(d * 8.25, s * 2.1))]
+            p.tube(stay, .046, FRAME, 6)
+            p.box(stay[0], (.23, .17, .35), FRAME)
+            rivet(p, [(s * 2.1, d * 2.51, 2.29)], (0, d, 0), .039, "polished")
     # Telescoping beams carry hoists out over the port side. Hooks are wound up for the passage.
     for x in TUBS:
         out = 3.18 * sqrt(1 - (x / 8.52) ** 2)
@@ -101,7 +108,7 @@ def deck(p):
     p.add([(x, y, 2.2) for x, y in rim], [tuple(range(8))], "ship_deck")
     p.add([(x, y, 2.06) for x, y in rim], [tuple(reversed(range(8)))], RED)
     for (x, y), (u, v) in zip(rim, rim[1:] + rim[:1]):
-        length = ((u - x)**2 + (v - y)**2)**.5
+        length = hypot(u - x, v - y)
         p.at(x, y, rz=atan2(v - y, u - x))
         for z, w, h in [(2.03, .062, .34), (1.864, .15, .037), (2.202, .17, .046)]:
             p.box((length / 2, 0, z), (length, w, h), RED)
@@ -119,7 +126,7 @@ def deck(p):
     # Open Warren trusses with stiffened crossheads at the two pickups.
     for s in SIDES:
         y = s * 1.72
-        p.box((0, y, 1.64), (11.95, .17, .112), RED)
+        p.stone((0, y, 1.64), (5.98, .091, .062), RED, cuts=0, worn=.1)
         p.box((0, y, 2), (12.48, .14, .126), RED)
         for i in range(-5, 6):
             x = 1.09 * i
@@ -132,12 +139,18 @@ def deck(p):
         p.box((0, s * .59, 1.97), (13.9, .045, .123), RED)
     for i in range(-5, 6):
         x = i * 1.09
-        p.box((x, 0, 1.967), (.115, 5, .19), RED)
-        p.box((x, 0, 1.864), (.225, 5, .035), RED)
+        p.box((x, 0, 1.963), (.115, 4.97, .193), RED)
+        p.stone((x, 0, 1.864), (.114, 2.484, .024), RED, cuts=0, worn=.16)
         rivet(p, [(x, d * y, 1.84) for d in SIDES for y in (.48, .71, 2.36)], (0, 0, -1), .031, FRAME)
         for y in SIDES:
             p.beam((x, y * 1.7, 1.64), (x, y * 2.43, 1.93), .114, RED)
+    # Control lines run under the crossbeams, held clear of the hook sockets.
     for s in SIDES:
+        p.tube(rounded_path([(6.48, s * .26, 2.11), (6.48, s * .26, 1.77), (5.99, s * .96, 1.77),
+                             (-5.97, s * .96, 1.77), (-6.55, s * 1.27, 1.77), (-6.55, s * 1.27, 2.1)], .13, 3), .04, FRAME, 8)
+        for x in range(-4, 5, 2):
+            at = 1.09 * x
+            p.stone((at, s * .96, 1.786), (.056, .084, .071), "polished", cuts=0, worn=.17)
         p.box((s * 5.5, 0, 1.707), (.25, 3.55, .29), RED)
         p.box((s * 5.5, 0, 1.558), (.39, 3.57, .051), FRAME)
         for d in SIDES:
@@ -151,6 +164,9 @@ def grab(p):
     p.tube([(-5.22, 0, 0), (5.22, 0, 0)], .098, GOLD, 20)
     for s in SIDES:
         p.tube(rounded_path([(s * 5.14, 0, 0), (s * 5.5, 0, 0), (s * 5.5, 0, 1.55)], .273), .116, FRAME, 12)
+        # A raised weld and a turned sleeve protect the bend.
+        for z in (.387, .787, 1.059):
+            p.tube([(s * 5.5, 0, z + h) for h in (-.015, 0, .015)], [.116, .128, .116], FRAME, 12, caps=False)
         p.tube([(s * x, 0, 0) for x in (5.06, 5.09, 5.22, 5.25)], [.099, .132, .132, .115], "polished", 16)
         for z, r, h, mat in [(.33, .139, .074, "polished"), (.92, .153, .24, FRAME), (1.41, .162, .14, RED), (1.49, .284, .095, FRAME)]:
             p.tube([(s * 5.5, 0, z - h / 2), (s * 5.5, 0, z + h / 2)], r, mat, 12)
@@ -181,11 +197,12 @@ def tubs(p):
             p.box((1.13, -1.16, .03), (.255, .153, .056), FRAME)
             p.tube([(1.13, -1.16, .03), (1.13, -1.16, .135)], .048, FRAME, 7)
             p.tube([(.994, -1.16, .16), (1.13, -1.16, .13), (1.267, -1.16, .16)], [.02, .043, .02], "polished", 7)
-            p.tube([(.85, -1.06, 1.07), (.87, -1.06, 1.133), (.94, -1.06, 1.146), (.99, -1.06, 1.093),
-                    (1.196, -1.16, .106), (1.17, -1.218, .082), (1.092, -1.21, .083), (1.068, -1.16, .11), (.85, -1.06, 1.07)], .024, "rope", 6, caps=False)
-            for z in (.23, .92):
-                u = 1.151 - .22 * z
-                p.tube([(u + .005, -1.17 + z * .106, z - .03), (u - .005, -1.17 + z * .106, z + .03)], .096, "rope", 8)
+            p.tube([(.834, -1.068, 1.067), (.851, -1.068, 1.128), (.907, -1.068, 1.158), (.969, -1.068, 1.132),
+                    (.99, -1.068, 1.093), (.98, -1.084, .943), (1.133, -1.145, .246),
+                    (1.196, -1.16, .106), (1.17, -1.218, .082), (1.092, -1.21, .083), (1.068, -1.16, .11),
+                    (1.067, -1.145, .246), (.914, -1.084, .943), (.834, -1.068, 1.067)], .024, "rope", 6, caps=False)
+            for x0, y0, z in ((1.1, -1.145, .246), (.947, -1.084, .943)):
+                p.tube([(x0 + .058 * cos(i * pi / 4), y0 + .03 * sin(i * pi / 4), z + .003 * (i - 12)) for i in range(25)], .013, "rope", 4, caps=False)
     p.at()
 
 
@@ -195,6 +212,8 @@ def helm(p):
     p.box((0, 0, .644), (.45, .74, 1), RED, 1.15)
     p.stone((0, 0, 1.17), (.311, .534, .074), RED, cuts=0, worn=.23)
     for d in SIDES:
+        rivet(p, [(.23 * d, u * .405, .174) for u in SIDES], (0, 0, 1), .033, "polished")
+        rivet(p, [(.245 * d, u * .46, 1.244) for u in SIDES], (0, 0, 1), .017, "polished")
         for z in (.43, .5, .57, .64):
             p.box((0, d * (.378 + z * .052), z), (.263, .025, .022), FRAME)
         p.tube([(.05, .37 * d, 1.21), (.05, .37 * d, 1.295)], .082, FRAME, 10)
@@ -218,9 +237,9 @@ def helm(p):
     for s in SIDES:
         p.tube([(s * .155, 0, .102), (s * .155, 0, .344), (s * .161, 0, .379)], [.083, .077, .113], FRAME, 10)
     coil = []
-    for i in range(97):
-        a = -tau * i / 16
-        r = .147 + .0029 * i
+    for i in range(145):
+        a = -tau * i / 24
+        r = .147 + .00194 * i
         coil.append((r * cos(a), 1 + r * sin(a), .024))
     p.tube(coil + [(.415, .62, .028), (.272, .04, .141), (.236, -.092, .17), (-.197, -.101, .17),
                    (-.269, -.013, .178), (-.216, .089, .18), (.179, .11, .21), (.26, .013, .206)], .023, "rope", 6)
@@ -231,10 +250,11 @@ def propellers(p):
     # Curved lips on short ducts. The motor sits on three fixed spokes ahead of the blades.
     for d in SIDES:
         p.at(-7.52, d * 2.48, 3.18)
-        for y in (.07, .65):
-            p.beam((.26, -d * .57, -.58), (.76, -d * (.91 + y), -1.169), .122, FRAME)
+        for y in (.98, 1.56):
+            p.beam((.26, -d * .57, -.58), (.76, -d * y, -1.169), .122, FRAME)
+            p.box((.766, -d * y, -1.14), (.194, .204, .215), FRAME)
         p.tube([(-.28, 0, 0), (-.21, 0, 0), (.2, 0, 0), (.28, 0, 0)], [.843, .896, .896, .843], RED, 32, caps=False)
-        p.tube([(-.28, 0, 0), (.28, 0, 0)], .814, FRAME, 32, caps=False)
+        p.tube([(.28, 0, 0), (-.28, 0, 0)], .814, FRAME, 32, caps=False)
         for s in SIDES:
             p.tube([(s * .272, .832 * cos(i * tau / 32), .832 * sin(i * tau / 32)) for i in range(33)], .041, "polished", 6, caps=False)
         p.tube([(-.18, 0, 0), (.217, 0, 0), (.38, 0, 0)], [.108, .17, .05], FRAME, 12)
@@ -258,9 +278,18 @@ def windsock(p):
     sock = Part("windsock")
     for s in SIDES:
         sock.tube([(0, 0, 0), (-.32, 0, s * .225)], .011, FRAME, 5)
-    path = [(-.32 - .32 * i, .062 * sin(i * 1.7), -.012 * i * i) for i in range(6)]
-    for i in range(5):
-        sock.tube(path[i:i + 2], [.225 - i * .026, .199 - i * .026], RED if i % 2 == 0 else "ship_ivory", 12, caps=False)
+    # Adjacent stripes share the same rim as the cloth curves away.
+    verts, faces, mats = [], [], []
+    for i in range(11):
+        r = .225 - .013 * i
+        for j in range(12):
+            a = j * tau / 12
+            verts.append((-.32 - .16 * i, .06 * sin(.85 * i) + r * sin(a), -.003 * i * i + r * cos(a)))
+            if i < 10:
+                u, v = 12 * i + j, 12 * i + (j + 1) % 12
+                faces.append((u, v, v + 12, u + 12))
+                mats.append(RED if i // 2 % 2 == 0 else "ship_ivory")
+    sock.add(verts, faces, mats, True)
     sock.build().location = (6.79, -1.63, 5.04)
 
 
