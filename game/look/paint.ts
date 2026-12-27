@@ -654,9 +654,23 @@ ${LEAVES}  #ifndef NO_DISCARD
   vec2 at18 = mat2(cos(spin18), sin(spin18), -sin(spin18), cos(spin18)) * (fract(cell18) - .5);
   float fallen18 = level18 * step(mix(.985, .84, smoothstep(1.5, 2.4, abs(vCloth.y))), leaf18) * smoothstep(.02, -.02, length(at18 * vec2(1., 2.1 + 2. * abs(at18.x))) - .27);
   diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.42, .22, .03), vec3(.2, .11, .03), fract(leaf18 * 91.)), fallen18); film18 *= 1. - fallen18;
-  // Algae follow the water down the wall, and the tide leaves a green band at its foot.
-  float weed18 = (1. - level18) * smoothstep(-18.5, -23.5, vWorld.y + 6. * (noise(vec3(vCloth.x * .5, 3., vWorld.y * .12)) - .5) + 3. * (noise(vec3(vCloth.x * 2.6, vWorld.y * .3, 1.)) - .5));
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.035, .05, .012) * (.6 + dry18 * 3.), weed18 * .85);
+  if (level18 < 1.) {
+    // The wall was cast in lifts of 1.8 m. Each left a rough joint, and holes where ties held the boards.
+    float face18 = 1. - level18, fade18 = 1. - smoothstep(25., 70., away_), lift18 = vWorld.y / 1.8 + .012 * noise(vec3(vCloth.x * 1.4, 7., 7.));
+    vec2 tie18 = vec2((fract(vCloth.x / 1.5 + .5) - .5) * 1.5, (fract(lift18) - .5) * 1.8);
+    float run18 = noise(vec3(vCloth.x * 1.3, vWorld.y * .05, 12.)) * .6 + noise(vec3(vCloth.x * 5.2, vWorld.y * .16, 3.)) * .4;
+    diffuseColor.rgb *= 1. - face18 * fade18 * (.5 * smoothstep(.035, .008, abs(abs(fract(lift18) - .5) - .5) * 1.8) + .75 * smoothstep(.045, .03, length(tie18)));
+    diffuseColor.rgb *= mix(1., .8 + .4 * hash(vec3(floor(vCloth.x / 6.), floor(lift18), 2.)), face18);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.30, .285, .25) * (.6 + dry18), .5 * face18 * smoothstep(.62, .72, run18) * smoothstep(-26., -15., vWorld.y)); // lime that has leached out
+    // Algae follow the water down the wall in runs and tufts, and the tide leaves slime and barnacles at its foot.
+    float tuft18 = noise(vWorld * vec3(3.1, 2.2, 3.1)) * .6 + noise(vWorld * vec3(11., 7., 11.)) * .4, high18 = vWorld.y + 5. * (run18 - .5);
+    float weed18 = face18 * smoothstep(.53, .68, tuft18 * .34 + run18 * .56 + .3 * smoothstep(-15., -25.5, high18));
+    diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.030, .040, .013), vec3(.082, .098, .024), smoothstep(.35, .75, tuft18)) * (.5 + dry18 * 2.6), weed18 * .85);
+    float slime18 = face18 * smoothstep(-24.6, -25.6, vWorld.y + .8 * (tuft18 - .5)), shell18 = noise(vWorld * 17.);
+    diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.018, .020, .014), vec3(.21, .20, .17), smoothstep(.66, .78, shell18) * fade18), slime18 * .85);
+    roughHere = mix(roughHere, .35, slime18);
+    bumpN = normalize(bumpN + face18 * fade18 * max(weed18, slime18) * (vec3(tuft18, shell18, noise(vWorld * 9.)) - .5) * .9);
+  }
   if (vCloth.x > 60. && vCloth.y < -2.9 && level18 < .5) {
     float mark = vWorld.y + 10.72 + .1 * noise(vWorld * 8.);
     diffuseColor.rgb *= mix(vec3(.29, .4, .28), vec3(1.), smoothstep(-.09, .04, mark));
