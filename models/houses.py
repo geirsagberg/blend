@@ -13,6 +13,7 @@ PALETTE |= {
     "house_coping": "#7d7a70",
     "lead": "#4a4f55",
     "clay": "#6d4231",
+    "brick_soot": "#392a28",
     "iron": "#23272b",
     "skylight": "#d98a35",
     "night": "#10181b",
@@ -56,14 +57,14 @@ def tank():
 
 
 def chimney(wide, pots):
-    """A brick chimney, 2.6 m to the cap, with a step at its foot and clay pots. It goes 1.2 m into the roof."""
+    """A brick chimney, 2.6 m to the cap, with a step at its foot and clay pots. Smoke has blackened its crown. It goes 1.2 m into the roof."""
     part = Part("house_chimney")
     rng = random.Random(pots)
     part.box((0, 0, 0.7), (wide - 0.3, 0.72, 3.8), "brick")
     part.box((0, 0, 0.05), (wide, 0.92, 0.5), "brick")
     part.box((0, 0, 0.34), (wide + 0.06, 0.98, 0.09), "lead")
     for i, z in enumerate((2.02, 2.16, 2.3)):
-        part.box((0, 0, z), (wide - 0.22 + i * 0.12, 0.8 + i * 0.12, 0.14), "brick")
+        part.box((0, 0, z), (wide - 0.22 + i * 0.12, 0.8 + i * 0.12, 0.14), "brick_soot")
     part.box((0, 0, 2.44), (wide + 0.12, 1.12, 0.14), "house_coping")
     part.box((0, 0, 2.54), (wide - 0.3, 0.6, 0.12), "house_coping")
     for i in range(pots):
@@ -80,7 +81,7 @@ def stack():
     for x, y, sx, sy in ((0, -1.1, 0.9, 0.06), (0, 1.1, 0.9, 0.06)):
         part.box((x, y, 0.85), (sx, sy, 1.1), "iron")
     part.tube([(0, 0, 2.2), (0, 0, 2.9), (0, 0, 13.6)], [0.98, 0.86, 0.62], "brick", 14, caps=False)
-    part.tube([(0, 0, 13.6), (0, 0, 14.0), (0, 0, 14.3), (0, 0, 14.9), (0, 0, 15.0)], [0.62, 0.78, 0.84, 0.84, 0.74], "brick", 14)
+    part.tube([(0, 0, 13.6), (0, 0, 14.0), (0, 0, 14.3), (0, 0, 14.9), (0, 0, 15.0)], [0.62, 0.78, 0.84, 0.84, 0.74], "brick_soot", 14)
     part.tube([(0, 0, 14.85), (0, 0, 15.02)], [0.92, 0.88], "house_coping", 14, smooth=False)
     part.tube([(0, 0, 15.0), (0, 0, 15.04)], 0.5, "night", 14)
     for z in (4, 6.2, 8.4, 10.6, 12.6):
