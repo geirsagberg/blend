@@ -45,10 +45,10 @@ describe("The swell", () => {
     expect(sea.open[WAVES.at(40, -466)]).toBeLessThan(0.4);
   });
 
-  test("No swell gets into the pool behind the pier", () => {
+  test("No swell or surf gets into the pool behind the pier", () => {
     WAVES.each((x, z, i) => {
       const wet = !chart.land[Math.floor(z + 940) * WAVES.wide * 2 + Math.floor(x + 300)];
-      if (wet && x > 5 && x < 75 && z > -450 && z < -430) expect(sea.open[i]).toBe(0);
+      if (wet && x > 5 && x < 75 && z > -450 && z < -430) expect(sea.open[i] + sea.beach[i]).toBe(0);
     });
   });
 
