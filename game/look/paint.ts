@@ -973,6 +973,10 @@ ${SLATES}
     #if KIND == 13
       standing *= .5 * (1. - joint13) * (1. - .5 * rim13);
     #endif
+    #if KIND == 39
+      // A deck is cambered and drains, so only a film stays, and longer on the planks that have worn hollow.
+      standing *= .08 + .34 * hash(vec3(floor(vSpot.z / .15), 3., 3.));
+    #endif
     // A low sun over open ground draws long glints in standing water.
     roughHere = mix(roughHere, mix(.05, .36, uOpen), standing);
     bumpN = normalize(mix(bumpN, flatN, standing * .92));
