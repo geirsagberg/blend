@@ -809,7 +809,7 @@ def service_bay():
     part = Part("service_bay")
     left, right = -3.1, 1.75
     middle, wide = (left + right) / 2, right - left
-    part.box((middle, -0.62, -0.04), (wide, 1.24, 0.08), "grating")
+    part.box((middle, -0.62, -0.036), (wide, 1.24, 0.08), "grating")
     for y in (-0.05, -1.22):
         part.box((middle, y, -0.12), (wide, 0.09, 0.24), "girder")
     for x in (-1.6, 0, 1.6):

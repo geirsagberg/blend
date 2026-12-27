@@ -2,6 +2,7 @@
 
 import math
 import random
+import zlib
 
 import bmesh
 import bpy
@@ -131,6 +132,11 @@ def _harlequin_image(size=256):
     return image
 
 
+def swell(mat):
+    """How much thicker boxes of a material are on every side, in meters. Where a sill meets the brick below a window, one of them has to lie in front, or they flicker."""
+    return 0 if "brick" in mat else 0.001 * (1 + zlib.crc32(mat.encode()) % 12)
+
+
 class Part:
     """Collects primitives into one mesh object with a material per face."""
 
@@ -171,7 +177,7 @@ class Part:
 
     def box(self, center, size, mat, taper=1.0):
         cx, cy, cz = center
-        x, y, z = (s / 2 for s in size)
+        x, y, z = (s / 2 + swell(mat) for s in size)
         verts = [
             (cx + sx * x * k, cy + sy * y * k, cz + sz * z)
             for sz, k in ((-1, 1), (1, taper))

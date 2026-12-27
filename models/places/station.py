@@ -236,7 +236,7 @@ def roof():
     sweep(p, outer, BACK - 3.6, .2, "station_stone", False)
     for i in range(6):
         y = BACK + i * BAY
-        y0, y1 = y - .6, min(y + .6, .1)
+        y0, y1 = y - .6, min(y + .6, .115)
         a, b = arch(.9), arch(1.5)
         sweep(p, b, y0, y1, "station_edge", False)
         face(p, a, b, y0, "station_edge", False)
