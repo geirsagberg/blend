@@ -87,7 +87,7 @@ void main() {
     if (ours <= turns(gl_FragCoord.xy)) discard;
   #endif
   vec2 at = (transpose(basis) * p + shaft).xz;
-  float high = runs(p.xz, chart(at).r), h = swell_(at, uTime) + chop(at, uTime);
+  float high = runs(p.xz, chart(at).r), h = swell_(at, uTime).x + chop(at, uTime);
   const float E = .16;
   #define HEIGHT(xz) (seaAt(xz, uTime, high) + detail(xz, uTime, high))
   float level = HEIGHT(at);

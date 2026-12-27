@@ -58,8 +58,8 @@ float runs(vec2 q, float open) { return open * mix(uSea, max(uSea, .8), smoothst
 const vec2 WIND = vec2(.84, .54);
 /** A wave with a sharp crest and a wide trough, from 0 to 1. */
 float ridge(float a) { float r = 1. - abs(sin(a)); return r * sqrt(r); }
-/** The shape of the swell without its size. Three trains of waves cross each other, and each runs in groups, so that no crest is long. */
-float swell_(vec2 xz, float t) {
+/** The shape of the swell without its size, and how many crests have come by. Three trains of waves cross each other, and each runs in groups, so that no crest is long. */
+vec2 swell_(vec2 xz, float t) {
   vec4 to = waves(xz); vec2 w = to.xy;
   // The groups travel with the waves and bend their crests. Over sand they fall into line.
   vec2 wild = mix(cloud(vec3(xz * .11, w.y * .04 - t * .16)).rg, vec2(.62), .75 * to.z), group = smoothstep(.25, .75, wild);
@@ -67,23 +67,31 @@ float swell_(vec2 xz, float t) {
   // High waves come in sets, with calmer water between them. In the duct of the fan works they are always high.
   float set = .5 + .5 * sin(w.y * .031 + w.x * .009 - t * .093 + 2. * sin(w.x * .017 - w.y * .006 + t * .01));
   set = mix(mix(.68, 1.14, set), 1., smoothstep(48., 20., fromShaft(xz).y));
-  float h = 1.55 * mix(.25, 1., group.r) * ridge(w.y * .115 + w.x * .03 - t * .46)
+  // Over sand the front of a wave grows steep, and its back long.
+  float crests = (t * .46 - w.y * .115 - w.x * .03) / 3.14159, since = fract(crests), low = mix(.5, .87, to.z);
+  float h = 1.55 * mix(.25, 1., group.r) * ridge(3.14159 * (since < low ? .5 * since / low : 1. - .5 * (1. - since) / (1. - low)))
     + 1.15 * mix(1., .15, group.r) * ridge(w.y * .135 - w.x * .095 - t * .52 + 1.)
     + .75 * mix(.2, 1., group.g) * ridge(w.y * .17 + w.x * .19 - t * .66);
   h *= set;
   // Steep rock throws them back, and they meet the ones that follow.
   if (to.w > 0.) h += .9 * to.w * (ridge(w.y * .15 + w.x * .06 + t * .58) - .3);
-  return h + (cloud(vec3(xz * .26, t * .3)).r - .5) * (1. - .6 * to.z) - .85;
+  return vec2(h + (cloud(vec3(xz * .26, t * .3)).r - .5) * (1. - .6 * to.z) - .85, crests);
 }
-/** The foam a breaker leaves behind on its way over sand, from 1 right behind the crest to 0 when the next one comes. Some stretches of each wave leave none. */
-float trail(vec2 w, float t) {
-  float waves_ = (t * .46 - (w.y + 1.5) * .115 - (w.x + 1.5) * .03) / 3.14159;
-  return (1. - fract(waves_)) * smoothstep(.35, .6, cloud(vec3(w.x * .07, 3.7 * floor(waves_), 1.)).r);
+/** The foam of a breaker over sand: white water down its front, and then what it leaves behind, less and less until the next one comes. Some stretches of each wave break less. */
+float surf(vec2 xz, float crests) {
+  float since = fract(crests);
+  return max(1. - since, smoothstep(.88, .94, since)) * mix(.45, 1., smoothstep(.35, .6, cloud(vec3(waves(xz).x * .07, 3.7 * floor(crests + .12), 1.)).r));
+}
+/** How far the foam over sand has moved: in with a wave, and then back out with the water. */
+vec2 wash(vec2 xz, float crests) {
+  float since = fract(crests), here = waves(xz).y;
+  vec2 in_ = vec2(waves(xz + vec2(2., 0.)).y, waves(xz + vec2(0., 2.)).y) - here;
+  return normalize(in_ + vec2(0., .001)) * 5. * (since < .2 ? since * 5. : 1.25 * (1. - since));
 }
 float chop(vec2 xz, float t) { return .5 * (cloud(vec3(xz * .8 - WIND * t * .8, t * .5)).g - .5) + .17 * (cloud(vec3(xz * 2.6 - WIND * t * 1.2, t)).r - .5); }
 /** The height of the sea in meters over still water, for a swell of that shape. A high sea also stands higher. */
 float height_(vec2 xz, float shape, float high) { return high * (1.6 + mix(.95, 1.15, smoothstep(36., 20., fromShaft(xz).y)) * shape); }
-float seaAt(vec2 xz, float t, float high) { return height_(xz, swell_(xz, t), high); }
+float seaAt(vec2 xz, float t, float high) { return height_(xz, swell_(xz, t).x, high); }
 float detail(vec2 xz, float t, float high) { return mix(.22, 1., high) * chop(xz, t); }
 /** Foam breaks on the crests, tears into lace and drifts off with the current. \`grit\` is its grain, and \`away\` how far the eye is: grain smaller than a pixel melts together. */
 float foamAt(vec2 xz, float t, float crest, float high, float away, out float grit) {
