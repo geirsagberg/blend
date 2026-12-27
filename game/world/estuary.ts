@@ -5,7 +5,7 @@ import { PLACES } from "../places";
 import { crest } from "../places/weir/weir";
 import { city } from "./city";
 import { groundAt } from "./hills";
-import { WATER, bearing, shaft } from "./level";
+import { QUAY, WATER, bearing, shaft } from "./level";
 
 const { lerp, smoothstep } = THREE.MathUtils;
 const [X0, Z0, WIDE, DEEP] = CHART;
@@ -105,13 +105,14 @@ export function swell(chart: Survey) {
   const shore = spread(Float32Array.from(solid, (s) => (s ? 0 : NEVER)), free);
   // The sea bed falls off too steeply to turn the waves, so close to land they feel a gentler one.
   const slow = WAVES.each((x, z, i) => free[i] / Math.sqrt(Math.tanh(0.23 * Math.max(1, Math.min(chart.depth[meters.at(x, z)], 1 + 0.08 * shore[i])))));
+  const sea = WAVES.each((x, z, i) => WAVES.isRim(i) && z < QUAY);
   const arrive = (turn: number, slow: number[]) => {
     const straight = Float32Array.from(WAVES.each((x, z) => x * Math.sin(turn) + z * Math.cos(turn)));
-    const time = spread(straight.map((t, i) => (WAVES.isRim(i) ? t : NEVER)), slow);
+    const time = spread(straight.map((t, i) => (sea[i] ? t : NEVER)), slow);
     // The land takes its times from the water beside it, so that they can be read right up to the shore.
     return { straight, time: spread(time, Array.from(time, (t) => (t < NEVER ? 0 : 2))) };
   };
-  const [left, right, direct] = [arrive(SPLAY, slow), arrive(-SPLAY, slow), arrive(0, free)];
+  const [left, right] = [arrive(SPLAY, slow), arrive(-SPLAY, slow)];
   const across = soften(left.time.map((t, i) => (t - right.time[i]) / (2 * Math.sin(SPLAY))));
   const along = soften(left.time.map((t, i) => (t + right.time[i]) / (2 * Math.cos(SPLAY))));
   // The draft of the fan works straightens the waves on their way in.
@@ -123,13 +124,15 @@ export function swell(chart: Survey) {
     across[i] = lerp(across[i], side0 - side, drawn);
     along[i] = lerp(along[i], out0 - out, drawn);
   });
-  // A wave that has to go out of its way to get around something loses height.
-  const open = direct.time.map((t, i) => 1 / Math.sqrt(1 + 0.15 * Math.max(0, t - direct.straight[i])));
+  // A wave loses height on its way around something, and where it breaks over shallow sand. Pools it cannot reach lie still.
   const deep = WAVES.each((x, z) => chart.depth[meters.at(x, z)]);
+  const worn = spread(Float32Array.from(WAVES.each((x, z, i) => (sea[i] ? z : NEVER))), free.map((f, i) => f * (1 + 1.5 * (1 - smoothstep(deep[i], 1, 4)))));
+  spread(worn, solid.map((s) => (s ? 1 : 0)));
+  const open = Float32Array.from(WAVES.each((x, z, i) => (worn[i] < NEVER ? 1 / Math.sqrt(1 + 0.15 * Math.max(0, worn[i] - z)) : 0)));
   return {
     across, along, open,
     // Shallow sand, where the waves line up and break, and steep rock and walls, which throw them back.
-    beach: soften(Float32Array.from(deep, (d) => 1 - smoothstep(d, 1, 5))),
+    beach: soften(open.map((o, i) => smoothstep(o, 0.2, 0.5) * (1 - smoothstep(deep[i], 1, 5)))),
     wall: soften(Float32Array.from(WAVES.each((x, z, i) => (inDuct(x, z) ? 0 : smoothstep(-shore[i], -26, -3) * smoothstep(deep[i], 1, 4) * open[i])))),
   };
 }

@@ -730,7 +730,7 @@ ${LEAVES}  #ifndef NO_DISCARD
   diffuseColor.rgb *= 1. - .75 * maw30;
   float depth30 = (chart30.a * 255. - 32.) / 64. + vWorld.y - STILL;
   // Waves break over the shallows.
-  float surf30 = smoothstep(3.2, 1.2, depth30) * smoothstep(.05, .4, depth30);
+  float surf30 = smoothstep(.4, .9, waves(vWorld.xz).z) * smoothstep(.05, .4, depth30);
   float shore30 = smoothstep(.25, 1., chart30.g) * mix(.35, 1., uSea), grit30, foam30 = foamAt(vWorld.xz, uTime, smoothstep(0., .9, crest30) * mix(mix(.45, 1., high30), 1.3 * uSea, surf30) + .7 * shore30, high30, away30, grit30);
   // The last of the water is a clear film that ends in tongues. Foam lies along it only where a wave has just run up.
   float wash30 = smoothstep(.15, .02, depth30 + .11 * crest30 + .24 * (grit30 - .5));
