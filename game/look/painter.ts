@@ -422,6 +422,7 @@ export class Painter {
     shared.uWet.value = weather.wet;
     shared.uRain.value = weather.rain;
     shared.uSea.value = weather.sea;
+    shared.uTide.value = weather.tide;
     shared.uLampPower.value = weather.lamps * (mood?.lamps ?? 1);
     this.exposure = weather.exposure * (mood?.exposure ?? 1);
 

@@ -22,6 +22,8 @@ export type Weather = {
   rain: number;
   /** How high the sea runs. 0 is a mirror and 1 a heavy swell with foam on its crests. */
   sea: number;
+  /** Which way the tide runs: 1 is the flood coming in, and −1 the ebb going out. */
+  tide: number;
   /** 0 is bone dry, 1 is standing water. */
   wet: number;
   lamps: number;
@@ -46,43 +48,43 @@ export type Weather = {
 const spray: Weather = {
   sky: "spray", turn: 0.543, skyColor: [1, 1, 1], skyPower: 0.13, drama: 1.25,
   sun: { around: -36, up: 12, color: [1, 0.55, 0.21], power: 0.9 },
-  haze: 0.07, steam: 0, sea: 0.7, rain: 0, wet: 0.5, lamps: 0.2, exposure: 3.1, disc: 0.04,
+  haze: 0.07, steam: 0, sea: 0.7, tide: 0.5, rain: 0, wet: 0.5, lamps: 0.2, exposure: 3.1, disc: 0.04,
 };
 
 export const WEATHERS = {
   storm: {
     sky: "storm", turn: 0.1, skyColor: [0.65, 0.96, 1.02], skyPower: 0.5, drama: 2.1,
     sun: { around: 35, up: 38, color: [0.75, 0.95, 0.95], power: 0.35 },
-    haze: 0.75, steam: 0.6, sea: 1, rain: 1, wet: 1, lamps: 1.25, exposure: 1.1,
+    haze: 0.75, steam: 0.6, sea: 1, tide: 1, rain: 1, wet: 1, lamps: 1.25, exposure: 1.1,
   },
   afternoon: {
     sky: "afternoon", turn: -0.007, disc: 0, skyColor: [1.0, 0.97, 0.95], skyPower: 0.8, drama: 1,
     sun: { around: 52, up: 24, color: [1.0, 0.76, 0.5], power: 3.6 },
-    haze: 0.5, steam: 0.5, sea: 0.45, rain: 0, wet: 0.12, lamps: 0.8, exposure: 0.8,
+    haze: 0.5, steam: 0.5, sea: 0.45, tide: 0.5, rain: 0, wet: 0.12, lamps: 0.8, exposure: 0.8,
   },
   dusk: {
     sky: "dusk", turn: 0.067, skyColor: [1.05, 0.9, 1.0], skyPower: 0.55, drama: 1.1,
     sun: { around: 28, up: 9, color: [1.0, 0.5, 0.25], power: 3.3 },
-    haze: 0.65, steam: 0.6, sea: 1, rain: 0, wet: 0.2, lamps: 1.1, exposure: 1.0,
+    haze: 0.65, steam: 0.6, sea: 1, tide: 1, rain: 0, wet: 0.2, lamps: 1.1, exposure: 1.0,
   },
   /** Early afternoon after a shower, with the sun high behind the towers to the south. */
   clear: {
     sky: "afternoon", turn: 0, skyColor: [0.82, 0.97, 1.2], skyPower: 1.5, drama: 1.4,
     sun: { around: 200, up: 42, color: [1.0, 0.9, 0.75], power: 4.6 },
-    haze: 0.35, steam: 0.1, sea: 0.4, rain: 0, wet: 0.25, lamps: 0.9, exposure: 0.9,
+    haze: 0.35, steam: 0.1, sea: 0.4, tide: 0.5, rain: 0, wet: 0.25, lamps: 0.9, exposure: 0.9,
   },
   /** Low tide in the evening, after the rain. The air over the harbor is clear. */
   ebb: {
     sky: "ebb", turn: 0.126, skyColor: [1.0, 1.0, 1.0], skyPower: 0.21, drama: 1.1,
     sun: { around: 28, up: 9, color: [1.0, 0.58, 0.28], power: 3.2 },
-    haze: 0.18, steam: 0.02, sea: 0.18, rain: 0, wet: 0.12, lamps: 1.1, exposure: 1.0, fill: 1.6, open: 1,
+    haze: 0.18, steam: 0.02, sea: 0.18, tide: -1, rain: 0, wet: 0.12, lamps: 1.1, exposure: 1.0, fill: 1.6, open: 1,
     veil: { from: 320, color: [0.9, 0.95, 1.25] },
   },
   /** The last sun under broken lilac cloud, straight down the estuary. */
   sunset: {
     sky: "lilac", turn: 0.111, skyColor: [1.05, 1.0, 1.06], skyPower: 0.26, drama: 1,
     sun: { around: -12, up: 10, color: [1.0, 0.46, 0.13], power: 4.5 },
-    haze: 0.6, steam: 0, sea: 0.35, rain: 0, wet: 0.35, lamps: 1.2, exposure: 0.85, open: 0.12, fill: 2.6,
+    haze: 0.6, steam: 0, sea: 0.35, tide: 0.5, rain: 0, wet: 0.35, lamps: 1.2, exposure: 0.85, open: 0.12, fill: 2.6,
     veil: { from: 85, color: [0.27, 0.33, 0.75] }, windows: [5, 2.6, 0.75], awake: 3.5, mist: 0.05, disc: 0,
   },
   spray,
@@ -92,7 +94,7 @@ export const WEATHERS = {
   harvest: {
     sky: "harvest", turn: -0.204, skyColor: [0.6, 0.86, 1.3], skyPower: 0.4, drama: 1.1,
     sun: { around: 112, up: 50, color: [1.0, 0.78, 0.43], power: 11 },
-    haze: 0.1, steam: 0.06, sea: 0.4, rain: 0, wet: 0.05, lamps: 0.8, exposure: 1.4, open: 0.4, fill: 0.3,
+    haze: 0.1, steam: 0.06, sea: 0.4, tide: 0.5, rain: 0, wet: 0.05, lamps: 0.8, exposure: 1.4, open: 0.4, fill: 0.3,
     veil: { from: 200, color: [1.8, 2.3, 3] }, mist: 0.035,
   },
 } satisfies Record<string, Weather>;
@@ -138,6 +140,7 @@ export function between(a: Weather, b: Weather, t: number) {
     steam: mix(a.steam, b.steam, t),
     rain: mix(a.rain, b.rain, t),
     sea: mix(a.sea, b.sea, t),
+    tide: mix(a.tide, b.tide, t),
     wet: mix(a.wet, b.wet, t),
     lamps: mix(a.lamps, b.lamps, t),
     exposure: mix(a.exposure, b.exposure, t),

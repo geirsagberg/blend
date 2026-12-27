@@ -74,8 +74,8 @@ const VERTEX_MOVE = /* glsl */ `
   transformed = (pose_ * vec4(transformed, 1.)).xyz;
 #endif
 #if KIND == 30
-  vec2 spot30 = (modelMatrix * vec4(transformed, 1.)).xz, q30 = fromShaft(spot30);
-  transformed.y = STILL + seaAt(q30, uTime, runs(q30, chart(spot30).r));
+  vec2 spot30 = (modelMatrix * vec4(transformed, 1.)).xz;
+  transformed.y = STILL + seaAt(spot30, uTime, runs(fromShaft(spot30), chart(spot30).r));
 #endif
 #ifdef FLAPS // washing on a line: free at the bottom, pinned at the top
   // The wind leans on it, and waves run down through the cloth towards the hem.
@@ -717,18 +717,17 @@ ${LEAVES}  #ifndef NO_DISCARD
   vec2 q30 = fromShaft(vWorld.xz); vec4 chart30 = chart(vWorld.xz);
   if (chart30.b < .5 || inDuct(q30) > turns(gl_FragCoord.xy)) discard;
   float away30 = length(vViewPosition), high30 = runs(q30, chart30.r), near30 = smoothstep(260., 30., away30), step30 = .16 + away30 * .004;
-  #define HEIGHT30(q) (seaAt(q, uTime, high30) + (near30 > 0. ? near30 * detail(q, uTime, high30) : 0.))
-  float crest30 = swell_(q30, uTime);
-  float level30 = HEIGHT30(q30);
-  vec3 lean30 = normalize(vec3(level30 - HEIGHT30(q30 + vec2(step30, 0.)), step30, level30 - HEIGHT30(q30 + vec2(0., step30))));
-  lean30 = normalize(mix(lean30, vec3(0., 1., 0.), smoothstep(30., 400., away30) * .8));
-  bumpN = vec3(lean30.xz * TO_SHAFT, lean30.y).xzy;
+  #define HEIGHT30(xz) (seaAt(xz, uTime, high30) + (near30 > 0. ? near30 * detail(xz, uTime, high30) : 0.))
+  float crest30 = swell_(vWorld.xz, uTime);
+  float level30 = HEIGHT30(vWorld.xz);
+  vec3 lean30 = normalize(vec3(level30 - HEIGHT30(vWorld.xz + vec2(step30, 0.)), step30, level30 - HEIGHT30(vWorld.xz + vec2(0., step30))));
+  bumpN = normalize(mix(lean30, vec3(0., 1., 0.), smoothstep(30., 400., away30) * .8));
   // Green where a crest is thin.
   diffuseColor.rgb = mix(vec3(.010, .050, .070), vec3(.030, .155, .180), smoothstep(-.4, 1.3, crest30 * mix(.5, 1., high30)));
   // The fan works swallow the light as well as the sea.
   float maw30 = smoothstep(110., 34., q30.y) * smoothstep(75., 30., abs(q30.x));
   diffuseColor.rgb *= 1. - .75 * maw30;
-  float shore30 = smoothstep(.25, 1., chart30.g) * mix(.35, 1., uSea), grit30, foam30 = foamAt(q30, uTime, smoothstep(0., .9, crest30) * mix(.45, 1., high30) + .7 * shore30, high30, away30, grit30);
+  float shore30 = smoothstep(.25, 1., chart30.g) * mix(.35, 1., uSea), grit30, foam30 = foamAt(vWorld.xz, uTime, smoothstep(0., .9, crest30) * mix(.45, 1., high30) + .7 * shore30, high30, away30, grit30);
   float depth30 = (chart30.a * 255. - 32.) / 64. + vWorld.y - STILL;
   // The last of the water is a clear film that ends in tongues. Foam lies along it only where a wave has just run up.
   float wash30 = smoothstep(.15, .02, depth30 + .11 * crest30 + .24 * (grit30 - .5));
@@ -1322,10 +1321,13 @@ export const shared = {
   /** A hall with one open end: the middle of the opening at the floor, and how high it is. Then the way out (x and z), half its width, and how deep it goes. */
   uHall: { value: new THREE.Vector4() },
   uHallOut: { value: new THREE.Vector4() },
-  /** What `look/sea.ts` reads: its noise, the chart of the estuary, and how high the sea runs in this weather. */
+  /** What `look/sea.ts` reads: its noise, the chart of the estuary, how the swell and the current run there, and how high the sea and which way the tide goes in this weather. */
   uClouds: { value: null as THREE.Texture | null },
   uChart: { value: null as THREE.Texture | null },
+  uWaves: { value: null as THREE.Texture | null },
+  uDrift: { value: null as THREE.Texture | null },
   uSea: { value: 0 },
+  uTide: { value: 0 },
   /** How high the topmost solid thing is, all over the city. See `roofs.ts`. */
   uRoofs: { value: null as THREE.Texture | null },
   uFloors: { value: null as THREE.Texture | null },

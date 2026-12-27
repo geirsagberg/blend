@@ -1,4 +1,4 @@
-// The sea: one swell for the whole estuary. It rolls in towards the fan works, and every weather says how high it runs.
+// The sea: a swell that turns towards every shore, and foam that follows the current. Every weather says how high it runs and which way the tide goes.
 import * as THREE from "three";
 import { WATER, bearing, shaft } from "../world/level";
 
@@ -38,37 +38,52 @@ export function clouds() {
 export const CHART = [-300, -940, 600, 516] as const;
 const f = (v: number) => v.toFixed(5);
 
-/** Works out the sea at a spot. `q` is a spot measured from the shaft of the fan works, with y running out of the duct. */
+/** Works out the sea at a spot in the world. `q` is that spot measured from the shaft of the fan works, with y running out of the duct. */
 export const SEA = /* glsl */ `
 precision highp sampler3D;
-uniform sampler3D uClouds; uniform sampler2D uChart; uniform float uSea;
+uniform sampler3D uClouds; uniform sampler2D uChart, uWaves, uDrift; uniform float uSea, uTide;
 /** Noise with one bump in every meter. */
 vec2 cloud(vec3 q) { return texture(uClouds, q / 8.).rg; }
 const mat2 TO_SHAFT = mat2(${f(Math.cos(bearing))}, ${f(Math.sin(bearing))}, ${f(-Math.sin(bearing))}, ${f(Math.cos(bearing))});
 vec2 fromShaft(vec2 xz) { return TO_SHAFT * (xz - vec2(${f(shaft.x)}, ${f(shaft.z)})); }
+vec2 onChart(vec2 xz) { return (xz - vec2(${CHART[0]}., ${CHART[1]}.)) / vec2(${CHART[2]}., ${CHART[3]}.); }
 /** How much of the swell gets to a spot, how close it lies to a shore, whether there is sea, and bed depth in 64ths of a meter with 32 at the waterline. */
-vec4 chart(vec2 xz) { return texture(uChart, (xz - vec2(${CHART[0]}., ${CHART[1]}.)) / vec2(${CHART[2]}., ${CHART[3]}.)); }
+vec4 chart(vec2 xz) { return texture(uChart, onChart(xz)); }
+/** Where a spot lies in the swell, in meters: x runs along the crests, and y the way they travel. */
+vec2 waves(vec2 xz) { return xz + texture(uWaves, onChart(xz)).rg; }
+/** The current in meters a second. */
+vec2 drift(vec2 xz) { vec4 d = texture(uDrift, onChart(xz)); return d.xy + uTide * d.zw; }
 /** Where the fan works draw the water themselves, from 0 to 1. */
 float inDuct(vec2 q) { return smoothstep(42., 30., q.y) * smoothstep(37., 33., abs(q.x)); }
 /** How high the waves run, from 0 to 1. The draft pulls a swell into the duct in any weather. */
 float runs(vec2 q, float open) { return open * mix(uSea, max(uSea, .8), smoothstep(48., 20., q.y) * smoothstep(48., 34., abs(q.x))); }
+const vec2 WIND = vec2(.84, .54);
 float ridge(float a) { return 1. - abs(sin(a)); }
-/** The shape of the swell without its size. Crests sharpen as they go. */
-float swell_(vec2 q, float t) {
-  vec2 w = q + (cloud(vec3(q * .07, t * .06)).rg - .5) * 9.;
-  float h = 1.3 * pow(ridge(w.y * .115 + w.x * .03 + t * .46), 1.7) + .62 * pow(ridge(w.y * .24 - w.x * .16 + t * .7 + 1.), 1.5) + .34 * pow(ridge(w.x * .39 + w.y * .33 + t * .87), 1.4);
-  return h + (cloud(vec3(q * .26 + vec2(0., t * .3), t * .2)).r - .5) - .85;
+/** The shape of the swell without its size. Three trains of waves cross each other, and each runs in groups, so that no crest is long. */
+float swell_(vec2 xz, float t) {
+  vec2 w = waves(xz);
+  vec2 group = smoothstep(.25, .75, cloud(vec3(xz * .15, w.y * .04 - t * .16)).rg);
+  w += (cloud(vec3(xz * .07, t * .06)).rg - .5) * 14.;
+  float h = 1.55 * mix(.25, 1., group.r) * pow(ridge(w.y * .115 + w.x * .03 - t * .46), 1.7)
+    + 1.15 * mix(1., .15, group.r) * pow(ridge(w.y * .135 - w.x * .095 - t * .52 + 1.), 1.6)
+    + .75 * mix(.2, 1., group.g) * pow(ridge(w.y * .17 + w.x * .19 - t * .66), 1.5);
+  return h + (cloud(vec3(xz * .26, t * .3)).r - .5) - .85;
 }
-float chop(vec2 q, float t) { return .5 * (cloud(vec3(q * .8 + vec2(0., t * .8), t * .5)).g - .5) + .17 * (cloud(vec3(q * 2.6 + vec2(t * .7, t), t)).r - .5); }
+float chop(vec2 xz, float t) { return .5 * (cloud(vec3(xz * .8 - WIND * t * .8, t * .5)).g - .5) + .17 * (cloud(vec3(xz * 2.6 - WIND * t * 1.2, t)).r - .5); }
 /** The height of the sea in meters over still water. A high sea also stands higher. */
-float seaAt(vec2 q, float t, float high) { return high * (1.6 + mix(.95, 1.15, smoothstep(36., 20., q.y)) * swell_(q, t)); }
-float detail(vec2 q, float t, float high) { return mix(.22, 1., high) * chop(q, t); }
-/** Foam breaks on the crests, tears into lace and trails down their backs. \`grit\` is its grain, and \`away\` how far the eye is: grain smaller than a pixel melts together. */
-float foamAt(vec2 q, float t, float crest, float high, float away, out float grit) {
-  vec2 lace = cloud(vec3(q * .5 + vec2(0., t * .5), t * .16));
-  vec2 fine = away < 170. ? mix(cloud(vec3(q * 1.9 + vec2(0., t * 1.3), t * .3)), vec2(.5), smoothstep(50., 170., away)) : vec2(.5);
-  float crumb = away < 60. ? mix(cloud(vec3(q * 6.5 + vec2(0., t * 3.), t * .5)).r, .5, smoothstep(15., 60., away)) : .5;
-  float long_ = cloud(vec3(q.x * .24, q.y * .9 + t * .9, t * .12)).g;
+float seaAt(vec2 xz, float t, float high) { return high * (1.6 + mix(.95, 1.15, smoothstep(36., 20., fromShaft(xz).y)) * swell_(xz, t)); }
+float detail(vec2 xz, float t, float high) { return mix(.22, 1., high) * chop(xz, t); }
+/** Foam breaks on the crests, tears into lace and drifts off with the current. \`grit\` is its grain, and \`away\` how far the eye is: grain smaller than a pixel melts together. */
+float foamAt(vec2 xz, float t, float crest, float high, float away, out float grit) {
+  // It follows the current for ten seconds and starts again, in two layers that take turns.
+  vec2 flow = drift(xz) * 10.;
+  float age = fract(t * .1), turn = abs(2. * age - 1.), even = inversesqrt(turn * turn + (1. - turn) * (1. - turn));
+  vec2 one = xz - flow * age, two = xz - flow * fract(age + .5) + 37.;
+  #define BOTH(a, b) (.5 + even * (mix(a, b, turn) - .5))
+  vec2 lace = BOTH(cloud(vec3(one * .5, t * .16)), cloud(vec3(two * .5, t * .16)));
+  vec2 fine = away < 170. ? mix(BOTH(cloud(vec3(one * 1.9, t * .3)), cloud(vec3(two * 1.9, t * .3))), vec2(.5), smoothstep(50., 170., away)) : vec2(.5);
+  float crumb = away < 60. ? mix(cloud(vec3(xz * 6.5, t * .5)).r, .5, smoothstep(15., 60., away)) : .5;
+  float long_ = BOTH(cloud(vec3(waves(one) * vec2(.24, .9), t * .12)).g, cloud(vec3(waves(two - 37.) * vec2(.24, .9) + 37., t * .12)).g);
   grit = mix(fine.g, crumb, .5);
   float body = crest * .62 + long_ * .34 + lace.r * .22 + fine.r * .24 + crumb * .20 - .80;
   // Threads run where two fields of noise meet. They are wide where the foam is fresh.

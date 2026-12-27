@@ -44,7 +44,7 @@ void main() {
   #ifdef WATER
     // The mean level climbs where the swell is squeezed into the duct.
     vec2 q = fromShaft(world.xz);
-    world.y = STILL + seaAt(q, uTime, runs(q, chart(world.xz).r)) + 2. * smoothstep(33., 12., q.y);
+    world.y = STILL + seaAt(world.xz, uTime, runs(q, chart(world.xz).r)) + 2. * smoothstep(33., 12., q.y);
   #endif
   p = basis * (world.xyz - shaft);
   n = basis * mat3(modelMatrix) * normal;
@@ -86,11 +86,12 @@ void main() {
   #else
     if (ours <= turns(gl_FragCoord.xy)) discard;
   #endif
-  float high = runs(p.xz, chart((transpose(basis) * p + shaft).xz).r), h = swell_(p.xz, uTime) + chop(p.xz, uTime);
+  vec2 at = (transpose(basis) * p + shaft).xz;
+  float high = runs(p.xz, chart(at).r), h = swell_(at, uTime) + chop(at, uTime);
   const float E = .16;
-  #define HEIGHT(q) (seaAt(q, uTime, high) + detail(q, uTime, high))
-  float level = HEIGHT(p.xz);
-  N = normalize(vec3(level - HEIGHT(p.xz + vec2(E, 0.)), E, level - HEIGHT(p.xz + vec2(0., E))));
+  #define HEIGHT(xz) (seaAt(xz, uTime, high) + detail(xz, uTime, high))
+  float level = HEIGHT(at);
+  N = basis * normalize(vec3(level - HEIGHT(at + vec2(E, 0.)), E, level - HEIGHT(at + vec2(0., E))));
   N = normalize(mix(N, vec3(0., 1., 0.), smoothstep(18., 120., away) * .82));
   float inside = smoothstep(36., 24., p.z);
   vec3 R = reflect(-V, N); R.y = abs(R.y);
@@ -122,7 +123,7 @@ void main() {
   float shore = inside * smoothstep(5.5, .6, sqrt(max(0., 31.7 * 31.7 - p.y * p.y)) - abs(p.x));
   float rim = (1. - inside) * smoothstep(11., 2., p.z - 28. - 27. * smoothstep(33., 47., -p.x) + .33 * max(0., p.x - 46.)) * smoothstep(20., 30., abs(p.x) + 6.);
   float crest = smoothstep(mix(.0, -.1, inside), mix(.9, .75, inside), h) * .9 + .8 * max(shore, rim * ours * ours);
-  float grit, foam = foamAt(p.xz, uTime, crest, high, away, grit);
+  float grit, foam = foamAt(at, uTime, crest, high, away, grit);
   #ifndef GILDED
   c = mix(c, vec3(.52, .52, .50) * (.45 + .75 * grit) * (mix(vec3(dot(uAirLight, vec3(.33))), uAirLight, .5) * mix(1.9, .5, inside) + vec3(.34, .31, .26) * inside) + gold * lit * .45 * (.4 + grit), foam * .9 * (1. - .75 * blur));
   #endif
@@ -373,7 +374,7 @@ export async function drawFanWorks(): Promise<Drawing> {
   const angle = { value: 0 };
   const chamber = {
     basis: { value: new THREE.Matrix3().setFromMatrix4(new THREE.Matrix4().makeRotationY(-bearing)) },
-    shaft: { value: shaft }, angle, uNoise: shared.uNoise, uClouds: shared.uClouds, uChart: shared.uChart, uSea: shared.uSea,
+    shaft: { value: shaft }, angle, uNoise: shared.uNoise, uClouds: shared.uClouds, uChart: shared.uChart, uWaves: shared.uWaves, uDrift: shared.uDrift, uSea: shared.uSea, uTide: shared.uTide,
   };
   const material = (tone: string, polish: number, ...kinds: string[]) => new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3, vertexShader, fragmentShader, side: THREE.DoubleSide, defines: Object.fromEntries(kinds.map((kind) => [kind, 1])),

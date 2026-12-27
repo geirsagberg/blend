@@ -169,7 +169,7 @@ function water(world: THREE.Group) {
   const wash = grid(180, 40, (i, j) => crest(i / 180, 105 - (j / 40) * 55, WATER + 0.12));
   world.add(new THREE.Mesh(wash, new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3, side: THREE.DoubleSide, uniforms: { ...shared, ...view }, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -200,
-    vertexShader: `out vec2 vAt; uniform float uTime; ${SEA} void main(){ vAt = uv; vec3 p = position; vec2 q = fromShaft(p.xz); p.y += seaAt(q, uTime, runs(q, chart(p.xz).r)); gl_Position = projectionMatrix * modelViewMatrix * vec4(p,1.); }`,
+    vertexShader: `out vec2 vAt; uniform float uTime; ${SEA} void main(){ vAt = uv; vec3 p = position; p.y += seaAt(p.xz, uTime, runs(fromShaft(p.xz), chart(p.xz).r)); gl_Position = projectionMatrix * modelViewMatrix * vec4(p,1.); }`,
     fragmentShader: /* glsl */ `
       in vec2 vAt;
       layout(location=0) out vec4 color;

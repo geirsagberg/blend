@@ -5,7 +5,7 @@ import { raycast } from "../../movement/solid";
 import { CLIFF_STAIR, CLIFF_WALK, FACE, HEADLAND, SEA, at, fanWorks, headland } from "./fan-works";
 import { sandAt } from "../harbor/harbor";
 import { WATER } from "../../world/level";
-import { bedAt } from "../../world/sea";
+import { bedAt } from "../../world/estuary";
 
 test("The top of the headland is solid where it is drawn", () => {
   const [x0, x1, z0, z1] = fanWorks.area;
