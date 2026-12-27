@@ -447,7 +447,11 @@ function layOut(tools: Tools) {
   glazed.put("bush", 0.2, 0, 1.0, 2, 0.8);
 
   // ---------------------------------------------------------------- the terrace that looks out over it all
-  home({ walls: "lime", x: 140, y: 13.6, z: -23.9, wide: 9.8, deep: 6, floors: [[["parlor", 0.5]]], roof: "bare" });
+  const lookout = home({ walls: "lime", x: 140, y: 13.6, z: -23.9, wide: 9.8, deep: 6, floors: [[["parlor", 0.5]]], roof: "bare" });
+  // It stands on the older homes below, which have windows of their own.
+  const end = lookout.point(4.87, 0, -3);
+  flank(corner(140.03, 13.6, -23.9, VALLEY), 9.7, -0.3, 1 - 13.6, (u) => hillAt(lookout.point(u, 0, 0).x) - 13.6);
+  flank(corner(end.x, end.y, end.z, VALLEY + Math.PI / 2), 5.9, -0.3, 1 - 13.6, (u) => hillAt(end.x - u) - 13.6, 0.3);
   // A garden between it and the house with the tall windows.
   bed(140.2, 149.2, -33.5, -28.8, LANE - 0.4);
   grow(140.8, 148.6, -33, -29.4, LANE - 0.4, 16, 0.9);
