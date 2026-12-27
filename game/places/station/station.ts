@@ -208,5 +208,10 @@ export const station: Place = {
     }
     stroll(at(-3.8, FLOOR, 21), at(-4.2, FLOOR, -33));
     for (const n of [-24, -10, 16.4]) put("bench", spot(n > 0 ? -11.2 : -10.2, FLOOR, n, -Math.PI / 2));
+    // Goods wait along the back of the platform: spare valves for the upper city, and oranges on their way down.
+    put("yard-crates", spot(-10.5, FLOOR, -16.5, Math.PI / 2));
+    put("yard-barrels", spot(-10.4, FLOOR, -5.4, Math.PI / 2));
+    put("yard-cart", spot(-11.2, FLOOR, 11.6, Math.PI / 2 + 0.1));
+    for (const [x, n, turn] of [[-10.1, -29.3, 1.7], [-9.9, -30.8, 1.45], [-10.7, 20.6, 1.5]]) put("orchards-bin", spot(x, FLOOR, n, turn));
   },
 };

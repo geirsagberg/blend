@@ -6,7 +6,7 @@ export const surfaces: Record<string, Surface> = {
   station_rib: { ...concrete, tile: 2.2, color: "#66706a", rough: 0.7, bump: 1.4, stain: 0.9 },
   station_brick: { map: "brick", tile: 1.6, color: "#40342f", rough: 0.7, bump: 1.4, stain: 0.9 },
   station_iron: { map: "paint", tile: 1, color: "#39464a", rough: 0.42, metal: 0.3, bump: 1.4, rust: 0.3, stain: 0.3 },
-  station_floor: { map: "concrete", tile: 1.7, color: "#464a4a", rough: 0.38, bump: 1.2, stain: 0.4, soaked: 0.55, trodden: true },
+  station_floor: { map: "concrete", tile: 1.7, color: "#4d4f4c", rough: 0.62, bump: 1.4, stain: 0.4, soaked: 0.5, trodden: true },
   station_edge: { ...concrete, tile: 1.8, color: "#8b8778", rough: 0.6, stain: 0.7 },
   station_line: { map: "paint", tile: 1.2, color: "#a88124", rough: 0.5, stain: 0.6 },
   station_stone: { map: "boards", tile: 3.2, color: "#a89f8d", rough: 0.85, bump: 1.3, stain: 0.7 },
