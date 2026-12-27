@@ -715,6 +715,20 @@ ${LEAVES}  #ifndef NO_DISCARD
   float fade15 = smoothstep(55., 12., length(vViewPosition)) * smoothstep(.25, .6, noise(vWorld * .22 + 9.));
   bumpN = normalize(bumpN + vec3(.26, 0., .97) * cos(wave15) * .17 * fade15);
   diffuseColor.rgb *= (1. + .07 * sin(wave15) * fade15) * (.72 + .56 * fbm(vWorld * .9 + 5.));
+#elif KIND == 35 // broken stone, each piece with its own tint and tilt
+  float near35 = smoothstep(17., 5., away_) * smoothstep(.5, .8, flatN.y);
+  if (near35 > 0.) {
+    vec2 at35 = vWorld.xz / .058 + 1.1 * vec2(noise(vWorld * 19.), noise(vWorld * 19. + 5.)), cell35 = floor(at35), off35 = vec2(0.), stone35 = cell35; float first35 = 9., second35 = 9.;
+    for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) {
+      vec2 c = cell35 + vec2(i, j), d = c + .15 + .7 * vec2(hash(vec3(c, 3.)), hash(vec3(c, 7.))) - at35;
+      float far = max(abs(d.x * .8 + d.y * .6), abs(d.y * .8 - d.x * .6)) * .6 + length(d) * .5;
+      if (far < first35) { second35 = first35; first35 = far; off35 = d; stone35 = c; } else second35 = min(second35, far);
+    }
+    float tint35 = hash(vec3(stone35, 11.)), gap35 = smoothstep(.02, .26, second35 - first35);
+    vec2 tilt35 = vec2(hash(vec3(stone35, 13.)), hash(vec3(stone35, 17.))) - .5;
+    bumpN = normalize(bumpN + vec3(tilt35.x * 1.5 - off35.x * .7, 0., tilt35.y * 1.5 - off35.y * .7) * near35);
+    diffuseColor.rgb *= mix(vec3(1.), mix(vec3(1.), vec3(1.14, .98, .84), step(.8, fract(tint35 * 23.))) * (.62 + .9 * tint35) * (.12 + 1.05 * gap35), near35);
+  }
 #elif KIND == 25 // a house in the lower city
 ${HOUSE_WALL}
 #elif KIND == 26
@@ -1007,7 +1021,7 @@ export function texture(name: string, colors: boolean) {
 }
 export const texturesLoaded = () => Promise.all(loading);
 
-const KINDS = { room: 1, facade: 2, petal: 3, pitch: 4, harlequin: 6, leaf: 7, pool: 8, hall: 9, net: 10, mark: 11, stucco: 12, blocks: 13, parlor: 14, sand: 15, lamplit: 16, swell: 17, wet: 18, citrusLeaf: 19, amberGlass: 19, slope: 20, canopy: 21, house: 25, slates: 26, paved: 27, formed: 28, wires: 29, sea: 30, baked: 31, coach: 32, cells: 33, canvas: 34 };
+const KINDS = { room: 1, facade: 2, petal: 3, pitch: 4, harlequin: 6, leaf: 7, pool: 8, hall: 9, net: 10, mark: 11, stucco: 12, blocks: 13, parlor: 14, sand: 15, lamplit: 16, swell: 17, wet: 18, citrusLeaf: 19, amberGlass: 19, slope: 20, canopy: 21, house: 25, slates: 26, paved: 27, formed: 28, wires: 29, sea: 30, baked: 31, coach: 32, cells: 33, canvas: 34, stones: 35 };
 /** Kinds that are drawn after the rest: those with holes, and the hillsides, which the city and the woods hide most of. */
 const LATE = new Set(["leaf", "net", "wires", "mark", "swell", "sea", "canopy", "slope"]);
 /** Pom's face is glazed, though the model calls it cream like cloth. */

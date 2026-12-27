@@ -120,6 +120,7 @@ export const SHAPES: Record<string, Shape[]> = {
     ...[-1, 1].map((s) => part("limestone", s * 4.55, 3.4, 1.35, 2.1, 12.8, 3.8)),
     part("limestone", 0, 9, 1.35, 11.2, 2, 3.8),
     ...[-1, 1].flatMap((s) => [0, 1, 2, 3].map((k) => part("limestone", s * (5.9 + k * 0.55), (5.4 - k * 2.3) / 2, -(1.35 + k * 1.7), 0.9, 11.4 - k * 2.3, 2))),
+    part("ballast", 0, -2.67, -4.9, 7.6, 4.66, 8.8),
   ],
   "tunnel-vent": [part("brick", 0, 1.4, 0, 2.6, 10.8, 2.6)],
 };

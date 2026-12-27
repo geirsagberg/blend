@@ -41,7 +41,7 @@ export const COMMON: Record<string, Surface> = {
   cliff: { map: "cliff", tile: 16, color: "#6d685f", rough: 0.92, bump: 2, stain: 0.4 },
   /** Walls laid by hand between the terraces on the hill. */
   drystone: { map: "ashlar", tile: 5.5, color: "#7d7360", rough: 0.92, bump: 1.6, stain: 0.3 },
-  gravel: { map: "render", tile: 2, color: "#8a7f6c", rough: 0.95 },
+  gravel: { map: "render", tile: 2, color: "#8a7f6c", rough: 0.95, kind: "stones" },
   roof_tiles: { map: "corrugated", tile: 2, color: "#7a5344", rough: 0.85, stain: 0.6 },
   hill_shutter: { map: "wood", tile: 0.7, color: "#4b5c48", rough: 0.75, stain: 0.3 },
   // metal
@@ -80,7 +80,7 @@ export const COMMON: Record<string, Surface> = {
   tunnel_lime: { map: "render", tile: 2.2, color: "#b3ab98", rough: 0.92, stain: 0.6 },
   sleeper: { map: "wood", tile: 1.1, color: "#4d4238", rough: 0.9, bump: 1.8, stain: 0.3 },
   sleeper_iron: { map: "rust", tile: 0.7, color: "#4a392f", rough: 0.75, metal: 0.4 },
-  ballast: { map: "render", tile: 0.8, color: "#4f4a43", rough: 0.95, bump: 3 },
+  ballast: { map: "render", tile: 0.8, color: "#5d5850", rough: 0.95, kind: "stones" },
   /** The sky at the top of an air shaft. */
   daylight: { color: "#b9d2df", glow: 1.6 },
   // the trains
