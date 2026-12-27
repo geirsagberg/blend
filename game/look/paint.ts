@@ -428,7 +428,12 @@ float roof = roofed(vWorld + worldFlat * .4), falling = uRain * (1. - roof), wet
     vec2 p = vSpot.xz - vec2(0., -84.);
     float line = min(abs(abs(p.x) - 11.4), abs(abs(p.y) - 15.6));
     line = max(abs(p.x) - 11.4, abs(p.y) - 15.6) > .1 ? 9. : min(min(line, abs(p.x)), abs(length(p) - 4.));
-    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.55), smoothstep(.07, .04, line) * smoothstep(.2, .5, blade));
+    vec2 boxEdge = vec2(7.7 - abs(p.x), abs(p.y) - 4.5);
+    if (abs(p.x) < 11.4) line = min(line, abs(max(boxEdge.x, boxEdge.y)));
+    float grass = min(length(p * vec2(.61, .78)), length(vec2((abs(p.x) - 10.62) * .78, p.y * .48)));
+    float wear = 1. - smoothstep(.16, 1.57, grass + (blade - .5) * 1.7);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.21, .134, .065) * (.48 + blade), wear * .84);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.55), (1. - smoothstep(.04, .07, line)) * smoothstep(.21, .49, blade - wear * .19));
   }
 #elif KIND == 8 // pools with light in them
   vec2 roll = vec2(0.);

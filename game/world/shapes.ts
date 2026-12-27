@@ -99,6 +99,13 @@ export const SHAPES: Record<string, Shape[]> = {
   "service-bay": [part("steel", -0.68, -0.12, 0.62, 4.85, 0.24, 1.24), part("steel", -0.68, 0.55, 1.2, 4.85, 1.1, 0.06), part("steel", 1.75, 0.55, 0.6, 0.06, 1.1, 1.2)],
   "line-pylon": [part("steel", 0, 0.45, 0, 4.4, 0.4, 0.4)],
   "line-wheel": [part("steel", 0, 0.45, 0, 4.4, 0.6, 0.6)],
+  "chess-shade": [
+    part("wood", 0, .76, 0, .94, .08, .94), part("steel", 0, .36, 0, .21, .72, .21),
+    ...[-1, 1].flatMap((s) => [
+      part("wood", 0, .25, s * .82, .47, .5, .47),
+      ...[-1, 1].map((d) => part("steel", s * 1.81, (3.13 - s * d * .46) / 2, d * 2.46, .09, 3.13 - s * d * .46, .09)),
+    ]),
+  ],
   "fruit-crates": [part("wood", 0, 0.5, 0, 1.3, 1, 0.9)],
   bench: [part("wood", 0, 0.24, 0.3, 2, 0.48, 0.5), part("wood", 0, 0.42, 0.05, 2, 0.84, 0.08)],
   "roof-light": [part("steel", 0, 0.34, 0, 2.2, 0.68, 3), part("steel", 0, 0.95, 0, 0.9, 0.75, 3)],

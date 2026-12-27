@@ -118,7 +118,7 @@ function paving(map: CanvasTexture) {
 }
 
 /** From this close, trees have all their leaves and sway. */
-const NEAR = 24;
+const NEAR = 14;
 /** From further away than this, trees have no leaves of their own. */
 const FAR = 170;
 

@@ -80,6 +80,8 @@ export const orchards: Place = {
   },
   shapes: {
     "orchards-shed": shed,
+    "orchards-picking": [part("wood", 0, 1.3, -.37, .68, 2.7, .09, -.277)],
+    "orchards-apiary": [0, 1, 2].map((i) => part("wood", i * .91, .54, -.12 * i, .62, 1.08, .61)),
     "orchards-bin": [part("wood", 0, .4, 0, 1.2, .8, .8)],
     "orchards-fan": [part("steel", 0, 5, 0, 1.25, 10, 1.25)],
     "orchards-frame": [
@@ -101,7 +103,20 @@ export const orchards: Place = {
     /** A concrete pier under a deck. Half a vault sweeps up from it on both sides and meets the next one after 8 m. */
     const pillar = (x: number, top: number, z: number, scale = 1) => {
       put("orchards-pier", { x, y: top, z, scale });
-      build("orchards_concrete", boxAt(x, top - 12 * scale, z, 4.4 * scale, top - 12 * scale - GROUND, 3.2 * scale));
+      const foot = top - 12 * scale;
+      build("cast", boxAt(x, foot, z, 4.4 * scale, foot - GROUND, 3.2 * scale));
+      const side = x + 2.2 * scale;
+      trim("orchards_enamel", boxAt(side + .14, foot, z - .65, .21, foot - GROUND, .21));
+      for (let y = foot; y > GROUND; y -= 4) {
+        trim("orchards_steel", boxAt(side + .14, y, z - .65, .3, .15, .3));
+        mark(RUNOFF, side, y - 1.35, z - .65, 1.1, 2.7, Math.PI / 2);
+      }
+      if (scale === 1) {
+        for (const dz of [.33, .94]) trim("orchards_steel", boxAt(side + .21, foot + .9, z + dz, .053, foot + .9 - GROUND, .053));
+        for (let y = GROUND + .32; y <= foot; y += .34) trim("orchards_steel", boxAt(side + .21, y, z + .635, .04, .04, .64));
+        for (let y = GROUND + 1; y < foot; y += 3) trim("orchards_steel", boxAt(side + .1, y, z + .635, .23, .06, .69));
+        put("orchards-creeper", { x: side, y: foot, z: z - .95, turn: Math.PI / 2 });
+      }
       const bend = (t: number) => 1 - Math.sqrt(1 - Math.max(0, t) ** 2);
       const block = (out: number, wide: number, from: number, to: number) => {
         const across = 4.4 + 4.6 * bend(1 - (from + to) / 12);
@@ -228,6 +243,10 @@ export const orchards: Place = {
       mark(RUST, x, 40.39, z + .775, .66, .78);
     }
     for (const [x, z, length] of beds) {
+      const end = z + length / 2;
+      put("orchards-valve", { x: x + .68, y: 40.7, z: end - .31 });
+      trim("orchards_enamel", boxAt(x + .68, 40.745, z, .045, .045, length - .54));
+      for (const s of [-1, 1]) trim("limestone", boxAt(x + s * 1.29, 40.012, z, .18, .03, length + .36), boxAt(x, 40.012, z + s * (length / 2 + .09), 2.4, .03, .18));
       build("orchards_concrete", boxAt(x, 40.67, z, 2.4, 1.27, length));
       trim("orchards_soil", boxAt(x, 40.7, z, 2.1, .06, length - .3));
       for (const s of [-1, 1]) {
@@ -238,6 +257,12 @@ export const orchards: Place = {
     }
     for (const [x, z, length] of beds) {
       for (let at = 1.2; at < length - 1; at += 3.7) put("orchards-rim", { x: x + 1.2, y: 40.8, z: z - length / 2 + at, turn: Math.PI / 2 });
+    }
+    put("orchards-apiary", { x: -102, y: 40, z: -20.4 });
+    for (const [x, z] of [[-82, 18.1], [-92, -6.3], [-101, 19.7]]) put("orchards-picking", { x, y: 40, z });
+    for (const x of [-97, -92, -87]) {
+      for (const z of [-17.8, -13, -8.4]) trim("orchards_timber", boxAt(x - .74, 42.47, z, .074, 1.8, .074));
+      for (const y of [41.3, 41.83, 42.38]) trim("orchards_steel", boxAt(x - .74, y, -13.1, .017, .017, 9.45));
     }
     for (const tree of trees) solid.push(part("wood", 0, .75, 0, .24, 1.5, .24)(matrixAt(tree)));
 

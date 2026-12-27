@@ -4,6 +4,8 @@ from random import Random
 
 from city import rivets
 from kit import PALETTE, Part, rounded_path
+from skin import Skin
+from train import text_on
 from railway import BORE
 from railway import SPRING as CROWN
 
@@ -84,8 +86,95 @@ def pilaster(p, side, y):
     p.box((x + into * .48, y, SPRING + .02), (1.25, 1.6, .16), "station_edge")
 
 
+def booking(p):
+    """A timber booking office in the first bay, below the steam main."""
+    p.at(-11.48, -3.76, FLOOR)
+    p.box((0, 0, 1.28), (1, 4.95, 2.56), "station_iron")
+    p.box((.49, 0, 2.57), (.52, 5.12, .12), "station_edge")
+    for y in (-2.4, -.96, 2.4):
+        p.box((.55, y, 1.25), (.15, .14, 2.5), "wood")
+    # Panelled waiting room door, with a glazed transom.
+    p.box((.52, -1.68, 1.2), (.07, 1.24, 2.39), "wood")
+    for z, h, mat in ((.53, .73, "station_iron"), (1.54, .94, "pane"), (2.26, .22, "lantern")):
+        p.box((.56, -1.68, z), (.04, 1.02, h), mat)
+    p.box((.63, -2.08, 1.02), (.12, .05, .31), "collar")
+    for i in range(3):
+        y = -.36 + i * 1.065
+        p.box((.52, y, .5), (.08, .98, .78), "wood")
+        p.box((.53, y, 1.74), (.08, 1, 1.33), "pane")
+        p.box((.6, y, 2.26), (.05, 1, .22), "amber_dim")
+        for dy in (-.24, .24):
+            p.box((.61, y + dy, 1.85), (.05, .032, 1.18), "collar")
+    p.box((.71, .7, 1.03), (.57, 3.25, .09), "wood")
+    p.box((.6, .7, 2.1), (.11, 3.26, .08), "wood")
+    p.tube([(.59, 1.67, 2.1), (.59, 1.67, 1.73)], .018, "station_iron", 6)
+    p.tube([(.59, 1.67, 1.76), (.59, 1.67, 1.64)], [.07, .23], "collar")
+    p.blob((.59, 1.67, 1.64), (.11, .12, .12), "lantern", rings=5, sides=9)
+    p.at()
+
+    # A clock and a bank of split flaps hang from the iron hoop.
+    for y in (-7.2, -28.8):
+        for x in (-7.9, -4.1):
+            top = SPRING + (HIGH - .55) * (1 - ((x + 2) / 9.36) ** 2) ** .5
+            p.box((x, y, (top + 5.1) / 2), (.065, .065, top - 5.1), "station_iron")
+        p.box((-6, y, 5), (4.14, .26, 1.95), "station_iron")
+        for s in (-1, 1):
+            skin = Skin(p, lambda a, b: (-6 + s * a, y + s * .14, b), -1)
+            text_on(skin, "SALTCOURT", 0, 5.51, .39, .01, "cream")
+            p.at(-6, y, 4.65, rz=pi if s < 0 else 0)
+            for i in range(3):
+                z = .31 - .31 * i
+                p.box((1.63, .145, z), (.43, .05, .21), ("station_line", "livery", "glaze")[i])
+                for j in range(11):
+                    x = 1.19 - j * .29
+                    p.box((x, .144, z), (.267, .04, .262), "station_seam")
+                    if (i + 2 * j) % 7:
+                        p.box((x, .17, z), (.09 + .041 * ((i + j) % 4), .02, .044), "station_edge")
+            p.at()
+            p.tube([(-6, y, 6.78), (-6, y + s * .2, 6.78)], .88, "station_iron", 36)
+            p.tube([(-6, y + s * .2, 6.78), (-6, y + s * .22, 6.78)], .78, "cream", 36)
+            for i in range(12):
+                p.at(-6, y, 6.78, ry=s * i * pi / 6)
+                p.box((0, s * .235, .65), (.052, .025, .13), "station_seam")
+            for a, h in ((1.12, .4), (-1.95, .59)):
+                p.at(-6, y, 6.78, ry=s * a)
+                p.box((0, s * .26, h / 2), (.068, .045, h), "station_iron")
+            p.at()
+
+    # Enamel posters of the estuary.
+    for i, y in enumerate((-9.5, -11, -24.3, -25.8)):
+        p.at(-11.86, y, FLOOR + 1.91)
+        p.box((0, 0, 0), (.19, 1.23, 1.64), "cream")
+        p.box((.1, 0, 0), (.04, 1.12, 1.52), "glaze" if i % 2 else "station_iron")
+        p.tube([(.12, .21, .39), (.14, .21, .39)], .21, "station_line", 22)
+        for j in range(3):
+            x = .15 + .01 * j
+            p.add([(x, -.56, -.72), (x, .56, -.72), (x, .56, -.15 * j), (x, -.28 + j * .34, .35 - .25 * j), (x, -.56, -.15 * j)], [(0, 1, 2, 3, 4)], ("station_edge", "glaze", "station_seam")[j])
+    p.at()
+
+
+def mail(p):
+    for y in (-13, -26.6, 18.4):
+        p.at(-9.95, y, FLOOR, rz=.13 if y == -13 else -.08)
+        p.box((0, 0, .31), (.72, 1.48, .12), "wood")
+        for s in (-1, 1):
+            for d in (-1, 1):
+                p.tube([(s * x, d * .54, .15) for x in (.28, .36)], .15, "station_iron", 10)
+            p.box((s * .31, -.7, .69), (.05, .05, .79), "station_iron")
+        p.box((0, -.7, 1.08), (.67, .05, .05), "station_iron")
+        for i, mat in enumerate(("wood", "livery", "glaze")):
+            a, z = (.32 if i == 0 else -.3), (.52 if i < 2 else .82)
+            p.box((0, a, z), (.62, .52, .29), mat)
+            for s in (-1, 1):
+                p.box((0, a + s * .17, z), (.63, .04, .3), "collar")
+            p.box((.325, a, z), (.04, .16, .045), "station_iron")
+    p.at()
+
+
 def hall():
     p = Part("station_hall")
+    booking(p)
+    mail(p)
     # The vault: slabs of concrete with open joints, dark behind.
     sweep(p, arch(.1), BACK, 0, "station_seam")
     bays = round(-BACK / BAY)
@@ -114,7 +203,7 @@ def hall():
     # Brick between the pilasters, over a skirting of concrete.
     for side, x in ((-1, LEFT), (1, RIGHT)):
         into = -side
-        p.box((x - into * .25, BACK / 2, (SPRING + FLOOR) / 2), (.5, -BACK, SPRING - FLOOR + .2), "station_brick")
+        p.box((x - into * .25, BACK / 2, (SPRING - 1) / 2), (.5, -BACK + .1, SPRING + 1.2), "station_brick")
         p.box((x + into * .17, BACK / 2, FLOOR + .45), (.36, -BACK, .95), "station_rib")
         p.box((x + into * .2, BACK / 2, FLOOR + .97), (.46, -BACK, .1), "station_edge")
         p.box((x + into * .12, BACK / 2, SPRING - .06), (.4, -BACK, .3), "station_rib")
@@ -132,6 +221,7 @@ def hall():
     outline += [curve[round(60 * (i + 1) / (n - 5))] for i in range(n - 6)]
     outline += [(RIGHT, SPRING), (RIGHT, 4), (RIGHT, -.9)]
     face(p, rim, outline, BACK + .02, "station_brick")
+    face(p, rim, outline, BACK - 3.6, "station_brick", False)
     big = [(x * 1.16, z if z < CROWN else CROWN + (z - CROWN) * 1.16) for x, z in rim]
     face(p, rim, big, BACK + .3, "station_edge")
     sweep(p, big, BACK, BACK + .3, "station_edge", False)
@@ -191,6 +281,12 @@ def floor():
             p.box(((x0 + x1) / 2, (y0 + y1) / 2, FLOOR - .05 - sink), (x1 - x0 - .025, y1 - y0 - .025, .1), "station_floor")
         p.box((-2.68, (y0 + y1) / 2, FLOOR - .05), (.3, y1 - y0 - .02, .1), "station_line")
         p.box((-2.1, (y0 + y1) / 2, FLOOR - .1), (.82, y1 - y0 - .02, .2), "station_edge")
+        if i % 3 == 1:
+            p.box((-3.1, y0 + .55, FLOOR), (.36, .68, .012), "station_seam")
+            for j in range(7):
+                p.box((-3.1, y0 + .27 + .09 * j, FLOOR + .008), (.37, .038, .016), "station_iron")
+        for j in range(5):
+            p.box((-1.72, rng.uniform(y0, y1), FLOOR), (.058, rng.uniform(.025, .14), .01), "station_rib")
     p.box((-2, (BACK + end) / 2, -.1), (.3, end - BACK, 1.8), "station_rib")
     railing(p, [(-2.05, 2.4, FLOOR), (-2.05, end, FLOOR)], gap=1.35)
     railing(p, [(-2.05, end - .1, FLOOR), (LEFT, end - .1, FLOOR)])
@@ -219,6 +315,31 @@ def track():
             long, middle = (last - BACK + 3.9 * (not x)), (last + BACK - 3.9 * (not x)) / 2
             p.box((x + s * .75, middle, -.03), (.075, long, .06), "orchards_track")
             p.box((x + s * .75, middle, -.08), (.03, long, .1), "station_iron")
+    # Loose stone heaped along the sleeper ends.
+    for x in (0, 4.2):
+        for s in (-1, 1):
+            for i in range(430):
+                y = rng.uniform(BACK, 20)
+                d = rng.uniform(1.16, 1.85)
+                r = rng.uniform(.035, .095)
+                p.at(x + s * d, y, -.21 - max(0, d - 1.35) * .18, rz=y)
+                p.add([(-r, -r, 0), (r, -.6*r, 0), (.7*r, r, 0), (-r, .4*r, 0), (0, 0, .8*r)],
+                      [(0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4)], rng.choice(("station_ballast", "station_rib", "station_floor")))
+    # The water crane folds parallel to the siding.
+    p.at(7.02, 18, FLOOR)
+    p.tube([(0, 0, z) for z in (0, .22, .31, 3.5, 3.64, 4)], [.38, .38, .19, .16, .24, .24], "station_iron", 14)
+    p.tube(rounded_path([(0, 0, 3.9), (0, -2.7, 3.9), (0, -2.7, 3.24)], .35), .14, "station_iron")
+    p.beam((0, 0, 2.6), (0, -2.1, 3.83), .083, "station_iron")
+    for z in (.4, 1.3, 3.5):
+        p.tube([(0, 0, z), (0, 0, z + .09)], .23, "collar")
+    p.tube([(0, -2.7, 3.25), (0, -2.64, 2.42)], .138, "station_seam")
+    p.at(2.1, 2.6, -.28)
+    p.box((0, 0, 2.3), (.14, .14, 4.6), "station_iron")
+    p.box((0, 0, 4.5), (.56, .28, 1.15), "station_seam")
+    for z, mat in ((4.72, "livery"), (4.28, "lantern")):
+        p.tube([(0, -.16, z), (0, -.21, z)], .16, mat, 14)
+        p.box((0, -.26, z + .18), (.42, .33, .04), "station_iron")
+    p.at()
     # The siding ends at a buffer.
     for s in (-1, 1):
         p.beam((4.2 + s * .75, 20.6, 1.1), (4.2 + s * .75, 23.6, -.1), .2, "station_iron")
