@@ -63,7 +63,7 @@ function flight({ solid }: Tools, x: number, from: [y: number, z: number], to: [
 }
 
 function layOut(tools: Tools) {
-  const { build, put, hold, lineUp, light, mark } = tools;
+  const { put, hold, lineUp, light, mark } = tools;
   const block = (surface: string, ...boxes: Box[]) => tools.solid.push(...boxes.map((box) => ({ ...box, surface })));
   put("wash-steps-rooms", { x: 0, y: 0, z: 0 });
   put("wash-steps-hall", { x: 0, y: 0, z: 0 });
@@ -246,7 +246,28 @@ function layOut(tools: Tools) {
 
   // The boiler house, with the coal and the way in from the lane.
   const { x0: w0, x1: w1, z0: v0, z1: v1, top: roof } = WORKS;
-  build("brick", boxAt((w0 + w1) / 2, roof, (v0 + v1) / 2, w1 - w0, roof - GROUND, v1 - v0));
+  put("wash-steps-works", { x: 0, y: 0, z: 0 });
+  put("wash-steps-mains", { x: 0, y: 0, z: 0 });
+  block("brick", boxAt((w0 + w1) / 2, roof, (v0 + v1) / 2, w1 - w0, roof - GROUND, v1 - v0),
+    boxAt(22.53, 5.85, -126.68, 1.98, 13.35, 1.98), boxAt(22.53, roof + .64, -126.68, 2.73, .64, 2.73));
+  block("steel", boxAt(38.08, GROUND + .96, -122, 1.32, .96, 2.92));
+  block("glazed", boxAt(38.21, 10.63, -125.53, .85, 32.88, .85), boxAt(37.24, UNDER, -125.53, .38, UNDER - roof, .38),
+    boxAt(35.7, 10.66, -125.53, 5, .82, .82), boxAt(33.2, 10.66, -129.4, .82, .82, 7.8),
+    boxAt(31.6, 10.66, -133.3, 3.2, .82, .82), boxAt(30.04, 23.94, -133.3, .82, 14.1, .82));
+  for (const x of [w0 + .26, w1 - .26]) guard(x, -122, .08, 16.52, roof);
+  for (const z of [v0 + .26, v1 - .26]) guard(28.95, z, 16.42, .08, roof);
+  for (const [x, z] of [[26, -116], [26, -121.5], [33, -116.5]]) {
+    block("grating", boxAt(x, roof + .86, z, 2.9, .86, 2.94));
+    tools.vents.push({ at: new Vector3(x, roof + .9, z), size: 1.2, rise: 2.7 });
+  }
+  tools.vents.push({ at: new Vector3(22.53, 5.85, -126.68), size: 2.2, rise: 7 });
+  for (const [x, z, turn, room] of [[20.5, -118, -Math.PI/2, 6], [23.9, -130.5, Math.PI, 4.3], [33.8, -113.5, 0, 5]]) {
+    remember(tools, { frame: matrixAt({ x, y: GROUND, z, turn }), room, from: .3, high: 5.6, other: "brick_red" }, roll);
+  }
+  put("baths-hamper", { x: 38.16, y: GROUND, z: -129.34, turn: 1.42 });
+  put("baths-pot", { x: 37.84, y: GROUND, z: -119.55 });
+  for (const [x, z] of [[37.96, -117.69], [37.96, -129.14], [26.98, -131.06], [25.49, -112.94]]) light(x, GROUND + 2.63, z, 11, AMBER, 2.3);
+  for (const z of [-116.36, -127.7]) mark(GRATE, 38.56, GROUND + .01, z, .54, .54, 0, true);
 
   put("entry-home-1", { x: 45.39, y: FLOOR, z: FRONT, turn: -Math.PI / 2, scale: .94 });
   for (const [x, y, z] of [[44.84, 15.74, FRONT], [37.4, 16.15, -138.64], [32.96, 15.94, -133.3], [31.6, 16.32, -125.14], [44.84, 16.2, BACK], [44.84, 7.24, FRONT], [32.96, 7.12, -133.3], [37.4, 7.1, -138.64], [44.84, -20.6, BACK]]) light(x, y, z, 10, AMBER, x < 38 ? 1.25 : 2.3);

@@ -3,6 +3,7 @@ from math import atan2, cos, hypot, pi, sin, tau
 from random import Random
 
 import kit
+import steam
 from kit import Part, rounded_path
 from places.baths import draped, lantern, rivet, stone, wall
 
@@ -509,3 +510,104 @@ def hoist():
 
 
 MODELS["wash-steps-hoist"] = hoist
+
+
+def works():
+    p = Part("wash_steps_works")
+    rng = Random(511)
+    kit.PALETTE.update(close_steel="#333339", stall_pale="#a59067")
+    # The laundry office and the stokehold share the east front along the lane.
+    for i, (x, y, turn, length) in enumerate(((37.4,122,pi/2,17), (28.95,130.5,pi,16.9),
+                                               (20.5,122,-pi/2,17), (28.95,113.5,0,16.9))):
+        p.at(x,y,-24,rz=turn)
+        holes = [[(-5.56, 2.06, 0, 2.17, .75, "door"), (-2.07, 2.54, 1.16, 3.3, 1.2, "window"),
+                  (1.95, 2.6, .98, 3.3, 1.2, "window"), (5.75, 2.34, 0, 2.48, 1.18, "door")],
+                 [(-4.21, 3.23, 1.24, 3.86, 1.4, "window"), (.48, 2.55, 0, 2.46, 1.21, "door")],
+                 [(3.58, 3.07, 1.45, 4.05, 1.22, "window")],
+                 [(-5.04, 2.72, 0, 3.65, 1.3, "door"), (-.83, 2.31, 1.92, 3.85, .9, "window")]][i]
+        wall(p, 0, 0, 0, -length/2, length/2, 0, 6.05, holes, .48, "brick", 482+i)
+        top = [(-5.84,2.89), (-1.8,2.52), (2.35,2.55), (5.96,2.27)] if i%2 == 0 else [(-5.31,3.4), (0,3.48), (5.31,3.4)]
+        wall(p, 0, 0, 0, -length/2, length/2, 6.05, 16.13,
+             [(a, w, 7.01, 11.85 + .26*i, 1.63, "window") for a, w in top], .49, "brick_red", 427+i, i > 0)
+        for a in (-length/2+.26, length/2-.26):
+            p.box((a, -.08, 8), (.56,.36,16), "brick")
+            p.box((a, -.09, .67), (.72,.49,1.34), "ashlar")
+        for h, d, mat in ((5.85,.14,"brick_red"), (6.08,.28,"coping"), (14.82,.16,"brick"), (15.98,.32,"boards"), (16.27,.41,"copper")):
+            p.box((0, -.04, h), (length+.34, d*2, d), mat)
+        low_wall(p, (-length/2+.24,.26), (length/2-.24,.26), 16.5)
+        for mid, w, sill, *_ in holes:
+            if sill == 0:
+                lantern(p, mid+w/2+.22, 0, 2.63, 0)
+                p.emit((mid+w/2+.22,-.56,2.63), 3.2, 2.4)
+                p.box((mid,-.57,3.96), (w+.83,1.23,.105), "copper")
+                for side in (-1,1):
+                    p.beam((mid+side*w/2,0,4.73), (mid+side*w/2,-1.08,3.96), .046, "iron")
+    p.at()
+    stone(p, 20.46, 37.44, 113.46, 130.54, -7.93, -7.5, "felt")
+    # The flue has a cleanout door, stays and bands to hold the hot brickwork together.
+    p.at(22.53,126.68,-7.5)
+    p.box((0,0,.32), (2.73,2.73,.64), "boards")
+    p.tube([(0,0,z) for z in (.58, 1.22, 12.7, 13.19, 13.35)], [1.27, 1.08, .79, .95, .95], "brick", 24, caps=False)
+    p.tube([(0,0,13.35),(0,0,12.86)], .78, "soot", 24)
+    for z in (1.25, 3, 6.45, 10, 12.64, 13.35):
+        r = 1.15-z*.025 if z < 13 else .99
+        p.tube([(0,0,z-.061), (0,0,z+.061)], r, "iron", 24, caps=False)
+    p.box((1.09,0,1.55), (.2,.91,1.33), "iron")
+    p.box((1.21,0,1.55), (.08,.71,1.08), "soot")
+    p.box((1.28,-.19,1.55), (.1,.08,.46), "brass")
+    for x, y in ((26,116), (26,121.5), (33,116.5)):
+        p.at(x,y,-7.5)
+        p.box((0,0,.28), (2.7,2.74,.56), "brick")
+        p.box((0,0,.61), (2.91,2.94,.17), "copper")
+        for j in range(8):
+            p.box(((j-3.5)*.34,0,.76), (.31,2.69,.18), "grating")
+    # The coal bunker is outside the stokehold, behind low planks and iron stanchions.
+    p.at(38.08, 122, -24, rz=pi/2)
+    for s in (-1,1):
+        p.box((1.41*s,0,.44), (.09,1.29,.88), "iron")
+        for i in range(4):
+            p.box((0,s*.56,.12+i*.208), (2.87,.08,.18), "wood")
+    for x in (-1.31, -.31, 1.29):
+        p.box((x,-.63,.48), (.089,.082,.96), "iron")
+    p.box((0,0,.59), (2.73,1.02,.38), "soot")
+    for i in range(73):
+        x, y = rng.uniform(-1.28,1.28), rng.uniform(-.41,.41)
+        p.blob((x,y,.78+rng.uniform(.1,.34)*(1-abs(.71*x))), (.16,.135,.1), "soot" if i%4 else "iron", .45, 2., i, 3, 6, False)
+    return p.build()
+
+
+def mains():
+    p = Part("wash_steps_mains")
+    kit.PALETTE.update(close_steel="#333339")
+    def pipe(x, y, start, end, stops, arm, radius):
+        joints = [(x,y,z) for z in stops]
+        p.main(rounded_path(start + end, 1, 7), radius, "glazed", joints, 20)
+        for z in stops:
+            steam.flange(p, (x,y,z-.12), (x,y,z+.12), radius+.06)
+            if arm:
+                p.box((x+arm/2,y,z-.25), (abs(arm),.4,.16), "girder")
+                p.beam((x+arm,y,z-1.1), (x,y,z-.28), .107, "steel")
+    # Supply riser beside the office, over to the tubs, then back up to the roof.
+    pipe(38.21,125.53, [(37.21,125.53,-21.82), (38.21,125.53,-21.82)],
+         [(38.21,125.53,10.25), (33.2,125.53,10.25), (33.2,133.3,10.25)],
+         (-20.38,-16.5,-12.1,-8.36,-3.76,1.12,5.49,8.68), -.84, .41)
+    p.main(rounded_path([(33.2,133.3,13.4), (33.2,133.3,10.25), (30.04,133.3,10.25), (30.04,133.3,14)], .76),
+           .39, "glazed", [(33.2,133.3,11.7),(30.04,133.3,13.7)])
+    pipe(30.04,133.3, [(30.04,133.3,14)], [(30.04,133.3,23.6), (31.41,133.3,23.6)],
+         (14.2,18.4,22.33), .87, .39)
+    for y in (128, 132.55):
+        steam.flange(p, (33.2,y-.11,10.25), (33.2,y+.11,10.25), .46)
+        for s in (-1,1):
+            p.box((33.2+s*.44,y,11.19), (.074,.12,1.91), "steel")
+    for z in (-5.9, -.8, 4.3):
+        p.box((37.49,125.53,z), (1.78,1.57,.22), "girder")
+        p.beam((37.24,125.53,z), (37.24,125.53,z-5.08), .37, "girder")
+        p.beam((37.24,125.53,z), (36.22,126.45,z+.9), .2, "girder")
+    p.beam((37.24,125.53,4.3), (37.24,125.53,12.1), .37, "girder")
+    p.at(38.21,125.53,-22.83,rz=pi/2)
+    steam.valve(p,.41,.81)
+    return p.build()
+
+
+MODELS["wash-steps-works"] = works
+MODELS["wash-steps-mains"] = mains
