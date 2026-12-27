@@ -1,7 +1,7 @@
 // Market street: a dark, wet lane between workshops, under a railway bridge and a shaft of pale light.
 // The models come from `models/places/market_street.py`, and the sizes here have to match it.
 import { Matrix4, Quaternion, Vector3 } from "three";
-import { type Box, STREET, TRACK_LENGTH, alongTrack } from "../../world/level";
+import { type Box, GROUND, STREET, TRACK_LENGTH, alongTrack } from "../../world/level";
 import { AMBER, RUNOFF, RUST, SALTS, type Spot, boxAt, matrixAt, random } from "../../world/place";
 import { type Shape, part } from "../../world/shapes";
 import type { Place } from "../place";
@@ -340,6 +340,9 @@ export const marketStreet: Place = {
         slate.turn.set(tilt.x / 2, 0, tilt.z / 2, 1).normalize();
         trim(roll() < 0.16 ? "slate_pale" : "slate", slate);
       }
+    // The upper end of the street is a bank of earth held by walls, with a course of flat stones along the edge.
+    build("stone_house", boxAt(-2.5, STREET - 0.004, -110, 22.98, STREET - GROUND, 60));
+    trim("slab", ...[-13.86, 8.86].map((x) => boxAt(x, STREET + 0.05, -110, 0.42, 0.24, 60)), ...[[-9.6, 8.4], [4.6, 8.4]].map(([x, wide]) => boxAt(x, STREET + 0.05, -80.14, wide, 0.24, 0.42)));
     trim("setts_dark", boxAt(-2.5, STREET + 0.008, -110, 23, 0.02, 60), boxAt(6.5, STREET + 0.008, -267, 57, 0.02, 254));
     for (const [x, z] of [[-5.5, -168.3], [-6.6, -182.4], [-3.8, -156], [-5.4, -203], [-4.4, -226], [-6, -249], [-4.2, -277], [-5.6, -301], [-5, -335]]) put("market-street-drain", { x, y: STREET + 0.034, z });
 
