@@ -36,5 +36,5 @@ It is a second way down from the pitch. Pim catches the power truss on the right
 
 | From the pitch side · dusk | Service walk · dusk | Lane · harvest |
 | --- | --- | --- |
-| ![The truss leads to the lit washrooms](hall-game.webp) | ![The tubs, the wide arch and the garden opening](walk-game.webp) | ![The works behind the garden pier, with the white main](lane-game.webp) |
-| `19, 20, -92` | `43, 13, -117` | `30, -24, -141` |
+| ![The truss leads to the lit washrooms](hall-game.webp) | ![The tubs, the stair and the garden opening over the wet tiles](walk-game.webp) | ![The works behind the garden pier, with the sheets above](lane-game.webp) |
+| `19, 20, -92` | `42, 13, -120` | `42.6, -24, -145.5` |
