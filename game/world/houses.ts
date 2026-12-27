@@ -100,21 +100,21 @@ export function leadRoof(frame: Matrix4, wide: number, deep: number, floor: numb
   }
 }
 
-/** Builds a house on each block. They choose their own bricks, unless they get one of `BRICKS`. */
-export function buildHouses(tools: Tools, blocks: Box[], bricks?: string) {
+/** Builds a house on each block. They choose their own bricks, unless they get one of `BRICKS`. `ground` is where their walls start. */
+export function buildHouses(tools: Tools, blocks: Box[], bricks?: string, ground = GROUND) {
   const standing = tools.solid.map(around);
   for (const block of blocks) {
     const { center, half } = block;
     // A house follows from where it stands, so that a new place does not change the others.
     const roll = random(Math.round(center.x * 7919 + center.z * 104729));
-    house(tools, block, roll, standing.filter(({ min, max }) => max.y > center.y + half.y + 0.05 && min.x < center.x + half.x + 1 && max.x > center.x - half.x - 1 && min.z < center.z + half.z + 1 && max.z > center.z - half.z - 1), bricks);
+    house(tools, block, roll, standing.filter(({ min, max }) => max.y > center.y + half.y + 0.05 && min.x < center.x + half.x + 1 && max.x > center.x - half.x - 1 && min.z < center.z + half.z + 1 && max.z > center.z - half.z - 1), ground, bricks);
   }
 }
 
-function house({ build, trim, solid, vents, light, mark }: Tools, block: Box, roll: () => number, standing: { min: Vector3; max: Vector3 }[], own?: string) {
+function house({ build, trim, solid, vents, light, mark }: Tools, block: Box, roll: () => number, standing: { min: Vector3; max: Vector3 }[], ground: number, own?: string) {
   const { center, half } = block;
   const top = center.y + half.y;
-  const storeys = Math.round((top - GROUND - 0.8) / 3.2);
+  const storeys = Math.round((top - ground - 0.8) / 3.2);
   const [wide, deep] = [half.x * 2, half.z * 2];
   const [short, long] = [Math.min(wide, deep), Math.max(wide, deep)];
   const seed = roll();
@@ -161,14 +161,14 @@ function house({ build, trim, solid, vents, light, mark }: Tools, block: Box, ro
   // A long house turns its narrow ends to its neighbors, and some of those are blank.
   const blank = [0, 1, 2, 3].map((side) => kind !== "workshop" && (side % 2 ? deep : wide) <= short + 0.1 && roll() < 0.35);
   const frontOf = (side: number) => (blank[side] ? FRONTS.blind : FRONTS[kind]);
-  upright(center.x, center.z, wide, deep, GROUND, top, frontOf, look);
+  upright(center.x, center.z, wide, deep, ground, top, frontOf, look);
   solid.push({ ...block, surface: "brick" });
   const stone = kind === "homes" || kind === "store" ? "stone_house" : bricks;
   /** A ledge all the way around, its top at `y`. */
   const ledge = (y: number, out: number, thick: number, surface = stone) => {
     for (const s of [-1, 1]) dressing.push(boxAt(center.x + s * (half.x + out / 2), y, center.z, out, thick, deep + out * 2, surface), boxAt(center.x, y, center.z + s * (half.z + out / 2), wide, thick, out, surface));
   };
-  const base = GROUND + BAYS[FRONTS[kind]].ground;
+  const base = ground + BAYS[FRONTS[kind]].ground;
   ledge(base + 0.12, 0.14, 0.26);
   ledge(top + 0.02, 0.34, 0.24, "stone_house");
   ledge(top - 0.22, 0.2, 0.3);
@@ -183,12 +183,12 @@ function house({ build, trim, solid, vents, light, mark }: Tools, block: Box, ro
     for (const s of [CORNER * 0.42 - size / 2, ...places, size / 2 - CORNER * 0.42]) {
       const [x, z] = [center.x + Math.sin(a) * (out + 0.1) + Math.cos(a) * s, center.z + Math.cos(a) * (out + 0.1) - Math.sin(a) * s];
       const w = Math.abs(s) > size / 2 - CORNER ? CORNER * 0.84 : 0.55;
-      dressing.push(boxAt(x, top - 0.4, z, side % 2 ? 0.2 : w, top - 0.4 - GROUND, side % 2 ? w : 0.2, bricks));
+      dressing.push(boxAt(x, top - 0.4, z, side % 2 ? 0.2 : w, top - 0.4 - ground, side % 2 ? w : 0.2, bricks));
     }
     // Rain runs down from the gutter beside one of the corners.
     if (side % 2 === (wide >= deep ? 0 : 1)) {
       const s = size / 2 - CORNER - 0.15;
-      dressing.push(boxAt(center.x + Math.sin(a) * (out + 0.14) + Math.cos(a) * s, top - 0.1, center.z + Math.cos(a) * (out + 0.14) - Math.sin(a) * s, 0.17, top - GROUND, 0.17, "lead"));
+      dressing.push(boxAt(center.x + Math.sin(a) * (out + 0.14) + Math.cos(a) * s, top - 0.1, center.z + Math.cos(a) * (out + 0.14) - Math.sin(a) * s, 0.17, top - ground, 0.17, "lead"));
     }
   }
 
@@ -201,7 +201,7 @@ function house({ build, trim, solid, vents, light, mark }: Tools, block: Box, ro
   /** The side that looks to the middle of the valley, where the streets are. */
   const street = center.x > 0 ? 3 : 1;
   if (!own && (kind === "warehouse" || kind === "workshop") && deep >= 10 && seed < .52) {
-    against("mill-gallery", street, 0, Math.min(top - 6, GROUND + BAYS[FRONTS[kind]].ground + .12));
+    against("mill-gallery", street, 0, Math.min(top - 6, ground + BAYS[FRONTS[kind]].ground + .12));
   }
   // Steam comes up the wall from the mains under the street.
   if (kind !== "homes" && roll() < 0.75) {
@@ -209,16 +209,16 @@ function house({ build, trim, solid, vents, light, mark }: Tools, block: Box, ro
     const size = side % 2 ? deep : wide;
     const bays = baysIn(frontOf(side), size);
     const s = size / 2 - CORNER - ((size - 2 * CORNER) / bays) * (bays > 1 ? 1 : 0) - (bays > 1 ? 0 : 0.3);
-    const level = Math.round((top - GROUND) / 3.2 - 0.25);
+    const level = Math.round((top - ground) / 3.2 - 0.25);
     for (let k = 0; k < level; k++) against("house-pipes", side, s, top - (k + 1) * 3.2);
     if (roof === "flat") against("house-pipes-top", side, s, top);
   }
   if (awake > 0.05) {
     const side = roll() < 0.6 ? street : pick(0, 2);
-    against("house-lamp", side, 0, GROUND + 3.3);
+    against("house-lamp", side, 0, ground + 3.3);
     const a = (side * Math.PI) / 2;
     const out = (side % 2 ? half.x : half.z) + 1;
-    light(center.x + Math.sin(a) * out, GROUND + 3, center.z + Math.cos(a) * out, 13, AMBER, 0.9);
+    light(center.x + Math.sin(a) * out, ground + 3, center.z + Math.cos(a) * out, 13, AMBER, 0.9);
   }
 
   // ---------------------------------------------------------------- the roof
