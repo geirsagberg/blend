@@ -10,7 +10,9 @@ import { washSteps } from "./wash-steps/wash-steps";
 import { weir } from "./weir/weir";
 import type { Place } from "./place";
 
+/** A place inside the area of another comes before it. */
 export const PLACES: Place[] = [
+  washSteps,
   marketStreet,
   hillsideHomes,
   orchards,
@@ -19,7 +21,6 @@ export const PLACES: Place[] = [
   station,
   fanWorks,
   harbor,
-  washSteps,
 ];
 
 /** The place at a spot on the map, or one within `wide` and `deep` of it. */

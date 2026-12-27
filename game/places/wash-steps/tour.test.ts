@@ -4,7 +4,7 @@ import { type Leg, follow } from "../../capture/tours/legs";
 import { type Event, createPlayer, step } from "../../movement/player";
 import { raycast } from "../../movement/solid";
 import { GROUND } from "../../world/level";
-import { WEATHERS } from "../../look/weather";
+import { WEATHERS, createForecast } from "../../look/weather";
 import { intoTheWashrooms, throughTheArch, washSteps } from "./tour";
 import { BEAM, FLOOR, HOIST, LANES, STAIR } from "./wash-steps";
 
@@ -120,4 +120,18 @@ test("the sun falls through the garden onto the tiles, and shows from the door b
     if (raycast(door, way.normalize(), far - 0.2) >= far - 0.2) lit++;
   }
   expect(lit * 0.25).toBeGreaterThan(10);
+});
+
+test("the sun comes out for those who land in the washrooms and stays while they jump, but not for those who swing through", () => {
+  const after = (seconds: number, grounded: boolean, { now, step }: ReturnType<typeof createForecast>) => {
+    const player = createPlayer(new Vector3(40, FLOOR, -125));
+    player.grounded = grounded;
+    step(player, 0);
+    step(player, seconds);
+    return now.to;
+  };
+  expect(after(60, false, createForecast())).toBe("storm");
+  const landed = createForecast();
+  expect(after(60, true, landed)).toBe("harvest");
+  expect(after(60, false, landed)).toBe("harvest");
 });
