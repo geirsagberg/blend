@@ -12,7 +12,7 @@ const CEILING = GARDEN.top - GARDEN.thick;
 export const FLOOR = 13;
 const UNDER = FLOOR - 0.9;
 /** The opening in the garden, over the middle of the washrooms. */
-export const OPENING = { x0: 34.5, x1: 45, z0: -135, z1: -125.5 };
+export const OPENING = { x0: 37, x1: 46.4, z0: -133.5, z1: -124.5 };
 /** The gallery in front of the arches, where Pim lands. */
 export const GALLERY = { x0: 31, x1: 46.9, z1: -111.8 };
 /** The piers of the front and back, by x, and of the open side, by z. The middle bays are wide enough to swing through. */
@@ -78,7 +78,7 @@ function layOut(tools: Tools) {
   wall(O.x0, O.x1, O.z0 - 0.4, O.z0);
   wall(O.x0, O.x1, O.z1, O.z1 + 0.4);
   put("solar-fan", { x: 41.6, y: top, z: -122.28, turn: Math.atan2(-40, 120) * 0.6, scale: 0.95 });
-  for (const [x, z, scale] of [[32.4, -119, 1.1], [33, -137.5, 1.2], [46.9, -118.4, 0.9], [36, -138.5, 0.85]]) put("tree", { x, y: top, z, turn: x * z, scale });
+  for (const [x, z, scale] of [[32.4, -119, 1.1], [33, -137.5, 1.2], [47.2, -118, 0.9], [36, -138.5, 0.85]]) put("tree", { x, y: top, z, turn: x * z, scale });
 
   // Piers from the ground up to the garden, with arches between them on two floors.
   const piers = [...PIERS.slice(1).map((x) => [x, FRONT]), ...PIERS.map((x) => [x, BACK]), ...SIDE.slice(0, 2).map((z) => [PIERS[0], z])];
@@ -178,8 +178,9 @@ export const washSteps: Place = {
   views: {
     hall: { stand: [19, 20, -92], yaw: -0.52, pitch: -0.05, weather: "dusk" },
     walk: { stand: [32, FLOOR, -113.2], yaw: -0.95, pitch: 0.05, weather: "dusk" },
-    lane: { stand: [42, GROUND, -108], yaw: 0, pitch: 0.55, weather: "harvest" },
+    lane: { stand: [36.6, GROUND, -152], yaw: Math.PI - 0.12, pitch: 0.55, weather: "harvest" },
   },
+  weather: "harvest",
   clears: new Box3(new Vector3(GARDEN.x0 - 0.1, GROUND - 1, GARDEN.z0 - 0.1), new Vector3(GARDEN.x1 + 0.1, 45, GARDEN.z1 + 0.1)),
   floors: [boxAt((WORKS.x0 + WORKS.x1) / 2, WORKS.top, (WORKS.z0 + WORKS.z1) / 2, WORKS.x1 - WORKS.x0, 16, WORKS.z1 - WORKS.z0)],
   layOut,

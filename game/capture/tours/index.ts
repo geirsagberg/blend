@@ -7,6 +7,7 @@ import { hillsideHomes } from "../../places/hillside-homes/tour";
 import { marketStreet } from "../../places/market-street/tour";
 import { orchards } from "../../places/orchards/tour";
 import { station } from "../../places/station/tour";
+import { underWashSteps, washSteps } from "../../places/wash-steps/tour";
 import { weirTour } from "../../places/weir/tour";
 import { combs, fanLamps, lamps } from "./floats";
 import { train } from "./train";
@@ -22,6 +23,8 @@ export const TOURS: Record<string, Tour> = {
   station,
   "fan-works": fanTour,
   harbor: harborTour,
+  "wash-steps": washSteps,
+  "under-wash-steps": underWashSteps,
   combs,
   lamps,
   "fan-lamps": fanLamps,

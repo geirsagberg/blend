@@ -180,12 +180,13 @@ export function createForecast() {
       since = CHANGE;
       now.blend = 1;
     },
-    step({ car, position, rope }: Player, elapsed: number) {
+    step({ car, position, rope, grounded }: Player, elapsed: number) {
       const riding = car >= FIRST_CAR || (rope?.run?.way ?? 1) < 0;
       if (since >= CHANGE) {
+        // A place shows its own weather to those who land there, not to those who only swing through.
         // The orchard line runs out over the streets, into the weather of the place it leads to.
         const { x, z } = rope?.run ? PYLONS[PYLONS.length - 1] : position;
-        const own = riding ? undefined : placeAt(x, z)?.weather;
+        const own = riding || !(grounded || rope?.run) ? undefined : placeAt(x, z)?.weather;
         if (own) {
           if (now.to !== own) turnTo(own);
         } else if (now.to !== "storm" && !riding && (position.z < STORM_LINE || position.y < CLEARING)) turnTo("storm");
