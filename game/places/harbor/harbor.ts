@@ -191,6 +191,7 @@ const ramp = [
 
 /** The mole ends here, towards the ship, and the pier of the ferry runs out from it to the right. */
 const EDGE = -447.5;
+export const SKIFFS = [28, 37, 68];
 const PIER = { from: 3.1, to: 75, out: -455.9 };
 const SHORE = { x: -86, out: -449 };
 /** The steps down to the hard: where they start, how many, and how high and deep each is. */
@@ -243,6 +244,7 @@ export const harbor: Place = {
   area: [-112, 75, -600, -410],
   dug: [-129, 75, -470, -425],
   seabed: (x, z) => (x > BASIN[0] && x < BASIN[1] && z > BASIN[2] && z < BASIN[3] ? sandAt(x, z) : undefined),
+  cliff: (x, z) => Math.abs(z + 459) < 1.1 && SKIFFS.some((center) => Math.abs(center - x) < 3.4),
   tide: [-86, BASIN[1], QUAY, BASIN[3]],
   weather: "ebb",
   views: {

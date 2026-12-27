@@ -46,8 +46,8 @@ uniform sampler3D uClouds; uniform sampler2D uChart; uniform float uSea;
 vec2 cloud(vec3 q) { return texture(uClouds, q / 8.).rg; }
 const mat2 TO_SHAFT = mat2(${f(Math.cos(bearing))}, ${f(Math.sin(bearing))}, ${f(-Math.sin(bearing))}, ${f(Math.cos(bearing))});
 vec2 fromShaft(vec2 xz) { return TO_SHAFT * (xz - vec2(${f(shaft.x)}, ${f(shaft.z)})); }
-/** How much of the swell gets to a spot, how close it lies to a shore, and whether there is sea at all. */
-vec3 chart(vec2 xz) { return texture(uChart, (xz - vec2(${CHART[0]}., ${CHART[1]}.)) / vec2(${CHART[2]}., ${CHART[3]}.)).rgb; }
+/** How much of the swell gets to a spot, how close it lies to a shore, whether there is sea, and bed depth in 64ths of a meter with 32 at the waterline. */
+vec4 chart(vec2 xz) { return texture(uChart, (xz - vec2(${CHART[0]}., ${CHART[1]}.)) / vec2(${CHART[2]}., ${CHART[3]}.)); }
 /** Where the fan works draw the water themselves, from 0 to 1. */
 float inDuct(vec2 q) { return smoothstep(46., 30., q.y) * smoothstep(44., 36., abs(q.x)); }
 /** How high the waves run, from 0 to 1. The draft pulls a swell into the duct in any weather. */

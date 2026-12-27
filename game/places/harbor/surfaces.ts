@@ -2,6 +2,7 @@ import { type Surface, painted, leaf } from "../../look/surface";
 
 export const surfaces: Record<string, Surface> = {
   harbor_brick: { map: "brick", tile: 1.3, color: "#765545", rough: 0.75, stain: 0.6 },
+  red_lead: { ...painted, color: "#c84224", rough: 0.64 },
   hull: { map: "paint", tile: 2.6, color: "#9c5a42", rough: 0.52, metal: 0.1, bump: 1.4, rust: 0.42, stain: 0.75 },
   belly: { map: "concrete", tile: 2.2, color: "#55524a", rough: 0.66, bump: 1.6, stain: 0.5 },
   cream_paint: { ...painted, tile: 1.8, color: "#c9b893", rough: 0.5, rust: 0.42, stain: 0.9 },

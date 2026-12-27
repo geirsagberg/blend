@@ -69,7 +69,11 @@ void main() {
   vec3 dir = normalize(vAt - cameraPosition), face = normalize(vFace), n = face;
   bool top = face.y > .5, front = abs(face.y) < .5;
   // Swimmers have just left: long waves with short ones on their backs. Far away the short ones would only flicker.
-  if (top) { vec2 g = slope(vAt.xz) * 2.2 + slope(vAt.zx * 1.9 + uTime * .12).yx * 1.7 / (1. + distance(vAt, cameraPosition) * .06); n = normalize(vec3(-g.x, 1., -g.y)); }
+  if (top) {
+    vec2 gap = min(vAt.xz - LOW.xz, HIGH.xz - vAt.xz);
+    float rim = smoothstep(.8, .0, min(gap.x, gap.y));
+    vec2 g = rim * slope(vAt.zx * 4. + uTime * .17) * 3. + slope(vAt.xz) * 2.2 + slope(vAt.zx * 1.9 + uTime * .12).yx * 1.7 / (1. + distance(vAt, cameraPosition) * .06); n = normalize(vec3(-g.x, 1., -g.y));
+  }
   vec3 ray = refract(dir, n, 1. / 1.33);
   vec3 way = 1. / (ray + step(abs(ray), vec3(1e-5)) * 1e-5), ends = max((LOW - vAt) * way, (HIGH - vAt) * way);
   float t = min(ends.x, min(ends.y, ends.z));
@@ -133,6 +137,7 @@ void main() {
     vec3 above = mix(vec3(.27, .40, .55), vec3(.72, .78, .82), smoothstep(-.10, .14, n.x + n.z * .6));
     col = mix(col * (1.1 + 2.2 * (n.x + n.z)), above, fresnel) + uSunColor * pow(max(0., dot(r, uSun)), 500.) * 3.;
   }
+  if (!top) col *= 1. - .39 * smoothstep(.11, .01, abs(vAt.y - HIGH.y + .06));
   c = vec4(col, 1.); outData = vec4(oct(top ? n : face), top ? .5 : 0., 1.);
 }`;
 

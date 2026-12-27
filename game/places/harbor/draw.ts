@@ -1,10 +1,11 @@
 // The sand of the harbor and the weed on its banks.
 import * as THREE from "three";
+import { scatter } from "../../world/models";
 import { paint } from "../../look/paint";
 import { WATER, orchardLine } from "../../world/level";
-import { random } from "../../world/place";
+import { matrixAt, random } from "../../world/place";
 import type { Drawing } from "../place";
-import { BASIN, sandAt } from "./harbor";
+import { BASIN, SKIFFS, sandAt } from "./harbor";
 
 export async function drawHarbor(): Promise<Drawing> {
   const [x0, x1, z0, z1] = BASIN;
@@ -44,5 +45,21 @@ export async function drawHarbor(): Promise<Drawing> {
     mesh.receiveShadow = true;
     world.add(mesh);
   }
-  return { world };
+  const places = SKIFFS.map((x) => matrixAt({ x, y: WATER, z: -459 }));
+  const [boats, sail] = await Promise.all([scatter("harbor-skiff", places), scatter("harbor-sail", [places[1]])]);
+  world.add(boats.group, sail.group);
+  boats.stay(.2);
+  sail.stay(.2);
+  const berth = new THREE.Vector3(48, WATER, -459);
+  return { world, update(time, eye) {
+    const near = eye.distanceToSquared(berth) < 160 ** 2;
+    boats.group.visible = sail.group.visible = near;
+    if (!near) return;
+    places.forEach((place, i) => {
+      const phase = time * 1.3 + SKIFFS[i];
+      place.makeRotationX(.034 * Math.sin(phase)).setPosition(SKIFFS[i], WATER + .034 * Math.cos(phase * .84), -459);
+      boats.move(i, place);
+      if (i === 1) sail.move(0, place);
+    });
+  } };
 }

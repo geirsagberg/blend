@@ -2,15 +2,16 @@
 import * as THREE from "three";
 import { paint, shared } from "../look/paint";
 import { CHART, clouds } from "../look/sea";
+import { city } from "./city";
 import { groundAt } from "./hills";
 import { PLACES } from "../places";
 import { QUAY, WATER, bearing, shaft } from "./level";
 
-const { lerp, smoothstep } = THREE.MathUtils;
+const { clamp, lerp, smoothstep } = THREE.MathUtils;
 
 /** Rings around the eye, close together near it and wider apart further out. The last ones reach the horizon. */
 export function seaShape() {
-  const around = 224;
+  const around = 192;
   const radii = [0];
   while (radii.at(-1)! < 700) radii.push(radii.at(-1)! + Math.max(0.5, radii.at(-1)! * 0.028));
   radii.push(1100, 1800, 3200);
@@ -37,24 +38,35 @@ function open(x: number, z: number) {
   return lerp(out, 1, smoothstep(-Math.hypot(x - mouth.x, z - mouth.z), -170, -70));
 }
 
-/** The chart that `look/sea.ts` reads: how open a spot lies, how close to land, and whether the sea gets there. */
+/** The chart that `look/sea.ts` reads: how open a spot lies, how close to land, whether the sea gets there and how deep it is. */
 function chart() {
-  const step = 3;
-  const [x0, z0, wide, deep] = CHART;
-  const [columns, rows] = [wide / step, deep / step];
+  const [x0, z0, columns, rows] = CHART;
   const depth = Float32Array.from({ length: columns * rows }, (_, i) => {
-    const [x, z] = [x0 + ((i % columns) + 0.5) * step, z0 + (Math.floor(i / columns) + 0.5) * step];
+    const [x, z] = [x0 + ((i % columns) + 0.5), z0 + (Math.floor(i / columns) + 0.5)];
     for (const place of PLACES) {
       const bed = place.seabed?.(x, z);
       if (bed !== undefined) return WATER - bed;
     }
     return WATER - groundAt(x, z);
   });
-  const land = depth.map((deep, i) => Number(deep < 0.4 || PLACES.some((place) => place.cliff?.(x0 + ((i % columns) + 0.5) * step, z0 + (Math.floor(i / columns) + 0.5) * step))));
+  const land = depth.map((deep, i) => Number(deep < 0 || PLACES.some((place) => place.cliff?.(x0 + ((i % columns) + 0.5), z0 + (Math.floor(i / columns) + 0.5)))));
+  // Mark the footprints of walls and piers where they cross still water.
+  const point = new THREE.Vector3();
+  for (const { center, half, turn, surface } of city.solid) {
+    if (surface === "sand" || center.y - half.y > WATER || center.y + half.y < WATER) continue;
+    const radius = Math.ceil(Math.hypot(half.x, half.z));
+    const local = turn.clone().invert();
+    for (let b = Math.max(0, Math.floor(center.z - z0) - radius); b <= Math.min(rows - 1, center.z - z0 + radius); b++) {
+      for (let a = Math.max(0, Math.floor(center.x - x0) - radius); a <= Math.min(columns - 1, center.x - x0 + radius); a++) {
+        point.set(x0 + a + .5, WATER, z0 + b + .5).sub(center).applyQuaternion(local);
+        if (Math.abs(point.x) <= half.x && Math.abs(point.z) <= half.z && Math.abs(point.y) <= half.y) land[b * columns + a] = 1;
+      }
+    }
+  }
   const data = new Uint8Array(columns * rows * 4);
   for (let row = 0; row < rows; row++) for (let column = 0; column < columns; column++) {
     const i = row * columns + column;
-    const [x, z] = [x0 + (column + 0.5) * step, z0 + (row + 0.5) * step];
+    const [x, z] = [x0 + (column + 0.5), z0 + (row + 0.5)];
     let close = 0;
     let seen = 0;
     for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) {
@@ -63,7 +75,7 @@ function chart() {
       seen++;
     }
     const wet = z < QUAY || PLACES.some(({ tide }) => tide && x > tide[0] && x < tide[1] && z > tide[2] && z < tide[3]);
-    data.set([open(x, z) * smoothstep(depth[i], 0.3, 2) * 255, Math.min(1, (close / seen) * 2) * 255, wet ? 255 : 0, 255], i * 4);
+    data.set([open(x, z) * (0.065 + 0.935 * smoothstep(depth[i], 0, 2)) * 255, Math.min(1, (close / seen) * 2) * 255, wet ? 255 : 0, clamp(32 + depth[i] * 64, 0, 255)], i * 4);
   }
   const made = new THREE.DataTexture(data, columns, rows);
   made.minFilter = made.magFilter = THREE.LinearFilter;
