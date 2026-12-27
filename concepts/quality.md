@@ -14,13 +14,13 @@ Edit freely. A number under **Geir** counts instead of the average, and a new ro
 | 4 | Steam and spray | 3 | 3 | | | Plumes merge into an even gray blanket | Shape in the steam seen from above | reworked |
 | 5 | Baths | 3 | 3.5 | 2.5 | | Water light on dry paving; bare plazas | Pool edges, benches, people's things | |
 | 6 | Fan works | 3 | 3.5 | 2.5 | | Blades are black shapes up close | Plates, rivets, worn edges | |
-| 7 | Steam mains and pipes | 3.5 | 3.5 | | | Dark streaks repeat evenly along the pipe, also between joints | Streaks only where a joint, strap or repair causes them | reworked |
-| 8 | Harbor | 3.5 | 3.5 | | | Stains on some quay walls are evenly spaced | Stains below the things that drip | reworked |
-| 9 | Elevated railway and piers | 3.5 | 3.5 | | | Soot nearly blacks out whole pier caps | Lighter caps that show how they are built | reworked |
-| 10 | Open ground of the lower city | 3.5 | 3.5 | | | Wheel tracks run too straight and parallel across broad yards | Tracks that turn, cross and fade | reworked |
-| 11 | Sky and weather | 3.5 | 4 | 3 | | Fog lies as an even band | | |
-| 12 | Paving, kerbs and drains | 4 | 4 | | | Dark gutters sometimes swallow the grates | Grates washed clean by the water they take | reworked |
-| 13 | Plain houses in the lower city | 4 | 4 | | | Tie plates sit in identical grids, and roof shapes repeat | Fewer and uneven tie plates, and more roof shapes | reworked |
+| 7 | Sky and weather | 3.5 | 4 | 3 | | Fog lies as an even band | | |
+| 8 | Plain houses in the lower city | 3.5 | | 3.5 | | Large brick walls are flat and bare up close | Uneven brick courses, mended joints and more roof shapes | reworked |
+| 9 | Steam mains and pipes | 4 | | 4 | | Flange rings are flat and alike next to the glazed pipe | Chipped paint, bolts and drips on the rings | reworked |
+| 10 | Harbor | 4 | | 4 | | Big concrete blocks and retaining walls are clean and boxy up close | Worn corners and tide marks on the blocks | reworked |
+| 11 | Elevated railway and piers | 4 | | 4 | | Pier shafts are smooth and plain below the rusty steel | Cast joints, repairs and bills on the shafts | reworked |
+| 12 | Open ground of the lower city | 4 | | 4 | | Broad dry paving is uniform between the tracks and puddles | Sunken and relaid patches of setts | reworked |
+| 13 | Paving, kerbs and drains | 4 | 4 | 4 | | Kerb edges and pavement slabs are too crisp up close | Chipped and sunken kerb stones | reworked |
 | 14 | Stairs, railings and ledges | 4 | 4 | | | Railing posts and stone caps repeat too evenly | Mended posts, chipped caps | reworked |
 | 15 | Where things meet: walls, ground, rocks, undersides | 4 | 4 | | | Earth meets the hillside in a straight seam | Stones and scrub along the seam | reworked |
 | 16 | Station | 4 | 4 | | | The far platform is bare | Signs of the crowd | reworked |
