@@ -26,3 +26,17 @@ test("Coal spills in front of the bunker and stays off the deck above", () => {
   expect(at(-91, -231.9).work).toBeGreaterThan(180);
   expect(at(-91, -231.9, true).work).toBe(0);
 });
+
+test("Silt lies against the foot of a railway pier, and less of it out on the open paving", () => {
+  const pier = city.solid.find(({ surface, center, half }) => surface === "boards" && center.y - half.y < -20 && center.y - half.y > -25 && half.y > 5 && half.x > .8)!;
+  const beside = at(pier.center.x + pier.half.x + .3, pier.center.z);
+  expect(beside.silt).toBeGreaterThan(60);
+  expect(beside.water).toBeGreaterThan(at(pier.center.x + pier.half.x + 4, pier.center.z).water);
+});
+
+test("Wheels leave two tracks with a rougher crown between them", () => {
+  const across = (x: number) => at(x, -380).traffic;
+  const crown = across(-90), left = Math.max(...[-91.4, -91.1, -90.8, -90.5].map(across)), right = Math.max(...[-89.5, -89.2, -88.9, -88.6].map(across));
+  expect(left).toBeGreaterThan(crown + 40);
+  expect(right).toBeGreaterThan(crown + 40);
+});
