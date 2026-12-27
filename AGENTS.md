@@ -6,6 +6,8 @@
 
 [The art generation guide](concepts/art-generation.md) lists which Leonardo.Ai image and video models fit each job (style, local edits, layouts, turnarounds, textures, and animation/modeling reference clips), with prompt rules and open tests. Read it before generating concept art or reference video.
 
+[The performance guide](concepts/performance.md) tells how to compare two versions, and lists what has been tried. Read it before performance work.
+
 Use Leonardo MCP for image generation when available. Otherwise, use the built-in image generator.
 
 ## Workflow
