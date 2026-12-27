@@ -1,16 +1,24 @@
-// Everything Pim can touch at a moment in time: the route, the city around it, and the trains.
-import { Quaternion, Vector3 } from "three";
+// Everything Pim can touch at a moment in time: the route, the city around it, and what moves.
+import { Matrix4, Quaternion, Vector3 } from "three";
 import { city } from "./city";
 import { hill } from "./land";
 import { type Box, CARS, CAR_HALF, TRAINS, placeCar, route } from "./level";
+import { moveMovers, movers, poses } from "./movers";
 
 const cars: Box[] = Array.from({ length: TRAINS * CARS }, () => ({ center: new Vector3(), half: CAR_HALF, turn: new Quaternion(), surface: "train" }));
+/** The solid parts of what travels. `own` is where a part is on its mover. */
+const parts = movers.flatMap(({ shapes }, mover) => shapes.map((shape) => {
+  const own = shape(new Matrix4());
+  return { mover, own, box: { ...own, center: new Vector3(), turn: new Quaternion() } };
+}));
 /** The route comes first and the cars last, so an index says which of them a box belongs to and stays the same from step to step.
- * Just before the cars comes the land of the hills. */
-export const solids: Box[] = [...route, ...city.solid, hill, ...cars];
+ * Before the cars come the parts of the movers, and before those the land of the hills. */
+export const solids: Box[] = [...route, ...city.solid, hill, ...parts.map(({ box }) => box), ...cars];
 export const FIRST_CAR = solids.length - cars.length;
-/** The land of the hills, which has a shape of its own in `land.ts`. `near` leaves it out. */
-export const HILL = FIRST_CAR - 1;
+/** The land of the hills, which has a shape of its own in `land.ts`. `near` leaves it out. Everything after it moves. */
+export const HILL = FIRST_CAR - parts.length - 1;
+/** How far the solid parts of each mover reach from its middle. */
+const reaches = movers.map((_, i) => Math.max(0, ...parts.filter(({ mover }) => mover === i).map(({ own: { center, half } }) => center.length() + half.length())));
 
 // What stands still is sorted into squares on the map, so a question about one spot only looks at what is near it.
 const CELL = 12;
@@ -55,6 +63,11 @@ export function near(ax: number, az: number, bx: number, bz: number, reach: numb
         found.push(index);
       }
     }
+  parts.forEach(({ mover }, i) => {
+    const { x, z } = poses[mover].position;
+    const t = long ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / long)) : 0;
+    if (Math.hypot(x - ax - dx * t, z - az - dz * t) < reach + reaches[mover]) found.push(HILL + 1 + i);
+  });
   for (let index = FIRST_CAR; index < solids.length; index++) found.push(index);
   // Always in the same order, so the same run gives the same result.
   return found.sort((a, b) => a - b);
@@ -62,25 +75,40 @@ export function near(ax: number, az: number, bx: number, bz: number, reach: numb
 
 const up = new Vector3();
 let placedAt = Number.NaN;
-export function moveTrains(time: number) {
+type Pose = { position: Vector3; turn: Quaternion };
+function onPose({ position, turn }: Pose, own: Box, out: { center: Vector3; turn: Quaternion }) {
+  out.center.copy(own.center).applyQuaternion(turn).add(position);
+  out.turn.multiplyQuaternions(turn, own.turn);
+}
+/** Puts everything that moves where it is at a moment. */
+export function moveSolids(time: number) {
   if (time === placedAt) return;
   placedAt = time;
+  moveMovers(time);
+  parts.forEach(({ mover, own, box }) => onPose(poses[mover], own, box));
   cars.forEach((box, i) => {
     placeCar(Math.floor(i / CARS), i % CARS, time, box.center, box.turn);
     box.center.addScaledVector(up.set(0, 1, 0).applyQuaternion(box.turn), CAR_HALF.y);
   });
 }
-moveTrains(0);
 
 const past = new Vector3();
 const pastTurn = new Quaternion();
+const pastPose: Pose = { position: new Vector3(), turn: new Quaternion() };
 const inverse = new Quaternion();
-/** Velocity of a point on a car, including the sweep of its ends through a curve. */
-export function carVelocity(index: number, point: Vector3, out: Vector3) {
+/** Velocity of a point on a box that moves, including the sweep of its ends through a curve. */
+export function velocityOn(index: number, point: Vector3, out: Vector3) {
   const box = solids[index];
   const moment = 1 / 120;
-  placeCar(Math.floor((index - FIRST_CAR) / CARS), (index - FIRST_CAR) % CARS, placedAt - moment, past, pastTurn);
-  past.addScaledVector(out.set(0, 1, 0).applyQuaternion(pastTurn), CAR_HALF.y);
+  if (index < FIRST_CAR) {
+    const { mover, own } = parts[index - HILL - 1];
+    movers[mover].course(placedAt - moment, pastPose.position, pastPose.turn);
+    onPose(pastPose, own, { center: past, turn: pastTurn });
+  } else {
+    placeCar(Math.floor((index - FIRST_CAR) / CARS), (index - FIRST_CAR) % CARS, placedAt - moment, past, pastTurn);
+    past.addScaledVector(out.set(0, 1, 0).applyQuaternion(pastTurn), CAR_HALF.y);
+  }
   out.copy(point).sub(box.center).applyQuaternion(inverse.copy(box.turn).invert()).applyQuaternion(pastTurn).add(past);
   return out.subVectors(point, out).divideScalar(moment);
 }
+moveSolids(0);

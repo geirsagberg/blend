@@ -3,14 +3,14 @@
 import { Vector3 } from "three";
 import { type Player, STEP, step } from "./movement/player";
 import type { Recording } from "./report";
-import { moveTrains } from "./world/solids";
+import { moveSolids } from "./world/solids";
 
 const revive = (_: string, value: any) => (typeof value?.x === "number" && typeof value.z === "number" ? new Vector3(value.x, value.y, value.z) : value);
 
 /** `each` sees the player after every step. Returns the player at the end. */
 export function replay({ start, inputs }: Recording, each = (_: Player) => {}) {
   const player: Player = JSON.parse(JSON.stringify(start), revive);
-  moveTrains(player.time);
+  moveSolids(player.time);
   for (const [steps, x, y, yaw, pitch, jump, hook] of inputs)
     for (let i = 0; i < steps; i++) {
       step(player, { move: { x, y }, yaw, pitch, jump, hook });

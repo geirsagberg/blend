@@ -8,6 +8,7 @@ import { overlap } from "../movement/overlap";
 import { HOUSE_SHAPES, buildHouses, dressing } from "./houses";
 import { type Box, GROUND, PYLONS, QUAY, STAIR, STREET, TRACK_LENGTH, TUNNELS, WATER, MOUTHS, alongTrack, beams, besideLine, branch, branchBy, fromBranch, oldStreet, orchardLine, route } from "./level";
 import { AMBER, CITRUS, COVER, DANGER, ESTUARY, GRATE, MOSS, PALE, PATCH, RUNOFF, RUST, SALTS, SEVEN, SOOT, THREE, TRAIN, TWELVE, type Spot, boxAt, matrixAt, random } from "./place";
+import { movers, onMover } from "./movers";
 import { PLACES, placeAt } from "../places";
 import type { Round } from "./people";
 import { SHAPES as COMMON, type Shape } from "./shapes";
@@ -22,8 +23,8 @@ route.push(...(ordinary ? oldStreet : []), ...PLACES.flatMap((place) => place.ro
 const SHAPES: Record<string, Shape[]> = Object.assign({}, COMMON, HILL_SHAPES, HOUSE_SHAPES, FLOAT_SHAPES, ...PLACES.map((place) => place.shapes));
 /** A place that Pom can hold on to. `beam` says which beam, pipe or stretch of railway it is on. Those in `beams` come first.
  * On the orchard line, `along` is how far along its cable the place is, and Pom runs on from there. `float` says which of the `floats` it is on,
- * and `grip` how far it is from the middle of that, before it is turned. */
-export type Hold = { point: Vector3; beam: number; along?: number; float?: number; grip?: Vector3 };
+ * and `mover` which of the `movers`. `grip` is how far the place is from the middle of either, before that is turned. */
+export type Hold = { point: Vector3; beam: number; along?: number; float?: number; mover?: number; grip?: Vector3 };
 /** A picture from the sheet of marks, and where its square of 1 m by 1 m goes. */
 export type Mark = { cell: number; place: Matrix4 };
 export type Vent = { at: Vector3; size: number; rise: number };
@@ -840,6 +841,10 @@ function layOut() {
   layYards(tools, blocks);
   groundFloors(tools);
   spanStreets(tools);
+  movers.forEach(({ grips }, mover) => {
+    const beam = nextBeam();
+    for (const grip of grips) holds.push({ point: onMover(mover, grip, new Vector3()), beam, mover, grip });
+  });
   return tools;
 }
 

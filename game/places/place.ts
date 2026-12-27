@@ -1,5 +1,5 @@
 // What a place tells the rest of the city about itself.
-import type { Box3, Camera, Object3D, Vector3, WebGLRenderer } from "three";
+import type { Box3, Camera, Object3D, Quaternion, Vector3, WebGLRenderer } from "three";
 import type { Surface } from "../look/surface";
 import type { Mood, WeatherName } from "../look/weather";
 import type { Tools } from "../world/city";
@@ -9,6 +9,18 @@ import type { Shape } from "../world/shapes";
 /** A spot to look from. `stand` is where the feet are, and the angles are in radians.
  * `at` is the moment of its picture in seconds, which decides where the trains are. */
 export type View = { stand: [number, number, number]; yaw: number; pitch: number; weather: WeatherName; at?: number; fov?: number };
+/** Something large that travels over the city on a course of its own. */
+export type Mover = {
+  /** Where it is at a moment, and which way it is turned. */
+  course(time: number, position: Vector3, turn: Quaternion): void;
+  /** Its solid parts, in its own space. */
+  shapes: Shape[];
+  /** Where Pom can hold on, in its own space. */
+  grips: Vector3[];
+  /** From how many meters away Pom catches it, and how many meters down Pim may hang from it. */
+  reach: number;
+  line: number;
+};
 export type Place = {
   name: string;
   /** Its ground on the map: x from and to, then z from and to. The rest of the city stays out of it. */
@@ -41,6 +53,8 @@ export type Place = {
   houses?: [number, number, number, number];
   /** Boxes that piers of the rest of the city may stand on here. */
   floors?: Box[];
+  /** What it has that travels. The place draws it itself, where `course` says it is. */
+  movers?: Mover[];
   /** The solid parts of its own models. */
   shapes?: Record<string, Shape[]>;
   /** How high the ground under its water lies, where that is not the land of the hills. */

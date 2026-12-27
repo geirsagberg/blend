@@ -6,7 +6,7 @@ import { raycast } from "../movement/solid";
 import { type FloatKind, GAP, floats } from "../world/floats";
 import { STEAM, TRAIN_SPEED, WATER, branchBy } from "../world/level";
 import { PLACES } from "../places";
-import { FIRST_CAR, carVelocity, near as around, solids } from "../world/solids";
+import { FIRST_CAR, velocityOn, near as around, solids } from "../world/solids";
 import { createMusic } from "./music";
 import { type Context, Synth, wav } from "./synth";
 
@@ -229,7 +229,7 @@ export function createSound<C extends Context>(context: C) {
     const deep = eye < STEAM;
     const speed = p.velocity.length();
     const own = Math.hypot(p.velocity.x - p.ground.x, p.velocity.z - p.ground.z);
-    const riding = p.car >= 0;
+    const riding = p.car >= FIRST_CAR;
     if (below !== null && below !== deep) {
       synth.burst({ at, type: "lowpass", from: 300, to: 3800, length: 0.95, attack: 0.2, gain: 0.32, out: near });
       synth.burst({ at: at + 0.05, type: "highpass", from: 5200, length: 0.8, attack: 0.1, gain: 0.1, out: near });
@@ -300,7 +300,7 @@ export function createSound<C extends Context>(context: C) {
     }
     const nearest = solids[car].center;
     /** From 0 for a train that stands in the station to 1 at full speed. */
-    const roll = Math.min(1, carVelocity(car, nearest, aside).length() / TRAIN_SPEED);
+    const roll = Math.min(1, velocityOn(car, nearest, aside).length() / TRAIN_SPEED);
     const close = riding ? 1 : 1 / (1 + (Math.max(0, distance - 6) / 11) ** 2);
     const side = riding ? 0 : pan(p, nearest) * 0.8;
     const heavy = 0.85 + 0.15 * Math.sin(at * 8.6) * Math.sin(at * 3.1);

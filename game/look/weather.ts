@@ -182,7 +182,8 @@ export function createForecast() {
     },
     step({ car, position, rope, grounded }: Player, elapsed: number) {
       const riding = car >= FIRST_CAR || (rope?.run?.way ?? 1) < 0;
-      if (since >= CHANGE) {
+      // Whoever is carried along over the city keeps the weather they caught hold in.
+      if (since >= CHANGE && !rope?.mover) {
         // A place shows its own weather to those who land there, not to those who only swing through. A jump there does not end it.
         // The orchard line runs out over the streets, into the weather of the place it leads to.
         const { x, z } = rope?.run ? PYLONS[PYLONS.length - 1] : position;

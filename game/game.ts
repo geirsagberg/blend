@@ -11,7 +11,7 @@ import { type Event, FEEL, type Input, type Player, STEP, createPlayer, step } f
 import { STEAM } from "./world/level";
 import { random } from "./world/place";
 import { buildWorld } from "./world/scene";
-import { FIRST_CAR, carVelocity, solids } from "./world/solids";
+import { FIRST_CAR, velocityOn, solids } from "./world/solids";
 
 const { smoothstep } = THREE.MathUtils;
 
@@ -181,7 +181,7 @@ export async function createGame(canvas: HTMLCanvasElement, keep?: WeatherName, 
       // Pim is posed in front of still eyes, and then moved to where the eyes are.
       for (const part of [pim.arms, pim.body]) part.matrix.identity();
       pim.update(player, head, events, eye, armsEye, Math.max(elapsed, 1e-4), ahead && noticed < 0.9 ? opening : null);
-      carVelocity(nearestCar(eye.position), eye.position, painter.carried).multiplyScalar(elapsed);
+      velocityOn(nearestCar(eye.position), eye.position, painter.carried).multiplyScalar(elapsed);
       for (const part of [pim.arms, pim.body]) {
         part.matrix.copy(eye.matrixWorld);
         part.matrixWorldNeedsUpdate = true;
