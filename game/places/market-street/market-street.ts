@@ -335,7 +335,7 @@ export const marketStreet: Place = {
       for (let i = 0; i <= across; i++) {
         const half = course % 2 ? 0.5 : 0;
         const x = LANE.x + (i - across / 2 + half - 0.25) * SLATE.wide;
-        const slate = boxAt(x, STREET + 0.022 + roll() * 0.012, z - SLATE.deep / 2, SLATE.wide - 0.022, 0.05, SLATE.deep - 0.022);
+        const slate = boxAt(x, STREET + 0.028 + roll() * 0.012, z - SLATE.deep / 2, SLATE.wide - 0.022, 0.05, SLATE.deep - 0.022);
         tilt.set(roll() - 0.5, 0, roll() - 0.5).multiplyScalar(0.022);
         slate.turn.set(tilt.x / 2, 0, tilt.z / 2, 1).normalize();
         trim(roll() < 0.16 ? "slate_pale" : "slate", slate);

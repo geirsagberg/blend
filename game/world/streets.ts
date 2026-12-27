@@ -102,7 +102,7 @@ export function streets({ build, mark, put, light, pool, lamps, solid, trim, spo
     for (const side of [-1, 1]) {
       if (road && !grove) dressing.push(strip("setts_dark", side * 0.78, 0.057, 0.16, length - 1));
       if (!road && side === 1) continue;
-      build("pavement", strip("", side * (edge + 0.65), 0.14, 1.2, length - 1.2));
+      build("pavement", strip("", side * (edge + 0.67), 0.14, 1.2, length - 1.2));
       dressing.push(strip("kerb", side * edge, 0.15, 0.18, length - 1.2),
         strip("setts_dark", side * (edge - 0.28), 0.055, 0.35, length - 1.2));
       const drains = Math.ceil(length / 20);

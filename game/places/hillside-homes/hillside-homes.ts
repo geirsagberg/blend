@@ -142,7 +142,7 @@ function createMason({ build, trim, put, solid, mark, light }: Tools, roll: () =
 
   /** A small window on a side wall, with a sill under it. `v` is its lower edge. */
   const pane = (c: ReturnType<typeof corner>, u: number, v: number, wide = 1.1, high = 1.3, lit = true) => {
-    trim(lit ? "window" : "pane", c.box(u, v + high, 0.02, wide, high, 0.04));
+    trim(lit ? "window" : "pane", c.box(u, v + high - 0.01, 0.02, wide, high - 0.02, 0.04));
     for (const s of [-1, 0, 1]) trim("frame", c.box(u + (s * wide) / 2, v + high, 0.05, 0.06, high, 0.08));
     for (const up of [0.06, high]) trim("frame", c.box(u, v + up, 0.05, wide, 0.06, 0.08));
     trim("cast", c.box(u, v, 0.1, wide + 0.3, 0.1, 0.24), c.box(u, v + high + 0.18, 0.12, wide + 0.4, 0.12, 0.3));
@@ -192,7 +192,7 @@ function createMason({ build, trim, put, solid, mark, light }: Tools, roll: () =
         else {
           // From afar a lit window is enough, and a loggia is a lit window further in.
           const back = open ? -1.6 : -0.2;
-          trim(!open && roll() < 0.25 ? "pane" : "window", c.box(u, at + sill + h, back, w, h, 0.04));
+          trim(!open && roll() < 0.25 ? "pane" : "window", c.box(u, at + sill + h - 0.01, back, w, h - 0.02, 0.04));
           const bars = Math.round(w / 0.9);
           for (let i = 0; i <= bars; i++) trim("frame", c.box(u + (i / bars - 0.5) * (w - 0.07), at + sill + h, back + 0.05, 0.07, h, 0.07));
           for (const v of [0.07, h * 0.3, h]) trim("frame", c.box(u, at + sill + v, back + 0.05, w, 0.06, 0.07));
@@ -244,8 +244,8 @@ function createMason({ build, trim, put, solid, mark, light }: Tools, roll: () =
     const c = corner(x, y, z, way);
     for (let k = 0; k < steps; k++) {
       const top = -(k + 1) * rise;
-      trim("steps", c.box(0, top, (k + 0.5) * tread + 0.02, wide, 0.06, tread + 0.04));
-      trim("nosing", c.box(0, top + 0.004, (k + 1) * tread + 0.03, wide, 0.05, 0.05));
+      trim("steps", c.box(0, top + 0.014, (k + 0.5) * tread + 0.02, wide, 0.06, tread + 0.04));
+      trim("nosing", c.box(0, top + 0.022, (k + 1) * tread + 0.03, wide, 0.05, 0.05));
       trim("cast", c.box(0, top - 0.06, (k + 0.5) * tread, wide, rise + 0.3, tread));
       build("cast", c.box(0, top - rise - 0.2, (k + 0.5) * tread, wide, body, tread));
     }
@@ -552,7 +552,7 @@ function layOut(tools: Tools) {
       } else if (shape < 0.72) {
         const u = (roll() - 0.5) * (wide - 3.4);
         build("cast", front_.box(u, 2.95, 0.55, 2.9, 2.75, 1.3));
-        trim("window", front_.box(u, 2.4, 1.22, 2.3, 1.5, 0.05));
+        trim("window", front_.box(u, 2.39, 1.22, 2.3, 1.48, 0.05));
         for (const s of [-1, 0, 1]) trim("frame", front_.box(u + s * 1.12, 2.4, 1.25, 0.08, 1.5, 0.08));
         trim("frame", front_.box(u, 0.98, 1.25, 2.3, 0.08, 0.08), front_.box(u, 2.4, 1.25, 2.3, 0.08, 0.08));
       } else build("cast", front_.box(0, 3.0, 0.5, wide * 0.8, 0.16, 1.4));

@@ -155,8 +155,8 @@ export const baths: Place = {
     box("flagged", -12, 15, -2.2, 0, -41, 79);
     box("flagged", -36, 1.1, -2, 1.36, -41, SQUARE - 0.5);
     // The east wing and the bed south of it reach past the street, out over the lower ground.
-    box("dressed", 14.9, 21.62, -2.6, 0, -5.52, 0.05);
-    box("dressed", 14.9, 18.42, -2.6, 0, -40, -5.4);
+    box("dressed", 14.9, 21.62, -2.6, -0.02, -5.52, 0.05);
+    box("dressed", 14.9, 18.42, -2.6, -0.02, -40, -5.4);
     // Steps come up to it from the lane between the houses. Pim runs on a slope just under their edges.
     const [low, high] = [GROUND - STREET, WALK - STREET];
     const count = 20;
@@ -167,7 +167,7 @@ export const baths: Place = {
     solids.push(ramp);
     for (const n of [-23.55, -29.45]) box("dressed", -43.5, -36, low, 2.4, n - 0.2, n + 0.2);
     // The court at the top: a wall at its back, trees in stone troughs, and places to sit.
-    box("dressed", -36, 14, -2.2, 2.5, -41.04, -40.5);
+    box("dressed", -36.04, 14, -2.2, 2.5, -41.04, -40.5);
     box("coping", -36, 14, 2.5, 2.62, -41.1, -40.4);
     for (const [x, n, size] of [[-29, -34, 1.1], [-20.5, -33.5, 1.25], [-9.5, -36.5, 1.15]] as const) {
       box("dressed", x - 1.2, x + 1.2, 1.3, 2.05, n - 1.2, n + 1.2);
@@ -198,7 +198,7 @@ export const baths: Place = {
     box("limestone", 12.4, 16, 10.75, 10.95, 0, 31);
     box("dressed", -16.3, -15.9, 0, 11.9, 0, 31);
     // Behind them the ground lies two meters lower, so they stand on a plinth.
-    box("dressed", -30.12, -12, -2.2, 0, -0.32, 9.12);
+    box("dressed", -30.12, -12, -2.2, 0.01, -0.32, 9.12);
     box("dressed", -16.42, -12, -2.2, 0, 9, 31.12);
     // Earth behind the walls of the garden.
     box("soil", 14.8, 17.6, 0, 3.8, -40, -5.4);

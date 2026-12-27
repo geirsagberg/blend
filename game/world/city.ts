@@ -281,7 +281,7 @@ function layOut() {
   for (const { center, half } of of("terrace").filter((b) => b.half.y === 1)) {
     const [x, y, z] = [center.x, center.y + half.y, center.z + half.z];
     trim("lime", boxAt(x, y - 0.12, z, half.x * 2 - 0.02, 1.88, 0.05));
-    trim("limestone", boxAt(x, y, z, half.x * 2, 0.12, 0.16));
+    trim("limestone", boxAt(x, y + 0.01, z, half.x * 2, 0.12, 0.16));
     trim("concrete_dark", boxAt(x, y - 1.85, z + 0.02, half.x * 2 - 0.02, 0.15, 0.06));
     mark(ESTUARY, x - 3.4, y - 0.98, z + 0.025, 2.7, 1.6);
     mark(PATCH, x + 3.6, y - 1.1, z + 0.025, 0.9, 0.7);
@@ -299,7 +299,7 @@ function layOut() {
   for (const { center, half } of of("fence")) {
     const [x, top, z] = [center.x, center.y + half.y, center.z];
     const long = half.z > half.x;
-    trim("net", boxAt(x, top, z, long ? 0.02 : half.x * 2, half.y * 2, long ? half.z * 2 : 0.02));
+    trim("net", boxAt(x, top - 0.01, z, long ? 0.02 : half.x * 2, half.y * 2, long ? half.z * 2 : 0.02));
     for (const down of [0, 1.95, 3.6]) trim("steel", boxAt(x, top - down, z, long ? 0.07 : half.x * 2, 0.07, long ? half.z * 2 : 0.07));
     const posts = Math.round(Math.max(half.x, half.z) / 1.5);
     for (let i = 0; i <= posts; i++) {
@@ -742,7 +742,7 @@ function layOut() {
     const landing = 1.05, tread = (-run / 3 - landing) / steps;
     for (let flight = 0; flight <= 3; flight++) {
       const y = top - rise * flight / 3, z = head - run * flight / 3;
-      trim("slab", boxAt(x, y + .008, z, wide, .1, landing));
+      trim("slab", boxAt(x, y + .014, z, wide, .1, landing));
       if (flight < 3) trim("brick", boxAt(x, y - .092, z, wide - .1, y - .092 - STREET, landing));
       if (flight === 1 || flight === 2) {
         const post = x + (flight === 1 ? -2.05 : 2.05);
@@ -758,7 +758,7 @@ function layOut() {
         trim("slab", boxAt(x, height, at, wide, .1, tread));
         trim("nosing", boxAt(x, height + .005, at + tread / 2, wide, .045, .07));
         const worn = 1.35 + .19 * Math.sin(k * 4 + flight);
-        trim("kerb", boxAt(x, height + .008, at + tread / 2, worn, .038, .076));
+        trim("kerb", boxAt(x, height + .01, at + tread / 2, worn, .04, .08));
         trim("brick", boxAt(x, height - .1, at, wide - .1, height - STREET, tread));
       }
     }
