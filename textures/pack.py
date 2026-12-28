@@ -59,8 +59,8 @@ SKIES = {
 GRADES = {
     "ebb": {"sun": (0.704, 15.4), "up": 9, "average": (0.857, 0.736, 1.347), "shade": (0.8, 0.82, 1.25), "lit": (2.1, 0.95, 0.42), "tint": 0.55, "even": 0.75, "punch": 1.35, "glow": 0.5},
     "lilac": {"sun": (0.579, 3.6), "up": 10, "average": (1.102, 0.689, 1.126), "shade": (1.0, 0.88, 1.2), "lit": (2.4, 0.9, 0.36), "tint": 0.45, "even": 0.7, "punch": 1.35, "glow": 1.4},
-    # The sun of this photo is lost in white haze, so the game's stands to the right of it, over the blue.
-    "spray": {"sun": (0.943, 12), "up": 12, "average": (0.656, 0.762, 1.504), "shade": (0.5, 0.8, 1.5), "lit": (1.7, 0.95, 0.45), "tint": 1.25, "even": 1, "punch": 1.8, "glow": 0, "halo": 1},
+    # Bring the photo's bright opening down to the game's sun height, without painting a separate halo elsewhere.
+    "spray": {"sun": (0.603, 16.4), "up": 12, "average": (0.656, 0.762, 1.504), "shade": (0.5, 0.8, 1.5), "lit": (1.7, 0.95, 0.45), "tint": 1.25, "even": 1, "punch": 1.8, "glow": 0, "halo": 0},
 }
 # The brightest light a sky can hold. The sun itself is a lamp in the game.
 SKY_RANGE = 8.0

@@ -14,7 +14,7 @@ import { RAIN_LAYER, THICK_LAYER, view } from "./drift";
 import { FOLIAGE_LAYER, LATE_LAYER, shared, texture } from "./paint";
 import { createRain } from "./rain";
 import { ROOFS, mapHeights } from "./roofs";
-import { type Mood, WEATHERS, type Weather, type WeatherName, between } from "./weather";
+import { type Mood, WEATHERS, type Weather, type WeatherName, between, skyTurn } from "./weather";
 
 const FULLSCREEN = /* glsl */ `out vec2 vUv; void main() { vUv = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }`;
 const pass = (fragmentShader: string, uniforms: Record<string, THREE.IUniform>) =>
@@ -435,9 +435,10 @@ export class Painter {
     this.exposure = weather.exposure * (mood?.exposure ?? 1);
 
     shared.uBlend.value = blend;
-    const hang = ({ sky, turn, drama, skyColor, skyPower }: Weather, picture: THREE.IUniform, shape: THREE.IUniform, color: THREE.IUniform) => {
+    const hang = (weather: Weather, picture: THREE.IUniform, shape: THREE.IUniform, color: THREE.IUniform) => {
+      const { sky, drama, skyColor, skyPower } = weather;
       picture.value = texture(`sky-${sky}`, false);
-      shape.value.set(turn, drama * (mood?.drama ?? 1));
+      shape.value.set(skyTurn(weather), drama * (mood?.drama ?? 1));
       color.value.fromArray(skyColor).multiplyScalar(skyPower);
       if (mood) color.value.multiply(tint.fromArray(mood.sky));
     };
