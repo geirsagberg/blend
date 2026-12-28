@@ -21,7 +21,7 @@ from mathutils import Vector as V
 from mathutils.geometry import tessellate_polygon
 
 HERE = Path(__file__).parent
-NAMES = {"none": "none", "a": "a-backstage", "b": "b-lido", "c": "c-mirror"}
+NAMES = {"none": "none", "a": "a-backstage", "b": "b-lido", "c": "c-mirror", "d": "d-court"}
 GROUND, STEAM = -24.0, 14.0
 SUN = V((math.sin(math.radians(52)) * math.cos(math.radians(24)), math.sin(math.radians(24)),
          -math.cos(math.radians(52)) * math.cos(math.radians(24))))
@@ -516,7 +516,7 @@ def plants_and_fans(models):
     turn = Matrix([to_blender(a) for a in ((1, 0, 0), (0, 1, 0), (0, 0, 1))]).transposed().to_4x4()
     for name, places in models.items():
         bpy.ops.object.select_all(action="DESELECT")
-        bpy.ops.import_scene.gltf(filepath=str(HERE / "city-src" / "models" / f"{name}.glb"))
+        bpy.ops.import_scene.gltf(filepath=str(HERE.parents[3] / "models" / f"{name}.glb"))
         found = [o for o in bpy.context.selected_objects if o.type == "MESH"]
         for o in found:
             o.data.transform(o.matrix_world)
@@ -728,8 +728,7 @@ def paint_frame():
     box(-7.4, -5.6, 40, 40.9, -29, -26)
 
 
-def rope_walk():
-    z0, z1 = 30, -45
+def rope_walk(z0=30, z1=-45):
     box(6.6, 11.4, 43.2, 43.5, z1, z0)
     box(10.8, 11, 40, 41.1, z1, z0)
     box(10.8, 11, 42.6, 43.199, z1, z0)
@@ -742,7 +741,7 @@ def rope_walk():
         cyl((x, 41.05, z0 - 2), (x, 41.05, z1 + 3), 0.06, n=8)
     box(8.2, 10.2, 40, 41.6, z0 - 2, z0 - 1.2, "steel")
     box(8.2, 10.2, 40, 41.5, z1 + 2, z1 + 3, "steel")
-    for i in range(9):
+    for i in range(round((z0 - z1 - 12) / 7) + 1):
         z = z0 - 9 - 7 * i
         beam((8.2, 40.95, z), (10.2, 40.95, z), 0.12)
         for x in (8.3, 10.1):
@@ -970,16 +969,7 @@ def option_c():
     crown(-43)
     hall_with_shaft(well)
     ring_beams()
-    ring(cx, cz, 8.0, 8.5, 40, 40.3)
-    n = 40
-    rim = [V((cx + 8.25 * math.cos(2 * math.pi * i / n), 40.3, cz + 8.25 * math.sin(2 * math.pi * i / n))) for i in range(n + 1)]
-    for i in range(n):
-        beam(rim[i], rim[i] + UP * 0.8, 0.08)
-        for h in (0.27, 0.53):
-            beam(rim[i] + UP * h, rim[i + 1] + UP * h, 0.05)
-    ring(cx, cz, 8.15, 8.35, 41.02, 41.1, "steel")
-    for r in (9.7, 10.3):
-        ring(cx, cz, r - 0.06, r + 0.06, 40, 40.12, "steel", 64)
+    well_rim()
     for i in range(12):
         heliostat(math.radians(15 + 30 * i))
     for x in (-8, -4, 4, 8):
@@ -1008,6 +998,20 @@ def option_c():
     person(-6, 40, 14, 1.2)
     person(2, 41, -52, 0.2)
     person(-10.2, 56.8, -25.6, 2.4)
+
+
+def well_rim():
+    cx, cz = WELL
+    ring(cx, cz, 8.0, 8.5, 40, 40.3)
+    n = 40
+    rim = [V((cx + 8.25 * math.cos(2 * math.pi * i / n), 40.3, cz + 8.25 * math.sin(2 * math.pi * i / n))) for i in range(n + 1)]
+    for i in range(n):
+        beam(rim[i], rim[i] + UP * 0.8, 0.08)
+        for h in (0.27, 0.53):
+            beam(rim[i] + UP * h, rim[i + 1] + UP * h, 0.05)
+    ring(cx, cz, 8.15, 8.35, 41.02, 41.1, "steel")
+    for r in (9.7, 10.3):
+        ring(cx, cz, r - 0.06, r + 0.06, 40, 40.12, "steel", 64)
 
 
 def hall_with_shaft(well):
@@ -1101,6 +1105,133 @@ def keepers_tower():
     door(cx + r, 40, cz - 0.6, "+x")
 
 
+# ---------------------------------------------------------------- D. Mirror court with workshops: C, with A's trades along the edges
+
+def option_d():
+    cx, cz = WELL
+    well = circle(cx, cz, 8)
+    middle_deck([well])
+    middle_arcade(no_cross=(-8,))
+    crown(-43)
+    hall_with_shaft(well)
+    ring_beams()
+    well_rim()
+    # Two arcs of mirrors, east and west, so the stage stays in sight down the middle.
+    for i in (0, 1, 4, 5, 6, 7, 10, 11):
+        heliostat(math.radians(15 + 30 * i))
+    keepers_tower()
+    puppet_shops()
+    workshop(-12.9, -4.6, 19.6, -1.6, 48.4)
+    rope_walk(31, 1)
+    # The lane: carts and crates up to the rope walk's roof, battens across the way.
+    cart(5.2, 40, 17, 0.1)
+    crate(5.8, 40, 13.6, 1.4, 1.05, 1.4)
+    crate(5.8, 40, 12.1, 1.4, 1.05, 1.4)
+    crate(5.8, 41.08, 12.1, 1.3, 1.0, 1.3)
+    for z in (2.6, 4.2):
+        for x in (0.4, 3.0):
+            box(x - 0.15, x + 0.15, 40, 40.25, z - 0.3, z + 0.3)
+    box(-0.1, 3.6, 40.25, 40.95, 2.7, 4.1)
+    for x, z in ((6.1, 24.5), (5.9, 7.5)):
+        coil(x, 40, z)
+        coil(x - 0.1, 40, z - 1.5, 0.5, 4)
+    for x, z, h in ((-3.6, 14.5, 1.2), (-3.7, 13.1, 0.9), (-3.4, 0.6, 1.0)):
+        crate(x, 40, z, 1.2, h, 1.2)
+    for z, w, h in ((16.2, 2.6, 4.6), (5.0, 2.8, 5.2)):  # painted flats lean on the workshop
+        foot, head = V((-3.6, 40.03, z)), V((-4.55, 40 + h, z))
+        beam(foot, head, w, 0.08, "clay")
+    # The court: open around the well, shade at the seaward end.
+    for x in (-8, -3.5, 3.5, 8):
+        planter(x, 40, -38)
+    for s in (-1, 1):
+        bench(s * 7.5, 40, -25, length=2.4)
+    pergola(10.3, 12.3, -27, -42, 40)
+    railing((12.9, 40, 33.9), (12.9, 40, -43))
+    railing((12.9, 41, -46), (12.9, 41, -59))
+    railing((-12.9, 41, -46), (-12.9, 41, -59))
+    railing((-12.9, 40, 35.9), (-12.9, 40, 19.8))
+    railing((-12.9, 40, -1.8), (-12.9, 40, -24.6))
+    railing((-12.9, 40, -31.4), (-12.9, 40, -43))
+    railing((0.1, 40, 33.9), (12.9, 40, 33.9))
+    person(1.6, 40, 17, 0.1, 0.3)
+    person(-2.6, 40, 9, 2.0)
+    person(4.4, 40, 22, 3.0)
+    person(9.6, 40, -12, 4.7)
+    person(-2.2, 40, -23.5, 0.3, 0.05)
+    person(2, 41, -52, 0.2)
+    person(-10.2, 56.8, -25.6, 2.4)
+    person(-7.0, 48.4, 8.0, 1.57)
+
+
+def workshop(x0, x1, z0, z1, eave, tooth=7.0):
+    """Two floors of brick workshops along the lane at x1, under a saw-tooth roof whose glazing looks inland, away from the sun."""
+    teeth = max(1, round((z0 - z1) / tooth))
+    tooth = (z0 - z1) / teeth
+    top = []
+    for i in range(teeth):
+        z = z0 - tooth * i
+        top += [(z, eave), (z - 0.8, eave + 3.0)]
+    top.append((z1, eave))
+    # The lane front: a wide door for flats, two small doors, two rows of tall windows.
+    big = (11.2, 6.2)
+    holes = [rect(big[1], big[0], 40.001, 45.5)]
+    n = teeth * 3
+    for i in range(n):
+        a = z0 - (z0 - z1) * (i + 0.18) / n
+        b = z0 - (z0 - z1) * (i + 0.82) / n
+        holes.append(rect(b, a, 46.0, 47.7))
+        if not (big[1] - 1.2 < (a + b) / 2 < big[0] + 1.2):
+            holes.append(rect(b, a, 41.0, 43.6))
+    outline = [(z0, 40), (z0, eave), *top[1:], (z1, 40)]
+    extrude("zy", outline, holes, x1 - 0.4, x1)
+    for h in holes[1:]:
+        (b, lo), (a, _), (_, hi), _ = h
+        for k in (0.25, 0.5, 0.75):
+            beam((x1 - 0.2, lo, b + (a - b) * k), (x1 - 0.2, hi, b + (a - b) * k), 0.08)
+        box(x1 - 0.05, x1 + 0.25, lo - 0.18, lo, b - 0.1, a + 0.1)  # sill
+    # Sliding doors, run back along their rail.
+    beam((x1 + 0.35, 45.85, big[1] - 5), (x1 + 0.35, 45.85, big[0]), 0.2, 0.25)
+    box(x1 + 0.27, x1 + 0.43, 40.05, 45.75, big[1] - 4.9, big[1] - 0.1, "steel")
+    for y in (40.3, 43, 45.5):
+        box(x1 + 0.43, x1 + 0.52, y - 0.12, y + 0.12, big[1] - 4.9, big[1] - 0.1, "steel")
+    # Pilasters between the bays, and a string course at the upper floor.
+    for i in range(n + 1):
+        z = min(max(z0 - (z0 - z1) * i / n, z1 + 0.3), z0 - 0.3)
+        box(x1, x1 + 0.3, 40, eave, z - 0.3, z + 0.3)
+    box(x1, x1 + 0.22, 44.9, 45.2, z1, z0)
+    box(x1, x1 + 0.3, eave - 0.4, eave, z1, z0)
+    # Back wall on the deck edge, and the gables.
+    extrude("zy", outline, [rect(z0 - (z0 - z1) * (i + 0.7) / n, z0 - (z0 - z1) * (i + 0.3) / n, 46, 47.5) for i in range(n)], x0, x0 + 0.4)
+    extrude("xy", rect(x0, x1, 40, eave + 3.0), [rect(x0 + 2.5, x1 - 2.5, 46, 49.5)], z0 - 0.4, z0)
+    extrude("xy", rect(x0, x1, 40, eave), [rect((x0 + x1) / 2 - 0.5, (x0 + x1) / 2 + 0.5, 40.001, 42.1)], z1, z1 + 0.4)
+    for i in range(teeth):
+        z = z0 - tooth * i
+        ridge = z - 0.8
+        # The slope of each tooth, and the glazed face on its inland side.
+        beam(((x0 + x1) / 2, eave + 3.12, ridge), ((x0 + x1) / 2, eave + 0.12, z - tooth), x1 - x0 + 0.5, 0.22, "clay")
+        for k in range(7):
+            x = x0 + 0.3 + (x1 - x0 - 0.6) * k / 6
+            beam((x, eave, z), (x, eave + 3.0, ridge), 0.12)
+        beam((x0, eave + 1.5, z - 0.4), (x1, eave + 1.5, z - 0.4), 0.12)
+    # The hoist beam over the big door: a high catch from the lane.
+    hz = (big[0] + big[1]) / 2
+    beam((x1 - 1.4, eave + 1.2, hz), (x1 + 4.6, eave + 1.2, hz), 0.35, 0.5)
+    beam((x1 - 1.1, eave + 3.4, hz), (x1 + 3.6, eave + 1.4, hz), 0.18)
+    beam((x1 + 3.6, eave + 1.0, hz), (x1 + 3.6, eave - 2.2, hz), 0.06)
+    box(x1 + 3.35, x1 + 3.85, eave - 2.8, eave - 2.2, hz - 0.25, hz + 0.25, "steel")
+    # An outside stair on the seaward gable, up to a gallery and the roof.
+    stair((x0 + 1.2, 40, z1 - 5.6), (x0 + 1.2, 44.4, z1 - 0.9), 1.1, rails=(1,))
+    box(x0 + 0.1, x1 - 0.1, 44.2, 44.4, z1 - 1.6, z1)
+    railing((x0 + 2.0, 44.4, z1 - 1.55), (x1 - 0.15, 44.4, z1 - 1.55), (x1 - 0.15, 44.4, z1))
+    for x in (x0 + 0.3, x1 - 0.3):
+        beam((x, 40, z1 - 1.4), (x, 44.2, z1 - 1.4), 0.2)
+    for y in range(45, int(eave) + 1):  # an iron ladder from the gallery to the roof
+        beam((x1 - 1.3, y, z1 - 0.1), (x1 - 0.7, y, z1 - 0.1), 0.04)
+    for x in (x1 - 1.3, x1 - 0.7):
+        beam((x, 44.4, z1 - 0.1), (x, eave + 1.0, z1 - 0.1), 0.06)
+    door(x1 - 1.5, 44.4, z1, "-z", 0.9)
+
+
 # ---------------------------------------------------------------- picture
 
 VIEWS = {
@@ -1108,6 +1239,8 @@ VIEWS = {
     "air": {"at": (40, 75, 40), "look": (0, 38, -40)},
     "side": {"at": (-42, 24, 34), "look": (-2, 27, -30)},  # the arches, from the west
     "under": {"at": (-6, -22.3, -12), "pitch": 1.3},
+    "court": {"at": (2, 41.7, 3), "look": (-1, 42.5, -30)},  # out of the lane, onto the well
+    "lane": {"at": (1.5, 41.7, 1), "look": (-2.5, 44.5, 25)},  # back up the lane, the workshops on the right
 }
 
 
@@ -1197,7 +1330,7 @@ def main():
     for o in list(bpy.data.objects):
         bpy.data.objects.remove(o)
     shared(args.option)
-    {"none": lambda: None, "a": option_a, "b": option_b, "c": option_c}[args.option]()
+    {"none": lambda: None, "a": option_a, "b": option_b, "c": option_c, "d": option_d}[args.option]()
     picture(args.option, args.view, args.scale, args.samples)
 
 
