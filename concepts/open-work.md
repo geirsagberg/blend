@@ -8,10 +8,9 @@ Nothing.
 
 ## Next
 
-1. **Low vaults** can take Pim through a railing, for instance diagonally at the 2 m step on the third terrace. Give them the check that climbs have (`climbTo` in `player.ts`). The scripts that try every climb in the city are in `~/Movies/Blend/kept-from-temp/climb-count` on the Mac mini.
-2. **A simple test for surfaces that share a plane.** Every overlap of 0.25 m² or more that has been found is fixed. The test on `shared-planes` found them, but it is 300 dense lines, misses pairs of very large triangles and adds up small patches that have nothing to do with each other. Write a shorter one, or do without.
-3. **Do reviewers see what Geir sees?** Give a reviewer 14 spots he has reported and 14 he hasn’t, once with today’s brief and once asking only for faults.
-4. Rows Geir has prioritized in [the quality table](quality.md), then the worst flaw anyone can find.
+1. **A simple test for surfaces that share a plane.** Every overlap of 0.25 m² or more that has been found is fixed. The test on `shared-planes` found them, but it is 300 dense lines, misses pairs of very large triangles and adds up small patches that have nothing to do with each other. Write a shorter one, or do without.
+2. **Do reviewers see what Geir sees?** Give a reviewer 14 spots he has reported and 14 he hasn’t, once with today’s brief and once asking only for faults.
+3. Rows Geir has prioritized in [the quality table](quality.md), then the worst flaw anyone can find.
 
 ## Waiting
 
