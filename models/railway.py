@@ -273,6 +273,13 @@ def shaft():
     for k in range(18):
         z = 8.3 + k * 0.32
         part.tube(rounded_path([(-0.2, 1.1, z), (-0.2, 0.97, z), (0.2, 0.97, z), (0.2, 1.1, z)], 0.03, 2), 0.014, "sleeper_iron", 5)
+    # A beam across the mouth, for hoisting whatever comes down the shaft. It has the same golden foot as the hoist, at the same height.
+    low, high = 7.68, 7.82
+    part.tube([(-1.3, 0, low), (1.3, 0, low)], 0.12, "rail", 10)
+    part.box((0, 0, (low + high) / 2), (2.6, 0.03, high - low - 0.02), "sleeper_iron")
+    slab(part, (0, 0, high - 0.01), (2.6, 0.15, 0.025), "sleeper_iron", 0.005)
+    for s in (-1, 1):
+        slab(part, (s * 1.3, 0, (low + high) / 2 - 0.01), (0.05, 0.4, 0.36), "girder", 0.012)
     floor(part)
     along_walls(part)
     return part.build()

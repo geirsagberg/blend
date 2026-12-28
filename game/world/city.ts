@@ -700,6 +700,8 @@ function layOut() {
       if (i === 0 && MOUTHS.some(({ at }) => at.distanceTo(a) < 2)) place("tunnel-end-back", upright);
       if (i === count - 1 && MOUTHS.some(({ at }) => at.distanceTo(b) < 2)) place("tunnel-end", ring.clone().setPosition(b));
       place(kind, ring.scale(new Vector3(1, 1, a.distanceTo(b) / 3)).setPosition(middle));
+      // A beam crosses the mouth of the shaft, where Pom can hold on.
+      if (airy) hold(...[-1.2, 1.2].map((x) => new Vector3(x, 7.68, 0).applyMatrix4(ring)));
       if (i % 4 === 0) place("tunnel-rib", upright);
       if (i % 5 !== 2) continue;
       place("tunnel-lamp", upright);
