@@ -14,6 +14,15 @@ The painting sets the fidelity the game is built towards. The game only decides 
 
 On Hillside Homes, Seedream 5.5 with the same two references kept the old painting's layout. From a picture with the right layout it kept the low fidelity as well. GPT Image 2.6 Sunburst was richer but busier and flatter, at 127 credits.
 
+## Designing a new place from a block-out
+
+Use this when the place does not exist yet, or when you are rebuilding it. It keeps the scale right without letting the game's look lead.
+
+1. **Block it out in Blender.** [The First Deck's block-out](places/first-deck/blockout/) rebuilds the city in low poly from the game's own data and adds the new design on top. `render.sh` dumps the city and renders the views. Give each option its own function, and render it from the views the game will use.
+2. **Paint with Nano Banana 3** with three references, passed as raw GitHub URLs of pushed files. Image 1 is the block-out, for layout, scale and camera. Image 2 is a painting that shows the content, such as an earlier study of the same idea. Image 3 is a finished painting of another place, for style only, such as Hillside Homes' `wide.webp`. Say which image gives what, that gray boxes are placeholders, and name real materials, trades and objects.
+3. **Paint the other views** with the first finished one as image 2, so that they agree.
+4. **Check the painting against the block-out.** Wrong objects are often in the block-out too, so fix the geometry there and paint again, rather than describing the fix in the prompt.
+
 ## Repainting a scene whose layout is right
 
 In the [four-scene comparison](https://geirsagberg.github.io/blend/compare/), judge the light at full size and the surface up close. Keep the originals’ deep contrast. Remove the rough grain that covers everything equally, but keep wear where rain, feet and hands leave it.
