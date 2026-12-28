@@ -4,7 +4,11 @@ What is in progress, what comes next and what is waiting. Check Git and the runn
 
 ## In progress
 
-- **Repaint the city.** All current place paintings, the ten core paintings and Crosswind. Use Leonardo only. Compare each view with the game at scale, keep the stronger design and correct the geometry in both. Start with the two views of Hillside Homes.
+- 2026-12-28-15-17-05 · Market Street houses — “this building is too high up or needs a stepping facade up. Goes for other buildings as well”
+- 2026-12-28-15-21-58 · Chimneys — “All chimneys should have a swingable ring around”
+- 2026-12-28-15-24-22 · Harbor winding house — “from this side these buildings look very plain and boring”
+- **Repaint the city.** All current place paintings, the ten core paintings and Crosswind. Use Leonardo only. Compare each view with the game at scale, keep the stronger design and correct the geometry in both. Start with the two views of Hillside Homes. Geir on the first pair: “this repaint keeps the low fidelity of the game; blobby trees etc. Concept art should be the absolute wanted high fidelity”. The game decides only layout and scale.
+- **One builder or several?** When the three reports above are published, compare the builders’ logs with a modeled single agent that takes them in turn. Weigh uncached input, cache writes, cache reads and output by their prices.
 
 ## Next
 
