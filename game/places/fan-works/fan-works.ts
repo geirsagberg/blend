@@ -84,13 +84,15 @@ export function sootAt(local: Vector3, world: Vector3) {
   const edge = smoothstep(inside(world.x, world.z), 2, 24);
   return Math.min(1, Math.max(nearMouth * 0.72 * crestClear, rim * 0.98 * (1 - 0.45 * smoothstep(local.y, 34, 48)), eastCliff, spray) * edge);
 }
-/** Lets the land come down to `ground` along the edge of the place, where the hills take over. Inland it takes a wider stretch, so the slope stays green. */
+/** Lets the land come down to `ground` along the edge of the place, where the hills take over. Inland it takes a wider stretch, so the slope stays green.
+ * The foot of the cliff is not lifted with it: it stays in the sea, so that nobody sees in beneath. */
 function settle(point: Vector3, high: number, wide = 26) {
   const { x, y, z } = at(point.x, point.y, point.z);
   const room = inside(x, z);
   const ours = smoothstep(room, 0, wide);
   const hill = ground(x, z);
-  const height = Math.max(lerp(hill, y, ours), high < 1 ? -60 : hill);
+  const blend = lerp(hill, y, ours);
+  const height = high < 1 ? Math.max(lerp(Math.min(y, blend), blend, smoothstep(high, 0, 0.35)), -60) : Math.max(blend, hill);
   return new Vector3(x, room < 0 ? height - 0.2 : height, z);
 }
 export { FACE };
