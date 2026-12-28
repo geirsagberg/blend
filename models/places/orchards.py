@@ -97,32 +97,99 @@ def crown(p, rng, lobes, leaves, fruit, size=.27, fine=False):
                     p.blob(q + Vector((.07 * math.cos(2.4 * k + a), .07 * math.sin(2.4 * k + a), -.045 * k)), (.062, .062, .059), "orchards_fruit", rings=8 if fine else 5, sides=12 if fine else 7)
 
 
-def tree(seed, distance="middle"):
-    """Pruned to a round head 3 m high, on a short scarred trunk. From near it has every leaf, from far none."""
-    p = Part("orchards_tree")
-    rng = random.Random(seed)
+def habit(kind, rng):
+    """How a tree has grown: its trunk and how thick that is, the fork, and the lobes of its crown."""
     rand = rng.uniform
+    ring = lambda count, near, far, low, high, small, big, start=0: [
+        (Vector((r * math.cos(a), r * math.sin(a), rand(low, high))), rand(small, big))
+        for a, r in ((start + i * math.tau / count + rand(-.25, .25), rand(near, far)) for i in range(count))]
+    if kind == 1:
+        # Opened up like a bowl, so that light gets into the middle. The limbs part low.
+        fork = Vector((rand(-.06, .06), rand(-.06, .06), .5))
+        return bezier((0, 0, -.1), (.05, .05, .15), (0, 0, .35), fork, 4), 1.25, fork, ring(6, .92, 1.12, 1.3, 1.85, .46, .62)
+    if kind == 2:
+        # Never topped. It has grown tall and leans, and lost its lowest limbs on one side.
+        fork = Vector((.3, .1, 1.15))
+        lobes = [(Vector((.5, .15, 2.95)), .5), (Vector((.42, .05, 2.4)), .66)] + ring(3, .5, .66, 1.75, 2.1, .5, .62, .5)
+        return bezier((0, 0, -.1), (-.1, 0, .35), (.1, .1, .8), fork, 5), 1, fork, [(c + Vector((.28, .08, 0)) * (c.z < 2.3), r) for c, r in lobes]
+    if kind == 3:
+        # Planted a year or two ago.
+        fork = Vector((.02, 0, .95))
+        return bezier((0, 0, -.1), (.02, 0, .3), (-.02, 0, .6), fork, 4), .3, fork, [(Vector((.02, 0, 1.5)), .34), (Vector((.16, .1, 1.22)), .27), (Vector((-.16, -.05, 1.18)), .25)]
+    if kind == 4:
+        # An old one that was cut back hard and has started over, more on one side than on the other.
+        fork = Vector((-.05, .05, .8))
+        return bezier((0, 0, -.1), (.12, 0, .2), (-.12, .1, .5), fork, 4), 1.35, fork, [(Vector((-.7, .3, 1.5)), .62), (Vector((-.4, -.45, 1.95)), .58), (Vector((.1, .5, 1.8)), .54), (Vector((.72, -.25, 1.4)), .46)]
+    # Pruned to a round head 3 m high.
     fork = Vector((rand(-.1, .1), rand(-.1, .1), .72))
     trunk = bezier((0, 0, -.1), (rand(-.15, .15), .1, .2), (-.1, rand(-.1, .1), .5), fork, 4)
-    lobes = [(Vector((rand(-.1, .1), rand(-.1, .1), 2.28)), .72)]
-    for i in range(5):
-        a = i * math.tau / 5 + rand(-.25, .25)
-        r = rand(.62, .82)
-        lobes.append((Vector((r * math.cos(a), r * math.sin(a), rand(1.2, 1.65))), rand(.6, .74)))
-    p.tube(trunk, [.19, .14, .12, .12, .13], "orchards_bark", 8)
+    return trunk, 1, fork, [(Vector((rand(-.1, .1), rand(-.1, .1), 2.28)), .72)] + ring(5, .62, .82, 1.2, 1.65, .6, .74)
+
+
+def tree(kind, distance="middle"):
+    """A citrus tree on a short scarred trunk, in one of the shapes of `habit`. From near it has every leaf, from far none."""
+    p = Part("orchards_tree")
+    rng = random.Random(kind)
+    trunk, stout, fork, lobes = habit(kind, rng)
+    # Smaller crowns have fewer leaves, or they would be denser than the others.
+    full = min(1, sum(r * r for _, r in lobes) / 2.7)
+    girth = [.19, .14, .12, .12, .13]
+    p.tube(trunk, [stout * girth[min(4, i)] for i in range(len(trunk))], "orchards_bark", 8)
+    if kind == 4:
+        # The trunk has healed over in a knot where the limbs were cut.
+        p.blob(fork, (.2, .2, .17), "orchards_bark", bumps=.3, freq=2, seed=3, rings=7, sides=10)
     for c, _ in lobes:
-        p.tube(bezier(fork - Vector((0, 0, .1)), fork + Vector((c.x * .5, c.y * .5, .1)), fork.lerp(c, .6), c, 3), [.085, .065, .045, .02], "orchards_bark", 6, caps=False)
+        limb = min(1.1, stout)
+        p.tube(bezier(fork - Vector((0, 0, .1)), fork + Vector((c.x * .5, c.y * .5, .1)), fork.lerp(c, .6), c, 3), [limb * r for r in (.085, .065, .045, .02)], "orchards_bark", 6, caps=False)
+    if kind == 3:
+        # A stake holds it up against the wind, with a tie of rope.
+        p.tube([(.17, .05, -.1), (.15, .05, 1.25)], .026, "orchards_timber", 6)
+        p.tube([(.17, .07, .82), (.0, .035, .84), (-.04, 0, .84), (.0, -.035, .84), (.17, .02, .82)], .012, "rope", 5)
+    if kind == 4:
+        # Pale ends show where the limbs were sawn off.
+        for x, y, z, r in ((.38, .22, 1.02, .075), (-.02, -.3, 1.16, .065), (.1, .04, 1.22, .085)):
+            end = Vector((x, y, z))
+            p.tube([fork - Vector((0, 0, .12)), fork.lerp(end, .6), end], [r * 1.25, r * 1.05, r], "orchards_bark", 8)
+            out = (end - fork).normalized()
+            p.tube([end, end + out * .006], r * .86, "orchards_timber", 10)
     if distance == "near":
-        for i in range(6):
-            p.at(rz=i * 2.4)
-            p.tube([(.06, 0, .21), (.19, 0, .085), (.35, .08, .052), (.45 + i * .03, .06, .01)], [.09, .07, .043, .014], "orchards_bark", 5, caps=False)
-        p.at()
-        crown(p, rng, lobes, 3600, 38, .25, True)
+        if kind != 3:
+            for i in range(6):
+                p.at(rz=i * 2.4)
+                p.tube([(.06, 0, .21), (.19, 0, .085), (.35, .08, .052), (.45 + i * .03, .06, .01)], [stout * r for r in (.09, .07, .043, .014)], "orchards_bark", 5, caps=False)
+            p.at()
+        crown(p, rng, lobes, 3600 * full, 38 * full if kind != 3 else 3, .25, True)
     elif distance == "middle":
-        crown(p, rng, lobes, 1000, 38, .42)
+        crown(p, rng, lobes, 1000 * full, 38 * full if kind != 3 else 3, .42 if kind != 3 else .3)
     else:
         for c, r in lobes:
             p.blob(c, (r * .85, r * .85, r * .8), "orchards_shade", bumps=.35, freq=2, seed=int(c.x * 50), rings=6, sides=9)
+    return p.build()
+
+
+def stump():
+    """What is left of a tree that was felled, with the sawdust and the hole for the next one beside it."""
+    p = Part("orchards_stump")
+    rim = [(.15 + .025 * math.sin(3 * a) + .012 * math.sin(7 * a), a) for a in (math.tau * i / 18 for i in range(18))]
+    rows = [(1.5, -.05), (1.12, .06), (1, .2), (.96, .23)]
+    verts = [(r * k * math.cos(a), r * k * math.sin(a), z) for k, z in rows for r, a in rim]
+    p.add(verts, [(i * 18 + j, i * 18 + (j + 1) % 18, i * 18 + 18 + (j + 1) % 18, i * 18 + 18 + j) for i in range(3) for j in range(18)], "orchards_bark", True)
+    p.add(verts[-18:], [tuple(range(18))], "orchards_timber")
+    for i in range(5):
+        p.at(rz=i * 2.4)
+        p.tube([(.1, 0, .12), (.24, 0, .05), (.42 + .04 * i, .07, -.02)], [.075, .05, .015], "orchards_bark", 5, caps=False)
+    p.at()
+    # Earth thrown up around a hole, and a spade left in it.
+    for i in range(15):
+        a = i * math.tau / 15
+        r = .1 + .035 * math.sin(i * 2.7)
+        p.blob((.02 + .34 * math.cos(a), .78 + .3 * math.sin(a), 0), (r * 1.4, r * 1.2, r), "orchards_soil", bumps=.4, freq=2, seed=i, rings=5, sides=8)
+    p.tube([(0, .78, .015), (0, .78, .02)], .27, "orchards_shade", 14)
+    p.beam((.36, .95, .1), (.52, 1.0, .98), .035, "orchards_timber")
+    p.beam((.45, 1.06, .98), (.59, .94, .98), .035, "orchards_timber")
+    p.at(.35, .945, .02, rz=.3, ry=.18)
+    p.box((0, 0, .06), (.02, .2, .3), "orchards_steel")
+    p.at()
     return p.build()
 
 
@@ -487,7 +554,8 @@ MODELS = {
     "orchards-post": post,
     "orchards-rail": rail,
     "orchards-vine": vine,
-    **{f"orchards-tree-{i}": partial(tree, i) for i in range(3)},
-    **{f"orchards-tree-near-{i}": partial(tree, i, "near") for i in range(3)},
+    "orchards-stump": stump,
+    **{f"orchards-tree-{i}": partial(tree, i) for i in range(5)},
+    **{f"orchards-tree-near-{i}": partial(tree, i, "near") for i in range(5)},
     "orchards-tree-far": partial(tree, 0, "far"),
 }

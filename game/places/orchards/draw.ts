@@ -151,7 +151,7 @@ export async function drawOrchards(): Promise<Drawing> {
     } };
   };
   const carrier = await copies("orchards-carrier", [new Matrix4()], new Sphere(feeder(.5), 14));
-  const groves = await Promise.all([0, 1, 2].map(async kind => {
+  const groves = await Promise.all([0, 1, 2, 3, 4].map(async kind => {
     const spots = [...trees, ...pots].filter(tree => tree.kind === kind).map(matrixAt);
     const [tree, near] = await Promise.all([copies(`orchards-tree-${kind}`, spots), copies(`orchards-tree-near-${kind}`, spots)]);
     return { spots, tree, near, shapes: near.meshes, close: [] as Matrix4[] };

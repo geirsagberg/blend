@@ -19,21 +19,31 @@ export const feeder = (t: number, side = 0) =>
 
 /** The way out to the nursery of Graft Quay, once that is built: a gate in the north rail. Its trunk stands where the house at `foot` was. */
 export const GATE = { x: -94.5, wide: 4, foot: [-95, -54] };
+/** The beds: x, z and length. Some were cut short or in two for a way through, and no two rows end level. */
 const beds = [
   [-76.7, 13.3, 7.8],
-  [-82, 11.9, 11], [-86, 15.1, 5.6], [-91, 15, 8], [-96, 15, 8], [-101, 15, 8],
-  [-106, 6, 24], [-87, -13.2, 10.6], [-82, -13.2, 10.6], [-77, -13.2, 10.6],
-  [-92, -13, 12], [-97, -13, 12], [-106, -10, 8],
+  [-82, 11.9, 11], [-86, 15.1, 5.6], [-91, 14.1, 6.2], [-96, 15, 8], [-101.3, 15.8, 6.4],
+  [-106, 12.9, 10.2], [-106, 0, 11.4], [-87, -13.2, 10.6], [-82, -13.2, 10.6], [-77.3, -12.1, 8.4],
+  [-92, -13, 12], [-97, -13, 12], [-106, -11.2, 5.6],
 ];
 const roll = random(49);
 const spill = random(61);
-export const trees = beds.flatMap(([x, z, length], row) => {
-  const count = Math.round(length / 2.15);
-  return Array.from({ length: count }, (_, i) => ({
-    x: x + .4 * (roll() - .5), y: 40.67, z: z + length * ((i + .5) / count - .5),
-    turn: roll() * 6.28, scale: (row ? .89 : .74) + roll() * .2, kind: (i + row) % 3,
-  }));
+/** The shapes a tree can have, in `habit` in `models/places/orchards.py`. */
+const [ROUND, OPEN, TALL, YOUNG, CUT] = [0, 1, 2, 3, 4];
+/** What stands in a place in a row: mostly round trees, and never the same odd one twice in a row. */
+const stands: { x: number; y: number; z: number; turn: number; scale: number; kind: number; felled: boolean }[] = [];
+beds.forEach(([x, z, length], row) => {
+  const count = Math.round(length / 2);
+  for (let i = 0, last = -1; i < count; i++) {
+    const chance = roll();
+    let kind = chance < .4 ? ROUND : chance < .64 ? OPEN : chance < .8 ? TALL : chance < .9 ? YOUNG : CUT;
+    if (kind === last) kind = kind === ROUND ? OPEN : ROUND;
+    const felled = row > 0 && kind !== YOUNG && last !== YOUNG && roll() < .07;
+    stands.push({ x: x + .4 * (roll() - .5), y: 40.67, z: z + length * ((i + .5 + .36 * (roll() - .5)) / count - .5), turn: roll() * 6.28, scale: (row ? .89 : .74) + roll() * .24, kind, felled });
+    last = felled ? YOUNG : kind;
+  }
 });
+export const trees = stands.filter(({ felled }) => !felled);
 
 const shed = [
   part("wood", -2.75, 2, 4.5, 6.5, 4, .2), part("wood", 4.75, 2, 4.5, 2.5, 4, .2),
@@ -277,6 +287,7 @@ export const orchards: Place = {
       for (const z of [-17.8, -13, -8.4]) trim("orchards_timber", boxAt(x - .74, 42.47, z, .074, 1.8, .074));
       for (const y of [41.3, 41.83, 42.38]) trim("orchards_steel", boxAt(x - .74, y, -13.1, .017, .017, 9.45));
     }
+    for (const { felled, ...spot } of stands) if (felled) put("orchards-stump", { ...spot, turn: spot.z > 0 ? 0 : Math.PI, scale: 1 });
     for (const tree of trees) solid.push(part("wood", 0, .75, 0, .24, 1.5, .24)(matrixAt(tree)));
 
     put("orchards-shed", { x: -79, y: 40, z: .5 });

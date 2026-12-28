@@ -9,7 +9,7 @@ const facing = (dx: number, dz: number) => Math.atan2(-dx, -dz);
 
 export const orchards: Tour = {
   start: [-44, 33, -27],
-  length: 10,
+  length: 11,
   createBot() {
     let next = 1;
     let yaw = 0;
