@@ -158,7 +158,7 @@ def bore(y, b, grow=0.0):
 def lining(part, holes=()):
     """Stone up to the hip, and brick over that."""
     skin = Skin(part, bore, 1)
-    half = RING / 2 + 0.02
+    half = RING / 2
     for low, high, mat in ((0, STONE, "tunnel_stone"), (STONE, AROUND - STONE, "tunnel_brick"), (AROUND - STONE, AROUND, "tunnel_stone")):
         cut = [hole for hole in holes if low < sum(b for _, b in hole) / len(hole) < high]
         skin.sheet([(-half, low), (half, low), (half, high), (-half, high)], cut, mat, 0, (3.04, 0.36))
@@ -222,10 +222,13 @@ def niche():
     base = AROUND - (0.56 - FOOT)
     hole = [(-a, base - z) for a, z in rounded(0, 1.02, 1.5, 2.04, (0.02, 0.74), 7)][::-1]
     skin = Skin(part, bore, 1)
-    half, top = RING / 2 + 0.02, AROUND - 4.4
+    half, top, hip = RING / 2, AROUND - 4.4, AROUND - STONE
     skin.sheet([(-half, 0), (half, 0), (half, STONE), (-half, STONE)], [], "tunnel_stone", 0, (3.04, 0.36))
     skin.sheet([(-half, STONE), (half, STONE), (half, top), (-half, top)], [], "tunnel_brick", 0, (3.04, 0.36))
-    skin.sheet([(-half, top), (half, top), (half, AROUND), (-half, AROUND)], [hole], "tunnel_brick", 0, (0.5, 0.36))
+    # The stone runs on to the niche at the height it has in the rings beside it.
+    over, under = [sorted((p for p in hole if keep(p[1])), key=lambda p: math.atan2(p[0], hip - p[1])) for keep in (lambda b: b < hip, lambda b: b > hip)]
+    skin.sheet([(-half, top), (half, top), (half, hip), (0.75, hip), *over[::-1], (-0.75, hip), (-half, hip)], [], "tunnel_brick", 0, (0.5, 0.36))
+    skin.sheet([(-half, hip), (-0.75, hip), *sorted(under), (0.75, hip), (half, hip), (half, AROUND), (-half, AROUND)], [], "tunnel_stone", 0, (0.5, 0.36))
     skin.strip(hole, 0, hole, -0.75, "tunnel_lime")
     skin.sheet(hole, [], "tunnel_lime", -0.75, (0.5, 0.5))
     # Dressed stones around it, a bench, and a telephone in its box.
@@ -346,9 +349,12 @@ def mouth():
     face = Skin(part, lambda a, b: (a, 0.5, b), -1)
     whole = [(-5.6, -3), (-WIDE, -3.0), *[(x, z) for x, _, z in (bore(0, AROUND * i / 48) for i in range(49))], (WIDE, -3.0), (5.6, -3), (5.6, 9.7), (-5.6, 9.7)]
     face.sheet(whole, [], "tunnel_stone", 0, (0.6, 0.6))
-    # The edge of the lining, and the sides of the wall.
+    # The edge of the lining covers the end of the brick, and lies clear of it. Then the sides of the wall.
     skin = Skin(part, bore, 1)
-    skin.sheet([(-0.05, 0), (0.5, 0), (0.5, AROUND), (-0.05, AROUND)], [], "tunnel_stone", 0, (0.55, 0.36))
+    skin.sheet([(-0.05, 0), (0.5, 0), (0.5, AROUND), (-0.05, AROUND)], [], "tunnel_stone", 0.02, (0.55, 0.36))
+    for a, way in ((-0.05, 1), (0.5, -1)):
+        edge = [(a, AROUND * i / 48) for i in range(49)][::way]
+        skin.strip(edge, 0.0, edge, 0.02, "tunnel_stone", closed=False)
     for s in (-1, 1):
         part.add([(s * 5.6, 0.5, -3), (s * 5.6, -3.2, -3), (s * 5.6, -3.2, 9.7), (s * 5.6, 0.5, 9.7)], [(0, 1, 2, 3)[::s]], "tunnel_stone", False, [(0, 0), (3.7, 0), (3.7, 12.7), (0, 12.7)])
     slab(part, (0, 0.1, -1.7), (2 * WIDE + 0.1, 1.0, 2.7), "tunnel_block", 0.05)

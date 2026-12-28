@@ -292,9 +292,9 @@ const COLOR = /* glsl */ `
     if (fleck >= farPlant) discard;
   #endif
 #endif
-#ifdef DUG // the land makes way for the mouths of the tunnels
+#ifdef DUG // the land makes way for the mouths of the tunnels, and for the niches behind their walls
   ${TUNNEL_ENDS.map(({ at, out }) => `{ vec3 p = vWorld - vec3(${digits(at.x, at.y, at.z)}); float a = dot(p.xz, vec2(${digits(out.x, out.z)}));
-    if (abs(a) < 9. && p.y > -.5 && length(vec2(dot(p.xz, vec2(${digits(-out.z, out.x)})), max(0., p.y - 4.5))) < 3.6) discard; }`).join("\n  ")}
+    if (abs(a) < 9. && p.y > -.5 && length(vec2(dot(p.xz, vec2(${digits(-out.z, out.x)})), max(0., p.y - 4.5))) < (a < 0. && p.y < 3. ? 4.4 : 3.6)) discard; }`).join("\n  ")}
 #endif
 vec3 worldFlat = normalize(inverseTransformDirection(normalize(vNormal) * (FRONT_ ? 1. : -1.), viewMatrix));
 #ifdef OWN_SPACE
