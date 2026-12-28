@@ -69,11 +69,14 @@ const lowerTurn = new Quaternion().setFromAxisAngle(up, bearing - LOWER.turn);
 export const lower = (along: number, y = 0, across = 0) => new Vector3(along, y, across).applyQuaternion(lowerTurn).add(at(LOWER.x, LOWER.y, LOWER.z));
 /** The gallery outside, from the mouth along the cliff. */
 export const CLIFF_WALK = Array.from({ length: 16 }, (_, i): Spot => [27.3 + i * 4, -7, cliffAt(27.3 + i * 4) + 1.9]);
+/** Strong lamps beside the three arms of the bearing, for the crew that greases it. */
+export const HUB_LAMPS = [0, 1, 2].map((i) => Math.PI / 2 + 0.38 + (i * 2 * Math.PI) / 3).map((a): Spot => [4.3 * Math.cos(a), 4.3 * Math.sin(a) - 0.3, 5.85]);
 /** Everything that has a caged lamp, measured from the shaft. The models hang them there. */
 export const LAMPS: Spot[] = [
   [29.1, -4.75, 27], [29.1, -4.75, 21], [29.1, -4.75, 16.4], [29.1, -4.75, 11], [29.1, -4.75, 6.4],
   [35.1, -4.75, 7.4], [35.1, -4.75, 1.4], [35.1, -4.75, -4.6],
   [24.2, -16.3, 14], [23.9, -16.3, 21],
+  ...HUB_LAMPS,
   ...CLIFF_WALK.filter((_, i) => i % 2).map(([x, y, z]): Spot => [x, y + 2.2, z - 1.15]),
 ];
 

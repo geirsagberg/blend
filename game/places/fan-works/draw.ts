@@ -7,7 +7,7 @@ import { load } from "../../world/models";
 import { seaShape } from "../../world/sea";
 import type { Drawing } from "../place";
 import { bearing, shaft } from "../../world/level";
-import { FACE, HEADLAND, LAMPS, SEA, headland } from "./fan-works";
+import { FACE, HEADLAND, HUB_LAMPS, LAMPS, SEA, headland } from "./fan-works";
 
 /** What the mist, the sea and the steel share. All of it is measured from the shaft, and positive z points out of the duct. */
 const CHAMBER = /* glsl */ `
@@ -58,7 +58,7 @@ in vec3 p, n, local;
 layout(location = 0) out vec4 color;
 layout(location = 1) out vec4 data;
 uniform float polish, uFill;
-uniform vec3 tone, uLampAt[${LAMPS.length}], uAirLight;
+uniform vec3 tone, uAirLight; uniform vec4 uLampAt[${LAMPS.length}];
 uniform sampler2D paintMap, rustMap;
 
 void main() {
@@ -270,10 +270,10 @@ void main() {
     c += base * vec3(1., .92, .82) * (.9 * exp(-turn_ * turn_ * 1.6) + .08) * smoothstep(-2., -14., p.z) * (.45 + 1.1 * abs(N.z)) * 1.5;
   #endif
   for (int i = 0; i < ${LAMPS.length}; i++) {
-    vec3 to = uLampAt[i] - p; float d2 = dot(to, to);
+    vec3 to = uLampAt[i].xyz - p; float d2 = dot(to, to);
     if (d2 > 90.) continue;
     float fall = pow(1. - d2 / 90., 2.), at_ = max(0., dot(N, normalize(to)));
-    c += vec3(1., .60, .24) * fall * smoothstep(.02, .12, d2) * (base * (6. * at_ + 1.) + gloss * .10 * pow(max(0., dot(R, normalize(to))), 24.) * fleck) / (.35 + d2);
+    c += uLampAt[i].w * vec3(1., .60, .24) * fall * smoothstep(.02, .12, d2) * (base * (6. * at_ + 1.) + gloss * .10 * pow(max(0., dot(R, normalize(to))), 24.) * fleck) / (.35 + d2);
   }
   #ifdef GRATE
     // Wet bars around dark holes. Light runs down them towards the eye.
@@ -289,7 +289,7 @@ void main() {
     c += uAirLight * open * bars * (.05 + .5 * pow(1. - max(0., dot(up_, V)), 4.)) * (.4 + .6 * fleck) * step(.5, N.y);
     c += gold * streak * bars * (.5 + 1.8 * fleck * patchy) * smoothstep(31., 10., p.z) * smoothstep(26., 6., away) * step(.5, N.y);
     for (int i = 0; i < ${LAMPS.length}; i++) {
-      vec3 to = uLampAt[i] - p; if (dot(to, to) > 200.) continue;
+      vec3 to = uLampAt[i].xyz - p; if (dot(to, to) > 200.) continue;
       vec3 h_ = normalize(to) + V; vec2 s = h_.xz / h_.y - up_.xz;
       c += vec3(1., .46, .05) * exp(-dot(s, s) * 60.) * bars * fleck * .55 * step(.5, N.y);
     }
@@ -402,7 +402,7 @@ export async function drawFanWorks(): Promise<Drawing> {
     glslVersion: THREE.GLSL3, vertexShader, fragmentShader, side: THREE.DoubleSide, defines: Object.fromEntries(kinds.map((kind) => [kind, 1])),
     uniforms: {
       ...chamber, uTime: shared.uTime, uFill: shared.uFill, uAirLight: view.uAirLight, polish: { value: polish }, tone: { value: new THREE.Color(tone) },
-      uLampAt: { value: LAMPS.map((spot) => new THREE.Vector3(...spot)) },
+      uLampAt: { value: LAMPS.map((spot) => new THREE.Vector4(...spot, HUB_LAMPS.includes(spot) ? 6 : 1)) },
       paintMap: { value: texture("paint", true) }, rustMap: { value: texture("rust", true) },
     },
   });
@@ -411,6 +411,7 @@ export async function drawFanWorks(): Promise<Drawing> {
     steel: material("#352d27", 0.8), frame: material("#2a2627", 0.6), brass: material("#2c2119", 1.7), zinc: material("#6b645a", 1),
     grating: material("#3b3430", 1, "GRATE"), glaze: material("#8b8272", 1.6), ceramic: material("#fff", 1, "WHITE"), lamp: material("#fff", 1, "LAMP"),
     bolt: material("#4a423b", 1.5), red: material("#4f130c", 1.1), rope: material("#7d6d52", 0.1),
+    fan_tool: material("#3f332b", 1.1), fan_can: material("#2f1812", 0.5), fan_rag: material("#3d352b", 0.1), fan_oil: material("#0c0a09", 2.6),
   };
   const [blade, hub, edge] = [material("#2b2125", 0.5, "ROTOR"), material("#352c2a", 0.8, "ROTOR", "HUB"), material("#54402a", 0.8, "ROTOR", "EDGE")];
   const turning: Record<string, THREE.Material> = { steel: blade, frame: hub, brass: edge };

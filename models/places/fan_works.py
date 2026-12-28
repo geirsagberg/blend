@@ -4,7 +4,7 @@ from random import Random
 
 from kit import PALETTE, Part
 
-PALETTE |= {"fan_plate": "#3a3536", "fan_rib": "#5a5350", "fan_stone": "#6a665f", "fan_wall": "#5a4c3e", "bolt": "#6d655c", "red": "#6d1f16"}
+PALETTE |= {"fan_plate": "#3a3536", "fan_rib": "#5a5350", "fan_stone": "#6a665f", "fan_wall": "#5a4c3e", "bolt": "#6d655c", "red": "#6d1f16", "fan_tool": "#5a4a40", "fan_can": "#5b2a20", "fan_oil": "#141110", "fan_rag": "#5a5044"}
 
 
 def nut(p, at, out, r):
@@ -83,6 +83,8 @@ def rotor():
     return p.build()
 
 
+# One lamp beside each arm of the bearing, as `LAMPS` in the game: across, up and out from the shaft.
+HUB_LAMPS = [(4.3 * cos(a), 4.3 * sin(a) - .3, 5.85) for a in (pi / 2 + .38 + i * tau / 3 for i in range(3))]
 RIBS = (-24, -14, -4.3, 4, 12, 20, 28, 36, 44)
 
 
@@ -118,6 +120,17 @@ def duct():
     p.tube([(0, y, 0) for y in (-5.2, -5.38, -5.42)], [1.62, 1.62, 1.57], "frame", 48, smooth=False)
     p.tube([(0, y, 0) for y in (-5.4, -5.47, -5.5)], [1.08, 1.08, .98], "steel", 48, smooth=False)
     p.tube([(0, -5.48, 0), (0, -5.56, 0)], .3, "zinc", 24)
+    # The rims are rubbed bright by the slings and boots of the crew.
+    for y, r, thick in ((-5.27, 2.23, .03), (-4.98, 2.47, .035), (-5.42, 1.6, .025), (-2.1, 2.66, .05)):
+        ring(p, (0, y, 0), r, thick, "zinc", 6, 64)
+    # Grease is pressed in at a block under the cover, and runs in thin pipes to the edge of the bearing.
+    p.box((0, -5.46, -.82), (.5, .16, .2), "bolt")
+    for i, a in enumerate((-2.35, -1.95, -1.2, -.8)):
+        x = -.18 + i * .12
+        p.tube([(x, -5.5, -.92), (x, -5.56, -1.02), (1.72 * cos(a), -5.5, 1.72 * sin(a)), (2.3 * cos(a), -5.3, 2.3 * sin(a)), (2.68 * cos(a), -4.9, 2.68 * sin(a)), (2.68 * cos(a), -3.4, 2.68 * sin(a))], .026, "brass", 6)
+        p.tube([(x, -5.54, -.78), (x, -5.6, -.78), (x, -5.63, -.78)], [.03, .03, .012], "zinc", 8)
+        for y in (-4.6, -3.6):
+            p.tube([(2.66 * cos(a), y - .05, 2.66 * sin(a)), (2.66 * cos(a), y + .05, 2.66 * sin(a))], .05, "bolt", 6)
     for i in range(10):
         bolt(p, 1.33 * cos(tau * i / 10), 1.33 * sin(tau * i / 10), -5.42, .1)
     for i in range(14):
@@ -144,8 +157,20 @@ def duct():
             for x, z in holes:
                 for s in ((-1, 1) if z else (1,)):
                     bolt(p, x, s * z, -4.78, .15)
+        # Gussets stiffen the joint, and a lamp for the crew hangs beside it. Its cable comes along the beam.
+        for s in (-1, 1):
+            for y0, y1 in ((-4.6, -4.66), (-3.4, -3.34)):
+                corner = [(2.7, s * .58), (5.1, s * .58), (2.45, s * 1.35)]
+                p.add([(x, y, z) for y in (y0, y1) for x, z in corner], [(0, 1, 2), (5, 4, 3), (0, 3, 4, 1), (1, 4, 5, 2), (2, 5, 3, 0)], "fan_tool")
+        p.tube([(29, -4.7, .3), (5.2, -4.7, .3), (4.9, -4.72, .5), (4.3 * cos(.38), -4.7, 4.3 * sin(.38))], .03, "bolt", 6)
+        for k in range(12):
+            p.box((6 + k * 2, -4.7, .3), (.06, .09, .12), "bolt")
+        p.beam((4.2, -4.7, .4), (4.3 * cos(.38), -4.7, 4.3 * sin(.38)), .09, "steel")
         p.box((29.9, -4, 0), (1.2, 2.6, 3.9), "frame")
         p.box((29.24, -4, 0), (.12, 2.2, 3.4), "steel")
+    p.at()
+    for x, z, y in HUB_LAMPS:
+        lamp(p, x, -y, z, (0, 1.15))
     # The feeds follow the wall up around the bore, held off it by ceramic insulators.
     p.at()
     for k, y in enumerate((-9.9, -10.25, -10.6)):
@@ -167,8 +192,8 @@ def duct():
         nx, ny, nk = x - step * sin(turned), y + step * cos(turned), k * .945
         turned = min(.5, turned + .021)
         flange(p, [(31.7, y), (30, y), (30, y + 2.2 * k), (31.7, y + 2.2 * k)], "fan_rib", at=(x, z, k), count=64)
-        ring = [(cx + ck * 31.7 * cos(tau * j / 64), cy, cz + ck * 31.7 * sin(tau * j / 64)) for cx, cy, cz, ck in ((x, y, z, k), (nx, ny, z, nk)) for j in range(64)]
-        p.add(ring, [(j, (j + 1) % 64, 64 + (j + 1) % 64, 64 + j) for j in range(64)], "fan_plate")
+        bay = [(cx + ck * 31.7 * cos(tau * j / 64), cy, cz + ck * 31.7 * sin(tau * j / 64)) for cx, cy, cz, ck in ((x, y, z, k), (nx, ny, z, nk)) for j in range(64)]
+        p.add(bay, [(j, (j + 1) % 64, 64 + (j + 1) % 64, 64 + j) for j in range(64)], "fan_plate")
         # One long lamp at the shoulder of each bay, and small ones along the walk on the right.
         a0 = radians(150)
         p.tube([(x + k * 29.7 * cos(a0 + d), y + 1.1 * k, z + k * 29.7 * sin(a0 + d)) for d in (-.1, -.05, 0, .05, .1)], .26 * k, "ceramic", 6)
@@ -356,19 +381,54 @@ def hose(p, x, wall, z):
 
 
 def spanners(p, x, wall, z):
-    """Three great spanners on a board, with one more out in use, and an oil can on the shelf under them."""
+    """Three great spanners on a board, with one more out in use, and an oil can on the shelf under them. All of them have been used for years."""
     p.box((x, wall + .02, z), (1.3, .04, 1), "frame")
     for i, long in enumerate((.78, .66, .52)):
         at_, top = x - .42 + i * .3, z + .4
+        foot = top - long - .03
         nut(p, (at_, wall + .04, top - .06), (0, 1, 0), .02)
-        p.box((at_, wall + .075, top - long / 2 - .05), (.055, .025, long - .1), "bolt")
-        ring(p, (at_, wall + .075, top - .06), .06, .022, "bolt", 6, 14)
-        ring(p, (at_, wall + .075, top - long - .03), .062, .026, "bolt", 6, 12, (-.13, .63))
-    # The fourth peg is empty.
+        # Forged with a thin web between two ribs. Hands have worn the ribs bright halfway down.
+        p.box((at_, wall + .072, (top + foot) / 2), (.05, .012, long - .14), "fan_tool")
+        for s in (-1, 1):
+            p.tube([(at_ + s * wide, wall + .075, h) for h, wide in ((top - .11, .036), (top - long * .5, .024), (foot + .06, .034))], .0095, "fan_tool", 6)
+            p.tube([(at_ + s * .026, wall + .081, h) for h in (top - long * .38, top - long * .72)], .0065, "zinc", 5)
+        ring(p, (at_, wall + .075, top - .06), .06, .022, "fan_tool", 8, 18)
+        ring(p, (at_, wall + .082, top - .06), .049, .0145, "zinc", 6, 12)
+        ring(p, (at_, wall + .075, foot), .062, .026, "fan_tool", 8, 14, (-.13, .63))
+        for s in (-.13, .63):
+            c, d = cos(tau * s), sin(tau * s)
+            p.tube([(at_ + r * c, wall + .083, foot + r * d) for r in (.04, .088)], .021, "zinc", 6)
+        # Rust and oil have run down the board from each.
+        p.box((at_ + .012 * i - .01, wall + .042, foot - .1), (.016 + .006 * i, .003, .06), "fan_tool")
+    # Someone has bound the longest with cord for a better grip.
+    for k in range(13):
+        h = z + .02 - k * .0165
+        p.tube([(x - .42 + .037 * cos(t * tau / 8), wall + .075 + .021 * sin(t * tau / 8), h + .003 * cos(t * tau / 8 + k)) for t in range(9)], .0088, "rope", 5, caps=False)
+    # The fourth peg is empty, over the clean shape that the spanner has left.
     nut(p, (x + .48, wall + .04, z + .34), (0, 1, 0), .02)
+    p.box((x + .48, wall + .0415, z + .02), (.075, .003, .56), "fan_tool")
     p.box((x, wall + .12, z - .54), (1.3, .24, .04), "steel")
-    p.tube([(x + .4, wall + .13, z + h) for h in (-.52, -.34, -.28, -.24)], [.085, .085, .03, .024], "red", 14)
+    # The can is dented, bare at its foot and shoulder, and stands in what it has dripped.
+    for (dx, dy), r in zip(((.4, .13), (.31, .17), (.34, .08), (.22, .14)), (.115, .045, .03, .02)):
+        p.tube([(x + dx, wall + dy, z - .52), (x + dx, wall + dy, z - .5155)], r, "fan_oil", 14, smooth=False)
+    rows = [(-.516, .084), (-.49, .088), (-.42, .085), (-.36, .087), (-.33, .083), (-.285, .034), (-.24, .026)]
+    n, verts = 20, []
+    for k, (h, r) in enumerate(rows):
+        for j in range(n):
+            a = tau * j / n
+            dent = 1 - (.17 if k == 2 else .09 if k == 3 else 0) * max(0, cos(a - 1.2)) ** 3
+            verts.append((x + .4 + r * dent * cos(a), wall + .13 + r * dent * sin(a), z + h))
+    p.add(verts, [(k * n + j, k * n + (j + 1) % n, (k + 1) * n + (j + 1) % n, (k + 1) * n + j) for k in range(len(rows) - 1) for j in range(n)], ["fan_tool" if k in (0, 4) else "fan_can" for k in range(len(rows) - 1) for _ in range(n)], True)
+    for h, r in ((-.512, .087), (-.33, .085), (-.242, .028)):
+        p.tube([(x + .4 + r * cos(t * tau / 20), wall + .13 + r * sin(t * tau / 20), z + h) for t in range(21)], .005, "zinc", 5, caps=False)
     p.tube([(x + .4, wall + .13, z - .25), (x + .36, wall + .13, z - .18), (x + .16, wall + .13, z - .1)], [.016, .013, .006], "bolt", 8)
+    p.tube([(x + .47, wall + .13, z - .35), (x + .53, wall + .13, z - .33), (x + .53, wall + .13, z - .44), (x + .478, wall + .13, z - .47)], .008, "fan_tool", 6)
+    # A rag, black where it has been used, hangs over the edge of the shelf.
+    cols, verts = 10, []
+    for y, h, loose in ((.05, .0, .4), (.15, .012, .6), (.245, .012, .3), (.262, -.02, .3), (.262, -.13, .8), (.264, -.24, 1)):
+        for k in range(cols + 1):
+            verts.append((x - .42 + .24 * k / cols + .012 * loose * sin(k * 1.3), wall + y + .012 * loose * sin(k * 2.1), z - .518 + h + (.012 * loose * abs(sin(k * 1.7)) if y < .25 else -.02 * loose * sin(k * .9))))
+    p.add(verts, [(r * 11 + k, r * 11 + k + 1, r * 11 + k + 12, r * 11 + k + 11) for r in range(5) for k in range(cols)], "fan_rag", True)
 
 
 def walks():
