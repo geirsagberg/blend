@@ -37,3 +37,32 @@ Before building something large, measure the most it could save, with its own co
 | Leaving out what leaves hide too, by asking the graphics card | hillside 1.7 ms, but things pop in one or two frames late |
 | Drawing things that share a shader one after another | 0.5–1 ms less script, at most 0.2 ms per frame |
 | Simpler models from closer by (`LEVELS` in `detail.ts`) | kept: weir 0.5 ms frozen, 0.2 live. It was 1.0 while trunks and other thin things lost half their triangles, but that left holes |
+
+## Startup on the M4 Mac mini
+
+These are median times in seconds from three cold Chromium loads per version at 1600×900. The production build ran over local HTTP. The game submits its first frame before it enables the start button. File requests overlap world building.
+
+| Startup step | Baseline | With baked detail and reused yard bounds |
+| --- | ---: | ---: |
+| City layout | 1.23 | 0.65 |
+| Wear and city lighting | 0.17 | 0.16 |
+| Sea survey, waves and currents | 0.60 | 0.58 |
+| Other world building and file waits | 2.44 | 2.31 |
+| Model detail lists | 2.89 | 0.44 |
+| Remaining texture wait | 0.04 | 0.04 |
+| Sky lighting | 0.09 | 0.11 |
+| Roof and floor heights | 0.14 | 0.15 |
+| Shader compile | 0.97 | 1.00 |
+| Drawing each version once | 1.61 | 1.66 |
+| Set up controls, resize and draw the first frame | 0.39 | 0.34 |
+| Navigation to first game frame | **10.81** | **7.62** |
+| Longest main-thread task observed | **3.35** | **0.99** |
+
+- Yielding between startup steps and between batches let Chromium paint the bar throughout startup. With browser simplification still in place, the longest task was 1.32 s and the median full load was 11.32 s. Shader compilation can still hold the main thread for most of a second.
+- `bakeModels` runs the same detail selection as the game. Each GLB carries the lists for that model. Raw lists added 35.7 MB to the model library. Gzipping differences between successive indices brings the addition down to 1.44 MB, about 1% of the library.
+- `streets` reuses the bounds of solids while it lays out each yard. The complete layout fingerprint matched in three paired Bun runs, including all 57,104 solids.
+- All 23 place PNGs matched byte for byte. The 25 live profile views drew in 15.6 ms or less. The tight weir view took 15.5–15.6 ms live and 16.9–17.0 ms frozen, within 0.3 ms of the frozen baseline.
+
+Three alternating pairs also measured from the first model request to the last model response, including the time between requests. That span fell from 5.71 s to 3.63 s as later models started sooner. The texture request span fell from 5.68 s to 3.44 s. Model requests carried 1.47 MB more on a cold load. The median first frame in those pairs was 10.14 s before and 7.48 s with baked detail and reused bounds.
+
+Local startup spends more time building and warming the complete scene than waiting for files at the end. Measure on a slower connection before changing how the city arrives during play.

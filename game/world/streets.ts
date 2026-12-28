@@ -93,6 +93,9 @@ export function streets({ build, mark, put, light, pool, lamps, solid, trim, spo
     }
   }
   const jobs: { name: string; at: Vector3 }[] = [];
+  const atYardHeight = ({ min, max }: ReturnType<typeof around>) => max.y > GROUND + 0.3 && min.y < GROUND + 1;
+  const things = route.filter(({ surface }) => surface !== "ground" && surface !== "street").map(around).filter(atYardHeight);
+  let checked = 0;
   for (const [x, z, w, d] of lanes) {
     const width = Math.min(w, d), length = Math.max(w, d);
     const turn = w > d ? Math.PI / 2 : 0;
@@ -152,7 +155,11 @@ export function streets({ build, mark, put, light, pool, lamps, solid, trim, spo
     // Someone is always in the middle of something. Each yard has its own job lying about, close to the other rim.
     if (!road && !grove && length >= 14) {
       const roll = random(x * 131 + z * 17);
-      const things = [...route.filter(({ surface }) => surface !== "ground" && surface !== "street"), ...solid].map(around).filter(({ min, max }) => max.y > GROUND + 0.3 && min.y < GROUND + 1);
+      // Street building only appends solids, so take the bounds of each box once.
+      while (checked < solid.length) {
+        const bounds = around(solid[checked++]);
+        if (atYardHeight(bounds)) things.push(bounds);
+      }
       // The job that is farthest from another of its kind. A hose only lies by a pump.
       const apart = (job: string) => Math.min(...jobs.filter(({ name }) => name === job).map(({ at }) => Math.hypot(at.x - x, at.z - z)), 1e3);
       const job = pumped && apart("yard-hose") > 40 ? "yard-hose" : ["yard-setts", "yard-ash", "yard-planks"].sort((a, b) => apart(b) - apart(a))[0];
