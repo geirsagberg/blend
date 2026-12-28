@@ -4,7 +4,7 @@ What is in progress, what comes next and what is waiting. Check Git and the runn
 
 ## In progress
 
-- **Repaint the city.** All current place paintings, the ten core paintings and Crosswind, one place at a time. Show Geir each place before the next. Follow [the method](art-generation.md#repainting-a-place-so-that-it-fits-the-game), use Leonardo only, and correct the geometry in the game too. Hillside Homes is approved and gets its last corrections.
+- **Repaint the city.** All current place paintings, the ten core paintings and Crosswind, one place at a time. Show Geir each place before the next. Follow [the method](art-generation.md#repainting-a-place-so-that-it-fits-the-game), use Leonardo only, and correct the geometry in the game too. Hillside Homes is done.
 - **What can WebGPU save?** A proof of concept measures culling on the graphics card and parallax in brick and setts. Geir’s bar for a port is 1 ms.
 - **How far can a browser get towards AAA?** A spike apart from the game: the top landing of Hillside Homes in WebGPU, built from its new painting. Geir scores it.
 
@@ -21,6 +21,14 @@ What is in progress, what comes next and what is waiting. Check Git and the runn
 
 ## Small things left
 
+- Hillside Homes differs from its paintings in these ways:
+  - The right stair wall needs to step up to a concrete pier that carries the handrail.
+  - The greenhouse needs clear glass, a gable roof and warm light inside.
+  - The right washing-line post belongs on the landing, bolted down and apart from the door lamp. The thin pole under the lamp goes.
+  - The mast on the roof needs guy wires.
+  - Walls by the stair are pale concrete, not pink or red, and the loggias have olive shutters.
+  - Umbrella pines and cypresses stand on the ridge.
+  - The train is red with lit windows.
 - 24 villas and cottages in the hills have doors on a level terrace, but no steps down the slope, typically a drop of 2–2.5 m. Part of the report 2026-12-28-15-17-05.
 - Market Street’s seven great stacks and the funnel of the harbor ship have no ring to swing from yet. Part of the report 2026-12-28-15-21-58.
 - The cliff by the fan works: more olive scrub down the left shoulder, a rock spur at the waterline, and rock that looks like a grid up close.

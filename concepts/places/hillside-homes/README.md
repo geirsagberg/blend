@@ -17,8 +17,6 @@ The homes by the stair are built one by one. Those further along are put togethe
 - [Across the roofs](wide.webp) from (140.4, 16.8, −28.6), yaw −0.39, pitch −0.12.
 - [Top landing](eye.webp) from (153.6, 17.4, −35.8), yaw −0.32, pitch −0.14.
 
-The two paintings do not fit one world exactly. The house with the loggias stands where the landing sees it, so from across the roofs it is further right than painted.
-
 ## Build in metres
 
 - Vary home fronts from 6 to 10 wide. Streak board-marked concrete below each outlet.
