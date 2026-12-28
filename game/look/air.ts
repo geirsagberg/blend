@@ -1,6 +1,6 @@
 // The air both halves of the city share: noise, haze, and the steam that drifts between them.
 import { Data3DTexture, LinearFilter, RedFormat, RepeatWrapping, Vector3 } from "three";
-import { QUAY, STEAM, STREET } from "../world/level";
+import { STEAM, STREET } from "../world/level";
 
 export const LAMPS = 14;
 
@@ -42,15 +42,14 @@ float noise(vec3 p) {
 }
 float fbm(vec3 p) { return noise(p) * .55 + noise(p * 2.1 + 7.) * .29 + noise(p * 4.3 + 19.) * .16; }
 
-/** How much steam hangs over a spot on the map, from 0 to 1. It gathers in banks and leaves gaps. It rises from the city, so few banks get out over the harbor. */
+/** How much steam hangs over a spot on the map, from 0 to 1. It gathers in banks and leaves gaps. */
 float bank(vec2 p) {
-  float n = noise(vec3(p * .013 + uTime * vec2(.004, .012), 3.)) * .65 + noise(vec3(p * .037 - uTime * vec2(.01, 0.), 8.)) * .35 - .10 * smoothstep(${(QUAY + 90).toFixed(1)}, ${(QUAY - 30).toFixed(1)}, p.y);
+  float n = noise(vec3(p * .013 + uTime * vec2(.004, .012), 3.)) * .65 + noise(vec3(p * .037 - uTime * vec2(.01, 0.), 8.)) * .35;
   float rift = smoothstep(uRift.w + 9., uRift.w - 3., distance(p, uRift.xy)) * uRift.z;
   return smoothstep(.38, .72, n) * (1. - .85 * rift);
 }
-/** How far the steam has risen or sunk over a spot, in meters. \`lump\` is the share of it that differs within a bank, from 0 to 1. */
-float swell(vec2 p, out float lump) { lump = noise(vec3(p * .045 + uTime * vec2(0., .02), 6.)); return (noise(vec3(p * .011 - uTime * vec2(.006, .003), 5.)) - .5) * 34. + (lump - .5) * 13.; }
-float swell(vec2 p) { float lump; return swell(p, lump); }
+/** How far the steam has risen or sunk over a spot, in meters. */
+float swell(vec2 p) { return (noise(vec3(p * .011 - uTime * vec2(.006, .003), 5.)) - .5) * 34. + (noise(vec3(p * .045 + uTime * vec2(0., .02), 6.)) - .5) * 13.; }
 /** Share of the sun that comes through the steam to a point. */
 float sunThrough(vec3 p, vec3 sun) {
   float under = smoothstep(STEAM + 5., STEAM - 6., p.y);

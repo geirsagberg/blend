@@ -61,6 +61,13 @@ ${AIR}
 /** Distance to the world behind, less the distance to this. */
 float gap(float deep) { vec2 uv = gl_FragCoord.xy * uPixel; if (texture(uData, uv).w > 3.5) return -1.; float z = texture(uDepth, uv).r * 2. - 1.; return 2. * .12 * 3000. / (3000.12 - z * 2999.88) - deep; }
 `;
+const STEAM_LIGHT = /* glsl */ `vec3 lit = uAirLight * mix(.36, 1., skyOpen(vAt.y)) * (.55 + .45 * n.y + .2 * (1. - body_));
+  float sunSide = clamp(dot(n, uSun) * .6 + .4, 0., 1.);
+  float silver = pow(max(0., dot(normalize(vAt - uEye), uSun)), 3.) * (1. - body_ * .55);
+  lit += uSunColor * sunThrough(vAt, uSun) * (.06 + .56 * sunSide * sunSide + .36 * silver);
+  float lampSide = clamp(dot(n, vLampDir) * .55 + .45, 0., 1.);
+  lit += vLamp * uLampPower * (.35 + .85 * lampSide);
+  c = vec4(lit * a, a);`;
 const PUFF = /* glsl */ `${SEE_THROUGH}
 in vec2 vUv, vInfo; in float vDeep, vOne, vRadius; in vec3 vAt, vRight, vUp, vFwd, vLamp, vLampDir;
 void main() {
@@ -90,13 +97,7 @@ void main() {
   // Soft 3D normal shaped by the inner billows so the sun and nearby lamps light one side and leave the other in shadow.
   vec2 grad = vec2(n2 - n1, billow - .5) * .95;
   vec3 n = normalize(vRight * (e.x * .8 + grad.x) + vUp * (e.y * .8 + grad.y) + vFwd * max(.15, sphere));
-  vec3 lit = uAirLight * mix(.36, 1., skyOpen(vAt.y)) * (.55 + .45 * n.y + .2 * (1. - body_));
-  float sunSide = clamp(dot(n, uSun) * .6 + .4, 0., 1.);
-  float silver = pow(max(0., dot(normalize(vAt - uEye), uSun)), 3.) * (1. - body_ * .55);
-  lit += uSunColor * sunThrough(vAt, uSun) * (.06 + .56 * sunSide * sunSide + .36 * silver);
-  float lampSide = clamp(dot(n, vLampDir) * .55 + .45, 0., 1.);
-  lit += vLamp * uLampPower * (.35 + .85 * lampSide);
-  c = vec4(lit * a, a);
+  ${STEAM_LIGHT}
 }`;
 /** A plume widens evenly from the mouth of its chimney, and leans over with the wind. */
 const PLUME_VERTEX = /* glsl */ `${AIR}
@@ -105,7 +106,7 @@ in vec4 aVent; in float aRise;
 uniform vec4 uLamp[${LAMPS}]; uniform vec3 uLampColor[${LAMPS}]; uniform vec3 uEye;
 out float vAcross, vUp, vDeep, vRadius, vRolls; flat out float vOne; out vec3 vAt, vSide, vAxis, vFwd, vLamp, vLampDir;
 void main() {
-  float up = position.y, radius = aVent.w * (MOUTH + WIDENS * up), rise = aRise * 1.5, lean = rise * .62;
+  float up = position.y, radius = aVent.w * (MOUTH + WIDENS * up), rise = aRise * 1.3, lean = rise * .48;
   vec3 center = aVent.xyz + vec3(BREEZE.x * lean * up * up, rise * up, BREEZE.y * lean * up * up);
   vAxis = normalize(vec3(BREEZE.x * lean * 2. * up, rise, BREEZE.y * lean * 2. * up));
   vFwd = normalize(uEye - center); vSide = normalize(cross(vAxis, vFwd)); vFwd = cross(vSide, vAxis);
@@ -118,32 +119,21 @@ void main() {
 }`;
 const PLUME = /* glsl */ `${SEE_THROUGH}
 in float vAcross, vUp, vDeep, vRadius, vRolls; flat in float vOne; in vec3 vAt, vSide, vAxis, vFwd, vLamp, vLampDir;
-/** Round billows with creases between them. */
-float billows(vec3 p) { return abs(noise(p) * 2. - 1.) * 1.1 + abs(noise(p * 2.3 + 11.) * 2. - 1.) * .5; }
 void main() {
-  // Billows overtake each other, so they never stack in rings.
-  float rolls = vRolls * 1.05 - uTime * (.7 + .5 * vOne), warp = noise(vec3(vAcross * .9 + vOne * 20., rolls * .6, uTime * .1)) - .5;
-  vec3 p = vec3(vAcross * 1.7 + warp * 1.2 + vOne * 40., rolls + warp * 1.9 + vAcross * (vOne - .5) * 1.6, vOne * 90. + uTime * .16);
-  // The whole column sways, more the higher it gets.
-  float across = vAcross + (noise(vec3(vOne * 60., vRolls * .5 - uTime * .45, 4.)) - .5) * 1.1 * min(1., vUp * 2.5);
-  float sphere = sqrt(max(0., 1. - across * across)), roll = billows(p);
-  float body_ = 1. - across * across * 1.25 + (roll - .55) * mix(.7, 1.15, vUp) - .75 * smoothstep(.15, 1., vUp);
-  float a = smoothstep(0., mix(.5, 2.1, vUp), body_) * smoothstep(0., .02, vUp) * mix(.74, .46, vUp) * smoothstep(1., .7, vUp) * (.72 + .5 * roll);
-  a *= smoothstep(1.2, 4.4, vDeep) * smoothstep(260., 170., vDeep);
-  if (a < .004) discard;
-  float thick = max(.3, vRadius * sphere);
+  float rolls = vRolls - uTime * (.7 + .5 * vOne);
+  float sway = noise(vec3(vOne * 60., rolls * .5, 4.)) - .5;
+  float across = vAcross + sway * min(1., vUp * 2.5);
+  float radial = 1. - smoothstep(.0, 1., abs(across));
+  vec3 p = vec3(across * 1.35 + vOne * 17., rolls, uTime * .13 + vOne * 9.);
+  float billow = fbm(p);
+  float body_ = radial * smoothstep(.15, .95, billow + .35 * radial);
+  float a = .32 * body_ * smoothstep(0., .04, vUp) * (1. - smoothstep(.12, 1., vUp));
+  a *= smoothstep(1.2, 4.4, vDeep) * smoothstep(185., 105., vDeep);
+  if (a < .003) discard;
+  float thick = max(.35, vRadius * radial);
   a *= smoothstep(-thick * .35, thick * 1.3, gap(vDeep));
-  if (a < .004) discard;
-  // Billows are bright towards the sun, and the creases behind them dark.
-  vec3 toSun = vec3(dot(uSun, vSide), dot(uSun, vAxis), 0.);
-  float slope = roll - billows(p + toSun * .32);
-  vec3 n = normalize(vSide * across + vFwd * max(.2, sphere) + vAxis * .25);
-  vec3 lit = uAirLight * mix(.36, 1., skyOpen(vAt.y)) * (.62 + .3 * n.y + .3 * (roll - .5));
-  float sunSide = clamp(dot(n, uSun) * .55 + .45 + slope * .75, 0., 1.4);
-  float silver = pow(max(0., dot(normalize(vAt - uEye), uSun)), 3.) * (1. - .6 * smoothstep(0., .8, body_));
-  lit += uSunColor * sunThrough(vAt, uSun) * (.05 + .52 * sunSide * sunSide + .36 * silver);
-  lit += vLamp * uLampPower * (.35 + .85 * clamp(dot(n, vLampDir) * .55 + .45 + .4 * (roll - .5), 0., 1.));
-  c = vec4(lit * a, a);
+  vec3 n = normalize(vSide * across + vFwd * max(.2, radial) + vAxis * (billow - .5));
+  ${STEAM_LIGHT}
 }`;
 const STREAK = /* glsl */ `${SEE_THROUGH}
 in vec2 vUv; in float vDeep, vOne; in vec3 vAt;
