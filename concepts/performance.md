@@ -72,7 +72,13 @@ Testing bounding boxes expanded by 1 m instead of the meshes reduces the differe
 
 For a direct comparison, the standalone WebGPU test runs both methods on the same geometry. It gives the original lists a skip flag per mesh with no lookup cost. Against whole-mesh frustum culling, the lists save a median 0.52 ms still and 0.41 ms turning. Live GPU culling saves 0.76 ms and 0.72 ms. At the slow weir it beats the list by 1.82 ms still and 1.08 ms turning. At the station the list wins by 0.73 ms still.
 
-The station is the strongest candidate for a local list. A citywide bake needs stable mesh identifiers and a rebuild when scenery changes. Sampling a cell cannot guarantee that every opening is visible from a sample.
+### In the game
+
+The game uses the original lists, without the extra meter, because Geir could barely see the differences. The [bake](../models/visibility/bake.ts) covers standing and jumping height wherever Pim can walk. Swinging above those cells draws everything.
+
+On the M4 Mac mini at 1600 × 900 in clear weather, the median saving across 25 views is 0.97 ms still and 0.73 ms turning, from three alternating rounds. The station platform saves 3.2 ms. Views over open water and at the fan works save nothing when still. The lists change pixels in 36 of 100 still pictures and 13 of 90 frames along the route. The worst has 103 pixels that differ by more than 4 out of 255.
+
+The citywide bake takes about four minutes in one browser. Packing the scenery into one buffer helped most, and more browsers only share the graphics card. The file is 1.8 MB. Baking a 600-cell area in one run and in three parts gave identical files.
 
 ## Concrete at Hillside Homes
 

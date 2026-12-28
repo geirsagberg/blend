@@ -25,6 +25,7 @@ import { drawPlaces } from "../places/draw";
 import { drawSea } from "./sea";
 import { drawTrains } from "./trains.draw";
 import { drawTurnouts } from "./turnout.draw";
+import { fixed, visibility } from "./visibility";
 
 /** One of the 4 by 4 pictures on the sheet of marks, a finger's breadth off the surface. */
 const markGeometry = ({ cell, place }: Mark) => {
@@ -71,6 +72,8 @@ export async function buildWorld(load: Loading) {
   await load.step("houses");
   const houses = await drawHouses();
   world.add(...houses.world);
+  const scenery = fixed([hills, ...built, still.group, ...houses.world]);
+  const hiding = await visibility(scenery);
 
   air.add(drawPlumes(city.vents), sea.spray);
 
@@ -112,6 +115,11 @@ export async function buildWorld(load: Loading) {
   const plants = await drawPlants(world);
   const roofs = [hills, ...built, still.group, ...houses.world, ...places.flatMap((place) => place.world ?? [])];
 
+  /** Suits the fixed scenery to where the eye is. */
+  const suit = (eye: THREE.Vector3) => {
+    houses.update(eye);
+    still.update(eye);
+  };
   const position = new THREE.Vector3();
   const ahead = new THREE.Vector3();
   const sway = new THREE.Matrix4();
@@ -122,6 +130,8 @@ export async function buildWorld(load: Loading) {
     air,
     /** What never moves, and keeps out the rain. */
     still: roofs,
+    scenery,
+    suit,
     /** Shows every version of the city, one after the other. */
     *versions() {
       for (const away of REACHES) yield still.update(away);
@@ -146,8 +156,9 @@ export async function buildWorld(load: Loading) {
         carriers.move(i, matrixAt({ x: position.x, y: position.y, z: position.z, turn: turned }).multiply(sway.makeRotationZ(Math.sin(time * 1.3 + i * 2) * 0.05)));
       }
       birds.update(time);
-      houses.update(eye);
-      still.update(eye);
+      hiding.show();
+      suit(eye);
+      hiding.hide(eye);
       for (const place of places) place.update?.(time, eye, camera);
       chooseLamps(all, eye);
     },
