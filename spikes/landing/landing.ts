@@ -3,7 +3,7 @@ import { ball, box, curve, flush, glow, put, rand, rod, surface, type Point } fr
 import {slab,type Palette} from "./materials"
 
 export const lamp = [2.53,2.17,-.78] as const
-export const poleZ=.64
+export const poleZ=.27
 export const lineHeight=(x:number)=>2.97-.14*(1-(x/1.73)**2)
 
 export function landing({cast,stone,dust,wood,steel}:Palette) {
@@ -11,7 +11,7 @@ export function landing({cast,stone,dust,wood,steel}:Palette) {
   const light=glow(0xffba58,8),black=surface(0x251f20)
   for(let i=-3;i<=3;i++)for(let j=0;j<5;j++)
     slab(stone,[i*1.07,-.15,1.69+j*.98],[1.066,.3,.977],.013)
-  for(let d of [-1,1])for(let j=0;j<4;j++)
+  for(let d of [-1,1])for(let j=0;j<2;j++)
     slab(stone,[d*2.37,-.15,.72-j*.96],[1.713,.3,.957],.012)
   for(let i=0;i<10;i++)
     slab(stone,[0,-.16*(i+1)-.1,1.02-.36*i],[2.56,.2,.364],.012,0,.014)

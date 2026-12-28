@@ -1,3 +1,5 @@
+import {garden,seconds} from "./garden"
+import { laundry } from "./laundry"
 import { materials } from "./materials"
 import * as T from "three/webgpu"
 import { atan, clamp, dot, float, mix, pass, positionLocal, texture, vec2, vec3, vec4, uniform } from "three/tsl"
@@ -23,30 +25,34 @@ const camera=new T.PerspectiveCamera(48,width/height,.04,300)
 const sky=await new HDRLoader().loadAsync("assets/sky.hdr")
 sky.mapping=T.EquirectangularReflectionMapping
 scene.environment=sky
-scene.environmentIntensity=.19
+scene.environmentIntensity=.29
 scene.environmentRotation.y=2.6
 const direction=new V(-.63,.20,-1).normalize()
 const ray=positionLocal.normalize()
 const delta=float(1).sub(dot(ray,vec3(direction))).max(0)
-const clouds=texture(sky,vec2(atan(ray.x,ray.z.negate()).mul(.15915).add(.716),ray.y.mul(.84).add(.502))).rgb
-const warm=mix(vec3(.38,.29,.59),vec3(1,.45,.19),clamp(float(1).sub(ray.y.mul(6.5))))
-const radiance=clouds.pow(1.25).mul(warm).mul(.32)
-scene.backgroundNode=radiance.add(vec3(1,.52,.14).mul(float(.003).div(delta.add(.002))))
-scene.fog=new T.FogExp2(0xc19790,.007)
-const sun=new T.DirectionalLight(0xffc88d,5.4)
+const clouds=texture(sky,vec2(atan(ray.x,ray.z.negate()).mul(.15915).add(.665),ray.y.mul(.81).add(.536))).rgb
+const warm=mix(vec3(.29,.24,.49),vec3(1,.45,.19),clamp(float(1).sub(ray.y.mul(6.5))))
+const radiance=clouds.pow(1.72).mul(warm).mul(.262)
+scene.backgroundNode=radiance.add(vec3(1,.52,.14).mul(float(.005).div(delta.add(.0021))))
+scene.fog=new T.FogExp2(0xc19a94,.0093)
+const sun=new T.DirectionalLight(0xffc58a,6.35)
 sun.castShadow=true
 sun.shadow.mapSize.setScalar(4096)
 Object.assign(sun.shadow.camera,{left:-6,right:6,bottom:-6,top:6,near:.1,far:36})
 sun.shadow.normalBias=.004
 sun.shadow.bias=-.00008
 sun.shadow.radius=2
-const lantern=new T.PointLight(0xffac4f,1.08,3)
+const lantern=new T.PointLight(0xffac4f,2.32,3)
 lantern.position.set(...lamp)
 const stairLight=new T.PointLight(0xffab50,.58,2)
 stairLight.position.set(0,-1.06,-4.31)
-scene.add(sun,lantern,stairLight,new T.HemisphereLight(0xadb8ff,0xffba92,.57))
+const bounce=new T.PointLight(0xffcd9f,2.4,5)
+bounce.position.set(1.6,1.45,1.72)
+scene.add(bounce,sun,lantern,stairLight,new T.HemisphereLight(0xbecfff,0xffbd89,.77))
 const palette=await materials()
 landing(palette)
+garden(palette)
+laundry(palette)
 city()
 
 const beauty=pass(scene,camera)
@@ -57,7 +63,7 @@ gi.stepCount.value=12
 gi.radius.value=1.5
 gi.useScreenSpaceSampling.value=false
 gi.giIntensity.value=2
-gi.aoIntensity.value=1.65
+gi.aoIntensity.value=1.14
 const indirect=gi.getGINode().rgb
 const lit=color.rgb.mul(gi.getAONode().r).add(indirect.mul(color.rgb.add(.06)))
 const sum=new T.RenderTarget(width,height,{type:T.HalfFloatType,depthBuffer:false})
@@ -73,8 +79,8 @@ function pose(view:string,t:number) {
   camera.rotation.set(-.159,.055,0,"YXZ")
   if(view==="door") {
     camera.fov=73
-    camera.position.set(1.83,1.22,1.25)
-    camera.lookAt(2.92,1.13,-.25)
+    camera.position.set(1.65,1.14,1.76)
+    camera.lookAt(2.72,1.05,-.06)
   }
   if(view==="steps") {
     camera.position.set(-.54,.94,1.97)
@@ -96,6 +102,7 @@ function halton(n:number,b:number) {
   return r
 }
 function draw(view:string,t=0,samples=1) {
+  seconds.value=t
   pose(view,t)
   weight.value=1/samples
   for(let i=1;i<=samples;i++){
