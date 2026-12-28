@@ -4,6 +4,7 @@ import { createBody } from "./body/body";
 import { drifting } from "./look/drift";
 import { FOLIAGE_LAYER, LATE_LAYER, shared, texturesLoaded } from "./look/paint";
 import { Painter } from "./look/painter";
+import { startup } from "./loading";
 import { type WeatherName, createForecast, moodAt } from "./look/weather";
 import { Head } from "./movement/camera";
 import { raycast } from "./movement/solid";
@@ -31,8 +32,8 @@ function nearestCar(point: THREE.Vector3) {
 }
 
 /** The weather changes along the route, unless one is named to `keep`. */
-export async function createGame(canvas: HTMLCanvasElement, keep?: WeatherName, start?: THREE.Vector3) {
-  const [city, pim] = await Promise.all([buildWorld(), createBody()]);
+export async function createGame(canvas: HTMLCanvasElement, keep?: WeatherName, start?: THREE.Vector3, load = startup()) {
+  const [city, pim] = await Promise.all([buildWorld(load), createBody()]);
   const air = wind();
   city.world.add(...pim.line, pim.arms, pim.body);
   city.air.add(air.mesh);
@@ -64,15 +65,18 @@ export async function createGame(canvas: HTMLCanvasElement, keep?: WeatherName, 
   caster.layers.enable(FOLIAGE_LAYER);
   caster.layers.enable(LATE_LAYER);
 
+  await load.step("textures");
   await texturesLoaded();
-  painter.prepare();
+  await painter.prepare(load);
   let forecast = createForecast();
   let kept = keep;
   if (kept) forecast.keep(kept);
   painter.setWeather(forecast.now.from, forecast.now.to, forecast.now.blend);
+  await load.step("heights");
   painter.mapHeights(city.still);
+  await load.step("shaders");
   await painter.compile(eye);
-  painter.warmUp(eye, armsEye, city.versions());
+  await painter.warmUp(eye, armsEye, city.versions(), load);
 
   return {
     player,

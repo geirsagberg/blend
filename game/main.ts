@@ -1,5 +1,5 @@
-import { DefaultLoadingManager } from "three";
 import { createGame } from "./game";
+import { loading, startup } from "./loading";
 import type { Input } from "./movement/player";
 import { costTable } from "./look/costs";
 import { createInk, download } from "./pause";
@@ -12,9 +12,7 @@ const canvas = document.querySelector<HTMLCanvasElement>("#picture")!;
 const cover = document.querySelector("button")!;
 const bar = document.querySelector("progress")!;
 const ink = createInk(canvas, document.querySelector<HTMLCanvasElement>("#ink")!);
-// More files turn up while the first ones load, so the line waits instead of moving back.
-DefaultLoadingManager.onProgress = (_, loaded, total) => (bar.value = Math.max(bar.value, loaded / total));
-const game = await createGame(canvas, weatherFrom(location.search));
+const game = await createGame(canvas, weatherFrom(location.search), undefined, startup(loading(bar)));
 
 const input: Input = { move: { x: 0, y: 0 }, yaw: 0, pitch: 0, jump: false, hook: false };
 const held = new Set<string>();
@@ -94,8 +92,6 @@ cover.addEventListener("click", () => {
   sound ??= createSound(new AudioContext());
   lock();
 });
-cover.disabled = false;
-cover.focus();
 document.addEventListener("pointerlockchange", () => {
   if (document.pointerLockElement === canvas) enter("playing");
   else if (mode === "playing") enter("cover");
@@ -256,6 +252,11 @@ const frame = (now: number) => {
     recorder.note(player, input);
     return input;
   });
+  if (cover.disabled) {
+    bar.value = 1;
+    cover.disabled = false;
+    cover.focus();
+  }
   if (mode === "playing") recorder.picture(between, performance.now() - begin, game.player);
   if (sound && mode === "playing") sound.update(game.player, events, sound.context.currentTime, rainIn(game.weather));
 };

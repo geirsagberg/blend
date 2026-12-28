@@ -1,5 +1,7 @@
 // Draws a frame: the lit world, the air in it, motion blur, glow, and last the film it is developed on.
 import * as THREE from "three";
+import type { Loading } from "../loading";
+import { REACHES } from "../world/detail";
 import { SunLight } from "three/addons/lights/SunLight.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { FXAAShader } from "three/addons/shaders/FXAAShader.js";
@@ -378,12 +380,14 @@ export class Painter {
   }
 
   /** Draws every version of the world once with nothing left out, so that no frame has to wait for something to reach the graphics card. */
-  warmUp(eye: THREE.PerspectiveCamera, armsEye: THREE.PerspectiveCamera, versions: Iterable<void>) {
+  async warmUp(eye: THREE.PerspectiveCamera, armsEye: THREE.PerspectiveCamera, versions: Iterable<void>, load: Loading) {
     const all: THREE.Object3D[] = [];
     for (const scene of [this.scene, this.air]) scene.traverse((node) => void all.push(node));
     const before = all.map(({ visible, frustumCulled }) => ({ visible, frustumCulled }));
     for (const node of all) Object.assign(node, { visible: true, frustumCulled: false });
+    let done = 0;
     for (const _ of versions) {
+      await load.step("warmup", done++ / REACHES.length);
       this.shaded = false;
       this.render(eye, armsEye, new THREE.Vector3(), 1);
     }
@@ -394,8 +398,10 @@ export class Painter {
   }
 
   /** Makes the light of every sky ahead of time, so that no frame has to wait for one. */
-  prepare() {
-    for (const name of Object.keys(WEATHERS) as WeatherName[]) {
+  async prepare(load: Loading) {
+    const names = Object.keys(WEATHERS) as WeatherName[];
+    for (const [i, name] of names.entries()) {
+      await load.step("skies", i / names.length);
       this.setWeather(name, name, 1);
       this.environments.set(name, this.environment());
     }

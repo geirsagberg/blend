@@ -1,5 +1,6 @@
 // The sea in front of the city, as one mesh that follows the eye.
 import * as THREE from "three";
+import type { Loading } from "../loading";
 import { paint, shared } from "../look/paint";
 import { CHART, clouds } from "../look/sea";
 import { drawSpray } from "../look/spray";
@@ -70,10 +71,14 @@ function field({ wide, deep }: { wide: number; deep: number }, data: Float32Arra
   return made;
 }
 
-export function drawSea() {
+export async function drawSea(load: Loading) {
+  await load.step("sea");
   const found = survey();
+  await load.step("sea", 0.25);
   const { across, along, open, beach, wall } = swell(found);
+  await load.step("sea", 0.65);
   const { steady, flood } = currents(found);
+  await load.step("sea", 0.85);
   shared.uClouds.value = clouds();
   shared.uChart.value = chart(found, open);
   // Only how far the waves are off a straight course, so that they go on past the edge of the chart.

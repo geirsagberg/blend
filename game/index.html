@@ -19,6 +19,7 @@
     ::-moz-progress-bar { background: #f3e6cf; }
     progress:indeterminate::-moz-progress-bar { background: none; }
     button:disabled { cursor: progress; }
+    body:has(button:disabled) #picture { visibility: hidden; }
     button:disabled p, button:enabled progress { display: none; }
     #ink { position: fixed; inset: 0; cursor: crosshair; touch-action: none; }
     dl {
@@ -68,8 +69,8 @@
   <form class="paused" hidden><input autocomplete="off" aria-label="Report" /></form>
   <button disabled>
     <h1>Blend</h1>
-    <progress aria-label="Loading"></progress>
+    <progress aria-label="Loading" value="0"></progress>
     <p>WASD to run · Space to jump and vault · Hold the mouse button to swing</p>
   </button>
-  <script type="module" src="./main.ts"></script>
+  <script type="module" src="./boot.ts"></script>
 </html>

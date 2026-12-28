@@ -2,7 +2,8 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { paint } from "../look/paint";
-import { type Piece, detailed, merge } from "./detail";
+import { type Piece, detailOf, detailsAt, merge } from "./detail";
+import type { Loading } from "../loading";
 import type { Box } from "./level";
 import { hillPlant, gardenPlant } from "./plantings";
 import { PLACES } from "../places";
@@ -90,13 +91,23 @@ export function shadowOf(mesh: THREE.Mesh) {
 }
 
 /** Everything that stands still, in as few draws as possible. `update` suits the detail to where the eye is. */
-export async function stand(spots: Map<string, THREE.Matrix4[]>) {
+export async function stand(spots: Map<string, THREE.Matrix4[]>, load: Loading) {
   const group = new THREE.Group();
   const fittings: { mesh: THREE.InstancedMesh; places: THREE.Matrix4[] }[] = [];
   const merged = new Map<string, { surface: string; crown: boolean; catch: boolean; warm: boolean; pieces: Piece[]; triangles: number }>();
   const shadows = new Map<string, Piece[]>();
-  const models = await Promise.all([...spots].map(async ([variant, places]) => ({ variant, places, ...(await partsOf(variant)) })));
-  for (const { variant, name, parts: all, places } of models) {
+  await load.step("models");
+  let fetched = 0;
+  const models = await Promise.all([...spots].map(async ([variant, places]) => {
+    const model = await partsOf(variant);
+    load.report?.("models", ++fetched / spots.size);
+    return { variant, places, ...model };
+  }));
+  await load.step("placement");
+  const placed = load.batch("placement", models.length);
+  for (const [i, { variant, name, parts: all, places }] of models.entries()) {
+    const pause = placed(i);
+    if (pause) await pause;
     const parts = all.filter(({ surface }) => !surface.startsWith("close_"));
     // Garden plants draw their close leaves separately. Bolts and rivets need no distant or shadow pass.
     if (!gardenPlant.test(name)) for (const { surface, geometry, local, options } of all) {
@@ -167,7 +178,15 @@ export async function stand(spots: Map<string, THREE.Matrix4[]>) {
     }
   }
   for (const pieces of shadows.values()) group.add(shadowOf(new THREE.Mesh(merge(pieces))));
-  const update = detailed(group.children as THREE.Mesh[]);
+  await load.step("detail");
+  const detailed = load.batch("detail", group.children.length);
+  const details = [];
+  for (const [i, mesh] of (group.children as THREE.Mesh[]).entries()) {
+    const pause = detailed(i);
+    if (pause) await pause;
+    details.push(detailOf(mesh));
+  }
+  const update = detailsAt(details);
   const point = new THREE.Vector3();
   for (const { mesh } of fittings) group.add(mesh);
   return { group, update(eye: THREE.Vector3 | number) {

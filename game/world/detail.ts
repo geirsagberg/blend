@@ -104,35 +104,40 @@ const box = new THREE.Box3();
 const matrix = new THREE.Matrix4();
 /** How far off to stand to see each version of everything. */
 export const REACHES = [0, ...LEVELS.map(({ from }) => from)];
-/** Gives still meshes their levels of detail. Call the result with the place of the eye, or with how far away to pretend that everything is. */
-export function detailed(meshes: THREE.Mesh[]) {
-  const all = meshes.map((mesh) => {
-    const { geometry } = mesh;
-    geometry.computeBoundingBox();
-    geometry.computeBoundingSphere();
-    const room = geometry.boundingBox!.clone();
-    let scale = 1;
-    if (mesh instanceof THREE.InstancedMesh) {
-      room.makeEmpty();
-      scale = 0;
-      for (let i = 0; i < mesh.count; i++) {
-        mesh.getMatrixAt(i, matrix);
-        room.union(box.copy(geometry.boundingBox!).applyMatrix4(matrix));
-        scale += matrix.getMaxScaleOnAxis();
-      }
-      scale /= Math.max(1, mesh.count);
+/** Gives a still mesh its levels of detail. */
+export function detailOf(mesh: THREE.Mesh) {
+  const { geometry } = mesh;
+  geometry.computeBoundingBox();
+  geometry.computeBoundingSphere();
+  const room = geometry.boundingBox!.clone();
+  let scale = 1;
+  if (mesh instanceof THREE.InstancedMesh) {
+    room.makeEmpty();
+    scale = 0;
+    for (let i = 0; i < mesh.count; i++) {
+      mesh.getMatrixAt(i, matrix);
+      room.union(box.copy(geometry.boundingBox!).applyMatrix4(matrix));
+      scale += matrix.getMaxScaleOnAxis();
     }
-    const level = (from: number, off: number) => ({ from, geometry: simpler(geometry, round(off / scale)) });
-    const near = mesh.castShadow ? level(0, SHADOW_OFF) : { from: 0, geometry };
-    const further = mesh.castShadow
-      ? LEVELS.filter(({ off }) => off > SHADOW_OFF).map(({ from, off }) => level(from, off))
-      : LEVELS.map(({ from, off }) => level(from, off));
-    return { mesh, room, levels: [near, ...further].reverse() };
-  });
+    scale /= Math.max(1, mesh.count);
+  }
+  const level = (from: number, off: number) => ({ from, geometry: simpler(geometry, round(off / scale)) });
+  const near = mesh.castShadow ? level(0, SHADOW_OFF) : { from: 0, geometry };
+  const further = mesh.castShadow
+    ? LEVELS.filter(({ off }) => off > SHADOW_OFF).map(({ from, off }) => level(from, off))
+    : LEVELS.map(({ from, off }) => level(from, off));
+  return { mesh, room, levels: [near, ...further].reverse() };
+}
+
+export function detailsAt(all: ReturnType<typeof detailOf>[]) {
   return (from: THREE.Vector3 | number) => {
     for (const { mesh, room, levels } of all) {
       const away = typeof from === "number" ? from : room.distanceToPoint(from);
       mesh.geometry = levels.find((level) => away >= level.from)!.geometry;
     }
   };
+}
+
+export function detailed(meshes: THREE.Mesh[]) {
+  return detailsAt(meshes.map(detailOf));
 }

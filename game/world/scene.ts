@@ -1,6 +1,7 @@
 // Draws the city that `city.ts` lays out, and what moves in it: trains, birds, people and steam.
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import type { Loading } from "../loading";
 import { LAMPS } from "../look/air";
 import { buildCityLight } from "../look/city-light";
 import { buildWear } from "../look/wear";
@@ -36,17 +37,21 @@ const markGeometry = ({ cell, place }: Mark) => {
 /** Wide ground and thin nets cast no shadow worth drawing. */
 const SHADOWLESS = new Set(["ground", "net"]);
 
-export async function buildWorld() {
+export async function buildWorld(load: Loading) {
+  await load.step("wear");
   shared.uWear.value = buildWear(city);
   shared.uCityLight.value = buildCityLight(city.lamps, city.pools, fronts);
   const world = new THREE.Scene();
   const air = new THREE.Scene();
+  await load.step("people");
   const people = await drawPeople();
 
-  const sea = drawSea();
+  const sea = await drawSea(load);
+  await load.step("hills");
   const hills = drawHills();
   world.add(sea.mesh, hills, drawFarShores());
 
+  await load.step("boxes");
   const built = [...city.built].map(([surface, boxes]) => {
     const mesh = new THREE.Mesh(mergeGeometries(boxes.map(boxGeometry)), paint(surface));
     mesh.receiveShadow = true;
@@ -59,18 +64,21 @@ export async function buildWorld() {
   marks.receiveShadow = true;
   world.add(marks);
   const isTrain = ([name]: [string, unknown]) => name.startsWith("train-");
-  const still = await stand(new Map([...city.spots, ...plantings].filter((entry) => !isTrain(entry))));
+  const still = await stand(new Map([...city.spots, ...plantings].filter((entry) => !isTrain(entry))), load);
   world.add(still.group);
 
+  await load.step("houses");
   const houses = await drawHouses();
   world.add(...houses.world);
 
   air.add(drawPlumes(city.vents), sea.spray);
 
   // ---------------------------------------------------------------- things that move
+  await load.step("trains");
   const trains = await drawTrains(new Map([...city.spots].filter(isTrain)));
   world.add(...trains.world);
   air.add(...trains.air);
+  await load.step("birds");
   const birds = await drawBirds();
   // The orchard line: a bright cable for Pom, and crates that travel slowly along the other.
   const cable = (at: (distance: number, out: THREE.Vector3) => THREE.Vector3, length: number, radius: number, surface: string) => {
@@ -85,16 +93,19 @@ export async function buildWorld() {
   world.add(cable(ride.at, ride.length, 0.07, "rail"), cable(crates.at, crates.length, 0.045, "ink"), carriers.group);
   world.add(birds.group, people.group);
 
+  await load.step("floats");
   const floating = await drawFloats();
   world.add(...floating.world);
   air.add(...floating.air);
 
+  await load.step("places");
   const places = await drawPlaces();
   for (const place of places) {
     if (place.world) world.add(place.world);
     if (place.air) air.add(place.air);
   }
 
+  await load.step("plants");
   const plants = await drawPlants(world);
   const roofs = [hills, ...built, still.group, ...houses.world, ...places.flatMap((place) => place.world ?? [])];
 
