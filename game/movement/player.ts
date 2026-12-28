@@ -1,4 +1,5 @@
 // Pim's movement at a fixed step. Everything the picture and the sound need is in the state and its events.
+import { type Climb, stepLadder, takeHold } from "./ladder";
 import { MathUtils, Quaternion, Vector3 } from "three";
 import { type Hold, city } from "../world/city";
 import { type Buoy, FLOAT_LINE, chimneyUnder, createBuoys, floats, jolt, onFloat, stepBuoy } from "../world/floats";
@@ -117,6 +118,9 @@ export type Player = {
   /** Which way the wall that Pim touches faces, or zero. */
   wall: Vector3;
   vault: Vault | null;
+  climb: Climb | null;
+  /** The ladder Pim has just let go of, which does not catch them again on its own. */
+  leftLadder: number | null;
   rope: Rope | null;
   /** The beam Pom would catch right now. */
   target: Target | null;
@@ -146,6 +150,8 @@ export const createPlayer = (start = START_POSITION): Player => ({
   ground: new Vector3(),
   wall: new Vector3(),
   vault: null,
+  climb: null,
+  leftLadder: null,
   rope: null,
   target: null,
   stride: 0,
@@ -186,11 +192,16 @@ export function step(p: Player, input: Input) {
   if (wish.lengthSq() > 1) wish.normalize();
 
   if (!p.rope) p.target = findTarget(p);
-  if (p.reaching && p.target && !p.rope && !p.vault) catchBeam(p, p.target);
+  if (p.reaching && p.target && !p.rope && !p.vault) {
+    p.climb = null;
+    catchBeam(p, p.target);
+  }
   if (p.rope && hookReleased) letGo(p);
   floatOn(p);
 
   if (p.vault) stepVault(p, jumpPressed);
+  else if (p.climb) stepLadder(p, input, jumpPressed);
+  else if (!p.rope && takeHold(p, wish)) stepLadder(p, input, false);
   else {
     if (p.rope) swing(p, input.jump);
     else if (p.grounded) run(p);
@@ -1000,6 +1011,7 @@ function respawn(p: Player) {
   p.velocity.set(0, 0, 0);
   p.ground.set(0, 0, 0);
   p.rope = p.vault = null;
+  p.climb = p.leftLadder = null;
   p.car = -1;
   p.events.push({ kind: "respawn" });
 }

@@ -1,6 +1,7 @@
 // The ordinary houses that fill the lower city. Each keeps the footprint and the height it was given, and gets a kind that suits
 // them: workshops are low, warehouses long, homes tall. What stands on a roof is solid, and stays clear of piers, cables and
 // trains. The fronts are painted by `look/houses.ts`, and the models come from `models/houses.py`.
+import { addLadder } from "./ladders";
 import { Matrix4, Quaternion, Vector3 } from "three";
 import { BAYS, CORNER, FRONTS, baysIn } from "../look/houses";
 import type { Tools } from "./city";
@@ -185,6 +186,7 @@ function house(tools: Tools, block: Box, roll: () => number, standing: { min: Ve
   const seed = roll();
   const put = (name: string, place: Matrix4) => {
     props.push({ name, place });
+    addLadder(name, place);
     solid.push(...(HOUSE_SHAPES[name.split("/")[0]] ?? []).map((shape) => shape(place)));
   };
   const pick = <T,>(...of: T[]) => of[Math.floor(roll() * of.length)];

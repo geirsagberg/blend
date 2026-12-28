@@ -13,7 +13,7 @@ To play locally, run `bun install`, then `bun run play` and open the address it 
 | | |
 | --- | --- |
 | Mouse | Look. − and + set how far it turns. I switches raw input, which skips the system's mouse speed and acceleration. |
-| W A S D | Run |
+| W A S D | Run. On a ladder, W climbs up and S climbs down. |
 | Space | Jump, or vault and climb what is in reach. In the air Pim grabs ledges on their own. On the line, it reels in. |
 | Hold a mouse button | Pom catches whatever gives a good arc: beams, girders, pipes, cranes and the railway. A worn golden rail shows where. Let go to fly. On the orchard line Pom runs along the cable, the way you look. Hold W for full speed and S to slow down. |
 | 1–9 | Keep one weather, in the order of `WEATHERS` in [`weather.ts`](game/look/weather.ts) |
@@ -22,6 +22,8 @@ To play locally, run `bun install`, then `bun run play` and open the address it 
 | L | Set how sharp the picture is: at most 720, 900, 1080 or 1440 lines. More lines take longer to draw. |
 | H | Show or hide the help on screen |
 | F | Show or hide [what a frame costs](#frame-costs) |
+
+Face a ladder and jump towards it to grab it. Space jumps off, or hold S and press Space to drop.
 
 The route starts on a terrace above the steam. Leap off, swing down through it, land on the train below and ride back up. The orchard line, on green pylons to the left of the pitch, is the fast way to the quay and home again. West of the orchards, fog combs and dancing lids lead down to the harbor through open air, and lamps on steam bags lead on along the channel to the weir. They all give under Pim and spring back.
 

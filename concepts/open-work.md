@@ -4,7 +4,6 @@ What is in progress, what comes next and what is waiting. Check Git and the runn
 
 ## In progress
 
-- 2026-12-28-13-00-39 · Market Street fire escape — “I want ladders to be climbable”
 - **Repaint the city.** All current place paintings, the ten core paintings and Crosswind. Use Leonardo only. Compare each view with the game at scale, keep the stronger design and correct the geometry in both. Start with the two views of Hillside Homes.
 
 ## Next

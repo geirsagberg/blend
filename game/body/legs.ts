@@ -1,7 +1,9 @@
 // Pim's body below the arms: a trunk that hangs from the head, and feet that land, hold the ground and push off.
 import * as THREE from "three";
 import type { Head } from "../movement/camera";
+import { ladderStance, ladderTuck, rungStep } from "../movement/ladder";
 import { EYE, type Player, lookDirection } from "../movement/player";
+import { ladders, rungAt } from "../world/ladders";
 import { Rig, bendLimb } from "./arms";
 
 const { clamp, lerp, smoothstep } = THREE.MathUtils;
@@ -62,7 +64,7 @@ export function gait(phase: number, pace: number, side = 1, across = 0, ahead = 
   return { x, y, z, tip, down };
 }
 
-type Mode = "stand" | "run" | "air" | "line" | "vault" | "climb";
+type Mode = "stand" | "run" | "air" | "line" | "vault" | "climb" | "ladder";
 
 class Leg {
   readonly foot: Foot = { x: 0, y: 0, z: 0, tip: 0 };
@@ -133,13 +135,17 @@ export class Body {
 
   /** Poses the body and returns the shoulders. Everything is given in the space of the eyes. */
   update(p: Player, head: Head, eye: THREE.PerspectiveCamera, dt: number) {
-    const forward = lookDirection(p.yaw, 0);
+    const ladder = p.climb ? ladders[p.climb.ladder] : null;
+    const stance = p.climb ? ladderStance(p.climb) : 0;
+    const tuck = p.climb && ladder ? ladderTuck(p.climb, ladder) : 0;
+    const turnToLadder = ladder ? Math.atan2(ladder.out.x, ladder.out.z) - p.yaw : 0;
+    const forward = lookDirection(p.yaw + Math.atan2(Math.sin(turnToLadder), Math.cos(turnToLadder)) * stance, 0);
     const across = v3(-forward.z, 0, forward.x);
     // The picture is drawn between two steps of the movement. The body is drawn at the same moment.
     const feet = p.position.clone().add(eye.position).sub(head.position);
     const drift = v3(p.velocity.x - p.ground.x, 0, p.velocity.z - p.ground.z);
     const pace = drift.length();
-    const mode: Mode = p.vault ? (p.vault.rise > 1.4 ? "climb" : "vault") : p.rope ? "line" : !p.grounded ? "air" : pace > 0.9 ? "run" : "stand";
+    const mode: Mode = p.vault ? (p.vault.rise > 1.4 ? "climb" : "vault") : ladder ? "ladder" : p.rope ? "line" : !p.grounded ? "air" : pace > 0.9 ? "run" : "stand";
     const changed = mode !== this.mode;
     const settle = 1 - Math.exp(-dt * 9);
 
@@ -160,7 +166,16 @@ export class Body {
         leg.run(gait(phase, pace, leg.side, x, y), travel, turned, -0.4 * x, changed, dt);
       }
     } else {
-      const wants = this.legs.map((leg) => this.want(leg, mode, p, forward, across, drift, turned, changed, dt));
+      const wants = this.legs.map((leg) => {
+        if (!ladder) return this.want(leg, mode, p, forward, across, drift, turned, changed, dt);
+        const { from, to, reach } = rungStep(ladder, feet.y + 0.26, -leg.side);
+        const ball = rungAt(ladder, from, v3(0, 0, 0)).lerp(rungAt(ladder, to, v3(0, 0, 0)), reach);
+        const swing = Math.sin(reach * Math.PI);
+        const side = v3(ladder.out.z, 0, -ladder.out.x);
+        ball.addScaledVector(side, leg.side * 0.12).addScaledVector(ladder.out, 0.05 + 0.12 * swing).sub(feet);
+        const hold = stance * (1 - smoothstep(ball.y, 0.48, 0.7));
+        return { x: lerp(leg.side * 0.12, ball.dot(across), hold), y: lerp(0.09, Math.max(0, ball.y + 0.026), hold), z: lerp(0.06, ball.dot(forward), hold), tip: 0.28 + 0.35 * hold };
+      });
       this.legs.forEach((leg, i) => {
         leg.follow(wants[i], changed, dt);
         leg.turn = mode === "stand" ? leg.plant.turn : leg.turn * (1 - settle);
@@ -177,7 +192,7 @@ export class Body {
     this.lean.lerp(lean.multiplyScalar(effort), settle);
     this.drop += ((mode === "run" ? 0.056 + 0.025 * effort + 0.013 * Math.abs(lateral) : 0.022) - this.drop) * settle;
     const over = p.vault ? Math.sin(Math.PI * clamp(p.vault.time / p.vault.length, 0, 1)) : 0;
-    const spine = UP.clone().add(this.lean).addScaledVector(forward, low * (mode === "vault" ? 2 : 0.75));
+    const spine = UP.clone().add(this.lean).addScaledVector(forward, low * (mode === "vault" ? 2 : 0.75) + 0.95 * tuck * stance);
     // Vaulting, Pim drops the left shoulder over the planted hand. Climbing, the hips stay clear of the wall so the knees have room.
     if (mode === "vault") spine.addScaledVector(across, -0.75 * over);
     if (mode === "climb") spine.addScaledVector(forward, 0.35 * over);
@@ -185,6 +200,7 @@ export class Body {
     const drop = this.drop + (mode === "vault" ? 0.082 * over : 0);
     // Looking down bends the neck, which carries the eyes ahead of the chest. The collar stays behind the eyes when Pim leans.
     const chestAt = eye.position.clone().addScaledVector(forward, -lerp(0.1, 0.24, down)).addScaledVector(UP, SHOULDER - EYE - drop).addScaledVector(v3(spine.x, 0, spine.z), -0.13);
+    if (ladder) chestAt.lerp(feet.clone().addScaledVector(forward, 0.09 + ladder.lean * (SHOULDER - 1.85 * tuck)).addScaledVector(UP, SHOULDER - drop - tuck), stance);
     const sway = mode === "run" ? Math.sin(p.stride * Math.PI) * effort : 0;
     const hips = chestAt.clone().addScaledVector(spine, HIP - SHOULDER);
     // Lifted thighs roll the pelvis back under Pim.

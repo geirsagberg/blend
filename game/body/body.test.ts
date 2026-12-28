@@ -6,7 +6,9 @@ import { orchardLine } from "../world/level";
 import { createBody } from "./body";
 import { Arm, FOREARM, Rig, UPPER, aim, bendLimb, pointAt, pose } from "./arms";
 import { Head } from "../movement/camera";
+import { HAND_HEIGHT, rungStep } from "../movement/ladder";
 import { EYE, STEP, createPlayer, step } from "../movement/player";
+import { ladders, rungAt } from "../world/ladders";
 import { Body, gait } from "./legs";
 import { sandAt } from "../places/harbor/harbor";
 
@@ -312,6 +314,103 @@ test("in a pull-up both hands hold the edge of the wall with bent elbows", async
     });
   }
   expect(held).toBeGreaterThan(10);
+});
+
+const ladderCases = [
+  ["fire escape", ladders.find((l) => l.foot.distanceTo(v3(42.7, -21.95, -393.75)) < 0.1)!],
+  ["leaning roof ladder", ladders.find((l) => l.lean > 0)!],
+  ["orchard ladder", ladders.find((l) => l.spacing > 0.4)!],
+] as const;
+
+test.each(ladderCases)("Pim’s hands hold real rungs on the %s while climbing, pausing and backing down", async (_, ladder) => {
+  const model = await playerModel();
+  const eye = new THREE.PerspectiveCamera();
+  const armsEye = new THREE.PerspectiveCamera();
+  const head = new Head();
+  const yaw = Math.atan2(ladder.out.x, ladder.out.z);
+  const p = createPlayer(ladder.foot.clone().addScaledVector(ladder.out, 0.63).add(v3(0, -0.55, 0)));
+  p.grounded = false;
+  let contacts = 0;
+  let paused: THREE.Vector3[] = [];
+  const hands = model.arms.children.map((arm) => ["upper", "forearm", "hand", "middle_2"].map((name) => arm.getObjectByName(name)!));
+  for (let i = 0; i < 135; i++) {
+    const move = i < 74 ? 1 : i < 104 ? 0 : -1;
+    step(p, { move: { x: 0, y: move }, yaw: yaw + (move === 0 ? 0.2 * Math.sin((i - 74) * 0.1) : 0), pitch: -0.27, jump: false, hook: false });
+    head.step(p, STEP);
+    eye.position.copy(head.position);
+    eye.rotation.set(p.pitch, p.yaw, head.roll, "YXZ");
+    eye.fov = head.fov;
+    eye.updateMatrixWorld();
+    model.update(p, head, p.events, eye, armsEye, STEP, null);
+    expect(p.climb).not.toBeNull();
+    if (i < 32) continue;
+    const current = hands.map((bones) => bones.map((bone) => bone.getWorldPosition(v3(0, 0, 0))));
+    const planted = current.flatMap(([shoulder, elbow, wrist, knuckle], j) => {
+      expect(wrist.distanceTo(shoulder)).toBeLessThan(0.55);
+      expect(elbow.distanceTo(wrist)).toBeCloseTo(FOREARM, 4);
+      const { from, to, reach } = rungStep(ladder, p.climb!.height + HAND_HEIGHT, j === 0 ? 1 : -1);
+      if (reach > 0 && reach < 1) return [];
+      const rung = rungAt(ladder, reach === 0 ? from : to, v3(0, 0, 0));
+      const at = eye.localToWorld(knuckle);
+      const gap = at.clone().sub(rung);
+      expect(Math.hypot(gap.y, gap.dot(ladder.out))).toBeLessThan(0.075);
+      return [at];
+    });
+    expect(planted.length).toBeGreaterThan(0);
+    if (i === 74) paused = planted;
+    if (i > 74 && i < 104) {
+      expect(p.events.some((event) => event.kind === "grip")).toBe(false);
+      expect(planted).toHaveLength(paused.length);
+      planted.forEach((at, j) => expect(at.distanceTo(paused[j])).toBeLessThan(0.025));
+    }
+    contacts += p.events.filter((event) => event.kind === "grip").length;
+  }
+  expect(contacts).toBeGreaterThan(2);
+});
+
+test.each(ladderCases)("Pim stays in reach of a rung on the %s until stepping over the top", async (_, ladder) => {
+  const model = await playerModel();
+  const [eye, armsEye, head] = [new THREE.PerspectiveCamera(), new THREE.PerspectiveCamera(), new Head()];
+  const yaw = Math.atan2(ladder.out.x, ladder.out.z);
+  const across = v3(ladder.out.z, 0, -ladder.out.x);
+  const start = ladder.land.y - 2.1;
+  const p = createPlayer(ladder.foot.clone().addScaledVector(ladder.out, 0.63 - ladder.lean * (start - ladder.foot.y)).setY(start));
+  p.grounded = false;
+  const ends = model.arms.children.map((arm) => ["upper", "forearm", "hand", "middle_2"].map((name) => arm.getObjectByName(name)!));
+  let pause = 0;
+  let transferred = false;
+  for (let i = 0; i < 240; i++) {
+    const wait = p.climb && p.climb.height >= ladder.land.y - 0.64 && pause < 36;
+    if (wait) pause++;
+    step(p, { move: { x: 0, y: wait ? 0 : 1 }, yaw, pitch: -0.4, jump: false, hook: false });
+    head.step(p, STEP);
+    eye.position.copy(head.position);
+    eye.rotation.set(p.pitch, p.yaw, head.roll, "YXZ");
+    eye.fov = head.fov;
+    eye.updateMatrixWorld();
+    model.update(p, head, p.events, eye, armsEye, STEP, null);
+
+    const lens = Math.tan(THREE.MathUtils.degToRad(armsEye.fov / 2)) / Math.tan(THREE.MathUtils.degToRad(eye.fov / 2));
+    const toWorld = (at: THREE.Vector3) => eye.localToWorld(at.clone().divide(v3(lens, lens, 1)));
+    let gap = Infinity;
+    for (const bones of ends) {
+      const [shoulder, elbow, wrist, knuckle] = bones.map((bone) => bone.getWorldPosition(v3(0, 0, 0)));
+      expect(wrist.distanceTo(shoulder)).toBeLessThan(UPPER + FOREARM - 0.004);
+      expect(elbow.distanceTo(shoulder)).toBeCloseTo(UPPER, 4);
+      expect(elbow.distanceTo(wrist)).toBeCloseTo(FOREARM, 4);
+      const at = toWorld(knuckle);
+      const rung = THREE.MathUtils.clamp(Math.round((at.y - ladder.foot.y) / ladder.spacing), 0, ladder.rungCount - 1);
+      const offset = at.sub(rungAt(ladder, rung, v3(0, 0, 0)));
+      if (Math.abs(offset.dot(across)) < 0.2) gap = Math.min(gap, Math.hypot(offset.y, offset.dot(ladder.out)));
+    }
+    if (p.climb && pause > 0 && p.climb.over <= 0) expect(gap).toBeLessThan(0.075);
+    if (p.climb && p.climb.over > 0) transferred = true;
+    if (transferred && p.grounded) break;
+  }
+  expect(pause).toBe(36);
+  expect(transferred).toBe(true);
+  expect(p.grounded).toBe(true);
+  expect(p.position.distanceTo(ladder.land)).toBeLessThan(0.05);
 });
 
 /** How many degrees the hand bends sideways from the forearm. */

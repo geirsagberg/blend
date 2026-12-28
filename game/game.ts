@@ -22,7 +22,7 @@ const FORESIGHT = 1.7;
 const HUNCH = 0.2;
 /** Seconds until a falling Pim meets the steam. */
 function timeToSteam(p: Player, height: number) {
-  if (p.grounded || p.rope || p.vault) return 99;
+  if (p.grounded || p.rope || p.vault || p.climb) return 99;
   return (p.velocity.y + Math.sqrt(p.velocity.y ** 2 + 2 * FEEL.gravity * height)) / FEEL.gravity;
 }
 function nearestCar(point: THREE.Vector3) {

@@ -1,9 +1,11 @@
 // Pim as Pim sees them, posed in camera space (x right, y up, -z ahead) from the state of the movement.
 import * as THREE from "three";
 import type { Head } from "../movement/camera";
+import { HAND_HEIGHT, ladderStance, rungStep } from "../movement/ladder";
 import { type Player, lookDirection } from "../movement/player";
 import { obstacleAhead } from "../movement/solid";
 import { paint, repaint, shared } from "../look/paint";
+import { ladders, rungAt } from "../world/ladders";
 import { load } from "../world/models";
 import { Arm, type Pose, REACH, Rig, aim, mix, pointAt, pose } from "./arms";
 import { Body } from "./legs";
@@ -97,9 +99,15 @@ export async function createBody() {
 
     const shoulders = trunk.update(p, head, eye, dt);
     const { down } = shoulders;
+    const ladder = p.climb ? ladders[p.climb.ladder] : null;
+    const stance = p.climb ? ladderStance(p.climb) : 0;
     // The chest tips a third of the way with the view, and less when Pim looks at their own feet, so the arms leave the view when Pim looks up.
     const tipped = p.pitch > 0 ? p.pitch * 0.38 : (Math.exp(p.pitch * 1.27) - 1) * 0.3;
     const chest = new THREE.Quaternion().setFromEuler(new THREE.Euler(tipped - p.pitch, 0, -head.roll * 0.6));
+    if (ladder) {
+      const facing = new THREE.Quaternion().setFromAxisAngle(v3(0, 1, 0), Math.atan2(ladder.out.x, ladder.out.z));
+      chest.slerp(eye.quaternion.clone().invert().multiply(facing), stance);
+    }
     // Arms trail a quick look by a few degrees.
     const turned = Math.atan2(Math.sin(p.yaw - lag.lastYaw), Math.cos(p.yaw - lag.lastYaw));
     const k = Math.exp(-dt * 11);
@@ -112,7 +120,7 @@ export async function createBody() {
     const posed = (q: Pose): Pose => ({ wrist: q.wrist.clone().sub(SHOULDERS).applyQuaternion(trailing).add(middle), turn: chest.clone().multiply(q.turn), curl: q.curl });
 
     // Looking down, arms and body share one lens, so the sleeves meet the jacket.
-    armsEye.fov = THREE.MathUtils.lerp(58, eye.fov, down);
+    armsEye.fov = THREE.MathUtils.lerp(58, eye.fov, Math.max(down, stance));
     armsEye.updateProjectionMatrix();
     // The arms have a narrower lens than the world. This maps a point in view between the two.
     const lens = Math.tan(THREE.MathUtils.degToRad(armsEye.fov / 2)) / Math.tan(THREE.MathUtils.degToRad(eye.fov / 2));
@@ -128,7 +136,28 @@ export async function createBody() {
     let pinned = 0;
     let both = false;
     let shake = 0;
-    if (p.vault) {
+    if (p.climb && ladder) {
+      const up = v3(0, 1, 0);
+      const across = v3(ladder.out.z, 0, -ladder.out.x);
+      const finger = up.clone().multiplyScalar(0.45).addScaledVector(ladder.out, -0.9).normalize();
+      const turn = aim(finger.clone().transformDirection(eye.matrixWorldInverse), viewUp);
+      const grip = (side: number, shoulder: THREE.Vector3): Pose => {
+        const { from, to, reach } = rungStep(ladder, p.climb!.height + HAND_HEIGHT, side);
+        const open = Math.sin(reach * Math.PI);
+        const palm = rungAt(ladder, from, v3(0, 0, 0)).lerp(rungAt(ladder, to, v3(0, 0, 0)), reach);
+        palm.addScaledVector(across, side * 0.13).addScaledVector(ladder.out, 0.018 + 0.12 * open).addScaledVector(up, 0.042);
+        const wrist = toArms(palm.addScaledVector(finger, -0.09));
+        const rest = shoulder.clone().add(v3(side * 0.13, -0.41, 0.04).applyQuaternion(chest));
+        const holding = stance * (1 - smoothstep(shoulder.distanceTo(wrist), REACH - 0.06, REACH + 0.01));
+        const loose = side > 0 ? RIGHT.low : LEFT.low;
+        return mix({ wrist: rest, turn: chest.clone().multiply(loose.turn), curl: loose.curl }, { wrist, turn, curl: 0.65 - 0.49 * open }, holding);
+      };
+      r = grip(1, shoulders.right);
+      l = grip(-1, shoulders.left);
+      both = true;
+      pinned = stance;
+      haste = 34;
+    } else if (p.vault) {
       const v = p.vault;
       const high = v.rise > 1.4;
       both = high;
@@ -251,6 +280,8 @@ export async function createBody() {
       const joy = smoothstep(speed, 18, 34);
       look = line && line.age < 0.35 ? glance(p.rope.point) : Math.sin(time * 1.9) > 0.1 ? { x: 0.1, y: 0.1 } : glance(below, 0.8);
       mood = { raise: 0.4 + joy * 0.4, angry: line && line.age < 0.3 ? 1 : 0, grin: 0.35 + joy * 0.65, smirk: 0, whoa: 0 };
+    } else if (ladder) {
+      look = glance(ladder.land, 0.6);
     } else if (!p.grounded && opening) {
       // Pom sees the way through first.
       look = glance(opening, 1.5);

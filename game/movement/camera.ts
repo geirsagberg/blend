@@ -1,5 +1,7 @@
 // How the head carries the view. It bobs, dips and leans, and never turns away from where the player looks.
 import { MathUtils, Vector3 } from "three";
+import { ladders } from "../world/ladders";
+import { ladderStance, ladderTuck } from "./ladder";
 import { EYE, type Player } from "./player";
 
 /** A damped spring that settles on a target. */
@@ -66,7 +68,8 @@ export class Head {
     if (p.vault?.over) lean += 0.07;
 
     // The body stays low over an obstacle, within reach of the hand on it, and rises with the climb.
-    const tuck = p.vault ? (p.vault.over ? 1 : 0.2) * Math.sin(Math.min(1, p.vault.time / p.vault.length) ** 0.75 * Math.PI) : 0;
+    const tuck = p.vault ? (p.vault.over ? 1 : 0.2) * Math.sin(Math.min(1, p.vault.time / p.vault.length) ** 0.75 * Math.PI)
+      : p.climb ? ladderTuck(p.climb, ladders[p.climb.ladder]) * ladderStance(p.climb) : 0;
     this.bob += ((p.grounded ? smoothstep(pace, 1, 9) : 0) - this.bob) * Math.min(1, dt * 9);
     const beat = p.stride * Math.PI;
     const speed = p.velocity.length();

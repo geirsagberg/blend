@@ -1,4 +1,5 @@
 import { Quaternion, Vector3 } from "three";
+import { ladders } from "../../world/ladders";
 import { placeAt } from "..";
 import type { Place } from "../place";
 import { surfaces } from "./surfaces";
@@ -195,7 +196,12 @@ export const orchards: Place = {
       fence(x + wide / 2 - .2, z + .6, 0, deep / 2 - .8, top, false);
       const side = x + wide / 2 + .1;
       for (const s of [-1, 1]) trim("orchards_steel", boxAt(side, top + 1.1, z - .4 + s * .3, .06, top - GROUND, .06));
-      for (let y = GROUND + .4; y < top; y += .5) trim("orchards_steel", boxAt(side, y, z - .4, .04, .04, .6));
+      const foot = new Vector3(side, GROUND + 0.4, z - 0.4);
+      const spacing = 0.5;
+      const rungCount = Math.ceil((top - foot.y) / spacing);
+      for (let i = 0; i < rungCount; i++) trim("orchards_steel", boxAt(side, foot.y + i * spacing, foot.z, .04, .04, .6));
+      // The fence is open where it arrives.
+      ladders.push({ foot, out: new Vector3(1, 0, 0), lean: 0, spacing, rungCount, land: new Vector3(x + wide / 2 - 0.6, top, z - 0.4), crest: top + 0.1 });
       for (const [a, b, turn] of [[-45.4, -4.4, .3], [-44.4, -3.1, -.5]]) put("orchards-bin", { x: a, y: top, z: b, turn });
       for (const at of [-4.5, 2, 6]) mark(RUNOFF, x - wide / 2, top - 1.4, at, 1.6, 2.2, -Math.PI / 2);
     }
