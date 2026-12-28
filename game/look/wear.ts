@@ -299,3 +299,57 @@ export function buildWear({ solid, marks, spots, vents, rounds, treads }: Tools)
   texture.needsUpdate = true;
   return texture;
 }
+
+export const UNDERFOOT = /* glsl */ `vec2 wearDx = dFdx(vWorld.xz), wearDz = dFdy(vWorld.xz);
+#if defined(TRODDEN) || KIND == 28
+  float underfoot = smoothstep(.6, .8, flatN.y) * smoothstep(84., 48., away_);
+  vec4 wear = vec4(0.);
+  float pool = 0., dull = 0.;
+  if (underfoot > 0.) {
+    vec2 g_ = vWorld.xz; float soft_ = .004 + away_ * .0012;
+    bool below_ = ROOFED || vWorld.y < 0.;
+    wear = wearAt(vWorld, wearDx, wearDz);
+    float grit = away_ > 30. || max(wear.r, wear.a) < .05 ? .5 : noise(vec3(g_ * 47., 4.)) * .5 + noise(vec3(g_ * 113., 2.)) * .5;
+    float edge = max(max(wear.r, wear.g), max(wear.b, wear.a)) < .004 ? 0. : noise(vec3(g_ * 3.2, 7.)) * .6 + noise(vec3(g_ * 17., 4.)) * .4 - .5;
+    float joint_ = max(smoothstep(.88, .34, dot(tone, vec3(.33))), smoothstep(.93, .8, flatN.y));
+    vec4 ragged = wear + edge * min(vec4(1.), wear * 4.) * vec4(.42, .55, .41, .5);
+    float trod = smoothstep(.12, .7, ragged.g) * (1. - .35 * joint_);
+    // Silt fills the joints first and then closes over the stones, so its border follows the paving.
+    float silt = smoothstep(.40, .52, ragged.r + .22 * joint_ - .1) * (1. - .85 * trod);
+    float work = below_ ? smoothstep(.2, .6, ragged.a) : 0.;
+    // Water stands first where the map leads it. The harder it rains, the higher it rises over the low ground around.
+    float rise = min(1., wetness);
+    pool = smoothstep(.48, .60, fbm(vec3(g_ * .21, 2.)) + mix(-.36, .05, rise) + .42 * ragged.b - .10 * silt) * underfoot;
+    // Wheels and feet polish the stone pale and pack the joints with dust. Where nobody goes it stays dark, with moss in the joints.
+    vec3 grown = diffuseColor.rgb * mix(below_ ? vec3(.76, .77, .73) : vec3(.90, .89, .84), vec3(ROOFED ? 2.1 : below_ ? 1.48 : 1.22), trod);
+    grown /= mix(vec3(1.), max(tone, vec3(.25)), .45 * trod);
+    grown = mix(grown, below_ ? vec3(.036, .050, .017) : vec3(.085, .096, .040), (below_ ? .85 : .5) * joint_ * (1. - trod) * (.3 + .7 * smoothstep(.02, .4, max(ragged.b, ragged.r))));
+    // Silt dries to a crust with grit in it. Coal dust makes it black.
+    vec3 mud = (below_ ? vec3(.058, .053, .046) : vec3(.25, .225, .175)) * (.35 + 1.1 * grit + .5 * edge);
+    if (below_) mud *= mix(1., .4, smoothstep(.58, .72, grit));
+    grown = mix(grown, mud, silt * .9);
+    grown = mix(grown, below_ ? vec3(.017, .016, .015) * (.6 + grit) : grown, work * (.72 + .2 * silt));
+    dull = max(silt, .8 * joint_ * (1. - .7 * rise)) * underfoot;
+    roughHere = mix(roughHere, .93, dull);
+    roughHere += underfoot * (-.3 * work * (1. - silt) - .16 * trod);
+    bumpN = normalize(mix(bumpN, flatN, .5 * underfoot * max(trod, silt)));
+    if (silt > 0. && away_ < 22.) {
+      vec4 east = wearAt(vWorld + vec3(.12, 0., 0.), wearDx, wearDz), south = wearAt(vWorld + vec3(0., 0., .12), wearDx, wearDz);
+      bumpN = normalize(bumpN + vec3(wear.r - east.r, 0., wear.r - south.r) * 3. * silt + (vec3(grit, 0., noise(vec3(g_ * 47., 9.))) - .5) * mix(.6, .3, rise) * silt * smoothstep(22., 9., away_));
+    }
+    // Leaves above, and leaves and straw below, gather where the wind and the water drop them.
+    if (silt > .1 && away_ < 26.) for (float layer_ = 0.; layer_ < 2.; layer_++) {
+      vec2 q_ = mat2(.8, .6, -.6, .8) * g_ * (5.2 + 2.3 * layer_) + 9. * layer_; vec3 id_ = vec3(floor(q_), 61. + layer_);
+      float s_ = hash(id_), a_ = s_ * 251.;
+      if (s_ > 1. - silt * (below_ ? .3 : .4)) {
+        vec2 b_ = mat2(cos(a_), sin(a_), -sin(a_), cos(a_)) * (fract(q_) - .5);
+        float kind_ = fract(s_ * 733.);
+        bool straw_ = below_ && kind_ < .64;
+        float out_ = straw_ ? max(abs(b_.x) - .42, abs(b_.y) * 9. - .2) : length(b_ * vec2(1., 2.2 + 3. * abs(b_.x))) - .33;
+        vec3 what_ = straw_ ? vec3(.15, .112, .055) : mix(vec3(.17, .078, .024), vec3(.105, .092, .032), fract(kind_ * 17.)) * (below_ ? .7 : 1.4);
+        grown = mix(grown, what_ * (.8 + .4 * smoothstep(.0, .04, abs(b_.y))), smoothstep(.02 + soft_ * 3., -.02, out_) * smoothstep(26., 14., away_));
+      }
+    }
+    diffuseColor.rgb = mix(diffuseColor.rgb, grown, underfoot);
+  }
+#endif`;

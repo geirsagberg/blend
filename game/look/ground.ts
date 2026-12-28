@@ -1,0 +1,141 @@
+export const HILLSIDE = /* glsl */ `#elif KIND == 20 // a hillside. vCloth.x says how open the spot is to the sky, and vCloth.y is half the woods on it, 1 on a far shore, or -1 on bare rock.
+  #ifdef BANK // boxes know nothing of the land around them
+    vec2 land20 = vec2(.72, .22);
+  #else
+    vec2 land20 = vCloth;
+  #endif
+  float drift20 = 0., far20 = step(.75, land20.y), steep20 = 1. - flatN.y + .28 * step(land20.y, -.5), broad20 = fbm(vSpot * .031 + 4.), tuft20 = noise(vSpot * vec3(.9, .5, .9)) * .6 + noise(vSpot * vec3(2.7, 1.2, 2.7)) * .4;
+  float shore20 = smoothstep(-19., -25., vSpot.y + 5. * broad20) * step(vSpot.z, -470.);
+  float rock20 = max(smoothstep(.30, .46, steep20 + (noise(vSpot * .2) - .5) * .4) * (1. - far20), shore20);
+  vec3 stone20 = diffuseColor.rgb, green20 = vec3(0.);
+  if (rock20 > .01) {
+    stone20 *= mix(vec3(1.), vec3(1.12, .98, .80), smoothstep(.5, .75, broad20)) * (.7 + .6 * noise(vSpot * vec3(.16, .5, .16)));
+    stone20 *= 1. - .7 * smoothstep(.08, .0, abs(noise(vSpot * vec3(.21, .07, .21) + 3.) - .5)) - .35 * smoothstep(.06, .0, abs(noise(vSpot * vec3(.5, .9, .5) + 8.) - .5));
+    stone20 *= mix(1., .38, smoothstep(-25.2, -26.4, vSpot.y) * step(vSpot.z, -470.)); // the tide keeps it dark
+  }
+  if (far20 > .5) green20 = vec3(.045, .055, .028) * (.6 + 1.5 * smoothstep(.42, .6, fbm(vSpot * .02))); // on a far shore, woods are only a change of tone
+  else if (rock20 < .99) {
+    green20 = mix(vec3(.046, .056, .018), vec3(.115, .105, .042), smoothstep(.44, .68, broad20 + (tuft20 - .5) * .35)) * (.55 + .9 * tuft20);
+    // Long grass bleaches in drifts, with short green turf between them.
+    drift20 = driftAt(vSpot.xz) + .3 * (tuft20 - .5) - .6 * max(0., land20.y);
+    green20 = mix(mix(green20, vec3(.070, .088, .024), .6), vec3(.150, .128, .045), smoothstep(.4, .75, drift20)) * (.62 + .76 * tuft20);
+    green20 *= mix(1., .62, min(1., land20.y * 2.)); // shade under the trees
+  }
+  diffuseColor.rgb = mix(green20, stone20, rock20) * mix(.35, 1.15, land20.x);
+  bumpN = normalize(mix(flatN + (vec3(tuft20, 0., broad20) - .5) * .7 * (1. - far20), bumpN, rock20));
+  float close20 = 1. - smoothstep(9., 32., length(vViewPosition));
+  if (close20 > 0.) {
+    float grit = noise(vSpot * 94.), bed = noise(vSpot * 12.);
+    // Roots and old blades between the tufts, and bare earth where the turf has worn through.
+    vec3 thatch = mix(vec3(.088, .110, .030), vec3(.172, .142, .056), smoothstep(.4, .75, drift20 + .3 * (bed - .5)));
+    vec3 earth = mix(vec3(.108, .072, .042), thatch, smoothstep(.02, .24, drift20 + .5 * (bed - .5)));
+    // Dry leaves settle under the trees, catching light along their midribs.
+    for (int i = 0; i < 2; i++) {
+      vec2 fallen = vSpot.xz * (i > 0 ? 12.7 : 8.1) + float(i) * 3.7;
+      float own = hash(vec3(floor(fallen), 7. + float(i))), turn = own * 86.;
+      vec2 blade = fract(fallen) - .5 - .24 * (vec2(fract(own * 31.), fract(own * 53.)) - .5);
+      blade = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * blade * (1. + .7 * fract(own * 17.));
+      float outline = length(blade * vec2(1., 2. + 3.4 * abs(blade.x + .1))), litter = smoothstep(.34, .30, outline) * step(.86 - .56 * land20.y, fract(own * 7.));
+      // Curled, so that one half catches the light, and browner the longer it has lain.
+      vec3 dry = mix(vec3(.20, .105, .030), vec3(.060, .040, .022), smoothstep(.1, .75, fract(own * 91.))) * (blade.y > 0. ? 1.15 : .7) * (.8 + .4 * grit);
+      earth = mix(earth * (1. - .4 * smoothstep(.46, .34, outline) * step(.86 - .56 * land20.y, fract(own * 7.))), dry, litter);
+    }
+    // Right by the feet, old blades lie matted over each other, and crumbs and pebbles lie loose in the bare earth.
+    vec2 stir20 = vec2(0.);
+    float feet20 = (1. - smoothstep(3.5, 9., away_)) * (1. - rock20);
+    if (feet20 > 0.) {
+      float grown = smoothstep(.02, .24, drift20 + .5 * (bed - .5));
+      for (int i = 0; i < 3; i++) {
+        float turn = float(i) * 1.13 + .4;
+        vec2 lay = (mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * (vSpot.xz + .11 * sin(vSpot.zx * 4.1 + float(i) * 2.))) * vec2(8.5, 34.) + float(i) * 5.3;
+        lay.x += .5 * hash(vec3(floor(lay.y), 3., float(i)));
+        vec2 strand = fract(lay) - .5; float own = hash(vec3(floor(lay), 11. + float(i)));
+        float bend20 = strand.y + (own - .5) * .4 + strand.x * (fract(own * 13.) - .5) * 1.1, straw = smoothstep(.2, .08, abs(bend20)) * smoothstep(.5, .3, abs(strand.x)) * step(.25, own) * feet20 * grown;
+        earth *= 1. - .38 * smoothstep(.46, .2, abs(bend20)) * feet20 * grown;
+        earth = mix(earth, mix(thatch * 1.6, vec3(.27, .215, .115), step(.6, fract(own * 29.)) * .8) * (.55 + .8 * fract(own * 7.)) * (1. - .5 * abs(strand.x)), straw);
+      }
+      for (int i = 0; i < 2; i++) {
+        vec2 bits = vSpot.xz * (i > 0 ? 41. : 15.) + float(i) * 2.7; float own = hash(vec3(floor(bits), 23. + float(i)));
+        vec2 off = fract(bits) - .5 - .3 * (vec2(fract(own * 17.), fract(own * 43.)) - .5);
+        float wide = .08 + .3 * pow(fract(own * 71.), 2.), lump = smoothstep(wide, wide * .6, length(off * vec2(1., 1.2 + .5 * fract(own * 5.)))) * step(i > 0 ? .35 : .72, own) * feet20 * (1. - grown);
+        earth *= 1. - .4 * smoothstep(wide * 1.7, wide, length(off + .06)) * step(i > 0 ? .35 : .72, own) * feet20 * (1. - grown);
+        earth = mix(earth, (i > 0 ? vec3(.135, .088, .052) : vec3(.21, .195, .165)) * (.7 + .6 * fract(own * 9.)), lump);
+        stir20 += off / wide * lump;
+      }
+    }
+    vec3 soil = mix(earth * (.42 + 1.12 * grit), stone20 * (.86 + .28 * grit), rock20) * mix(.6, 1.15, land20.x);
+    diffuseColor.rgb = mix(diffuseColor.rgb, soil, .74 * close20);
+    // The ground lies in hummocks, darker in the dips between them. The screen tells which way they lean.
+    vec3 right20 = dFdx(vSpot), up20 = dFdy(vSpot), r120 = cross(up20, flatN), r220 = cross(flatN, right20);
+    float det20 = dot(right20, r120);
+    vec3 lean20 = sign(det20) * (dFdx(tuft20) * r120 + dFdy(tuft20) * r220) / max(abs(det20), 1e-7);
+    diffuseColor.rgb *= mix(1., .7 + .6 * tuft20, close20 * (1. - rock20));
+    bumpN = normalize(bumpN - close20 * (1. - rock20) * clamp(lean20 * .22, -.6, .6) + close20 * (vec3(bed, grit, tuft20) - .5) * .5 + .7 * vec3(stir20.x, 0., stir20.y));
+  }`;
+
+export const SAND_STONES_AND_EARTH = /* glsl */ `#elif KIND == 15 // sand that the tide has left in ripples
+  float bend15 = fbm(vWorld * .35) * 9. + noise(vWorld * 1.7) * 1.6, wave15 = vWorld.z * 13. + vWorld.x * 3.5 + bend15 * 2.;
+  float fade15 = smoothstep(55., 12., length(vViewPosition)) * smoothstep(.25, .6, noise(vWorld * .22 + 9.));
+  // The current turns the ripples from bank to bank, two sets meet and fork, and in between the mud lies smooth.
+  float turn15 = fbm(vec3(vWorld.xz * .11, 31.)), calm15 = fbm(vec3(vWorld.xz * .34, 37.));
+  wave15 += (turn15 - .5) * 46. + 1.9 * sin(vWorld.x * 2.3 + bend15) * smoothstep(.46, .6, turn15);
+  fade15 *= mix(.12, 1.25, smoothstep(.38, .58, calm15));
+  bumpN = normalize(bumpN + vec3(.26, 0., .97) * cos(wave15) * .17 * fade15);
+  diffuseColor.rgb *= (1. + .13 * sin(wave15) * fade15) * (.72 + .56 * fbm(vWorld * .9 + 5.));
+  float near15 = smoothstep(12., 3., away_), grain15 = noise(vWorld * 90.), shell15 = hash(floor(vWorld * vec3(24., 0., 24.)) + 3.);
+  diffuseColor.rgb *= 1. + near15 * (.7 * grain15 - .35);
+  diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.045), vec3(.42, .38, .32), fract(shell15 * 91.)), near15 * step(.985, shell15) * smoothstep(.4, .3, length(fract(vWorld.xz * 24.) - .5)));
+  if (near15 > 0. && flatN.y > .5) {
+    // Dark silt settles in the troughs. Pebbles lie in drifts, each with a wet hollow around it, and worms leave coils of sand.
+    float trough15 = smoothstep(.2, -.9, sin(wave15)) * fade15, drift15 = smoothstep(.5, .68, fbm(vec3(vWorld.xz * .6, 17.)));
+    diffuseColor.rgb *= mix(vec3(1.), vec3(.60, .62, .62), trough15 * (.5 + .5 * noise(vWorld * 7.)) * near15);
+    for (int i = 0; i < 2; i++) {
+      float size = i == 0 ? 3.1 : 9.; vec2 at = vWorld.xz * size + float(i) * 7.3, cell = floor(at); vec3 seed = vec3(cell, 40. + float(i));
+      float pick = hash(seed), kind = fract(pick * 57.);
+      if (pick > mix(.90, .42, drift15) + .06 * float(1 - i)) {
+        vec2 d = fract(at) - .3 - .4 * vec2(fract(pick * 131.), fract(pick * 311.)); float turn = pick * 91.;
+        d = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * d * vec2(1., 1.2 + kind); float r = length(d) + .05 * noise(vec3(d * 9., pick * 40.)), wide = .10 + .13 * fract(pick * 17.);
+        bool coil = i == 1 && kind > .72;
+        float on = smoothstep(wide, wide - .05, r) * near15;
+        diffuseColor.rgb *= 1. - .5 * smoothstep(wide + .13, wide, r) * (1. - on) * near15;
+        diffuseColor.rgb = mix(diffuseColor.rgb, coil ? diffuseColor.rgb * (.8 + .5 * sin(r * 90.)) : mix(vec3(.085, .088, .092), vec3(.27, .24, .20), kind) * (.75 + .5 * noise(vec3(d * 30., pick))), on);
+        bumpN = normalize(mix(bumpN, normalize(vec3(0., 1., 0.) + vec3(d.x, 0., d.y) / wide * .9), on * .8));
+      }
+    }
+  }
+#elif KIND == 35 // broken stone, each piece with its own tint and tilt
+  float near35 = smoothstep(290., 85., away_ / (uTile * .07)) * smoothstep(.5, .8, flatN.y);
+  if (near35 > 0.) {
+    vec2 at35 = vWorld.xz / (uTile * .07) + 1.1 * vec2(noise(vWorld * 19.), noise(vWorld * 19. + 5.)), cell35 = floor(at35), off35 = vec2(0.), stone35 = cell35; float first35 = 9., second35 = 9.;
+    for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) {
+      vec2 c = cell35 + vec2(i, j), d = c + .15 + .7 * vec2(hash(vec3(c, 3.)), hash(vec3(c, 7.))) - at35;
+      float far = max(abs(d.x * .8 + d.y * .6), abs(d.y * .8 - d.x * .6)) * .6 + length(d) * .5;
+      if (far < first35) { second35 = first35; first35 = far; off35 = d; stone35 = c; } else second35 = min(second35, far);
+    }
+    float tint35 = hash(vec3(stone35, 11.)), gap35 = smoothstep(.02, .26, second35 - first35);
+    vec2 tilt35 = vec2(hash(vec3(stone35, 13.)), hash(vec3(stone35, 17.))) - .5;
+    bumpN = normalize(bumpN + vec3(tilt35.x * 1.5 - off35.x * .7, 0., tilt35.y * 1.5 - off35.y * .7) * near35);
+    diffuseColor.rgb *= mix(vec3(1.), mix(vec3(1.), vec3(1.14, .98, .84), step(.8, fract(tint35 * 23.))) * (.62 + .9 * tint35) * (.12 + 1.05 * gap35), near35);
+    // Where people walk, the stones have sunk into their own dust. Elsewhere they lie loose, and dark ones gather.
+    float way35 = fbm(vec3(vWorld.xz * .23, 6.)) + .10 * (noise(vWorld * 7.) - .5), sunk35 = smoothstep(.50, .62, way35) * near35;
+    vec3 dust35 = diffuse * (.62 + .30 * noise(vWorld * 90.) + .16 * noise(vWorld * 23.));
+    diffuseColor.rgb = mix(diffuseColor.rgb * mix(1., .74, smoothstep(.46, .34, way35)), dust35, sunk35 * smoothstep(.95, .25, tint35 * gap35 + .25 * (1. - sunk35)));
+    bumpN = normalize(mix(bumpN, flatN, .6 * sunk35));
+  }
+#elif KIND == 36 // turned earth: clods, crumbs, small stones and what the trees have dropped
+  float near36 = smoothstep(16., 4., away_) * smoothstep(.5, .8, flatN.y), clod36 = fbm(vWorld * 6.);
+  diffuseColor.rgb *= .5 + 1. * clod36;
+  if (near36 > 0.) {
+    vec3 a36 = vWorld * 13., b36 = vWorld * 41.;
+    float crumb36 = noise(b36);
+    bumpN = normalize(bumpN + near36 * (vec3(noise(a36) - .5, 0., noise(a36 + 9.) - .5) * 1.5 + vec3(crumb36 - .5, 0., noise(b36 + 9.) - .5) * 1.1));
+    diffuseColor.rgb *= mix(1., .45 + 1.1 * crumb36, near36);
+    for (int i = 0; i < 2; i++) {
+      vec2 at36 = vWorld.xz / (i > 0 ? .19 : .11) + float(i) * 7.3, cell36 = floor(at36); float seed36 = hash(vec3(cell36, 5. + float(i))), turn36 = seed36 * 97.;
+      vec2 d36 = fract(at36) - .3 - .4 * vec2(fract(seed36 * 13.), fract(seed36 * 29.)); d36 = mat2(cos(turn36), sin(turn36), -sin(turn36), cos(turn36)) * d36;
+      float leaf36 = i > 0 ? step(seed36, .3) * smoothstep(.02, -.02, abs(d36.y) - .13 * (1. - d36.x * d36.x * 11.)) : step(seed36, .14) * smoothstep(.17, .14, length(d36 * vec2(1., 1.4)));
+      vec3 tint36 = i > 0 ? mix(vec3(.17, .095, .025), vec3(.075, .062, .02), fract(seed36 * 53.)) * (.7 + .5 * smoothstep(.0, .03, abs(d36.y))) : vec3(.15, .135, .115) * (.6 + 2. * seed36 * 3.);
+      diffuseColor.rgb = mix(diffuseColor.rgb, tint36, leaf36 * near36);
+      bumpN = normalize(mix(bumpN, normalize(flatN + vec3(d36.x, 0., d36.y) * 1.2), leaf36 * near36 * .8));
+    }
+  }`;
