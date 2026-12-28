@@ -8,14 +8,14 @@ Edit freely. A number under **Geir** counts instead of the average, and a new ro
 
 | | What | Score | Astra | Neon | Geir | Worst flaw | Next step | State |
 | --: | --- | --: | --: | --: | --: | --- | --- | --- |
-| 1 | Sea and still water | 3.5 | | 3.5 | | Foam lies flat on the water, and breakers never curl over | Spray off the breakers, and splashes where the sea meets rock and the fan blades | reworked |
-| 2 | Sky and weather | 3.5 | 4 | 3 | | Fog lies as an even band | | |
-| 3 | Plain houses in the lower city | 3.5 | | 3.5 | | Large brick walls are flat and bare up close | Uneven brick courses, mended joints and more roof shapes | reworked |
-| 4 | Roofs | 3.5 | 3.5 | | | The lamplit rooms under the skylights blur together from a distance | Fewer, larger rooms that differ, and clearer soot beside the chimneys | reworked |
-| 5 | Plants, bushes and hillsides up close | 3.5 | 3.5 | | | Leaves in the groves are alike and evenly lit when Pim brushes past | More kinds of sprigs, with shade between them | reworked |
-| 6 | Steam and spray | 3.5 | 3.5 | | | Banks hide much of the harbor at dusk | Thinner steam over the harbor | reworked |
-| 7 | Baths | 4 | 4 | | | Water light still lies as a net on the street up close, and the harvest crates stand alone in a wide court | Softer light far below the glass, and more people's things in the court | reworked |
-| 8 | Fan works | 4 | 4 | | | The hub is dark and nearly featureless, and the spanners and oil can look new beside the weathered steel | Light on the joints of the hub, and wear on the tools | reworked |
+| 1 | Sky and weather | 3.5 | 4 | 3 | | Fog lies as an even band | | |
+| 2 | Plain houses in the lower city | 3.5 | | 3.5 | | Large brick walls are flat and bare up close | Uneven brick courses, mended joints and more roof shapes | reworked |
+| 3 | Roofs | 3.5 | 3.5 | | | The lamplit rooms under the skylights blur together from a distance | Fewer, larger rooms that differ, and clearer soot beside the chimneys | reworked |
+| 4 | Plants, bushes and hillsides up close | 3.5 | 3.5 | | | Leaves in the groves are alike and evenly lit when Pim brushes past | More kinds of sprigs, with shade between them | reworked |
+| 5 | Steam and spray | 3.5 | 3.5 | | | Banks hide much of the harbor at dusk | Thinner steam over the harbor | reworked |
+| 6 | Baths | 4 | 4 | | | Water light still lies as a net on the street up close, and the harvest crates stand alone in a wide court | Softer light far below the glass, and more people's things in the court | reworked |
+| 7 | Fan works | 4 | 4 | | | The hub is dark and nearly featureless, and the spanners and oil can look new beside the weathered steel | Light on the joints of the hub, and wear on the tools | reworked |
+| 8 | Sea and still water | 4 | 4 | 3.5 | | Spray right by the eye comes in chunky drops, and breakers never curl over | Finer drops that differ more in size, and a curling crest | reworked |
 | 9 | Steam mains and pipes | 4 | | 4 | | Flange rings are flat and alike next to the glazed pipe | Chipped paint, bolts and drips on the rings | reworked |
 | 10 | Harbor | 4 | | 4 | | Big concrete blocks and retaining walls are clean and boxy up close | Worn corners and tide marks on the blocks | reworked |
 | 11 | Elevated railway and piers | 4 | | 4 | | Pier shafts are smooth and plain below the rusty steel | Cast joints, repairs and bills on the shafts | reworked |
