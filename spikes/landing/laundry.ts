@@ -1,5 +1,5 @@
 import * as T from "three/webgpu"
-import { attribute, positionLocal, sin, vec3 } from "three/tsl"
+import { attribute, dot, normalWorld, positionLocal, sin, vec3 } from "three/tsl"
 import { box, flush, put, rod, surface } from "./geometry"
 import { seconds } from "./garden"
 import { lineHeight, poleZ } from "./landing"
@@ -13,7 +13,8 @@ export function laundry({linen}:Palette) {
   cloth.normalScale.setScalar(.29)
   const dye=attribute("dye","vec3")
   cloth.colorNode=dye.mul(vec3(linen.colorNode! as T.Node<"vec3">))
-  cloth.emissiveNode=dye.mul(vec3(.65,.404,.241))
+  const through=dot(normalWorld,vec3(-.516,.13,-.846)).abs().pow(1.4)
+  cloth.emissiveNode=dye.mul(vec3(.94,.604,.32)).mul(through.mul(.49).add(.428))
   const drop=attribute("drop","float")
   const billow=seconds.mul(1.68).sub(positionLocal.x.mul(2.4)).sub(drop.mul(2.76))
   const wave=sin(billow).mul(.073).add(sin(billow.mul(2.1).add(positionLocal.x.mul(7))).mul(.021)).mul(drop)
@@ -41,7 +42,7 @@ export function laundry({linen}:Palette) {
       g.setIndex(index)
     }
     const dye=new Float32Array(p.count*3),drop=new Float32Array(p.count)
-    const base=new T.Color(shirt?0xfff4e5:0x8e372a)
+    const base=new T.Color(shirt?0xfff4e5:0x983e30)
     for(let j=0;j<=ny;j++)for(let i=0;i<=nx;i++) {
       const u=i/nx,v=j/ny,k=j*(nx+1)+i
       const r=2*u-1,b=Math.abs(r),s=Math.sign(r)
@@ -50,23 +51,25 @@ export function laundry({linen}:Palette) {
       const fall=v
       const arc=1-body*body
       const a=seed+v*3.7+u*11
-      const stress=fall-.212*arc
+      const stress=fall-.329*arc
       const crease=Math.sin(34*stress+Math.sin(a)*1.7)*Math.exp(-fall*3)
-      const pleat=Math.sin(r*17+Math.sin(a)*.85)+.32*Math.sin(r*34+v*6)+.22*Math.cos(r*57-v*5)
+      const pleat=Math.sin(r*17+Math.sin(a)*.85+2.2*v*r)+.32*Math.sin(r*34+v*6)+.22*Math.cos(r*57-v*5)
       const edge=Math.min(i,nx-i,j,ny-j)
       const cuff=shirt && sleeve>0 && Math.abs(j-shoulder)<2
       const hem=edge<2||cuff
-      const X=shirt ? s*(body*w*.327+sleeve*w*(.22-.11*v)-.016*Math.sin(v*3.5)*body) : r*w*.5
+      const X=shirt ? s*(body*w*.327+sleeve*w*(.213-.219*v)-.016*Math.sin(v*3.5)*body) : r*w*.5
       const x=center+X-fall*fall*(shirt?.062:.124)+.014*Math.sin(a)*fall
-      const y=lineHeight(x)-h*fall-(shirt?.071:.127)*arc*(1-.42*fall)-.019*Math.sin(a)*fall
+      const neck=shirt?.045*Math.max(0,1-(b/.31)**2)*(1-v)**4:0
+      const y=lineHeight(x)-neck-h*fall-(shirt?.052:.121)*arc*(1-.42*fall)-.019*Math.sin(a)*fall
         -sleeve*(.101-.19*v)+.018*crease*fall+.031*fall*r
-      const z=poleZ+.012+fall*fall*(shirt?.139:.241)+Math.min(1,fall*7+arc*.8)*
-        ((shirt?.009:.018)*pleat+.016*crease+.038*Math.sin(18*stress+seed)*arc)+.003*Number(hem)
+      const z=poleZ+.012+fall*fall*(shirt?.139:.241)+Math.min(1,fall*6+arc*.38)*
+        ((shirt?.007:.012)*pleat+.013*crease+.019*Math.sin(18*stress+seed)*arc)+.003*Number(hem)
       p.setXYZ(k,x,y,z)
       uv.setXY(k,u*w*1.72,fall*h*1.72)
       drop[k]=fall
       const seam=shirt&&(Math.abs(b-.64)<.018&&v<.31||j<4&&b<.48)
-      const tone=(hem||seam?.72:1)*(.81+.049*pleat+.118*crease+.143*Math.sin(stress*18+seed))
+      const fold=shirt?0:.113*Math.sin(22*stress+3*Math.sin(5*v+r)+seed)
+      const tone=(hem||seam?.63:1)*(.81+fold+.052*pleat+.055*crease+.052*Math.sin(stress*18+seed))
       dye.set([base.r*tone,base.g*tone,base.b*tone],3*k)
     }
     g.setAttribute("dye",new T.BufferAttribute(dye,3))
@@ -76,9 +79,9 @@ export function laundry({linen}:Palette) {
     for(const d of [-1,1])pin(center+d*w*(shirt?.32:.496))
 
   }
-  drape(-1.322,.476,.68,true,.72)
-  drape(-.754,.532,.81,true,2.04)
-  drape(-.212,.467,.718,true,3.12)
-  drape(.995,1.11,1.26,false,1.65)
+  drape(-1.345,.451,.641,true,.72)
+  drape(-.784,.498,.756,true,2.04)
+  drape(-.215,.441,.707,true,3.12)
+  drape(1.179,1.119,1.251,false,1.65)
   flush()
 }

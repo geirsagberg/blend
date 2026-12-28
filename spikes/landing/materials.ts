@@ -1,5 +1,5 @@
 import * as T from "three/webgpu"
-import { mix, texture, vec3 } from "three/tsl"
+import { mix, positionWorld, texture, uv, vec2, vec3 } from "three/tsl"
 import { put, rand, range, surface, V, type Point } from "./geometry"
 
 const relief=new Map<T.Material,Uint8ClampedArray>()
@@ -13,15 +13,25 @@ async function scan(id:string,tint:number,gain:number,strength:number,roughness:
   }
   const m=surface(tint,roughness,metal)
   const [map,normal,rough]=await Promise.all(["diff","nor_gl","rough"].map(load))
-  const tex=texture(map).rgb
+  const tex=texture(map,id==="steel"?uv().mul(vec2(.46,3.2)):uv()).rgb
   const base=vec3(...new T.Color(tint).toArray())
   if(id==="door"){
     const worn=tex.r.sub(tex.b).smoothstep(.112,.31)
     m.colorNode=mix(base.mul(tex.g.mul(3.8)),vec3(.295,.148,.068).mul(tex.r.mul(2.2)),worn)
+  } else if(id==="cast"){
+    const run=texture(map,uv().mul(vec2(5.8,.36))).g
+    const z=positionWorld.z
+    const below=z.add(2.4).max(0).mul(.444).sub(.796).sub(positionWorld.y)
+    const rivulet=run.smoothstep(.23,.43).oneMinus().mul(below.smoothstep(.01,.25)).mul(below.smoothstep(.59,1.2).oneMinus())
+    m.colorNode=base.mul(tex.g.mul(gain).pow(1.7)).mul(mix(vec3(1),vec3(.54,.34,.19),rivulet))
+  } else if(id==="stone"){
+    const aggregate=texture(map,uv().mul(3.7)).g.mul(gain)
+    m.colorNode=base.mul(tex.g.mul(gain).pow(1.27)).mul(aggregate.pow(.41))
   } else {
     m.colorNode=base.mul(tex.g.mul(gain).pow(id==="steel"?1.35:1.7))
   }
   m.roughnessNode=texture(rough).g.mul(roughness).add(.09)
+  m.map=map
   m.normalMap=normal
   m.normalScale.setScalar(strength)
   if(["cast","dust","stone"].includes(id)){
@@ -36,11 +46,11 @@ async function scan(id:string,tint:number,gain:number,strength:number,roughness:
 }
 export async function materials(){
   const [cast,stone,dust,wood,steel,linen]=await Promise.all([
-    scan("cast",0xb3a393,2.36,.97,1),
-    scan("stone",0xbbaa99,3.74,1.2,.95),
+    scan("cast",0xa1988a,2.36,.97,1),
+    scan("stone",0xb3a596,3.74,1.2,.95),
     scan("dust",0xc3af99,1.98,1.13,.97),
     scan("door",0x365e5e,1,.72,.85),
-    scan("steel",0x654835,3.55,.74,.7,.68),
+    scan("steel",0x67554b,3.55,.39,.73,.66),
     scan("linen",0xf1e7d2,2.23,.34,1),
   ])
   return {cast,stone,dust,wood,steel,linen}
@@ -81,7 +91,15 @@ export function slab(m:T.Material,center:Point,dims:Point,bevel=.016,slope=0,spa
     p.copy(core).addScaledVector(n,bevel+d-edge*bevel*chip)
     position.setXYZ(i,p.x,p.y+slope*z,p.z)
     const runoff=Math.pow(Math.max(0,Math.sin((x+z+phase)*14)+.27*Math.sin(l*58))*.71,4)
-    const dirt=(1-.42*Math.exp(-35*(y+half[1])))*(1-.28*runoff)*(1-.23*edge*chip)
+    const vertical=1-Math.abs(n.y)
+    const base=Math.exp(-13*(y+half[1]))
+    const top=Math.exp(-6*(half[1]-y))
+    const streak=Math.pow(.5+.5*Math.sin(34*(x+z)+phase+Math.sin(87*(x+z))),4)
+    const grime=vertical*(.57*base+.42*top+.38*runoff+.33*streak*top)
+    const joint=.39*Math.exp(-65*Math.min(half[0]-Math.abs(x),half[2]-Math.abs(z)))
+    const side=1.27-Math.abs(center[0]+x)
+    const debris=center[1]<-.21 && side>0?.68*Math.exp(-14*side):0
+    const dirt=(1-Math.min(.83,grime))*(1-.23*edge*chip)*(1-joint*(1-vertical))*(1-debris)
     tint.set([dirt,dirt**1.1,dirt**1.24],i*3)
   }
   g.setAttribute("color",new T.BufferAttribute(tint,3))

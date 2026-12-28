@@ -3,8 +3,8 @@ import { ball, box, curve, flush, glow, put, rand, rod, surface, type Point } fr
 import {slab,type Palette} from "./materials"
 
 export const lamp = [2.53,2.17,-.78] as const
-export const poleZ=.27
-export const lineHeight=(x:number)=>2.97-.14*(1-(x/1.73)**2)
+export const poleZ=.43
+export const lineHeight=(x:number)=>2.97-.14*(1-((x-.066)/1.796)**2)
 
 export function landing({cast,stone,dust,wood,steel}:Palette) {
   const iron=surface(0x685448,.38,.76),brass=surface(0xdb9f56,.32,.79)
@@ -35,7 +35,7 @@ export function landing({cast,stone,dust,wood,steel}:Palette) {
       rod(steel,[d*1.264,y-.12,z],[d*1.284,y-.12,z],.054,.054,24)
       for(const dz of [-.037,.037])rod(brass,[d*1.257,y-.12,z+dz],[d*1.267,y-.12,z+dz],.007,.007,6)
     }
-    const px=d*1.73
+    const px=d<0?-1.73:1.862
     slab(dust,[d*1.404,-.16,2.4],[.246,.3,2.4])
     box(steel,[px,.014,poleZ],[.295,.026,.29],.005)
     for(const dx of [-.11,.11])for(const dz of [-.11,.11]) {
@@ -49,8 +49,8 @@ export function landing({cast,stone,dust,wood,steel}:Palette) {
     ball(steel,[px,3.08,poleZ],[.065,.071,.065],24)
   }
   const cord=surface(0xbea683)
-  curve(cord,[-1.73,-.9,0,.9,1.73].map(x=>[x,lineHeight(x),poleZ]),.0085)
-  for(const x of [-1.73,1.73]){
+  curve(cord,[-1.73,-.9,0,.9,1.862].map(x=>[x,lineHeight(x),poleZ]),.0085)
+  for(const x of [-1.73,1.862]){
     for(let i=0;i<3;i++)rod(cord,[x,2.953+i*.014,poleZ],[x,2.967+i*.014,poleZ],.051)
     curve(cord,[[x,2.97,poleZ+.04],[x+.086,2.936,poleZ],[x+.077,2.857,poleZ+.02],[x+.095,2.81,poleZ]],.008)
   }
@@ -66,6 +66,7 @@ export function landing({cast,stone,dust,wood,steel}:Palette) {
   slab(dust,[-1.993,.262,.12],[.179,.524,1.79])
   box(black,[-3.03,.2,.06],[1.93,.43,1.94])
   slab(cast,[3.24,1,-.5],[.46,7,11],.016,0,.055)
+  slab(dust,[2.955,3.52,-.47],[.365,.13,10.8],.018,0,.054)
   for(let i=-3;i<4;i++)slab(cast,[3.025,1.6,1.54*i],[.08,3.2,1.536],.009,0,.037)
   slab(dust,[2.875,.065,.56],[.41,.13,1.33],.012)
   slab(dust,[2.924,2.28,.56],[.238,.15,1.33],.012)
@@ -93,7 +94,7 @@ export function landing({cast,stone,dust,wood,steel}:Palette) {
   ball(brass,[2.789,1.113,.11],[.039,.046,.046],32)
   for(const y of [.989,1.172])rod(iron,[2.846,y,.11],[2.851,y,.11],.006)
   box(black,[2.848,1.029,.11],[.008,.025,.007])
-  rod(iron,[2.904,2.365,-.78],[2.99,2.365,-.78],.087,.101,32)
+  rod(steel,[2.904,2.365,-.78],[2.99,2.365,-.78],.087,.101,32)
   curve(iron,[[2.921,2.365,-.78],[2.837,2.521,-.78],[2.68,2.54,-.78],[2.57,2.464,-.78],[2.53,2.334,-.78]],.016)
   function spun(m:MeshStandardNodeMaterial,pts:number[][]) {
     put(new LatheGeometry(pts.map(([r,y])=>new Vector2(r,y)),48),m,[...lamp])

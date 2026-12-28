@@ -29,7 +29,7 @@ class Leaves {
       const spread=Math.sin(Math.PI*v**.84)**.77*(1-(j%2)*serration)
       for(let i=0;i<=cols;i++) {
         const u=i/cols*2-1
-        const side=u*width*(.006+spread)
+        const side=u*width*(.006+spread)*(1+.083*Math.sin(12*v+angle))
         const mid=length*v
         const y=rise*v+length*bend*Math.sin(v*Math.PI)+Math.abs(side)*.32+twist*side*(.3+v)
         this.vertices.push(origin[0]+c*mid-s*side,origin[1]+y,origin[2]+s*mid+c*side)
@@ -54,9 +54,9 @@ class Leaves {
     m.side=T.DoubleSide
     const u=abs(uv().x.sub(.5)),v=uv().y
     const vein=v.sub(u.pow(1.55).mul(.67)).mul(26)
-    const veins=sin(vein).abs().smoothstep(.02,.21).oneMinus().mul(.32).add(u.smoothstep(.003,.022).oneMinus().mul(.58))
+    const veins=sin(vein).abs().smoothstep(.02,.21).oneMinus().mul(.72).add(u.smoothstep(.003,.031).oneMinus().mul(1.13))
     const color=attribute("leaf","vec3")
-    m.colorNode=this.coarse?color:color.mul(veins.add(1))
+    m.colorNode=this.coarse?color:color.mul(veins.add(.85))
     m.emissiveNode=color.mul(vec3(.46,.36,.13)).mul(v.add(.48))
     m.positionNode=positionLocal.add(vec3(.005,.002,.009).mul(breeze).mul(v))
     put(g,m)
@@ -72,9 +72,9 @@ export function crown(p:Point,w:number,h:number,n:number) {
 }
 
 function flower(p:Point) {
-  const petal=surface(0xfff5dc,.79)
+  const petal=surface(0xfff4ce,.69)
   petal.side=T.DoubleSide
-  petal.emissive.setHex(0x44302a)
+  petal.emissive.setHex(0x746646)
   const center=surface(0xb29855)
   for(let i=0;i<81;i++) {
     const a=i*2.39996,h=1-i/72,r=Math.sqrt(1-h*h)
@@ -92,13 +92,14 @@ function flower(p:Point) {
 
 export function garden({dust}:Palette) {
   const leaves=new Leaves()
+  for(let i=0;i<25;i++)crown([2.97,3.71,range(-4.21,2.11)],.218,.129,44)
   const soil=surface(0x322017),fruit=surface(0xda310b,.31)
   fruit.emissive.setHex(0x510d01)
   const clay=surface(0xffffff,.83)
-  const dirt=texture(dust.normalMap!,uv().mul(1.4)).r
-  const pigment=texture(dust.normalMap!,uv().mul(2.3)).g
-  const lime=positionLocal.y.add(pigment.mul(.063)).mul(24).sin().mul(.28).add(dirt).smoothstep(.72,.98)
-  clay.colorNode=mix(vec3(.41,.103,.046).mul(pigment.add(.49)),vec3(.53,.315,.19),lime)
+  const dirt=texture(dust.map!,uv().mul(1.4)).r
+  const pigment=texture(dust.map!,uv().mul(2.3)).g
+  const lime=positionLocal.y.add(pigment.mul(.031)).mul(76).sin().mul(.117).add(dirt).smoothstep(.57,.81)
+  clay.colorNode=mix(vec3(.399,.137,.069).mul(pigment.mul(1.7).add(.24)),vec3(.55,.383,.237),lime)
   clay.normalMap=dust.normalMap
   clay.normalScale.setScalar(.48)
   function pot(x:number,z:number,s:number) {
@@ -133,7 +134,15 @@ export function garden({dust}:Palette) {
           const angle=a+f*2.09,R=range(.044,.073)
           const q:Point=[branch.x+.077*Math.cos(angle),y-.083-.04*f,branch.z+.077*Math.sin(angle)]
           rod(stem,branch.toArray(),q,.004,.002)
-          ball(i===10&&f===2?stem:fruit,q,[R,R*.9,R],24)
+          const tomato=new T.SphereGeometry(1,32,24)
+          const pos=tomato.attributes.position
+          for(let n=0;n<pos.count;n++) {
+            const x=pos.getX(n),y=pos.getY(n),z=pos.getZ(n)
+            const lobe=R*(1+.057*Math.sin(5*Math.atan2(z,x)+angle)*Math.max(0,y+.25))
+            pos.setXYZ(n,x*lobe,(y*.92-.157*Math.max(0,y)**16)*R,z*lobe)
+          }
+          tomato.computeVertexNormals()
+          put(tomato,i===10&&f===2?stem:fruit,q)
           for(let k=0;k<6;k++) leaves.blade([q[0],q[1]+R*.87,q[2]],k*1.047,.034,.006,-.009,0x374222)
         }
       }
@@ -147,8 +156,8 @@ export function garden({dust}:Palette) {
     for(let k=0;k<10;k++) leaves.blade([p[0],p[1]-k*.019,p[2]],k*2.4+a,range(.104,.17),.049,range(-.061,.073),pick(green))
   }
   for(let i=0;i<11;i++) {
-    const x=-2.09-i%4*.42,z=.89-Math.floor(i/4)*.4,h=range(.72,.96)
-    const end:Point=[x,h,z]
+    const x=-2.09-i%4*.42,z=.89-Math.floor(i/4)*.4,h=range(.79,1.016)
+    const end:Point=[x,h+.045,z]
     rod(stem,[x,.415,z],end,.009)
     for(let j=0;j<23;j++){
       const a=j*2.4
@@ -159,15 +168,24 @@ export function garden({dust}:Palette) {
   for(let i=0;i<16;i++){
     const wall=i<11
     const x=wall?2.917:range(-3.68,-2.04),z=wall?range(-3.9,1.83):1.226
-    const h=wall?3.67:.72,len=wall?range(.43,1.71):range(.28,.68)
+    const h=wall?3.74:.72,len=wall?range(.43,1.91):range(.28,.68)
     const path:Point[]=[]
     for(let j=0;j<19;j++) {
-      const v=j/18,sway=.067*Math.sin(v*7+i)
-      const p:Point=wall?[x-.027*Math.cos(j*.43),h-len*v,z+sway]:[x+sway,h-len*v,z]
+      const v=j/18,sway=.133*Math.sin(v*5+i)+.039*Math.cos(v*13)+.15*v*Math.sin(i*4)
+      const p:Point=wall?[x-.17*Math.exp(-7*v)-.027*Math.cos(j*.43),h-len*v,z+sway]:[x+sway,h-len*v,z]
       path.push(p)
-      leaves.blade(p,wall?Math.PI+1.25*(j%2?1:-1):Math.PI*.5+1.34*(j%2?1:-1),range(.063,.146),range(.034,.064),range(-.088,-.011),pick(green))
+      leaves.blade(p,wall?Math.PI+(.82+rand()*.65)*(j%2?1:-1):Math.PI*.5+(.99+rand()*.52)*(j%2?1:-1),range(.063,.146),range(.034,.064),range(-.088,-.011),pick(green))
     }
     curve(bark,path,.004)
+  }
+  for(let i=0;i<670;i++){
+    const side=rand()>.5?1:-1
+    const z=range(-4.42,1.15)
+    const y=-.16*Math.min(10,Math.ceil((1.2-z)/.36))
+    const x=side*(1.265-rand()**2*.114)
+    const r=range(.002,.013)
+    if(i%4===0)leaves.blade([x,y,z],rand()*tau,r*1.5,r*.28,r*1.47,0x777041)
+    else ball(i%3===0?bark:soil,[x,y+.001,z],[r,r*.56,r*.8],5)
   }
   leaves.finish()
   flush()

@@ -1,9 +1,11 @@
+import {profile} from "./profile"
 import {garden,seconds} from "./garden"
 import { laundry } from "./laundry"
 import { materials } from "./materials"
 import * as T from "three/webgpu"
-import { atan, clamp, dot, float, mix, pass, positionLocal, texture, vec2, vec3, vec4, uniform } from "three/tsl"
+import { atan, dot, float, mix, pass, positionLocal, texture, vec2, vec3, vec4, uniform } from "three/tsl"
 import { HDRLoader } from "three/addons/loaders/HDRLoader.js"
+import { godrays } from "three/addons/tsl/display/GodraysNode.js"
 import { ssgi } from "three/addons/tsl/display/SSGINode.js"
 import { bloom } from "three/addons/tsl/display/BloomNode.js"
 import { city } from "./city"
@@ -13,6 +15,7 @@ import { scene, V } from "./geometry"
 const args=new URLSearchParams(location.search)
 const renderer=new T.WebGPURenderer()
 await renderer.init()
+renderer.frameAutoUpdate=false
 if (!("isWebGPUBackend" in renderer.backend)) throw Error("WebGPU required")
 const width=1600,height=900
 renderer.setSize(width,height,false)
@@ -22,20 +25,26 @@ renderer.shadowMap.type=T.PCFShadowMap
 renderer.toneMapping=T.ACESFilmicToneMapping
 renderer.toneMappingExposure=1
 const camera=new T.PerspectiveCamera(48,width/height,.04,300)
-const sky=await new HDRLoader().loadAsync("assets/sky.hdr")
+const sky=await new HDRLoader().loadAsync("assets/sunset.hdr")
 sky.mapping=T.EquirectangularReflectionMapping
 scene.environment=sky
-scene.environmentIntensity=.29
+scene.environmentIntensity=.205
 scene.environmentRotation.y=2.6
-const direction=new V(-.63,.20,-1).normalize()
+const direction=new V(-.61,.154,-1).normalize()
 const ray=positionLocal.normalize()
 const delta=float(1).sub(dot(ray,vec3(direction))).max(0)
-const clouds=texture(sky,vec2(atan(ray.x,ray.z.negate()).mul(.15915).add(.665),ray.y.mul(.81).add(.536))).rgb
-const warm=mix(vec3(.29,.24,.49),vec3(1,.45,.19),clamp(float(1).sub(ray.y.mul(6.5))))
-const radiance=clouds.pow(1.72).mul(warm).mul(.262)
-scene.backgroundNode=radiance.add(vec3(1,.52,.14).mul(float(.005).div(delta.add(.0021))))
-scene.fog=new T.FogExp2(0xc19a94,.0093)
-const sun=new T.DirectionalLight(0xffc58a,6.35)
+const coord=vec2(atan(ray.x,ray.z.negate()).mul(.393).add(.749),ray.y.mul(.90).add(.588).max(.504))
+const clouds=texture(sky,coord).rgb
+const cloudLevel=dot(clouds,vec3(.28,.52,.2))
+const wide=dot(texture(sky,coord).level(float(6)).rgb,vec3(.28,.52,.2)).max(.05)
+const level=cloudLevel.div(wide).pow(2.47).mul(wide.pow(.36))
+const sunset=ray.y.mul(4.1).oneMinus().clamp().add(level.sub(1).mul(.59))
+const warm=mix(vec3(.325,.29,.52),vec3(1.46,.534,.27),sunset.smoothstep(.13,1.23))
+const radiance=level.mul(warm).mul(.303)
+scene.backgroundNode=radiance.add(vec3(1,.475,.094).mul(float(.00236).div(delta.add(.0013))).mul(cloudLevel.div(wide)))
+scene.fog=new T.FogExp2(0xb3959e,.0098)
+const sun=new T.DirectionalLight(0xffc58a,7.72)
+sun.name="sun"
 sun.castShadow=true
 sun.shadow.mapSize.setScalar(4096)
 Object.assign(sun.shadow.camera,{left:-6,right:6,bottom:-6,top:6,near:.1,far:36})
@@ -46,9 +55,16 @@ const lantern=new T.PointLight(0xffac4f,2.32,3)
 lantern.position.set(...lamp)
 const stairLight=new T.PointLight(0xffab50,.58,2)
 stairLight.position.set(0,-1.06,-4.31)
-const bounce=new T.PointLight(0xffcd9f,2.4,5)
+const bounce=new T.PointLight(0xffd9a6,2.77,5)
 bounce.position.set(1.6,1.45,1.72)
-scene.add(bounce,sun,lantern,stairLight,new T.HemisphereLight(0xbecfff,0xffbd89,.77))
+const skylight=new T.DirectionalLight(0xffebe5,1.53)
+skylight.name="sky"
+skylight.castShadow=true
+skylight.shadow.mapSize.setScalar(2048)
+Object.assign(skylight.shadow.camera,{left:-6,right:6,bottom:-6,top:6,near:.1,far:36})
+skylight.shadow.normalBias=.008
+skylight.shadow.bias=-.00015
+scene.add(skylight,bounce,sun,lantern,stairLight,new T.HemisphereLight(0xbecfff,0xffbd89,.42))
 const palette=await materials()
 landing(palette)
 garden(palette)
@@ -65,30 +81,48 @@ gi.useScreenSpaceSampling.value=false
 gi.giIntensity.value=2
 gi.aoIntensity.value=1.14
 const indirect=gi.getGINode().rgb
-const lit=color.rgb.mul(gi.getAONode().r).add(indirect.mul(color.rgb.add(.06)))
+const rays=godrays(beauty.getTextureNode("depth"),camera,sun)
+rays.raymarchSteps.value=56
+rays.density.value=.377
+rays.distanceAttenuation.value=1.25
+const lit=color.rgb.mul(gi.getAONode().r).add(indirect.mul(color.rgb.add(.06))).add(vec3(1,.50,.19).mul(rays.getTextureNode().r))
 const sum=new T.RenderTarget(width,height,{type:T.HalfFloatType,depthBuffer:false})
 const weight=uniform(1)
 const accumulate=Object.assign(new T.NodeMaterial(),{transparent:true,blending:T.AdditiveBlending,depthTest:false,depthWrite:false})
 accumulate.fragmentNode=vec4(lit.mul(weight),1)
 const quad=new T.QuadMesh(accumulate)
 const image=texture(sum.texture)
-const output=new T.RenderPipeline(renderer, image.add(bloom(image,.22,.65,1.25)))
+const bloomPass=bloom(image,.24,.7,1.18)
+const output=new T.RenderPipeline(renderer, image.add(bloomPass))
+// A continuous 2.96 m dolly. The pan picks up the door, then the steps,
+// and finishes low, facing the estuary.
+const gaze=new T.CatmullRomCurve3([
+  new V(-.159,.10,52),new V(-.18,-.068,53),new V(-.146,-.35,54),
+  new V(-.158,-.369,55),new V(-.362,-.07,55),new V(-.278,.24,54),new V(.053,.496,52)
+])
 function pose(view:string,t:number) {
   camera.fov=52
-  camera.position.set(.29,2.21,4.93)
-  camera.rotation.set(-.159,.055,0,"YXZ")
+  camera.position.set(.69,2.21,4.93)
+  camera.rotation.set(-.159,.10,0,"YXZ")
   if(view==="door") {
-    camera.fov=73
-    camera.position.set(1.65,1.14,1.76)
-    camera.lookAt(2.72,1.05,-.06)
+    camera.fov=78
+    camera.position.set(1.827,1.112,1.671)
+    camera.lookAt(2.775,1.049,.081)
   }
   if(view==="steps") {
     camera.position.set(-.54,.94,1.97)
     camera.lookAt(1.05,-.53,.02)
   }
   if(view==="sun") {
-    camera.position.set(1.07,.32,2.72)
-    camera.lookAt(-1,.61,-2)
+    camera.position.set(1.19,.38,2.66)
+    camera.rotation.set(.053,.496,0,"YXZ")
+  }
+  if(view==="move"){
+    const u=T.MathUtils.smootherstep(t,0,10)
+    camera.position.lerp(new V(1.19,.38,2.66),u)
+    const a=gaze.getPoint(.5-.5*Math.cos(t*Math.PI/10))
+    camera.rotation.set(a.x,a.y,0,"YXZ")
+    camera.fov=a.z
   }
   camera.updateProjectionMatrix()
 }
@@ -104,9 +138,21 @@ function halton(n:number,b:number) {
 function draw(view:string,t=0,samples=1) {
   seconds.value=t
   pose(view,t)
+  const lens=camera.position.clone()
+  const focus=view==="door"?1.75:view==="steps"?2.32:view==="move"?4.75-2.4*Math.sin(t*.26):4.75
+  const pxPerMetre=height/(2*focus*Math.tan(camera.fov*Math.PI/360))
   weight.value=1/samples
   for(let i=1;i<=samples;i++){
-    camera.setViewOffset(width,height,halton(i,2)-.5,halton(i,3)-.5,width,height)
+    renderer.updateFrame(0)
+    const phi=i*2.39996,cosine=(i-.5)/samples
+    const radius=Math.sqrt(1-cosine*cosine)
+    skylight.position.set(Math.cos(phi)*radius,cosine,Math.sin(phi)*radius).multiplyScalar(16)
+    const angle=halton(i,5)*Math.PI*2, aperture=.0049*Math.sqrt((i-1)/samples)
+    const dx=aperture*Math.cos(angle),dy=aperture*Math.sin(angle)
+    camera.position.copy(lens)
+    camera.translateX(dx)
+    camera.translateY(dy)
+    camera.setViewOffset(width,height,halton(i,2)-.5-dx*pxPerMetre,halton(i,3)-.5+dy*pxPerMetre,width,height)
     const a=i*2.4,r=.014*Math.sqrt((i-1)/samples)
     sun.position.copy(direction).add(new V(Math.cos(a)*r,Math.sin(a)*r,0)).multiplyScalar(16)
     renderer.setRenderTarget(sum)
@@ -117,5 +163,8 @@ function draw(view:string,t=0,samples=1) {
   renderer.setRenderTarget(null)
   output.render()
 }
-Object.assign(window,{draw,renderer})
-if(!args.has("capture")) draw(args.get("view")??"eye",0,32)
+Object.assign(window,{draw,profile:async(view:string)=>{
+  const result=await profile(renderer,(t,n)=>draw(view,t,n),[sun,skylight],{gi,rays,sceneWithShadows:beauty},output,args.has("passes"))
+  return result
+}})
+if(!args.has("capture")) draw(args.get("view")??"eye",0,96)

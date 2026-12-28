@@ -12,7 +12,7 @@ async function download(name: string, url: string) {
 }
 
 const root = "https://dl.polyhaven.org/file/ph-assets"
-await download("sky.hdr", `${root}/HDRIs/hdr/4k/belfast_sunset_puresky_4k.hdr`)
+await download("sunset.hdr", `${root}/HDRIs/hdr/4k/citrus_orchard_road_puresky_4k.hdr`)
 for (const [name, source] of Object.entries({
   stone: "concrete_floor_damaged_01",
   cast: "wood_textured_concrete",
