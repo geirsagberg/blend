@@ -1,6 +1,7 @@
 // Market street: a dark, wet lane between workshops, under a railway bridge and a shaft of pale light.
 // The models come from `models/places/market_street.py`, and the sizes here have to match it.
 import { Matrix4, Quaternion, Vector3 } from "three";
+import { props, roofs } from "../../world/houses";
 import { type Box, GROUND, STREET, TRACK_LENGTH, alongTrack } from "../../world/level";
 import { AMBER, RUNOFF, RUST, SALTS, type Spot, boxAt, matrixAt, random } from "../../world/place";
 import { type Shape, part } from "../../world/shapes";
@@ -184,6 +185,20 @@ const parapet = (wide: number, eaves: number, deep: number, stack: -1 | 1): Shap
   ...[-1, 1].map((s) => part("slab", s * (wide / 2 - 0.2), eaves + 0.46, -deep / 2, 0.42, 0.92, deep)),
   ...[0.2, deep - 0.2].map((z) => part("slab", 0, eaves + 0.46, -z, wide - 0.8, 0.92, 0.42)),
 ];
+/** The chimneys on each flat roof, with the great stack last: how far along the front, how far in and how high they are. */
+const FLUES: Record<string, [number, number, number][]> = {
+  "market-street-works": [[-4.59, 10.16, 2.72], [-0.61, 10.71, 2.29], [-7.03, 12.15, 2.56], [-8.2, 14.62, 6.62]],
+  "market-street-house-b": [[-4.1, 7.49, 3.11], [-7.17, 10.1, 2.71], [-9.2, 14.62, 6.65]],
+  "market-street-house-e": [[-2.57, 12.43, 2.24], [-4.81, 13, 3.13], [9.6, 14.62, 7.23]],
+  "market-street-house-f": [[-2.1, 6.83, 3.22], [-2.15, 12.86, 2.77], [9.2, 14.62, 6.24]],
+};
+/** What people have on each flat roof, laid out like the chimneys and with its turn. It stands clear of the boards. */
+const KEPT: Record<string, [string, number, number, number][]> = {
+  "market-street-works": [["roof-repair", 1.9, 8.6, 0.1], ["roof-leftovers", -3.4, 0.95, Math.PI], ["roof-sweep", -0.61, 10.1, 0], ["roof-tarp", -7.6, 7.4, 0.2], ["roof-ladder", -7.3, 14.62, Math.PI / 2]],
+  "market-street-house-b": [["roof-wash", 1.6, 9.4, 0.08], ["roof-garden", 9.2, 9.6, Math.PI / 2], ["roof-chair", 9, 12, -0.4], ["roof-tarp", -1.4, 12.4, -0.15], ["roof-sweep", -4.1, 6.9, 0], ["roof-leftovers", 9.6, 0.95, Math.PI]],
+  "market-street-house-e": [["roof-loft", -9.4, 9.2, Math.PI / 2], ["roof-pails", 2.5, 6.4, 0], ["roof-tarp", 1.9, 10.6, 0.2], ["roof-sweep", -2.57, 11.8, 0], ["roof-garden", -8.9, 13.2, Math.PI / 2], ["roof-chair", -7.2, 9.4, 1.2]],
+  "market-street-house-f": [["roof-wash", 2.4, 10.6, -0.1], ["roof-pails", 2.3, 6.4, 0], ["roof-tarp", -7.6, 8.2, 0.15], ["roof-sweep", -2.15, 12.2, 0], ["roof-leftovers", 9.4, 0.95, Math.PI], ["roof-bench", -8.4, 13.4, 0]],
+};
 const WALK = 10.2;
 const shapes: Record<string, Shape[]> = {
   "market-street-arches": [...ridge(7.5, 14.9, 5.2, 15, 17), ...ridge(-7.5, 14.9, 4.2, 15, 17)],
@@ -253,6 +268,26 @@ export const marketStreet: Place = {
     };
     const localAt = (base: Matrix4, x: number, y: number, z: number, turn = 0) =>
       base.clone().multiply(matrixAt({ x, y, z, turn }));
+
+    for (const { name, spot, size: [wide, high, deep] } of HOUSES) {
+      const model = name.split("/")[0], flues = FLUES[model];
+      if (!flues) continue;
+      const at = (x: number, y: number, up = 0) => new Vector3(x, high + up, -y).applyMatrix4(matrixAt(spot));
+      for (const [thing, x, y, turn] of KEPT[model]) props.push({ name: thing, place: localAt(matrixAt(spot), x, high + 0.02, -y, turn) });
+      const hatch = 0.27 * wide, wet = KEPT[model].filter(([thing]) => thing === "roof-pails" || thing === "roof-tarp");
+      roofs.push({
+        frame: localAt(matrixAt(spot), 0, high, -deep / 2),
+        wide, deep,
+        drains: [-1, 1].map((s) => at(s * (wide / 2 - 0.85), deep - 0.85)),
+        // Boards run from the hatch past the skylights and to the back. People step off them where they have something to do.
+        walks: [[at(hatch, 3.2), at(hatch, deep - 1.2)], [at(hatch, 4.7), at(-0.35 * wide, 4.7)], ...KEPT[model].map(([, x, y]) => Math.abs(x) > hatch || y < 3 ? [at(Math.sign(x) * hatch, y + 0.9), at(x, y + (y < 3 ? 0.9 : 0))] : [at(x, 4.7), at(x, y - 0.8)])],
+        smoke: flues.map(([x, y]) => at(x, y)),
+        wet: wet.map(([, x, y]) => at(x, y)),
+      });
+      // The first fire is lit in most of the houses, and the boiler under the works draws through its stack.
+      const [x, y, up] = model === "market-street-works" ? flues[3] : flues[0];
+      vents.push({ at: at(x, y, up + 1), size: 4.2, rise: 11 });
+    }
 
     HOUSES.forEach(({ name, spot, size: [w, h] }, idx) => {
       put(name, spot);
@@ -560,7 +595,7 @@ export const marketStreet: Place = {
       put("jib-crane", { x: cx, y: cy, z: cz, turn: side > 0 ? 0 : Math.PI });
       hold(new Vector3(cx + side * 2, cy - 0.05, cz), new Vector3(cx + side * 7.2, cy - 0.05, cz));
     }
-    // Smoke from the chimneys on the pottery, workshop and flat-roofed houses.
-    for (const [vx, vy, vz] of [[11, -5.4, -186.5], [-27.74, 13.09, -187.24], [-31.62, 17.42, -177.55], [47.37, 0.54, -202.7], [-24.1, 22.91, -248.66], [39.37, 22.02, -240.2], [40.1, 22.91, -299.24], [-29.67, 0.54, -351.3]]) vents.push({ at: new Vector3(vx, vy, vz), size: 4.2, rise: 11 });
+    // Smoke from the chimney on the pottery.
+    vents.push({ at: new Vector3(11, -5.4, -186.5), size: 4.2, rise: 11 });
   },
 };

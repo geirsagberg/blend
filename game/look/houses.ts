@@ -293,6 +293,38 @@ export const SLATES = /* glsl */ `
 }
 `;
 
+/** Roofing felt on a level roof: strips lapped over each other and brushed with tar. One unit of `vCloth` is a meter, across the strips and along them. */
+export const FELT = /* glsl */ `
+if (flatN.y > .7) {
+  vec2 s = vCloth; float soft = fwidth(s.x) + fwidth(s.y), show = smoothstep(.35, .04, soft);
+  float row = floor(s.x), x = s.x - row, long_ = 4.5 + 3.5 * hash(vec3(row, 2., 2.)), run = s.y + 8. * hash(vec3(row, 5., 3.));
+  float piece = floor(run / long_), y = run - piece * long_, own = hash(vec3(row, piece, 6.)), age = fract(own * 37.);
+  float fine = noise(vec3(s * 9., 2.)) * .5 + noise(vec3(s * 31., 5.)) * .5, grain = mix(.5, noise(vec3(s * 150., 7.)), show), wide = fbm(vec3(s * .42, 12.));
+  // Every strip came from its own roll. Slate chips in the tar keep the sun off, and where the rain has washed them away it lies black and smooth.
+  float bald = smoothstep(.50, .62, wide * .55 + noise(vec3(s.x * 2.3, s.y * .5, 4.)) * .35 + fine * .2 + .16 * (age - .5));
+  vec3 chips = mix(vec3(.056, .060, .063), mix(vec3(.084, .073, .062), vec3(.086, .096, .098), fract(own * 91.)), age) * (.62 + .76 * grain) * (.8 + .4 * fine);
+  diffuseColor.rgb = mix(chips, vec3(.022, .021, .021) * (.8 + .5 * fine), bald * .82);
+  roughHere = mix(.86, .50, bald);
+  // The lap was brushed with hot tar, which ran out in tongues, and the edge of the upper strip throws a line of shadow.
+  float side = min(x, 1. - x), seam = min(side, min(y, long_ - y));
+  float tongue = .055 + .075 * smoothstep(.45, .8, noise(vec3(s * vec2(3.1, 3.7), 13.))) * noise(vec3(s * 11., 3.));
+  float brushed = smoothstep(tongue + soft, tongue - .012 - soft, seam), lap = smoothstep(.014 + soft, .002, min(x, y)) * show;
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.016, .015, .015) * (.8 + .5 * fine), brushed * .85); roughHere = mix(roughHere, .40, brushed);
+  diffuseColor.rgb *= 1. - .6 * lap;
+  // Damp under the felt lifts it into blisters. The old ones have split.
+  vec2 cell = floor(s * 1.4), at = fract(s * 1.4) - .5; float h = hash(vec3(cell, 21.)), up = step(.86, h) * smoothstep(.34, .0, length(at * vec2(1., .7 + .6 * fract(h * 17.))) + .08 * (fine - .5)) * (1. - brushed);
+  float split_ = step(.95, h) * smoothstep(.02 + soft * 1.4, .0, abs(at.x + .1 * (fine - .5))) * smoothstep(.17, .1, abs(at.y)) * show;
+  diffuseColor.rgb *= 1. - .8 * split_;
+  bumpN = normalize(bumpN + skinned(flatN, s, vec2((noise(vec3(s * 2.2, 8.)) - .5) * .16 + .5 * lap * step(x, y), .5 * lap * step(y, x)) + at * up * 1.1) - flatN);
+  // Rain stands longest against a lap, so moss starts there and creeps out over the chips.
+  float moss = smoothstep(.56, .68, noise(vec3(s * vec2(1.1, .8), 31.)) * .6 + fine * .3 + .24 * smoothstep(.22, .02, seam));
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.058, .075, .024) * (.5 + noise(vec3(s * 60., 9.))), moss * .85); roughHere = mix(roughHere, .95, moss);
+  bumpN = normalize(bumpN + (fine - .5) * .4 * moss);
+  // Silt starts in the laps.
+  tone *= mix(1., .45, max(lap, .6 * brushed));
+}
+`;
+
 /** Sheets of lead between the rolls, dressed down over each other every few meters. `vCloth` is in meters: along the ridge, and down from it. */
 export const LEADS = /* glsl */ `
 {

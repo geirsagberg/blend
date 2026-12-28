@@ -19,8 +19,8 @@ export const dressing: Box[] = [];
 /** Level roofs covered in lead, as one outline for each slope, with its place on the sheets in meters. */
 export const leads: { corners: Vector3[]; at: [number, number][] }[] = [];
 /** What wears a level roof, for the map in `look/wear.ts`. Walks go from the door to what people use. */
-export type LeadRoof = { frame: Matrix4; wide: number; deep: number; walks: Vector3[][]; smoke: Vector3[]; wet: Vector3[] };
-export const roofs: LeadRoof[] = [];
+export type LevelRoof = { frame: Matrix4; wide: number; deep: number; drains: Vector3[]; walks: Vector3[][]; smoke: Vector3[]; wet: Vector3[] };
+export const roofs: LevelRoof[] = [];
 /** The models on roofs and walls. They are drawn together, because there are many kinds with only a few of each. */
 export const props: { name: string; place: Matrix4 }[] = [];
 
@@ -97,7 +97,7 @@ export function mossy(place: Matrix4, wide: number, up: number, out: number, { m
 const SHEET = 1.05;
 let sheets = 0;
 /** A shallow crown sheds water across the folded sheets to the two scuppers. Says what is known about the roof so far, for more wear to be added. */
-export function leadRoof(frame: Matrix4, wide: number, deep: number, floor: number): LeadRoof {
+export function leadRoof(frame: Matrix4, wide: number, deep: number, floor: number): LevelRoof {
   const run = deep / 2 - 0.4, half = wide / 2 - 0.39;
   const first = 1.1 - wide / 2;
   const at = (x: number, y: number, z: number) => new Vector3(x, y, z).applyMatrix4(frame);
@@ -116,7 +116,7 @@ export function leadRoof(frame: Matrix4, wide: number, deep: number, floor: numb
     dressing.push(part("lead", x, floor + 0.04, s * (deep / 2 - 0.16), 0.38, 0.14, 1.12)(frame),
       part("lead", x, floor - 0.08, s * (deep / 2 + 0.34), 0.32, 0.32, 0.14)(frame));
   }
-  const roof: LeadRoof = { frame, wide, deep, walks: [], smoke: [], wet: [] };
+  const roof: LevelRoof = { frame, wide, deep, drains: [-1, 1].map((s) => at(s * (wide / 2 - CORNER - 0.15), floor, s * (deep / 2 - 0.5))), walks: [], smoke: [], wet: [] };
   roofs.push(roof);
   return roof;
 }
@@ -324,7 +324,7 @@ function house(tools: Tools, block: Box, roll: () => number, standing: { min: Ve
   };
   /** What people put on a level roof: a tank, skylights, chimneys in the wall and a hut over the stair. */
   let hatch: number[] | undefined;
-  let lead: LeadRoof | undefined;
+  let lead: LevelRoof | undefined;
   const furnish = (w: number, d: number, level: number) => {
     const [x, z] = [w / 2, d / 2];
     const corners: [number, number][] = [[x - 2.4, z - 2.4], [2.4 - x, 2.4 - z], [x - 2.4, 2.4 - z], [2.4 - x, z - 2.4]];
@@ -376,7 +376,7 @@ function house(tools: Tools, block: Box, roll: () => number, standing: { min: Ve
   };
 
   /** Somebody works up here. Boards lead from the door to what they use, and things lie where they were last needed. */
-  const livedIn = (w: number, d: number, floor: number, lead?: LeadRoof) => {
+  const livedIn = (w: number, d: number, floor: number, lead?: LevelRoof) => {
     const use = random(Math.round(seed * 1e6) + 11);
     const find = (name: string) => placed.find((each) => each.name.startsWith(name));
     const [hut, tank] = [find("house-hut"), find("house-tank")];

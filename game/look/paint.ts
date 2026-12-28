@@ -5,7 +5,7 @@ import { AIR, LAMPS, noiseGrid } from "./air";
 import { WEAR } from "./wear";
 import { FLOORS, ROOFS } from "./roofs";
 import { SEA } from "./sea";
-import { HOUSE_HEAD, HOUSE_VERTEX, HOUSE_WALL, LEADS, ROOFLIGHT, SLATES } from "./houses";
+import { HOUSE_HEAD, HOUSE_VERTEX, HOUSE_WALL, FELT, LEADS, ROOFLIGHT, SLATES } from "./houses";
 import { SURFACES } from "./surfaces";
 import { MOUTHS, WATER } from "../world/level";
 
@@ -151,14 +151,16 @@ in float vWarm;
 in vec3 vCrown;
 #endif
 uniform sampler2D uMap, uRelief, uRustMap, uCityLight, uWear;
+/** A roof of the lower city, in felt or lead. */
+const bool ROOFED = KIND == 38 || KIND == 41;
 /** Whether the map of wear covers a spot. */
-bool charted(vec3 p) { return all(lessThan(abs((p.xz - vec2(${WEAR.x}.0, ${WEAR.z}.0)) / vec2(${WEAR.wide}.0, ${WEAR.deep}.0) - .5), vec2(.5))) && (KIND == 41 || p.y < -19. || p.y > ${WEAR.upper}.0); }
+bool charted(vec3 p) { return all(lessThan(abs((p.xz - vec2(${WEAR.x}.0, ${WEAR.z}.0)) / vec2(${WEAR.wide}.0, ${WEAR.deep}.0) - .5), vec2(.5))) && (ROOFED || p.y < -19. || p.y > ${WEAR.upper}.0); }
 vec4 wearAt(vec3 p, vec2 dx, vec2 dz) {
   vec2 span = vec2(${WEAR.wide}.0, ${WEAR.deep}.0);
   vec2 uv = (p.xz - vec2(${WEAR.x}.0, ${WEAR.z}.0)) / span;
   if (!charted(p)) return vec4(0.);
   // The roofs of the lower city lie in the half of its streets, whatever their height, since no street runs under them.
-  uv.x = (uv.x + (KIND == 41 ? 0. : step(${WEAR.upper}.0, p.y))) * .5;
+  uv.x = (uv.x + (ROOFED ? 0. : step(${WEAR.upper}.0, p.y))) * .5;
   span.x *= 2.;
   return textureGrad(uWear, uv, dx / span, dz / span);
 }
@@ -433,7 +435,9 @@ float falling = uRain * (1. - roof), wetness = max(uWet * (1. - .85 * roof), uSo
   diffuseColor.rgb = mix(diffuseColor.rgb, rust, gone); roughHere = mix(roughHere, .88, gone); metalHere *= 1. - gone;
 #endif
 
-#if KIND == 41
+#if KIND == 38
+${FELT}
+#elif KIND == 41
 ${LEADS}
 #endif
 vec2 wearDx = dFdx(vWorld.xz), wearDz = dFdy(vWorld.xz);
@@ -443,7 +447,7 @@ vec2 wearDx = dFdx(vWorld.xz), wearDz = dFdy(vWorld.xz);
   float pool = 0., dull = 0.;
   if (underfoot > 0.) {
     vec2 g_ = vWorld.xz; float soft_ = .004 + away_ * .0012;
-    bool below_ = KIND == 41 || vWorld.y < 0.;
+    bool below_ = ROOFED || vWorld.y < 0.;
     wear = wearAt(vWorld, wearDx, wearDz);
     float grit = away_ > 30. || max(wear.r, wear.a) < .05 ? .5 : noise(vec3(g_ * 47., 4.)) * .5 + noise(vec3(g_ * 113., 2.)) * .5;
     float edge = max(max(wear.r, wear.g), max(wear.b, wear.a)) < .004 ? 0. : noise(vec3(g_ * 3.2, 7.)) * .6 + noise(vec3(g_ * 17., 4.)) * .4 - .5;
@@ -977,29 +981,6 @@ ${ROOFLIGHT}
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.030, .029, .028), top32 * smoothstep(.35, .7, dust32) * .6);
   diffuseColor.rgb *= 1. - .22 * smoothstep(.45, .75, film32) * upright;
   roughHere = mix(roughHere + .16 * smoothstep(.4, .7, dust32), .82, max(low32 * .8, top32 * .4)); metalHere *= 1. - .8 * low32;
-#elif KIND == 38 // roofing felt: strips lapped over each other, with tar along the joints, grit, tide marks and moss
-  if (flatN.y > .7) {
-    vec2 at38 = vec2(vWorld.x + .02 * sin(vWorld.z * 1.7) + .015 * sin(vWorld.z * 4.1), vWorld.z); float soft38 = .004 + fwidth(vWorld.x) + fwidth(vWorld.z);
-    float row38 = floor(at38.x), in38 = fract(at38.x), long38 = 5. + 4. * hash(vec3(row38, 2., 2.)), piece38 = (at38.y + 9. * hash(vec3(row38, 5., 3.))) / long38;
-    float own38 = hash(vec3(row38, floor(piece38), 6.)), end38 = fract(piece38) * long38, near38 = smoothstep(.09, .02, soft38);
-    float worn38 = noise(vWorld * 9.) * .5 + noise(vWorld * 31.) * .5, wide38 = fbm(vec3(vWorld.xz * .42, 12.)), run38 = noise(vec3(vWorld.x * .9, vWorld.z * 2.3, 4.));
-    diffuseColor.rgb *= (.80 + .42 * own38) * (.72 + .56 * worn38);
-    // The grit has washed off in places, and the bare tar under it shines.
-    float bare38 = smoothstep(.55, .66, wide38 * .6 + run38 * .3 + worn38 * .16);
-    diffuseColor.rgb *= mix(1., .58, bare38); roughHere = mix(roughHere, .42, bare38 * .8);
-    // Tar is brushed over every joint, with a ragged edge, and the lap casts a thin shadow.
-    float joint38 = min(min(in38, 1. - in38), min(end38, long38 - end38)), brush38 = smoothstep(.095 + soft38, .075 - soft38, joint38 + .05 * (noise(vWorld * 13.) - .5)), lap38 = smoothstep(.012 + soft38, .0, min(in38, end38)) * near38;
-    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.017, .016, .016), brush38 * .72); roughHere = mix(roughHere, .36, brush38 * .8);
-    diffuseColor.rgb *= 1. - .6 * lap38;
-    // Puddles dry slowly here and leave rings of silt.
-    float pond38 = wide38 + .05 * run38, ring38 = smoothstep(.022, .0, abs(pond38 - .60));
-    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.105, .096, .080) * (.7 + .6 * worn38), min(1., ring38 * .55 + .4 * smoothstep(.60, .70, pond38)));
-    // Moss starts in the joints and spreads.
-    float moss38 = smoothstep(.62, .74, noise(vec3(vWorld.xz * .8, 31.)) * .62 + worn38 * .3 + .22 * smoothstep(.2, .02, joint38));
-    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.055, .073, .022) * (.5 + noise(vWorld * 60.)), moss38 * .9); roughHere = mix(roughHere, .95, moss38);
-    float blister38 = noise(vec3(vWorld.xz * 2.2, 8.));
-    bumpN = normalize(bumpN + vec3((blister38 - .5) * .22 + .5 * lap38 + (worn38 - .5) * .3 * moss38, 0., (run38 - .5) * .2));
-  }
 #elif KIND == 39 // a ship's deck: caulked planks along the ship, with plugs over the bolts, and gray where the crew walks
   if (flatN.y > .7) {
     float soft39 = fwidth(vSpot.x) + fwidth(vSpot.z), near39 = smoothstep(.07, .012, soft39);
@@ -1536,7 +1517,7 @@ export function paint(name: string, options: Options = {}) {
     ...(rust && { RUSTS: "" }),
     ...(map && ["ashlar", "boards", "brick", "concrete", "render", "peeling", "slabs", "paving"].includes(map) && { MASONRY: "" }),
     ...(map === "cliff" && { ROCKY: "" }),
-    ...((name === "glazed" || kind === "baked" || kind === "harlequin" || kind === "petal" || kind === "leaf" || kind === "hall" || kind === "mark" || kind === "lamplit" || kind === "slope" || kind === "parlor" || kind === "wet" || kind === "swell" || kind === "citrusLeaf" || kind === "amberGlass" || kind === "leads" || kind === "rooflight" || laid) && { USE_UV_: "" }),
+    ...((name === "glazed" || kind === "baked" || kind === "harlequin" || kind === "petal" || kind === "leaf" || kind === "hall" || kind === "mark" || kind === "lamplit" || kind === "slope" || kind === "parlor" || kind === "wet" || kind === "swell" || kind === "citrusLeaf" || kind === "amberGlass" || kind === "leads" || kind === "felt" || kind === "rooflight" || laid) && { USE_UV_: "" }),
     ...((options.held || options.rides || options.flaps || options.own || options.bones) && { OWN_SPACE: "" }),
     ...(kind === "amberGlass" && { GLASS: "" }),
     ...(options.held && { HELD: "" }),

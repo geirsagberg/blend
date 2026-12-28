@@ -223,9 +223,7 @@ export const COMMON: Record<string, Surface> = {
   /** The hollow of a lid, lit by the steam under it. */
   lid_hollow: { ...painted, tile: 1.6, color: "#6a564a", rough: 0.6, metal: 0, rust: 0.4, stain: 0.6, glow: 0.12 },
   /** Roofing felt in lapped strips, gone over with tar. */
-  felt: { map: "render", tile: 1.3, color: "#35322f", rough: 0.78, bump: 0.8, soaked: 0.3, kind: "felt" },
-  felt_red: { map: "render", tile: 1.3, color: "#54352c", rough: 0.8, bump: 0.8, soaked: 0.3, kind: "felt" },
-  felt_pale: { map: "render", tile: 1.3, color: "#4d4943", rough: 0.82, bump: 0.8, soaked: 0.3, kind: "felt" },
+  felt: { map: "render", tile: 1.3, color: "#35322f", rough: 0.78, bump: 0.8, soaked: 0.3, trodden: true, kind: "felt" },
   /** Canvas under many coats of tar, each patch from its own barrel. */
   tar: { map: "cloth", tile: 1.8, color: "#2b2521", rough: 0.62, bump: 0.7, stain: 0.7 },
   tar_red: { map: "cloth", tile: 1.8, color: "#5a2a22", rough: 0.66, bump: 0.7, stain: 0.7 },

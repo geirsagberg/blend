@@ -44,8 +44,8 @@ PALETTE |= {
     "tar_red": "#5a2a22",
     "tar_pale": "#4c4036",
     "felt": "#2b2521",
-    "felt_red": "#5a2a22",
-    "felt_pale": "#4c4036",
+    "rooflight": "#1a1f20",
+    "rooflight_dark": "#1a1f20",
     "lead": "#4a4f55",
 }
 
@@ -314,24 +314,21 @@ def course(part, w, z, high=0.3, out=0.16, mat="stone_dark", holes=()):
         x = max(x, x1)
 
 
-def felted(part, w, h, d, seed):
+def felted(part, w, h, d, seed, flues):
     """Tarred felt laid in strips that lap, turned up the walls under lead, with what a flat roof needs: outlets, skylights, a hatch and boards to walk on."""
     rng = random.Random(seed + 500)
     part.box((0, d / 2, h - 0.1), (w - 0.2, d - 0.2, 0.2), "felt")
-    inner = w - 0.8
-    count = round(inner / 1.05)
-    each = inner / count
-    for i in range(count):
-        x = -inner / 2 + (i + 0.5) * each
-        mat = rng.choices(("felt", "felt_pale"), (3, 1))[0]
-        cut = rng.uniform(d * 0.25, d * 0.75)
-        for a, b, up in ((0.4, cut + 0.12, 0.018), (cut, d - 0.4, 0.012)):
-            part.box((x + 0.03, (a + b) / 2, h + up / 2 + i % 2 * 0.005), (each + 0.08, b - a, up), mat)
-    for _ in range(7):  # patches, with tar around their edges
-        x, y, a, b = rng.uniform(-0.4, 0.4) * w, rng.uniform(1.4, d - 1.4), rng.uniform(0.4, 1.3), rng.uniform(0.4, 0.9)
-        part.at(x, y, h + 0.026, rz=rng.uniform(-0.2, 0.2))
-        part.box((0, 0, 0), (a + 0.16, b + 0.16, 0.012), "ink")
-        part.box((0, 0, 0.006), (a, b, 0.014), rng.choice(("felt_pale", "felt", "felt_red")))
+    # One unit of UV is a meter, across the strips and along them. The shader lays the strips. No two roofs have the same.
+    part.add([(-w / 2 + 0.4, 0.4, h + 0.02), (w / 2 - 0.4, 0.4, h + 0.02), (w / 2 - 0.4, d - 0.4, h + 0.02), (-w / 2 + 0.4, d - 0.4, h + 0.02)], [(0, 1, 2, 3)], "felt",
+             uvs=[(40 * seed + x, 1 - y) for x, y in ((0, 0), (w - 0.8, 0), (w - 0.8, d - 0.8), (0, d - 0.8))])
+    # It leaks where something stands through it, and there it is patched.
+    leaks = [(x + s * (0.5 + pots * 0.21), y + t * 0.75) for x, y, _, pots in flues for s, t in ((1, 1), (-1, -1))]
+    leaks += [(-0.27 * w + rng.uniform(-1, 1), 1.75), (0.27 * w + rng.uniform(-0.4, 0.4), 3.5), (-0.02 * w + 1.9, 2.2)]
+    for x, y in leaks:
+        a, b = rng.uniform(0.45, 1.1), rng.uniform(0.4, 0.8)
+        part.at(x, y, h + 0.024, rz=rng.uniform(-0.12, 0.12))
+        part.box((0, 0, 0), (a + 0.09, b + 0.09, 0.008), "ink")
+        part.box((0, 0, 0.004), (a, b, 0.012), rng.choice(("tar", "tar", "tar_pale", "tar_red")))
         part.at()
     for s in (-1, 1):
         part.box((s * (w / 2 - 0.43), d / 2, h + 0.13), (0.05, d - 0.8, 0.26), "lead")
@@ -350,7 +347,8 @@ def felted(part, w, h, d, seed):
         part.box((x, y, h + 0.17), (3.1, 1.9, 0.34), "lead")
         for s in (-1, 1):
             quad = [(x - 1.5, y + s * 0.9, h + 0.34), (x + 1.5, y + s * 0.9, h + 0.34), (x + 1.5, y, h + 0.95), (x - 1.5, y, h + 0.95)]
-            part.add(quad, [(0, 1, 2, 3)[::-s]], "amber_dim" if n == seed % 2 else "pane")
+            # One unit of UV is one pane, counted from the kerb. The export turns the second one over.
+            part.add(quad, [(0, 1, 2, 3)[::-s]], "rooflight" if n == seed % 2 else "rooflight_dark", uvs=[(9 * s, 1), (9 * s + 5, 1), (9 * s + 5, 0), (9 * s, 0)])
             for k in range(6):
                 bx = x - 1.5 + 0.6 * k
                 part.beam((bx, y + s * 0.92, h + 0.36), (bx, y, h + 0.98), 0.05, "iron")
@@ -382,24 +380,31 @@ def felted(part, w, h, d, seed):
 
 def flat_roof(part, w, h, d, seed=0, tank=False):
     rng = random.Random(seed)
-    felted(part, w, h, d, seed)
+    flues = []
+    for i in range(2 + seed % 2):
+        x, y, high, pots = rng.uniform(-w * 0.35, w * 0.18), rng.uniform(d * 0.38, d * 0.78), rng.uniform(2.2, 3.6), 2 + i % 2
+        if tank and x > 0:  # The tank stands there.
+            x -= w * 0.26
+        if all(math.hypot(x - at, y - to) > 2.2 for at, to, _, _ in flues):
+            flues.append((x, y, high, pots))
+    felted(part, w, h, d, seed, flues)
     for s in (-1, 1):
         part.box((s * (w / 2 - 0.2), d / 2, h + 0.4), (0.42, d, 0.8), "brick")
         part.box((s * (w / 2 - 0.2), d / 2, h + 0.86), (0.6, d + 0.2, 0.14), "stone_dark")
         y = 0.2 if s < 0 else d - 0.2
         part.box((0, y, h + 0.4), (w - 0.8, 0.42, 0.8), "brick")
         part.box((0, y, h + 0.86), (w - 0.6, 0.6, 0.14), "stone_dark")
-    for i in range(2 + seed % 2):
-        x, y = rng.uniform(-w * 0.35, w * 0.18), rng.uniform(d * 0.38, d * 0.78)
+    for x, y, high, pots in flues:
         for s in (-1, 1):
-            part.box((x, y + s * 0.5, h + 0.12), (1.0 + (2 + i % 2) * 0.42, 0.14, 0.22), "lead")
-        chimney(part, x, y, h, rng.uniform(2.2, 3.6), 2 + i % 2)
+            part.box((x, y + s * 0.5, h + 0.12), (1.0 + pots * 0.42, 0.14, 0.22), "lead")
+        chimney(part, x, y, h, high, pots)
     # The front rises to a step in the middle, or at one end, and a great stack stands at the back.
     x, wide, rise = rng.choice((0, -w * 0.28, w * 0.28)), w * rng.uniform(0.26, 0.4), rng.uniform(1.0, 2.2)
     for k, up in ((1, rise * 0.55), (0.6, rise)):
         part.box((x, 0.2, h + 0.9 + up / 2), (wide * k, 0.4, up), "brick")
         part.box((x, 0.2, h + 0.96 + up), (wide * k + 0.3, 0.6, 0.14), "stone_dark")
-    chimney(part, w * 0.4 * (-1 if seed % 2 else 1), d * 0.86, h, rng.uniform(5, 8), 3)
+    great = (w * 0.4 * (-1 if seed % 2 else 1), d * 0.86, rng.uniform(5, 8), 3)
+    chimney(part, *great[:2], h, *great[2:])
     if tank:
         for x, y in ((-1.2, -1.2), (1.2, -1.2), (-1.2, 1.2), (1.2, 1.2)):
             part.beam((w * 0.2 + x, d * 0.35 + y, h), (w * 0.2 + x, d * 0.35 + y, h + 2.6), 0.18, "iron")
