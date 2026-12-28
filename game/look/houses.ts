@@ -408,7 +408,17 @@ export const LEADS = /* glsl */ `
 export const ROOFLIGHT = /* glsl */ `
 {
   vec3 in_ = normalize(vWorld - cameraPosition);
-  vec2 pane = floor(vCloth), q = vCloth - pane; float own = hash(vec3(pane, floor(vWorld.x * .25) + floor(vWorld.z * .25) * 7.)), soft = max(fwidth(vCloth.x), fwidth(vCloth.y));
+  vec2 pane = floor(vCloth), q = vCloth - pane;
+  // Find the pane's center on the map so a pane that straddles a 4 m grid line is never sliced into glass and tin.
+  vec3 px_ = dFdx(vWorld), py_ = dFdy(vWorld);
+  vec2 ux_ = dFdx(vCloth), uy_ = dFdy(vCloth);
+  float det_ = ux_.x * uy_.y - ux_.y * uy_.x;
+  vec3 mid_ = vWorld;
+  if (abs(det_) > 1e-8) {
+    vec2 off_ = vec2(.5) - q;
+    mid_ = vWorld + ((uy_.y * off_.x - ux_.y * off_.y) * px_ + (-uy_.x * off_.x + ux_.x * off_.y) * py_) / det_;
+  }
+  float own = hash(vec3(pane, floor(mid_.x * .25) + floor(mid_.z * .25) * 7.)), soft = max(fwidth(vCloth.x), fwidth(vCloth.y));
   float steep = max(.12, -in_.y);
   // The floor lies 3.4 m down, with benches on it. Lamps hang halfway, and iron ties cross right under the glass.
   vec2 floor_ = vWorld.xz + in_.xz / steep * 3.4, hung = vWorld.xz + in_.xz / steep * 1.5, tie = vWorld.xz + in_.xz / steep * .7;
@@ -483,5 +493,32 @@ export const ROOFLIGHT = /* glsl */ `
   roughHere = mix(mix(.07, .6, film), .5, tin);
   bumpN = normalize(bumpN + (own - .5) * vec3(.05, 0., .035));
   glowColor = room_ * uWindows; glowing = uGlow * (1. - .8 * film) * (1. - tin);
+}
+`;
+
+/** Reflective glass for small roof lights on pitched houses, with soft grime at the edges and a faint warm glow when lit. */
+export const ROOF_GLASS = /* glsl */ `
+{
+  float strip_ = clamp(floor(vCloth.x * 3.), 0., 2.);
+  float px_ = fract(vCloth.x * 3.);
+  float edge_ = min(min(px_, 1. - px_), min(vCloth.y, 1. - vCloth.y));
+  float dirt_ = noise(vWorld * vec3(1.8, 1.8, 1.8) + 3.) * .6 + noise(vWorld * 6.5 + 9.) * .4;
+  float streak_ = noise(vec3(vCloth.x * 16. + vWorld.x * .3, vCloth.y * 1.4, 5.));
+  float grime_ = clamp(.06 + .18 * dirt_ * streak_ + .52 * smoothstep(.18 * dirt_ + .04, 0., min(vCloth.y, 1. - vCloth.y)) + .32 * smoothstep(.09 * dirt_ + .015, 0., edge_), 0., .82);
+  float moss_ = smoothstep(.11 + .06 * dirt_, .01, min(vCloth.y, 1. - vCloth.y)) * smoothstep(.42, .68, dirt_) * .55;
+  diffuseColor.rgb = mix(vec3(.014, .022, .030), vec3(.048, .046, .040), grime_ * .75);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.040, .054, .022), moss_);
+  roughHere = mix(.055, .42, grime_);
+  roughHere = mix(roughHere, .86, moss_);
+  metalHere = mix(.16, 0., max(grime_, moss_));
+  float tilt_ = hash(vec3(strip_, 2.3, 7.1)) - .5;
+  float ripple_ = noise(vWorld * vec3(2.2, 1.6, 2.2) + 4.) - .5;
+  vec3 across_ = normalize(cross(vec3(0., 1., 0.), flatN + vec3(.0001, 0., 0.)));
+  vec3 up_ = normalize(cross(flatN, across_));
+  bumpN = normalize(flatN + across_ * (tilt_ * .045 + ripple_ * .03) + up_ * (ripple_ * .02));
+  wetHere = mix(.92, .12, max(grime_ * .9, moss_));
+  float warm_ = smoothstep(0., .55, 1. - abs(vCloth.y - .5) * 2.) * (.6 + .4 * dirt_) * (1. - .65 * grime_);
+  glowColor = vec3(1., .56, .22) * warm_ * mix(vec3(1.), min(uWindows, vec3(2.2)), .4);
+  glowing = uGlow * uLampPower;
 }
 `;

@@ -6,7 +6,7 @@ import { WEAR, UNDERFOOT } from "./wear";
 import { DRIFT, PITCH, GROUND_COVER } from "./meadow";
 import { FLOORS, ROOFS } from "./roofs";
 import { SEA, POOL, RILL_BASIN_AND_SEA } from "./sea";
-import { HOUSE_HEAD, HOUSE_VERTEX, HOUSE_WALL, FELT, LEADS, ROOFLIGHT, SLATES } from "./houses";
+import { HOUSE_HEAD, HOUSE_VERTEX, HOUSE_WALL, FELT, LEADS, ROOF_GLASS, ROOFLIGHT, SLATES } from "./houses";
 import { BAKED, HARLEQUIN, NETS_AND_MARKS, COACH_DECK_AND_CELLS } from "./surface";
 import { WINDOWS, HALL, LAMPLIT, PARLOR } from "./rooms";
 import { LEAVES, ORCHARD, SPRIGS, CANOPY } from "./foliage";
@@ -468,6 +468,8 @@ ${HOUSE_WALL}
 ${SLATES}
 #elif KIND == 42
 ${ROOFLIGHT}
+#elif KIND == 45
+${ROOF_GLASS}
 ${COACH_DECK_AND_CELLS}
 #endif
 
@@ -476,7 +478,7 @@ ${COACH_DECK_AND_CELLS}
 #endif
 
 // Where a wall meets the ground, rain splashes dirt up on it, moss holds on to the damp, and a dark joint is left.
-#if !defined(OWN_SPACE) && !defined(HELD) && !defined(GLASS) && KIND != 7 && KIND != 8 && KIND != 15 && KIND != 17 && KIND != 19 && KIND != 20 && KIND != 21 && KIND != 30 && KIND != 31
+#if !defined(OWN_SPACE) && !defined(HELD) && !defined(GLASS) && KIND != 7 && KIND != 8 && KIND != 15 && KIND != 17 && KIND != 19 && KIND != 20 && KIND != 21 && KIND != 30 && KIND != 31 && KIND != 45
   float wall_ = (1. - smoothstep(.3, .6, abs(flatN.y))) * smoothstep(60., 35., away_) * step(glowing, .01);
   #ifdef TRODDEN
   const float ledge_ = 0.;
@@ -525,7 +527,7 @@ ${COACH_DECK_AND_CELLS}
 #endif
 
 // Rain darkens, smooths, and stands in the low spots.
-#if KIND != 8 && KIND != 17 && KIND != 30
+#if KIND != 8 && KIND != 17 && KIND != 30 && KIND != 45
   #if KIND == 44 || KIND == 43 && defined(COVER)
   float level = 0.; // blades and leaves are lit as if they lay flat, but no water stands on them
   #else
@@ -673,6 +675,9 @@ float open_ = skyOpen(vWorld.y);
 #ifndef HELD
   open_ *= mix(.55, 1., smoothstep(-1., .6, worldFlat.y)); // undersides see little of the sky
 #endif
+#if KIND == 45
+  vec3 glassSky_ = radiance;
+#endif
 irradiance *= open_ * uFill; radiance *= open_ * open_;
 float shut_ = 0.;
 #if KIND != 7 && KIND != 19 && KIND != 20 && KIND != 21 && KIND != 30 // what grows, and the sea, lie open
@@ -680,6 +685,9 @@ float shut_ = 0.;
   if (near_ > 0.) { shut_ = sheltered(vWorld + worldFlat * .6); shut_ *= shut_ * near_ * (1. - smoothstep(0., 3., hall_)); }
 #endif
 irradiance *= 1. - .8 * shut_; radiance *= 1. - .92 * shut_;
+#if KIND == 45
+  radiance = glassSky_ * mix(.55, 1., open_);
+#endif
 #if !defined(HELD) && KIND != 17 && KIND != 30
 {
   // Below the steam, keep shadows in a cool slate-teal tone where brick and stone stay legible, leaving the solar city above untouched.
@@ -842,9 +850,9 @@ export function texture(name: string, colors: boolean) {
 }
 export const texturesLoaded = () => Promise.all(loading);
 
-const KINDS = { room: 1, facade: 2, petal: 3, pitch: 4, harlequin: 6, leaf: 7, pool: 8, hall: 9, net: 10, mark: 11, stucco: 12, blocks: 13, parlor: 14, sand: 15, lamplit: 16, swell: 17, wet: 18, citrusLeaf: 19, amberGlass: 19, slope: 20, canopy: 21, house: 25, slates: 26, paved: 27, formed: 28, wires: 29, sea: 30, baked: 31, coach: 32, cells: 33, canvas: 34, stones: 35, earth: 36, rill: 37, felt: 38, deck: 39, thicket: 40, leads: 41, rooflight: 42, blade: 43, grass: 44 };
+const KINDS = { room: 1, facade: 2, petal: 3, pitch: 4, harlequin: 6, leaf: 7, pool: 8, hall: 9, net: 10, mark: 11, stucco: 12, blocks: 13, parlor: 14, sand: 15, lamplit: 16, swell: 17, wet: 18, citrusLeaf: 19, amberGlass: 19, slope: 20, canopy: 21, house: 25, slates: 26, paved: 27, formed: 28, wires: 29, sea: 30, baked: 31, coach: 32, cells: 33, canvas: 34, stones: 35, earth: 36, rill: 37, felt: 38, deck: 39, thicket: 40, leads: 41, rooflight: 42, blade: 43, grass: 44, roofGlass: 45 };
 /** The kinds that read the texture coordinates of the model. */
-const LAID_OUT = new Set<string>(["baked", "harlequin", "petal", "leaf", "hall", "mark", "lamplit", "slope", "parlor", "wet", "swell", "citrusLeaf", "amberGlass", "leads", "felt", "rooflight", "blade", "grass"]);
+const LAID_OUT = new Set<string>(["baked", "harlequin", "petal", "leaf", "hall", "mark", "lamplit", "slope", "parlor", "wet", "swell", "citrusLeaf", "amberGlass", "leads", "felt", "rooflight", "roofGlass", "blade", "grass"]);
 /** Kinds that are drawn after the rest: those with holes, and the hillsides, which the city and the woods hide most of. */
 const LATE = new Set(["leaf", "net", "wires", "mark", "swell", "sea", "canopy", "slope", "rill"]);
 /** Pom's face is glazed, though the model calls it cream like cloth. */

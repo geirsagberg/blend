@@ -218,6 +218,9 @@ export const COMMON: Record<string, Surface> = {
   /** Glass over a room with its lamps on, and over one that is dark. */
   rooflight: { color: "#14181a", rough: 0.1, glow: 1, kind: "rooflight" },
   rooflight_dark: { color: "#14181a", rough: 0.1, glow: 0.05, kind: "rooflight" },
+  /** Reflective glass on pitched house skylights, without a drawn room behind it. */
+  roof_glass: { color: "#14181a", rough: 0.08, glow: 0.09, kind: "roofGlass" },
+  roof_glass_dark: { color: "#14181a", rough: 0.08, glow: 0, kind: "roofGlass" },
   skylight: { color: "#d07f28", rough: 0.15, glow: 0.7 },
   /** Chimney pots, black with soot at the top. */
   clay: { map: "render", tile: 0.9, color: "#6d4231", rough: 0.85, bump: 1.4, stain: 1 },
