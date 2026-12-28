@@ -53,14 +53,15 @@ void main() {
   ${LAMPLIGHT}
   vec4 v = viewMatrix * w; vDeep = -v.z; gl_Position = projectionMatrix * v;
 }`;
-const HEAD = /* glsl */ `
+/** The start of a shader for something you see through: its uniforms, and how far behind it the world stands. */
+export const SEE_THROUGH = /* glsl */ `
 precision highp float; out vec4 c;
 uniform highp sampler2D uDepth; uniform sampler2D uData; uniform vec2 uPixel; uniform vec3 uAirLight, uSunColor, uSun, uEye; uniform float uShow, uLampPower;
 ${AIR}
 /** Distance to the world behind, less the distance to this. */
 float gap(float deep) { vec2 uv = gl_FragCoord.xy * uPixel; if (texture(uData, uv).w > 3.5) return -1.; float z = texture(uDepth, uv).r * 2. - 1.; return 2. * .12 * 3000. / (3000.12 - z * 2999.88) - deep; }
 `;
-const PUFF = /* glsl */ `${HEAD}
+const PUFF = /* glsl */ `${SEE_THROUGH}
 in vec2 vUv, vInfo; in float vDeep, vOne, vRadius; in vec3 vAt, vRight, vUp, vFwd, vLamp, vLampDir;
 void main() {
   vec2 e = (vUv - .5) * 2.; float r2 = dot(e, e);
@@ -115,7 +116,7 @@ void main() {
   ${LAMPLIGHT}
   vec4 v = viewMatrix * vec4(vAt, 1.); vDeep = -v.z; gl_Position = projectionMatrix * v;
 }`;
-const PLUME = /* glsl */ `${HEAD}
+const PLUME = /* glsl */ `${SEE_THROUGH}
 in float vAcross, vUp, vDeep, vRadius, vRolls; flat in float vOne; in vec3 vAt, vSide, vAxis, vFwd, vLamp, vLampDir;
 /** Round billows with creases between them. */
 float billows(vec3 p) { return abs(noise(p) * 2. - 1.) * 1.1 + abs(noise(p * 2.3 + 11.) * 2. - 1.) * .5; }
@@ -144,7 +145,7 @@ void main() {
   lit += vLamp * uLampPower * (.35 + .85 * clamp(dot(n, vLampDir) * .55 + .45 + .4 * (roll - .5), 0., 1.));
   c = vec4(lit * a, a);
 }`;
-const STREAK = /* glsl */ `${HEAD}
+const STREAK = /* glsl */ `${SEE_THROUGH}
 in vec2 vUv; in float vDeep, vOne; in vec3 vAt;
 void main() {
   if (gap(vDeep) < 0.) discard;
@@ -153,7 +154,7 @@ void main() {
 }`;
 
 /** Drawn over the finished world, in front of what stands further away. */
-const seeThrough = { depthTest: false, depthWrite: false, transparent: true, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor } as const;
+export const seeThrough = { depthTest: false, depthWrite: false, transparent: true, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor } as const;
 
 /** Columns of steam that rise from the mouths of chimneys. */
 export function drawPlumes(vents: Vent[]) {

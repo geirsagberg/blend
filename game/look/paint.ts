@@ -801,11 +801,21 @@ ${LEAVES}  #ifndef NO_DISCARD
   float break30 = beat30 * max(wash30, smoothstep(.12, .86, chart30.g) * (.72 + .28 * crest30));
   float fresh30 = smoothstep(.84, 1.33, break30 * .8 + .78 * grit30);
   foam30 = max(foam30, sqrt(fresh30) * (.4 + .55 * uSea));
-  // Close by, foam is a net of bubbles that tears as it thins.
+  // Close by, foam is a net of bubbles that tears as it thins. Under it the water is pale with the air that was beaten into it.
+  float beaten30 = foam30 * (1. - .7 * maw30), froth30 = 1.;
   if (foam30 > 0. && away30 < 70.) {
     vec2 run30 = q30 + .25 * vec2(sin(uTime * .5 + q30.y), cos(uTime * .4 + q30.x));
     float cell30 = min(abs(cloud(vec3(run30 * 2.6, uTime * .12)).r - .5), .75 * abs(cloud(vec3(run30 * 6.1 + 3., uTime * .2)).g - .5));
-    foam30 *= mix(smoothstep(.03 + .26 * foam30, .01 + .18 * foam30, cell30), 1., smoothstep(25., 70., away30));
+    float whole30 = smoothstep(25., 70., away30), close30 = smoothstep(26., 8., away30);
+    // Thick foam is heaped up in bubbles of all sizes, and thin foam is a film between them.
+    vec2 bubbles30 = close30 > 0. ? cloud(vec3(run30 * 15., uTime * .35)) * .6 + cloud(vec3(run30 * 37., uTime * .5)) * .4 : vec2(.5);
+    float net30 = smoothstep(.05 + .30 * foam30, .16 * foam30, cell30 + close30 * .16 * (bubbles30.r - .5));
+    foam30 *= mix(net30, 1., whole30);
+    froth30 = mix(1., .52 + .75 * smoothstep(.25, .7, bubbles30.g) * (.6 + .5 * net30), close30);
+    float heap30 = (.10 * foam30 + .035 * foam30 * bubbles30.g) * close30;
+    vec3 a30 = dFdx(vWorld), b30 = dFdy(vWorld), p30 = cross(b30, bumpN), q_ = cross(bumpN, a30);
+    float flat30 = dot(a30, p30);
+    bumpN = normalize(abs(flat30) * bumpN - clamp(sign(flat30), -1., 1.) * (dFdx(heap30) * p30 + dFdy(heap30) * q_));
   }
   float shoal30 = smoothstep(2., 0., depth30);
   diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.040, .120, .115), vec3(.105, .118, .082) * (.7 + .6 * grit30), smoothstep(.35, 1., shoal30)), shoal30 * .85);
@@ -813,7 +823,8 @@ ${LEAVES}  #ifndef NO_DISCARD
   if (depth30 < 1.2 && near30 > 0.)
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.058, .047, .032) * (.75 + .5 * noise(vec3(vWorld.xz * 3.1, 2.))), exp(-max(depth30, 0.) * 4.5) * near30 * .85);
   foam30 *= 1. - .6 * smoothstep(80., 400., away30);
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.68, .74, .75) * (.5 + .8 * grit30) * (1. - .3 * maw30), foam30 * .9);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.085, .25, .26), .55 * beaten30 * smoothstep(120., 40., away30));
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.68, .74, .75) * (.5 + .8 * grit30) * froth30 * (1. - .3 * maw30), foam30 * .9);
   roughHere = mix(mix(.10, .32, smoothstep(40., 500., away30)), .8, foam30); wetHere = mix(.7, .15, high30) * (1. - foam30);
 #elif KIND == 18 // concrete that the spray keeps wet. vCloth.x is how far along the path a spot is, and vCloth.y how far across.
   float level18 = smoothstep(.6, .9, flatN.y);

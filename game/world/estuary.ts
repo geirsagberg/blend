@@ -6,6 +6,7 @@ import { crest } from "../places/weir/weir";
 import { city } from "./city";
 import { groundAt } from "./hills";
 import { QUAY, WATER, bearing, shaft } from "./level";
+import { random } from "./place";
 
 const { lerp, smoothstep } = THREE.MathUtils;
 const [X0, Z0, WIDE, DEEP] = CHART;
@@ -138,6 +139,26 @@ export function swell(chart: Survey) {
     beach: soften(open.map((o, i) => smoothstep(o, 0.2, 0.5) * (1 - smoothstep(deep[i], 1, 5)))).map((b, i) => (open[i] ? b : 0)),
     wall: soften(Float32Array.from(WAVES.each((x, z, i) => (inDuct(x, z) ? 0 : smoothstep(-shore[i], -26, -3) * smoothstep(deep[i], 1, 4) * open[i])))),
   };
+}
+
+/** Spots along steep rock and walls where the swell breaks into spray, a few uneven meters apart. */
+export function breaks(chart: Survey, wall: Float32Array) {
+  const next = random(41);
+  const spots: { x: number; z: number; steep: number }[] = [];
+  const near = new Map<string, { x: number; z: number }[]>();
+  const box = (x: number, z: number) => `${Math.floor(x / 8)} ${Math.floor(z / 8)}`;
+  const solid = solidAt(chart);
+  meters.each((x, z, i) => {
+    if (z > QUAY || meters.isRim(i) || chart.depth[i] < 1 || solid(x, z)) return;
+    const steep = wall[WAVES.at(x, z)];
+    if (steep < 0.4 || ![-1, 1, -WIDE, WIDE].some((step) => chart.land[i + step])) return;
+    const apart = 2 + 3.5 * next();
+    for (const a of [-8, 0, 8]) for (const b of [-8, 0, 8]) if (near.get(box(x + a, z + b))?.some((spot) => Math.hypot(spot.x - x, spot.z - z) < apart)) return;
+    const spot = { x, z, steep };
+    spots.push(spot);
+    near.set(box(x, z), [...(near.get(box(x, z)) ?? []), spot]);
+  });
+  return spots;
 }
 
 /** The current in every cell in meters a second, eastwards and southwards, when so much wells up in each. It follows the shores, and the open sea takes up what is left over. */

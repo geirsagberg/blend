@@ -2,7 +2,8 @@
 import * as THREE from "three";
 import { paint, shared } from "../look/paint";
 import { CHART, clouds } from "../look/sea";
-import { DRIFT, WAVES, type Survey, currents, survey, swell } from "./estuary";
+import { drawSpray } from "../look/spray";
+import { DRIFT, WAVES, type Survey, breaks, currents, survey, swell } from "./estuary";
 import { PLACES } from "../places";
 import { QUAY, bearing, shaft } from "./level";
 
@@ -81,5 +82,5 @@ export function drawSea() {
   const mesh = new THREE.Mesh(seaShape(), paint("sea"));
   mesh.receiveShadow = true;
   mesh.frustumCulled = false;
-  return { mesh, update: (eye: THREE.Vector3) => mesh.position.set(eye.x, 0, eye.z) };
+  return { mesh, spray: drawSpray(breaks(found, wall)), update: (eye: THREE.Vector3) => mesh.position.set(eye.x, 0, eye.z) };
 }

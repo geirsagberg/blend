@@ -65,7 +65,7 @@ export async function buildWorld() {
   const houses = await drawHouses();
   world.add(...houses.world);
 
-  air.add(drawPlumes(city.vents));
+  air.add(drawPlumes(city.vents), sea.spray);
 
   // ---------------------------------------------------------------- things that move
   const trains = await drawTrains(new Map([...city.spots].filter(isTrain)));

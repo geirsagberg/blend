@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { DRIFT, WAVES, currents, survey, swell } from "./estuary";
+import { DRIFT, WAVES, breaks, currents, survey, swell } from "./estuary";
 
 const chart = survey();
 const sea = swell(chart);
@@ -68,6 +68,12 @@ describe("The swell", () => {
       if (i < WAVES.wide) expect(Math.abs(sea.along[i] - z) + Math.abs(sea.across[i] - x)).toBeLessThan(0.1);
     });
   });
+});
+
+test("Spray rises along the cliff beside the fan works, never from open water", () => {
+  const spots = breaks(chart, sea.wall);
+  expect(spots.filter(({ x, z }) => Math.hypot(x + 90, z + 607) < 25).length).toBeGreaterThan(5);
+  expect(spots.filter(({ x, z }) => Math.hypot(x, z + 700) < 40)).toEqual([]);
 });
 
 test("The cove behind the fan works is open sea up to its rocks", () => {
