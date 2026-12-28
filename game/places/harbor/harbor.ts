@@ -123,6 +123,9 @@ const hull = [
   part("harbor_iron", -0.65, DECK + 0.6, 7.45, 39.1, 1.2, 0.12),
   part("harbor_iron", -4.05, DECK + 0.6, -7.45, 54.7, 1.2, 0.12),
   ...[-1, 1].flatMap((s) => [[24.2, 6.1, 1.8, 0.2], [26.7, 5.2, 3.6, 0.38], [30, 3.4, 3.4, 0.62]].map(([x, z, wide, turn]) => angled("harbor_iron", x, FORE + 0.6, z * s, wide, 1.2, 0.12, turn * s))),
+  // Where the deck narrows, the rails follow the plating.
+  ...[-1, 1].map((s) => beam("harbor_iron", [-31.5, DECK + 1.2, s * 4.9], [-27.2, DECK + 1.2, s * 6.9], 0.12, 1.2)),
+  beam("harbor_iron", [19.8, DECK + 1.2, -7.05], [23.1, DECK + 1.2, -6.38], 0.12, 1.2),
   // The house, the bridge and the funnel.
   part("cream_paint", -22.4, DECK + 1.3, 0, 9.4, 2.6, 8.6),
   part("cream_paint", -20.7, DECK + 3.9, 0, 5, 2.6, 7),
@@ -138,6 +141,10 @@ const hull = [
   // The boat, the new planks, the lockers and the ventilators.
   part("harbor_timber", 4.6, DECK + 0.65, -5, 6, 1.3, 1.8),
   part("pine_board", 13.4, DECK + 0.22, -3.92, 4, 0.44, 1.5),
+  part("pine_board", 17.4, DECK + 0.46, -3.65, 3, 0.92, 0.8),
+  part("harbor_iron", 20.95, DECK + 0.58, -5.88, 0.64, 1.16, 0.56),
+  part("harbor_iron", 22.88, DECK + 0.7, 3.4, 0.24, 1.4, 0.56),
+  part("harbor_green", 7.3, DECK + 0.68, 4.4, 0.8, 1.36, 1.2),
   ...[[-14.6, -6.55], [17.8, -6.45]].map(([x, z]) => part("harbor_timber", x, DECK + 0.36, z, 1.8, 0.72, 0.74)),
   ...[[-14.9, 3.1], [2.2, 3.6], [2, -3.4], [21.6, -4.6]].map(([x, z]) => part("harbor_iron", x, DECK + 0.39, z, 0.4, 0.78, 0.4)),
   part("harbor_iron", 27.6, FORE + 0.6, 0, 1.4, 1.2, 3),
@@ -156,8 +163,11 @@ const cradles = [[24, 2.2, -16.5], [13.6, 5.4, -17.7], [2.8, 6.3, -18.6], [-7.9,
   ...[-1, 1].flatMap((side) => [
     ...[-1, 1].flatMap((d) => leg([s + d * 2.45, HARD + 1.18, side * (w + 1)], [s + d * 1.75, top, side * w], 1.05, 2.9)),
     part("harbor_timber", s, top, side * w, 6.4, 0.9, 1),
-    beam("harbor_timber", [s - 2, (top + HARD) / 2, side * (w + 0.5)], [s + 2, (top + HARD) / 2, side * (w + 0.5)], 0.5, top - HARD - 2.4, (top - HARD - 2.4) / 2),
+    beam("harbor_timber", [s - 2.2, HARD + 2.7, side * (w + 0.9)], [s + 2.2, HARD + 2.7, side * (w + 0.9)], 0.8, 1.1),
+    beam("harbor_timber", [s - 2, (top + HARD) / 2, side * (w + 0.6)], [s + 2, (top + HARD) / 2, side * (w + 0.6)], 0.9, top - HARD - 2.4, (top - HARD - 2.4) / 2),
   ]),
+  // Long beams tie both sides together under the keel.
+  ...[-1.75, 1.75].map((d) => part("harbor_timber", s + d, HARD + 2.3, 0, 0.42, 0.5, 2 * w + 3)),
 ]);
 
 const [x0, x1, z0, z1] = [-29.5, -6.5, -434.5, -414];
@@ -192,6 +202,8 @@ const house = [
   fixed("ceramic", -8.4, -5.9, z1 + 0.62, 0.8, 18.1, 0.8),
   fixed("harbor_brick", -8.59, -13.24, -435.35, 9.1, 9.6, 17.8),
   fixed("harbor_brick", 2.72, -17.84, -440.4, 3.4, 5, 7.7),
+  fixed("pine_board", 0.65, QUAY_TOP + 1.45, -442, 0.9, 1.45, 2.8),
+  fixed("pine_board", -5.93, QUAY_TOP + 0.9, -445, 1, 0.9, 0.7),
 ];
 
 const [near, far] = [-453.8, -459];
@@ -201,6 +213,7 @@ const ramp = [
   // Its trestles. The last carries it over the hard.
   ...[-1, 1].flatMap((s) => [
     fixed("harbor_timber", RAMP.x + s * 1.7, -3.2, -443, 0.8, -3.2 - QUAY_TOP, 0.6),
+    fixed("granite", RAMP.x + s * 1.9, QUAY_TOP + 0.9, -443, 1.5, 0.9, 1.5),
     fixed("harbor_timber", s < 0 ? -16.1 : -12.5, -4.6, near, 1.1, -4.6 - HARD, 1.1),
     fixed("harbor_timber", s < 0 ? -16.6 : -11.1, -18.4, far, 1.1, 6.6, 1.2),
     fixed("granite", s < 0 ? -16.1 : -12.5, HARD + 1.2, near + 0.35, 2.7, 1.3, 2.7),
@@ -235,7 +248,7 @@ const quay = [
   fixed("setts", (PIER.from + PIER.to) / 2, QUAY_TOP, (EDGE + PIER.out) / 2, PIER.to - PIER.from, 6, EDGE - PIER.out),
   fixed("setts", -100, QUAY_TOP, (SHORE.out - 425) / 2, 28, 6, -SHORE.out - 425),
   // A sea wall closes the basin towards the streets.
-  fixed("granite", (SHORE.x - 31) / 2, QUAY_TOP + 0.03, -424.7, -31 - SHORE.x, 5, 0.72),
+  fixed("granite", (SHORE.x - 29.3) / 2, QUAY_TOP + 0.03, -424.7, -29.3 - SHORE.x, 5, 0.72),
   fixed("granite", 43, QUAY_TOP + 0.03, -424.7, 64, 5, 0.72),
   // The landing and its steps, which are low enough to run up and down.
   fixed("granite", STEPS.x - 0.9, QUAY_TOP, EDGE - STEPS.deep / 2, 1.8, 4, STEPS.deep),
@@ -259,6 +272,9 @@ const shore = [
   ...[-1, 1].map((s) => beam("harbor_slate", [-96.5 + s * 6.9, -14.2, -440], [-96.5, -10.8, -440], 13.9, 0.3)),
   fixed("ceramic", -105, -16.6, -429.9, 18, 2, 2),
   fixed("ceramic", -96.4, -16.6, -429.9, 2, 7.4, 2),
+  ...[-110.85, -104.85].map((x) => fixed("harbor_iron", x, -18.6, -429.9, 0.5, -18.6 - QUAY_TOP, 1.1)),
+  // The greased ways into the creek.
+  beam("harbor_timber", [3.96, -24.84, -456], [3.96, -26.93, -465.35], 2.6, 0.5),
   ...gangway(),
 ];
 

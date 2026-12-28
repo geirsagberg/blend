@@ -48,6 +48,8 @@ function layOut(tools: Tools) {
   const at = { x: TRUNK.x, y: 0, z: TRUNK.z };
   for (const name of ["trunk", "deck", "stair"]) put(`graft-quay-${name}`, at);
   put("graft-quay-beam", { ...at, z: BEAM.z });
+  // The foot of the trunk, and the door in it.
+  solid.push(boxAt(TRUNK.x, GROUND + 0.7, TRUNK.z, 12, 1, 9.8, "concrete"), boxAt(TRUNK.x + 1.2, GROUND + 2.8, TRUNK.z + 4.7, 1.6, 2.8, 0.7, "concrete"));
 
   const slabs = [[x0, HATCH.x0, z0, z1], [HATCH.x1, x1, z0, z1], [HATCH.x0, HATCH.x1, z0, HATCH.z0], [HATCH.x0, HATCH.x1, HATCH.z1, z1]];
   for (const [a, b, c, d] of slabs) {

@@ -37,6 +37,8 @@ function floors(x: number, y: number, z: number, up: number, known: (y: number) 
   }
   return out;
 }
+/** Whether Pim falls from `y` to this floor. They land on the first one below, and not on another under it. */
+const lands = (x: number, y: number, z: number, floor: number) => raycast(middle.set(x, y + 0.9, z), DOWN, y + 0.9 - floor) > y + 0.8 - floor;
 
 export function reach() {
   const found = new Map<string, Footing>();
@@ -51,7 +53,7 @@ export function reach() {
   };
   const begin = ({ x, y, z }: Vector3) => {
     const [i, k] = [Math.round(x / GRID) * GRID, Math.round(z / GRID) * GRID];
-    for (const floor of floors(i, y, k, 1)) add(i, floor.y, k, floor.surface);
+    for (const floor of floors(i, y, k, 1)) if (lands(i, y, k, floor.y)) add(i, floor.y, k, floor.surface);
   };
   for (const { start, length, bot } of [{ start: undefined, length: 45, bot: createBot() }, ...Object.values(TOURS).map((tour) => ({ start: tour.start, length: tour.length, bot: tour.createBot() }))]) {
     const player = createPlayer(start && new Vector3(...start));
@@ -71,6 +73,7 @@ export function reach() {
           // The way there is clear at the height of the belly and of the head. One ray alone slips through the joint between two walls.
           const low = Math.max(at.y, floor.y);
           if ([0.9, 1.5].some((high) => raycast(middle.set(at.x, low + high, at.z), way.set(dx, 0, dz), far) !== Number.POSITIVE_INFINITY)) continue;
+          if (!lands(x, low, z, floor.y)) continue;
           add(x, floor.y, z, floor.surface);
         }
       }

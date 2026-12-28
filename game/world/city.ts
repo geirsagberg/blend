@@ -859,7 +859,10 @@ function layOut() {
     for (let flight = 0; flight <= 3; flight++) {
       const y = top - rise * flight / 3, z = head - run * flight / 3;
       trim("slab", boxAt(x, y + .014, z, wide, .1, landing));
-      if (flight < 3) trim("brick", boxAt(x, y - .092, z, wide - .1, y - .092 - STREET, landing));
+      if (flight < 3) {
+        trim("brick", boxAt(x, y - .092, z, wide - .1, y - .092 - STREET, landing));
+        tools.solid.push(boxAt(x, y - .4, z, wide - .1, y - .4 - STREET, landing, "brick"));
+      }
       if (flight === 1 || flight === 2) {
         const post = x + (flight === 1 ? -2.05 : 2.05);
         trim("steel", boxAt(post, y + 2.35, z, .1, 2.48, .1), boxAt(post, y + 2.81, z, .42, .09, .42));

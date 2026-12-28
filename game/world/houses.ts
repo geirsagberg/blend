@@ -15,7 +15,7 @@ export type Front = { closed?: number; corners: Vector3[]; at: [number, number][
 export const fronts: Front[] = [];
 /** Slated faces that are not boxes, such as the sides of a hipped roof. */
 export const slopes: Vector3[][] = [];
-/** Ledges, piers and rainwater pipes on the walls. They stand out too little to be solid, and are only drawn from close by. */
+/** Ledges, piers and rainwater pipes on the walls. Most stand out too little to be solid, and they are only drawn from close by. */
 export const dressing: Stone[] = [];
 /** Level roofs covered in lead, as one outline for each slope, with its place on the sheets in meters. */
 export const leads: { corners: Vector3[]; at: [number, number][] }[] = [];
@@ -31,6 +31,8 @@ export const HOUSE_SHAPES: Record<string, Shape[]> = {
   "house-chimney": [part("brick", 0, 1.3, 0, 1.3, 2.6, 0.9)],
   "house-chimney-row": [part("brick", 0, 1.3, 0, 3, 2.6, 0.9)],
   "house-stack": [part("brick", 0, 1.1, 0, 2.3, 2.2, 2.3), part("brick", 0, 7.5, 0, 1.4, 15, 1.4)],
+  "house-pipes": [part("ceramic", 0.05, 1.6, 0.27, 1, 3.2, 0.54)],
+  "house-lamp": [part("iron", 0, 0.1, 0.7, 0.5, 0.5, 0.6)],
   "house-flue": [part("steel", 0, 1.9, 0, 0.45, 3.8, 0.45)],
   "house-skylight": [part("steel", 0, 0.5, 0, 2, 1, 3.2)],
   "house-skylight-lit": [part("steel", 0, 0.5, 0, 2, 1, 3.2)],
@@ -44,6 +46,7 @@ export const HOUSE_SHAPES: Record<string, Shape[]> = {
     }),
     leaning("lead", [[-2.45, 0, -0.03], [-2.45, 0, -1.21]], [[2.4, 3.2, -0.03], [2.4, 3.2, -1.21]], 0.2),
     railing("iron", [-2.4, 0, -1.21], [2.4, 3.2, -1.21], 1.1),
+    part("iron", -3.75, -0.7, 1.3, 0.5, 3.6, 0.06),
   ],
   "house-main": [part("ceramic", 0, 0.75, 0, 1.1, 1.3, 5), part("ceramic", 0, -0.4, 2.9, 1.1, 2.4, 1.1)],
   // Over a loading door: a canopy, the arm of the hoist and two posts that keep carts off the frame.

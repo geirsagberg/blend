@@ -63,7 +63,8 @@ const shapes: Record<string, Shape[]> = {
     solid("station_brick", -12, -3.1, -1, 13, BACK - 3.6, BACK),
     solid("station_brick", 3.1, 8, -1, 13, BACK - 3.6, BACK),
     solid("station_brick", -3.1, 3.1, 7.2, 13, BACK - 3.6, BACK),
-    ...Array.from({ length: 6 }, (_, i) => BACK + i * 7.2).flatMap((n) => [solid("concrete", -12, -10.9, 0, 6.2, n - 0.7, Math.min(n + 0.7, 0)), solid("concrete", 6.9, 8, 0, 6.2, n - 0.7, Math.min(n + 0.7, 0))]),
+    ...Array.from({ length: 6 }, (_, i) => BACK + i * 7.2).flatMap((n) => [solid("concrete", -12, -10.9, 0, 6.2, n - 0.7, Math.min(n + 0.7, 0)), solid("concrete", 6.9, 8, 0, 6.2, n - 0.7, Math.min(n + 0.7, 0)), solid("concrete", -12, -10.3, FLOOR, FLOOR + 1.25, n - 0.95, n + (n === BACK ? 1.6 : 0.95))]),
+    ...[-26.6, -13, 18.4].map((n) => solid("wood", -10.4, -9.5, FLOOR, FLOOR + 1, n - 0.75, n + 0.75)),
     ...vault(1, 12).slice(1).map(([x1, y1], i): Shape => {
       const [x0, y0] = vault(1, 12)[i];
       return leaning("station_stone", [[x0, y0, BACK - 3.6], [x0, y0, 0.1]], [[x1, y1, BACK - 3.6], [x1, y1, 0.1]]);
@@ -96,8 +97,12 @@ const shapes: Record<string, Shape[]> = {
     solid("concrete", 8.2, 11.2, -16, -0.3, 0, 26),
     solid("concrete", -13, 11, -16, -0.9, 0, 26),
     ...Array.from({ length: 5 }, (_, i) => solid("concrete", -13, -12, -5.6, 10.05 - i * 0.7, 1.5 + i * 7.6, 9.1 + i * 7.6)),
+    ...Array.from({ length: 5 }, (_, i) => solid("concrete", -12, -11.45, -5.6, 9.6 - i * 0.7, 1.3 + i * 7.6, 2.3 + i * 7.6)),
   ],
-  "station-main": [solid("ceramic", -9.8, -8.9, FLOOR + 2.6, FLOOR + 3.5, BACK, 0.5)],
+  "station-main": [
+    ...Array.from({ length: 7 }, (_, i) => solid("station_iron", -11.7, -9.25, FLOOR + 1.9, FLOOR + 2.6, BACK + 1.6 + i * 5.5, BACK + 1.8 + i * 5.5)),
+    solid("ceramic", -9.8, -8.9, FLOOR + 2.6, FLOOR + 3.5, BACK, 0.5),
+  ],
   "station-kiosk": [
     solid("station_brick", -12, -6.75, 0, FLOOR + 4.22, 0.5, 6),
     solid("steel", -11.7, -6.6, FLOOR + 4.2, FLOOR + 5.15, 0.36, 0.44),

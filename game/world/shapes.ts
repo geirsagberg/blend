@@ -1,4 +1,4 @@
-// The solid parts of the models, as boxes in the model's own space. Small and soft things such as leaves are left out.
+// The solid parts of the models, as boxes in the model's own space. Small and soft things such as leaves are left out. `drawn.test.ts` finds what is missing.
 import { Matrix4, Quaternion, Vector3 } from "three";
 import type { Box } from "./level";
 import { matrixAt } from "./place";
@@ -88,7 +88,7 @@ export const SHAPES: Record<string, Shape[]> = {
     ]),
   ],
   "home-bay": [part("concrete", 0, 1.4, -4.6, 6, 3.2, 4.6), part("concrete", 0, 0.15, -1.2, 6, 1, 2.4)],
-  "hall-bay": [part("brick", 0, 4.8, -0.22, 7, 9.6, 0.44)],
+  "hall-bay": [part("brick", 0, 4.8, -0.22, 7, 9.6, 0.44), part("concrete", -3.5, 4.3, 0.2, 0.95, 8.6, 0.5)],
   "balcony-bay": [part("steel", 0, 0, 0.55, 2.5, 0.1, 1.1), part("steel", 0, 0.52, 1.07, 2.5, 1, 0.08)],
   "roof-top": [
     part("brick", -4.6, 1.35, -5.4, 3.4, 2.7, 4.4),
@@ -166,6 +166,7 @@ export const SHAPES: Record<string, Shape[]> = {
   "tunnel-patched": tunnel,
   "tunnel-mouth": [
     ...[-1, 1].map((s) => part("limestone", s * 4.55, 3.4, 1.35, 2.1, 12.8, 3.8)),
+    ...[-1, 1].map((s) => part("limestone", s * 5.05, 10.3, -0.66, 1.3, 1, 1.1)),
     part("limestone", 0, 9, 1.35, 11.2, 2, 3.8),
     ...[-1, 1].flatMap((s) => [0, 1, 2, 3].map((k): Shape => {
       const top = 8.4 - k * 2.3;

@@ -62,7 +62,7 @@ function flight({ solid }: Tools, x: number, from: [y: number, z: number], to: [
   const half = new Vector3(STAIR.wide / 2, 0.15, Math.hypot(rise, run) / 2);
   const middle = new Vector3(x, (low[0] + high[0]) / 2, (low[1] + high[1]) / 2);
   solid.push({ center: middle.clone().add(new Vector3(0, -half.y, 0).applyQuaternion(turn)), half, turn, surface: "stair" });
-  for (const s of [-1, 1]) solid.push({ center: middle.clone().add(new Vector3(s * (STAIR.wide / 2 - 0.04), 1.06, 0)), half: new Vector3(0.035, 0.035, half.z), turn, surface: "steel" });
+  for (const s of [-1, 1]) solid.push({ center: middle.clone().add(new Vector3(s * (STAIR.wide / 2 - 0.04), 0.55, 0)), half: new Vector3(0.035, 0.52, half.z), turn, surface: "steel" });
 }
 
 function layOut(tools: Tools) {

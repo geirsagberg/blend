@@ -107,20 +107,22 @@ const FRONT_PLANS: FrontPlan[] = [
 type Stall = { name: string; x: number; z: number; side: -1 | 1 };
 /**
  * The width, depth and height of each stall, and where its lanterns hang. Its roof falls from the back to the hem in front,
- * each given as how far out and how high it is. Only the counter of an open stall is solid, and the canvas over it.
+ * each given as how far out and how high it is. An open stall is solid at its counter, its back, its canvas and its sides, which are boarded up to the given heights.
  */
-type Kind = { size: [number, number, number]; hem: [number, number]; back: [number, number]; counter?: [high: number, deep: number]; hooks: [number, number, number][]; pane?: [number, number, number]; under?: [number, number, number] };
-const counter = (width: number, hooks = [1, -1]): Kind =>
-  ({ size: [width, 3.7, 3], hem: [0.55, 2.45], back: [-3.3, 3.5], counter: [0.97, 0.86], hooks: hooks.map((s) => [s * (width / 2 - 0.08), 2.05, 0.45]) });
+type Kind = { size: [number, number, number]; hem: [number, number]; back: [number, number]; counter?: [high: number, deep: number]; hooks: [number, number, number][]; pane?: [number, number, number]; under?: [number, number, number]; sides?: [left: number, right: number]; barrel?: [x: number, z: number] };
+const counter = (width: number, sides: [number, number], hooks = [1, -1]): Kind =>
+  ({ sides, size: [width, 3.7, 3], hem: [0.55, 2.45], back: [-3.3, 3.5], counter: [0.97, 0.86], hooks: hooks.map((s) => [s * (width / 2 - 0.08), 2.05, 0.45]) });
+/** A side that is boarded to the elbow. */
+const LOW = 1.1;
 const KINDS: Record<string, Kind> = {
-  grocer: { size: [7.6, 3.6, 5.6], hem: [0.6, 4.95], back: [-2.7, 6.8], counter: [1.3, 1.3], hooks: [[-3.58, 3.72, 0.64], [1.62, 3.72, 0.64]], under: [1.1, 3.7, -1.5] },
-  fruit: { size: [5.8, 3.6, 3.3], hem: [0.6, 2.7], back: [-2.7, 4], counter: [0.75, 1.3], hooks: [[-2.7, 2.05, 0.55], [2.7, 2.05, 0.55]] },
-  kitchen: { size: [6.6, 3.2, 4.5], hem: [0.55, 4.15], back: [-1.7, 5.25], counter: [1.3, 1.1], hooks: [[-3.28, 3.15, 0.64], [3.28, 3.15, 0.64]], under: [1, 3, -1.4] },
-  "counter-a": counter(5),
-  "counter-b": counter(5.6),
-  "counter-c": counter(4.2),
-  "counter-d": counter(4.8),
-  "shuttered-a": { size: [4.8, 3.8, 3], hem: [0.85, 2.5], back: [-2.36, 3.45], hooks: [[-2.35, 2.15, 0.55]] },
+  grocer: { size: [7.6, 3.6, 5.6], hem: [0.6, 4.95], back: [-2.7, 6.8], counter: [1.3, 1.3], hooks: [[-3.58, 3.72, 0.64], [1.62, 3.72, 0.64]], under: [1.1, 3.7, -1.5], sides: [5.5, 5.5] },
+  fruit: { size: [5.8, 3.6, 3.3], hem: [0.6, 2.7], back: [-2.7, 4], counter: [0.75, 1.3], hooks: [[-2.7, 2.05, 0.55], [2.7, 2.05, 0.55]], sides: [LOW, 3.2] },
+  kitchen: { size: [6.6, 3.2, 4.5], hem: [0.55, 4.15], back: [-1.7, 5.25], counter: [1.3, 1.1], hooks: [[-3.28, 3.15, 0.64], [3.28, 3.15, 0.64]], under: [1, 3, -1.4], sides: [4.4, LOW], barrel: [3.8, -0.2] },
+  "counter-a": counter(5, [LOW, LOW]),
+  "counter-b": counter(5.6, [2.9, 2.9]),
+  "counter-c": counter(4.2, [LOW, 2.9]),
+  "counter-d": counter(4.8, [2.9, 2.9]),
+  "shuttered-a": { size: [4.8, 3.8, 3], hem: [0.85, 2.5], back: [-2.36, 3.45], hooks: [[-2.35, 2.15, 0.55]], barrel: [2.95, 0.15] },
   "shuttered-b": { size: [5.6, 3.8, 3], hem: [0.85, 2.5], back: [-2.36, 3.45], hooks: [[-2.75, 2.15, 0.55]], pane: [1.2, 1.7, 0.6] },
   "shuttered-c": { size: [4.8, 3.8, 5], hem: [0.85, 4.3], back: [-2.36, 6.15], hooks: [[-2.35, 3.23, 0.55]] },
   "awning-shop": { size: [3.5, 3.4, 4.6], hem: [0.6, 4.2], back: [-0.75, 5.35], hooks: [] },
@@ -160,18 +162,25 @@ const route: Box[] = [
     const kind = KINDS[stall.name];
     const { size: [w, d, h], counter: [high, deep] = [h, d] } = kind;
     const shapes = [part("stall", 0, high / 2, -deep / 2, w, high, deep)];
-    if (kind.counter) shapes.push(canvas(w, kind), part("stall", 0, h / 2, 0.06 - d, w, h, 0.2));
+    shapes.push(canvas(w, kind));
+    if (kind.counter) shapes.push(part("stall", 0, h / 2, 0.06 - d, w, h, 0.2));
+    kind.sides?.forEach((side, i) => shapes.push(part("stall", (i - 0.5) * (w - 0.1), side / 2, -d / 2, 0.12, side, d - 0.2)));
+    // The lanterns hang from the posts of the counter.
+    if (kind.counter) for (const [x, y, out] of kind.hooks) shapes.push(part("stall", x, y / 2 + 0.2, 0, 0.12, y + 0.4, 0.12), part("iron", x, y + 0.1, out / 2, 0.08, 0.3, out));
+    if (kind.barrel) shapes.push(part("wood", kind.barrel[0], 0.5, kind.barrel[1], 0.7, 1, 0.7));
     return solid(stallSpot(stall), ...shapes);
   }),
   ...solid(SOUP, part("stall", 2.15, 0.45, -0.43, 4.3, 0.9, 0.86), part("stall", 2.25, 2.54, -0.55, 4.6, 0.12, 1.65, 0.53), part("stall", 2.15, 1.3, -2.5, 4.3, 2.6, 0.12), part("stall", 4.3, 1.3, -1.5, 0.1, 2.6, 2)),
 ];
 
-/** A ridge that runs from the street to the back of a house: two slopes that meet at `rise` over the eaves. */
-const ridge = (x: number, wide: number, rise: number, eaves: number, deep: number): Shape[] =>
-  [-1, 1].map((s) => (place) => {
+/** A ridge that runs from the street to the back of a house: two slopes that meet at `rise` over the eaves, on a gable at both ends. */
+const ridge = (x: number, wide: number, rise: number, eaves: number, deep: number): Shape[] => [
+  ...[0, 1, 2].map((k) => part("brick", x, eaves + (rise * (k + 0.5)) / 4, -deep / 2, wide * (1 - (k + 1) / 4), rise / 4, deep - 0.02)),
+  ...[-1, 1].map((s): Shape => (place) => {
     const tip = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), -s * Math.atan2(rise, wide / 2));
     return { center: new Vector3(x + (s * wide) / 4, eaves + rise / 2, -deep / 2).applyMatrix4(place), half: new Vector3(Math.hypot(wide / 2, rise) / 2, 0.12, deep / 2), turn: new Quaternion().setFromRotationMatrix(place).multiply(tip), surface: "zinc" };
-  });
+  }),
+];
 /** The teeth of a workshop roof. */
 const saw = (wide: number, eaves: number, deep: number): Shape[] =>
   [0, 1, 2].flatMap((i) => {

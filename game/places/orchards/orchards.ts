@@ -237,7 +237,7 @@ export const orchards: Place = {
     build("concrete", boxAt(-103, 43.2, -15, 4, 3.2, 4));
     build("zinc", boxAt(-103, 43.4, -15, 4.4, .2, 4.4));
     for (const y of [GROUND, 40]) {
-      trim("steel", boxAt(-103, y + 2.6, -12.95, 2.8, 2.6, .1));
+      build("steel", boxAt(-103, y + 2.6, -12.95, 2.8, 2.6, .1));
       for (const s of [-1, 1]) trim("corrugated", boxAt(-103 + s * .64, y + 2.45, -12.88, 1.25, 2.45, .08));
       mark(CITRUS, -103, y + 2.87, -13, .45, .45);
     }

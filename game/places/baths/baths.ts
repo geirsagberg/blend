@@ -89,13 +89,14 @@ export const baths: Place = {
         return [solid("dressed", -8, -7, 0, 4.25, y - 0.65, y + 0.65), solid("dressed", 10, 11, 0, 4.25, y - 0.65, y + 0.65)];
       }),
     ],
-    "baths-main": [solid("ceramic", -30, -8.5, 8.35, 10.3, -10.5, -8.6), solid("ceramic", -10.4, -8.6, 8.35, 10.3, -9.6, 0), solid("ceramic", -10.4, -8.6, 5.5, 8.4, -2, 0)],
+    "baths-main": [solid("ceramic", -30, -8.5, 8.35, 10.3, -10.5, -8.6), solid("ceramic", -10.4, -8.6, 8.35, 10.3, -9.6, 0), solid("ceramic", -10.4, -8.6, 5.5, 8.4, -2, 0), solid("steel", -17.55, -16.85, 10.3, 11.2, -9.65, -9.1)],
     "baths-west": [
       solid("dressed", -30, -10.7, 0, 11.7, -8.2, -0.1),
       solid("dressed", -10.7, -8, 0, 5.5, -1.75, 0),
       solid("dressed", -10.8, -8, 5.5, 12, -0.9, 0),
       awning(-10.65, -7.05, -1.95, 5.65, 3.55, 2.5),
       ...hipRoof(-30, -10.6, -8.3, 9, 11.72, 3, 0.45),
+      ...[[-13, 14.5, 1.6], [-13.4, 14.6, -5.2], [-20, 16.1, -3.5]].map(([x, top, n]) => solid("copper", x - 0.6, x + 0.6, top - 2.5, top, n - 0.6, n + 0.6)),
     ],
     "baths-east": [
       solid("dressed", 11, 21.5, 0, 12.1, -2.6, 0),
@@ -104,6 +105,7 @@ export const baths: Place = {
       solid("dressed", 12.95, 14.75, 0, 4.9, -6.15, -5.2),
       solid("dressed", 10.9, 13.5, 10.95, 12.8, -1.8, 2.9),
       ...roof([[10.5, 0.3], [10.5, -2.8], [13.2, -5.9], [21.9, -5.9], [21.9, 0.3]], 12.14, [[15.2, -1.2], [15.2, -2.6], [15.9, -3.3], [18.5, -3.3], [18.5, -1.2]], 14.4),
+      ...[[13.45, 15.1, -1.6], [16.9, 15.75, -2.2]].map(([x, top, n]) => solid("copper", x - 0.6, x + 0.6, top - 2.5, top, n - 0.6, n + 0.6)),
       // The balcony is round. Two boxes over each other come close enough.
       solid("limestone", 10.3, 13.4, 5.45, 6.05, -6.6, -2.8),
       solid("limestone", 11.2, 14.4, 5.45, 6.05, -7.0, -4),
@@ -128,6 +130,7 @@ export const baths: Place = {
       ];
     }),
     "baths-tap": [solid("stone", -0.48, 0.48, 0, 1.22, -0.31, 0), solid("stone", -0.62, 0.62, 0, 0.2, -1.15, -0.31)],
+    "baths-towels": [solid("cloth", -0.96, 0.96, 0, 1.4, -0.17, 0.05)],
     "baths-clogs": [solid("wood", -0.85, 0.85, 0, 0.52, -0.35, 0)],
     "baths-baskets": [solid("rope", -0.65, 0.47, 0, 0.42, -0.34, 0.27), solid("rope", 0.4, 0.86, 0, 0.72, -0.4, 0.08)],
     "baths-hamper": [solid("steel", -0.52, 0.52, 0, 0.95, -0.36, 0.36)],
@@ -136,6 +139,7 @@ export const baths: Place = {
     "baths-retaining": [
       // The wall climbs a little on its way to the sea.
       ...[31, 43, 55, 67].map((n) => solid("boards", 10.9, 11.9, 0, 6.02 + 0.02 * (n - 31), n, n + 12)),
+      solid("concrete", 10.9, 11.8, 0, 6.7, 79, 80.1),
        solid("dressed", 14.1, 14.9, 0, 4.1, -40, -5.4),
       solid("dressed", 17.5, 18.4, 0, 8, -40, -5.4),
     ],
