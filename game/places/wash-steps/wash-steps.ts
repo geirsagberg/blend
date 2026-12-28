@@ -283,8 +283,8 @@ export const washSteps: Place = {
   surfaces,
   area: [20, 51, -142, -111.7],
   views: {
-    hall: { stand: [19, 20, -92], yaw: -0.52, pitch: -0.05, weather: "dusk" },
     walk: { stand: [42, FLOOR, -120], yaw: -0.25, pitch: 0.2, weather: "dusk" },
+    hall: { stand: [19, 20, -92], yaw: -0.52, pitch: -0.05, weather: "dusk" },
     lane: { stand: [42.6, GROUND, -145.5], yaw: 2.65, pitch: 0.5, weather: "harvest" },
   },
   weather: "harvest",

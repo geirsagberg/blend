@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { Vector3 } from "three";
-import { createPlayer, step } from "./movement/player";
+import { places } from "./map/places";
+import { STEP, createPlayer, step } from "./movement/player";
 import { createRecorder } from "./report";
 import { shortcut, startAt } from "./shortcuts";
 
@@ -36,4 +37,17 @@ test("the recorder forgets steps and pictures from before a jump", () => {
   expect(recorder.recording()?.start.position).toEqual(player.position);
   expect(recorder.recording()?.inputs).toEqual([[1, 0, 0, 0, -0.28, false, false]]);
   expect(recorder.pace().pictures).toBe(0);
+});
+
+test("every place starts on solid ground and holds Pim there", () => {
+  const falls = places.filter(({ slug }) => {
+    const player = startAt(slug)!;
+    const [x, z] = [player.position.x, player.position.z];
+    for (let time = 0; time < 3; time += STEP) {
+      step(player, { ...idle, yaw: player.yaw, pitch: player.pitch });
+      if (player.events.some(({ kind }) => kind === "respawn")) return true;
+    }
+    return !player.grounded || Math.hypot(player.position.x - x, player.position.z - z) > 0.5;
+  });
+  expect(falls.map(({ slug }) => slug)).toEqual([]);
 });
