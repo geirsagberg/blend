@@ -4,7 +4,7 @@
 
 [The art bible](concepts/art-bible.md) decides how Blend looks. Before making art, models or shaders, open [Crosswind](concepts/studies/crosswind.webp) and the paintings of [the place you work on](concepts/places/README.md) as images. Afterwards, compare the game with the painting from the same spot.
 
-[The art generation guide](concepts/art-generation.md) lists which Leonardo.Ai image and video models fit each job (style, local edits, layouts, turnarounds, textures, and animation/modeling reference clips), with prompt rules and open tests. Read it before generating concept art or reference video.
+[The art generation guide](concepts/art-generation.md) says which Leonardo.Ai model to use and how to prompt it. Read it before generating concept art.
 
 [The performance guide](concepts/performance.md) tells how to compare two versions, and lists what has been tried. Read it before performance work.
 
@@ -14,6 +14,7 @@ Use Leonardo MCP for image generation when available. Otherwise, use the built-i
 
 - Commit to `main` and push. Every push publishes the game to GitHub Pages, and agents may do that.
 - End commit messages with the model and reasoning level that made the change: `Model: Opus 5.6, high`.
+- Run `bun run check` before a push: types and all tests. A failure there stops the publishing.
 - Astra 6.3 reviews changes to movement, picture and sound before that push. If Astra is unavailable, a fresh Neon (Gemini 4) does the review instead. Give the reviewer a captured clip with audio, not only stills. Other changes go straight out.
 - Consult Neon (Gemini 4) freely on performance work. It is good at finding where a frame spends its time.
 - Build a new place on its own branch and merge it with `--no-ff`, so one revert takes it out again.
@@ -24,7 +25,8 @@ Use Leonardo MCP for image generation when available. Otherwise, use the built-i
 
 Prioritize gameplay mechanics and visuals over audio.
 
-- **Raise the floor.** When improving how the game looks, take the rows Geir has prioritized in [the quality table](concepts/quality.md) first, then the lowest open row, everywhere it occurs. Leave closed rows alone. Update the row afterwards.
+- **Logic and detail come before matching a painting.** Everything Pim can reach should feel detailed, authentic and thought through. Ask what each thing is for, who uses it and what holds it up. The paintings decide the style.
+- **Raise the floor.** When improving how the game looks, take Geir’s reports from the game first, then the rows he has prioritized in [the quality table](concepts/quality.md), then the worst flaw you can find, everywhere it occurs. Leave closed rows alone. Update the row afterwards.
 - **It stays quick.** Every view draws in under 16 ms on the Mac mini.
 - **Movement comes first.** Carry momentum between running, swinging and landing. Player input always wins over an animation, and the camera never turns on its own.
 - **Arms obey anatomy.** Shoulder to wrist never exceeds 55 cm, the elbow bends, and hands touch what they appear to touch. The arms leave the view when nothing needs them.

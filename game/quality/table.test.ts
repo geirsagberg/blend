@@ -3,31 +3,32 @@ import { isChange, quality } from "./table";
 
 const heading = `# Quality
 
-| | What | Score | Astra | Neon | Geir | Geir’s comment | Worst flaw | Next step | State |
-| --: | --- | --: | --: | --: | --: | --- | --- | --- | --- |
+| | What | Geir | Geir’s comment | Worst flaw | Next step | State |
+| --: | --- | --: | --- | --- | --- | --- |
 `;
 const rest = "\n\n## Sound\n\n| Other | table |\n";
-const source = heading + `| 1 | A | 4 | 4 | 3.5 | | | Flat  glass | Add light | |
-| 2 | B | 2 | | 2 | | | Dark | | |
-| 3 | C | | | | | | Missing | | closed |
-| 4 | D | | | | | | Rough | | |` + rest;
+const source = heading + `| 1 | A | | | Flat  glass | Add light | |
+| 2 | B | 2 | | Dark | | |
+| 3 | C | | | Rough | | |
+| 4 | D | | | Missing | | closed |` + rest;
 
-test("A priority comes before unscored and low rows while closed rows stay last", () => {
-  expect(quality(source, { name: "A", state: "prioritized" })?.text).toBe(heading + `| 1 | A | 3.75 | 4 | 3.5 | | | Flat  glass | Add light | prioritized |
-| 2 | D | | | | | | Rough | | |
-| 3 | B | 2 | | 2 | | | Dark | | |
-| 4 | C | | | | | | Missing | | closed |` + rest);
+test("A prioritized row comes first and closed rows stay last, while the others keep their order", () => {
+  expect(quality(source, { name: "C", state: "prioritized" })?.text).toBe(heading + `| 1 | C | | | Rough | | prioritized |
+| 2 | A | | | Flat  glass | Add light | |
+| 3 | B | 2 | | Dark | | |
+| 4 | D | | | Missing | | closed |` + rest);
 });
 
-test("Geir's score takes precedence until he clears it", () => {
+test("Geir's number is kept until he clears it", () => {
   const rated = quality(source, { name: "A", geir: 1.5 })!;
-  expect(rated.rows[1]).toMatchObject({ name: "A", score: 1.5 });
+  expect(rated.rows[0]).toMatchObject({ name: "A", geir: 1.5 });
   expect(quality(rated.text, { name: "A", geir: null })).toEqual(quality(source));
 });
 
-test("Removing a mark returns the row to its place among open rows", () => {
-  const closed = quality(source, { name: "B", state: "closed" })!;
-  expect(quality(closed.text, { name: "B", state: "" })).toEqual(quality(source));
+test("Removing a mark puts the row back among the open rows", () => {
+  const closed = quality(source, { name: "C", state: "closed" })!;
+  expect(closed.rows.map(({ name }) => name)).toEqual(["A", "B", "C", "D"]);
+  expect(quality(closed.text, { name: "C", state: "" })).toEqual(quality(source));
 });
 
 test("Geir's comment is kept as he wrote it, on one line of the table", () => {

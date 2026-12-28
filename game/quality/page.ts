@@ -42,12 +42,6 @@ function entry(row: Entry) {
   for (const [value, text] of [["closed", "Close"], ["", "Default"], ["prioritized", "Priority"]] as const)
     marks.append(choice(`${name} state`, text, value === state, () => save({ name, state: value })));
 
-  const [score, geir, astra, neon] = article.querySelectorAll(".scores > *");
-  score.textContent = String(row.score ?? "—");
-  score.setAttribute("aria-label", `Score ${row.score ?? "unscored"}`);
-  geir.textContent = `Geir ${row.geir ?? "—"}`;
-  astra.textContent = `Astra ${row.astra ?? "—"}`;
-  neon.textContent = `Neon ${row.neon ?? "—"}`;
   const scale = article.querySelector(".scale")!;
   scale.setAttribute("aria-label", `Geir’s score for ${name}`);
   for (const value of [1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5, null]) {
