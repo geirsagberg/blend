@@ -13,15 +13,19 @@ function play(legs: Leg[], time = 3, seconds = 9, start = graftQuay.start) {
   p.time = time;
   const bot = follow(legs, 0, 0);
   const events: Event[] = [];
-  let [landed, slowest] = [false, 99];
+  let [landed, slowest, snap] = [false, 99, 0];
+  const before = new Vector3();
   while (p.time < time + seconds) {
+    before.copy(p.velocity);
+    const hangs = p.rope?.mover;
     step(p, bot(p));
+    if (hangs && p.rope) snap = Math.max(snap, before.distanceTo(p.velocity));
     events.push(...p.events);
     const onDeck = p.grounded && Math.abs(p.position.y - QUAY.top) < 0.1 && p.position.z < QUAY.z1 + 0.5;
     if (onDeck && !landed) slowest = p.velocity.length();
     landed ||= onDeck;
   }
-  return { p, landed, slowest, respawned: events.some(({ kind }) => kind === "respawn"), hooks: events.filter(({ kind }) => kind === "hook").length };
+  return { p, landed, slowest, snap, respawned: events.some(({ kind }) => kind === "respawn"), hooks: events.filter(({ kind }) => kind === "hook").length };
 }
 const APART = 0.1;
 const longest = (tries: boolean[]) => tries.reduce(([most, now], ok) => [Math.max(most, ok ? now + 1 : 0), ok ? now + 1 : 0], [0, 0])[0];
@@ -34,11 +38,20 @@ test("Pim runs out through the gate, swings from the ship and lands on the nurse
   expect(slowest).toBeGreaterThan(9);
 });
 
+test("the line under the ship draws Pim into the swing without a snap", () => {
+  for (const time of [2, 3, 4, 6, 8]) {
+    const { landed, snap } = play(onTheShip(), time);
+    expect(landed).toBe(true);
+    expect(snap).toBeLessThan(2);
+  }
+});
+
 test("Pim dives from the gate, swings through the fork and comes up over the far edge onto the nursery", () => {
-  const { landed, respawned, hooks } = play(throughTheFork(), 25);
+  const { landed, slowest, respawned, hooks } = play(throughTheFork(), 25);
   expect(respawned).toBe(false);
   expect(hooks).toBe(1);
   expect(landed).toBe(true);
+  expect(slowest).toBeGreaterThan(9);
 });
 
 test("whenever Pim comes to the gate, one of the two swings leads across", () => {

@@ -525,6 +525,8 @@ function holdRope(p: Player, rope: Rope) {
   const distance = out.length();
   rope.float?.pull.set(0, 0, 0);
   if (distance < rope.length) {
+    // Something that travels can come closer. Pom takes in the line as it does, so that it never hangs slack and then snaps tight.
+    if (rope.mover) rope.length = Math.max(FEEL.ropeMin, distance);
     if (rope.taut && distance < rope.length - 0.6) rope.taut = false;
     return;
   }
