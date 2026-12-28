@@ -5,7 +5,7 @@ export const surfaces: Record<string, Surface> = {
   /** Riven slates, laid one by one. */
   slate: { trodden: true, map: "concrete", tile: 1.9, color: "#363d42", rough: 0.42, bump: 1.1 },
   slate_pale: { trodden: true, map: "concrete", tile: 1.9, color: "#4a5155", rough: 0.36, bump: 1.1 },
-  shingle: { map: "corrugated", tile: 1.7, color: "#333b40", rough: 0.4, metal: 0.2, stain: 0.5 },
+  shingle: { map: "concrete", tile: 1.9, color: "#ffffff", rough: 0.45, bump: 0.7, kind: "slates" },
   /** Where hands and elbows have rubbed it pale. */
   oak_worn: { map: "wood", tile: 0.7, color: "#7d6146", rough: 0.24, bump: 1.6 },
   pewter: { map: "paint", tile: 0.6, color: "#b8b0a2", rough: 0.3, metal: 0.25 },

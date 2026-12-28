@@ -1,5 +1,7 @@
 import { expect, test } from "bun:test";
+import { Vector3 } from "three";
 import { city } from "../world/city";
+import { roofs } from "../world/houses";
 import { buildWear, WEAR } from "./wear";
 
 const { data, width } = buildWear(city).image as { data: Uint8Array; width: number };
@@ -51,4 +53,13 @@ test("The cart tracks bend towards the last fishing boat and fade at the landing
   }
   expect(at(68, -454.75).traffic).toBeLessThan(20);
   expect(at(68, -453.25).traffic).toBeLessThan(20);
+});
+
+test("A level roof is worn on the way from its door, sooty beside its chimneys and silted up at its drains", () => {
+  for (const { walks, smoke, drains, frame } of roofs) {
+    for (const [a, b] of walks) expect(at((a.x + b.x) / 2, (a.z + b.z) / 2).traffic).toBeGreaterThan(100);
+    for (const { x, z } of smoke) expect(at(x, z).work).toBeGreaterThan(100);
+    const middle = new Vector3().setFromMatrixPosition(frame), open = at(middle.x, middle.z).silt;
+    expect(drains.filter(({ x, z }) => at(x, z).silt > open).length).toBeGreaterThan(0);
+  }
 });
