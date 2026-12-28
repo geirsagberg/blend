@@ -19,7 +19,7 @@ test("each leg of the gantry on the fruit house stops Pim", () => {
   }
 });
 
-test("a handcart on the terrace and the brick under the platform stair stop Pim", () => {
-  expect(run(new Vector3(-3.5, 40, 24.5), new Vector3(-6.4, 40, 24.6))).toBeLessThan(0.9);
+test("a handcart in the lane of the First Deck and the brick under the platform stair stop Pim", () => {
+  expect(run(new Vector3(2.4, 40, 18.2), new Vector3(5.35, 40, 18.2))).toBeLessThan(0.9);
   expect(run(new Vector3(8.6, -21.64, -305), new Vector3(11.05, -21.64, -305))).toBeLessThan(0.95);
 });

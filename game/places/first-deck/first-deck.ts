@@ -1,13 +1,18 @@
-// The First Deck, where the run starts, as a gray model: the Lift Court inland, the theater at the seaward end and what holds them up.
-// The commons and the foyer between them are in `level.ts` and `city.ts`.
-import { Matrix4, Quaternion, Vector3 } from "three";
+// The First Deck, where the run starts. Here are the Lift Court inland, the theater at the seaward end and what holds them up. `lane.ts` and `court.ts` hold what lies between, on the piers in `middle.ts`.
+import { Matrix4, type Vector3 } from "three";
 import type { Tools } from "../../world/city";
 import { type Box, GROUND } from "../../world/level";
-import { boxAt } from "../../world/place";
-import { part, railing } from "../../world/shapes";
+import { ladders } from "../../world/ladders";
+import { AMBER, DANGER, PALE, RUNOFF, SEVEN, boxAt } from "../../world/place";
+import { surfaces } from "./surfaces";
+import { part } from "../../world/shapes";
 import type { Place } from "../place";
+import { layCourt } from "./court";
+import { CROWN, DECK, ROOMS, at, bar, createKit, slab } from "./kit";
+import { layLane } from "./lane";
+import { layMiddle, route as middle } from "./middle";
 
-const DECK = 40, CROWN = 41, STAGE = 38, ORCHESTRA = 35;
+const STAGE = 38, ORCHESTRA = 35;
 const ROWS = 14, RISE = (CROWN - ORCHESTRA) / ROWS;
 /** The seaward edge of the crown, where the first row begins. */
 const SEATS = -59;
@@ -21,23 +26,15 @@ const LEG = { x: 11, z: [-84, -102], wide: 1.5 };
 const LIFTS = [{ z: 46, floor: 39.2 }, { z: 62, floor: GROUND + 0.35 }];
 /** The frame that both the cage and its counterweight run in, outside the edge of the court. */
 const SHAFT = { x0: -31.7, x1: -28.3, half: 1.8, head: 54 };
-/** Where the arches spring from their piers on both floors, and the top of the lower ones. */
-const [LOW, HIGH] = [0, 30], LEDGE = 9.4;
-/** The floor of the rooms between the upper arches. */
-const ROOMS = 25.4;
-
-/** The court keeps clear of the railway, which curves past its inland corner. A sill joins it to the commons. */
-const COURT = [[-28, -6.5, 36, 72], [-6.5, 0, 36, 64], [-9, 0, 34, 36]];
+/** The court keeps clear of the railway, which curves past its inland corner. */
+const COURT = [[-28, -6.5, 36, 72], [-6.5, 0, 36, 64]];
 /** The two stair aisles through the seating, and the steps from the orchestra to the stage. */
 const AISLES = [-4.5, 4.5];
 const STEPS = { x: 9, wide: 1.8, count: 16, run: 0.3 };
 
-const slab = (x0: number, x1: number, z0: number, z1: number, top: number, thick: number, surface = "slab") =>
-  boxAt((x0 + x1) / 2, top, (z0 + z1) / 2, x1 - x0, thick, z1 - z0, surface);
-const at = (x: number, y: number, z: number) => new Vector3(x, y, z);
-
 /** Everything Pim runs on here. */
 const route: Box[] = [
+  ...middle,
   ...COURT.map(([x0, x1, z0, z1]) => slab(x0, x1, z0, z1, DECK, 1)),
   ...Array.from({ length: ROWS }, (_, i) => slab(-13, 13, SEATS - i - 1, SEATS - i, CROWN - i * RISE, 1.2)),
   // Half a step between the rows makes a stair of each aisle.
@@ -51,69 +48,18 @@ const route: Box[] = [
 ];
 
 /** Houses of the lower city that stand clear of the piers: x, z, width, depth and storeys. */
-const TOWN = [[-1.1, -58.1, 12, 18, 6], [-29.6, -31.8, 24, 12, 6], [-15.2, 21.6, 9, 9, 5], [-0.1, 20.5, 9, 9, 5], [-15.9, -8.7, 9, 9, 5], [15.6, -63.8, 8, 12, 4], [-4.7, -29.5, 9, 15, 5], [-17.7, -47.8, 9, 9, 5]]
+const TOWN = [[-1.1, -58.1, 12, 18, 6], [-29.6, -31.8, 24, 12, 6], [-19.3, 16.5, 9, 7, 5], [-0.1, 20.5, 9, 9, 5], [-18, -6.5, 9, 7, 5], [16.2, -63.8, 8, 12, 4], [-3.7, -29.5, 9, 15, 5], [-19.3, -47.8, 9, 9, 5]]
   .map(([x, z, wide, deep, storeys]) => boxAt(x, GROUND + 3.2 * storeys + 0.8, z, wide, 60, deep));
-
-/** A straight bar between two points. `deep` is its size toward `up`. */
-const bar = (surface: string, a: Vector3, b: Vector3, thick: number, deep = thick, up?: Vector3): Box => {
-  const along = b.clone().sub(a);
-  const turn = new Quaternion().setFromRotationMatrix(new Matrix4().lookAt(a, b, up ?? (Math.abs(along.y) > along.length() * 0.99 ? at(1, 0, 0) : at(0, 1, 0))));
-  return { center: a.clone().lerp(b, 0.5), half: at(thick / 2, deep / 2, along.length() / 2), turn, surface };
-};
 
 function layOut(tools: Tools) {
   const { build, trim, solid, blocks, gather, hold } = tools;
+  const kit = createKit(tools);
+  const { steel, rope, rail, pier, arches, rooms, lattice } = kit;
   for (const box of route) trim(box.surface, box);
   blocks.push(...TOWN);
-  const steel = (a: Vector3, b: Vector3, thick: number, deep?: number) => build("steel", bar("steel", a, b, thick, deep));
-  const rope = (a: Vector3, b: Vector3) => trim("steel", bar("steel", a, b, 0.05));
-
-  /** A railing of 1.1 m from one spot on a floor to another. */
-  const rail = (a: Vector3, b: Vector3) => {
-    solid.push(railing("steel", [a.x, a.y, -a.z], [b.x, b.y, -b.z], 1.1)(new Matrix4()));
-    const up = (p: Vector3, y: number) => p.clone().setY(p.y + y);
-    for (const y of [0.55, 1.07]) trim("steel", bar("steel", up(a, y), up(b, y), 0.06));
-    const count = Math.max(1, Math.round(a.distanceTo(b) / 2));
-    for (let i = 0; i <= count; i++) {
-      const foot = a.clone().lerp(b, i / count);
-      trim("steel", bar("steel", foot, up(foot, 1.1), 0.07));
-    }
-  };
-
-  /** A square pier from the lower city up to `top`, with a slim cap where the arches spring. */
-  const pier = (x: number, z: number, wide: number, top: number) => {
-    build("boards", boxAt(x, top, z, wide, top - GROUND, wide), boxAt(x, GROUND + 0.5, z, wide + 0.5, 0.5, wide + 0.5));
-    for (const y of [LOW, HIGH]) build("boards", boxAt(x, y, z, wide + 0.3, 0.3, wide + 0.3));
-  };
-  type Line = { axis: "x" | "z"; line: number; thick: number };
-  /** An arch from the face of one pier to that of the next, as thick as they are, so that the piers widen into it. `top` says how high the concrete over it goes at a spot along it. */
-  const arch = ({ axis, line, thick }: Line, from: number, to: number, spring: number, rise: number, top: (along: number) => number) => {
-    const spot = (along: number, y: number) => (axis === "x" ? at(along, y, line) : at(line, y, along));
-    const STEPS = 12, half = (to - from) / 2;
-    const curve = Array.from({ length: STEPS + 1 }, (_, i) => (i / STEPS) * Math.PI).map((a) => [from + half - Math.cos(a) * half, spring + Math.sin(a) * rise]);
-    curve.slice(1).forEach(([b, yb], i) => {
-      const [a, ya] = curve[i], long = Math.hypot(b - a, yb - ya);
-      // A tilted board makes the curve, and an upright block fills the wall over it.
-      const out = spot((ya - yb) / long, (b - a) / long).sub(spot(0, 0)), deep = (Math.abs(yb - ya) * (b - a)) / long + 0.1;
-      const [p, q] = [spot(a, ya), spot(b, yb)].map((end) => end.addScaledVector(out, deep / 2));
-      const foot = Math.max(ya, yb), high = top(axis === "z" ? a : (a + b) / 2) - foot, middle = spot((a + b) / 2, foot + high);
-      build("boards", bar("boards", p, q, thick - 0.02, deep, out), axis === "x" ? boxAt(middle.x, middle.y, line, b - a, high, thick) : boxAt(line, middle.y, middle.z, thick, high, b - a));
-    });
-  };
-  /** The arches on both floors between two piers, under a deck whose lowest underside is `under`. They are round where there is height for it, and flatter elsewhere. */
-  const arches = (wall: Line, from: number, to: number, under: number, top: (along: number) => number = () => under) => {
-    for (const [spring, over, head] of [[LOW, LEDGE, () => LEDGE], [HIGH, under, top]] as const) arch(wall, from, to, spring, Math.min((to - from) / 2, over - 0.5 - spring), head);
-  };
-  /** Rooms set back behind the upper arches, on a floor of their own. `lights` are spots for windows along each side: x, z and whether they face along x. */
-  const rooms = (x0: number, x1: number, z0: number, z1: number, top: number, lights: [x: number, z: number][]) => {
-    build("concrete_dark", slab(x0, x1, z0, z1, top, top - ROOMS));
-    build("concrete", slab(x0 - 0.3, x1 + 0.3, z0 - 0.3, z1 + 0.3, ROOMS, 0.9));
-    for (const [x, z] of lights) {
-      const side = x === x0 || x === x1;
-      for (const [y, high] of [[ROOMS + 3.7, 2.7], [ROOMS + 7.4, 2.6]]) if (y < top - 0.3) trim("window", boxAt(x, y, z, side ? 0.1 : 2.2, high, side ? 2.2 : 0.1));
-    }
-  };
-
+  layMiddle(tools, kit);
+  layLane(tools, kit);
+  layCourt(tools, kit);
   // ---------------------------------------------------------------- the Lift Court
   // Ribs run along the slab from arch to arch.
   for (const [[x0, x1, z0, z1], count] of [[COURT[0], 9], [COURT[1], 3]] as const) {
@@ -137,7 +83,7 @@ function layOut(tools: Tools) {
     arches(z > 64 ? { axis: "z", line: -6.9, thick: 0.8 } : { axis: "z", line: east(z), thick: 4 }, from, to, UNDER);
   });
   rooms(-24.2, -7.6, 38.5, 69.5, UNDER, [-24.2, -7.6].flatMap((x) => [42, 50.5, 54, 57.5, 66].map((z): [number, number] => [x, z])).concat([38.5, 69.5].flatMap((z) => [-20.5, -16, -11.5].map((x): [number, number] => [x, z]))));
-  const edge = [[-9, 36.1], [-27.9, 36.1], [-27.9, 71.9], [-6.6, 71.9], [-6.6, 63.9], [-0.1, 63.9], [-0.1, 34]];
+  const edge = [[-13, 36.1], [-27.9, 36.1], [-27.9, 71.9], [-6.6, 71.9], [-6.6, 63.9], [-0.1, 63.9], [-0.1, 34]];
   edge.slice(1).forEach(([x, z], i) => rail(at(edge[i][0], DECK, edge[i][1]), at(x, DECK, z)));
 
   // The winding house, with its ridge from west to east and a door toward the court.
@@ -181,8 +127,9 @@ function layOut(tools: Tools) {
     steel(at(east, head, z - 2.5), at(east, head, z + 2.5), 0.25);
 
     // The wheel stands in line with the winding house, and its rope comes down over the middle of the cage.
-    const wheel = at(-29.3, 57, z), radius = 2.4;
-    const way = at(HOUSE.x + 1 - wheel.x, 0, HOUSE.z - z).normalize();
+    const [cx, wide, deep, high] = [-30.35, 2.2, 3, 2.6], radius = 2.4;
+    const way = at(HOUSE.x + 1 - cx, 0, HOUSE.z - z).normalize();
+    const wheel = at(cx, 57, z).addScaledVector(way, radius);
     const rim = (a: number) => wheel.clone().addScaledVector(way, Math.cos(a) * radius).setY(wheel.y + Math.sin(a) * radius);
     for (let i = 0; i < 16; i++) steel(rim((i / 16) * Math.PI * 2), rim(((i + 1) / 16) * Math.PI * 2), 0.22, 0.22);
     for (let i = 0; i < 4; i++) steel(rim((i / 4) * Math.PI), rim((i / 4 + 1) * Math.PI), 0.12);
@@ -196,14 +143,15 @@ function layOut(tools: Tools) {
     rope(drop, at(drop.x, floor + 2.6, drop.z));
     rope(rim(Math.PI / 2), at(HOUSE.x, DECK + HOUSE.eaves + 0.6, HOUSE.z + Math.sign(z - HOUSE.z) * 3.2));
 
-    // The cage and its counterweight hang from the same rope, so one is up when the other is down.
-    const [cx, wide, deep, high] = [-30.35, 2.2, 3, 2.6];
+    // The counterweight balances the cage, so one is up when the other is down. Its rope runs over a block on a beam of the headframe.
     build("steel", boxAt(cx, floor, z, wide, 0.15, deep), boxAt(cx, floor + high, z, wide, 0.12, deep));
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) steel(at(cx + sx * (wide / 2 - 0.06), floor, z + sz * (deep / 2 - 0.06)), at(cx + sx * (wide / 2 - 0.06), floor + high, z + sz * (deep / 2 - 0.06)), 0.12);
     for (const s of [-1, 1]) rail(at(cx - wide / 2, floor, z + s * (deep / 2 - 0.05)), at(cx + wide / 2, floor, z + s * (deep / 2 - 0.05)));
     const weight = GROUND + 0.6 + (LIFTS[0].floor - floor);
     build("concrete", boxAt(-28.8, weight + 2.4, z, 0.45, 2.4, 2.4));
     rope(at(-28.8, weight + 2.4, z), at(-28.8, head, z));
+    steel(at(-28.8, head - 0.1, z - half), at(-28.8, head - 0.1, z + half), 0.2);
+    build("steel", boxAt(-28.8, head - 0.2, z, 0.3, 0.4, 0.4));
   }
 
   // ---------------------------------------------------------------- the lift yard
@@ -266,7 +214,7 @@ function layOut(tools: Tools) {
 
   // ---------------------------------------------------------------- the stage
   build("concrete", slab(-12, 12, FRONT - 0.5, FRONT, STAGE - 1.6, 3));
-  // The slot for raising drops is shut.
+  // The slot for raising drops stays shut while nobody uses it: it lies across the way to the leap.
   trim("steel", slab(-7, 7, -95.35, -94.85, STAGE + 0.01, 0.05));
   trim("steel", slab(-OPENING / 2, OPENING / 2, EDGE - 0.06, EDGE + 0.2, STAGE + 0.02, 0.2));
   for (const s of [-1, 1]) {
@@ -278,14 +226,19 @@ function layOut(tools: Tools) {
   const DOCK = EDGE + 2.2;
   rooms(-9.2, 9.2, DOCK, LEG.z[0], HALL, [...[-9.2, 9.2].flatMap((x) => [-97.4, -94.4, -91.4, -88.4].map((z): [number, number] => [x, z])), ...ends(DOCK)]);
 
+  // A main runs from pier to pier under the dock. Whoever looks after it stands on a walk where it comes down.
+  const MAIN = [at(6.38, 19.85, -97.4), at(6.38, 19.85, -87.8)];
+  tools.main("hung-main", MAIN[0], MAIN[1], Math.PI);
+  hold(...MAIN.map((end) => end.clone().setY(21.35)));
+  const [bay, walk, face] = [8.77, 17.6, LEG.z[1] + TOWER / 2];
+  tools.put("service-bay", { x: bay, y: walk, z: face });
+  tools.light(bay + 1.35, walk + 2.7, face + 1.1, 15, AMBER, 1.9);
+  tools.light(bay - 1.5, 21.9, face + 2.4, 11, PALE, 0.9);
+  tools.mark(SEVEN, bay + 1.1, walk - 2.7, face, 1.2, 1.1);
+  tools.mark(RUNOFF, bay - 0.9, walk - 1.8, face, 1.5, 3);
+  tools.mark(DANGER, bay - 0.62, walk + 1.25, face, 0.26, 0.24);
+
   // ---------------------------------------------------------------- the fly tower
-  /** A lattice between two corner lines, each given by its lower and upper end. */
-  const lattice = (a: Vector3[], b: Vector3[], bays: number, thick: number) => {
-    for (let i = 0; i < bays; i++) {
-      const [p, q] = [a, b].map(([from, to]) => from.clone().lerp(to, i / bays)), [r, s] = [a, b].map(([from, to]) => from.clone().lerp(to, (i + 1) / bays));
-      trim("steel", bar("steel", i % 2 ? q : p, i % 2 ? r : s, thick), bar("steel", r, s, thick));
-    }
-  };
   const [NEAR, FAR] = LEG.z, half = LEG.wide / 2 - 0.12, DEPTH = 1.8;
   for (const x of [-LEG.x, LEG.x]) for (const z of LEG.z) {
     solid.push(boxAt(x, GRIDIRON, z, LEG.wide, GRIDIRON - STAGE, LEG.wide, "steel"));
@@ -309,8 +262,21 @@ function layOut(tools: Tools) {
   for (let i = 1; i < 6; i++) steel(at(-LEG.x, LEVEL, NEAR - i * 3), at(LEG.x, LEVEL, NEAR - i * 3), 0.2, 0.3);
   // The slats that the ropes run between, with a catwalk over them.
   for (let i = 0; i < 9; i++) steel(at(-8 + i * 2, LEVEL + 0.2, FAR), at(-8 + i * 2, LEVEL + 0.2, NEAR), 0.12);
-  build("steel", slab(-LEG.x, LEG.x, -93.6, -92.4, GRIDIRON + 0.35, 0.12));
-  for (const z of [-93.55, -92.45]) rail(at(-LEG.x, GRIDIRON + 0.35, z), at(LEG.x, GRIDIRON + 0.35, z));
+  const over = GRIDIRON + 0.17, end = LEG.x + 0.55, top = NEAR + LEG.wide / 2;
+  build("grating", slab(-end, end, -93.6, -92.4, over, 0.12), slab(-end, -end + 1.1, -92.4, top, over, 0.12));
+  rail(at(-end, over, -93.55), at(end, over, -93.55));
+  rail(at(end, over, -93.55), at(end, over, -92.45));
+  rail(at(end, over, -92.45), at(-end + 1.1, over, -92.45));
+  rail(at(-end + 1.1, over, -92.45), at(-end + 1.1, over, top));
+  rail(at(-end, over, -93.55), at(-end, over, top));
+  // A ladder on the inland leg takes the crew up there from the stage.
+  const spacing = 0.3, rungCount = Math.floor((over - STAGE) / spacing), foot = at(-LEG.x, STAGE + 0.3, top + 0.16);
+  for (const s of [-1, 1]) {
+    trim("deck_steel", bar("deck_steel", at(foot.x + s * 0.27, STAGE, foot.z), at(foot.x + s * 0.27, over + 1, foot.z), 0.06));
+    for (let y = STAGE + 1.5; y < GRIDIRON; y += 3) trim("deck_steel", boxAt(foot.x + s * 0.27, y, foot.z - 0.1, 0.05, 0.05, 0.2));
+  }
+  for (let i = 0; i < rungCount; i++) trim("deck_steel", boxAt(foot.x, foot.y + i * spacing + 0.02, foot.z, 0.54, 0.035, 0.035));
+  ladders.push({ foot, out: at(0, 0, 1), lean: 0, spacing, rungCount, land: at(foot.x, over, top - 0.5), crest: over + 0.1 });
   for (const z of LEG.z) hold(at(-9.5, GRIDIRON - DEPTH - 0.2, z), at(9.5, GRIDIRON - DEPTH - 0.2, z));
   for (const x of [-LEG.x, LEG.x]) hold(at(x, GRIDIRON - DEPTH - 0.2, FAR + 1.5), at(x, GRIDIRON - DEPTH - 0.2, NEAR - 1.5));
 
@@ -336,7 +302,11 @@ export const firstDeck: Place = {
   name: "first-deck",
   area: [-40, 14, -105, 72],
   views: {
-    start: { stand: [0, DECK, 12], yaw: 0, pitch: 0.02, weather: "afternoon", at: 2 },
+    start: { stand: [0, DECK, 30], yaw: 0, pitch: -0.02, weather: "afternoon", at: 2 },
+    court: { stand: [2, DECK, 3], yaw: 0.09, pitch: 0.03, weather: "afternoon", at: 2 },
+    well: { stand: [-5, 44.4, -2.95], yaw: -0.55, pitch: -0.09, weather: "afternoon", at: 2 },
+    lane: { stand: [1.5, DECK, 1], yaw: Math.PI - 0.16, pitch: 0.1, weather: "afternoon", at: 2 },
+    shaft: { stand: [0, GROUND + 0.16, -8], yaw: 0, pitch: 1.3, weather: "afternoon", at: 2, fov: 84 },
     lifts: { stand: [-4, DECK, 35], yaw: 2.2, pitch: 0.16, weather: "afternoon", at: 2 },
     stage: { stand: [0, CROWN, -58], yaw: 0, pitch: -0.06, weather: "afternoon", at: 2 },
     leap: { stand: [0, STAGE, -102], yaw: 0, pitch: -0.42, weather: "afternoon", at: 2 },
@@ -344,5 +314,11 @@ export const firstDeck: Place = {
   },
   route,
   floors: TOWN,
+  surfaces,
+  shapes: {
+    "rope-coil": [part("rope", 0, 0.26, 0, 1.3, 0.52, 1.3)],
+    "rope-coil-low": [part("rope", 0, 0.16, 0, 1, 0.32, 1)],
+    "rope-spool": [part("wood", 0, 0.39, 0, 0.9, 0.78, 0.9)],
+  },
   layOut,
 };

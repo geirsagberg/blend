@@ -137,9 +137,9 @@ export const fanWorks: Place = {
   seabed: (x, z) => (inside(x, z) > 0 ? SEA - 5 : undefined),
   shore: { laps: [[-15, 62], [-20, 30], [0, 19], [22, 29], [46, 32]].map(([x, z]) => at(x, 0, z)).map(({ x, z }) => [x, z]) },
   views: {
-    mouth: { stand: at(-14, -23.5, 77).toArray(), yaw: bearing - 0.52, pitch: 0.15, weather: "dusk", at: 2 },
-    catwalk: { stand: at(27.8, -7, 16.4).toArray(), yaw: bearing + 0.35, pitch: -0.1, weather: "dusk", at: 13 },
-    pressure: { stand: at(-3, -22.3, 18.6).toArray(), yaw: bearing - 0.4, pitch: 0.14, weather: "dusk", at: 10 },
+    mouth: { stand: at(-14, -23.5, 77).toArray(), yaw: bearing - 0.52, pitch: 0.15, weather: "dusk", at: 4.3 },
+    catwalk: { stand: at(27.8, -7, 16.4).toArray(), yaw: bearing + 0.35, pitch: -0.1, weather: "dusk", at: 15.3 },
+    pressure: { stand: at(-3, -22.3, 18.6).toArray(), yaw: bearing - 0.4, pitch: 0.14, weather: "dusk", at: 12.3 },
   },
   layOut(tools: Tools) {
     const { solid, build, hold, light, put } = tools;

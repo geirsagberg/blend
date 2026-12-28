@@ -17,7 +17,7 @@ const LEGS: Leg[] = [
   { look: look(4, 7.4, 12.8), run: false, until: (_, since) => since > 0.35 },
   { look: look(4, 7.4, 12.8), until: (p) => across(p) > -1.6 },
   // On the bridge Pim stops to watch the train come in.
-  { look: look(0.2, 3, -30), run: false, until: (p) => p.time > 14 },
+  { look: look(0.2, 3, -30), run: false, until: (p) => p.time > 16.3 },
   { look: look(0.2, 5, -20), jump: true, until: (_, since) => since > 0.25 },
   { look: look(0.2, 5, -20), until: (p) => p.grounded && along(p) < 11 },
   { look: look(0, 4.5, -40), until: (p) => along(p) < -15 },
@@ -28,6 +28,6 @@ const LEGS: Leg[] = [
 
 export const station: Tour = {
   start: look(-5.2, 0.95, -32),
-  length: 38,
+  length: 40,
   createBot: () => follow(LEGS, Math.atan2(at(0, 0, 0).x - at(0, 0, 1).x, at(0, 0, 0).z - at(0, 0, 1).z), 0.12),
 };

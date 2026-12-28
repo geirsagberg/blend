@@ -2,6 +2,7 @@
 import type { Input, Player } from "../../movement/player";
 import { baths } from "../../places/baths/tour";
 import { fanTour } from "../../places/fan-works/tour";
+import { firstDeckTour } from "../../places/first-deck/tour";
 import { graftQuay, underGraftQuay } from "../../places/graft-quay/tour";
 import { harborTour } from "../../places/harbor/tour";
 import { hillsideHomes } from "../../places/hillside-homes/tour";
@@ -23,6 +24,7 @@ export const TOURS: Record<string, Tour> = {
   weir: weirTour,
   station,
   "fan-works": fanTour,
+  "first-deck": firstDeckTour,
   harbor: harborTour,
   "wash-steps": washSteps,
   "under-wash-steps": underWashSteps,

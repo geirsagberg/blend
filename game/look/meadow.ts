@@ -11,38 +11,6 @@ float driftAt(vec2 p) {
 }
 `;
 
-export const PITCH = /* glsl */ `#elif KIND == 4 // a football pitch: mown bands and painted lines
-  if (flatN.y > .5) {
-    float blade = noise(vSpot * vec3(38., 1., 38.)) * .5 + noise(vSpot * vec3(9., 1., 9.)) * .5;
-    float growth = noise(vSpot * vec3(.83, 1., 1.4));
-    vec2 p = vSpot.xz - vec2(0., -84.);
-    // Somebody pushes the mower by eye: the bands wander, no two are as wide or as pale, and in places a strip is missed between them.
-    float lane4 = (p.x + 1.9 * (noise(vec3(p.x * .23, 2., p.y * .09)) - .5)) / 2.28 + .5, id4 = floor(lane4), in4 = lane4 - id4;
-    vec2 pale4 = vec2(hash(vec3(id4 - 1., 4., 1.)), hash(vec3(id4, 4., 1.))) * .17 + vec2(mod(id4 + 1., 2.), mod(id4, 2.)) * .38 + .68;
-    float band4 = mix(pale4.x, pale4.y, smoothstep(0., .06 + .1 * growth, in4)) - .16 * smoothstep(.045, .0, abs(in4 - .03)) * smoothstep(.5, .62, growth);
-    // Play runs from goal to goal: down both wings and in towards the boxes, slantwise over the middle, and out to the bench.
-    float sway4 = 1.6 * (growth - .5), reach4 = smoothstep(11.6, 9., abs(p.x));
-    float run4 = min(abs(p.y - 10.4 + .052 * p.x * p.x + sway4), abs(p.y + 9.1 - .034 * (p.x - 1.5) * (p.x - 1.5) + sway4) * 1.25);
-    run4 = min(run4, abs(p.y - .52 * p.x - 1.1 * sin(p.x * .5) + sway4) * 1.4);
-    run4 = min(run4, p.x > 0. ? abs(p.y - .72 * p.x + sway4) * 1.6 : 9.);
-    float trod4 = smoothstep(1.15, .1, run4) * reach4;
-    diffuseColor.rgb *= mix(band4, .98, .45 * trod4) * (.46 + .68 * blade + .38 * growth);
-    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.135, .125, .052) * (.45 + 1.1 * blade), .5 * trod4);
-    float line = min(abs(abs(p.x) - 11.4), abs(abs(p.y) - 15.6));
-    line = max(abs(p.x) - 11.4, abs(p.y) - 15.6) > .1 ? 9. : min(min(line, abs(p.x)), abs(length(p) - 4.));
-    vec2 boxEdge = vec2(7.7 - abs(p.x), abs(p.y) - 4.5);
-    if (abs(p.x) < 11.4) line = min(line, abs(max(boxEdge.x, boxEdge.y)));
-    float grass = min(length(p * vec2(.61, .78)), length(vec2((abs(p.x) - 10.62) * .78, p.y * .48)));
-    // Bare earth in the goalmouths, thin grass along the chalk and scattered divots.
-    float torn = (blade - .5) * 1.45 + (growth - .5) * 1.25;
-    float wear = 1. - smoothstep(.26, 1.87, grass + torn);
-    wear = max(wear, .52 * (1. - smoothstep(.03, .45, line + torn * .5)));
-    wear = max(wear, .68 * smoothstep(.57, .81, torn));
-    wear = max(wear, .66 * trod4 * smoothstep(.12, .62, torn + .2 * trod4));
-    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.23, .143, .067) * (.36 + blade), wear * .94);
-    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.55), (1. - smoothstep(.04, .07, line)) * smoothstep(.21, .49, blade - wear * .19));
-  }`;
-
 export const GROUND_COVER = /* glsl */ `#elif KIND == 43 // one leaf of a garden plant, with its midrib in the middle of the texture. Stalks have no number.
   if (vCloth.x > 1.5) {
     float leaf43 = floor(vCloth.x), across43 = (vCloth.x - leaf43 - .5) / .4, along43 = vCloth.y, seed43 = hash(vec3(leaf43, 5., vOne)), soft43 = fwidth(along43) * 7.;

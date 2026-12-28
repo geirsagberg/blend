@@ -826,10 +826,22 @@ function vaultOnto(p: Player, heading: Vector3, ahead: number, height: number, l
   if (high) for (let half = 0.04; half > 0.005; half /= 2) edge += at(edge + half) ? 0 : half;
   let depth = 0;
   while (depth < 1.6 && at(ahead + depth)) depth += 0.1;
-  const over = !high && depth < 1.5;
+  let over = !high && depth < 1.5;
   const pace = Math.max(high ? 4.2 : 6, speed * (high ? 0.8 : 0.98));
   // On top of a thin wall the feet land in its middle.
-  const distance = over ? ahead + depth + RADIUS + 0.25 : edge + Math.min(RADIUS + 0.45, high ? (ahead + depth - edge) / 2 : 9);
+  let distance = over ? ahead + depth + RADIUS + 0.25 : edge + Math.min(RADIUS + 0.45, high ? (ahead + depth - edge) / 2 : 9);
+  if (over) {
+    // A wall right behind an obstacle leaves no way over it, so Pim lands on top if there is room in front of the wall.
+    probe.copy(p.position).addScaledVector(heading, edge).y += height + 0.9;
+    const wall = edge + raycast(probe, heading, distance + RADIUS - edge);
+    if (wall < distance + RADIUS) {
+      over = false;
+      distance = Math.min(edge + RADIUS + 0.45, wall - RADIUS - 0.02);
+      if (distance < edge + 0.1 || !at(distance)) return false;
+      probe.copy(p.position).addScaledVector(heading, distance).y += height + 0.05;
+      if (raycast(probe, UP, BODY[2] + RADIUS) < BODY[2] + RADIUS) return false;
+    }
+  }
   // Where the hill is cut off, a ledge below its top leads into the hill.
   probe.copy(p.position).addScaledVector(heading, distance).y += height + 1.5;
   if (insideHill(probe.x, probe.y, probe.z)) return false;

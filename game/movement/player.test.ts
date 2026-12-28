@@ -13,8 +13,8 @@ const still: Input = { move: { x: 0, y: 0 }, yaw: 0, pitch: 0, jump: false, hook
 const press = (input: Partial<Input>): Input => ({ ...still, ...input });
 const forward = { x: 0, y: 1 };
 
-/** The railing along the left of the first terrace. */
-const railing = solids.find(({ surface, center, half }) => surface === "lead" && center.x === -8.8 && half.z > 25)!;
+/** The platform of the station in the lower city, with an open edge on its right and at its end. */
+const platform = solids.find(({ surface, half }) => surface === "stop" && half.y > 5)!;
 
 /** Plays until the time is up or `until` is met, and returns every event on the way. */
 function play(p: Player, seconds: number, input: Input | ((p: Player) => Input), until?: (p: Player) => boolean) {
@@ -39,21 +39,27 @@ const airborne = (x: number, y: number, z: number, velocity = new Vector3()) => 
 test("the whole route can be played: vault, dive through the steam, land on the train and ride home", () => {
   const p = createPlayer();
   const bot = createBot();
-  const events = play(p, 21, bot);
+  const events = play(p, 23, bot);
   expect(events.some((e) => e.kind === "vault" && !e.high)).toBe(true);
   expect(events.some((e) => e.kind === "vault" && e.high)).toBe(true);
   expect(events.filter((e) => e.kind === "hook")).toHaveLength(2);
   expect(p.position.y).toBeLessThan(STEAM);
   expect(p.car).toBeGreaterThanOrEqual(FIRST_CAR);
-  const ride = play(p, 40, bot, (p) => p.grounded && p.car < 0);
+  const roofs: string[] = [];
+  const ride = play(p, 40, bot, (p) => {
+    if (p.grounded && p.car < 0) roofs.push(p.surface);
+    return p.grounded && p.car < 0 && p.position.y < 40.1;
+  });
   expect(ride.some((e) => e.kind === "respawn")).toBe(false);
   expect(p.position.y).toBeCloseTo(40, 1);
+  // From the train Pim climbs onto the roof of the rope walk, and from there into the lane.
+  expect(roofs).toContain("corrugated");
 });
 
 test("the same input always gives the same run", () => {
   const run = () => {
     const p = createPlayer();
-    play(p, 20, createBot());
+    play(p, 23, createBot());
     return p.position.toArray();
   };
   expect(run()).toEqual(run());
@@ -71,17 +77,17 @@ test("a sprint builds quickly and stops within a few steps", () => {
 
 test("a vault keeps the speed of the run", () => {
   const p = createPlayer();
-  play(p, 1.6, press({ move: forward }));
+  play(p, 2.4, press({ move: forward }));
   const before = pace(p);
   play(p, 2, press({ move: forward, jump: true }), (p) => p.events.some((e) => e.kind === "land"));
-  expect(p.position.z).toBeLessThan(-9.5);
+  expect(p.position.z).toBeLessThan(2);
   expect(pace(p)).toBeGreaterThan(before * 0.95);
 });
 
 test("a wall stops Pim unless the jump key is pressed", () => {
   const p = createPlayer();
   expect(play(p, 4, press({ move: forward })).some((e) => e.kind === "vault")).toBe(false);
-  expect(p.position.z).toBeGreaterThan(-8.5);
+  expect(p.position.z).toBeGreaterThan(3.7);
 });
 
 test("Pim walks and runs straight up onto a curb, and the eyes rise smoothly", () => {
@@ -116,20 +122,21 @@ test("Pim stands still when they push against a door with a step in front of it"
 });
 
 test("the jump key vaults a wall however late it is pressed", () => {
-  for (const z of [-7, -7.4, -7.8]) {
+  for (const z of [5.4, 5, 4.6]) {
     const p = createPlayer();
-    const events = play(p, 3, (p) => press({ move: forward, jump: p.position.z < z }), (p) => p.position.z < -10);
+    const events = play(p, 3, (p) => press({ move: forward, jump: p.position.z < z }), (p) => p.position.z < 2);
     expect(events.map((e) => e.kind).filter((kind) => kind === "vault" || kind === "jump")).toEqual(["vault"]);
   }
 });
 
 test("a jump pressed just before landing or just after an edge still counts", () => {
-  const early = airborne(0, 40.35, 5, new Vector3(0, -4, 0));
+  const early = airborne(0, 40.35, 10, new Vector3(0, -4, 0));
   play(early, STEP, press({ jump: true }));
   expect(play(early, 0.2, still).some((e) => e.kind === "jump")).toBe(true);
 
-  const late = createPlayer();
-  play(late, 6, (p) => press({ move: forward, jump: p.position.z < -7 && p.position.z > -8 }), (p) => !p.grounded && !p.vault && p.position.z < -25);
+  // Off the crown, down over the steps of the seating.
+  const late = createPlayer(new Vector3(0, 41, -52));
+  play(late, 6, press({ move: forward }), (p) => !p.grounded);
   play(late, 0.08, press({ move: forward }));
   expect(play(late, STEP * 2, press({ move: forward, jump: true })).some((e) => e.kind === "jump")).toBe(true);
 });
@@ -186,7 +193,7 @@ test("a shuffle along a ledge stops at the wall beside it", () => {
 });
 
 test("a shuffle along a ledge stops at its end, and Pim stands on it afterwards", () => {
-  const { center, half } = solids[0];
+  const { center, half } = platform;
   const from = (z: number) => shuffleUp([center.x + half.x + 0.45, center.y + half.y - 2.4, z], Math.PI / 2, 1);
   const { p, path } = from(center.z - half.z + 0.6);
   expect(Math.min(...path.map(({ z }) => z))).toBeGreaterThan(center.z - half.z);
@@ -212,13 +219,13 @@ test("a shuffle into a solid leaves out the move sideways, or Pim lets go", () =
 });
 
 test("a climb beside a railing slides along it, or stays on this side of it, whatever the angle", () => {
-  // The open edge at the end of the first terrace, where a railing begins.
-  const { center, half } = solids[0];
-  const [edge, top, rail] = [center.z - half.z, center.y + half.y, railing];
+  // The edge of the roof over the stairs in the orchards, where a railing begins.
+  const rail = solids.find(({ surface, center }) => surface === "steel" && center.distanceTo(new Vector3(-51.5, 44.15, 25.8)) < 0.1)!;
+  const [edge, top] = [-53.7, rail.center.y - rail.half.y];
   for (const beside of [0.44, 0.7, 1]) {
     for (const slant of [0, 0.3, 0.5, 0.7, 1]) {
-      const heading = new Vector3(-slant, 0, 1).normalize();
-      const p = airborne(rail.center.x + beside, top - 2.4, edge - 0.45, heading.clone().multiplyScalar(3).setY(3));
+      const heading = new Vector3(1, 0, slant).normalize();
+      const p = airborne(edge - 0.45, top - 2.4, rail.center.z - beside, heading.clone().multiplyScalar(3).setY(3));
       const input = press({ move: forward, yaw: Math.atan2(-heading.x, -heading.z) });
       step(p, input);
       // Straight at the end of the railing from close by, there is no room to land.
@@ -227,7 +234,7 @@ test("a climb beside a railing slides along it, or stays on this side of it, wha
       play(p, 2, input, (p) => {
         // Hanging, Pim may be 5 cm closer than they stand.
         for (const height of [0.34, 0.92, 1.5]) expect(overlap(rail, p.position.clone().setY(p.position.y + height), 0.28, new Vector3())).toBe(0);
-        expect(p.position.x).toBeGreaterThan(rail.center.x);
+        expect(p.position.z).toBeLessThan(rail.center.z);
         return !p.vault;
       });
       expect(p.position.y).toBeCloseTo(top, 1);
@@ -266,13 +273,14 @@ test("climbs all over the city keep the body out of whatever is taller than the 
 });
 
 test("where a railing leaves no room at the edge, a climb goes over the railing", () => {
-  const { center, half } = solids[0];
+  // The side of the crown on the First Deck.
+  const { center, half } = solids.find(({ surface, center, half }) => surface === "deck_flags" && half.x === 13 && center.y + half.y === 41)!;
   const [edge, top] = [center.x - half.x, center.y + half.y];
-  const rail = railing;
-  const p = airborne(edge - 0.45, top - 2.4, 0, new Vector3(3, 3, 0));
+  const rail = solids.find((box) => box.center.distanceTo(new Vector3(edge + 0.15, top + 0.55, -52.5)) < 0.1)!;
+  const p = airborne(edge - 0.45, top - 2.4, center.z, new Vector3(3, 3, 0));
   const input = press({ move: forward, yaw: -Math.PI / 2 });
   play(p, 1.5, input, (p) => {
-    if (Math.abs(p.position.x - rail.center.x) < 0.2) expect(p.position.y).toBeGreaterThan(rail.center.y + rail.half.y - 0.1);
+    if (Math.abs(p.position.x - rail.center.x) < 0.15) expect(p.position.y).toBeGreaterThan(rail.center.y + rail.half.y - 0.15);
     return p.grounded && p.position.x > rail.center.x + 0.4;
   });
   expect(p.position.x).toBeGreaterThan(rail.center.x + 0.4);
@@ -280,7 +288,7 @@ test("where a railing leaves no room at the edge, a climb goes over the railing"
 });
 
 test("Pim only stands at the end of a climb if something is under them", () => {
-  const { center, half } = solids[0];
+  const { center, half } = platform;
   const p = airborne(center.x + half.x + 0.45, center.y + half.y - 2.4, center.z - half.z + 3.5, new Vector3(-3, 3, 0));
   play(p, STEP, press({ move: forward, yaw: Math.PI / 2 }));
   p.vault!.from.y += 3;
@@ -290,7 +298,7 @@ test("Pim only stands at the end of a climb if something is under them", () => {
 
 test("the hands take the edge once in a climb, and never when it is called off before that", () => {
   const climb = (until: number) => {
-    const { center, half } = solids[0];
+    const { center, half } = platform;
     const p = airborne(center.x + half.x + 0.45, center.y + half.y - 2.4, center.z - half.z + 3.5, new Vector3(-3, 3, 0));
     const taken: boolean[] = [];
     const events = play(p, 1, (p) => press({ move: { x: 0, y: p.vault && p.vault.time > p.vault.grip * until ? -1 : 1 }, yaw: Math.PI / 2 }), (p) => {
@@ -403,19 +411,40 @@ test("Pim can stand on a footbridge between the houses", () => {
   expect(p.position.y).toBeCloseTo(a.y + 2.05, 1);
 });
 
-test("the net keeps Pim on the pitch, except where it opens for the leap", () => {
-  const p = airborne(9, 38.1, -90);
-  play(p, 3, press({ move: forward, yaw: -Math.PI / 2 }));
-  expect(p.position.x).toBeLessThan(12.8);
-  expect(p.position.y).toBeCloseTo(38, 1);
+/** The crate in the lane of the First Deck whose middle is at `x` and `z`. */
+const crate = (x: number, z: number) => solids.find(({ surface, center }) => surface === "stall_wood" && Math.hypot(center.x - x, center.z - z) < 0.1 && center.y < 41)!;
+
+test("Pim vaults onto a crate they stand against when a taller stack is right behind it", () => {
+  const { center, half } = crate(5.8, 13.7);
+  const p = createPlayer(new Vector3(center.x, 40, center.z + half.z + 0.38));
+  play(p, 0.5, still);
+  const events = play(p, 2, press({ move: forward, jump: true }), (p) => p.grounded && p.position.y > 40.5);
+  expect(events.map(({ kind }) => kind).filter((kind) => kind === "vault" || kind === "jump")).toEqual(["vault"]);
+  expect(p.position.y).toBeCloseTo(center.y + half.y, 1);
 });
 
-test("Pim climbs a wall they already stand against", () => {
-  const wall = solids.findIndex(({ surface, center, half }) => surface === "wall" && center.y + half.y - 40 > 0.9 && center.y + half.y - 40 < 2.4);
-  const { center, half } = solids[wall];
-  const p = createPlayer(new Vector3(center.x, 40, center.z + half.z + 0.3));
-  play(p, 0.5, still);
-  expect(play(p, 2, press({ move: forward, jump: true })).some(({ kind }) => kind === "vault")).toBe(true);
+test("Pim vaults onto a crate that stands against a wall, and stays in front of the wall", () => {
+  const { center, half } = crate(-3.4, 0.4);
+  const p = createPlayer(new Vector3(0, 40, center.z + 0.1));
+  let farthest = p.position.x;
+  const events = play(p, 2, (p) => press({ move: forward, yaw: Math.PI / 2, jump: p.position.x < -1.9 }), (p) => {
+    farthest = Math.min(farthest, p.position.x);
+    return p.grounded && p.position.y > 40.5;
+  });
+  expect(events.map(({ kind }) => kind).filter((kind) => kind === "vault" || kind === "jump")).toEqual(["vault"]);
+  expect(p.position.y).toBeCloseTo(center.y + half.y, 1);
+  expect(farthest).toBeGreaterThan(-4.4);
+});
+
+test("Pim does not go through the wall of a shop over its awning", () => {
+  for (const y of [41.1, 41.4, 41.7]) for (const z of [32, 28.6, 25.2]) {
+    const p = airborne(-2.4, y, z, new Vector3(-7, 1, 0));
+    play(p, 1.5, press({ move: forward, yaw: Math.PI / 2, jump: true }), (p) => {
+      // The rooms of the shops lie between their back walls and their fronts, under roofs at 43.7 and higher.
+      expect(p.position.y < 43 && p.position.x < -4.42 && p.position.x > -11).toBe(false);
+      return false;
+    });
+  }
 });
 
 test("Pim does not vault again and again up the same steep hillside", () => {

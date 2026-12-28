@@ -32,7 +32,7 @@ const { values } = parseArgs({ options: { from: text, to: text, out: text, still
 const [width, height] = (values.size ?? (values.still || values.speed || values.slowest || values.compare || values.place || values.around || values.views || values.profile ? "1600x900" : "1920x1080")).split("x").map(Number);
 const address = () => `${server.url}capture?${new URLSearchParams({ ...(values.weather && { weather: values.weather }), ...(values.tour && { tour: values.tour }) })}`;
 /** Moments on the route that show what a weather has to handle. */
-const VIEWS: Record<string, number> = { terrace: 0.6, leap: 14, street: 16.6, train: 21 };
+const VIEWS: Record<string, number> = { lane: 0.6, leap: 16.4, street: 19, train: 23.4 };
 const scratch = await mkdtemp(join(tmpdir(), "blend-"));
 const sound = join(scratch, "sound.wav");
 

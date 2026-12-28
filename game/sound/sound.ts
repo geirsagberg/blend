@@ -14,9 +14,9 @@ import { type Context, Synth, wav } from "./synth";
 const { clamp, smoothstep } = MathUtils;
 const SAMPLE_RATE = 48000;
 /** What rings when rain hits it, and how far off that is heard. */
-const METAL = new Set(["train", "steel", "steel_stair", "zinc"]);
+const METAL = new Set(["train", "steel", "steel_stair", "zinc", "grating", "corrugated", "deck_steel", "girder", "iron"]);
 const RINGS = 9;
-const WOOD = new Set(["plank", "pine_board", "harbor_timber"]);
+const WOOD = new Set(["plank", "pine_board", "harbor_timber", "wood", "stall_wood", "deck_green"]);
 const UP = new Vector3(0, 1, 0);
 const ear = new Vector3();
 const aside = new Vector3();
@@ -117,9 +117,6 @@ export function createSound<C extends Context>(context: C) {
       synth.burst({ at, type: "bandpass", from: 3100, to: 2300, q: 0.9, length: 0.03, attack: 0.001, gain: 0.34 * weight, pan, out: near });
       synth.strike({ at, note: 45, ratio: 2.37, edge: 2, length: 0.13, gain: 0.07 * weight, pan, out: near });
       synth.burst({ at, type: "bandpass", from: 900, q: 1, length: 0.06, gain: 0.16 * weight, pan, out: near });
-    } else if (surface === "pitch") {
-      synth.burst({ at, type: "lowpass", from: 900, to: 260, length: 0.09, gain: 0.34 * weight, pan, out: near });
-      synth.burst({ at: at + 0.012, type: "highpass", from: 4200, length: 0.05, attack: 0.015, gain: 0.035 * weight, pan, out: near });
     } else if (WOOD.has(surface)) {
       // A board knocks, with the hollow under it.
       synth.burst({ at, type: "bandpass", from: 800, q: 1.8, length: 0.045, gain: 0.26 * weight, pan, out: near });

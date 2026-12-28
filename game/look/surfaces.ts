@@ -258,7 +258,6 @@ export const COMMON: Record<string, Surface> = {
   /** Rails and the grooves of wheels, kept bright by use. */
   orchards_track: { map: "paint", tile: 0.8, color: "#85786a", rough: 0.4, metal: 0.35, rust: 0.3 },
   net: { color: "#2f3a36", rough: 0.8, kind: "net" },
-  pitch: { color: "#4a5b3a", rough: 0.95, kind: "pitch" },
   teal: { color: "#1f6f70", rough: 0.06, kind: "pool" },
   soot: { map: "paint", tile: 1.4, color: "#26231f", rough: 0.6, metal: 0.2, rust: 0.35, stain: 0.6 },
   harbor_timber: { map: "wood", tile: 1.5, color: "#694c39", rough: 0.68, bump: 2.2, stain: 0.7 },

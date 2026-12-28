@@ -62,12 +62,12 @@ export const HOUSES = [
   house("house-a", "brick_soot", 35, -345, 22, 24),
   house("house-d", "brick_blue", 36, -369, 21, 26),
   // Up the street, past the bridge.
-  house("cottage-a", "brick_house", 1.4, -128, 11, 4.4, 7),
+  house("cottage-c", "brick_blue", 1.4, -128, 13, 5, 8),
   house("cottage-d", "brick_tan", 1.8, -114.5, 12, 7.6, 9),
-  house("cottage-c", "brick_blue", 1.4, -99.5, 13, 5, 8),
+  house("cottage-a", "brick_house", 1.4, -93, 11, 4.4, 7),
   house("cottage-c", "brick_soot", -10.6, -121, 13, 5, 8),
-  house("cottage-b", "brick_house", -10.8, -108.5, 9, 6.6, 7.5),
-  house("cottage-d", "brick_dark", -10.4, -95.5, 12, 7.6, 9),
+  house("cottage-b", "brick_house", -10.8, -109.4, 9, 6.6, 7.5),
+  house("cottage-d", "brick_dark", -10.4, -93, 12, 7.6, 9),
   RAISED,
   // The last one stands below the bank, on the road itself.
   house("house-a", "brick_house", 30, -103, 22, 24, 17, GROUND),
@@ -288,8 +288,8 @@ export const marketStreet: Place = {
   name: "market-street",
   area: [-35, 54, -400, -80],
   views: {
-    wide: { stand: [-8.6, -16, -193], yaw: -3.06, pitch: -0.16, weather: "storm", at: 1.05 },
-    eye: { stand: [-7.8, STREET, -172], yaw: -3.03, pitch: 0.08, weather: "storm", at: 1.33 },
+    wide: { stand: [-8.6, -16, -193], yaw: -3.06, pitch: -0.16, weather: "storm", at: 3.35 },
+    eye: { stand: [-7.8, STREET, -172], yaw: -3.03, pitch: 0.08, weather: "storm", at: 3.63 },
   },
   mood: { sky: [0.17, 0.26, 0.29], bounce: 1.35, drama: 0.6, haze: 5, lamps: 0.85, exposure: 1.3 },
   route,

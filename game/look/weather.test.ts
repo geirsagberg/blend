@@ -15,9 +15,9 @@ test("the storm is there for the leap, and it is dusk when the train brings Pim 
     return { from: now.from, to: now.to, blend: Math.round(now.blend * 10) / 10 };
   };
   expect(at(3)).toEqual({ from: "afternoon", to: "afternoon", blend: 1 });
-  expect(at(14)).toEqual({ from: "afternoon", to: "storm", blend: 1 });
-  expect(at(22).to).toBe("storm");
-  expect(at(38)).toEqual({ from: "storm", to: "dusk", blend: 1 });
+  expect(at(14.4)).toEqual({ from: "afternoon", to: "storm", blend: 0.9 });
+  expect(at(24).to).toBe("storm");
+  expect(at(40)).toEqual({ from: "storm", to: "dusk", blend: 1 });
 });
 
 test("a kept weather stays", () => {
