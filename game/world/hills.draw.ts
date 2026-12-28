@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { paint } from "../look/paint";
 import { woodsAt } from "./hills";
 import { cutsAcross, floorAt, height, ofPlace, xs, zs } from "./land";
-import { MOUTHS, WATER } from "./level";
+import { TUNNEL_ENDS, WATER, tunnelUnder } from "./level";
 
 /** Gives the land its paint. Only what lies close to the mouth of a tunnel pays for making way there. */
 export function dig(land: THREE.BufferGeometry) {
@@ -11,7 +11,7 @@ export function dig(land: THREE.BufferGeometry) {
   const [far, near]: number[][] = [[], []];
   for (let i = 0; i < index.count; i += 3) {
     const corners = [0, 1, 2].map((k) => index.getX(i + k));
-    const close = MOUTHS.some((mouth) => corners.some((corner) => Math.hypot(at.getX(corner) - mouth.at.x, at.getZ(corner) - mouth.at.z) < 16));
+    const close = TUNNEL_ENDS.some((mouth) => corners.some((corner) => Math.hypot(at.getX(corner) - mouth.at.x, at.getZ(corner) - mouth.at.z) < 16));
     (close ? near : far).push(...corners);
   }
   if (!near.length) return paint("slope");
@@ -69,7 +69,9 @@ export function drawHills() {
         const [out, away] = [Math.sign(b - d), Math.sign(c - a)];
         if (!ofPlace(cx + out * (xs[i + 1] - x), cz + away * (zs[k + 1] - z))) return;
         const [top, next] = [height[b][a], height[d][c]];
-        banks.push({ top: [xs[a], top, zs[b], xs[c], next, zs[d]], foot: [xs[a], Math.min(top, floor), zs[b], xs[c], Math.min(next, floor), zs[d]], out: [out, 0, away] });
+        // A bank can cross the track well beyond the portal. Stop it above the arch.
+        const base = Math.max(floor, tunnelUnder((xs[a] + xs[c]) / 2, (zs[b] + zs[d]) / 2, Math.hypot(xs[c] - xs[a], zs[d] - zs[b]) / 2));
+        banks.push({ top: [xs[a], top, zs[b], xs[c], next, zs[d]], foot: [xs[a], Math.min(top, base), zs[b], xs[c], Math.min(next, base), zs[d]], out: [out, 0, away] });
       });
     }
     for (const { top, foot, out } of banks) {

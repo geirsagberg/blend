@@ -13,7 +13,7 @@ import { LEAVES, ORCHARD, SPRIGS, CANOPY } from "./foliage";
 import { STUCCO, PAVING_AND_CONCRETE, WET_CONCRETE, BLOCKS } from "./stone";
 import { HILLSIDE, SAND_STONES_AND_EARTH } from "./ground";
 import { SURFACES } from "./surfaces";
-import { MOUTHS, WATER } from "../world/level";
+import { TUNNEL_ENDS, WATER } from "../world/level";
 
 const POSED_HEAD = /* glsl */ `
 in vec4 aPose; in vec4 skinIndex; in vec4 skinWeight;
@@ -286,7 +286,7 @@ const COLOR = /* glsl */ `
   #endif
 #endif
 #ifdef DUG // the land makes way for the mouths of the tunnels
-  ${MOUTHS.map(({ at, out }) => `{ vec3 p = vWorld - vec3(${digits(at.x, at.y, at.z)}); float a = dot(p.xz, vec2(${digits(out.x, out.z)}));
+  ${TUNNEL_ENDS.map(({ at, out }) => `{ vec3 p = vWorld - vec3(${digits(at.x, at.y, at.z)}); float a = dot(p.xz, vec2(${digits(out.x, out.z)}));
     if (abs(a) < 9. && p.y > -.5 && length(vec2(dot(p.xz, vec2(${digits(-out.z, out.x)})), max(0., p.y - 4.5))) < 3.6) discard; }`).join("\n  ")}
 #endif
 vec3 worldFlat = normalize(inverseTransformDirection(normalize(vNormal) * (FRONT_ ? 1. : -1.), viewMatrix));

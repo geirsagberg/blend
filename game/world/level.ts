@@ -145,10 +145,12 @@ export const TUNNELS = [[118, 474], [807.5, 825], [957.5, 1081]];
 export const TUNNEL_TOP = 8.2;
 export const inTunnel = (along: number) => TUNNELS.some(([mouth, end]) => along > mouth && along < end);
 /** Where the branch goes in or out of the hill, and the way out of it on the map. The last tunnel ends in the station. */
-export const MOUTHS = TUNNELS.flatMap(([mouth, end]) => [[mouth, -1], [end, 1]]).slice(0, -1).map(([along, way]) => {
+export const TUNNEL_ENDS = TUNNELS.flatMap(([mouth, end]) => [[mouth, -1], [end, 1]]).map(([along, way]) => {
   const at = branch.at(along, new Vector3());
   return { at, out: branch.at(along + way * 3, new Vector3()).sub(at).setY(0).normalize() };
 });
+
+export const MOUTHS = TUNNEL_ENDS.slice(0, -1);
 
 const SQUARE = 24;
 const squares = new Map<string, { at: Vector3; inside: boolean }[]>();
