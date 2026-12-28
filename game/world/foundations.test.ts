@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { DoubleSide, Matrix4, Mesh, Raycaster, Vector3 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { LAND, ground, isOurs } from "../places/weir/weir";
 import { city } from "./city";
 import { groundAt, HILL_SHAPES } from "./hills";
 import { fronts } from "./houses";
@@ -72,4 +73,26 @@ test("Every pier, house and terrace stands on something", () => {
     if (open.length > edge.length * 0.45) hanging.push(`${surface} ${center.toArray().map(Math.round)}`);
   }
   expect(hanging).toEqual([]);
+});
+
+test("Every corner of every tunnel wing reaches the ground", async () => {
+  const file = Bun.file(new URL("../../models/tunnel-mouth.glb", import.meta.url));
+  const { scene } = await new GLTFLoader().parseAsync(await file.arrayBuffer(), "");
+  const feet = new Map<string, Vector3>();
+  scene.traverse((mesh) => {
+    if (!(mesh instanceof Mesh) || mesh.material.name !== "tunnel_stone") return;
+    const vertices = mesh.geometry.getAttribute("position");
+    for (let i = 0; i < vertices.count; i++) {
+      const p = new Vector3().fromBufferAttribute(vertices, i);
+      if (Math.abs(p.x) < 5 || p.y > -3.1) continue;
+      const key = `${p.x},${p.z}`;
+      if (p.y < (feet.get(key)?.y ?? Infinity)) feet.set(key, p);
+    }
+  });
+  expect(feet.size).toBe(32);
+  for (const frame of city.spots.get("tunnel-mouth")!) for (const foot of feet.values()) {
+    const { x, y, z } = foot.clone().applyMatrix4(frame);
+    const overWeir = x >= LAND.x[0] && x <= LAND.x[1] && z >= LAND.z[0] && z <= LAND.z[1] && isOurs(x, z);
+    expect(y).toBeLessThanOrEqual(overWeir ? ground(x, z) : groundAt(x, z));
+  }
 });

@@ -248,6 +248,17 @@ function land({ place, put, solid }: Tools) {
     if (roll() < 0.7) rock(r.x, y - 0.8, r.z, 4 + roll() * 2, 1.6 + roll() * 1.6, 4 + roll() * 2);
     else put("weir-shrub", { x: r.x, y, z: r.z, turn: roll() * 6, scale: 1.2 + roll() * 0.6 });
   }
+  // Broken stone steps back against the wing walls. The lowest ledge stays clear of the towpath.
+  for (const [x, z, dx, dz, top] of [[188, -519.4, 0.4, 0.6, 1], [188, -525, 0.65, 0.45, 1], [198, -536, 0.3, 0.6, 3], [97, -648, 0.5, 0.6, 1], [109, -656, 0.2, 0.7, 1]]) {
+    const low = ground(x, z);
+    const rows = Math.ceil((top - low) / 3);
+    for (let i = 0; i < rows; i++) {
+      const y = low + (top - low) * i / rows;
+      const size = 4.6 - i * 0.45;
+      rock(x + dx * i, y, z + dz * i, size, (top - low) / rows, size, bridgeTurn + roll() * 0.4);
+      if (i) put("weir-shrub", { x: x + dx * (i - 2), y: y - 0.55, z: z + dz * (i - 2), turn: roll() * 6, scale: 0.85 });
+    }
+  }
 }
 
 export const weir: Place = {

@@ -378,9 +378,15 @@ def mouth():
             part.at(s * (x0 + 0.3), y0 + 0.85, 0, rz=-s * 0.3)
             wide, long = 0.8, 1.95
             half = (wide / 2, long / 2)
-            for sx in (-1, 1):
-                part.add([(sx * half[0], -half[1], -3), (sx * half[0], half[1], -3), (sx * half[0], half[1], high), (sx * half[0], -half[1], high)], [(0, 1, 2, 3)[::sx]], "tunnel_stone", False, [(0, 0), (long, 0), (long, high + 3), (0, high + 3)])
-            part.add([(-half[0], half[1], -3), (half[0], half[1], -3), (half[0], half[1], high), (-half[0], half[1], high)], [(0, 1, 2, 3)[::-1]], "tunnel_stone", False, [(0, 0), (wide, 0), (wide, high + 3), (0, high + 3)])
+            # The path cuts down to 15.4 m below rail level. Keep the ashlar courses
+            # at their built height all the way to the foot, including the uphill face.
+            foot = -18
+            corners = [(-half[0], -half[1]), (half[0], -half[1]), (half[0], half[1]), (-half[0], half[1])]
+            for i, a in enumerate(corners):
+                b = corners[(i + 1) % 4]
+                span = wide if i % 2 == 0 else long
+                part.add([(*a, foot), (*b, foot), (*b, high), (*a, high)], [(0, 1, 2, 3)], "tunnel_stone", False,
+                         [(0, foot), (span, foot), (span, high), (0, high)])
             slab(part, (0, 0, high + 0.1), (wide + 0.16, long + 0.1, 0.24), "limestone", 0.04)
     part.at()
     # Damp runs down from the coping, and a pipe takes the rest.
