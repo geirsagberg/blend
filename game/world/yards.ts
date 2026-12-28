@@ -58,8 +58,8 @@ export function layYards(tools: Tools, blocks: Box[]) {
         if (blocks.some((other) => other.center !== center && Math.abs(x - other.center.x) < other.half.x + PAVED + 0.1 && Math.abs(z - other.center.z) < other.half.z + PAVED + 0.1)) continue;
         // Where the ground is soft a few stones in a row have sunk under the carts and lean out over the gutter.
         const sunk = MathUtils.smoothstep(noise(x * 0.31 + 7, z * 0.31), 0.6, 0.85);
-        const place = frame.clone().multiply(new Matrix4().makeRotationFromEuler(new Euler(sunk * 0.1 * stones(), (stones() - 0.5) * (0.012 + sunk * 0.03), (stones() - 0.5) * sunk * 0.05))
-          .setPosition(s, 0.02 + stones() * 0.012 - sunk * (0.02 + 0.035 * stones()), out + PAVED + 0.03 + (stones() - 0.4) * 0.03 + sunk * 0.03 * stones()));
+        const place = frame.clone().multiply(new Matrix4().makeRotationFromEuler(new Euler(sunk * 0.06 * stones(), (stones() - 0.5) * (0.012 + sunk * 0.03), (stones() - 0.5) * sunk * 0.05))
+          .setPosition(s, 0.02 + stones() * 0.012 - sunk * (0.02 + 0.025 * stones()), out + PAVED + 0.03 + (stones() - 0.4) * 0.03 + sunk * 0.03 * stones()));
         const kind = stones();
         dressing.push({ ...part(kind < 0.08 ? "house_coping" : kind < 0.2 ? "flags" : "kerb", 0, -0.15, 0, size - 0.012 - stones() * 0.016, 0.3, 0.34)(place), worn: stones() });
       }
@@ -81,11 +81,11 @@ export function layYards(tools: Tools, blocks: Box[]) {
       mark(GRATE, drain.elements[12], GROUND + 0.004, drain.elements[14], 0.6, 0.6, turn, true);
       const coverAt = (roll() - 0.5) * size, cover = at(coverAt, 1.1);
       if (roll() < 0.5) mark(COVER, cover.elements[12], CURB + 0.004, cover.elements[14], 0.8, 0.8, turn, true);
-      // A few slabs rock on their beds. Some have cracked across, and lie on the sand that was packed under them.
+      // A few slabs rock on their beds. Some have cracked across, and lie on the earth that was packed under them.
       for (let n = Math.floor(size / 7); n > 0; n--) {
         const [s, o, w, d] = [(stones() - 0.5) * (size - 1), 0.62 + stones() * 0.6, 0.62 + stones() * 0.4, 0.55 + stones() * 0.15];
         if (Math.hypot(s - coverAt, o - 1.1) < 1.1) continue;
-        dressing.push(part("sand_heap", 0, -0.02, 0, w + 0.03, 0.052, d + 0.03)(at(s, o)));
+        dressing.push(part("soil", 0, -0.02, 0, w + 0.012, 0.046, d + 0.012)(at(s, o)));
         const crack = stones() < 0.6 ? 0.3 + stones() * 0.4 : 1, kind = stones() < 0.3 ? "flags" : "pavement";
         for (const [from, to] of crack < 1 ? [[0, crack], [crack, 1]] : [[0, 1]]) {
           const lean = new Matrix4().makeRotationFromEuler(new Euler((stones() - 0.5) * 0.03, crack < 1 ? (stones() - 0.5) * 0.05 : 0, (stones() - 0.5) * 0.03));

@@ -5,7 +5,7 @@ import type { Tools } from "../world/city";
 import { dressing, props, roofs } from "../world/houses";
 import { GROUND, STREET, route } from "../world/level";
 import { GRATE, noise } from "../world/place";
-import { lanes } from "../world/streets";
+import { lanes, relaid } from "../world/streets";
 import { SURFACES } from "./surfaces";
 
 export const WEAR = { x: -128, z: -528, wide: 320, deep: 704, scale: 4, upper: 5 };
@@ -113,6 +113,12 @@ export function buildWear({ solid, marks, spots, vents, rounds, treads }: Tools)
   }
   for (const path of quayCarts) cart(path);
 
+  // Water stands in the hollow of a patch that has sunk, and leaves its silt there.
+  for (const { frame, long, wide, sunk } of relaid) {
+    const at = (t: number) => new Vector3(0, 0, t * Math.max(0.1, long - wide)).applyMatrix4(frame);
+    stroke(WATER, at(-.5), at(.5), wide * .75, 90 + 130 * sunk);
+    stroke(SILT, at(-.5), at(.5), wide * .5, 70 * sunk);
+  }
   for (const at of grates) stroke(WATER, at, at, 1.5, 229);
 
   // Splashes and what the wind carries settle at the foot of whatever stands on the ground, most on the side away from the sea.

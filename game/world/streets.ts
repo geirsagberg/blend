@@ -1,10 +1,10 @@
 // The mills along the railway and the rows of workshops under the orchards.
-import { Matrix4, Vector3 } from "three";
-import { around, dressing } from "./houses";
+import { Euler, Matrix4, Vector3 } from "three";
+import { around, dressing, props } from "./houses";
 import { part } from "./shapes";
 import type { Tools } from "./city";
 import { GROUND, STREET, route } from "./level";
-import { AMBER, GRATE, boxAt, matrixAt, random } from "./place";
+import { AMBER, COVER, GRATE, boxAt, matrixAt, random } from "./place";
 
 /** Clear of the piers, railway and main. Center, width and depth in metres. */
 const plots = [
@@ -81,6 +81,34 @@ export const lanes = [
 /** The roads lie level with the ground. The footways belong to the houses, in `layYards`. */
 const PAVING = 0.02;
 
+/** Where the paving has been taken up and laid again, or has settled: the middle, which way it runs, and how long and wide it is. */
+export const relaid: { frame: Matrix4; long: number; wide: number; sunk: number }[] = [];
+
+/** Setts on a bed of sand and earth, in rows across the way `long` runs. Whoever laid them back never got them as level as before.
+ * `keep` is a hole around a grating, in meters from the middle. The deeper the patch has sunk, the lower its middle lies. */
+function relay({ trim }: Pick<Tools, "trim">, frame: Matrix4, long: number, wide: number, sunk: number, roll: () => number, keep?: [z: number, x: number]) {
+  relaid.push({ frame, long, wide, sunk });
+  // From further away than the stones are drawn, their bed stands in for them.
+  if (!keep) trim("setts_bed", part("", 0, -0.02, 0, wide - 0.1, 0.056, long - 0.1)(frame));
+  const rows = Math.round(long / 0.17), deep = long / rows;
+  for (let row = 0; row < rows; row++) {
+    const z = (row + 0.5) * deep - long / 2;
+    // The ends of the rows bite into the old paving, one more than the next.
+    const [a, b] = [-wide / 2 - (row % 2 ? 0.13 : 0) - roll() * 0.05, wide / 2 + (row % 2 ? 0 : 0.13) + roll() * 0.05];
+    for (let x = a; x < b - 0.08; ) {
+      const size = Math.min(b - x, 0.2 + roll() * 0.11), at = x + size / 2;
+      x += size;
+      if (keep && Math.abs(z) < keep[0] + deep / 2 && Math.abs(at) < keep[1] + size / 2) continue;
+      if (roll() < 0.012) continue;
+      const edge = Math.min(1, Math.max(Math.abs(at) / (wide / 2), Math.abs(z) / (long / 2)));
+      const top = 0.014 + roll() * 0.008 + sunk * 0.022 * edge ** 2;
+      const lean = new Matrix4().makeRotationFromEuler(new Euler((roll() - 0.5) * 0.09, (roll() - 0.5) * 0.07, (roll() - 0.5) * 0.07)).setPosition(at, top - 0.05, z);
+      const kind = roll();
+      dressing.push({ ...part(kind < 0.06 ? "house_coping" : kind < 0.78 ? "sett_worn" : "kerb", 0, 0, 0, size - 0.014, 0.1, deep - 0.014)(frame.clone().multiply(lean)), worn: roll() });
+    }
+  }
+}
+
 /** Carts wear two tracks into the setts, and the rims drain through iron gratings. */
 export function streets({ build, mark, put, light, pool, lamps, solid, trim, spots }: Tools, goods: (name: string, place: Matrix4) => void) {
   const tall = [...route, ...solid].map(around).filter(({ min, max }) => min.y < GROUND + 1 && max.y > GROUND + 2.5);
@@ -120,6 +148,19 @@ export function streets({ build, mark, put, light, pool, lamps, solid, trim, spo
       for (let i = 0; i < drains; i++) {
         const at = new Vector3(edge, PAVING + 0.015, length * ((i + 0.5) / drains - 0.5)).applyMatrix4(frame);
         mark(GRATE, at.x, at.y, at.z, 0.34, 0.68, turn, true);
+        // The ground settles around a grating that leaks. The stones were lifted and laid back, and slope towards it.
+        if (stones() < 0.28) relay({ trim }, new Matrix4().makeTranslation(side * (width / 2 - 0.62), PAVING, at.clone().applyMatrix4(frame.clone().invert()).z).premultiply(frame), 1.3 + stones() * 0.7, 0.72, 1, stones);
+      }
+    }
+    // A pipe crosses under the road to the houses on the other side. The trench was filled in and has sunk since, and a cover gets to the valve.
+    for (let k = 0, most = Math.ceil(length / 34); k < most; k++) if (length > 14 && !grove && stones() < 0.6) {
+      const along = ((k + stones()) / most - 0.5) * (length - 8), wide = 0.75 + stones() * 0.35;
+      const across = frame.clone().multiply(new Matrix4().makeRotationY(Math.PI / 2 + (stones() - 0.5) * 0.16).setPosition(0, PAVING, along));
+      if (!props.some(({ place }) => Math.hypot(place.elements[12] - across.elements[12], place.elements[14] - across.elements[14]) < 1.5)) {
+        const end = (width / 2 - 1.1) * (stones() < 0.5 ? -1 : 1);
+        relay({ trim }, across, width - 0.86, wide, 0.7, stones);
+        const lid = new Vector3(wide / 2 + 0.62, 0.006, end).applyMatrix4(across);
+        mark(COVER, lid.x, lid.y, lid.z, 0.72, 0.72, turn, true);
       }
     }
     /** A stone foot keeps cart wheels off the lamp post. */
@@ -193,5 +234,21 @@ export function streets({ build, mark, put, light, pool, lamps, solid, trim, spo
     put("street-lamp", { x: lx, y: ly, z: lz, turn: dir });
     light(lx + (dir ? -0.9 : 0.9), ly + 4.84, lz, 14, AMBER, 1.0);
     pool(lx + (dir ? -1.4 : 1.4), ly + 1.4, lz, 6.5, AMBER, 0.7);
+  }
+}
+
+/** Loaded carts stand in the same spot outside a loading door until the paving gives way under them. The doors have to be in place. */
+export function cartStands({ trim, solid }: Tools) {
+  const things = [...route, ...solid].map(around).filter(({ min, max }) => min.y < GROUND + 1 && max.y > GROUND + 0.6 && min.y > GROUND - 1);
+  for (const { name, place } of props.filter(({ name, place }) => /^entry-(shutter|works)/.test(name) && Math.abs(place.elements[13] - GROUND) < 0.3)) {
+    const stones = random(Math.round(place.elements[12] * 71 + place.elements[14] * 5) + name.length);
+    const middle = place.clone().multiply(new Matrix4().makeTranslation((stones() - 0.5) * 0.4, 0, 3.25));
+    const [x, z] = [middle.elements[12], middle.elements[14]];
+    if (stones() < 0.5) continue;
+    // The bed must lie on one level, and nothing may stand on it.
+    const under = lanes.map(([lx, lz, w, d]) => Math.min(w / 2 - 0.4 - Math.abs(x - lx), d / 2 - 0.4 - Math.abs(z - lz))).reduce((a, b) => Math.max(a, b));
+    if (Math.abs(under) < 1.3 || things.some(({ min, max }) => x > min.x - 1.2 && x < max.x + 1.2 && z > min.z - 1.2 && z < max.z + 1.2)) continue;
+    middle.elements[13] = GROUND + (under > 0 ? PAVING : 0);
+    relay({ trim }, middle.multiply(new Matrix4().makeRotationY(Math.PI / 2)), 2 + stones() * 0.8, 1.7 + stones() * 0.4, 1, stones);
   }
 }
