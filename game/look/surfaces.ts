@@ -133,7 +133,7 @@ export const COMMON: Record<string, Surface> = {
   canopy_dark: { color: "#4b562b", rough: 0.85, kind: "canopy" },
   canopy_dry: { color: "#7b7436", rough: 0.9, kind: "canopy" },
   canopy_pink: { color: "#a3617a", rough: 0.85, kind: "canopy" },
-  orange: { color: "#c8701c", rough: 0.55 },
+  orange: { map: "render", tile: 0.16, color: "#c8701c", rough: 0.72, bump: 0.5 },
   blossom: { ...leaf, color: "#8a5560" },
   awning: { ...cloth, color: "#8e2f2c" },
   awning_gold: { ...cloth, color: "#b0823f" },

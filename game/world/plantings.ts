@@ -27,5 +27,5 @@ function fits(name: string, place: Matrix4) {
   return true;
 }
 
-export const plantings = new Map([...city.spots].filter(([name]) => hillPlant.test(name) || gardenPlant.test(name) || /^hillside-homes-(bush|oak|citrus|olive)/.test(name))
+export const plantings = new Map([...city.spots].filter(([name]) => hillPlant.test(name) || gardenPlant.test(name) || /^hillside-homes-(bush|citrus|olive)/.test(name))
   .map(([name, places]) => [name, places.filter((place) => fits(name, place))]));

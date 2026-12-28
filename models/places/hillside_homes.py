@@ -199,23 +199,22 @@ def room(name, w, h, d, kind, cols=(1, 1), transom=(0.72,), seed=1, sill=0.0):
 
 
 # ---------------------------------------------------------------- what grows
-def blade(part, at, along, up, length, wide, mat, droop=0.25, fine=False):
-    """One leaf with a fold down its middle. A fine one also bends along its length."""
+def blade(part, at, along, up, length, wide, mat, droop=0.25):
+    """One leaf that folds along its midrib and bends down to its tip. The first texture coordinate is the number of the leaf plus the way across it, and the second is the way along."""
     along = Vector(along).normalized()
     side = along.cross(Vector(up)).normalized()
     up = side.cross(along)
     at = Vector(at)
-    mid = at + along * length * 0.45 + up * length * 0.04
-    tip = at + along * length - up * length * droop
-    fold = up * wide * 0.3
-    low = at + along * length * 0.28 + up * length * 0.02 + fold * 0.8
-    high = at + along * length * 0.68 - up * length * droop * 0.3 + fold
-    points = [at, low + side * wide * 0.46, high + side * wide * 0.36, tip, high - side * wide * 0.36, low - side * wide * 0.46]
-    if fine:
-        points += [mid]
-        part.add(points, [(0, 6, 1), (1, 6, 2), (2, 6, 3), (3, 6, 4), (4, 6, 5), (5, 6, 0)], mat)
-    else:
-        part.add(points, [(0, 3, 2, 1), (0, 5, 4, 3)], mat)
+    number = 2 + len(part.verts) % 61
+    outline = ((0.0, 0.0), (0.2, 0.36), (0.48, 0.5), (0.78, 0.31), (1.0, 0.0))
+    spine = lambda t: at + along * length * t + up * length * (0.12 * t - (droop + 0.12) * t * t)
+    points, uvs = [spine(0.5)], [(number + 0.5, 0.5)]
+    for s in (1, -1):
+        for t, w in outline[:-1] if s > 0 else outline[:0:-1]:
+            points.append(spine(t) + side * s * wide * w + up * wide * 0.28 * w)
+            uvs.append((number + 0.5 + s * 0.8 * w, 1 - t))
+    count = len(points) - 1
+    part.add(points, [(0, 1 + i, 1 + (i + 1) % count) for i in range(count)], mat, True, uvs)
 
 
 def tint(rng, height, outer):
@@ -224,7 +223,7 @@ def tint(rng, height, outer):
     return "foliage_dark" if k < 0.25 else "foliage" if k < 0.86 else "foliage_gold"
 
 
-def shrub(part, center, size, count, rng, leaf=0.16, fine=None, mat_of=tint, inner=0.35):
+def shrub(part, center, size, count, rng, leaf=0.16, mat_of=tint, inner=0.35, slim=0.56):
     """Leaves all over a lump. They point outwards and hang a little."""
     c = Vector(center)
     for _ in range(count):
@@ -236,11 +235,7 @@ def shrub(part, center, size, count, rng, leaf=0.16, fine=None, mat_of=tint, inn
         up = Vector((rng.gauss(0, 0.4), rng.gauss(0, 0.4), 1))
         s = leaf * rng.uniform(0.7, 1.25)
         mat = mat_of(rng, d.z * 0.5 + 0.5, outer - 0.5)
-        if fine is False:
-            side = along.cross(up).normalized() * s * 0.32
-            part.add([at, at + along * s * 0.4 + side, at + along * s, at + along * s * 0.4 - side], [(0, 1, 2, 3)], mat)
-        else:
-            blade(part, at, along, up, s, s * 0.52, mat)
+        blade(part, at, along, up, s, s * slim, mat)
 
 
 def stems(part, foot, crown, count, rng, mat="trunk", thick=0.02):
@@ -275,7 +270,7 @@ def hydrangea():
         dome = 0.62 * (1 - (x / 0.95) ** 2) * (1 - min(1, abs(y) / 0.6) ** 2)
         z = dome * rng.uniform(0.35, 1.05)
         out = Vector((x * 0.7 + rng.gauss(0, 0.6), y * 2 + rng.gauss(0, 0.6), rng.uniform(-0.1, 0.8)))
-        blade(part, (x, y, z), out, (0, 0, 1), rng.uniform(0.11, 0.17), 0.085, tint(rng, z / 0.7, rng.random() * 0.9), 0.3, True)
+        blade(part, (x, y, z), out, (0, 0, 1), rng.uniform(0.11, 0.17), 0.085, tint(rng, z / 0.7, rng.random() * 0.9), 0.3)
     # Separate heads stand over the leaves, each a ball of small flowers.
     for x, y, r in ((-0.52, 0.1, 0.075), (-0.33, -0.16, 0.085), (-0.08, 0.08, 0.08), (0.14, -0.2, 0.09), (0.3, 0.14, 0.07), (0.52, -0.08, 0.08)):
         c = Vector((x, y, 0.62 * (1 - (x / 0.95) ** 2) * (1 - (y / 0.6) ** 2) + rng.uniform(0.09, 0.16)))
@@ -369,27 +364,10 @@ def citrus(seed, fruit):
         r = rng.uniform(0.5, 0.95) if i < 8 else 0
         c = Vector((r * math.cos(a), r * math.sin(a), rng.uniform(1.55, 2.3) if i < 8 else 2.55))
         part.tube(bezier(trunk[4 + i % 3], trunk[6], (c.x * 0.5, c.y * 0.5, c.z - 0.4), c, 4), [0.045, 0.04, 0.03, 0.02, 0.012], "trunk", 5)
-        shrub(part, c, (0.56, 0.56, 0.44), 95 if fruit else 60, rng, 0.2)
+        shrub(part, c, (0.56, 0.56, 0.44), 130, rng, *((0.145,) if fruit else (0.12, tint, 0.35, 0.3)))
         for _ in range(5 if fruit else 0):
             d = Vector((rng.gauss(0, 1), rng.gauss(0, 1), rng.gauss(-0.2, 0.7))).normalized()
-            part.blob(c + Vector((d.x * 0.55, d.y * 0.55, d.z * 0.42)), (0.065,) * 3, "orange", rings=4, sides=7)
-    return part.build()
-
-
-def oak(seed, leaves, leaf, sides):
-    """A broad old tree 9 m tall with a flat crown and open branches, for the slope and its ridge."""
-    part = Part(f"oak_{seed}")
-    rng = random.Random(seed)
-    trunk = bezier((0, 0, -1), (0.3, 0.1, 1.2), (-0.5, 0.2, 2.6), (0.2, 0, 4.2), 7)
-    part.tube(trunk, [0.36 - 0.025 * i for i in range(8)], "trunk", 7)
-    for i in range(9):
-        a = TAU * i / 8 + rng.uniform(-0.35, 0.35)
-        r = rng.uniform(1.6, 3.2) if i < 8 else 0.4
-        c = Vector((r * math.cos(a), r * math.sin(a), 7.6 - r * 0.6 + rng.uniform(-0.6, 0.6)))
-        part.tube(bezier(trunk[4 + i % 4], trunk[7], (c.x * 0.6, c.y * 0.6, c.z - 1.6), c, 4), [0.2, 0.15, 0.11, 0.08, 0.04], "trunk", 5)
-        # A dark, lumpy heart with leaves all over it reads as a full crown.
-        part.blob(c, (1, 1, 0.65), "foliage_dark", bumps=0.5, freq=1.6, seed=i, rings=sides - 3, sides=sides)
-        shrub(part, c, (1.5, 1.5, 1.05), leaves, rng, leaf, fine=False, mat_of=lambda r, height, outer: tint(r, height - 0.35, outer - 0.2), inner=0.55)
+            part.blob(c + Vector((d.x * 0.55, d.y * 0.55, d.z * 0.42)), (0.065,) * 3, "orange", rings=7, sides=12)
     return part.build()
 
 
@@ -427,7 +405,7 @@ def tomatoes():
             side = out.cross(Vector((0, 0, 1))).normalized()
             for q, way in ((0.45, side), (0.5, -side), (0.8, side), (0.85, -side), (1, out)):
                 size = rng.uniform(0.09, 0.145)
-                blade(part, p + out * long * q, way * 0.8 + out * 0.5 + Vector((0, 0, rng.uniform(-0.45, 0.05))), (0, 0, 1), size, size * 0.6, tint(rng, t * 0.75, rng.random() * 0.9), 0.3, True)
+                blade(part, p + out * long * q, way * 0.8 + out * 0.5 + Vector((0, 0, rng.uniform(-0.45, 0.05))), (0, 0, 1), size, size * 0.6, tint(rng, t * 0.75, rng.random() * 0.9), 0.3)
     for x, y, z in ((-0.17, -0.2, 1.0), (-0.07, -0.24, 0.84), (0.13, -0.23, 1.02), (0.02, -0.25, 1.3), (0.22, -0.2, 0.86), (0.1, -0.24, 0.72), (-0.2, 0.1, 1.2), (-0.24, -0.12, 0.7), (0.27, 0.05, 1.14)):
         part.blob((x, y, z), (0.058, 0.058, 0.05), "tomato", rings=8, sides=12)
         for k in range(5):
@@ -445,7 +423,7 @@ def potted(seed):
         a, h = rng.uniform(0, TAU), rng.uniform(0.35, 0.66)
         r = 0.05 + 0.13 * rng.random()
         out = Vector((math.cos(a), math.sin(a), rng.uniform(-0.1, 0.8)))
-        blade(part, (math.cos(a) * r, math.sin(a) * r, h), out, (0, 0, 1), rng.uniform(0.1, 0.16), 0.085, tint(rng, (h - 0.3) * 2.2, rng.random()), 0.3, True)
+        blade(part, (math.cos(a) * r, math.sin(a) * r, h), out, (0, 0, 1), rng.uniform(0.1, 0.16), 0.085, tint(rng, (h - 0.3) * 2.2, rng.random()), 0.3)
     return part.build()
 
 
@@ -656,8 +634,6 @@ MODELS = {
     "hillside-homes-lavender": lavender,
     "hillside-homes-citrus": partial(citrus, 5, True),
     "hillside-homes-olive": partial(citrus, 11, False),
-    # An oak as it looks from the street below.
-    "hillside-homes-oak-far": partial(oak, 2, 38, 0.66, 6),
     "hillside-homes-tomatoes": tomatoes,
     "hillside-homes-potted": partial(potted, 3),
     "hillside-homes-door-teal": partial(door, "door_teal"),

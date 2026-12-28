@@ -602,6 +602,24 @@ ${LEAVES}  #ifndef NO_DISCARD
   bumpN = normalize(flatN + vec3(side7 * v7, .25, v7));
   glowColor = diffuseColor.rgb * uSunColor * vec3(1.18, 1., .38);
   glowing = .42 * max(0., -dot(worldFlat, uSun)) * sprig.y;
+#elif KIND == 43 // one leaf of a garden plant, with its midrib in the middle of the texture. Stalks have no number.
+  if (vCloth.x > 1.5) {
+    float leaf43 = floor(vCloth.x), across43 = (vCloth.x - leaf43 - .5) / .4, along43 = vCloth.y, seed43 = hash(vec3(leaf43, 5., vOne)), soft43 = fwidth(along43) * 7.;
+    float vein43 = abs(fract(along43 * 6. - abs(across43) * 1.1) - .5), near43 = smoothstep(.9, .2, soft43);
+    float rib43 = smoothstep(.10 + soft43 * .2, .03, abs(across43)), side43 = smoothstep(.12 + soft43 * .4, .0, vein43) * near43;
+    // Young leaves are pale and yellow, old ones dark. Some have dried from the tip.
+    diffuseColor.rgb *= mix(vec3(.68, .84, .66), vec3(1.42, 1.22, .74), seed43 * seed43) * (.72 + .42 * along43);
+    diffuseColor.rgb *= 1. + .42 * rib43 * near43 + .2 * side43 - .16 * smoothstep(.2, .0, vein43 - .3) * near43;
+    diffuseColor.rgb *= .86 + .28 * noise(vWorld * 23.);
+    float dry43 = step(.86, fract(seed43 * 31.)) * smoothstep(.62, .9, along43 + .25 * (noise(vWorld * 60.) - .5) + .12 * abs(across43));
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.17, .095, .035), dry43 * .85);
+    // The upper side is waxed. The lower side is pale and dull.
+    if (!FRONT_) { diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.15, .17, .09), .35); roughHere = .85; }
+    roughHere += .3 * dry43;
+    bumpN = normalize(bumpN + skinned(flatN, vec2(across43, along43), vec2(0., near43 * .5 * (fract(along43 * 6. - abs(across43) * 1.1) - .5))) - flatN);
+    glowColor = diffuseColor.rgb * uSunColor * vec3(1.18, 1., .38);
+    glowing = .5 * max(0., -dot(worldFlat, uSun)) * (1. - .5 * rib43);
+  }
 #elif KIND == 9 // into a workshop: a row of lamps, columns and flywheels in warm haze
   vec3 to9 = normalize(cameraPosition - vWorld);
   vec2 slant9 = vec2(abs(flatN.x) > abs(flatN.z) ? to9.z : to9.x, to9.y) / max(.3, abs(dot(to9, flatN)));
@@ -1364,7 +1382,7 @@ export function texture(name: string, colors: boolean) {
 }
 export const texturesLoaded = () => Promise.all(loading);
 
-const KINDS = { room: 1, facade: 2, petal: 3, pitch: 4, harlequin: 6, leaf: 7, pool: 8, hall: 9, net: 10, mark: 11, stucco: 12, blocks: 13, parlor: 14, sand: 15, lamplit: 16, swell: 17, wet: 18, citrusLeaf: 19, amberGlass: 19, slope: 20, canopy: 21, house: 25, slates: 26, paved: 27, formed: 28, wires: 29, sea: 30, baked: 31, coach: 32, cells: 33, canvas: 34, stones: 35, earth: 36, rill: 37, felt: 38, deck: 39, thicket: 40, leads: 41, rooflight: 42 };
+const KINDS = { room: 1, facade: 2, petal: 3, pitch: 4, harlequin: 6, leaf: 7, pool: 8, hall: 9, net: 10, mark: 11, stucco: 12, blocks: 13, parlor: 14, sand: 15, lamplit: 16, swell: 17, wet: 18, citrusLeaf: 19, amberGlass: 19, slope: 20, canopy: 21, house: 25, slates: 26, paved: 27, formed: 28, wires: 29, sea: 30, baked: 31, coach: 32, cells: 33, canvas: 34, stones: 35, earth: 36, rill: 37, felt: 38, deck: 39, thicket: 40, leads: 41, rooflight: 42, blade: 43 };
 /** Kinds that are drawn after the rest: those with holes, and the hillsides, which the city and the woods hide most of. */
 const LATE = new Set(["leaf", "net", "wires", "mark", "swell", "sea", "canopy", "slope", "rill"]);
 /** Pom's face is glazed, though the model calls it cream like cloth. */
@@ -1517,7 +1535,7 @@ export function paint(name: string, options: Options = {}) {
     ...(rust && { RUSTS: "" }),
     ...(map && ["ashlar", "boards", "brick", "concrete", "render", "peeling", "slabs", "paving"].includes(map) && { MASONRY: "" }),
     ...(map === "cliff" && { ROCKY: "" }),
-    ...((name === "glazed" || kind === "baked" || kind === "harlequin" || kind === "petal" || kind === "leaf" || kind === "hall" || kind === "mark" || kind === "lamplit" || kind === "slope" || kind === "parlor" || kind === "wet" || kind === "swell" || kind === "citrusLeaf" || kind === "amberGlass" || kind === "leads" || kind === "felt" || kind === "rooflight" || laid) && { USE_UV_: "" }),
+    ...((name === "glazed" || kind === "baked" || kind === "harlequin" || kind === "petal" || kind === "leaf" || kind === "hall" || kind === "mark" || kind === "lamplit" || kind === "slope" || kind === "parlor" || kind === "wet" || kind === "swell" || kind === "citrusLeaf" || kind === "amberGlass" || kind === "leads" || kind === "felt" || kind === "rooflight" || kind === "blade" || laid) && { USE_UV_: "" }),
     ...((options.held || options.rides || options.flaps || options.own || options.bones) && { OWN_SPACE: "" }),
     ...(kind === "amberGlass" && { GLASS: "" }),
     ...(options.held && { HELD: "" }),

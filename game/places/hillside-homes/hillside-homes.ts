@@ -588,7 +588,7 @@ function layOut(tools: Tools) {
       plant(c, -half, half, -0.08, front - 0.18, false);
       if (gap > 5 && z > -169) {
         const tree = c.point(-half - gap * 0.7, 0, -1.4);
-        mine("oak-far", tree.x, hillAt(tree.x) - 0.35, tree.z, roll() * 6, 0.8 + roll() * 0.55);
+        put("hill-oak-0", { x: tree.x, y: hillAt(tree.x) - 0.35, z: tree.z, turn: roll() * 6, scale: 0.8 + roll() * 0.55 });
         const u = -half - 0.8;
         build("drystone", c.box(u, -0.12, front - 0.7, 1.6, depth, 1.4));
         // Each tread descends 17 cm while the ground rises beneath it.
@@ -608,7 +608,7 @@ function layOut(tools: Tools) {
       const from = new Vector3(x - center.x, 0, z - center.z).applyQuaternion(turn.clone().invert());
       return center.y + half.y > spot.y + 2 && Math.abs(from.x) < half.x + size * 3 && Math.abs(from.z) < half.z + size * 3;
     });
-    if (!crowded) put(z < -72 ? `${NAME}-oak-far` : x * 10 % 2 < 1 ? "hill-oak-0" : "hill-oak-1", spot);
+    if (!crowded) put(x * 10 % 2 < 1 ? "hill-oak-0" : "hill-oak-1", spot);
   };
   for (let i = 0; i < 46; i++) {
     const z = -19 - roll() * 152;
@@ -832,6 +832,6 @@ export const hillsideHomes: Place = {
     eye: { stand: [153.55, 17.4, -35.75], yaw: -0.32, pitch: -0.14, weather: "sunset" },
   },
   shapes,
-  shadowless: ["oak-far", "spill", "bush", "bush-pink", "bush-white", "lavender", "climber", "wisteria"].map((name) => `${NAME}-${name}`),
+  shadowless: ["spill", "bush", "bush-pink", "bush-white", "lavender", "climber", "wisteria"].map((name) => `${NAME}-${name}`),
   layOut,
 };

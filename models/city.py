@@ -271,7 +271,7 @@ def tree():
         leaves(part, c, (1.05, 1.05, 0.8), 46, "leaf" if i % 3 else "pine", rng, 0.34, stems=True)
     for _ in range(26):
         d = Vector((rng.gauss(0, 1), rng.gauss(0, 1), rng.gauss(0, 0.7))).normalized()
-        part.blob((d.x * 1.75, d.y * 1.75, 3.45 + d.z * 0.95), (0.075, 0.075, 0.075), "orange", rings=4, sides=7)
+        part.blob((d.x * 1.75, d.y * 1.75, 3.45 + d.z * 0.95), (0.075, 0.075, 0.075), "orange", rings=6, sides=10)
     return part.build()
 
 
