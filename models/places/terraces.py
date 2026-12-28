@@ -1,4 +1,5 @@
 """The football court and the sitting deck above the workshops."""
+import random
 from math import cos, sin, tau
 
 from houses import bench_frame
@@ -174,9 +175,47 @@ def sail_repair():
     return p.build()
 
 
-def coping():
+def capstone(p, x0, x1, seed, mat="limestone", chips=(), lean=0.0, soft=.014):
+    """A coping stone from x0 to x1 whose top edge is worn unevenly. `chips` says where along it, from -1 to 1, on which side and how far a piece is gone."""
+    rng = random.Random(seed)
+    n, half = 5, .25
+    foot, rim, top = [], [], []
+    for side in (-1, 1):
+        for i in range(n + 1):
+            k = i / n if side < 0 else 1 - i / n
+            end = -1 if k == 0 else 1 if k == 1 else 0
+            x = x0 + (x1 - x0) * k + (0 if end else rng.uniform(-.03, .03))
+            gone = sum(d for at, s, d in chips if s == side and abs((k * 2 - 1) - at) < .21)
+            back = soft * rng.uniform(.6, 1.5) + gone
+            down = soft * rng.uniform(.5, 1.2) + gone * .55
+            z = lean * (x - x0)
+            foot.append((x, side * half, -.1 + z))
+            rim.append((x - end * gone * .3, side * (half - gone * .35), -down + z))
+            top.append((x - end * back, side * (half - back), z + rng.uniform(-.0015, .0015)))
+    m = len(foot)
+    faces = []
+    for i in range(m):
+        j = (i + 1) % m
+        faces += [(i, j, m + j, m + i), (m + i, m + j, 2 * m + j, 2 * m + i)]
+    faces += [tuple(range(2 * m, 3 * m)), tuple(reversed(range(m)))]
+    p.add(foot + rim + top, faces, mat, False)
+
+
+def coping(kind=""):
+    """A meter of the coping on the low walls."""
     p = Part("coping")
-    p.stone((0, 0, -.05), (.495, .25, .05), "limestone", seed=19, cuts=2, worn=.09)
+    if kind == "chipped":
+        capstone(p, -.495, .495, 3, chips=((1, -1, .07), (-.2, -1, .028), (-1, 1, .035)))
+    elif kind == "cracked":
+        # The two halves have settled apart, and one leans.
+        capstone(p, -.495, .118, 5, chips=((1, -1, .03),))
+        capstone(p, .13, .495, 6, chips=((-1, 1, .035),), lean=-.022)
+    elif kind == "worn":
+        capstone(p, -.49, .495, 7, soft=.026, chips=((.6, 1, .03),))
+    elif kind == "cast":
+        capstone(p, -.49, .49, 8, mat="concrete", soft=.007)
+    else:
+        capstone(p, -.495, .495, 4)
     return p.build()
 
 
@@ -191,4 +230,4 @@ def planter_rim():
     return p.build()
 
 
-MODELS = {"terrace-coping": coping, "planter-rim": planter_rim, "touchline": touchline, "chess-shade": shade, "cycle": cycle, "terrace-lunch": lunch, "sail-repair": sail_repair}
+MODELS = {"terrace-coping": coping, **{f"terrace-coping-{kind}": (lambda kind=kind: coping(kind)) for kind in ("chipped", "cracked", "worn", "cast")}, "planter-rim": planter_rim, "touchline": touchline, "chess-shade": shade, "cycle": cycle, "terrace-lunch": lunch, "sail-repair": sail_repair}

@@ -7,11 +7,11 @@ import { HILL_SHAPES, groundAt, layOutHills } from "./hills";
 import { overlap } from "../movement/overlap";
 import { HOUSE_SHAPES, buildHouses, dressing, leadRoof, props } from "./houses";
 import { type Box, GROUND, PYLONS, QUAY, STAIR, STREET, TRACK_LENGTH, TUNNELS, WATER, MOUTHS, alongTrack, beams, besideLine, branch, branchBy, fromBranch, oldStreet, orchardLine, route } from "./level";
-import { AMBER, CITRUS, COVER, DANGER, ESTUARY, GRATE, MOSS, PALE, PATCH, RUNOFF, RUST, SALTS, SEVEN, SOOT, THREE, TRAIN, TWELVE, type Spot, boxAt, matrixAt, random } from "./place";
+import { AMBER, CITRUS, COVER, DANGER, ESTUARY, GRATE, MOSS, PALE, PATCH, RUNOFF, RUST, SALTS, SEVEN, SOOT, THREE, TRAIN, TWELVE, type Spot, boxAt, matrixAt, noise, random } from "./place";
 import { movers, onMover } from "./movers";
 import { PLACES, placeAt } from "../places";
 import type { Round } from "./people";
-import { SHAPES as COMMON, type Shape } from "./shapes";
+import { SHAPES as COMMON, type Shape, part } from "./shapes";
 import { cartStands, foundations, mills } from "./streets";
 import { spanStreets } from "./spans";
 import { groundFloors, layYards } from "./yards";
@@ -207,6 +207,23 @@ function createTools() {
 }
 export type Tools = ReturnType<typeof createTools>;
 
+/** A post of the railing on the terraces. Its `place` is at the foot, and turns the rail along z. Some were bent and stand a little out of true,
+ * some have a splint where they broke, and a few are new and stand on a pad of fresh concrete. */
+function mendedPost(place: Matrix4, between: boolean) {
+  const { elements: e } = place;
+  const kind = between ? noise(e[12] * 3.3 + 11, e[14] * 3.3 + 5) : 0;
+  const bent = kind > 0.62 && kind < 0.72, splint = kind > 0.3 && kind < 0.37, fresh = kind > 0.78;
+  const lean = place.clone().multiply(new Matrix4().makeRotationX(bent ? (kind < 0.67 ? 0.045 : -0.045) : 0));
+  const add = (surface: string, x: number, bottom: number, wide: number, high: number, deep = wide, at = place) => dressing.push(part(surface, x, bottom + high / 2, 0, wide, high, deep)(at));
+  add(fresh ? "zinc" : "lead", 0, 0, 0.085, 1.12, 0.085, lean);
+  if (fresh) add("concrete", 0, 0, 0.3, 0.05, 0.34);
+  add(fresh ? "zinc" : "lead", 0, fresh ? 0.05 : 0, 0.21, fresh ? 0.03 : 0.08);
+  if (splint) {
+    add("wood", -0.068, 0.12, 0.05, 0.74, 0.09);
+    for (const y of [0.2, 0.46, 0.72]) add("iron", -0.025, y, 0.155, 0.035, 0.11);
+  }
+}
+
 function layOut() {
   const roll = random(5);
   /** Chance for wear and tear, apart from the one that lays out the city. */
@@ -220,7 +237,11 @@ function layOut() {
     const top = center.y + half.y;
     trim("brick_red", boxAt(center.x, top - 0.1, center.z, half.x * 2 - 0.04, half.y * 2 - 0.1, half.z * 2 - 0.05));
     const stones = Math.round(half.x * 2);
-    for (let i = 0; i < stones; i++) put("terrace-coping", { x: center.x - half.x + i + .5, y: top, z: center.z, turn: i % 3 ? 0 : Math.PI });
+    // Most of the stones are whole. Some have lost a corner or cracked across, and one was cast anew in concrete.
+    for (let i = 0; i < stones; i++) {
+      const roll = noise(center.z * 3.1 + i * 5.3, i * 2.9 + center.x), kind = i % 9 === 4 ? "-cast" : ["", "-chipped", "", "-cracked", "-worn"][(i * 3 + Math.floor(roll * 3)) % 5];
+      put(`terrace-coping${kind}`, { x: center.x - half.x + i + .5, y: top, z: center.z + (roll - .5) * .024, turn: roll < .5 ? 0 : Math.PI });
+    }
     trim("concrete_dark", boxAt(center.x, top - half.y * 2 + .105, center.z, half.x * 2, .105, half.z * 2));
     // Water finds the joints between the stones, runs down from there and feeds moss at the foot.
     for (const s of [-1, 1]) for (let i = 1 + Math.floor(wear() * 3); i < stones; i += 2 + Math.floor(wear() * 4)) {
@@ -276,7 +297,13 @@ function layOut() {
     for (const up of [0.57, 1.1]) dressing.push(boxAt(x + dx / 2, y + up, z + dz / 2, Math.abs(dx) || 0.065, 0.065, Math.abs(dz) || 0.065, "lead"));
     for (let i = 0; i <= spans; i++) {
       const px = x + dx * i / spans, pz = z + dz * i / spans;
-      dressing.push(boxAt(px, y + 1.12, pz, 0.085, 1.12, 0.085, "lead"), boxAt(px, y + 0.08, pz, 0.21, 0.08, 0.21, "lead"));
+      mendedPost(matrixAt({ x: px, y, z: pz, turn: dx ? Math.PI / 2 : 0 }), i > 0 && i < spans);
+      // Where a rail broke, a sleeve holds the two ends together.
+      if (i < spans && noise(px * 7.7 + 3, pz * 7.7) > 0.74) for (const k of [-1, 1]) {
+        const along = matrixAt({ x: x + dx * (i + 0.5) / spans, y: y + 1.0675, z: z + dz * (i + 0.5) / spans, turn: dx ? Math.PI / 2 : 0 });
+        if (k > 0) dressing.push(part("zinc", 0, 0, 0, 0.088, 0.088, 0.34)(along));
+        dressing.push(part("iron", 0, 0, k * 0.11, 0.115, 0.105, 0.035)(along));
+      }
     }
   };
   guard(-8.8, 40, -25.8, 0, 59.6);
