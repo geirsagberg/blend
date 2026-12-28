@@ -8,9 +8,9 @@ Only Geir fills in his column and sets or removes the `prioritized` and `closed`
 
 | | What | Score | Astra | Neon | Geir | Worst flaw | Next step | State |
 | --: | --- | --: | --: | --: | --: | --- | --- | --- |
-| 1 | Birds | | | | | Gray, faceted lumps when one passes close | Feathers and a real wing shape | |
-| 2 | Paving, kerbs and drains | 3.8 | 3.8 | | | Pavement slabs are too crisp up close | Worn edges and a softer face on the slabs | |
-| 3 | Plants, bushes and hillsides up close | 3.95 | 3.95 | | | Right by the feet, short turf is a blurry green carpet with scattered blades, and bare earth is smooth | Matted roots and old blades in the ground, and crumbs and pebbles in the earth | |
+| 1 | Paving, kerbs and drains | 3.8 | 3.8 | | | Pavement slabs are too crisp up close | Worn edges and a softer face on the slabs | |
+| 2 | Plants, bushes and hillsides up close | 3.95 | 3.95 | | | Right by the feet, short turf is a blurry green carpet with scattered blades, and bare earth is smooth | Matted roots and old blades in the ground, and crumbs and pebbles in the earth | |
+| 3 | Birds | 4 | | | 4 | Gray, faceted lumps when one passes close | Feathers and a real wing shape | |
 | 4 | Sky and weather | 4 | 4 | | | The dense middle of a storm bank is one gray mass | More variation in how thick the middle of a bank is | |
 | 5 | Sea and still water | 4 | 4 | | | Spray right by the eye comes in chunky drops, and breakers never curl over | Finer drops that differ more in size, and a curling crest | |
 | 6 | Roofs | 4 | 4 | | | Seen at a low angle, the rooms under the roof lights look shallow, and what is in them loses its shape | Sides on the large things, so that they stand up from the floor | |
