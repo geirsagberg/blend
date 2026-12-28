@@ -22,6 +22,12 @@ Add one line each to `PLACES`, `DRAWINGS` and `TOURS`. Taking out those lines br
 
 A `mood` changes the sky, haze and lamps down in a place. A place on the main route gives its solid parts as `route`, so that Pim survives a hard landing on them, and says with `carries` where it holds up the railway itself, or with `laysRails` where it also lays the rails. A view with `at` shows the trains at that second.
 
+## Starting a new place
+
+1. **Gray model.** Block the place out in the game with plain gray solids at true scale, where it will stand. Run and swing through it, and settle the structure, the scale and the views before anything gets a surface.
+2. **Painting.** Capture each view and have an image model paint over it, with [Crosswind](../../concepts/studies/crosswind.webp) for the style. Tell it to keep the layout and proportions. [The art generation guide](../../concepts/art-generation.md) says which model to use.
+3. **Build.** Follow the painting for light, materials and life, and the gray model for structure and scale.
+
 ## Matching the painting
 
 A view has the same name as its painting, so `bun run capture --place <place> --out <folder>` puts them side by side and prints the frame time. `?place=<place>` starts a game there.
