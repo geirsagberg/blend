@@ -5,6 +5,7 @@ Shared by `models/places/market_street.py` and `models/city.py`. Front faces -Y,
 import math
 import random
 
+import displays
 from kit import PALETTE, Part, bezier, rounded_path
 from mathutils import Vector
 
@@ -307,16 +308,73 @@ def framed_side(part, x, y0, y1, h, seed, open_top=False):
             part.box((x, y_mid, bz), (0.068, span - 0.1, bh - 0.015), bmat)
 
 
-def carpenter_counter(part, x0, x1, y_front, depth, top_z, seed=0):
+FRONTS = ("boards", "panels", "slats", "zinc", "herringbone", "cloth")
+
+
+def counter_front(part, x0, bay, bays, y, z0, z1, kind, rng):
+    """What fills the frame under a counter, bay by bay. Boards get mended, and one bay opens to what is stored below."""
+    hatch, mended = rng.randrange(bays), rng.randrange(bays)
+    paint = rng.choice(["door_green", "door_blue", "door_red"])
+    cloth = rng.choice(["canvas_moss", "canvas_slate"])
+    h, mid = z1 - z0, (z0 + z1) / 2
+    for b in range(bays):
+        left, right = x0 + b * bay + 0.045, x0 + (b + 1) * bay - 0.045
+        wide, x = right - left, (left + right) / 2
+        if b == hatch:
+            # A door on strap hinges, with a turned knob.
+            part.box((x, y, mid), (wide - 0.03, 0.03, h - 0.03), paint if kind in ("panels", "zinc") else "stall_pale")
+            for z in (z0 + h * 0.2, z1 - h * 0.2):
+                part.box((left + wide * 0.22, y - 0.02, z), (wide * 0.4, 0.012, 0.045), "iron")
+                part.box((x, y - 0.012, z), (wide - 0.06, 0.02, 0.09), "stall_frame")
+            part.tube([(right - 0.09, y - 0.01, mid), (right - 0.09, y - 0.05, mid)], [0.014, 0.024], "brass", 8)
+        elif kind == "boards":
+            n = max(3, round(wide / 0.16))
+            for i in range(n):
+                part.box((left + wide * (i + 0.5) / n, y + rng.uniform(-0.006, 0.006), mid), (wide / n - 0.01, 0.03, h), "stall_pale" if b == mended and i == n // 2 else "stall_wood")
+        elif kind == "panels":
+            part.box((x, y, mid), (wide, 0.025, h), paint)
+            for s in (-1, 1):
+                part.box((x + s * wide * 0.24, y - 0.014, mid), (wide * 0.38, 0.016, h * 0.74), "oak_worn")
+                part.box((x + s * wide * 0.24, y - 0.022, mid), (wide * 0.38 - 0.035, 0.016, h * 0.74 - 0.035), paint)
+        elif kind == "slats":
+            # Slats with air between them, as on a crate.
+            n = max(3, round(h / 0.13))
+            for i in range(n):
+                part.box((x, y, z0 + h * (i + 0.5) / n), (wide, 0.022, h / n - 0.035), "stall_wood" if b == mended and i % 3 == 1 else "stall_pale")
+        elif kind == "zinc":
+            # Sheets that are nailed on along their edges.
+            part.box((x, y, mid), (wide, 0.012, h), "zinc")
+            for i in range(6):
+                for z in (z0 + 0.03, z1 - 0.03):
+                    part.box((left + 0.04 + (wide - 0.08) * i / 5, y - 0.009, z), (0.014, 0.01, 0.014), "iron")
+            if b == mended:
+                part.box((x - wide * 0.15, y - 0.009, z0 + h * 0.3), (0.3, 0.01, 0.22), "copper_worn")
+        elif kind == "herringbone":
+            part.box((x, y + 0.01, mid), (wide, 0.02, h), "stall_wood")
+            lean = min(h, wide / 2) * 0.96
+            for s in (-1, 1):
+                for i in range(6):
+                    low = z0 + 0.04 + (h - 0.08) * i / 5
+                    rise = min(lean * 0.8, z1 - 0.02 - low)
+                    if rise > 0.05:
+                        part.beam((x + s * 0.02, y - 0.012, low + rise), (x + s * (0.02 + (wide / 2 - 0.04) * rise / (lean * 0.8)), y - 0.012, low), 0.05, "stall_pale" if (i + b) % 4 == 0 else "stall_wood")
+        else:
+            # Oilcloth tacked up in folds, short enough to stay out of the wet.
+            n = 14
+            verts = [(left + wide * i / n, y - 0.03 - 0.012 * j + (0.004 + 0.012 * j) * math.sin(i * 1.7 + b), z1 - (h - 0.08) * j / 3) for j in range(4) for i in range(n + 1)]
+            part.add(verts, [(j * (n + 1) + i, j * (n + 1) + i + 1, (j + 1) * (n + 1) + i + 1, (j + 1) * (n + 1) + i) for j in range(3) for i in range(n)], cloth, True)
+
+
+def carpenter_counter(part, x0, x1, y_front, depth, top_z, seed=0, front="boards"):
     """A joiner-built counter: framed front fascia, recessed toe-kick, planked oak top, worn bullnose edge, corbels and under-shelf."""
     w = x1 - x0
     cx = (x0 + x1) / 2
     y_back = y_front + depth
-    # Recessed toe-kick and front fascia.
+    # Recessed toe-kick, and a front that no two stalls in a row share.
     part.box((cx, y_front + 0.14, 0.06), (w - 0.08, 0.08, 0.12), "stall_frame")
-    part.box((cx, y_front + 0.09, top_z / 2 + 0.02), (w - 0.04, 0.08, top_z - 0.14), "stall_wood")
-    # Vertical stiles and framed recessed panels across the front.
+    part.box((cx, y_front + 0.11, top_z / 2 + 0.02), (w - 0.04, 0.05, top_z - 0.14), "stall_frame")
     bays = max(2, round(w / 1.15))
+    counter_front(part, x0, w / bays, bays, y_front + 0.085, 0.19, top_z - 0.18, front, random.Random(seed))
     for i in range(bays + 1):
         px = x0 + w * i / bays
         part.box((px, y_front + 0.07, top_z / 2), (0.09, 0.11, top_z - 0.08), "stall_frame")
@@ -938,6 +996,13 @@ def ware_cloth():
 
 
 # ---------------------------------------------------------------- merchant tools & shelf stock
+def ware_spread(trade, more=False):
+    """`more` is a second, narrower lot for the far end of a long counter."""
+    part = Part(f"market_street_spread_{trade}{'_more' if more else ''}")
+    displays.spread(part, trade, 0.6 if more else 0.74, seed="more" if more else "")
+    return part.build()
+
+
 def ware_scale():
     """Brass balance scale, framed chalk price slate with chalk lines, and wrapping-paper roll."""
     part = Part("market_street_ware_scale")
@@ -1230,7 +1295,7 @@ def city_stall(seed, awning_mat):
     framed_side(part, -w / 2 + 0.05, 0.05, d - 0.14, h, seed * 17 + 1, open_top=(seed == 2))
     framed_side(part, w / 2 - 0.05, 0.05, d - 0.14, h, seed * 17 + 2, open_top=(seed == 3))
     interior_fitout(part, w, d, h, seed * 23 + 3, door_x=dx, door_w=dw)
-    carpenter_counter(part, -w / 2 + 0.12, w / 2 - 0.12, -0.28, 0.86, 1.0, seed * 29)
+    carpenter_counter(part, -w / 2 + 0.12, w / 2 - 0.12, -0.28, 0.86, 1.0, seed * 29, ("panels", "slats", "zinc")[seed - 1])
     for x in (-w / 2 + 0.08, w / 2 - 0.08):
         iron_post(part, x, -0.82, 2.7, 0.45, 1.0)
         knee_brace(part, (x, -0.82, 2.15), (x, -0.25, 2.68), 0.06, "stall_frame")
@@ -1263,14 +1328,15 @@ def city_stall(seed, awning_mat):
         part.box((0, 0, 0.18), (0.32, 0.024, 0.26), "stall_pale")
         part.box((0, -0.01, 0.18), (0.26, 0.016, 0.2), "chalk_slate")
         part.at()
+        displays.spread(part, "tea", 0.62, 0.32, 0.12, 1.0)
+        displays.spread(part, "bread", 0.42, 2.0, 0.12, 1.0)
     elif seed == 2:
         # Solar citrus, greens & glass trader.
         crate_box(part, -1.35, 0.12, 1.0, 0.85, 0.62, 0.2, turn=0.06, tilt=-0.18, mat="stall_pale", liner="paper_wrap")
         heap_fruit(part, -1.35, 0.12, 1.0, 0.85, 0.62, 0.2, ["orange", "orange", "citrus_lemon", "canvas_gold"], 1201, radius=(0.048, 0.064), turn=0.06, tilt=-0.18)
         crate_box(part, -0.25, 0.14, 1.0, 0.78, 0.58, 0.2, turn=-0.07, tilt=-0.16, mat="stall_wood", liner="paper_wrap")
         heap_greens(part, -0.25, 0.14, 1.0, 0.78, 0.58, 0.2, 1207, turn=-0.07, tilt=-0.16)
-        for gx, mat in ((0.95, "glass_amber"), (1.28, "glass_green"), (1.58, "glass_amber")):
-            part.tube([(gx, 0.16, 1.0), (gx, 0.16, 1.18), (gx, 0.16, 1.32)], [0.09, 0.11, 0.045], mat, 8)
+        displays.spread(part, "glass", 0.85, 1.5, 0.12, 1.0)
     else:
         # Cloth, rope & steam fittings trader.
         for k, (bz, by, mat) in enumerate(((1.08, 0.06, "canvas_red"), (1.16, 0.2, "canvas_gold"), (1.24, 0.34, "teal_cloth"))):
@@ -1278,11 +1344,8 @@ def city_stall(seed, awning_mat):
         for k in range(3):
             ring = [(0.25 + 0.16 * math.cos(TAU * i / 12), 0.12 + 0.16 * math.sin(TAU * i / 12), 1.025 + k * 0.045) for i in range(13)]
             part.tube(ring, 0.024, "rope", 5, caps=False)
-        # Red valve handwheel & pipe elbows.
-        part.tube([(1.15, 0.06, 1.04), (1.42, 0.06, 1.04)], 0.042, "iron", 7)
-        part.tube([(1.28, 0.06, 1.04), (1.28, 0.06, 1.18)], 0.038, "brass", 7)
-        ring = [(1.72 + 0.12 * math.cos(TAU * i / 10), 0.12, 1.14 + 0.12 * math.sin(TAU * i / 10)) for i in range(11)]
-        part.tube(ring, 0.016, "canvas_red", 5, caps=False)
+        displays.spread(part, "cloth", 0.32, -0.28, 0.12, 1.0)
+        displays.spread(part, "fittings", 0.85, 1.5, 0.12, 1.0)
 
     # Supply crates tucked at the back corner outside.
     crate_box(part, -2.0, 2.32, 0, 0.72, 0.52, 0.36, turn=0.14, mat="stall_pale")

@@ -617,6 +617,46 @@ def booth(part, kind, x, w, z0, z1, front=0.2):
         along(part, rng, x - w / 2 + 0.05, x + w / 2, 1.68, z, far, 0.05, 0.12)
 
 
+def punnet(mats, r=0.034):
+    """A small basket, heaped with fruit or shellfish of one kind."""
+
+    def make(part, rng, x, y, z):
+        basket(part, x, y, z, 0.11, 0.085, "stall_pale")
+        mat = rng.choice(mats)
+        for i in range(13):
+            a, d, up = (i * 2.4, 0.075, 0.09) if i < 8 else (i * 1.5, 0.036, 0.13) if i < 12 else (0, 0, 0.165)
+            k = r * rng.uniform(0.9, 1.1)
+            part.blob((x + d * math.cos(a), y + d * math.sin(a), z + up), (k, k, k * 0.9), mat, rings=4, sides=7)
+
+    return make
+
+
+GLASS = ["glass_amber", "glass_green", "crystal"]
+OIL_CAN = good([(0.075, 0), (0.08, 0.02), (0.075, 0.1), (0.018, 0.15), (0.008, 0.27)], ["copper_worn", "zinc", "brass"])
+# What lies between the large wares of a stall: small goods in front, and larger ones on a step behind.
+SPREADS = {
+    "citrus": ([(0.24, punnet(["orange", "citrus_lemon"])), (0.24, punnet(["apple"], 0.03)), (0.24, punnet(["greens_pale", "coral"]))], [(0.24, punnet(["orange", "apple"])), (0.19, good(JAR, ["glass_amber", "coral"]))]),
+    "fish": ([(0.24, punnet(["ink"], 0.026)), (0.24, punnet(["coral"], 0.028)), (0.29, good(BOWL, ["zinc", "ceramic"]))], [(0.19, good(JAR, ["glass_green", "ceramic"])), (0.21, carton(["zinc", "canvas_red"], 0.2, 0.13))]),
+    "fittings": ([(0.24, elbow), (0.3, valve)], [(0.22, gauge), (0.3, valve), (0.24, elbow)]),
+    "bread": ([(0.27, buns), (0.28, boule)], [(0.17, tin_loaf), (0.31, cake), (0.28, boule)]),
+    "glass": ([(0.13, good(GOBLET, GLASS)), (0.28, good(BOWL, GLASS)), (0.15, good(BOTTLE, GLASS))], [(0.27, good(FLASK, GLASS)), (0.27, good(VASE, GLASS)), (0.2, oil_lamp)]),
+    "rope": ([(0.26, taper_box), (0.18, OIL_CAN), (0.27, candles)], [(0.2, oil_lamp), (0.21, carton(["indigo", "paper_wrap", "stall_pale"]))]),
+    "tea": ([(0.13, cups), (0.36, teapot)], [(0.18, caddy), (0.36, teapot)]),
+    "tools": ([(0.18, OIL_CAN), (0.24, elbow)], [(0.21, carton(["paper_wrap", "zinc", "canvas_red"])), (0.36, teapot), (0.2, oil_lamp)]),
+    "cloth": ([(0.34, folded)], [(0.3, bolt_end), (0.34, folded)]),
+}
+
+
+def spread(part, trade, half=0.74, x=0.0, y=0.0, z=0.0, seed=""):
+    """The small goods of a stall, on its counter around (x, y)."""
+    rng = random.Random(trade + seed)
+    front, rear = SPREADS[trade]
+    part.box((x, y + 0.16, z + 0.075), (half * 2, 0.32, 0.15), "stall_wood")
+    part.box((x, y + 0.16, z + 0.155), (half * 2 + 0.03, 0.35, 0.02), "oak_worn")
+    along(part, rng, x - half, x + half + 0.04, y - 0.2, z, front, 0.05)
+    along(part, rng, x - half, x + half + 0.04, y + 0.16, z + 0.165, rear, 0.06)
+
+
 def dress(part, kind, wide):
     """Fills the window of a trade. Wide ones suit bays from 4.2 m, and the others bays from 3 m."""
     half = 2.0 if wide else 1.4

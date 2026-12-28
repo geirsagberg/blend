@@ -465,7 +465,7 @@ export const marketStreet: Place = {
       if (stall.name === "grocer") {
         ware("market-street-ware-citrus", localAt(base, -2.2, 1.3, -0.62, 0.04));
         ware("market-street-ware-greens", localAt(base, -0.4, 1.3, -0.62, -0.04));
-        ware("market-street-ware-citrus", localAt(base, 1.35, 1.3, -0.62, -0.06));
+        ware("market-street-ware-spread-citrus", localAt(base, 1.3, 1.3, -0.62));
         ware("market-street-ware-scale", localAt(base, 2.75, 1.3, -0.58, -0.15));
         ware("market-street-ware-apron", localAt(base, -3.55, 2.15, -0.14, Math.PI / 2));
         ware("market-street-ware-shelf-food", localAt(base, -1.6, 1.67, -(d - 0.34)));
@@ -480,19 +480,15 @@ export const marketStreet: Place = {
         openIndex++;
         const cy = top[0];
         const cz = stall.name === "fruit" ? -0.62 : -0.53;
-        if (w >= 4.8) {
-          ware(`market-street-${trade.wares[0]}`, localAt(base, -w * 0.27, cy, cz, (idx % 3 - 1) * 0.04));
-          ware(`market-street-${trade.wares[1]}`, localAt(base, w * 0.04, cy, cz, ((idx + 1) % 3 - 1) * 0.05));
-          const tool = trade.wares[1].includes("scale") ? "ware-cashbox" : "ware-scale";
-          ware(`market-street-${tool}`, localAt(base, w * 0.33, cy, cz + 0.03, -0.1));
-        } else {
-          ware(`market-street-${trade.wares[0]}`, localAt(base, -w * 0.17, cy, cz, (idx % 3 - 1) * 0.04));
-          const tool = trade.wares[1].includes("scale") || trade.wares[1].includes("cashbox") ? trade.wares[1] : idx % 2 ? "ware-scale" : "ware-cashbox";
-          ware(`market-street-${tool}`, localAt(base, w * 0.25, cy, cz + 0.03, -0.08));
-        }
-        if (trade.steam && POTS.length < 7) {
-          POTS.push(new Vector3(-w * 0.27 - 0.34, cy + 0.34, cz).applyMatrix4(base));
-        }
+        const tool = trade.wares[1].includes("scale") ? "ware-cashbox" : "ware-scale";
+        const last = trade.wares[1].includes("scale") || trade.wares[1].includes("cashbox");
+        // The counter fills up from the left: a large ware, small goods, and then the next large ware or what the trader works with.
+        const first = 0.83 - w / 2;
+        const small = trade.wares[0].replace("ware-", "ware-spread-");
+        const goods = [trade.wares[0], small, w >= 4.8 || last ? trade.wares[1] : tool, ...(w >= 5.6 ? [last ? `${small}-more` : tool] : [])];
+        const spots = [first, first + 1.47, first + (w >= 4.8 && !last ? 2.95 : 2.67), w / 2 - 0.8];
+        goods.forEach((name, i) => ware(`market-street-${name}`, localAt(base, spots[i], cy, cz + (i > 1 ? 0.03 : 0), ((idx + i) % 3 - 1) * (i === 1 ? 0 : 0.05))));
+        if (trade.steam && POTS.length < 7) POTS.push(new Vector3(first - 0.34, cy + 0.34, cz).applyMatrix4(base));
         const shelfSide = SHELF_SIDE[stall.name] ?? -1;
         ware(`market-street-${trade.shelf}`, localAt(base, shelfSide * w * 0.18, 1.37, -(d - 0.34)));
         if (idx % 2 === 0) {

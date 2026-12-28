@@ -974,7 +974,7 @@ def fruit_stall(tall):
             stalls.knee_brace(part, (x, 0.0, 4.1 - down), (x + 0.65, 0.0, 4.82 - down), 0.07, "stall_frame")
     # Heavy carpenter trestle stands carrying the display crates (matches `counter: [1.3, 1.3]` or `[0.75, 1.3]`).
     top = 1.3 if tall else 0.75
-    stalls.carpenter_counter(part, -w / 2 + 0.25, w / 2 - 0.25, 0.08, 1.22, top, 73 if tall else 79)
+    stalls.carpenter_counter(part, -w / 2 + 0.25, w / 2 - 0.25, 0.08, 1.22, top, 73 if tall else 79, "panels" if tall else "slats")
     # Hanging trade sign board tucked cleanly under the front eaves purlin.
     sign_z = 4.6 - down if tall else 2.46
     part.box((-w * 0.24, -0.05, sign_z), (1.35, 0.05, 0.3), "stall_frame")
@@ -1112,7 +1112,7 @@ def kitchen():
     stalls.interior_fitout(part, w, d, h, 40, door_x=dx, door_w=dw)
     stalls.canvas_awning(part, -w / 2 - 0.1, w / 2 + 0.1, (d - 1.5, 5.25), (-0.55, 4.15), 0.48, ["canvas_gold", "canvas_cream"], 37, scallop=0.12, sag=0.075, stripe=0.44)
     stalls.slated_roof(part, w, d, 4.7, 5.2, -1.6, seed=37)
-    stalls.carpenter_counter(part, -w / 2 + 0.1, w / 2 - 0.1, 0.08, 1.02, top, 41)
+    stalls.carpenter_counter(part, -w / 2 + 0.1, w / 2 - 0.1, 0.08, 1.02, top, 41, "zinc")
     for s in (-1, 1):
         px = s * (w / 2 - 0.02)
         stalls.iron_post(part, px, 0.02, 4.08, 0.45, 1.25)
@@ -1158,7 +1158,7 @@ def counter_stall(seed, w, mats, goods):
         (d - 0.4, 3.5), (-0.55, 2.45),
         0.34, stripe_mats, seed, scallop=0.1 if len(stripe_mats) > 1 else 0.0, sag=0.065, stripe=0.42,
     )
-    stalls.carpenter_counter(part, -w / 2 + 0.12, w / 2 - 0.12, 0.1, 0.86, 0.97, seed * 29)
+    stalls.carpenter_counter(part, -w / 2 + 0.12, w / 2 - 0.12, 0.1, 0.86, 0.97, seed * 29, {21: "zinc", 22: "herringbone", 23: "cloth", 26: "panels"}[seed])
     for sx in (-1, 1):
         px = sx * (w / 2 - 0.08)
         stalls.iron_post(part, px, 0.1, 2.5, 0.55)
@@ -1174,7 +1174,7 @@ def soup_stall():
     """The soup counter. Its corner at the far end of the lane is the origin, and the counter runs along +X."""
     part = Part("market_street_soup")
     w, d, top = 4.3, 2.5, 0.9
-    stalls.carpenter_counter(part, 0.0, w, 0.02, 0.84, top, 99)
+    stalls.carpenter_counter(part, 0.0, w, 0.02, 0.84, top, 99, "herringbone")
     # The main post stands through the counter in an iron shoe with bolted plates.
     px, py = 1.38, 0.62
     part.box((px, py, 1.07), (0.19, 0.19, 1.94), "stall_frame")
@@ -1431,6 +1431,8 @@ MODELS = {
     "market-street-ware-tea": stalls.ware_tea,
     "market-street-ware-tools": stalls.ware_tools,
     "market-street-ware-cloth": stalls.ware_cloth,
+    **{f"market-street-ware-spread-{trade}": partial(stalls.ware_spread, trade) for trade in displays.SPREADS},
+    **{f"market-street-ware-spread-{trade}-more": partial(stalls.ware_spread, trade, True) for trade in ("fish", "fittings", "bread", "glass", "rope", "tools", "cloth")},
     "market-street-ware-scale": stalls.ware_scale,
     "market-street-ware-cashbox": stalls.ware_cashbox,
     "market-street-ware-apron": stalls.ware_apron,
