@@ -755,7 +755,8 @@ def works():
                [(-6.2, 3), (2.2, 3.2), (6.4, 3)]))
     for i, (x, y, turn, length, holes, top) in enumerate(fronts):
         p.at(x,y,-24,rz=turn)
-        wall(p, 0, 0, 0, -length/2, length/2, 0, 6.05, holes, .22, "brick", 482+i)
+        # Leave five centimetres between the lit rooms and the market house foundation.
+        wall(p, 0, 0, 0, -length/2, length/2, 0, 6.05, holes, .17, "brick", 482+i)
         wall(p, 0, 0, 0, -length/2, length/2, 6.05, 16.13,
              [(a, w, 7.4, 11.3, w/2, "window") for a, w in top], .22, "brick_red", 427+i)
         for a in (-length/2+.3, length/2-.3):
