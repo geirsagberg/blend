@@ -1,6 +1,6 @@
 import { MathUtils, Matrix4, Quaternion, Vector3 } from "three";
 import { bearing, shaft } from "../../world/level";
-import { boxAt, random } from "../../world/place";
+import { boxAt, lower as lowest, random } from "../../world/place";
 import type { Place } from "../place";
 import { surfaces } from "./surfaces";
 import type { Tools } from "../../world/city";
@@ -25,9 +25,9 @@ const crags = (x: number, y: number) =>
 const FACE = 34;
 const INLAND = [2.5, 6, 10, 15, 21, 28, 36, 45, 55, 66, 78, 91, 105, 120, 136, 152, 170];
 export const HEADLAND = { from: -102, to: 184, step: 1.6, rows: FACE + 1 + INLAND.length };
-/** Where the plain slope of the hill is, or the slope that meets it from inside the place. */
-const slope = (x: number) => -25.5 + 0.8 * (Math.abs(x) - 116);
-const inside = (x: number, z: number) => Math.min(x - area[0], area[1] - x, z - area[2], area[3] - z);
+/** The land around the headland: the plain slope of the hill, up to a ridge that comes down towards the open sea like the hills behind it. */
+const ground = (x: number, z: number) => lowest(-25.5 + 0.8 * (Math.abs(x) - 116), lerp(16, 74, MathUtils.clamp((z - area[2]) / (area[3] - area[2]), 0, 1)), 20);
+export const inside = (x: number, z: number) => Math.min(x - area[0], area[1] - x, z - area[2], area[3] - z);
 
 /** A point on the headland, measured from the shaft: `x` along the cliff and `row` up and over it. */
 export function headland(x: number, row: number) {
@@ -50,12 +50,12 @@ export function headland(x: number, row: number) {
   const deep = INLAND[row - FACE - 1];
   return settle(new Vector3(x, top + deep * 0.16 + 1.5 * wave(x * 0.2, deep * 0.23), z - deep), 1, 26 + 0.6 * deep);
 }
-/** Lets the land come down to the plain slope along the edge of the place, where the hills take over. Inland it takes a wider stretch, so the slope stays green. */
+/** Lets the land come down to `ground` along the edge of the place, where the hills take over. Inland it takes a wider stretch, so the slope stays green. */
 function settle(point: Vector3, high: number, wide = 26) {
   const { x, y, z } = at(point.x, point.y, point.z);
   const room = inside(x, z);
   const ours = smoothstep(room, 0, wide);
-  const hill = slope(x);
+  const hill = ground(x, z);
   const height = Math.max(lerp(hill, y, ours), high < 1 ? -60 : hill);
   return new Vector3(x, room < 0 ? height - 0.2 : height, z);
 }
@@ -90,6 +90,7 @@ export const fanWorks: Place = {
   weather: "dusk",
   mood: { sky: [0.22, 0.32, 0.56], bounce: 0.7, drama: 1.35, haze: 0.8, lamps: 1, exposure: 1 },
   edge: 7,
+  ground,
   // The cliff stands steeper than the land of the hills knows. Near the edge of the place it sinks under water, and the hills take over.
   cliff(x, z) {
     if (inside(x, z) < 12) return false;
@@ -269,9 +270,14 @@ export const fanWorks: Place = {
 
     // Wind-bent pines and scrub on the top, and broken rock at the foot.
     const roll = random(61);
+    /** A spot on the headland as it is drawn, with straight lines between its columns. */
+    const drawn = (x: number, row: number) => {
+      const column = (x - from) / step, i = Math.floor(column);
+      return headland(from + i * step, row).lerp(headland(from + (i + 1) * step, row), column - i);
+    };
     for (let x = -96; x < 176; x += 2.6) {
       for (const row of [FACE - 3, FACE, FACE + 1, FACE + 2, FACE + 4, FACE + 6, FACE + 8, FACE + 10, FACE + 12]) {
-        const spot = headland(x + roll() * 2.4, row);
+        const spot = drawn(x + roll() * 2.4, row);
         if (inside(spot.x, spot.z) < 3 || spot.y < -20) continue;
         const luck = roll();
         const place = { x: spot.x, y: spot.y - 0.5, z: spot.z, turn: roll() * 6 };

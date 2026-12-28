@@ -3,7 +3,7 @@
 import { MathUtils, Matrix4, Quaternion, Vector3 } from "three";
 import type { Tools } from "./city";
 import { type Box, GROUND, QUAY, WATER, fromBranch, shapedLand, tunnelUnder } from "./level";
-import { matrixAt, noise, random } from "./place";
+import { lower, matrixAt, noise, random } from "./place";
 import { PLACES, placeAt } from "../places";
 import type { Place } from "../places/place";
 import { type Shape, part } from "./shapes";
@@ -23,11 +23,6 @@ const TIP = [-880, -830];
 export const LAND = { out: 400, up: 400, down: -900 };
 
 const rough = (x: number, z: number) => noise(x, z) * 0.55 + noise(x * 2.1 + 7, z * 2.1) * 0.29 + noise(x * 4.3 + 19, z * 4.3) * 0.16;
-/** The lower of two heights, rounded where they meet. */
-const lower = (a: number, b: number, round: number) => {
-  const t = Math.max(0, round - Math.abs(a - b)) / round;
-  return Math.min(a, b) - (t * t * round) / 4;
-};
 /** The nearest place, and how far away it is. */
 function nearestPlace(x: number, z: number) {
   let [nearest, away]: [Place | undefined, number] = [undefined, 1000];
@@ -100,8 +95,8 @@ const HAMLETS = [
   [-1, 262, 74, 5], [1, 246, 30, 4], [1, 128, 160, 5], [1, 46, 190, 6], [1, -62, 150, 5], [1, -150, 192, 4], [1, -236, 158, 6], [1, -300, 196, 5], [1, -388, 158, 5], [1, -468, 190, 3],
 ];
 
-/** Lays out what is on the hills, and makes them solid. */
-export function layOutHills({ build, trim, put, solid }: Tools) {
+/** Lays out what is on the hills, and makes them solid. `landAt` is the land as it is drawn, in triangles, so that every tree meets it. */
+export function layOutHills({ build, trim, put, solid }: Tools, landAt: (x: number, z: number) => number) {
   const roll = random(1893);
   /** Where something stands already: a spot and the room it needs. */
   const taken: [number, number, number][] = PLACES.flatMap(({ outside }) => outside ?? []);
@@ -269,19 +264,21 @@ export function layOutHills({ build, trim, put, solid }: Tools) {
     const y = groundAt(x, z);
     if (far && isHidden(x, y, z)) return;
     if (y < (z < QUAY ? WATER + 3 : GROUND + 1)) return;
+    const drawn = landAt(x, z);
+    const foot = Number.isNaN(drawn) ? y : drawn;
     const fall = steep(x, z);
     const thick = woodsAt(x, z);
     const turn = roll() * 6;
     const luck = roll();
     const size = roll();
     if (fall > 1.35) {
-      if (luck < 0.75 && isFree(x, z, 2)) put("hill-scrub", { x, y: y - 0.5, z, turn, scale: 0.45 + size * 0.5 });
-      else if (luck < 0.85) put("hill-crag", { x, y: y - 1.5, z, turn, scale: 0.6 + size * 0.7 });
+      if (luck < 0.75 && isFree(x, z, 2)) put("hill-scrub", { x, y: foot - 0.5, z, turn, scale: 0.45 + size * 0.5 });
+      else if (luck < 0.85) put("hill-crag", { x, y: foot - 1.5, z, turn, scale: 0.6 + size * 0.7 });
     } else if (thick > 0.15 + luck * 0.7) {
       if (!isFree(x, z, 2.6)) return;
       const dense = far || (thick > 0.8 && size < 0.4);
-      put(dense ? (luck < 0.35 ? "hill-wood-0" : "hill-wood-1") : size > 0.985 ? "hill-pine" : size < 0.02 ? "hill-cypress" : luck < 0.55 ? "hill-oak-0" : "hill-oak-1", { x, y: y - 0.8, z, turn, scale: dense ? (far ? 1 : 0.72) + size * 0.5 : 0.72 + size ** 2 * 0.65 });
-    } else if (luck < (far ? 0.4 : 0.7) && isFree(x, z, 2)) put("hill-scrub", { x, y: y - 0.4, z, turn, scale: 0.45 + size * 0.75 });
+      put(dense ? (luck < 0.35 ? "hill-wood-0" : "hill-wood-1") : size > 0.985 ? "hill-pine" : size < 0.02 ? "hill-cypress" : luck < 0.55 ? "hill-oak-0" : "hill-oak-1", { x, y: foot - 0.8, z, turn, scale: dense ? (far ? 1 : 0.72) + size * 0.5 : 0.72 + size ** 2 * 0.65 });
+    } else if (luck < (far ? 0.4 : 0.7) && isFree(x, z, 2)) put("hill-scrub", { x, y: foot - 0.4, z, turn, scale: 0.45 + size * 0.75 });
   };
   for (const side of [-1, 1]) for (const [from, to, cell, far] of [[FOOT + 4, 196, CELL, false], [196, 300, CELL * 1.8, true]] as const)
     for (let out = from; out < to; out += cell) for (let z = LAND.up - 20; z > TIP[0]; z -= cell) grow(side * (out + roll() * cell), z - roll() * cell, far);

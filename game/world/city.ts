@@ -4,6 +4,7 @@
 import { Box2, Box3, MathUtils, Matrix4, Quaternion, Vector2, Vector3 } from "three";
 import { FLOAT_SHAPES, layOutFloats } from "./floats";
 import { HILL_SHAPES, groundAt, layOutHills } from "./hills";
+import { landAt } from "./land";
 import { overlap } from "../movement/overlap";
 import { HOUSE_SHAPES, buildHouses, dressing, leadRoof, props } from "./houses";
 import { type Box, GROUND, PYLONS, QUAY, STAIR, STREET, TRACK_LENGTH, TUNNELS, WATER, MOUTHS, alongTrack, beams, besideLine, branch, branchBy, fromBranch, oldStreet, orchardLine, route } from "./level";
@@ -502,7 +503,7 @@ function layOut() {
     for (let i = 0; i < deep / 2 - 1; i++) for (const s of [-1, 1]) put("bush", { x: x + s * (wide / 2 - 0.3), y: top + 1, z: z - deep / 2 + 1.5 + i * 2, turn: (s * Math.PI) / 2, scale: 0.9 + roll() * 0.4 });
   }
 
-  layOutHills(tools);
+  layOutHills(tools, landAt);
 
   // ---------------------------------------------------------------- beams and rails
   beams.forEach(({ a, b, bridge }) => {

@@ -1,11 +1,13 @@
 import { expect, test } from "bun:test";
-import { Vector3 } from "three";
+import { BufferGeometry, DoubleSide, Float32BufferAttribute, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from "three";
 import { STEP, createPlayer, step } from "../../movement/player";
 import { raycast } from "../../movement/solid";
 import { CLIFF_STAIR, CLIFF_WALK, FACE, HEADLAND, SEA, at, fanWorks, headland } from "./fan-works";
 import { sandAt } from "../harbor/harbor";
 import { WATER } from "../../world/level";
+import { city } from "../../world/city";
 import { bedAt } from "../../world/estuary";
+import { landAt } from "../../world/land";
 
 test("The top of the headland is solid where it is drawn", () => {
   const [x0, x1, z0, z1] = fanWorks.area;
@@ -78,4 +80,35 @@ test("The sea reaches the rock beside the mouth", () => {
     const spot = at(along, 0, out);
     expect(bedAt(spot.x, spot.z)).toBeLessThan(WATER - 3);
   }
+});
+
+test("Every tree in the woods stands on the land that is drawn", () => {
+  const floating: string[] = [];
+  for (const name of ["hill-wood-0", "hill-wood-1", "hill-pine"]) for (const tree of city.spots.get(name) ?? []) {
+    const { x, y, z } = new Vector3().setFromMatrixPosition(tree);
+    if (y > landAt(x, z)) floating.push(`${name} ${[x, y, z].map(Math.round)}`);
+  }
+  expect(floating).toEqual([]);
+});
+
+test("Every tree on the headland stands on the rock that is drawn", () => {
+  const { from, to, step, rows } = HEADLAND;
+  const columns = Math.round((to - from) / step) + 1;
+  const position: number[] = [];
+  const index: number[] = [];
+  for (let i = 0; i < columns; i++) for (let row = 0; row < rows; row++) {
+    position.push(...headland(from + i * step, row));
+    const at = i * rows + row;
+    if (i + 1 < columns && row + 1 < rows) index.push(at, at + rows, at + 1, at + 1, at + rows, at + rows + 1);
+  }
+  const rock = new Mesh(new BufferGeometry().setAttribute("position", new Float32BufferAttribute(position, 3)).setIndex(index), new MeshBasicMaterial({ side: DoubleSide }));
+  const [x0, x1, z0, z1] = fanWorks.area;
+  const floating: string[] = [];
+  for (const name of ["hill-pine", "hill-oak-1"]) for (const tree of city.spots.get(name) ?? []) {
+    const { x, y, z } = new Vector3().setFromMatrixPosition(tree);
+    if (x < x0 || x > x1 || z < z0 || z > z1) continue;
+    const [top] = new Raycaster(new Vector3(x, 200, z), new Vector3(0, -1, 0)).intersectObject(rock);
+    if (!top || y > top.point.y) floating.push(`${name} ${[x, y, z].map(Math.round)}`);
+  }
+  expect(floating).toEqual([]);
 });

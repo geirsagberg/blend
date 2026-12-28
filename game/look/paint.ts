@@ -83,6 +83,13 @@ const VERTEX_MOVE = /* glsl */ `
   vec2 spot30 = (modelMatrix * vec4(transformed, 1.)).xz;
   transformed.y = STILL + seaAt(spot30, uTime, runs(fromShaft(spot30), chart(spot30).r));
 #endif
+#if defined(BARK) && !defined(SPROUT) // a trunk thinner than a pixel would break into pieces, and leave its crown in the air
+  #ifdef USE_INSTANCING
+    transformed += normal * max(0., .0008 * distance(cameraPosition, instanceMatrix[3].xyz) - .1) / length(instanceMatrix[1].xyz);
+  #else
+    transformed += normal * max(0., .0008 * distance(cameraPosition, (modelMatrix * vec4(transformed, 1.)).xyz) - .1);
+  #endif
+#endif
 #ifdef FLAPS // washing on a line: free at the bottom, pinned at the top
   // The wind leans on it, and waves run down through the cloth towards the hem.
   float free = 1. - uv.y;

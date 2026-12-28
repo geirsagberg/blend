@@ -26,6 +26,12 @@ export function noise(x: number, z: number) {
   return lerp(lerp(at(i, k), at(i + 1, k), f), lerp(at(i, k + 1), at(i + 1, k + 1), f), g);
 }
 
+/** The lower of two heights, rounded where they meet. */
+export const lower = (a: number, b: number, round: number) => {
+  const t = Math.max(0, round - Math.abs(a - b)) / round;
+  return Math.min(a, b) - (t * t * round) / 4;
+};
+
 export const AMBER = [1, 0.55, 0.22];
 export const PALE = [1, 0.74, 0.46];
 /** The pictures on the sheet of marks, row by row. `paint.ts` draws rust and soot itself. */

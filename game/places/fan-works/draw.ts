@@ -7,7 +7,7 @@ import { load } from "../../world/models";
 import { seaShape } from "../../world/sea";
 import type { Drawing } from "../place";
 import { bearing, shaft } from "../../world/level";
-import { FACE, HEADLAND, HUB_LAMPS, LAMPS, SEA, headland } from "./fan-works";
+import { FACE, HEADLAND, HUB_LAMPS, LAMPS, SEA, headland, inside } from "./fan-works";
 
 /** What the mist, the sea and the steel share. All of it is measured from the shaft, and positive z points out of the duct. */
 const CHAMBER = /* glsl */ `
@@ -482,12 +482,14 @@ function drawHeadland() {
   const uv: number[] = [];
   const index: number[] = [];
   const radius: number[] = [];
+  const outside: boolean[] = [];
   let dry = 0;
   for (let i = 0; i < columns; i++) for (let row = 0; row < rows; row++) {
     const spot = headland(from + i * step, row);
     const here = spot.clone().sub(shaft).applyAxisAngle(new THREE.Vector3(0, 1, 0), -bearing);
     const r = Math.hypot(here.x, here.y);
     radius.push(row <= FACE ? r : 99);
+    outside.push(inside(spot.x, spot.z) < 0);
     // Points around the hole are drawn in to its edge, under the ring.
     if (row <= FACE && r < 32.4 && r > 29.5) spot.add(new THREE.Vector3((here.x / r) * (32.4 - r), (here.y / r) * (32.4 - r), 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), bearing));
     position.push(spot.x, spot.y, spot.z);
@@ -497,6 +499,8 @@ function drawHeadland() {
     const at = i * rows + row;
     const corners = [at, at + 1, at + rows, at + rows + 1];
     if (corners.some((corner) => radius[corner] <= 29.5)) continue;
+    // Beyond the join the valley already has its own hills, descending to the sea.
+    if (corners.every((corner) => outside[corner])) continue;
     index.push(at, at + rows, at + 1, at + 1, at + rows, at + rows + 1);
     // Where the cliff turns away from the mouth it stays dry, like the hill it meets.
     if (from + i * step < -38) dry = index.length;

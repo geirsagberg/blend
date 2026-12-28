@@ -29,7 +29,7 @@ test("Nothing on the hills stands inside a place", () => {
   const spots: Matrix4[] = [];
   const boxes: Box[] = [];
   const tools = { build: (_: string, ...b: Box[]) => boxes.push(...b), trim: (_: string, ...b: Box[]) => boxes.push(...b), put: (_: string, { x, y, z }: Vector3) => spots.push(new Matrix4().setPosition(x, y, z)), solid: boxes };
-  layOutHills(tools as unknown as Tools);
+  layOutHills(tools as unknown as Tools, groundAt);
   expect(spots.length).toBeGreaterThan(1000);
   const inside = (x: number, z: number) => x > area[0] + 3 && x < area[1] - 3 && z > area[2] + 3 && z < area[3] - 3;
   expect(spots.filter(({ elements: e }) => inside(e[12], e[14]))).toHaveLength(0);
