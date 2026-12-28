@@ -7,7 +7,8 @@ import { HILL_SHAPES, groundAt, layOutHills } from "./hills";
 import { landAt } from "./land";
 import { overlap } from "../movement/overlap";
 import { HOUSE_SHAPES, buildHouses, dressing, leadRoof, props } from "./houses";
-import { type Box, GROUND, PYLONS, QUAY, STAIR, STREET, TRACK_LENGTH, TUNNELS, WATER, HOISTS, MOUTHS, alongTrack, beams, besideLine, branch, branchBy, fromBranch, oldStreet, orchardLine, route } from "./level";
+import { type Box, GROUND, PYLONS, QUAY, STAIR, STREET, SWITCHES, TUNNELS, TURNOUT, WATER, HOISTS, MOUTHS, beams, besideLine, branch, branchBays, branchBy, fromBranch, mainBays, oldStreet, orchardLine, route } from "./level";
+import { TURNOUTS, apart, beside, fixedRails, reach } from "./turnout";
 import { AMBER, CITRUS, COVER, DANGER, ESTUARY, GRATE, MOSS, PALE, PATCH, RUNOFF, RUST, SALTS, SEVEN, SOOT, THREE, TRAIN, TWELVE, type Spot, boxAt, matrixAt, noise, random } from "./place";
 import { movers, onMover } from "./movers";
 import { PLACES, placeAt } from "../places";
@@ -48,13 +49,13 @@ const HOUSES = [
   ["loft", "roof-saw"], ["tall", "roof-works"], ["oriel", "roof-top"], ["home", "roof-saw"], ["tall", "roof-gable"],
   ["loft", "roof-gable"], ["home", "roof-top"], ["works", "roof-saw"], ["oriel", "roof-top"], ["tall", "roof-top"],
 ].map(([style, roof]) => ({ style, roof }));
-const track = Array.from({ length: Math.round(TRACK_LENGTH / 6) }, (_, i) => {
-  const at = alongTrack(i * 6, new Vector3());
-  return { at, next: alongTrack(i * 6 + 6, new Vector3()) };
+type RailBay = { at: Vector3; next: Vector3; slot: number; turnout?: { end: number; s: number } };
+const track: RailBay[] = mainBays.map(({ along, at, next }, slot) => {
+  const end = SWITCHES.findIndex((sw) => sw.way > 0 ? along >= sw.along && along < sw.along + TURNOUT : along >= sw.along - TURNOUT && along < sw.along);
+  if (end < 0) return { at, next, slot };
+  const sw = SWITCHES[end];
+  return { at, next, slot, turnout: { end, s: (along - sw.along) * sw.way } };
 });
-/** The open stretches of the branch, from one tunnel to the next. The first begins where its rails are clear of the line, and the last ends there. */
-const branchTrack = [15, ...TUNNELS.flat(), branch.length - 15].flatMap((_, i, stops) => (i % 2 ? [] : [[stops[i], stops[i + 1]]])).map(([a, b]) =>
-  Array.from({ length: Math.ceil((b - a) / 6) }, (_, i) => ({ at: branch.at(a + i * 6, new Vector3()), next: branch.at(a + i * 6 + 6, new Vector3()) })));
 const clearOfTrack = (x: number, z: number, gap: number) => track.every(({ at }) => Math.hypot(at.x - x, at.z - z) > gap);
 
 /** What the city is laid out with. Places use the same tools. */
@@ -592,22 +593,25 @@ function layOut() {
   });
   if (blocks.includes(fruitHouse)) gather(-18, 1, -436);
   /** The bed of the railway along a row of spots 6 m apart, and what holds it up. */
-  const layRails = (track: { at: Vector3; next: Vector3 }[]) => {
+  const layRails = (track: RailBay[]) => {
     const arched = new Set<number>();
     const corbels = new Map<number, Box3>();
     const pierTurn = ({ at, next }: (typeof track)[number]) => Math.atan2(at.x - next.x, at.z - next.z);
     const laid = track.map(({ at }) => placeAt(at.x, at.z)?.laysRails?.(at));
-    track.forEach(({ at, next }, i) => {
-      const m = new Matrix4().lookAt(next, at, new Vector3(0, 1, 0)).multiply(new Matrix4().makeRotationY(Math.PI));
+    track.forEach(({ at, next, slot, turnout }, i) => {
       if (laid[i]) return;
-      place("rail-bay", m.setPosition(at.clone().add(next).multiplyScalar(0.5)));
-      if (placeAt(at.x, at.z)?.carries?.(at)) return;
+      const m = reach(at, next, 6);
+      if (!turnout) place("rail-bay", m);
       place("rail-walk", m);
-      if (i % 15 === 4) place("rail-signal", m);
-      if (i % 5) return;
+      if (placeAt(at.x, at.z)?.carries?.(at)) return;
+      if (slot % 15 === 4) place("rail-signal", m);
+      if (slot % 5) return;
       const turn = pierTurn(track[i]);
       const top = matrixAt({ ...at, turn });
       tools.solid.push(part("concrete", 0, -2.2, 0, 3.6, 0.9, 3.6)(top));
+      // Where the branch has begun to leave, a crosshead reaches out under its girder.
+      const gap = turnout ? apart(turnout.end, turnout.s) : 0;
+      if (gap > 0.5) build("concrete", part("concrete", -(gap + 1.3) / 2, -2.2, 0, gap + 1.3, 0.8, 1.6)(top));
       // Soot and oily water drop from the line onto the cap first, and run over its edge.
       trim("rail_cap", part("rail_cap", 0, -2.375, 0, 3.6, 0.55, 3.6)(top), part("rail_cap", 0, -2.12, 0, 3.68, 0.14, 3.68)(top));
       const stain = (cell: number, x: number, y: number, z: number, wide: number, high: number, side = 0) => {
@@ -637,7 +641,7 @@ function layOut() {
       }
       trim("steel", part("steel", -0.67, -2.435, 1.47, 0.21, 0.15, 0.99)(top));
       stain(RUNOFF, -0.67, -4.05, 1, 0.56, 2.8);
-      if (i % 3 === 0) stain([THREE, TWELVE, SEVEN][(i / 5) % 3], 0, -5.4, 1, 1.2, 1.1);
+      if (slot % 3 === 0) stain([THREE, TWELVE, SEVEN][(slot / 5) % 3], 0, -5.4, 1, 1.2, 1.1);
       stain(RUST, 0.4, -4.1, 1, 0.5, 1.4);
       // High up and where it runs straight, the line is a viaduct.
       const span = track[i + 5];
@@ -669,11 +673,15 @@ function layOut() {
     }
 
     // Pom can hold on under both sides of the line, from pier to pier. Under an arch the holds follow the rib.
-    for (let i = 0; i + 5 <= track.length; i += 5)
+    for (let i = (5 - track[0].slot % 5) % 5; i + 5 <= track.length; i += 5)
       if (!laid.slice(i, i + 5).some(Boolean)) for (const side of [-1, 1])
         hold(...Array.from({ length: 11 }, (_, k) => {
-          const { at, next } = track[i + Math.min(4, Math.floor(k * 0.4 + 0.5))];
+          const { at, next, turnout } = track[i + Math.min(4, Math.floor(k * 0.4 + 0.5))];
           const along = k * 2.4 + 3 - 6 * Math.min(4, Math.floor(k * 0.4 + 0.5));
+          if (turnout && !arched.has(i)) {
+            const s = turnout.s + SWITCHES[turnout.end].way * along;
+            if (s >= 0 && s <= TURNOUT) return beside(turnout.end, Number(side < 0 && s < TURNOUTS[turnout.end].split), s, side * 1.1, -1.95);
+          }
           const way = next.clone().sub(at).normalize();
           const point = at.clone().addScaledVector(way, along);
           point.y -= arched.has(i) ? 3.55 + 7.6 * ((k * 2.4 - 12) / 14.4) ** 2 : 1.95;
@@ -681,7 +689,8 @@ function layOut() {
         }));
   };
   layRails(track);
-  branchTrack.forEach(layRails);
+  branchBays.forEach(layRails);
+  layTurnouts(tools);
   // Inside the hill the branch runs through rings of brick, 3 m long. Every fourth meets the next under a rib of stone, and every fifth has a lamp.
   for (const [mouth, end] of TUNNELS) {
     const count = Math.ceil((end - mouth) / 3);
@@ -922,6 +931,50 @@ function layOut() {
     for (const grip of grips) holds.push({ point: onMover(mover, grip, new Vector3()), beam, mover, grip });
   });
   return tools;
+}
+
+/** One bed under both lines where they part: long timbers under all four rails, a girder along each outer side, and beams across.
+ * Where the two are far enough apart, each gets its own sleepers and an inner girder. */
+function layTurnouts({ place, solid }: Tools) {
+  SWITCHES.forEach((_, end) => {
+    const { toe, frog, split } = TURNOUTS[end];
+    const { way } = SWITCHES[end];
+    /** From one spot to the other in the order the trains pass them. */
+    const lay = (name: string, a: Vector3, b: Vector3, long = 1) => place(name, way > 0 ? reach(a, b, long) : reach(b, a, long));
+    const across = (name: string, a: Vector3, b: Vector3) => place(name, reach(a, b));
+    const girder = (branched: number, side: number, from: number) => {
+      for (let s = from; s < TURNOUT; s += 6) lay("rail-truss", beside(end, branched, s, side * 1.1), beside(end, branched, Math.min(TURNOUT, s + 6), side * 1.1), 6);
+    };
+    girder(0, 1, 0);
+    girder(1, -1, 0);
+    girder(0, -1, split);
+    girder(1, 1, split);
+    for (let s = 0.3; s < TURNOUT; s += 0.65) {
+      const gap = s < split ? Math.max(0, apart(end, s)) : 0;
+      across("rail-timber", beside(end, 0, s, -gap - 1.25, -0.25), beside(end, 0, s, 1.25, -0.25));
+      if (s >= split) across("rail-timber", beside(end, 1, s, -1.25, -0.25), beside(end, 1, s, 1.25, -0.25));
+    }
+    for (let s = 0; s < TURNOUT; s += 3) {
+      const gap = s < split ? Math.max(0, apart(end, s)) : 0;
+      for (const up of [-0.55, -1.72]) {
+        across("rail-cross", beside(end, 0, s, -gap - 1.1, up), beside(end, 0, s, 1.1, up));
+        if (s >= split) across("rail-cross", beside(end, 1, s, -1.1, up), beside(end, 1, s, 1.1, up));
+      }
+    }
+    for (let s = 0; s < TURNOUT; s += 3) {
+      const gap = s < split ? Math.max(0, apart(end, s + 1.5)) : 0;
+      const slab = (branched: number, from: number, to: number) => {
+        const [a, b] = [s, s + 3].map((d) => beside(end, branched, d, (from + to) / 2));
+        solid.push(part("steel", 0, -1, 0, to - from, 1.7, 1)(way > 0 ? reach(a, b) : reach(b, a)));
+      };
+      slab(0, -gap - 1.25, 1.25);
+      if (s >= split) slab(1, -1.25, 1.25);
+    }
+    const { running, check } = fixedRails(end);
+    for (const [a, b] of [...running, ...check].flat()) lay("rail-length", a, b);
+    lay("rail-frog", beside(end, 0, frog[0] - 0.7, -0.75), beside(end, 0, frog[0] + 0.7, -0.75));
+    lay("rail-motor", beside(end, 0, toe + 0.15, 1.13), beside(end, 0, toe + 1.15, 1.13));
+  });
 }
 
 /** Takes away everything laid out so far whose middle lies in a box, so that a place can build there itself. */

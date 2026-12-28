@@ -24,6 +24,7 @@ import { RUNOFF, matrixAt } from "./place";
 import { drawPlaces } from "../places/draw";
 import { drawSea } from "./sea";
 import { drawTrains } from "./trains.draw";
+import { drawTurnouts } from "./turnout.draw";
 
 /** One of the 4 by 4 pictures on the sheet of marks, a finger's breadth off the surface. */
 const markGeometry = ({ cell, place }: Mark) => {
@@ -77,6 +78,8 @@ export async function buildWorld(load: Loading) {
   await load.step("trains");
   const trains = await drawTrains(new Map([...city.spots].filter(isTrain)));
   world.add(...trains.world);
+  const turnouts = await drawTurnouts();
+  world.add(...turnouts.world);
   air.add(...trains.air);
   await load.step("birds");
   const birds = await drawBirds();
@@ -133,6 +136,7 @@ export async function buildWorld(load: Loading) {
       people.update(time, eye, player.velocity.length());
       floating.update(time, eye, player);
       trains.update(time, camera);
+      turnouts.update(time);
       for (let i = 0; i < count; i++) {
         const along = (((i / count) * crates.length + time * 6) % (crates.length - 2)) + 1;
         crates.at(along - 1, position);

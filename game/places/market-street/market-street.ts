@@ -2,7 +2,8 @@
 // The models come from `models/places/market_street.py`, and the sizes here have to match it.
 import { Matrix4, Quaternion, Vector3 } from "three";
 import { HOUSE_SHAPES, props, roofs } from "../../world/houses";
-import { type Box, GROUND, STREET, TRACK_LENGTH, alongTrack } from "../../world/level";
+import { type Box, GROUND, STREET, alongTrack, mainBays } from "../../world/level";
+import { reach } from "../../world/turnout";
 import { AMBER, RUNOFF, RUST, SALTS, type Spot, boxAt, matrixAt, random } from "../../world/place";
 import { type Shape, part } from "../../world/shapes";
 import type { Place } from "../place";
@@ -246,7 +247,7 @@ const shapes: Record<string, Shape[]> = {
   "market-street-socket-up": [part("ceramic", -0.5, 0, 0, 3, 1.8, 1.7)],
   "market-street-socket-down": [part("ceramic", 0.5, 0, 0, 3, 1.8, 1.7)],
   "market-street-pier": [part("concrete", 0, -4.4, 0, 3.4, 8.8, 2.2), part("concrete", 0, -0.4, 0, 4.5, 0.8, 3)],
-  "market-street-girder": [-1, 1].flatMap((s) => [part("steel", s * 1.66, -1, 0, 0.2, 1.8, 6), part("steel", s * 1.72, 0.5, 0, 0.08, 1, 6)]),
+  "market-street-girder": [-1, 1].map((s) => part("steel", s * 1.66, -1, 0, 0.2, 1.8, 6)).concat(part("steel", -1.72, 0.5, 0, 0.08, 1, 6)),
   "market-street-walk": [part("steel", WALK / 2, -0.12, 0, WALK, 0.24, 1.4), part("steel", WALK / 2, 0.56, 0.74, WALK, 1.12, 0.1), part("steel", (WALK - 1.7) / 2, 0.56, -0.74, WALK - 1.7, 1.12, 0.1)],
   "market-street-barrels": [part("wood", 0, 0.43, 0, 0.64, 0.86, 0.64), part("wood", 0.75, 0.39, -0.2, 0.64, 0.78, 0.64), part("wood", 0.3, 0.45, -0.95, 1, 0.9, 0.7)],
   "market-street-handcart": [part("wood", 0, 0.52, -0.05, 1.08, 1.04, 1.5)],
@@ -588,14 +589,42 @@ export const marketStreet: Place = {
     }
 
     // ---------------------------------------------------------------- the railway bridge
-    const count = Math.round(TRACK_LENGTH / 6);
     const facing = (from: Vector3, to: Vector3) => new Matrix4().lookAt(to, from, new Vector3(0, 1, 0)).multiply(new Matrix4().makeRotationY(Math.PI));
-    for (let i = 0; i < count; i++) {
-      const [a, b] = [alongTrack(i * 6, new Vector3()), alongTrack(i * 6 + 6, new Vector3())];
-      if (a.z < -162 || a.z > -124 || a.x < -24 || a.x > 16) continue;
-      place("market-street-girder", facing(a, b).setPosition(a.clone().lerp(b, 0.5)));
+    const bridgeBay = ({ at, next }: typeof mainBays[number]) => next.z >= -165 && at.z <= -124 && at.x >= -24 && at.x < 19;
+    for (const [i, { at: a, next: b }] of mainBays.entries()) {
+      if (!bridgeBay(mainBays[i])) continue;
+      place("market-street-girder", reach(a, b, 6));
       const aside = new Vector3(a.z - b.z, 0, b.x - a.x).normalize().multiplyScalar(1.7);
-      for (const s of [-1, 1]) for (const up of [0, 1]) EDGES.push([a.clone().addScaledVector(aside, s).setY(a.y + up), b.clone().addScaledVector(aside, s).setY(b.y + up), 0.2]);
+      for (const up of [0, 1]) EDGES.push([a.clone().sub(aside).setY(a.y + up), b.clone().sub(aside).setY(b.y + up), 0.2]);
+    }
+    for (const [i, bay] of mainBays.entries()) {
+      const next = mainBays[(i + 1) % mainBays.length];
+      const onBridge = bridgeBay(bay), continues = bridgeBay(next);
+      const joinsBridge = onBridge || continues;
+      // Carry the walk and its guard through the next joint past the bridge.
+      if (!joinsBridge && !bridgeBay(mainBays.at(i - 1)!)) continue;
+      const before = reach(bay.at, bay.next, 6), after = reach(next.at, next.next, 6);
+      const forward = bay.next.clone().sub(bay.at).normalize();
+      // The outside edges of two straight bays open up on the curve. Plates and sleeves span the joints.
+      const bridgeJoint = (x: number, y: number) => {
+        const a = new Vector3(x, y, -3).applyMatrix4(before), b = new Vector3(x, y, 3).applyMatrix4(after);
+        if (b.clone().sub(a).dot(forward) < 0.04) return;
+        return reach(a.addScaledVector(forward, -0.035), b.addScaledVector(forward, 0.035));
+      };
+      const splice = (surface: string, x: number, y: number, wide: number, high: number) => {
+        const m = bridgeJoint(x, y);
+        if (m) build(surface, part(surface, 0, 0, 0, wide, high, 1)(m));
+      };
+      splice("tunnel_walk", 1.76, -0.222, 0.81, 0.09);
+      for (const y of [0.41, 0.95]) splice("steel", 2.15, y, 0.08, 0.08);
+      if (!joinsBridge) continue;
+      if (onBridge && continues) for (const y of [0.55, 1]) splice("steel", -1.72, y, 0.07, 0.07);
+      for (const side of [-1, 1]) {
+        const rail = bridgeJoint(side * 0.75, 0);
+        if (rail) place("rail-length", rail);
+        splice("steel", side * 1.1, -0.59, 0.24, 0.14);
+        splice("steel", side * 1.1, -1.72, 0.22, 0.16);
+      }
     }
     for (const along of [178, 181.7]) {
       const [a, b] = [alongTrack(along * 6, new Vector3()), alongTrack(along * 6 + 1, new Vector3())];

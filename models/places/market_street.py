@@ -1285,7 +1285,7 @@ def walk():
 
 
 def girder():
-    """6 m of the bridge along +Y, over `rail-bay`: riveted plates at both sides and a rail along the edge. The rail head is at z = 0."""
+    """6 m of bridge over `rail-bay`. `rail-walk` guards the service side."""
     part = Part("market_street_girder")
     for s in (-1, 1):
         x = s * 1.62
@@ -1303,10 +1303,11 @@ def girder():
             y = -3 + i * 0.75
             for a, b in ((-1.68, -0.28), (-0.28, -1.68)):
                 part.beam((x + s * 0.08, y, a), (x + s * 0.08, y + 0.75, b), 0.07, "steel")
-        for z in (0.55, 1.0):
-            part.tube([(x + s * 0.1, -3.05, z), (x + s * 0.1, 3.05, z)], 0.028, "iron", 6)
-        for i in range(4):
-            part.box((x + s * 0.1, -2.25 + i * 1.5, 0.45), (0.06, 0.06, 1.12), "iron")
+        if s < 0:
+            for z in (0.55, 1.0):
+                part.tube([(x - 0.1, -3.05, z), (x - 0.1, 3.05, z)], 0.028, "iron", 6)
+            for i in range(4):
+                part.box((x - 0.1, -2.25 + i * 1.5, 0.45), (0.06, 0.06, 1.12), "iron")
     for y in (-1.5, 1.5):
         part.box((0, y, -1.72), (3.2, 0.16, 0.2), "iron")
     return part.build()

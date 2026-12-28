@@ -1,5 +1,5 @@
 // The route as plain data: solid boxes, beams Pom can catch, and the train line. No rendering here.
-import { CatmullRomCurve3, Matrix4, Quaternion, Vector3 } from "three";
+import { CatmullRomCurve3, MathUtils, Matrix4, Quaternion, Vector3 } from "three";
 
 /** What a box is made of, which decides how it is drawn and how it sounds. */
 export type Surface = "terrace" | "wall" | "pitch" | "street" | "stall" | "tower" | "planter" | "stop" | "stair" | "fence" | "bridge";
@@ -125,23 +125,64 @@ const rails = measured(track, 2400);
 export const TRACK_LENGTH = rails.length;
 const wrap = (distance: number, length: number) => ((distance % length) + length) % length;
 export const alongTrack = (distance: number, out: Vector3) => rails.at(wrap(distance, TRACK_LENGTH), out);
+export const mainBays = Array.from({ length: Math.ceil(TRACK_LENGTH / 6) }, (_, i) => {
+  const along = i * 6;
+  return { along, at: alongTrack(along, new Vector3()), next: alongTrack(Math.min(along + 6, TRACK_LENGTH), new Vector3()) };
+});
 
 /** Every fourth lap a train takes the branch: into the hill behind the quay, out above the open sea, over the weir and through the station.
  * `from` and `to` say where on the line it leaves and comes back. */
 const [from, to] = [246, 402];
+/** The two places where the lines part, and which way along them leads to where they are two. */
+export const SWITCHES = [{ along: from, way: 1 }, { along: to, way: -1 }];
+/** How far a turnout reaches before each line has a bed of its own. */
+export const TURNOUT = 30;
 const points = [
-  [66, -7.2, -417], [88, -7.2, -425], [112, -7, -432], [146, -7, -441], [185, -6.5, -452], [226, -6, -462], [286, -5, -476], [348, -3, -512], [380, -0.4, -570], [362, 2, -628], [310, 3.6, -662], [250, 4.8, -682], [190, 5.05, -696],
+  [66, -4.4, -417], [88, -5.4, -425], [112, -6.2, -432], [146, -7, -441], [185, -6.5, -452], [226, -6, -462], [286, -5, -476], [348, -3, -512], [380, -0.4, -570], [362, 2, -628], [310, 3.6, -662], [250, 4.8, -682], [190, 5.05, -696],
   // Over the sea, around the headland and straight across the weir's bridge.
   [160, 5.05, -712], [128, 5.05, -716], [101, 5.05, -700], [91, 5.05, -679], [95.6, 5.05, -661.4], [102.8, 5.05, -651.8], [114.8, 5.05, -635.7], [156.5, 5.05, -579.5], [198.2, 5.05, -523.3], [210.2, 5.05, -507.2],
   // Through the hill to the station, which is straight and level.
-  [218, 5.7, -486], [213, 6.6, -466], [199, 7.4, -451], [184, 7.9, -440], [173.5, 8, -428], [166.2, 8, -409.2], [159.3, 8, -390.4], [152.5, 8, -371.6], [146.4, 8.2, -358], [132, 9.6, -340], [110, 11.8, -322],
+  [218, 5.7, -486], [213, 6.6, -466], [199, 7.4, -451], [184, 7.9, -440], [173.5, 8, -428], [166.2, 8, -409.2], [159.3, 8, -390.4], [152.5, 8, -371.6], [146.4, 8.2, -358], [132.5, 9.6, -341.5], [114, 11.1, -333.5], [99, 12.3, -325.5], [90.7, 13.4, -313],
 ].map(([x, y, z]) => new Vector3(x, y, z));
 const ends = [from, from + 8, to - 8, to].map((distance) => alongTrack(distance, new Vector3()));
 const siding = new CatmullRomCurve3([...ends.slice(0, 2), ...points, ...ends.slice(2)], false, "centripetal");
 siding.arcLengthDivisions = 1200;
-export const branch = { ...measured(siding, 2400), from, to };
+/** At a turnout both lines lie in one plane. The branch starts on the line's own rails, moves aside, and only takes its own height once it is clear. */
+function joined(curve: CatmullRomCurve3, samples: number) {
+  const length = curve.getLength();
+  const spot = new Vector3();
+  const points = curve.getSpacedPoints(samples).map((point, i) => {
+    const along = (i / samples) * length;
+    const [s, on, way] = along < length / 2 ? [along, from, 1] : [length - along, to, -1];
+    if (s > 80) return point;
+    let near = Infinity, height = point.y;
+    for (let d = s - 20; d < s + 20; d += 0.25) {
+      alongTrack(on + way * d, spot);
+      const gap = Math.hypot(spot.x - point.x, spot.z - point.z);
+      if (gap < near) [near, height] = [gap, spot.y];
+    }
+    point.y = MathUtils.lerp(height, point.y, MathUtils.smoothstep(near, 4, 14));
+    return alongTrack(on + way * s, new Vector3()).lerp(point, MathUtils.smoothstep(s, 8, 15));
+  });
+  const settled = new CatmullRomCurve3(points, false, "centripetal");
+  settled.arcLengthDivisions = samples;
+  return measured(settled, samples);
+}
+export const branch = { ...joined(siding, 2400), from, to };
 /** Where the branch runs inside the hill, and how high a tunnel is over the rail: high enough for Pim to ride through on a roof. */
-export const TUNNELS = [[118, 474], [807.5, 825], [957.5, 1081]];
+export const TUNNELS = [[118.5, 474.5], [808, 825.5], [958, 1081.5]];
+/** Open branch bays keep their pier spacing and stop at the turnouts and tunnel mouths. */
+export const branchBays = [TURNOUT, ...TUNNELS.flat(), branch.length - TURNOUT].flatMap((from, i, bounds) => {
+  if (i % 2) return [];
+  const start = i === 0 ? 15 : from;
+  const to = bounds[i + 1];
+  const first = Math.floor((from - start) / 6);
+  return [Array.from({ length: Math.ceil((to - start) / 6) - first }, (_, k) => {
+    const slot = first + k;
+    const along = start + slot * 6;
+    return { at: branch.at(Math.max(from, along), new Vector3()), next: branch.at(Math.min(to, along + 6), new Vector3()), slot };
+  })];
+});
 export const TUNNEL_TOP = 8.2;
 export const inTunnel = (along: number) => TUNNELS.some(([mouth, end]) => along > mouth && along < end);
 /** Where the branch goes in or out of the hill, and the way out of it on the map. The last tunnel ends in the station. */
@@ -223,7 +264,7 @@ function onLaps(distance: number, out: Vector3) {
   return along < branch.length ? branch.at(along, out) : alongTrack(along - branch.length + to, out);
 }
 /** Where along the branch the first car stops in the station, how hard a train brakes, and how long it waits so that every train keeps its place. */
-export const STOP = 1129;
+export const STOP = 1129.5;
 const BRAKE = 3;
 const braking = TRAIN_SPEED / BRAKE;
 export const WAIT = (TRAINS * APART - LAPS) / TRAIN_SPEED - braking;
@@ -248,6 +289,18 @@ export function placeCar(train: number, car: number, time: number, position: Vec
   onLaps(middle - 6, back);
   position.copy(front).add(back).multiplyScalar(0.5);
   turn.setFromRotationMatrix(basis.lookAt(back, front, new Vector3(0, 1, 0)));
+}
+/** How far behind the middle of its first car a train reaches. */
+const TAIL = (CARS - 1) * (CAR_LENGTH + 0.2) + CAR_HALF.z;
+/** How a switch in `SWITCHES` is set: 0 for the line, 1 for the branch. The blades throw once a train has cleared them, for the one that comes next. */
+export function switchSet(end: number, time: number) {
+  const { along, way } = SWITCHES[end];
+  const clear = along + (way > 0 ? TURNOUT : 0) + TAIL;
+  // WAIT puts the branch train back into the fourth slot at the merge, after it has regained full speed.
+  const step = APART / 4;
+  const phase = wrap(START + time * TRAIN_SPEED - clear, APART) / step;
+  const lap = Math.floor(phase);
+  return MathUtils.lerp(Number(lap === 3), Number(lap === 2), MathUtils.smoothstep((phase - lap) * step, 3, 33));
 }
 /** Chosen so that a train draws level with a runner who takes the route without stopping. */
 const START = 150;

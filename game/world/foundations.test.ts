@@ -98,7 +98,8 @@ test("Every corner of every tunnel wing reaches the ground", async () => {
 });
 
 test("Every railway pier and its solid shaft face along the track", () => {
-  const bays = city.spots.get("rail-bay")!;
+  // The walk runs on where a turnout lays the bed.
+  const bays = [...city.spots.get("rail-bay")!, ...city.spots.get("rail-walk")!];
   const feet = city.spots.get("rail-foot")!;
   expect(feet.length).toBeGreaterThan(0);
   for (const foot of feet) {

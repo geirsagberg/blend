@@ -61,27 +61,30 @@ def open_track(part):
             part.box((x, y, -0.084), (0.1, 0.037, 0.037), "close_steel")
 
 
+def truss(part, x, s):
+    """One side of a bay: two rolled beams, the bars between them and the plates where they meet. `s` is the outer side."""
+    for z0, z1, wide in ((-0.76, -0.39, 0.3), (-1.88, -1.58, 0.26)):
+        # A rolled beam: two flanges and the web between them.
+        a, b, t = wide / 2, 0.025, 0.05
+        shape = [(-a, z0), (a, z0), (a, z0 + t), (b, z0 + t), (b, z1 - t), (a, z1 - t), (a, z1), (-a, z1), (-a, z1 - t), (-b, z1 - t), (-b, z0 + t), (-a, z0 + t)]
+        part.add([(x + u, y, z) for y in (-3.01, 3.01) for u, z in shape], [(i, (i + 1) % 12, 12 + (i + 1) % 12, 12 + i)[::-1] for i in range(12)], "steel")
+    for y0, z0, y1, z1 in ((-3, -1.6, 0, -0.74), (0, -0.74, 3, -1.6)):
+        part.beam((x, y0, z0), (x, y1, z1), 0.15, "steel")
+    part.box((x, 0, -1.17), (0.12, 0.12, 0.9), "steel")
+    for y, z, wide, high in ((0, -0.86, 0.72, 0.4), (-2.86, -1.5, 0.5, 0.36), (2.86, -1.5, 0.5, 0.36)):
+        part.box((x + s * 0.1, y, z), (0.025, wide, high), "steel")
+        for dy in (-0.14, 0.14):
+            for dz in (-0.1, 0.1):
+                part.box((x + s * 0.12, y + dy, z + dz), (0.035, 0.052, 0.052), "close_steel")
+    part.box((x, 0, -1.945), (0.2, 5.1, 0.04), "rail")
+
+
 def rail_bay():
     """6 m of single track on two trusses."""
     part = Part("rail_bay")
     open_track(part)
     for x in (-1.1, 1.1):
-        for z0, z1, wide in ((-0.76, -0.39, 0.3), (-1.88, -1.58, 0.26)):
-            # A rolled beam: two flanges and the web between them.
-            a, b, t = wide / 2, 0.025, 0.05
-            shape = [(-a, z0), (a, z0), (a, z0 + t), (b, z0 + t), (b, z1 - t), (a, z1 - t), (a, z1), (-a, z1), (-a, z1 - t), (-b, z1 - t), (-b, z0 + t), (-a, z0 + t)]
-            part.add([(x + u, y, z) for y in (-3.01, 3.01) for u, z in shape], [(i, (i + 1) % 12, 12 + (i + 1) % 12, 12 + i)[::-1] for i in range(12)], "steel")
-        s = math.copysign(1, x)
-        for y0, z0, y1, z1 in ((-3, -1.6, 0, -0.74), (0, -0.74, 3, -1.6)):
-            part.beam((x, y0, z0), (x, y1, z1), 0.15, "steel")
-        part.box((x, 0, -1.17), (0.12, 0.12, 0.9), "steel")
-        # Plates where the bars meet.
-        for y, z, wide, high in ((0, -0.86, 0.72, 0.4), (-2.86, -1.5, 0.5, 0.36), (2.86, -1.5, 0.5, 0.36)):
-            part.box((x + s * 0.1, y, z), (0.025, wide, high), "steel")
-            for dy in (-0.14, 0.14):
-                for dz in (-0.1, 0.1):
-                    part.box((x + s * 0.12, y + dy, z + dz), (0.035, 0.052, 0.052), "close_steel")
-        part.box((x, 0, -1.945), (0.2, 5.1, 0.04), "rail")
+        truss(part, x, math.copysign(1, x))
     for y in (-3, 0):
         part.box((0, y, -1.69), (2.2, 0.055, 0.36), "steel")
         part.box((0, y, -1.83), (2.3, 0.23, 0.05), "sleeper_iron")
@@ -91,6 +94,54 @@ def rail_bay():
         part.beam((-1.1, y, -0.55), (1.1, y, -0.55), 0.16, "steel")
     part.beam((-1.1, -3, -1.72), (1.1, 0, -1.72), 0.07, "steel")
     part.beam((1.1, 0, -1.72), (-1.1, 3, -1.72), 0.07, "steel")
+    return part.build()
+
+
+# ---------------------------------------------------------------- the turnouts, which `game/world/turnout.ts` lays out
+def rail_truss():
+    part = Part("rail_truss")
+    truss(part, 0, 1)
+    part.box((0, 0, -0.365), (0.17, 6.02, 0.06), "steel")
+    return part.build()
+
+
+def rail_length(blade=False):
+    """A meter of rail, with a narrow tip on the first segment of a switch blade."""
+    part = Part("rail_blade" if blade else "rail_length")
+    n = len(RAIL)
+    tip = 0.08 if blade else 1
+    verts = [(a * wide, y, z) for y, wide in ((-0.51, tip), (0.51, 1)) for a, z in RAIL]
+    part.add(verts, [(i, (i + 1) % n, n + (i + 1) % n, n + i)[::-1] for i in range(n) if i not in (6, 7, 8)], "sleeper_iron")
+    part.add(verts, [(i, i + 1, n + i + 1, n + i)[::-1] for i in (6, 7, 8)], "coach_tire")
+    return part.build()
+
+
+def rail_timber():
+    """A meter of the long timbers under a turnout, lengthwise along +Y."""
+    part = Part("rail_timber")
+    part.box((0, 0, 0), (0.24, 1, 0.17), "sleeper")
+    return part.build()
+
+
+def rail_cross():
+    """A meter of the beams across a turnout."""
+    part = Part("rail_cross")
+    part.box((0, 0, 0), (0.12, 1, 0.16), "steel")
+    return part.build()
+
+
+def rail_frog():
+    """The casting under the crossing of two rails."""
+    part = Part("rail_frog")
+    part.box((0, 0, -0.15), (0.5, 1, 0.04), "close_steel")
+    return part.build()
+
+
+def rail_motor():
+    """The machine that throws the blades, in its case beside the track."""
+    part = Part("rail_motor")
+    slab(part, (0, 0, -0.13), (0.42, 0.9, 0.18), "steel", 0.035)
+    part.box((0, 0, -0.22), (0.46, 1, 0.06), "sleeper_iron")
     return part.build()
 
 
@@ -465,6 +516,13 @@ MODELS = {
     "rail-walk": rail_walk,
     "rail-signal": rail_signal,
     "rail-foot": rail_foot,
+    "rail-truss": rail_truss,
+    "rail-length": rail_length,
+    "rail-blade": partial(rail_length, True),
+    "rail-timber": rail_timber,
+    "rail-cross": rail_cross,
+    "rail-frog": rail_frog,
+    "rail-motor": rail_motor,
     "tunnel-ring": ring,
     "tunnel-niche": niche,
     "tunnel-shaft": shaft,
