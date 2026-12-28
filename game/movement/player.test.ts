@@ -13,6 +13,9 @@ const still: Input = { move: { x: 0, y: 0 }, yaw: 0, pitch: 0, jump: false, hook
 const press = (input: Partial<Input>): Input => ({ ...still, ...input });
 const forward = { x: 0, y: 1 };
 
+/** The railing along the left of the first terrace. */
+const railing = solids.find(({ surface, center, half }) => surface === "lead" && center.x === -8.8 && half.z > 25)!;
+
 /** Plays until the time is up or `until` is met, and returns every event on the way. */
 function play(p: Player, seconds: number, input: Input | ((p: Player) => Input), until?: (p: Player) => boolean) {
   const events: Event[] = [];
@@ -211,7 +214,7 @@ test("a shuffle into a solid leaves out the move sideways, or Pim lets go", () =
 test("a climb beside a railing slides along it, or stays on this side of it, whatever the angle", () => {
   // The open edge at the end of the first terrace, where a railing begins.
   const { center, half } = solids[0];
-  const [edge, top, rail] = [center.z - half.z, center.y + half.y, solids[386]];
+  const [edge, top, rail] = [center.z - half.z, center.y + half.y, railing];
   for (const beside of [0.44, 0.7, 1]) {
     for (const slant of [0, 0.3, 0.5, 0.7, 1]) {
       const heading = new Vector3(-slant, 0, 1).normalize();
@@ -265,7 +268,7 @@ test("climbs all over the city keep the body out of whatever is taller than the 
 test("where a railing leaves no room at the edge, a climb goes over the railing", () => {
   const { center, half } = solids[0];
   const [edge, top] = [center.x - half.x, center.y + half.y];
-  const rail = solids[386];
+  const rail = railing;
   const p = airborne(edge - 0.45, top - 2.4, 0, new Vector3(3, 3, 0));
   const input = press({ move: forward, yaw: -Math.PI / 2 });
   play(p, 1.5, input, (p) => {

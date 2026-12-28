@@ -110,7 +110,7 @@ describe("running", () => {
 
   test("quick changes of direction keep the knees and shoes apart without snapping the hips", () => {
     const { root, body, p, head, eye } = bodyRig();
-    p.position.set(3, 38, -80);
+    p.position.set(3, 38, -84);
     const bone = (name: string) => root.getObjectByName(name)!;
     const hips = bone("hips").quaternion;
     const feet = [bone("toe_r"), bone("toe_l")];
@@ -202,7 +202,7 @@ test.each(["swing", "orchard line"])("the line leaves Pom’s guide clear of the
   const at = (name: string) => model.arms.getObjectByName(name)!.getWorldPosition(new THREE.Vector3());
   let taut = 0;
   let returning = 0;
-  while (p.time < (run ? 3 : 14)) {
+  while (p.time < (run ? 3 : 15)) {
     const input = run ? { move: { x: 0, y: 1 }, yaw: 0, pitch: 0, jump: false, hook: true } : play(p);
     if (p.rope?.taut && !run) input.jump = true;
     step(p, input);

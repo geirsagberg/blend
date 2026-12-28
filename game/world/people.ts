@@ -1,4 +1,4 @@
-// Who is out in the city: groups that stand and talk, people on their way somewhere, and football players. No rendering here.
+// Who is out in the city: groups that stand and talk and people on their way somewhere. No rendering here.
 import { Vector3 } from "three";
 import { city } from "./city";
 import { random } from "./place";
@@ -65,14 +65,6 @@ function invite() {
     }
   }
   for (const round of city.rounds) add({ who: pick(wardrobe(round.from.y)), at: round.from, move: "walk", round });
-  // Football on the pitch between two goals.
-  for (let i = 0; i < 8; i++) {
-    const z = -84 + (i - 3.5) * 1.7;
-    const end = 4 + roll() * 4;
-    const skew = (roll() - 0.5) * 3;
-    const round = { from: new Vector3(-end, 38, z - skew), to: new Vector3(roll() * end, 38, z + skew), wide: 1.6 };
-    add({ who: i % 2 ? "walker" : "striker", at: round.from, move: "run", round });
-  }
   for (const { who, at, turn } of city.known) people.push({ who, at, turn, scale: 1, beat: 0, move: NAMED.includes(who) ? "stand" : "fold_arms" });
   return people;
 }

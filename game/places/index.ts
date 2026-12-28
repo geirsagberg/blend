@@ -1,6 +1,7 @@
 // The places of Saltcourt, mapped in `concepts/places`. Each has a folder here, and may have one line in `draw.ts` for what moves.
 import { baths } from "./baths/baths";
 import { fanWorks } from "./fan-works/fan-works";
+import { firstDeck } from "./first-deck/first-deck";
 import { graftQuay } from "./graft-quay/graft-quay";
 import { harbor } from "./harbor/harbor";
 import { hillsideHomes } from "./hillside-homes/hillside-homes";
@@ -23,6 +24,7 @@ export const PLACES: Place[] = [
   station,
   fanWorks,
   harbor,
+  firstDeck,
 ];
 
 /** The place at a spot on the map, or one within `wide` and `deep` of it. */

@@ -344,26 +344,8 @@ function layOut() {
     mark(PATCH, x + 3.6, y - 1.1, z + 0.025, 0.9, 0.7);
     mark(RUNOFF, x + 6, y - 0.8, z + 0.025, 1.3, 1.3);
   }
-  for (const { center, half } of of("pitch")) {
-    const top = center.y + half.y;
-    trim("pitch", boxAt(center.x, top, center.z, half.x * 2 - 0.5, 0.3, half.z * 2 - 0.5));
-    trim("wall", boxAt(center.x, top - 0.02, center.z, half.x * 2, half.y * 2 - 0.02, half.z * 2));
-    // A rubber track runs around the grass.
-    for (const s of [-1, 1]) trim("rubber", boxAt(center.x + s * (half.x - 0.68), top + 0.01, center.z, 0.85, 0.02, half.z * 2 - 0.5), boxAt(center.x, top + 0.01, center.z + s * (half.z - 0.68), half.x * 2 - 2.21, 0.02, 0.85));
-  }
   trim("street", ...of("street"));
   trim("slab", ...of("bridge"));
-  for (const { center, half } of of("fence")) {
-    const [x, top, z] = [center.x, center.y + half.y, center.z];
-    const long = half.z > half.x;
-    trim("net", boxAt(x, top - 0.01, z, long ? 0.02 : half.x * 2, half.y * 2, long ? half.z * 2 : 0.02));
-    for (const down of [0, 1.95, 3.6]) trim("steel", boxAt(x, top - down, z, long ? 0.07 : half.x * 2, 0.07, long ? half.z * 2 : 0.07));
-    const posts = Math.round(Math.max(half.x, half.z) / 1.5);
-    for (let i = 0; i <= posts; i++) {
-      const at = (i / posts) * 2 - 1;
-      trim("steel", boxAt(x + (long ? 0 : at * half.x), top + 0.08, z + (long ? at * half.z : 0), 0.11, half.y * 2 + 0.3, 0.11));
-    }
-  }
   of("tower").forEach((tower, i) => trim(facadeOf(WALLS[(i + (i >> 2)) % 4]), tower));
   // Flagstones along the lane, with covers and drains.
   if (ordinary) trim("flags", boxAt(-5, STREET + 0.02, -240, 8.6, 0.04, 176));
@@ -401,7 +383,7 @@ function layOut() {
   // ---------------------------------------------------------------- terraces
   // Workshops hang between the piers under the decks, on a floor of their own.
   const HALL = 9.6;
-  for (const slab of of("terrace", "pitch")) if (slab.half.y > 1.2) carry(slab, slab.center.z < -40 && slab.surface === "terrace" ? undefined : slab.center.y - slab.half.y - HALL - 0.9);
+  for (const slab of of("terrace")) if (slab.half.y > 1.2) carry(slab, slab.center.z < -40 ? undefined : slab.center.y - slab.half.y - HALL - 0.9);
   const workshop = (x0: number, x1: number, z0: number, z1: number, top: number, sides: ("left" | "right" | "front")[]) => {
     const [x, z, wide, deep] = [(x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0];
     build("brick", boxAt(x, top, z, wide - 1, HALL, deep - 1));
@@ -419,7 +401,6 @@ function layOut() {
   };
   workshop(-8.4, 8.4, -25.5, 33.5, 37, ["left", "right", "front"]);
   workshop(8.4, 13, -20.5, 4.5, 37, ["right", "front"]);
-  workshop(-12.4, 12.4, -101.5, -66.5, 35, ["left", "right", "front"]);
   for (const box of of("planter")) {
     const { x, z } = box.center;
     const y = box.center.y + box.half.y;
@@ -437,8 +418,6 @@ function layOut() {
     put("orchards-bin", { x, y, z, turn: -.08 });
     put("orchards-bin", { x: x + 1.47, y, z: z - .24, turn: .26 });
   }
-  put("touchline", { x: 0, y: 38, z: -84 });
-  put("bench", { x: 12.43, y: 38.01, z: -75.8, turn: -Math.PI / 2 });
   put("chess-shade", { x: 5.61, y: 40.05, z: 20 });
   put("cycle", { x: -6.19, y: 40, z: -16, turn: Math.PI / 2 });
   put("yard-cart", { x: -6.64, y: 40, z: 23.7, turn: .18 });
@@ -460,8 +439,6 @@ function layOut() {
     if (wide > 1) trim("cream", boxAt(4.4, 39.007, z, .024, .012, .56), boxAt(4.4, 39.007, z - .28, wide, .012, .024));
   }
   trim("cream", boxAt(4.4, 39.007, -44.84, .55, .012, .024));
-  put("goal", { x: 11.4, y: 38, z: -84, turn: Math.PI / 2 });
-  put("goal", { x: -11.4, y: 38, z: -84, turn: -Math.PI / 2 });
   for (const [x, y, z, turn] of [[0, 45.2, -17.5, 0.12], [1, 44.6, -40, -0.2]]) {
     put("washing", { x, y, z, turn, scale: 1.45 });
     // The posts stand where the line ends.
@@ -543,13 +520,13 @@ function layOut() {
     if (low) for (const k of [0.25, 0.75]) light(MathUtils.lerp(a.x, b.x, k), a.y - 0.6, MathUtils.lerp(a.z, b.z, k), 15, AMBER, 0.4);
   });
   // Under the decks run mains of their own, slung from the girders beside a row of piers.
-  for (const [x, y, z0, z1, wall] of [[8.85, 19.85, -97.4, -70.6, Math.PI], [-4.85, 21.85, -21.4, 29.4, 0], [34.15, 17.75, -136.4, -119.6, 0]]) {
+  for (const [x, y, z0, z1, wall] of [[5.5, 19.85, -97.4, -87.8, Math.PI], [-4.85, 21.85, -21.4, 29.4, 0], [34.15, 17.75, -136.4, -119.6, 0]]) {
     const [a, b] = [new Vector3(x, y, z0), new Vector3(x, y, z1)];
     main("hung-main", a, b, wall);
     hold(...[a, b].map((end) => end.clone().setY(y + 1.5)));
   }
   // Where a main comes down at the edge of a deck, a great pier holds a service bay. `side` is which side of the main the pier is on.
-  for (const [mainX, mainZ, under, walk, side, facing] of [[8.85, -99.5, 24.5, 17.6, 1, 1], [-4.85, -23.5, 26.5, 19.4, -1, -1]]) {
+  for (const [mainX, mainZ, under, walk, side, facing] of [[5.5, -99.5, 24.5, 17.6, 1, 1], [-4.85, -23.5, 26.5, 19.4, -1, -1]]) {
     const wide = 3.54;
     const x = mainX + side * (0.62 + wide / 2);
     const z = mainZ + facing * 1.7;
@@ -566,7 +543,7 @@ function layOut() {
     mark(DANGER, x - facing * 0.62, walk + 1.25, z, 0.26, 0.24, facing > 0 ? 0 : Math.PI);
   }
   // Trusses take the power from the fans across to the next deck, from pier to pier.
-  for (const [ax, az, y, bx, bz] of [[-30.6, -34, 27, -6.9, -33.5], [11, -18.5, 21.4, 42.6, -26], [-31.6, -103.5, 21.4, -10.4, -99.5], [10.4, -99.5, 19.4, 32.6, -117.5]]) {
+  for (const [ax, az, y, bx, bz] of [[-30.6, -34, 27, -6.9, -33.5], [11, -18.5, 21.4, 42.6, -26], [-31.6, -103.5, 21.4, -11, -102], [11, -102, 19.4, 32.6, -117.5]]) {
     const [a, b] = [new Vector3(ax, y, az), new Vector3(bx, y, bz)];
     lineUp("beam-bay", a, b);
     lineUp("tray-bay", a.clone().setY(y + 1.8), b.clone().setY(y + 1.8));

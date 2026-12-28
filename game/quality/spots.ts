@@ -13,7 +13,7 @@ export const spots: Record<string, View> = {
   "Graft Quay": { stand: [-86.1, 40, -55.6], yaw: -1.57, pitch: -0.1, weather: "harvest" },
   "Weir": { stand: [169, -10, -504], yaw: 0.37, pitch: -0.47, weather: "spray" },
   "Sky and weather": { stand: [-18.19, 1.2, -426.81], yaw: -0.053, pitch: 0.584, weather: "storm" },
-  "Steam mains and pipes": { stand: [10.6, 17.6, -97], yaw: 0.61, pitch: 0.18, weather: "afternoon" },
+  "Steam mains and pipes": { stand: [7.3, 17.6, -97], yaw: 0.61, pitch: 0.18, weather: "afternoon" },
   "Elevated railway and piers": { stand: [111.02, -24, -423.63], yaw: 6.647, pitch: 0.45, weather: "storm" },
   "Stairs, railings and ledges": { stand: [-112.81, -21.5, -494.46], yaw: 6.852, pitch: -0.28, weather: "sunset" },
   "Harbor": { stand: [-72.26, -27.35, -450.8], yaw: 0, pitch: -0.14, weather: "swell" },
@@ -29,7 +29,7 @@ export const spots: Record<string, View> = {
   "Train": { stand: [24.5, -11, -377], yaw: 2.52, pitch: -0.12, weather: "clear" },
   "Tunnels": { stand: [324.08, -3.94, -494.09], yaw: -1.03, pitch: 0.43, weather: "clear" },
   "Steam and spray": { stand: [-21.37, 1.2, -418.22], yaw: 2.942, pitch: 0.141, weather: "ebb" },
-  "Terraces and football pitch": { stand: [1, 38, -69], yaw: 0.15, pitch: -0.36, weather: "clear" },
+  "Terraces and football pitch": { stand: [1, 41, -57], yaw: 0.15, pitch: -0.36, weather: "clear" },
   "Doors and shopfronts": { stand: [-14, -22, -170.9], yaw: 1.57, pitch: -0.15, weather: "storm" },
   "Stalls and clutter": { stand: [-1.9, -22, -185.2], yaw: -1.57, pitch: -0.31, weather: "storm" },
 };

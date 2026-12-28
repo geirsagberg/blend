@@ -7,7 +7,7 @@ import { EYE, type Input, type Player, STEP } from "./player";
 const angle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 /** Where on the way to the leap the bot holds the jump key. */
-const JUMPS = [[-6.78, -8], [-24.8, -26], [-47.94, -49], [-57.6, -59], [-99.16, -100.5]];
+const JUMPS = [[-6.78, -8], [-24.8, -26], [-47.94, -49], [-77.2, -78.6], [-103.3, -104.5]];
 
 export function createBot() {
   const input: Input = { move: { x: 0, y: 1 }, yaw: 0, pitch: -0.05, jump: false, hook: false };
@@ -47,9 +47,9 @@ export function createBot() {
       if (past > 0.55 && p.velocity.y > 0) input.hook = false;
       return input;
     }
-    if (z > -101.5 && !boarded) {
+    if (z > -104.8 && !boarded) {
       lookAt(p, goal.set(0, p.position.y + 1, z - 30));
-      // Vault the walls, and leap the gaps at their edge.
+      // Vault the wall, climb the crown walk and the stage, and leap from the edges.
       input.jump = p.grounded && JUMPS.some(([from, to]) => z < from && z > to);
       return input;
     }
