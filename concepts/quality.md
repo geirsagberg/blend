@@ -8,8 +8,8 @@ Edit freely. A number under **Geir** counts instead of the average, and a new ro
 
 | | What | Score | Astra | Neon | Geir | Worst flaw | Next step | State |
 | --: | --- | --: | --: | --: | --: | --- | --- | --- |
-| 1 | Roofs | 3.5 | 3.5 | | | The lamplit rooms under the skylights blur together from a distance | Fewer, larger rooms that differ, and clearer soot beside the chimneys | reworked |
-| 2 | Plants, bushes and hillsides up close | 3.5 | 3.5 | | | Leaves in the groves are alike and evenly lit when Pim brushes past | More kinds of sprigs, with shade between them | reworked |
+| 1 | Plants, bushes and hillsides up close | 3.5 | 3.5 | | | Leaves in the groves are alike and evenly lit when Pim brushes past | More kinds of sprigs, with shade between them | reworked |
+| 2 | Roofs | 3.8 | 3.8 | | | Under the long skylights the lamps repeat, and the rooms show little of their own | Something large in each room that shows through the glass | reworked |
 | 3 | Baths | 4 | 4 | | | Water light still lies as a net on the street up close, and the harvest crates stand alone in a wide court | Softer light far below the glass, and more people's things in the court | reworked |
 | 4 | Fan works | 4 | 4 | | | The hub is dark and nearly featureless, and the spanners and oil can look new beside the weathered steel | Light on the joints of the hub, and wear on the tools | reworked |
 | 5 | Sea and still water | 4 | 4 | 3.5 | | Spray right by the eye comes in chunky drops, and breakers never curl over | Finer drops that differ more in size, and a curling crest | reworked |
