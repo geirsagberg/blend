@@ -25,7 +25,9 @@ People live in both and cross every day, by train, stair and lift. Both are plac
 
 ## What the upper structures are for
 
-- **Decks** stand on piers that go down through the lower city to rock. The halls between the piers, under each deck, belong to the district that paid for it. Workshops hang there, on a floor of their own.
+- **Decks** stand on piers that go down through the lower city to rock. The halls between the piers, under each deck, belong to the district that paid for it. Workshops fill them, on a floor of their own.
+- **Arches hold up the decks.** The first decks went up fast on straight concrete piers with steel inside. Salt air got into the concrete and rusted the steel, and the piers cracked. So the city rebuilt them on arches: concrete piers that widen into arches at the top, with a second floor of arches lower down. An arch carries its load in compression, so it needs little steel and lasts in salt air. Wash Steps and the orchards are built this way.
+- **One stilt deck is left** from the first years, on its straight piers. Steel braces and patched concrete show that it is old and kept standing with care.
 - **Solar fans** are lattice frames of thin amber glass on masts with stays. They turn through the day to face the sun, like sunflowers, and their power drives the pumps and the trains on the climb. The amber glass also shades the orchards in summer. They fold before a storm, so a deck of folded fans means bad weather is coming.
 - **Wells** are shafts through the decks that let daylight down to the streets. Mirrors at the top send sun down them.
 - **Orchards** grow citrus, which the salt port has always sold to sailors. The fruit goes down to the harbor on the cable. Graft Quay grows the young trees.

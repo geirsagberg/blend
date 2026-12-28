@@ -15,9 +15,7 @@ Coordinates are meters in the game. Facing the sea is facing −z, with the rail
 | Part | x | z | Top y | What it is |
 | --- | --- | --- | --- | --- |
 | Lift Court | −28 to 0 | 72 to 36 | 40 | Where people arrive from below. Two headframes on the west edge, at z 62 and 46, with a brick winding house between them. |
-| Commons | −9 to 9, east arm 8.5 to 13.5 | 34 to −26 | 40 | Citrus in deep planters, benches, a drinking fountain, a kiosk, the solar fan at (12, −16). Pim starts at (0, 40, 10). The low wall at z −9 is the first vault. |
-| Gap | | −26 to −31 | | A 5 m jump, as now. |
-| Foyer | −9.5 to 7.5 | −31 to −59 | 39 | The theater's forecourt: ticket kiosk, posters, washing above. |
+| Middle | −13 to 13 | 34 to −49 | 40 | Rebuilt completely. Three options are being blocked out and painted: a backstage quarter, a lido and a mirror court. |
 | Crown walk | −9.5 to 7.5 | −49 to −59 | 41 | The top row of the theater. Climbed from the foyer. |
 | Seating | −13 to 13 | −59 to −73 | 41 to 35 | 14 rows, each 0.43 high and 1 deep, two stair aisles with brass handrails. Pim runs down it. |
 | Orchestra | −10 to 10 | −73 to −80 | 35 | A flat floor in front of the stage. |
@@ -29,24 +27,26 @@ The railway runs along the east edge at x ≈ 17 and y 36.5, so train roofs pass
 
 ## How it is held up
 
-- **Bents every 13 m.** Two concrete piers per bent, 2.4 m square, taper slightly up from 3 m at the foot. They stand about 61 m tall, from the lower city at y −24, through the steam at y 14, to the deck. Tie beams join each pair every 12.8 m, every four floors of the lower city, so each bent reads as a tall frame.
-- **Under the slab:** a 1.6 m deep crossbeam on each bent, edge girders along both sides, and a ribbed soffit. The hall of workshops hangs between the piers under the commons, as now.
-- **Under the seating** the soffit steps down with the rows, on raking beams that land on the bents. From the street it reads as a giant stair turned over.
-- **Under the stage** the four legs of the fly tower run through the stage into two heavier piers, 3.2 m square. The scene dock hangs below the stage, with a slot in the stage floor for raising drops. Through its lit windows the lower city sees marionettes hanging in a workshop.
-- **The lifts** run in open steel guide frames down the outside of two piers to the lift yard, with their counterweights in the same frames. A glazed steam main climbs a pier to the winding house: steam from below drives the lifts above.
+The First Deck was rebuilt on arches when its first straight piers cracked in the salt air (see [the story](../../story.md#what-the-upper-structures-are-for)). It is built like [Wash Steps](../../wash-steps/hall.webp) and [the orchards](../orchards/wide.webp).
+
+- **Piers** of board-marked concrete, 4 m square, every 13 m along both long edges, from the lower city at y −24 to the deck. They widen into round arches at the top, which carry the deck edge. Transverse arches cross under the deck between each pair.
+- **A second floor of arches** springs at about y 0, under the steam, so each line of piers reads as a two-floor viaduct.
+- **The top floor**, between the arches and the deck, is the hall of workshops: brick infill with windows. Glazed ceramic mains run down between the piers, as in [Between](../../core/painted/between.webp), which shows this deck's seaward edge.
+- **Under the stage** the piers are 5 m square and carry the fly tower's four legs. The scene dock fills the top floor there, with a slot in the stage floor for raising drops. Through its lit windows the lower city sees marionettes hanging in a workshop.
+- **The lifts** run in open steel guide frames down the outside of two piers on the west edge of the Lift Court to the lift yard, with their counterweights in the same frames. A glazed steam main climbs a pier to the winding house: steam from below drives the lifts above.
 
 Everything on the deck answers the four questions of the [art bible](../../art-bible.md#how-saltcourt-is-built). Put a 2.1 m door, a 1.1 m railing or a person near anything large.
 
 ## Ways in and out
 
-- Start on the commons and run seaward: vault the wall, jump the gap, climb to the crown walk, run down the seating, climb the stage and leap.
+- Start at the inland end of the middle and run seaward through it to the crown walk, then run down the seating, climb the stage and leap.
 - Swing from the fly tower's gridiron over the stage.
 - Ride a lift cage down to the lift yard, or catch a headframe and drop.
 - Step off the train where it passes the commons, as now.
 
 ## What goes
 
-The football pitch, its goals, nets and touchline, the pipe gantry over the foyer (the beam at z −46, y 58) and the generic blocks under the Lift Court. The fly tower takes the gantry's place as the high catch.
+The old commons, gap and foyer with all their dressing, the football pitch, its goals, nets and touchline, the pipe gantry over the foyer (the beam at z −46, y 58) and the generic blocks under the Lift Court. The fly tower takes the gantry's place as the high catch.
 
 ## Views
 
