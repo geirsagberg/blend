@@ -67,7 +67,8 @@ void main() {
   bool held = data.w > 3.5, open_ = data.w < .5;
   float dist = held ? .4 : open_ ? 2600. : metres(vUv) / cosine;
   vec3 p = uEye + dir * dist;
-  float jitter = grain(gl_FragCoord.xy);
+  // Every square of 3 by 3 pixels holds nine different offsets, so the average that is taken of it later leaves no pattern.
+  ivec2 cell = ivec2(gl_FragCoord.xy); float jitter = (float(3 * ((cell.x + cell.y) % 3) + (cell.x + 2 * cell.y) % 3) + .5) / 9.;
 
   // Corners and undersides get less light.
   float shade = 1.;
@@ -85,7 +86,6 @@ void main() {
     }
     shade = 1. / (1. + sum * .42);
   }
-  outShade = vec4(shade, 0., 0., 1.);
 
   // Steam: walk through the band it lives in.
   const float HALF = 10., BAND = 28.;
@@ -94,7 +94,7 @@ void main() {
     float a = (STEAM - BAND - uEye.y) / dir.y, b = (STEAM + BAND - uEye.y) / dir.y;
     t0 = max(t0, min(a, b)); t1 = min(t1, max(a, b));
   } else if (abs(uEye.y - STEAM) > BAND) t1 = 0.;
-  vec3 light = vec3(0.); float clear_ = 1.;
+  vec3 light = vec3(0.); float clear_ = 1., reached = 0.;
   if (t1 > t0) {
     vec3 haze = hazeColor(dir), above = sky(vec3(0., 1., 0.), 7.);
     float phase = .5 + .7 * pow(max(0., dot(dir, uSun)), 4.);
@@ -120,13 +120,15 @@ void main() {
       float ahead = max(0., (1. - upSun * upSun) * bank(s.xz) - (1. - smoothstep(.2, .8, noise(wisps(s)))) * 1.15);
       float shaded = exp(-ahead * 6.);
       vec3 lit = uSunColor * mix(vec3(1.), uVeil.rgb * .5, uVeiled) * phase * (.04 + .8 * high * high * shaded) * .5 + mix(haze * .55, above * .6, .4) * mix(skyOpen(q.y), 1., high) * mix(.38, 1.2, shaded);
-      for (int k = 0; k < 5; k++) { vec3 to = uLamp[k].xyz - q; float r2 = dot(to, to), R = uLamp[k].w * 1.6; if (r2 < R * R) lit += uLampColor[k] * uLampPower * .9 * (1. - r2 / (R * R)) / (r2 * .1 + 1.5); }
+      for (int k = 0; k < 5; k++) { vec3 to = uLamp[k].xyz - q; float r2 = dot(to, to), R = uLamp[k].w * 1.6; if (r2 < R * R) lit += uLampColor[k] * uLampPower * .9 * (1. - r2 / (R * R)) / (r2 * .5 + 1.2); }
       float through = exp(-d * step_);
-      light += clear_ * (1. - through) * lit; clear_ *= through;
+      light += clear_ * (1. - through) * lit; reached += clear_ * (1. - through) * before; clear_ *= through;
       if (clear_ < .01) break;
     }
   }
   outSteam = vec4(light, clear_);
+  // How closed-in the point is, and how far away the steam in front of it lies.
+  outShade = vec4(shade, reached / max(1e-3, 1. - clear_), 0., 1.);
 }`;
 
 /** Puts the air into the lit world and lays reflections on wet ground. */
@@ -158,16 +160,29 @@ void main() {
   vec3 col = texture(uColor, vUv).rgb;
   float jitter = grain(gl_FragCoord.xy);
   // The half-size pictures are read from the neighbors at the same depth.
-  float mine = metres(vUv); vec4 steam = vec4(0.); float shade = 0., total = 0., depth = 0.;
+  float mine = metres(vUv); vec4 steam = vec4(0.); float shade = 0., total = 0., depth = 0., billow = 0.;
   for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) {
     vec2 uv = vUv + vec2(x, y) * uPixel * 2.;
     float there = metres(uv), w = 1. / (.02 + abs(there - mine) / mine);
-    steam += texture(uSteamed, uv) * w; shade += texture(uShade, uv).r * w; depth += there * w; total += w;
+    vec4 thick = texture(uSteamed, uv); vec2 other = texture(uShade, uv).rg;
+    steam += thick * w; shade += other.x * w; depth += there * w; total += w;
+    billow += other.y * w * (1. - thick.a);
   }
-  steam /= total; shade /= total;
+  billow /= max(1e-5, total - steam.a); steam /= total; shade /= total;
   // Something too thin for the half-size picture only gets the steam in front of it.
   steam = mix(vec4(0., 0., 0., 1.), steam, pow(min(1., mine * total / depth), 4.));
   if (held) { c = vec4(col, 1.); return; }
+  if (steam.a < .99) {
+    // The banks are worked out in long steps. Here they get the billows and torn edges that are smaller than a step.
+    // How far off the steam lies changes too fast to cut the noise with. So it is cut at the two nearest of a few fixed distances, 32 m, 64 m and so on.
+    float level = log2(max(8., billow)); vec3 from = uEye - vec3(BREEZE.x, .3, BREEZE.y) * uTime * 1.2, to = dir * vec3(11., 17., 11.); float torn = 0.;
+    for (int i = 0; i < 2; i++) {
+      float at = floor(level) + float(i); vec3 q = to + from * 11. / exp2(at);
+      torn += (noise(q * .45) * .48 + noise(q * 1.5 + 5.) * .32 + noise(q * 4.7 + 9.) * .2) * (i == 0 ? 1. - fract(level) : fract(level));
+    }
+    float thinner = pow(steam.a, mix(1., mix(.42, 1.9, smoothstep(.3, .68, torn)), smoothstep(6., 25., billow)));
+    steam = vec4(steam.rgb * (1. - thinner) / (1. - steam.a) * mix(.86, 1.12, torn), thinner);
+  }
 
   float dist = open_ ? 2600. : mine / cosine;
   vec3 p = uEye + dir * dist;
@@ -210,11 +225,11 @@ void main() {
       col = mix(haze, col, exp(-uMist * max(0., dist - 40.) * below * min(1., THIN / rise) * (.35 + 1.3 * banks) * smoothstep(${(QUAY - 10).toFixed(1)}, ${(QUAY + 40).toFixed(1)}, p.z)));
     }
   }
-  // Light hangs around lamps, more so in wet air. One that reaches over 30 m stands for the glow of a whole street, and has none.
+  // Light hangs around lamps, more so in wet air. Mist throws it on ahead, so the glow stays around the lamp and leaves the rest of the view clear. One that reaches over 30 m stands for the glow of a whole street, and has none.
   vec3 halo = vec3(0.); float end = min(dist, 200.);
   for (int i = 0; i < ${LAMPS}; i++) {
-    vec3 to = uLamp[i].xyz - uEye; float b = dot(to, dir), h = sqrt(max(dot(to, to) - b * b, .09));
-    halo += uLampColor[i] * smoothstep(uLamp[i].w * .7, 0., h) * step(uLamp[i].w, 30.) * (atan((end - b) / h) - atan(-b / h)) / h;
+    vec3 to = uLamp[i].xyz - uEye; float b = dot(to, dir), off = dot(to, to), h = sqrt(max(off - b * b, .09)), ahead = .5 + .5 * b / sqrt(off + .1);
+    halo += uLampColor[i] * smoothstep(uLamp[i].w * .7, 0., h) * step(uLamp[i].w, 30.) * ahead * ahead * ahead * ahead * atan(end * h, h * h - b * (end - b)) / h;
   }
   col += halo * uLampPower * (.005 + .006 * uWet);
   col = col * steam.a + steam.rgb;
