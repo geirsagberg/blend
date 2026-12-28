@@ -74,6 +74,7 @@ PALETTE = {
     "tile": "#2a9c98",
     "leaf": "#7cc36a",
     "rail": "#ffb066",
+    "ring_iron": "#23272b",
     "pitch": "#46c08a",
     "wood": "#7b4a3c",
     "canopy": "#4b5a2c",
@@ -245,6 +246,24 @@ class Part:
     def beam(self, a, b, width, mat):
         """A square beam between two points."""
         return self.tube([a, b], width / math.sqrt(2), mat, sides=4, smooth=False)
+
+    def swing_ring(self, z, radius, brick, foot, foot_brick, angles):
+        """The ring around a tall chimney that Pom holds, `radius` out at height `z`. On each of `angles` an arm carries it from the brick,
+        which is `brick` out there, and a strut from a band at height `foot`, where it is `foot_brick` out. `game/world/rings.ts` has the holds."""
+        circle = lambda r, h: [(r * math.cos(math.tau * i / 48), r * math.sin(math.tau * i / 48), h) for i in range(49)]
+        self.tube(circle(radius, z), 0.075, "ring_iron", 8, caps=False)
+        for r, h in ((brick, z), (foot_brick, foot)):
+            self.tube(circle(r + 0.025, h), 0.05, "iron", 6, caps=False)
+        for a in angles:
+            x, y = math.cos(a), math.sin(a)
+            at = lambda r, h: (x * r, y * r, h)
+            self.beam(at(brick - 0.03, z), at(radius - 0.06, z), 0.11, "iron")
+            self.beam(at(foot_brick - 0.03, foot), at(radius - 0.1, z - 0.04), 0.09, "iron")
+            self.beam(at(brick + 0.04, z - 0.2), at(brick + 0.04, z + 0.16), 0.13, "iron")
+            # A collar around the ring at the end of the arm.
+            side = lambda d: (x * radius - y * d, y * radius + x * d, z)
+            self.tube([side(-0.1), side(0.1)], 0.11, "iron", 8)
+        return self
 
     def blob(self, center, size, mat, bumps=0.0, freq=1.0, seed=0, rings=10, sides=16, smooth=True):
         """An ellipsoid with optional noise, for foliage, heads and rocks."""

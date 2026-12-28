@@ -91,7 +91,8 @@ export function layOutFloats({ put, place, light, holds, nextBeam, solid }: Tool
     const rest = matrixAt({ x: at.x, y: at.y, z: at.z, turn });
     solid.push(...FLOAT_SHAPES[`float-${kind}`].map((shape) => shape(rest)));
     const beam = nextBeam();
-    for (const grip of GRIPS[kind]) holds.push({ point: grip.clone().applyMatrix4(rest), beam, float: i, grip });
+    const chimney = chimneyUnder(i);
+    for (const grip of GRIPS[kind]) holds.push({ point: grip.clone().applyMatrix4(rest), beam, float: i, grip, ...(chimney && { chimney }) });
     if (kind === "lid") {
       const top = at.y - GAP;
       put("float-chimney", { x: at.x, y: top, z: at.z, turn });

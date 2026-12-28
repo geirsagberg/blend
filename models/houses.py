@@ -73,7 +73,7 @@ def chimney(wide, pots):
 
 
 def stack():
-    """The tall chimney of a workshop: a square foot, then 15 m of round brick that narrows, held by iron hoops."""
+    """The tall chimney of a workshop: a square foot, then 15 m of round brick that narrows, held by iron hoops. A ring near the top takes Pom."""
     part = Part("house_stack")
     part.box((0, 0, 1.0), (2.2, 2.2, 2.1), "brick")
     part.box((0, 0, 2.12), (2.5, 2.5, 0.2), "house_coping")
@@ -86,6 +86,7 @@ def stack():
     part.tube([(0, 0, 15.0), (0, 0, 15.04)], 0.5, "night", 14)
     for z in (4, 6.2, 8.4, 10.6, 12.6):
         hoop(part, 0, 0, z, 0.885 - (z - 2.9) * 0.0224 + 0.03, high=0.1)
+    part.swing_ring(13.4, 1.6, 0.625, 12.6, 0.645, [TAU * i / 6 for i in range(6)])
     # Rungs for the sweep.
     for i in range(24):
         z = 2.6 + i * 0.46

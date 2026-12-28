@@ -6,7 +6,7 @@ import { FLOAT_SHAPES, layOutFloats } from "./floats";
 import { HILL_SHAPES, groundAt, layOutHills } from "./hills";
 import { landAt } from "./land";
 import { overlap } from "../movement/overlap";
-import { HOUSE_SHAPES, buildHouses, dressing, leadRoof, props } from "./houses";
+import { HOUSE_SHAPES, buildHouses, dressing, holdStacks, leadRoof, props } from "./houses";
 import { type Box, GROUND, PYLONS, QUAY, STAIR, STREET, SWITCHES, TUNNELS, TURNOUT, WATER, HOISTS, MOUTHS, beams, besideLine, branch, branchBays, branchBy, fromBranch, mainBays, oldStreet, orchardLine, route } from "./level";
 import { TURNOUTS, apart, beside, fixedRails, reach } from "./turnout";
 import { AMBER, CITRUS, COVER, DANGER, ESTUARY, GRATE, MOSS, PALE, PATCH, RUNOFF, RUST, SALTS, SEVEN, SOOT, THREE, TRAIN, TWELVE, type Spot, boxAt, matrixAt, noise, random } from "./place";
@@ -15,6 +15,7 @@ import { PLACES, placeAt } from "../places";
 import type { Round } from "./people";
 import { SHAPES as COMMON, type Shape, part } from "./shapes";
 import { foundations, mills } from "./streets";
+import type { Chimney } from "./rings";
 import { spanStreets } from "./spans";
 import { groundFloors, layYards } from "./yards";
 
@@ -25,8 +26,9 @@ route.push(...(ordinary ? oldStreet : []), ...PLACES.flatMap((place) => place.ro
 const SHAPES: Record<string, Shape[]> = Object.assign({}, COMMON, HILL_SHAPES, HOUSE_SHAPES, FLOAT_SHAPES, ...PLACES.map((place) => place.shapes));
 /** A place that Pom can hold on to. `beam` says which beam, pipe or stretch of railway it is on. Those in `beams` come first.
  * On the orchard line, `along` is how far along its cable the place is, and Pom runs on from there. `float` says which of the `floats` it is on,
- * and `mover` which of the `movers`. `grip` is how far the place is from the middle of either, before that is turned. */
-export type Hold = { point: Vector3; beam: number; along?: number; float?: number; mover?: number; grip?: Vector3 };
+ * and `mover` which of the `movers`. `grip` is how far the place is from the middle of either, before that is turned.
+ * `chimney` is one that Pim has to swing past from here. */
+export type Hold = { point: Vector3; beam: number; along?: number; float?: number; mover?: number; grip?: Vector3; chimney?: Chimney };
 /** A picture from the sheet of marks, and where its square of 1 m by 1 m goes. */
 export type Mark = { cell: number; place: Matrix4 };
 export type Vent = { at: Vector3; size: number; rise: number };
@@ -926,6 +928,7 @@ function layOut() {
   layYards(tools, blocks);
   groundFloors(tools);
   spanStreets(tools);
+  holdStacks(tools);
   movers.forEach(({ grips }, mover) => {
     const beam = nextBeam();
     for (const grip of grips) holds.push({ point: onMover(mover, grip, new Vector3()), beam, mover, grip });

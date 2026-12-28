@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { paint } from "../look/paint";
+import { lures } from "../look/surfaces";
 import { type Front, dressing, fronts, leads, props, slopes } from "./houses";
 import { boxGeometry, load } from "./models";
 import { stoneGeometry } from "./stones";
@@ -13,7 +14,7 @@ const SIZES = { entry: { wide: 28, reach: 22 }, small: { wide: 70, reach: 37 }, 
 type Size = keyof typeof SIZES;
 
 /** Houses are closed, so the backs of their walls are never drawn. */
-const outside = (surface: string) => Object.assign(paint(surface), { side: THREE.FrontSide, shadowSide: THREE.DoubleSide });
+const outside = (surface: string) => Object.assign(paint(surface, { catch: lures(surface) }), { side: THREE.FrontSide, shadowSide: THREE.DoubleSide });
 
 /** Splits a flat outline into triangles that share its first corner. */
 const fan = (count: number) => Array.from({ length: count - 2 }, (_, i) => [0, i + 1, i + 2]).flat();

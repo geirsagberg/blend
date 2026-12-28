@@ -2,10 +2,11 @@
 import { type Climb, stepLadder, takeHold } from "./ladder";
 import { MathUtils, Quaternion, Vector3 } from "three";
 import { type Hold, city } from "../world/city";
-import { type Buoy, FLOAT_LINE, chimneyUnder, createBuoys, floats, jolt, onFloat, stepBuoy } from "../world/floats";
+import { type Buoy, FLOAT_LINE, createBuoys, floats, jolt, onFloat, stepBuoy } from "../world/floats";
 import { type Box, START_POSITION, WATER, orchardLine, route } from "../world/level";
 import { insideHill, landAt } from "../world/land";
 import { movers, onMover } from "../world/movers";
+import type { Chimney } from "../world/rings";
 import { HILL, moveSolids, near, solids, velocityOn } from "../world/solids";
 import { overlap } from "./overlap";
 import { STAIRS, raycast } from "./solid";
@@ -92,7 +93,7 @@ export type Event =
 /** On a climb the hands take the edge at `grip`, `entry` is how fast Pim came, forward and up, `along` is the way the ledge runs, and `back` is how far something solid holds the body off its way. */
 type Vault = { grip: number; along: Vector3; back: Vector3; entry: { ahead: number; up: number }; time: number; length: number; from: Vector3; direction: Vector3; distance: number; edge: number; rise: number; over: boolean; speed: number; car: number };
 /** `arrives` is when the hook, thrown at age 0, bites the beam. */
-type Rope = { point: Vector3; beam: number; length: number; target: number; taut: boolean; age: number; arrives: number; run: Run | null; float: Hung | null; mover: Carried | null };
+type Rope = { point: Vector3; beam: number; length: number; target: number; taut: boolean; age: number; arrives: number; run: Run | null; float: Hung | null; mover: Carried | null; chimney: Chimney | null };
 /** Running along the orchard line: how far along it the hook is, which way it goes, and how fast. */
 type Run = { along: number; way: number; speed: number };
 /** Hanging from something that floats: which one, where on it, how fast that spot moves, and how hard Pim pulls, in times their weight. */
@@ -370,7 +371,7 @@ function findTarget(p: Player): Target | null {
     if (raycast(eye, to, distance - 1.5) < distance - 1.5) continue;
     if (hold.along !== undefined && !clearToHang(p, point)) continue;
     const found = hold.grip ? { ...hold, point: point.clone() } : hold;
-    if (hold.float !== undefined && !clearToSwing(p, found, distance)) continue;
+    if (hold.chimney && !clearToSwing(p, found, distance)) continue;
     bestScore = score;
     best = found;
   }
@@ -386,16 +387,16 @@ function clearToHang(p: Player, point: Vector3) {
 }
 
 /** How long a line may be, so that it clears whatever lies under the arc. Under something that travels that changes all the time, so its course has to stay clear. */
-function lineFor({ point, float, mover }: Hold, length: number) {
+function lineFor({ point, float, mover, chimney }: Hold, length: number) {
   if (mover !== undefined) return Math.max(FEEL.ropeMin, Math.min(length, movers[mover].line));
   const drop = raycast(point, new Vector3(0, -1, 0), 90);
-  const clear = Math.min(drop, point.y - WATER, 60) - 3.1;
+  const clear = Math.min(drop, point.y - (chimney?.foot ?? WATER), point.y - WATER, 60) - 3.1;
   return Math.max(FEEL.ropeMin, Math.min(length, clear, float === undefined ? clear : FLOAT_LINE[floats[float].kind]));
 }
 
 const besides = new Vector3();
-/** On the way in, the line draws Pim to the side of the lid that it holds, so that they pass its chimney. Speed stays as it is. */
-function passBeside(velocity: Vector3, position: Vector3, hook: Vector3, chimney: { x: number; z: number }, dt: number) {
+/** On the way in, the line draws Pim to the side of what it holds, so that they pass the chimney there. Speed stays as it is. */
+function passBeside(velocity: Vector3, position: Vector3, hook: Vector3, chimney: Chimney, dt: number) {
   besides.set(hook.x - chimney.x, 0, hook.z - chimney.z).setLength(0.8);
   besides.x += hook.x - position.x;
   besides.z += hook.z - position.z;
@@ -406,11 +407,10 @@ function passBeside(velocity: Vector3, position: Vector3, hook: Vector3, chimney
 
 const later = new Vector3();
 const swung = new Vector3();
-/** Whether Pim swings clear of the chimney under a lid, if they catch it here and do not steer. */
+/** Whether Pim swings clear of the chimney beside a hold, if they catch it here and do not steer. */
 function clearToSwing(p: Player, hold: Hold, distance: number) {
-  const { point, float } = hold;
-  const chimney = chimneyUnder(float!);
-  if (!chimney) return true;
+  const { point } = hold;
+  const chimney = hold.chimney!;
   const DT = 1 / 24;
   const length = lineFor(hold, distance);
   later.copy(p.position).addScaledVector(UP, EYE);
@@ -449,7 +449,7 @@ function floatOn(p: Player) {
 function catchBeam(p: Player, target: Target) {
   const hand = scratch.copy(p.position).addScaledVector(UP, EYE);
   const length = hand.distanceTo(target.point);
-  p.rope = { point: target.point.clone(), beam: target.beam, length, target: lineFor(target, length), taut: false, age: 0, arrives: castTime(length), run: null, float: null, mover: null };
+  p.rope = { point: target.point.clone(), beam: target.beam, length, target: lineFor(target, length), taut: false, age: 0, arrives: castTime(length), run: null, float: null, mover: null, chimney: target.chimney ?? null };
   if (target.float !== undefined) p.rope.float = { index: target.float, grip: target.grip!, drift: new Vector3(), pull: new Vector3() };
   if (target.mover !== undefined) p.rope.mover = { index: target.mover, grip: target.grip!, drift: new Vector3() };
   if (target.along !== undefined) {
@@ -527,7 +527,7 @@ function swing(p: Player, reel: boolean) {
   p.grounded = false;
   p.velocity.y -= FEEL.swingGravity * STEP;
   p.velocity.addScaledVector(wish, FEEL.swingDrive * STEP);
-  const chimney = rope.float && chimneyUnder(rope.float.index);
+  const { chimney } = rope;
   // Steering to the side wins over the line.
   const steers = Math.abs(wish.x * p.velocity.z - wish.z * p.velocity.x) > 0.5 * Math.hypot(p.velocity.x, p.velocity.z);
   if (chimney && !steers && rope.age > rope.arrives) passBeside(p.velocity, p.position, rope.point, chimney, STEP);

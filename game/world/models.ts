@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { paint } from "../look/paint";
+import { lures } from "../look/surfaces";
 import { type Piece, detailOf, detailsAt, merge } from "./detail";
 import type { Loading } from "../loading";
 import type { Box } from "./level";
@@ -69,7 +70,7 @@ export function modelParts(variant: string, { scene: model, detail }: Awaited<Re
     const crown = (hillPlant.test(name) || gardenPlant.test(name)) && /^(canopy.*|leaf|pine|weir_leaf|weir_leaf_dark)$/.test(surface);
     const warm = !!node.geometry.getAttribute("color");
     if (warm && !node.geometry.getAttribute("aWarm")) attachWarm(node.geometry);
-    const options = { crown, flaps: name.includes("washing") && CLOTH.has(surface), catch: surface === "rail", rides: name.startsWith("train"), own: moves || surface === "pane" || surface === "window", warm };
+    const options = { crown, flaps: name.includes("washing") && CLOTH.has(surface), catch: lures(surface), rides: name.startsWith("train"), own: moves || surface === "pane" || surface === "window", warm };
     parts.push({ geometry: node.geometry, local: node.matrixWorld.clone(), surface, options });
   });
   return { name, parts, detail };

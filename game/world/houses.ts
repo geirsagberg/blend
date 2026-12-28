@@ -9,6 +9,7 @@ import { type Box, GROUND, orchardLine } from "./level";
 import { AMBER, MOSS, RUST, boxAt, matrixAt, random } from "./place";
 import type { Stone } from "./stones";
 import { remember } from "./past";
+import { ringHolds } from "./rings";
 import { SHAPES, type Shape, leaning, part, railing } from "./shapes";
 
 /** A wall with a front on it: its corners from the lower left around, each with its place on the wall in meters. */
@@ -25,6 +26,17 @@ export type LevelRoof = { frame: Matrix4; wide: number; deep: number; drains: Ve
 export const roofs: LevelRoof[] = [];
 /** The models on roofs and walls. They are drawn together, because there are many kinds with only a few of each. */
 export const props: { name: string; place: Matrix4 }[] = [];
+
+/** The ring around a tall chimney: how far out it is, and how high above the chimney's foot. `stack` in `models/houses.py` draws it. */
+const RING = { radius: 1.6, up: 13.4 };
+/** The holds on the rings of the tall chimneys. They come after the spans, which are laid out around what else Pom can hold. */
+export function holdStacks({ holds, nextBeam }: Tools) {
+  for (const { name, place } of props) {
+    if (!name.startsWith("house-stack")) continue;
+    const [x, y, z] = [place.elements[12], place.elements[13], place.elements[14]];
+    holds.push(...ringHolds({ x, z, top: y + 15, radius: 0.7, foot: y + 2.22 }, y + RING.up, RING.radius, nextBeam()));
+  }
+}
 
 /** The solid parts of the models. They have to match `models/houses.py`. */
 export const HOUSE_SHAPES: Record<string, Shape[]> = {

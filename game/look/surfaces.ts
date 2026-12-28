@@ -173,6 +173,8 @@ export const COMMON: Record<string, Surface> = {
   timber: { map: "wood", tile: 1.1, color: "#262322", rough: 0.36, bump: 1.8, stain: 0.7 },
   oak: { map: "wood", tile: 0.7, color: "#33271f", rough: 0.26, bump: 2.2, stain: 0.5 },
   iron: { map: "paint", tile: 0.9, color: "#303437", rough: 0.3, metal: 0.3, bump: 2, rust: 0.3 },
+  /** The ring around a tall chimney: plain iron, which lights up like a rail while Pom looks at it. */
+  ring_iron: { map: "paint", tile: 0.9, color: "#303437", rough: 0.3, metal: 0.3, bump: 2, rust: 0.3 },
   shutter: { map: "paint", tile: 0.9, color: "#5b5248", rough: 0.32, metal: 0.35, stain: 0.5 },
   /** The glaze of the old main has crazed and grayed, and its collars are kept bright. */
   glazed: { map: "crackle", tile: 0.48, color: "#b1aa9c", rough: 0.24, bump: 0.23 },
@@ -272,3 +274,6 @@ export const COMMON: Record<string, Surface> = {
 };
 
 export const SURFACES: Record<string, Surface> = Object.assign({}, COMMON, ...PLACES.map(({ surfaces }) => surfaces));
+
+/** Whether a surface is one that Pom holds, and so catches the light while Pom looks at it. */
+export const lures = (surface: string) => surface === "rail" || surface === "ring_iron";

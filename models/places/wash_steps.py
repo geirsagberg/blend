@@ -796,6 +796,8 @@ def works():
     for z in (1.25, 3, 6.45, 10, 12.64, 13.35):
         r = 1.15-z*.025 if z < 13 else .99
         p.tube([(0,0,z-.061), (0,0,z+.061)], r, "iron", 24, caps=False)
+    # The ring runs into the corner pier, so no arm points that way.
+    p.swing_ring(11.9, 1.9, .81, 10, .86, [tau*(i/6+1/30) for i in range(6)])
     p.box((1.09,0,1.55), (.2,.91,1.33), "iron")
     p.box((1.21,0,1.55), (.08,.71,1.08), "soot")
     p.box((1.28,-.19,1.55), (.1,.08,.46), "brass")

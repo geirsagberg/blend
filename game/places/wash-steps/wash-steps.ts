@@ -6,6 +6,7 @@ import { remember } from "../../world/past";
 import type { Tools } from "../../world/city";
 import type { Place } from "../place";
 import { surfaces } from "./surfaces";
+import { ringHolds } from "../../world/rings";
 
 /** The garden on top, as x from and to, then z from and to, and its paving. */
 const GARDEN = { x0: 30, x1: 50, z0: -141, z1: -115, top: 25, thick: 2.6 };
@@ -259,6 +260,8 @@ function layOut(tools: Tools) {
   block("steel", boxAt(25.4, GROUND + .96, -132.5, 2.92, .96, 1.32));
   block("glazed", boxAt(29.6, GARDEN.top - 1, -133.3, .82, GARDEN.top - 1 - GROUND, .82), boxAt(30.6, GARDEN.top - 1, -133.3, 1.6, .82, .82));
   tools.vents.push({ at: new Vector3(22.53, 5.85, -126.68), size: 2.2, rise: 7 });
+  // Its ring, which `works` in the model draws. It runs into the corner pier, where there is nothing to hold.
+  tools.holds.push(...ringHolds({ x: 22.53, z: -126.68, top: 5.85, radius: .99 }, 4.4, 1.9, tools.nextBeam()).filter(({ point }) => point.x < 22.95 || point.z > -126.95));
   put("baths-hamper", { x: 34.3, y: GROUND, z: -132.45, turn: .1 });
   put("baths-shrub", { x: 39.55, y: GROUND + .62, z: -132.5, scale: .62, turn: 1.2 });
   put("baths-bloom", { x: 39.55, y: GROUND + .66, z: -132.5, scale: .6 });
