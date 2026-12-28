@@ -175,13 +175,16 @@ void main() {
   if (steam.a < .99) {
     // The banks are worked out in long steps. Here they get the billows and torn edges that are smaller than a step.
     // How far off the steam lies changes too fast to cut the noise with. So it is cut at the two nearest of a few fixed distances, 32 m, 64 m and so on.
-    float level = log2(max(8., billow)); vec3 from = uEye - vec3(BREEZE.x, .3, BREEZE.y) * uTime * 1.2, to = dir * vec3(11., 17., 11.); float torn = 0.;
+    float level = log2(max(8., billow)); vec3 from = uEye - vec3(BREEZE.x, .3, BREEZE.y) * uTime * 1.2, to = dir * vec3(11., 17., 11.); float torn = 0., lee = 0.;
     for (int i = 0; i < 2; i++) {
       float at = floor(level) + float(i); vec3 q = to + from * 11. / exp2(at);
-      torn += (noise(q * .45) * .48 + noise(q * 1.5 + 5.) * .32 + noise(q * 4.7 + 9.) * .2) * (i == 0 ? 1. - fract(level) : fract(level));
+      float share = i == 0 ? 1. - fract(level) : fract(level), body_ = noise(q * .45) * .48 + noise(q * 1.5 + 5.) * .32;
+      torn += (body_ + noise(q * 4.7 + 9.) * .2) * share;
+      // Towards the light a billow is thinner on its bright side and thicker on its dark one.
+      q += normalize(uSun + vec3(0., .8, 0.)) * .55; lee += (noise(q * .45) * .48 + noise(q * 1.5 + 5.) * .32 - body_) * share;
     }
-    float thinner = pow(steam.a, mix(1., mix(.42, 1.9, smoothstep(.3, .68, torn)), smoothstep(6., 25., billow)));
-    steam = vec4(steam.rgb * (1. - thinner) / (1. - steam.a) * mix(.86, 1.12, torn), thinner);
+    float shown = smoothstep(6., 25., billow), thinner = pow(steam.a, mix(1., mix(.42, 1.9, smoothstep(.3, .68, torn)), shown));
+    steam = vec4(steam.rgb * (1. - thinner) / (1. - steam.a) * clamp(1. - 2.2 * shown * shown * lee, .6, 1.4), thinner);
   }
 
   float dist = open_ ? 2600. : mine / cosine;

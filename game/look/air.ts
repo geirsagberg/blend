@@ -1,6 +1,6 @@
 // The air both halves of the city share: noise, haze, and the steam that drifts between them.
 import { Data3DTexture, LinearFilter, RedFormat, RepeatWrapping, Vector3 } from "three";
-import { STEAM, STREET } from "../world/level";
+import { QUAY, STEAM, STREET } from "../world/level";
 
 export const LAMPS = 14;
 
@@ -42,9 +42,9 @@ float noise(vec3 p) {
 }
 float fbm(vec3 p) { return noise(p) * .55 + noise(p * 2.1 + 7.) * .29 + noise(p * 4.3 + 19.) * .16; }
 
-/** How much steam hangs over a spot on the map, from 0 to 1. It gathers in banks and leaves gaps. */
+/** How much steam hangs over a spot on the map, from 0 to 1. It gathers in banks and leaves gaps. It rises from the city, so few banks get out over the harbor. */
 float bank(vec2 p) {
-  float n = noise(vec3(p * .013 + uTime * vec2(.004, .012), 3.)) * .65 + noise(vec3(p * .037 - uTime * vec2(.01, 0.), 8.)) * .35;
+  float n = noise(vec3(p * .013 + uTime * vec2(.004, .012), 3.)) * .65 + noise(vec3(p * .037 - uTime * vec2(.01, 0.), 8.)) * .35 - .10 * smoothstep(${(QUAY + 90).toFixed(1)}, ${(QUAY - 30).toFixed(1)}, p.y);
   float rift = smoothstep(uRift.w + 9., uRift.w - 3., distance(p, uRift.xy)) * uRift.z;
   return smoothstep(.38, .72, n) * (1. - .85 * rift);
 }
