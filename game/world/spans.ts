@@ -10,6 +10,8 @@ import { boxAt } from "./place";
 const APART = 13;
 /** Carts and swinging feet pass under all of them. */
 const LOW = GROUND + 8;
+/** How far a girder may slant from one pier to the next, for each meter that it spans. Straight ones go first, and the others fill the streets where the next hold is twice as far away. */
+const SLANTS = [0, 0.26];
 
 export function spanStreets({ solid, holds, hold, lineUp }: Tools) {
   const track = Array.from({ length: Math.ceil(TRACK_LENGTH / 4) }, (_, i) => alongTrack(i * 4, new Vector3()));
@@ -24,21 +26,24 @@ export function spanStreets({ solid, holds, hold, lineUp }: Tools) {
     });
   const taken = solid.map(around).filter(({ max }) => max.y > LOW - 2);
   const clear = (min: Vector3, max: Vector3) => !taken.some((b) => b.min.x < max.x && b.max.x > min.x && b.min.y < max.y && b.max.y > min.y && b.min.z < max.z && b.max.z > min.z);
-  for (const near of walls) for (const far of walls) {
+  for (const slant of SLANTS) for (const near of walls) for (const far of walls) {
     const gap = far.at - near.at;
     if (near.flat !== far.flat || near.out !== 1 || far.out !== -1 || gap < 4 || gap > 19) continue;
+    const overStreet = ({ x, z }: Vector3) => Math.abs((near.flat ? z : x) - (near.at + far.at) / 2) < gap / 2;
     for (const pier of near.piers) {
-      if (!far.piers.some((other) => Math.abs(other - pier) < 0.6)) continue;
+      const across = far.piers.reduce((best, other) => (Math.abs(other - pier) < Math.abs(best - pier) ? other : best));
+      const off = Math.abs(across - pier);
+      if (off > Math.max(0.6, slant * gap)) continue;
       const top = Math.min(near.top, far.top);
       // A main takes a tall wall, a girder fits under any eaves, and a truss crosses where that is too weak.
       const main = gap > 6 && top > GROUND + 13;
       const truss = main || gap > 11;
       const y = top - (main ? 3.4 : truss ? 2.1 : 0.4);
-      const [a, b] = [near.at, far.at].map((at) => (near.flat ? new Vector3(pier, y, at) : new Vector3(at, y, pier)));
+      const [a, b] = [[near.at, pier], [far.at, off < 0.6 ? pier : across]].map(([at, s]) => (near.flat ? new Vector3(s, y, at) : new Vector3(at, y, s)));
       const middle = a.clone().lerp(b, 0.5);
-      if (holds.some(({ point }) => point.y > GROUND + 6 && point.y < y + 14 && Math.hypot(point.x - middle.x, point.z - middle.z) < APART)) continue;
+      if (holds.some(({ point }) => point.y > GROUND + 6 && point.y < y + 14 && Math.hypot(point.x - middle.x, point.z - middle.z) < (slant ? 2 * APART : APART) && (!slant || overStreet(point)))) continue;
       const side = near.flat ? new Vector3(0.9, 0, -0.3) : new Vector3(-0.3, 0, 0.9);
-      if (!clear(a.clone().sub(side).setY(y - 2.6), b.clone().add(side).setY(top - 0.1))) continue;
+      if (!clear(a.clone().min(b).sub(side).setY(y - 2.6), a.clone().max(b).add(side).setY(top - 0.1))) continue;
       if (track.some((at) => Math.hypot(at.x - middle.x, at.z - middle.z) < gap / 2 + 4) || fromBranch(middle.x, middle.z) < gap / 2 + 4) continue;
       lineUp(truss ? "beam-bay" : "girder-bay", a, b);
       // The main rests on the truss as it does over the valley.
