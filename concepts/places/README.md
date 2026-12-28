@@ -16,7 +16,7 @@ Coordinates are meters in the game. The route runs from the gardens at z 40 down
 | [Graft Quay](#graft-quay) | −107 to −83, −45 to −63 | A huge airship that carries orange trees through the gap in front of a deck on one forked trunk | Low sun through amber glass, the shadow of the ship | [From the gate](../graft-quay/site/ramp.webp), [From the west](../graft-quay/site/dusk.webp), [From the lower roofs](../graft-quay/site/pier.webp) |
 | [Wash Steps](#wash-steps) | 30 to 52, −115 to −141 | A public laundry in the arches under a roof garden, with sun on wet tiles | Sun through the garden, warm lamps under the arches | [From the pitch](../wash-steps/hall.webp), [Service walk](../wash-steps/walk.webp), [Lane](../wash-steps/lane.webp), [After rain](../wash-steps/rain.webp) |
 | [Market street](#market-street) | −20 to 34, −140 to −400 | A shaft of pale light at the end of a dark, wet street | Rain, amber windows | [Service walk](market-street/wide.webp), [Soup counter](market-street/eye.webp), [Steam](../core/painted/steam.webp) |
-| [First Deck](#first-deck) | −40 to 14, 72 to −105 | A stage at the end of the deck with nothing behind it but the drop and the sea | Afternoon sun, a storm building over the sea | [Sky stage](first-deck/studies/sky-stage.webp), [The leap](first-deck/studies/leap.webp) until the paintings over the gray model are done |
+| [First Deck](#first-deck) | −40 to 14, 72 to −105 | A stage at the end of the deck with nothing behind it but the drop and the sea | Afternoon sun, a storm building over the sea | [Sky stage](first-deck/studies/sky-stage.webp), [The leap](first-deck/studies/leap.webp), [The lane](first-deck/options/d-court-start.webp), [The mirror court](first-deck/options/d-court-court.webp) |
 
 Two paintings belong to spots on the route that already exist.
 
@@ -65,7 +65,7 @@ People from the lane do their washing here, in tubs heated by the mains. Striped
 
 ## First Deck
 
-The run starts on the oldest deck: a commons, then a theater whose stage ends at the drop. Lifts bring people up from below at its inland end. The [notes](first-deck/README.md) hold the layout, how it is held up and the views.
+The run starts on the oldest deck: a lane of theater trades, a mirror court with a light well down to the street, then a theater whose stage ends at the drop. Lifts bring people up from below at its inland end. The [notes](first-deck/README.md) hold the layout, how it is held up and the views.
 
 ## Market street
 
