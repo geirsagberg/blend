@@ -176,6 +176,20 @@ def step(low, high, v):
     return t * t * (3 - 2 * t)
 
 
+def pack_pores():
+    """30 cm of sand and air pockets in concrete. RG holds the normal, B roughness and A grain."""
+    sand = cloud(31, 55, 240, 0.65)[::2, ::2] - 0.5
+    stone = cloud(32, 18, 96, 1)[::2, ::2] - 0.5
+    pits = step(0.78, 0.98, cloud(33, 24, 120, 1)[::2, ::2] + 0.18 * sand)
+    height = 0.24 * sand + 0.28 * stone - 0.55 * pits
+    x, y = [np.roll(height, 1, a) - np.roll(height, -1, a) for a in (1, 0)]
+    length = np.sqrt(1 + x * x + y * y)
+    rough = 0.5 - 0.35 * stone + 0.3 * pits
+    grain = 0.51 + 0.36 * sand + 0.18 * stone - 0.39 * pits
+    kb = save("pores", 255 * np.dstack([0.5 + 0.5 * x / length, 0.5 - 0.5 * y / length, rough, grain]), 65)
+    return f"pores: {kb} kB, made here"
+
+
 def crackle():
     """Old glaze: a net of fine brown cracks, finer cracks within it, and dirt that has settled along them."""
     wide, thin = cells(4, 70), cells(9, 420)
@@ -213,13 +227,15 @@ def pack_made(name, make):
 
 
 def pack(name):
+    if name == "pores":
+        return pack_pores()
     if name in MADE:
         return pack_made(name, MADE[name])
     return pack_material(name, MATERIALS[name]) if name in MATERIALS else pack_sky(name, SKIES[name])
 
 
 if __name__ == "__main__":
-    wanted = sys.argv[1:] or [*MATERIALS, *MADE, *SKIES]
+    wanted = sys.argv[1:] or [*MATERIALS, *MADE, "pores", *SKIES]
     with ThreadPoolExecutor(6) as pool:
         for line in pool.map(pack, wanted):
             print(line, flush=True)

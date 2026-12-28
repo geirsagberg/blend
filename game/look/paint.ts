@@ -172,7 +172,7 @@ in float vSoot;
 #if KIND == 19
 in vec3 vCrown;
 #endif
-uniform sampler2D uMap, uRelief, uRustMap, uCityLight, uWear;
+uniform sampler2D uMap, uRelief, uRustMap, uCityLight, uWear, uPores;
 /** A roof of the lower city, in felt or lead. */
 const bool ROOFED = KIND == 38 || KIND == 41;
 /** Whether the map of wear covers a spot. */
@@ -348,6 +348,23 @@ vec3 bumpN = flatN;
 #endif
 float roughHere = roughness + roughTone, metalHere = metalness;
 float away_ = length(vViewPosition);
+#if defined(ROCKY) || defined(CONCRETE)
+  #define FACING(v) (w3.y > max(w3.x, w3.z) ? (v).xz : w3.x > w3.z ? (v).zy : (v).xy)
+  #define TILT(v) (w3.y > max(w3.x, w3.z) ? vec3((v).x, 0., (v).y) : w3.x > w3.z ? vec3(0., (v).yx) : vec3(v, 0.))
+#endif
+#ifdef CONCRETE
+  float detail = 1. - smoothstep(1.2, 3.5, away_);
+  // Vary the spacing a little so the same pores don't line up across a tread.
+  vec3 fine = vSpot / .3 + .035 * sin(vSpot * vec3(15., 13., 17.));
+  vec3 dx = dFdx(fine), dy = dFdy(fine);
+  if (detail > 0.) {
+    vec4 pores = textureGrad(uPores, FACING(fine), FACING(dx), FACING(dy)) - .5;
+    vec2 tilt = pores.rg * .65 * detail;
+    bumpN = normalize(bumpN + TILT(tilt));
+    roughHere += pores.b * .35 * detail;
+    diffuseColor.rgb *= 1. + pores.a * detail;
+  }
+#endif
 #ifdef ROCKY
   // Close by, the stone shows its cracks and grain again at a seventh of the size, with lichen on its faces and moss on top.
   float rocky_ = 1. - smoothstep(10., 28., away_);
@@ -356,7 +373,6 @@ float away_ = length(vViewPosition);
   #endif
   vec3 fine_ = vSpot / (uTile * .14) + .37, fineX_ = dFdx(fine_), fineY_ = dFdy(fine_);
   if (rocky_ > 0.) {
-    #define FACING(v) (w3.y > max(w3.x, w3.z) ? (v).xz : w3.x > w3.z ? (v).zy : (v).xy)
     vec3 crack_ = textureGrad(uMap, FACING(fine_), FACING(fineX_), FACING(fineY_)).rgb * 4.;
     vec2 cut_ = (textureGrad(uRelief, FACING(fine_), FACING(fineX_), FACING(fineY_)).rg * 2. - 1.) * uBump * rocky_ * .6;
     float speck_ = noise(vSpot * 31.) - .5, spread_ = noise(vSpot * 2.7);
@@ -364,7 +380,7 @@ float away_ = length(vViewPosition);
     close_ *= mix(vec3(1.), vec3(1.5, 1.52, 1.22), smoothstep(.6, .66, noise(vSpot * 5.3) + .22 * speck_));
     close_ *= mix(vec3(1.), vec3(.62, .84, .34), smoothstep(.62, .86, flatN.y + .7 * (spread_ - .5) + .2 * speck_));
     diffuseColor.rgb *= mix(vec3(1.), close_, rocky_);
-    bumpN = normalize(bumpN + (w3.y > max(w3.x, w3.z) ? vec3(cut_.x, 0., cut_.y) : w3.x > w3.z ? vec3(0., cut_.yx) : vec3(cut_, 0.)));
+    bumpN = normalize(bumpN + TILT(cut_));
     roughHere += .1 * rocky_ * speck_;
   }
 #endif
@@ -1005,6 +1021,7 @@ export function paint(name: string, options: Options = {}) {
     ...(rust && { RUSTS: "" }),
     ...(map && ["ashlar", "boards", "brick", "concrete", "render", "peeling", "slabs", "paving"].includes(map) && { MASONRY: "" }),
     ...(map === "cliff" && { ROCKY: "" }),
+    ...(map === "concrete" && { CONCRETE: "" }),
     ...((name === "glazed" || (kind && LAID_OUT.has(kind)) || laid) && { USE_UV_: "" }),
     ...((options.held || options.rides || options.flaps || options.own || options.bones) && { OWN_SPACE: "" }),
     ...(kind === "amberGlass" && { GLASS: "" }),
@@ -1027,6 +1044,7 @@ export function paint(name: string, options: Options = {}) {
   });
   const own = {
     uMap: { value: map ? texture(map, true) : null },
+    uPores: { value: map === "concrete" ? texture("pores", false) : null },
     uRelief: { value: map && kind !== "mark" ? texture(`${map}-relief`, false) : null },
     uRustMap: { value: rust ? texture("rust", true) : kind === "baked" ? texture(`${map}-metal`, false) : null },
     uBones: { value: options.bones ?? null },
