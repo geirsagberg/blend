@@ -1072,7 +1072,7 @@ def house():
         part.box((x + s * 0.25, (ROOF - 0.3 + foot) / 2, (z0 + z1) / 2), (0.5, ROOF - 0.3 - foot, z1 - z0 - 0.02), "harbor_brick")
         for z in (z0 + 0.45, z0 + 7, z1 - 7, z1 - 0.45):
             part.box((x - s * 0.1, (ROOF - 2 + foot) / 2, z), (0.3, ROOF - 2 - foot, 0.9), "harbor_brick")
-    for y, high in ((-22.9, 1.1), (-11.6, 0.35), (-4.3, 0.3)):
+    for y, high in ((-22.9, 1.1), (-17.95, 0.26), (-11.6, 0.35), (-4.3, 0.3)):
         part.box((mid, y, (z0 + z1) / 2), (wide + 0.3, high, z1 - z0 + 0.3), "granite")
     # A long steel window under the roof, on the side that faces the city, and a loading door on a rail.
     y0, y1 = -3.35, -0.55
@@ -1098,6 +1098,8 @@ def house():
     for x, lit in ((-26.5, False), (-22.8, True), (-9.4, False)):
         for y in (-8.2,):
             arched(part, x, y, z0 - 0.02, -1, 1.5, 2.8, "window" if lit else "pane")
+
+    works(part)
 
     # ---------------- the gantry
     hx, hz, top = -13.0, -425.0, 13.9
@@ -1165,16 +1167,156 @@ def house():
     return part.build()
 
 
-def arched(part, x, y, z, way, wide, high, pane):
+def works(part):
+    """How fruit comes in and out of the house: windows in even bays, doors on every floor under a hoist, and the sign over the street.
+    Each wall is drawn from its own side: `a` along it, y up and z out of it."""
+    x0, x1, z0, z1 = HOUSE
+    rng = random.Random(31)
+    sills, tall = (-21.5, -16.2, -9.9), 3.3
+
+    def window(a, y, lit, box=False):
+        arched(part, a, y, 0, 1, 1.7, tall, "window" if lit else "glass", "cream_paint")
+        if not box:
+            return
+        part.box((a, y + 0.12, 0.42), (1.9, 0.3, 0.32), "harbor_green")
+        part.box((a, y + 0.26, 0.42), (1.8, 0.04, 0.24), "soot")
+        for s in (-0.7, 0.7):
+            part.bar((a + s, y - 0.3, 0.03), (a + s, y - 0.02, 0.5), 0.05, 0.05, "harbor_iron")
+        for _ in range(46):
+            leaflet(part, Vector((a + rng.uniform(-0.9, 0.9), y + rng.uniform(0.26, 0.62), 0.42 + rng.uniform(-0.14, 0.2))), rng, 0.27)
+        for _ in range(5):
+            part.blob((a + rng.uniform(-0.8, 0.8), y + rng.uniform(0.36, 0.56), 0.5 + rng.uniform(-0.06, 0.1)), (0.075, 0.07, 0.075), "orange", rings=5, sides=8)
+
+    def leaf(a, y, wide, high, out, brace):
+        """One leaf of a door: green boards, a cream brace and iron straps."""
+        for i in range(4):
+            part.box((a + ((i + 0.5) / 4 - 0.5) * wide, y + high / 2, out), (wide / 4 - 0.015, high, 0.06), "harbor_green")
+        part.bar((a - brace * (wide / 2 - 0.1), y + 0.3, out + 0.045), (a + brace * (wide / 2 - 0.1), y + high - 0.3, out + 0.045), 0.05, 0.12, "harbor_green", (0, 0, 1))
+        for up in (0.25, high - 0.25):
+            part.box((a, y + up, out + 0.05), (wide - 0.06, 0.13, 0.05), "harbor_iron")
+
+    def loading(a, y, wide, high, wide_open, base=0.0):
+        """Doors for goods. Open, they lie back against the wall, and crates wait on the sill. On the street they stand clear of the plinth by `base`."""
+        for s in (-1, 1):
+            part.box((a + s * (wide / 2 + 0.09), y + high / 2, base / 2 + 0.08), (0.18, high, base + 0.18), "cream_paint")
+            if wide_open:
+                leaf(a + s * (wide * 0.75 + 0.2), y, wide / 2, high, 0.09, s)
+            else:
+                leaf(a + s * wide / 4, y, wide / 2 - 0.02, high, base + 0.07, s)
+        part.box((a, y + high + 0.15, base / 2 + 0.1), (wide + 0.6, 0.32, base + 0.24), "granite")
+        if not wide_open:
+            return
+        part.box((a, y + high / 2, 0.02), (wide, high, 0.03), "window")
+        part.box((a, y - 0.09, 0.4), (wide + 0.3, 0.18, 0.84), "granite")
+        for s in (-1, 1):
+            part.bar((a + s * wide * 0.42, y - 0.75, 0.04), (a + s * wide * 0.42, y - 0.2, 0.68), 0.12, 0.12, "harbor_iron")
+
+    def goods(a, y, k):
+        """Crates on a sill, in the frame of the wall."""
+        for da, up, seed in ((-0.55, 0, 3 + k), (0.42, 0, 5 + k), (-0.42, 0.62, 9 + k))[: 2 + k % 2]:
+            fruit_box(part, (a + da, y + up, 0.42), seed)
+
+    # ---------------- towards the basin: three bays between the piers, and the doors in the middle one
+    part.at(x0, 0, 0, -math.pi / 2)
+    lit = {(0, 1), (0, 3), (1, 0), (1, 1), (1, 3), (2, 2)}
+    for row, sill in enumerate(sills):
+        for k, a in enumerate((-432.4, -429.6, -419.1, -416.3)):
+            # The door that people use stands here, on the street.
+            if row or k != 2:
+                window(a, sill, (row, k) in lit, row == 1)
+    window(-424.25, sills[0], True)
+    for y, wide_open in ((-17.8, True), (-11.4, False), (-4.12, True)):
+        loading(-424.25, y, 2.3, 2.9, wide_open)
+        if wide_open:
+            goods(-424.25, y, 1 if y < -10 else 0)
+    for a in (-431, -417.7):
+        steel_strip(part, a, 4.6, 5, {1, 2, 4} if a < -425 else {0, 3})
+    # The sign hangs over the street: a painted orange with two leaves, which needs no reading.
+    a, y = -421.0, -19.2
+    part.bar((a, y + 0.75, 0.2), (a, y + 0.75, 1.5), 0.06, 0.08, "harbor_iron")
+    part.bar((a, y + 0.1, 0.2), (a, y + 0.7, 0.95), 0.05, 0.05, "harbor_iron")
+    part.tube([(a - 0.05, y, 0.98), (a + 0.05, y, 0.98)], 0.56, "harbor_green", 24, smooth=False)
+    part.tube([(a - 0.07, y, 0.98), (a + 0.07, y, 0.98)], 0.49, "cream_paint", 24, smooth=False)
+    part.tube([(a - 0.09, y - 0.07, 0.98), (a + 0.09, y - 0.07, 0.98)], 0.29, "orange", 20, smooth=False)
+    for s in (-1, 1):
+        part.box((a, y + 0.29, 0.98 + s * 0.13), (0.18, 0.1, 0.24), "harbor_green")
+        part.rod((a, y + 0.5, 0.98 + s * 0.2), (a, y + 0.75, 0.98 + s * 0.2), 0.02, "harbor_iron")
+
+    # ---------------- towards the city: the great door of the line stays, and a door for carts stands under it
+    part.at(0, 0, z1)
+    columns = (-27.0, -23.25, -15.75, -12.0)
+    lit = {(0, 0), (0, 2), (1, 1), (1, 3), (2, 0)}
+    for row, sill in enumerate(sills):
+        for k, a in enumerate(columns):
+            if row < 2 or k in (0, 3):
+                window(a, sill if row < 2 else -10.6, (row, k) in lit, row == 1)
+    loading(-19.5, -17.8, 2.3, 2.9, True)
+    goods(-19.5, -17.8, 1)
+    loading(-19.5, -24, 3.2, 3.3, False, 0.15)
+    awning(part, -19.5, -20.0, 5.0, 1.5)
+    part.at()
+
+
+def fruit_box(part, at, seed):
+    """A crate of oranges on a sill high up, with only what shows from below."""
+    rng = random.Random(seed)
+    x, y, z = at
+    w, h, d = 0.86, 0.56, 0.56
+    for k in range(3):
+        up = y + 0.1 + k * 0.18
+        for s in (-1, 1):
+            part.box((x, up, z + s * d / 2), (w, 0.14, 0.03), "pine_board")
+            part.box((x + s * w / 2, up, z), (0.03, 0.14, d), "pine_board")
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            part.box((x + sx * w / 2, y + h / 2, z + sz * d / 2), (0.07, h, 0.07), "pine_board")
+    part.box((x, y + h - 0.12, z), (w - 0.05, 0.02, d - 0.05), "soot")
+    for i in range(5):
+        for k in range(3):
+            part.blob((x + (i - 2) * 0.16, y + h - 0.04 + rng.uniform(-0.02, 0.03), z + (k - 1) * 0.17), (0.085, 0.08, 0.085), "orange", rings=5, sides=8)
+    for _ in range(4):
+        leaflet(part, Vector((x + rng.uniform(-0.3, 0.3), y + h + 0.05, z + rng.uniform(-0.15, 0.15))), rng, 0.24)
+
+
+def steel_strip(part, a, wide, panes, lit):
+    """A length of the long steel window under the roof, as on the side that faces the city."""
+    y0, y1 = -3.35, -0.95
+    each = wide / panes
+    for i in range(panes):
+        part.box((a + (i - (panes - 1) / 2) * each, (y0 + y1) / 2, 0.03), (each, y1 - y0, 0.04), "window" if i in lit else "glass")
+    for i in range(panes + 1):
+        part.box((a - wide / 2 + i * each, (y0 + y1) / 2, 0.09), (0.11, y1 - y0, 0.12), "harbor_green")
+    for y in (y0, (y0 + y1) / 2 + 0.1, y1):
+        part.box((a, y, 0.09), (wide + 0.11, 0.13, 0.14), "harbor_green")
+
+
+def awning(part, a, y, wide, out):
+    """Striped canvas on two iron arms, with a short valance."""
+    drop, count = 0.55, 10
+    for i in range(count):
+        l, r = (a + (k / count - 0.5) * wide for k in (i, i + 1))
+        mat = "linen" if i % 2 else "canvas_ochre"
+        top = [(l, y, 0.16), (r, y, 0.16), (r, y - drop, out), (l, y - drop, out)]
+        hem = [(l, y - drop, out), (r, y - drop, out), (r, y - drop - 0.24, out + 0.02), (l, y - drop - 0.24, out + 0.02)]
+        for quad in (top, hem):
+            part.add(quad, [(3, 2, 1, 0)], mat)
+            part.add([(p[0], p[1] - 0.012, p[2] - 0.012) for p in quad], [(0, 1, 2, 3)], mat)
+    part.box((a, y + 0.03, 0.12), (wide + 0.1, 0.12, 0.18), "harbor_green")
+    part.rod((a - wide / 2, y - drop, out), (a + wide / 2, y - drop, out), 0.03, "harbor_iron")
+    for s in (-1, 1):
+        part.rod((a + s * wide / 2, y - drop, out), (a + s * wide / 2, y - 1.35, 0.05), 0.028, "harbor_iron")
+
+
+def arched(part, x, y, z, way, wide, high, pane, frame="frame"):
     """A steel window with a round head in a brick arch. It looks towards `way` along z."""
     r = wide / 2
     outline = [(-r, 0), *[(-r * math.cos(math.pi * i / 10), high - r + r * math.sin(math.pi * i / 10)) for i in range(11)], (r, 0)]
     part.add([(x + a, y + b, z + way * 0.03) for a, b in outline], [tuple(range(len(outline)))], pane)
-    part.tube([(x + a, y + b, z + way * 0.06) for a, b in outline], 0.06, "frame", 4, smooth=False)
+    part.tube([(x + a, y + b, z + way * 0.06) for a, b in outline], 0.06, frame, 4, smooth=False)
     for k in (-1, 0, 1):
-        part.box((x + k * wide / 4, y + high * 0.46, z + way * 0.07), (0.045, high * 0.92 - abs(k) * 0.12, 0.05), "frame")
+        part.box((x + k * wide / 4, y + high * 0.46, z + way * 0.07), (0.045, high * 0.92 - abs(k) * 0.12, 0.05), frame)
     for t in (0.26, 0.5, 0.72):
-        part.box((x, y + high * t, z + way * 0.07), (wide, 0.045, 0.05), "frame")
+        part.box((x, y + high * t, z + way * 0.07), (wide, 0.045, 0.05), frame)
     for i in range(13):
         a = math.pi * (i + 0.5) / 13
         c = Vector((x - (r + 0.19) * math.cos(a), y + high - r + (r + 0.19) * math.sin(a), z + way * 0.06))

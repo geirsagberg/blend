@@ -279,6 +279,7 @@ export const harbor: Place = {
     put("harbor-ferry", { x: 6.3, y: QUAY_TOP, z: -453.6, turn: -1.047 });
     for (const name of ["harbor-house", "harbor-ramp", "harbor-shore"]) put(name, { x: 0, y: 0, z: 0 });
     for (const [kind, x, z, turn, scale, up = 0] of CRATES) put(`harbor-crate-${kind}`, { x, y: ROOF + up, z, turn, scale });
+    workHouse(tools);
     for (const [x, z, scale] of BOLLARDS) put("harbor-bollard", { x, y: QUAY_TOP, z, turn: x, scale });
     layStones(tools);
     // Setts, in between the ones that stand close enough to be stones of their own. They also fill the joints between those.
@@ -318,6 +319,25 @@ export const harbor: Place = {
     stroll(new Vector3(40, QUAY_TOP, -449.8), new Vector3(11, QUAY_TOP, -449.8));
   },
 };
+
+/** What people use on the walls of the fruit house: the door on the street, the hoists, the lamps, and the goods that wait below. `works` in the model holds the rest. */
+function workHouse({ put, light }: Tools) {
+  const [west, city] = [-Math.PI / 2, 0];
+  put("entry-works-1", { x: x0 - 0.16, y: GROUND, z: -419.1, turn: west });
+  put("house-lamp", { x: x0, y: GROUND + 3.38, z: -419.1, turn: west });
+  light(x0 - 1, GROUND + 3.05, -419.1, 13, AMBER, 1.1);
+  for (const x of [-22.2, -16.8]) put("house-lamp", { x, y: GROUND + 3.5, z: z1, turn: city });
+  light(-19.5, GROUND + 3.1, z1 + 1.4, 14, AMBER, 1.1);
+  // One hoist over each row of doors: under the roof towards the basin, and over the open door towards the city.
+  put("mill-hoist", { x: x0, y: -4.12, z: -424.25, turn: west });
+  put("market-street-upper-hoist", { x: -19.5, y: -13.2, z: z1, turn: city });
+  // Shoots from the orchards hang down from the boxes under the windows.
+  for (const z of [-432, -429.9, -419.4, -416]) put("orchards-creeper", { x: x0 - 0.5, y: -16.1, z, turn: west });
+  for (const x of [-27.3, -23, -15.5, -12.3]) put("orchards-creeper", { x, y: -16.1, z: z1 + 0.5, turn: city });
+  // Crates on their way in and out, close to the wall.
+  for (const [kind, x, z, turn, scale, up = 0] of [[1, -23.2, z1 + 0.75, 0.05, 1], [2, -23.3, z1 + 0.75, -0.08, 1, 0.76], [2, -24.6, z1 + 0.7, 0.1, 1.05], [1, -15.6, z1 + 0.75, -0.06, 1], [2, x0 - 0.75, -416.3, 1.5, 1.1]]) put(`harbor-crate-${kind}`, { x, y: GROUND + up, z, turn, scale });
+  for (const z of [-420.2, -417.4]) put("hillside-homes-potted", { x: x0 - 0.55, y: GROUND, z, turn: z, scale: 1.3 });
+}
 
 function layStones(tools: Tools) {
   const { stone, paved, wall, coping, weed, UP } = mason(tools, 12);
@@ -371,14 +391,10 @@ function layStones(tools: Tools) {
     coping("granite", [ax - out[0] * 0.3, az - out[1] * 0.3], [bx - out[0] * 0.3, bz - out[1] * 0.3], QUAY_TOP + 0.03, 0.72, 0.34, far ? 1.9 : 0.92, ropes);
     weed([ax, az], [bx, bz], -25.3, out, Math.hypot(bx - ax, bz - az) * (far ? 0.7 : 2.4), 1);
   }
-  // The walls of the fruit house towards the streets, and the store on the shore.
+  // The walls of the store on the shore.
   const roll = random(1903);
   const blank = (story: Story, x: number, y: number, z: number, side: number, room: number, high: number, from = 0) =>
     tell(tools, { frame: matrixAt({ x, y, z, turn: (side * Math.PI) / 2 }), room, from, high, other: "brick_tan" }, story, roll);
-  blank("neighbor", x0, GROUND + 1.7, -424.25, 3, 5.4, 12);
-  blank("ties", x0, -11.6, -424.25, 3, 5.4, 6);
-  blank("openings", x0, GROUND + 1.7, -417.6, 3, 4.6, 10.5);
-  blank("crack", x0, -11.4, -430.8, 3, 4.6, 7);
   blank("openings", -90, QUAY_TOP + 1.6, -442, 1, 5, 6);
   blank("ties", -96.5, QUAY_TOP + 1.6, -446.5, 2, 9, 6);
   // The landing and the steps, whose far side runs down under sloping stones.
