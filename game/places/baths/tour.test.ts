@@ -55,3 +55,12 @@ test("Pim runs in from the lower city, swings under the glass, reaches the balco
   expect(p.grounded).toBe(true);
   expect(Math.abs(p.position.y - DECK)).toBeLessThan(0.4);
 });
+
+test("Pim can run up to the drying court from either lane", () => {
+  for (const [x, z, yaw] of [[61, -272, Math.PI], [50.8, -251, -Math.PI / 2]]) {
+    const p = createPlayer(new Vector3(x, -24, z));
+    while (p.time < 1.1) step(p, { ...still, move: { x: 0, y: 1 }, yaw });
+    expect(p.position.y).toBeCloseTo(STREET);
+    expect(p.grounded).toBe(true);
+  }
+});

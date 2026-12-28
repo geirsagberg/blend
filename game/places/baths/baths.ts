@@ -1,6 +1,6 @@
 // The baths: a swimming pool with a glass floor that spans the street like a bridge, between two stone bathhouses.
 import { Matrix4, Quaternion, Vector3 } from "three";
-import { AMBER, PALE, boxAt, random } from "../../world/place";
+import { AMBER, PALE, boxAt, matrixAt, random } from "../../world/place";
 import { GROUND, STREET } from "../../world/level";
 import { type Shape, leaning, part, solid } from "../../world/shapes";
 import { buildHouses } from "../../world/houses";
@@ -200,6 +200,16 @@ export const baths: Place = {
     // Broad steps go down from the walk to the street.
     for (let k = 1; k < 5; k++) box("limestone", 1.1 + (k - 1) * 0.5, 1.1 + k * 0.5, -0.2, 1.36 - k * 0.27, -40, SQUARE - 1.5);
     box("flagged", -44, -12, -2.2, 0, SQUARE - 0.5, 0);
+    // The drying court shares the bathhouse floor. Steps lead up from both lanes.
+    for (const [x, z, turn, width] of [[61, -266, Math.PI, 7], [56, -251, -Math.PI / 2, 5]]) {
+      const frame = matrixAt({ x, y: STREET, z, turn });
+      solids.push(leaning("stair", [[-width / 2, -2, -4], [width / 2, -2, -4]], [[-width / 2, 0, 0], [width / 2, 0, 0]], 0.4)(frame));
+      for (let k = 0; k < 10; k++) {
+        const high = 2 - 0.2 * k;
+        trim("limestone", part("", 0, high / 2 - 2, 0.2 + k * 0.4, width, high, 0.4)(frame));
+        for (const side of [-1, 1]) build("dressed", part("", side * (width / 2 + 0.2), high / 2 - 1.85, 0.2 + k * 0.4, 0.4, high + 0.3, 0.4)(frame));
+      }
+    }
     // The back rooms of the west bathhouse, under the same roof.
     box("dressed", -30, -16, 0, 11.1, -0.2, 9);
     // The west wing carries the railway's pier on its roof, and the east wing leans on the hill.
@@ -273,7 +283,7 @@ export const baths: Place = {
     // Bathers leave their clogs by the door, rinse the street off their feet at the tap, and dry their towels in the court.
     put("baths-clogs", { x: X - 10.5, y: STREET, z: Z + 7.55, turn: Math.PI / 2 });
     put("baths-tap", { x: X - 9.2, y: STREET, z: Z - SQUARE - 0.05, turn: Math.PI });
-    for (const [x, n, turn] of [[-15.9, -10.1, 0.08], [-23.6, -9.9, -0.05]] as const) put("baths-towels", { x: X + x, y: STREET, z: Z - n, turn });
+    for (const [x, n, turn] of [[-15.9, -10.1, 0.08], [-23.6, -9.9, -0.05], [-42.3, -3, 1.4], [-33.1, -1.4, -0.1]] as const) put("baths-towels", { x: X + x, y: STREET, z: Z - n, turn });
     put("baths-hamper", { x: X - 18.2, y: STREET, z: Z + 9.2, turn: 0.2 });
     // The roof of the changing rooms is where they lie in the sun afterwards, with a view of the sea.
     for (const [x, n, turn, blue] of [[-11, 19.4, 2.9, 0], [-11.1, 20.8, 3.05, 1], [-11, 23.6, 3.2, 1], [-11.2, 25.1, 3.35, 0], [-13.4, 26.6, 2.7, 0], [14.1, 12.2, 3.5, 1], [14.2, 13.7, 3.3, 0], [14, 18.4, 3.1, 0]] as const) {
