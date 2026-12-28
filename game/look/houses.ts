@@ -86,22 +86,38 @@ export const HOUSE_WALL = /* glsl */ `
   float side = floor(right.x + .5) + 3. * floor(right.z + .5);
   // The wall itself: sooty bricks, darker towards the ground where the damp climbs, on a base of dressed stone.
   float soot = patches;
-  vec3 brick = bricks(vHouse.z) * tone * mix(.85, 1.75, soot) * mix(.7, 1., smoothstep(0., 6., f.y));
+  // The picture of the bricks comes back every 1.6 m. Here every brick gets a tone of its own, and each sixth course shows the short ends, some burnt dark in the kiln.
+  vec2 laid_ = vec2(along, vSpot.y) / uTile; float course_ = floor(laid_.y * 14. + .1), odd_ = mod(course_, 2.), show_ = smoothstep(.09, .03, soft);
+  float ends_ = step(5., mod(course_, 6.)), cell_ = (laid_.x - .09 - .1 * odd_) * mix(5., 10., ends_);
+  float each_ = hash(vec3(floor(cell_), course_, seed * 61. + side)), mortar_ = smoothstep(-.02, .10, tone.g - tone.r + .04) * show_;
+  vec3 laidTone = tone * mix(1., mix(.68, 1.30, each_) * mix(1., mix(.45, 1., step(.42, fract(each_ * 7.))), ends_), show_ * (1. - mortar_));
+  // Damp from the ground and leaks from the gutter eat the lime out of the joints. Where that got bad they were filled again, brick by brick, with pale new mortar.
+  vec2 block_ = vec2(floor(cell_) / mix(5., 10., ends_), course_ / 14.) * uTile;
+  float eaten_ = noise(vec3(block_ * vec2(.42, .55), seed * 90.)) * .7 + noise(vec3(block_ * 1.7, seed * 40.)) * .3 - .03 + .15 * smoothstep(4., 1., f.y) + .13 * smoothstep(3., .5, high - f.y);
+  float filled_ = smoothstep(.635, .655, eaten_), hollow_ = smoothstep(.40, .56, eaten_) * (1. - filled_);
+  laidTone = mix(laidTone, mix(vec3(1.), vec3(1.75, 1.66, 1.48), filled_) * mix(1., .38, hollow_) * laidTone, mortar_);
+  vec3 brick = bricks(vHouse.z) * laidTone * mix(.85, 1.75, soot) * mix(.7, 1., smoothstep(0., 6., f.y));
   // Rain blackens pale bricks. On dark ones it leaves a dull gray film.
   float washed = smoothstep(.5, .8, weathering);
-  brick = dot(bricks(vHouse.z), vec3(.33)) > .05 ? brick * mix(vec3(1.), vec3(.5, .49, .47), washed * .7) : mix(brick, vec3(.105, .102, .096) * tone, washed * .5);
-  vec3 stone = vec3(.115, .112, .103) * mix(.7, 1.4, soot) * mix(1., tone.g, .5);
+  brick = dot(bricks(vHouse.z), vec3(.33)) > .05 ? brick * mix(vec3(1.), vec3(.5, .49, .47), washed * .7) : mix(brick, vec3(.105, .102, .096) * laidTone, washed * .5);
+  // Stone, paint and iron have a grain of their own. \`bricked\` says how much of the brick pattern shows at a spot.
+  float grain_ = soft < .06 ? noise(vSpot * 8.) * .45 + noise(vSpot * 24.) * .3 + noise(vSpot * 67.) * .25 : .5, bricked = 1.;
+  vec3 stone = vec3(.115, .112, .103) * mix(.7, 1.4, soot) * (.62 + .76 * grain_);
   float bay = ${lookup("wide")}, base = ${lookup("ground")};
   float plinth = style == 3 ? 1.1 : style == 1 && fract(seed * 5.) < .6 ? base : 1.4;
   if (style > 4) plinth = -1.;
   vec2 block = vec2(f.x + step(1., mod(f.y / .55, 2.)) * .6, f.y), joint = abs(fract(block / vec2(1.2, .55)) - .5) * vec2(1.2, .55);
   float joints = smoothstep(.035 + soft, .01, min(.6 - joint.x, .275 - joint.y)) * smoothstep(.3, .05, soft);
-  vec3 wall = mix(brick, stone * (1. - .55 * joints), step(f.y, plinth));
+  float footed_ = step(f.y, plinth); vec2 inBlock_ = fract(block / vec2(1.2, .55)) - .5, edge_ = vec2(.6, .275) - abs(inBlock_) * vec2(1.2, .55);
+  vec3 wall = mix(brick, stone * mix(.8, 1.2, hash(vec3(floor(block / vec2(1.2, .55)), seed * 23.))) * (1. - .55 * joints), footed_);
+  bricked -= footed_;
+  // Each block is dressed to a sloping edge, and rougher in the middle.
+  vec2 dressed_ = footed_ * sign(inBlock_) * smoothstep(vec2(.07), vec2(.015), edge_) * .7 * smoothstep(.12, .03, soft);
 
   // Which bay and which floor this is, and what opening it has.
   float margin = style > 4 ? 0. : ${CORNER.toFixed(2)}, count = style > 4 ? 1. : max(1., floor((wide - 2. * margin) / bay + .3)), each = (wide - 2. * margin) / count;
   float column = clamp(floor((f.x - margin) / each), 0., count - 1.), x = f.x - margin - (column + .5) * each;
-  bool ground = f.y < base && style < 5;
+  bool ground = f.y < base && style < 5; float each0_ = each;
   float stair = floor(fract(seed * 23. + side * .37) * count);
   bool onStair = style == 1 && column == stair && mod(side + 4., 4.) < 2. && !ground && count > 2.;
   float rise = f.y - base - (onStair ? 1.6 : 0.), storey = ground ? 0. : 1. + floor(rise / 3.2), foot = ground ? 0. : base + (onStair ? 1.6 : 0.) + (storey - 1.) * 3.2;
@@ -191,6 +207,20 @@ export const HOUSE_WALL = /* glsl */ `
       roughHere -= .3 * run_ * smoothstep(.6, .3, thread_);
       wall = mix(wall, vec3(.040, .056, .022), run_ * .65 * smoothstep(.45, .7, thread_));
     }
+    // Where a wall began to lean, rods through one of its floors pull it back. Iron plates outside hold their ends, and rust.
+    if (style > 0 && count > 1. && fract(own_ * 173.) < .55) {
+      vec2 at_ = vec2(f.x - margin - (column + .5 + .3 * (fract(own_ * 41.) - .5)) * each0_, f.y - base - 3.2 * floor(1. + fract(own_ * 613.) * max(1., topStorey - 1.)) - .12);
+      if (abs(at_.x) < .5 && at_.y < .5 && at_.y > -2.2 && hash(vec3(column, own_, 8.)) < .75 && hole > .1) {
+        float r_ = length(at_), plate_ = smoothstep(.21 + soft, .21 - soft, r_), nut_ = smoothstep(.05 + soft, .05 - soft, r_), web_ = smoothstep(.03 + soft, .02, min(abs(at_.x), abs(at_.y))) * plate_;
+        float thread_ = noise(vec3(f.x * 19., f.y * .6, seed * 50.));
+        float run_ = step(at_.y, 0.) * smoothstep(.20, .10, abs(at_.x)) * smoothstep(1.7 * thread_ + .3, .1, -at_.y) * smoothstep(.25, .6, thread_);
+        wall = mix(wall, vec3(.075, .034, .016) * (.5 + grain_), .75 * run_ * (1. - plate_));
+        wall *= 1. - .6 * smoothstep(.30, .20, length(at_ + vec2(0., .04))) * (1. - plate_);
+        wall = mix(wall, mix(vec3(.022, .020, .020), vec3(.085, .040, .020), smoothstep(.45, .7, grain_)) * (1. + .5 * max(web_, nut_)), plate_);
+        bricked *= 1. - plate_; dressed_ += plate_ * smoothstep(.09, .02, soft) * (at_ / max(r_, .01)) * (smoothstep(.16, .21, r_) + .5 * smoothstep(.03, .05, r_) * smoothstep(.08, .05, r_));
+        roughHere = mix(roughHere, .6, plate_);
+      }
+    }
     // Smoke and steam from the workshops blacken the wall over their windows.
     if (ground && works && lit > .5) {
       float plume_ = noise(vec3(f.x * 2.1, f.y * .7, seed * 60.)) * .6 + noise(vec3(f.x * 7., f.y * 1.6, 4.)) * .4;
@@ -200,11 +230,17 @@ export const HOUSE_WALL = /* glsl */ `
   float inside = smoothstep(soft, -soft, hole);
   // Dressed stone around it, bright where rain runs off the sill, and a stain under that.
   float trim_ = style == 6 ? 0. : smoothstep(.17 + soft, .17 - soft, hole) * (style == 2 || sealed ? .35 : 1.);
-  wall = mix(wall, stone * 1.25, trim_ * step(y, o.y + tall));
+  if (trim_ > 0. && o.x > .05) {
+    // It is built of blocks, one long and one short up the sides, and wedges around an arch.
+    float middle_ = o.w > 50. ? 99. : o.z - o.w, up_ = y > middle_ ? atan(y - middle_, abs(x)) * (o.x + .1) / .31 : (y - o.y) / .31, across_ = y > o.z && o.w > 50. ? x / .5 : up_;
+    float gap_ = abs(fract(across_ + .5) - .5) * .31;
+    wall = mix(wall, stone * 1.25 * mix(.82, 1.18, hash(vec3(floor(across_ + .5), sign(x), h * 31.))) * (1. - .5 * smoothstep(.014 + soft, .004, gap_) * smoothstep(.12, .03, soft)), trim_ * step(y, o.y + tall));
+    bricked *= 1. - trim_ * step(y, o.y + tall);
+  }
   float sill = 0.;
   if (o.x > .05 && style < 5) {
     sill = smoothstep(soft, -soft, max(abs(y - o.y + .09) - .08, abs(x) - o.x - .24)) * step(.1, o.y);
-    wall = mix(wall, stone * 2.1, sill);
+    wall = mix(wall, stone * 2.1, sill); bricked *= 1. - sill;
     // Rain leaves the sill at its two ends and carries the soot down in threads. Between them it only drips.
     float under_ = o.y - .17 - y, ends_ = exp(-9. * abs(abs(x) - o.x - .17)), thread_ = noise(vec3(f.x * 13., y * .5, seed * 40.)) * .6 + noise(vec3(f.x * 37., y * .9, seed * 9.)) * .4;
     float long_ = mix(.5, 2.1, ends_) * (.5 + thread_);
@@ -219,6 +255,8 @@ export const HOUSE_WALL = /* glsl */ `
     glowColor = wall * warm_;
     glowing = catch_ * (1. - inside);
   }
+  dressed_ += (1. - bricked) * .35 * (vec2(noise(vSpot * 21.), noise(vSpot * 21. + 7.)) - .5) * smoothstep(.05, .015, soft);
+  bumpN = normalize(flatN + (bumpN - flatN) * bricked * (1. + .5 * hollow_ * mortar_) + right * dressed_.x + vec3(0., dressed_.y, 0.));
   if (hole < soft) {
     // Look into the opening: the brick beside it first, then the glass or the boards at its back.
     float deep = style == 6 ? .1 : sealed ? .1 : .26; vec2 q = vec2(x, y) - slant * deep;
@@ -233,8 +271,11 @@ export const HOUSE_WALL = /* glsl */ `
     else if (planks) {
       float plank = smoothstep(.015 + soft, 0., abs(fract(q.x / .24 + .5) - .5) * .24);
       vec3 dye = fract(seed * 29.) < .65 ? vec3(.040, .092, .076) : vec3(.098, .062, .038);
-      behind = dye * tone * (1. - .6 * plank) * shade_;
+      // Paint that has flaked down to the gray wood, most of all low on the boards.
+      float board_ = floor(q.x / .24 + .5), flaked_ = smoothstep(.56, .66, noise(vec3(q.x * 21., q.y * 3.1, h * 9.)) * .6 + noise(vec3(q.x * 60., q.y * 9., 3.)) * .3 + .16 * smoothstep(1.2, .0, q.y - o.y));
+      behind = mix(dye * mix(.75, 1.2, hash(vec3(board_, h * 90., 4.))), vec3(.105, .092, .076) * (.6 + .8 * noise(vec3(q.x * 90., q.y * 5., 1.))), flaked_) * (1. - .6 * plank) * shade_;
       behind = mix(behind, dye * 2.2, smoothstep(.07, .05, abs(q.y - 1.1)));
+      bumpN = normalize(mix(bumpN, flatN, inside * glass));
     } else {
       behind = mix(style == 6 ? vec3(.030, .036, .040) : vec3(.012, .015, .018), vec3(.030, .032, .033), bar);
       vec3 flame = works ? vec3(1., .40, .085) : mix(vec3(1., .34, .05), vec3(1., .46, .10), fract(h * 57.));
