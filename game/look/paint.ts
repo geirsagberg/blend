@@ -280,14 +280,14 @@ const LEAVES = /* glsl */ `
     bool twig7 = across7 < .034;
   #else
     vec2 sprig = vec2(vCloth.x * 2. - 1., 1. - vCloth.y);
-    float own7 = 0., bend7 = .5;
+    float own7 = 0., bend7 = .5, shoot7 = vOne;
     bool twig7 = false;
   #endif
   float side7 = sign(sprig.x), x7 = abs(sprig.x);
   float row7 = sprig.y * 5. - x7 * (.5 + .7 * bend7 - .18 * x7) + .3 * (bend7 - .23) * side7;
   float seed7 = hash(vec3(floor(row7), side7 + own7, vOne));
   float u7 = x7 / (.6 + .4 * seed7), v7 = fract(row7) - .5;
-  float width7 = seed7 < .14 ? 0. : 4. * u7 * (1. - u7) * (.31 + .18 * seed7);
+  float width7 = seed7 < .14 ? 0. : 4. * u7 * (1. - u7) * (.31 + .18 * seed7) * mix(.76, 1.24, fract(shoot7 * 41.));
   bool stem7 = twig7 || x7 < .024 * (1.25 - sprig.y);
 `;
 const digits = (...all: number[]) => all.map((n) => n.toFixed(3)).join(", ");
@@ -608,7 +608,9 @@ ${LEAVES}  #ifndef NO_DISCARD
   sprig.y = min(1., sprig.y);
   float vein7 = abs(fract(u7 * 7. - abs(v7) * 1.5) - .5);
   float rib7 = smoothstep(.044, .005, abs(v7)) + .38 * smoothstep(.09, .01, vein7);
-  diffuseColor.rgb *= mix(vec3(.58, .71, .64), vec3(1.58, 1.32, .78), seed7) * (.55 + .6 * sprig.y);
+  // A young sprig is light and yellow, an old one dark and green. All of them lie in shade close to the branch.
+  float young7 = fract(shoot7 * 71.); young7 *= young7;
+  diffuseColor.rgb *= mix(vec3(.58, .71, .64), vec3(1.58, 1.32, .78), mix(seed7, young7, .6)) * mix(vec3(.62, .84, .66), vec3(1.42, 1.32, 1.), young7) * (.32 + 1.16 * sprig.y);
   diffuseColor.rgb *= stem7 ? .48 : .88 + .45 * rib7 + .36 * abs(v7);
   diffuseColor.rgb *= .72 + .52 * noise(vWorld * 1.7);
   bumpN = normalize(flatN + vec3(side7 * v7, .25, v7));
