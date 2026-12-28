@@ -12,12 +12,16 @@ let told = false;
 
 const reportsIn = async (folder: string) => (await readdir(folder).catch(() => [])).filter((name) => name.startsWith("20")).sort();
 
+export function fromHere(request: Request, server: Server<unknown>) {
+  const from = server.requestIP(request)?.address ?? "";
+  return request.headers.get("sec-fetch-site") === "same-origin" && ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(from);
+}
+
 /** Keeps a report for the batch, or sends it together with the batch. A form without a report sends the batch alone. Answers how many are
  * in the batch and whether an agent has been told, and so does a GET. Agents act on what a report says, so only the game itself may send one: from this machine, or through
  * the private network's proxy on it. */
 export async function keepReport(request: Request, server: Server<unknown>) {
-  const from = server.requestIP(request)?.address ?? "";
-  if (request.headers.get("sec-fetch-site") !== "same-origin" || !["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(from)) return new Response(null, { status: 403 });
+  if (!fromHere(request, server)) return new Response(null, { status: 403 });
   if (request.method !== "POST") return Response.json({ batch: (await reportsIn(BATCH)).length, told });
   const form = await request.formData();
   const waiting = await reportsIn(FOLDER);

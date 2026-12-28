@@ -4,6 +4,8 @@ import capture from "./capture/capture.html";
 import compare from "./compare/index.html";
 import index from "./index.html";
 import map from "./map/index.html";
+import quality from "./quality/index.html";
+import { picture, table } from "./quality/server";
 import { keepReport } from "./reports";
 
 const asset = (folder: string, name: string) => new Response(Bun.file(join(import.meta.dir, "..", folder, name.replace(/[^\w.-]/g, ""))));
@@ -19,6 +21,9 @@ export const serve = (port: number, more: Record<string, (request: Request, serv
       "/capture": capture,
       "/map/": map,
       "/compare/": compare,
+      "/quality/": quality,
+      "/quality/table": table,
+      "/quality/pictures/:name": (request) => picture(request.params.name),
       "/concepts/*": (request) => {
         const path = decodeURIComponent(new URL(request.url).pathname);
         return path.endsWith(".webp") && !path.includes("..") ? new Response(Bun.file(join(import.meta.dir, "..", path))) : new Response(null, { status: 404 });
