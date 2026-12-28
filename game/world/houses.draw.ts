@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { paint } from "../look/paint";
-import { type Front, dressing, fronts, props, slopes } from "./houses";
+import { type Front, dressing, fronts, leads, props, slopes } from "./houses";
 import { boxGeometry, load } from "./models";
 
 /** What shapes the skyline. The rest is too small to see from afar, or to cast a shadow that anyone notices. */
@@ -58,7 +58,7 @@ async function drawParts() {
       if (!(node instanceof THREE.Mesh)) return;
       const made = (node.material as THREE.Material).name;
       const geometry = (node.geometry as THREE.BufferGeometry).clone().applyMatrix4(place.clone().multiply(node.matrixWorld));
-      add(made === "brick" || made.startsWith("door_") ? bricks : made, kind.startsWith("entry-") ? "entry" : BIG.has(kind) ? "big" : kind.startsWith("yard-") ? "yard" : "small", place.elements[12], place.elements[14], geometry);
+      add(bricks && (made === "brick" || made.startsWith("door_")) ? bricks : made, kind.startsWith("entry-") ? "entry" : BIG.has(kind) ? "big" : kind.startsWith("yard-") ? "yard" : "small", place.elements[12], place.elements[14], geometry);
     });
   }
   for (const box of dressing) add(box.surface, "small", box.center.x, box.center.z, boxGeometry(box));
@@ -83,7 +83,7 @@ export async function drawHouses() {
   const parts = await drawParts();
   const squares = parts.map(({ part, size }) => ({ part, size, bounds: part.geometry.boundingBox! }));
   return {
-    world: [walls, mesh(slopes, "slates"), ...parts.map(({ part }) => part)],
+    world: [walls, mesh(slopes, "slates"), mesh(leads.map(({ corners }) => corners), "leads", (geometry) => geometry.setAttribute("uv", new THREE.Float32BufferAttribute(leads.flatMap(({ at }) => at.flat()), 2))), ...parts.map(({ part }) => part)],
     update(eye: THREE.Vector3) {
       for (const { part, size, bounds } of squares) {
         const gap = bounds.distanceToPoint(eye);

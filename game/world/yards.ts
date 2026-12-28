@@ -170,7 +170,7 @@ function longHouse(tools: Tools, put: (name: string, place: Matrix4) => void) {
   // ---------------------------------------------------------------- the roof
   const [x, long] = [(west + east) / 2, east - west];
   tools.solid.push(boxAt(x, top + 0.12, z, long - 0.4, 0.3, deep - 0.4, "slates"));
-  leadRoof(matrixAt({ x, y: top, z }), long, deep, 0.12, tools.trim);
+  leadRoof(matrixAt({ x, y: top, z }), long, deep, 0.12);
   for (const s of [-1, 1]) dressing.push(boxAt(x + s * (long / 2 - CORNER - 0.15), top + 0.06, z + s * (deep / 2 + 0.34), 0.18, top + 0.06 - GROUND, 0.18, "lead"));
   const wall = (box: Box) => {
     build(bricks, box);
@@ -186,7 +186,7 @@ function longHouse(tools: Tools, put: (name: string, place: Matrix4) => void) {
   stand("house-tank", -66, -394, 0, 1.8);
   stand(`house-chimney-row/${bricks}`, -31, -397.5, 0, 1.8);
   vents.push({ at: new Vector3(-31, top + 6, -397.5), size: 4.5, rise: 9 });
-  for (const [px, pz] of [[-4.5, -396], [9, -396], [-52, -397], [-22.5, -391.5]]) stand("house-skylight", px, pz, Math.PI / 2, 1.6);
+  for (const [px, pz] of [[-4.5, -396], [9, -396], [-52, -397], [-22.5, -391.5]]) stand("house-skylight-lit", px, pz, Math.PI / 2, 1.6);
   stand(`house-hut/${bricks}`, 11.8, -400, Math.PI);
   stand(`house-chimney/${bricks}`, 4, -401.6);
   for (const [px, pz] of [[-12, -399.5], [-41, -392], [-67, -400]]) stand("house-vent", px, pz);

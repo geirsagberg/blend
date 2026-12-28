@@ -5,7 +5,7 @@ import { AIR, LAMPS, noiseGrid } from "./air";
 import { WEAR } from "./wear";
 import { FLOORS, ROOFS } from "./roofs";
 import { SEA } from "./sea";
-import { HOUSE_HEAD, HOUSE_VERTEX, HOUSE_WALL, SLATES } from "./houses";
+import { HOUSE_HEAD, HOUSE_VERTEX, HOUSE_WALL, LEADS, ROOFLIGHT, SLATES } from "./houses";
 import { SURFACES } from "./surfaces";
 import { MOUTHS, WATER } from "../world/level";
 
@@ -152,12 +152,13 @@ in vec3 vCrown;
 #endif
 uniform sampler2D uMap, uRelief, uRustMap, uCityLight, uWear;
 /** Whether the map of wear covers a spot. */
-bool charted(vec3 p) { return all(lessThan(abs((p.xz - vec2(${WEAR.x}.0, ${WEAR.z}.0)) / vec2(${WEAR.wide}.0, ${WEAR.deep}.0) - .5), vec2(.5))) && (p.y < -19. || p.y > ${WEAR.upper}.0); }
+bool charted(vec3 p) { return all(lessThan(abs((p.xz - vec2(${WEAR.x}.0, ${WEAR.z}.0)) / vec2(${WEAR.wide}.0, ${WEAR.deep}.0) - .5), vec2(.5))) && (KIND == 41 || p.y < -19. || p.y > ${WEAR.upper}.0); }
 vec4 wearAt(vec3 p, vec2 dx, vec2 dz) {
   vec2 span = vec2(${WEAR.wide}.0, ${WEAR.deep}.0);
   vec2 uv = (p.xz - vec2(${WEAR.x}.0, ${WEAR.z}.0)) / span;
   if (!charted(p)) return vec4(0.);
-  uv.x = (uv.x + step(${WEAR.upper}.0, p.y)) * .5;
+  // The roofs of the lower city lie in the half of its streets, whatever their height, since no street runs under them.
+  uv.x = (uv.x + (KIND == 41 ? 0. : step(${WEAR.upper}.0, p.y))) * .5;
   span.x *= 2.;
   return textureGrad(uWear, uv, dx / span, dz / span);
 }
@@ -432,6 +433,9 @@ float falling = uRain * (1. - roof), wetness = max(uWet * (1. - .85 * roof), uSo
   diffuseColor.rgb = mix(diffuseColor.rgb, rust, gone); roughHere = mix(roughHere, .88, gone); metalHere *= 1. - gone;
 #endif
 
+#if KIND == 41
+${LEADS}
+#endif
 vec2 wearDx = dFdx(vWorld.xz), wearDz = dFdy(vWorld.xz);
 #if defined(TRODDEN) || KIND == 28
   float underfoot = smoothstep(.6, .8, flatN.y) * smoothstep(84., 48., away_);
@@ -439,7 +443,7 @@ vec2 wearDx = dFdx(vWorld.xz), wearDz = dFdy(vWorld.xz);
   float pool = 0., dull = 0.;
   if (underfoot > 0.) {
     vec2 g_ = vWorld.xz; float soft_ = .004 + away_ * .0012;
-    bool below_ = vWorld.y < 0.;
+    bool below_ = KIND == 41 || vWorld.y < 0.;
     wear = wearAt(vWorld, wearDx, wearDz);
     float grit = away_ > 30. || max(wear.r, wear.a) < .05 ? .5 : noise(vec3(g_ * 47., 4.)) * .5 + noise(vec3(g_ * 113., 2.)) * .5;
     float edge = max(max(wear.r, wear.g), max(wear.b, wear.a)) < .004 ? 0. : noise(vec3(g_ * 3.2, 7.)) * .6 + noise(vec3(g_ * 17., 4.)) * .4 - .5;
@@ -964,6 +968,8 @@ ${LEAVES}  #ifndef NO_DISCARD
 ${HOUSE_WALL}
 #elif KIND == 26
 ${SLATES}
+#elif KIND == 42
+${ROOFLIGHT}
 #elif KIND == 32 // the skin of a train: dust from below, soot from above, and a film that rain has drawn into lines
   float high32 = vSpot.y, dust32 = fbm(vSpot * vec3(2.6, 1.1, .55)), film32 = noise(vec3(along * 9., vSpot.y * .5, 3.)) * .6 + noise(vec3(along * 31., vSpot.y * 1.3, 8.)) * .4;
   float low32 = smoothstep(1.75, .7, high32 + (dust32 - .5) * 1.3) * upright, top32 = smoothstep(.55, .95, flatN.y) * smoothstep(3., 3.4, high32);
@@ -1377,7 +1383,7 @@ export function texture(name: string, colors: boolean) {
 }
 export const texturesLoaded = () => Promise.all(loading);
 
-const KINDS = { room: 1, facade: 2, petal: 3, pitch: 4, harlequin: 6, leaf: 7, pool: 8, hall: 9, net: 10, mark: 11, stucco: 12, blocks: 13, parlor: 14, sand: 15, lamplit: 16, swell: 17, wet: 18, citrusLeaf: 19, amberGlass: 19, slope: 20, canopy: 21, house: 25, slates: 26, paved: 27, formed: 28, wires: 29, sea: 30, baked: 31, coach: 32, cells: 33, canvas: 34, stones: 35, earth: 36, rill: 37, felt: 38, deck: 39, thicket: 40 };
+const KINDS = { room: 1, facade: 2, petal: 3, pitch: 4, harlequin: 6, leaf: 7, pool: 8, hall: 9, net: 10, mark: 11, stucco: 12, blocks: 13, parlor: 14, sand: 15, lamplit: 16, swell: 17, wet: 18, citrusLeaf: 19, amberGlass: 19, slope: 20, canopy: 21, house: 25, slates: 26, paved: 27, formed: 28, wires: 29, sea: 30, baked: 31, coach: 32, cells: 33, canvas: 34, stones: 35, earth: 36, rill: 37, felt: 38, deck: 39, thicket: 40, leads: 41, rooflight: 42 };
 /** Kinds that are drawn after the rest: those with holes, and the hillsides, which the city and the woods hide most of. */
 const LATE = new Set(["leaf", "net", "wires", "mark", "swell", "sea", "canopy", "slope", "rill"]);
 /** Pom's face is glazed, though the model calls it cream like cloth. */
@@ -1530,7 +1536,7 @@ export function paint(name: string, options: Options = {}) {
     ...(rust && { RUSTS: "" }),
     ...(map && ["ashlar", "boards", "brick", "concrete", "render", "peeling", "slabs", "paving"].includes(map) && { MASONRY: "" }),
     ...(map === "cliff" && { ROCKY: "" }),
-    ...((name === "glazed" || kind === "baked" || kind === "harlequin" || kind === "petal" || kind === "leaf" || kind === "hall" || kind === "mark" || kind === "lamplit" || kind === "slope" || kind === "parlor" || kind === "wet" || kind === "swell" || kind === "citrusLeaf" || kind === "amberGlass" || laid) && { USE_UV_: "" }),
+    ...((name === "glazed" || kind === "baked" || kind === "harlequin" || kind === "petal" || kind === "leaf" || kind === "hall" || kind === "mark" || kind === "lamplit" || kind === "slope" || kind === "parlor" || kind === "wet" || kind === "swell" || kind === "citrusLeaf" || kind === "amberGlass" || kind === "leads" || kind === "rooflight" || laid) && { USE_UV_: "" }),
     ...((options.held || options.rides || options.flaps || options.own || options.bones) && { OWN_SPACE: "" }),
     ...(kind === "amberGlass" && { GLASS: "" }),
     ...(options.held && { HELD: "" }),

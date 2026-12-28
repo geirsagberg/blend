@@ -2,7 +2,8 @@
 import { CatmullRomCurve3, DataTexture, LinearFilter, MathUtils, Vector3 } from "three";
 import { quayCarts } from "../places/harbor/harbor";
 import type { Tools } from "../world/city";
-import { dressing, props } from "../world/houses";
+import { CORNER } from "./houses";
+import { dressing, props, roofs } from "../world/houses";
 import { GROUND, STREET, route } from "../world/level";
 import { GRATE, noise } from "../world/place";
 import { lanes } from "../world/streets";
@@ -265,6 +266,25 @@ export function buildWear({ solid, marks, spots, vents, rounds }: Tools) {
       const span = name.startsWith("market") ? 3 : 2;
       stroke(WATER, at(-span, 0).setY(GROUND), at(span, 0), .67, 163);
     }
+  }
+
+  // On a lead roof rain runs to the long edges, and along them to a scupper, where silt and leaves are caught. People keep to the
+  // same ways from the door, and smoke comes down in the lee of the chimneys. No street runs under a house, so its roof takes the place on the map.
+  for (const { frame, wide: long, deep: across, walks, smoke, wet } of roofs) {
+    const at = (x: number, z: number) => new Vector3(x, 0, z).applyMatrix4(frame).setY(GROUND);
+    const down = ({ x, z }: Vector3) => new Vector3(x, GROUND, z);
+    for (const s of [-1, 1]) {
+      const edge = s * (across / 2 - .5), drain = s * (long / 2 - CORNER - .15), count = Math.ceil(long / 1.1);
+      for (let i = 0; i < count; i++) {
+        const [a, b] = [i, i + 1].map((k) => (k / count - .5) * (long - .8));
+        const p = at(a, edge), near = Math.exp(-Math.abs(a - drain) / 2.6), load = noise(p.x * .37, p.z * .37);
+        stroke(SILT, p, at(b, edge), .25 + .35 * load + .45 * near, 90 * load + 160 * near);
+        stroke(WATER, p, at(b, edge), .5 + .3 * load + .5 * near, 100 + 60 * load + 90 * near);
+      }
+    }
+    for (const [a, b] of walks) stroke(FEET, down(a), down(b), .62, 215);
+    for (const from of smoke) stroke(WORK, down(from), down(from).addScaledVector(LEE, 2.4), 1.25, 215);
+    for (const spot of wet) { stroke(WATER, down(spot), down(spot), 1.3, 240); stroke(SILT, down(spot), down(spot), .9, 130); }
   }
 
   const texture = new DataTexture(data, w * 2, h);

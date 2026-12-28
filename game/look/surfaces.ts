@@ -211,6 +211,11 @@ export const COMMON: Record<string, Surface> = {
   stone_house: { map: "ashlar", tile: 2.2, color: "#5a5850", rough: 0.6, stain: 0.8 },
   house_coping: { map: "concrete", tile: 1.7, color: "#777469", rough: 0.5, stain: 0.6 },
   lead: { map: "paint", tile: 1.8, color: "#4a4f55", rough: 0.38, metal: 0.4, stain: 0.4 },
+  /** Sheets of lead on a level roof, with the wear of whoever works there. */
+  leads: { map: "concrete", tile: 2.3, color: "#6b6f73", rough: 0.5, metal: 0.3, bump: 0.35, trodden: true, kind: "leads" },
+  /** Glass over a room with its lamps on, and over one that is dark. */
+  rooflight: { color: "#14181a", rough: 0.1, glow: 1, kind: "rooflight" },
+  rooflight_dark: { color: "#14181a", rough: 0.1, glow: 0.05, kind: "rooflight" },
   skylight: { color: "#d07f28", rough: 0.15, glow: 0.7 },
   /** Chimney pots, black with soot at the top. */
   clay: { map: "render", tile: 0.9, color: "#6d4231", rough: 0.85, bump: 1.4, stain: 1 },

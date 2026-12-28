@@ -17,6 +17,8 @@ PALETTE |= {
     "iron": "#23272b",
     "skylight": "#d98a35",
     "night": "#10181b",
+    "rooflight": "#1a1f20",
+    "rooflight_dark": "#1a1f20",
     "glazed": "#9b968a",
     "collar": "#b98232",
 }
@@ -110,21 +112,21 @@ def flue():
     return part.build()
 
 
-def skylight():
-    """A ridge of glass on a low curb, 2 m by 3.2 m. A pane or two on each side is lit."""
+def skylight(glass):
+    """A ridge of glass on a low curb, 2 m by 3.2 m, over a room that has its lamps on or off."""
     part = Part("house_skylight")
     part.box((0, 0, 0.2), (2.0, 3.2, 0.44), "lead")
     for s in (-1, 1):
-        for k in range(4):
-            y0, y1 = -1.55 + k * 0.775, -1.55 + (k + 1) * 0.775
-            corners = [(s * 0.95, y0, 0.42), (s * 0.95, y1, 0.42), (0, y1, 1.0), (0, y0, 1.0)]
-            part.add(corners, [(0, 1, 2, 3) if s > 0 else (3, 2, 1, 0)], "skylight" if k == (1 if s > 0 else 2) else "night")
+        # One unit of UV is one pane, counted from the curb. The export turns the second one over.
+        corners = [(s * 0.95, -1.55, 0.42), (s * 0.95, 1.55, 0.42), (0, 1.55, 1.0), (0, -1.55, 1.0)]
+        part.add(corners, [(0, 1, 2, 3) if s > 0 else (3, 2, 1, 0)], glass, uvs=[(9 * s, 1), (9 * s + 8, 1), (9 * s + 8, -1), (9 * s, -1)])
         for k in range(5):
             y = -1.55 + k * 0.775
             part.beam((s * 0.97, y, 0.44), (0, y, 1.03), 0.06, "lead")
         for k in range(8):
-            y = -1.356 + k * 0.3875
-            part.beam((s * 0.96, y, 0.43), (0, y, 1.02), 0.03, "lead")
+            y = -1.1625 + k * 0.3875
+            if k % 2 == 0:
+                part.beam((s * 0.96, y, 0.43), (0, y, 1.02), 0.03, "lead")
         part.beam((s * 0.48, -1.55, 0.725), (s * 0.48, 1.55, 0.725), 0.035, "lead")
     for y in (-1.56, 1.56):
         part.add([(-0.95, y, 0.42), (0.95, y, 0.42), (0, y, 1.0)], [(0, 1, 2)], "lead")
@@ -158,11 +160,18 @@ def hut():
 
 
 def vent():
-    """A turning cowl on a lead box."""
+    """A cowl that the wind turns, on a lead box. Curved vanes stand around it under a domed cap."""
     part = Part("house_vent")
-    part.box((0, 0, 0.25), (1.1, 1.1, 0.6), "lead", 0.86)
-    part.tube([(0, 0, 0.5), (0, 0, 0.8)], 0.26, "iron", 12)
-    part.tube([(0, 0, 0.76), (0, 0, 0.9), (0, 0, 1.08), (0, 0, 1.2)], [0.34, 0.44, 0.4, 0.08], "lead", 12, smooth=False)
+    part.box((0, 0, 0.2), (1.0, 1.0, 0.5), "lead", 0.9)
+    part.box((0, 0, 0.47), (1.04, 1.04, 0.05), "lead")
+    part.tube([(0, 0, 0.48), (0, 0, 0.72)], 0.24, "iron", 16)
+    part.tube([(0, 0, 0.7), (0, 0, 0.74)], 0.4, "lead", 18, smooth=False)
+    part.tube([(0, 0, 0.74), (0, 0, 1.04)], 0.27, "night", 12)
+    for i in range(18):
+        a, b = TAU * i / 18, TAU * (i + 0.8) / 18
+        (ax, ay), (bx, by) = (0.39 * math.cos(a), 0.39 * math.sin(a)), (0.29 * math.cos(b), 0.29 * math.sin(b))
+        part.add([(ax, ay, 0.73), (bx, by, 0.73), (bx, by, 1.05), (ax, ay, 1.05)], [(0, 1, 2, 3)], "lead")
+    part.tube([(0, 0, 1.03), (0, 0, 1.07), (0, 0, 1.15), (0, 0, 1.2), (0, 0, 1.22)], [0.42, 0.41, 0.3, 0.15, 0.03], "lead", 18)
     return part.build()
 
 
@@ -268,6 +277,81 @@ def loft():
     for x in (-1, 1):
         p.add([(x, -.5, 1.72), (x, .5, 1.72), (x, 0, 2.08)], [(0, 1, 2) if x > 0 else (2, 1, 0)], "wood")
     return p.build()
+
+
+def bucket(p, x, y, z=0, tall=0.3, mat="zinc"):
+    p.tube([(x, y, z), (x, y, z + tall)], [0.1, 0.145], mat, 14, caps=False)
+    p.tube([(x, y, z + 0.01), (x, y, z + 0.02)], 0.1, mat, 14)
+    p.tube([(x, y, z + tall * 0.8), (x, y, z + tall * 0.81)], 0.132, "night", 14)
+    p.tube([(x - 0.145, y, z + tall), (x - 0.1, y + 0.1, z + tall + 0.02), (x + 0.1, y + 0.1, z + tall + 0.02), (x + 0.145, y, z + tall)], 0.008, "iron", 4)
+
+
+def ladder(p, long=2.9):
+    """Leans on a wall at y = 0, from a foot 0.75 m in front of it."""
+    top = math.sqrt(long * long - 0.75 * 0.75)
+    for x in (-0.2, 0.2):
+        p.beam((x, -0.78, 0.05), (x, -0.05, top + 0.05), 0.065, "wood")
+    for i in range(int(long / 0.3)):
+        t = (i + 0.6) * 0.3 / long
+        p.tube([(-0.2, -0.78 + 0.73 * t, top * t + 0.05), (0.2, -0.78 + 0.73 * t, top * t + 0.05)], 0.016, "wood", 6)
+
+
+def pails(p):
+    """Where people draw water: a tin tub, a bucket and a can beside the foot of a tank."""
+    p.tube([(0, 0, 0), (0, 0, 0.26)], [0.29, 0.35], "zinc", 18, caps=False)
+    p.tube([(0, 0, 0.19), (0, 0, 0.2)], 0.33, "night", 18)
+    p.tube([(0, 0, 0.255), (0, 0, 0.275)], 0.36, "zinc", 18, smooth=False)
+    bucket(p, 0.56, 0.12)
+    p.tube([(-0.5, 0.2, 0), (-0.5, 0.2, 0.3)], 0.12, "hill_shutter", 14)
+    p.tube(rounded_path([(-0.4, 0.2, 0.06), (-0.2, 0.2, 0.2), (-0.12, 0.2, 0.4)], 0.05, 3), 0.018, "hill_shutter", 6)
+
+
+def leftovers(p):
+    """What the slater left: slates on edge, a few bricks and the end of a roll of lead."""
+    rng = random.Random(3)
+    for i in range(9):
+        y = i * 0.035
+        p.add([(-0.25, y, 0), (0.25, y, 0), (0.25 + rng.uniform(-0.02, 0.02), y + 0.12, 0.44), (-0.25, y + 0.12, 0.44 + rng.uniform(-0.02, 0.02))] + [(-0.25, y + 0.014, 0), (0.25, y + 0.014, 0), (0.25, y + 0.134, 0.44), (-0.25, y + 0.134, 0.44)],
+              [(0, 1, 2, 3), (7, 6, 5, 4), (3, 2, 6, 7), (1, 5, 6, 2), (4, 0, 3, 7)], "slates")
+    for x, y, z in ((0.48, 0.1, 0), (0.48, 0.23, 0), (0.6, 0.16, 0.08), (0.83, 0.05, 0)):
+        p.box((x + rng.uniform(-0.03, 0.03), y, z + 0.04), (0.23, 0.11, 0.075), "brick")
+    p.tube([(-0.75, -0.2, 0.09), (-0.62, 0.3, 0.09)], 0.09, "lead", 14)
+    p.box((-0.52, 0.04, 0.012), (0.34, 0.5, 0.012), "lead")
+
+
+def sweep(p):
+    """Brush, rods and an ash pail against the foot of a chimney at y = 0."""
+    for i, (x, lean) in enumerate(((0.1, 0.2), (0.17, 0.28), (0.25, 0.23))):
+        p.tube([(x, -lean, 0.02), (x + 0.12 - i * 0.06, -0.05, 1.5 + 0.1 * i)], 0.014, "wood", 5)
+    for i in range(22):
+        a = TAU * i / 22
+        p.beam((0.2, -0.07, 1.58), (0.2 + 0.17 * math.cos(a), -0.07 + 0.05 * math.sin(a * 3), 1.6 + 0.17 * math.sin(a)), 0.012, "night")
+    bucket(p, -0.28, -0.24, 0, 0.32, "iron")
+    p.tube([(-0.28, -0.24, 0.25), (-0.28, -0.24, 0.36)], [0.125, 0.02], "lead", 9)
+
+
+def tarp(p):
+    """A sheet of tarred canvas over a leak, held down by bricks and a board."""
+    rng = random.Random(8)
+    n, m = 8, 7
+    w, d = 1.9, 1.5
+    verts = []
+    for j in range(m + 1):
+        for i in range(n + 1):
+            edge = min(i, n - i, j, m - j)
+            verts.append(((i / n - 0.5) * w + rng.uniform(-0.03, 0.03), (j / m - 0.5) * d + rng.uniform(-0.03, 0.03), 0.012 if edge == 0 else 0.03 + rng.uniform(0, 0.055)))
+    p.add(verts, [(j * (n + 1) + i, j * (n + 1) + i + 1, (j + 1) * (n + 1) + i + 1, (j + 1) * (n + 1) + i) for j in range(m) for i in range(n)], "tar", True)
+    for x, y in ((-0.82, -0.6), (0.84, -0.56), (0.8, 0.6)):
+        p.box((x, y, 0.07), (0.23, 0.11, 0.075), "brick")
+    p.box((-0.72, 0.1, 0.075), (0.16, 1.7, 0.03), "wood")
+
+
+def small(name, draw):
+    def build():
+        p = Part(name.replace("-", "_"))
+        draw(p)
+        return p.build()
+    return {name: build}
 
 
 def garden():
@@ -399,7 +483,9 @@ MODELS = {
     "house-chimney-row": lambda: chimney(3.0, 6),
     "house-stack": stack,
     "house-flue": flue,
-    "house-skylight": skylight,
+    "house-skylight": lambda: skylight("rooflight_dark"),
+    "house-skylight-lit": lambda: skylight("rooflight"),
+    **small("roof-ladder", ladder), **small("roof-pails", pails), **small("roof-leftovers", leftovers), **small("roof-sweep", sweep), **small("roof-tarp", tarp),
     "house-hut": hut,
     "house-vent": vent,
     "house-main": main,
