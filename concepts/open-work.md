@@ -5,7 +5,6 @@ What is in progress, what comes next and what is waiting. Check Git and the runn
 ## In progress
 
 - **Repaint the city.** All current place paintings, the ten core paintings and Crosswind, one place at a time. Show Geir each place before the next. Follow [the method](art-generation.md#repainting-a-place-so-that-it-fits-the-game), use Leonardo only, and correct the geometry in the game too. Hillside Homes is done.
-- **What can WebGPU save?** A proof of concept measures culling on the graphics card and parallax in brick and setts. Geir’s bar for a port is 1 ms.
 
 ## Next
 
@@ -15,6 +14,7 @@ What is in progress, what comes next and what is waiting. Check Git and the runn
 
 ## Waiting
 
+- **WebGPU.** [Culling](performance.md#webgpu-culling) clears Geir’s 1 ms bar in some views. The parallax comparison on brick and setts is still open.
 - **`harbor-and-piers`:** worn harbor blocks and railway piers. It takes the weir from 15.8 to 16.2–16.4 ms, spread over many materials, so the weir needs 0.3–0.5 ms to spare first. It conflicts with the piers in `city.ts`.
 - **The first new place** starts as a gray model. Show Geir the model and its painting side by side before the build, and ask whether to keep the method.
 

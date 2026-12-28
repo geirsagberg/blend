@@ -38,6 +38,23 @@ Before building something large, measure the most it could save, with its own co
 | Drawing things that share a shader one after another | 0.5–1 ms less script, at most 0.2 ms per frame |
 | Simpler models from closer by (`LEVELS` in `detail.ts`) | kept: weir 0.5 ms frozen, 0.2 live. It was 1.0 while trunks and other thin things lost half their triangles, but that left holes |
 
+## WebGPU culling
+
+The M4 Mac mini test uses Blend’s geometry at 1600 × 900 in a standalone WebGPU renderer. It freezes the city at each viewpoint, simplifies shading and holes in foliage, and excludes Pim, shadows and post-processing. These numbers measure the geometry pass. They cannot predict the total saving from a WebGL port.
+
+The baseline checks whole meshes against the camera’s field of view. The GPU checks individual instances too. It draws likely visible objects first, builds a depth pyramid, then draws anything newly visible in the same frame. Splitting large meshes into 8–64 m pieces adds enough draw commands to lose ground at the slow weir. Keep whole meshes and individual instances.
+
+Median savings across 12 views, including culling costs, from five alternating rounds per view. Each round measures 24 still frames or a full turn in 60 frames.
+
+| Comparison | Still | Turning |
+| --- | ---: | ---: |
+| Both GPU checks versus the baseline | 0.76 ms | 0.72 ms |
+| Occlusion alone versus GPU field-of-view checks | 0.41 ms | 0.39 ms |
+
+Together the checks save over 1 ms in four still views. The slow weir saves 2.77 ms, the wooded hillside 1.62 ms, Market Street 1.30 ms and the station platform 1.05 ms. Only the slow weir clears 1 ms while turning. The fan works costs 0.12 ms more when still.
+
+Depth matches drawing everything in all 1,512 frames, including fast turns, jumps between views, forward motion and climbs. Twenty frames have small color differences, at most 25 pixels in one frame. Moving objects and the full game shaders remain untested.
+
 ## Concrete at Hillside Homes
 
 Keep the 1K scan with [generated grain](../textures/pack.py) for now. In the WebGPU landing, Geir found the 4K concrete noticeably better. Its worn patches and pits vary more across each slab. The grain brings out fine detail on the treads, but the paving still looks softer. The comparison held lighting, geometry and displacement fixed. The scans show different concrete, so we can’t tell how much of the difference comes from resolution.
