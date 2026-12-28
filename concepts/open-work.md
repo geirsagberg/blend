@@ -4,7 +4,10 @@ What is in progress, what comes next and what is waiting. Check Git and the runn
 
 ## In progress
 
-Nothing.
+- 2026-12-28-12-59-57 · Market Street railway gap over the pier — “this looks unsafe”
+- 2026-12-28-13-00-39 · Market Street fire escape — “I want ladders to be climbable”
+- 2026-12-28-13-12-17 · Harbor — “The rail junction needs serious improvement and a proper shifting rail”
+- **Repaint the city.** All current place paintings, the ten core paintings and Crosswind. Use Leonardo only. Compare each view with the game at scale, keep the stronger design and correct the geometry in both. Start with the two views of Hillside Homes.
 
 ## Next
 
