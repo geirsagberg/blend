@@ -40,7 +40,7 @@ export const HOIST = { mast: [34.2, -127], tip: [25, -111], y: 31 };
 export const LANES = [47.75, 49.45];
 export const STAIR = { wide: 1.6, front: -116.7, back: -139.3, levels: [GARDEN.top, FLOOR, 0.65, -11.7, GROUND] };
 /** The boiler house and the way in from the lane: fronts on the two sides of a house on the market street that nobody saw. */
-const WORKS = { x0: 20.5, x1: 38.8, z0: -131.75, z1: -113.1, top: -7.5 };
+const WORKS = { x0: 21, x1: 38.8, z0: -131.75, z1: -113.1, top: -7.5 };
 
 /** The curve of an arch over a bay: how high it is above its spring, `t` from 0 to 1 across the bay. */
 const crown = (t: number, wide: number, rise: number) => rise * Math.sqrt(Math.max(0, 1 - (2 * t - 1) ** 2)) * Math.min(1, wide);
@@ -253,6 +253,8 @@ function layOut(tools: Tools) {
   put("wash-steps-works", { x: 0, y: 0, z: 0 });
   put("wash-steps-mains", { x: 0, y: 0, z: 0 });
   block("brick", boxAt((w0 + w1) / 2, roof, (v0 + v1) / 2, w1 - w0, roof - GROUND, v1 - v0),
+    // The corner of the south front stands past the face of the house behind it.
+    boxAt(20.75, roof, -131.4, 0.5, roof - GROUND, 0.7),
     boxAt(22.53, 5.85, -126.68, 1.98, 13.35, 1.98), boxAt(22.53, roof + .64, -126.68, 2.73, .64, 2.73));
   block("steel", boxAt(25.4, GROUND + .96, -132.5, 2.92, .96, 1.32));
   block("glazed", boxAt(29.6, GARDEN.top - 1, -133.3, .82, GARDEN.top - 1 - GROUND, .82), boxAt(30.6, GARDEN.top - 1, -133.3, 1.6, .82, .82));

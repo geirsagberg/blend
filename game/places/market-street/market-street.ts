@@ -5,7 +5,7 @@ import { HOUSE_SHAPES, props, roofs } from "../../world/houses";
 import { type Box, GROUND, STREET, alongTrack, mainBays } from "../../world/level";
 import { reach } from "../../world/turnout";
 import { AMBER, RUNOFF, RUST, SALTS, type Spot, boxAt, matrixAt, random } from "../../world/place";
-import { type Shape, part } from "../../world/shapes";
+import { type Shape, leaning, part, railing } from "../../world/shapes";
 import type { Place } from "../place";
 import layouts from "./roofs.json";
 import { surfaces } from "./surfaces";
@@ -35,10 +35,12 @@ const [WEST, EAST] = [Math.PI / 2, -Math.PI / 2];
 type Standing = { name: string; spot: Spot; size: [number, number, number] };
 /** The front of the houses on the left, which carry the main. */
 const FACE = -17;
-const house = (name: string, brick: string, x: number, z: number, width: number, top: number, depth = 17): Standing =>
-  ({ name: `market-street-${name}/${brick}`, spot: { x, y: STREET, z, turn: x < 0 ? WEST : EAST }, size: [width, top, depth] });
+const house = (name: string, brick: string, x: number, z: number, width: number, top: number, depth = 17, y = STREET): Standing =>
+  ({ name: `market-street-${name}/${brick}`, spot: { x, y, z, turn: x < 0 ? WEST : EAST }, size: [width, top, depth] });
+/** The house that the boiler house of Wash Steps leans on. It carries that roof, so it stays up, two metres over the road. */
+const RAISED = house("house-c", "brick_tan", 21, -122, 18, 14.5);
 /** Every house with its brick, its front and middle, and then its width, height and depth. No two neighbors share brick, roof or trade. */
-const HOUSES = [
+export const HOUSES = [
   house("arches", "brick_soot", FACE, -160.5, 30, 15),
   house("works", "brick_blue", FACE, -185.75, 20.5, 32),
   house("house-a", "brick_house", FACE, -211, 22, 24),
@@ -66,9 +68,15 @@ const HOUSES = [
   house("cottage-c", "brick_soot", -10.6, -121, 13, 5, 8),
   house("cottage-b", "brick_house", -10.8, -108.5, 9, 6.6, 7.5),
   house("cottage-d", "brick_dark", -10.4, -95.5, 12, 7.6, 9),
-  house("house-c", "brick_tan", 21, -122, 18, 14.5),
-  house("house-a", "brick_house", 30, -103, 22, 24),
+  RAISED,
+  // The last one stands below the bank, on the road itself.
+  house("house-a", "brick_house", 30, -103, 22, 24, 17, GROUND),
 ];
+/** Where a front below the bridge stands back from the edge of the street, the paving runs on to it. */
+const APRONS = HOUSES.flatMap(({ spot: { x, z }, size: [wide] }) => {
+  const edge = x < 0 ? -22 : 35;
+  return z < -140 && Math.abs(x) > Math.abs(edge) ? [boxAt((x + edge) / 2, STREET, z, Math.abs(x - edge), STREET - GROUND, wide, "setts_dark")] : [];
+});
 
 type TradeName = "glassblower" | "valves" | "chandler" | "tailor" | "bakery" | "pawnshop" | "tearoom" | "lamps" | "pottery" | "home";
 type BlindColor = "gold" | "wine" | "red" | "moss" | "slate";
@@ -411,7 +419,80 @@ export const marketStreet: Place = {
     build("stone_house", boxAt(-2.5, STREET - 0.02, -110, 22.98, STREET - GROUND, 60));
     trim("slab", ...[-13.86, 8.86].map((x) => boxAt(x, STREET + 0.05, -110, 0.42, 0.24, 60.08)), ...[[-9.6, 8.4], [4.6, 8.4]].map(([x, wide]) => boxAt(x, STREET + 0.05, -80.14, wide, 0.24, 0.42)));
     trim("setts_dark", boxAt(-2.5, STREET + 0.02, -110, 23.08, 0.05, 60.08), boxAt(6.5, STREET + 0.02, -267, 57.08, 0.05, 254.08));
+    for (const apron of APRONS) {
+      const { center: { x, z }, half } = apron;
+      solids.push(apron);
+      trim("stone_house", boxAt(x, STREET - 0.02, z, half.x * 2, STREET - GROUND, half.z * 2));
+      trim("setts_dark", boxAt(x, STREET + 0.02, z, half.x * 2, 0.05, half.z * 2));
+    }
     for (const [x, z] of [[-5.5, -168.3], [-6.6, -182.4], [-3.8, -156], [-5.4, -203], [-4.4, -226], [-6, -249], [-4.2, -277], [-5.6, -301], [-5, -335]]) put("market-street-drain", { x, y: STREET + 0.04, z });
+
+    // ---------------------------------------------------------------- the steps to the raised house
+    // A stone landing runs along its shops, with a flight up to the door and a hoist over the shutter for what the carts bring.
+    {
+      const base = matrixAt(RAISED.spot);
+      const drop = STREET - GROUND;
+      /** A block in the house's own space: along the front, up from its floor and out from the wall. */
+      const block = (surface: string, x0: number, x1: number, y0: number, y1: number, near: number, far: number) =>
+        part(surface, (x0 + x1) / 2, (y0 + y1) / 2, (near + far) / 2, x1 - x0, y1 - y0, far - near)(base);
+      /** Masonry up to a floor at `top`, under a coping that hangs over its face. */
+      const stonework = (x0: number, x1: number, top: number, near: number, far: number) =>
+        [block("stone_house", x0, x1, -drop, top - 0.1, near, far), block("slab", x0, x1, top - 0.1, top, near, far + 0.06)];
+      const floor = (x0: number, x1: number, near: number, far: number) => {
+        const [stone, coping] = stonework(x0, x1, 0, near, far);
+        build("stone_house", stone);
+        build("slab", coping);
+      };
+      floor(-9, 9, 0, 1.8);
+      // The flight climbs along the landing and turns in to the door. Pim runs on one slope through the middles of the treads.
+      const [foot, tread, rise] = [-4.7, 0.3, 0.2];
+      const head = foot + 9 * tread;
+      floor(head, 0.6, 1.8, 3.2);
+      for (let i = 0; i < 9; i++) {
+        const [x0, x1] = [foot + i * tread, foot + (i + 1) * tread];
+        const [stone, coping] = stonework(x0, x1, -drop + (i + 1) * rise, 1.8, 3.2);
+        trim("stone_house", stone);
+        trim("slab", coping);
+        if (i) solids.push(block("stone_house", x0, x1, -drop, -drop + i * rise, 1.8, 3.2));
+      }
+      solids.push(leaning("stair", [[foot - tread / 2, -drop, -1.8], [foot - tread / 2, -drop, -3.2]], [[head + tread / 2, 0, -1.8], [head + tread / 2, 0, -3.2]], 0.4)(base));
+      // Iron rails guard every drop. Each is [along, up, out] at both ends.
+      for (const [from, to] of [
+        [[-8.95, 0, 0], [-8.95, 0, 1.75]], [[-8.95, 0, 1.75], [head, 0, 1.75]], [[0.55, 0, 1.75], [6.02, 0, 1.75]], [[8.02, 0, 1.75], [8.95, 0, 1.75]], [[8.95, 0, 0], [8.95, 0, 1.75]],
+        [[foot - tread / 2, -drop, 3.15], [head + tread / 2, 0, 3.15]], [[head + tread / 2, 0, 3.15], [0.55, 0, 3.15]], [[0.55, 0, 1.75], [0.55, 0, 3.15]],
+      ]) {
+        const [a, b] = [from, to].map(([x, y, out]) => [x, y, -out]);
+        const wall = railing("iron", a, b, 1.1)(base);
+        solids.push(wall);
+        const middle = new Vector3(...from).add(new Vector3(...to)).divideScalar(2).applyMatrix4(base);
+        for (const high of [0.55, 1.07]) trim("iron", { ...wall, center: middle.clone().setY(middle.y + high), half: new Vector3(0.03, 0.035, wall.half.z) });
+        const posts = Math.ceil(new Vector3(...from).distanceTo(new Vector3(...to)) / 1.2);
+        for (let i = 0; i <= posts; i++) {
+          const at = new Vector3(...from).lerp(new Vector3(...to), i / posts);
+          trim("iron", block("iron", at.x - 0.025, at.x + 0.025, at.y, at.y + 1.1, at.z - 0.025, at.z + 0.025));
+        }
+      }
+      // Under the hoist the rail is a pair of gates, which open for goods.
+      solids.push(railing("iron", [6.02, 0, -1.75], [8.02, 0, -1.75], 1.1)(base));
+      for (const [hinge, latch] of [[6.02, 7], [8.02, 7.04]]) {
+        const [x0, x1] = [Math.min(hinge, latch), Math.max(hinge, latch)];
+        trim("iron", block("iron", hinge - 0.05, hinge + 0.05, 0, 1.2, 1.7, 1.8), ...[0.08, 1.04].map((y) => block("iron", x0, x1, y, y + 0.06, 1.73, 1.77)), block("iron", latch - 0.02, latch + 0.02, 0.08, 1.1, 1.72, 1.78));
+        for (let i = 1; i < 8; i++) {
+          const x = x0 + ((x1 - x0) * i) / 8;
+          trim("iron", block("iron", x - 0.012, x + 0.012, 0.14, 1.04, 1.738, 1.762));
+        }
+      }
+      trim("brass", block("brass", 6.94, 7.1, 0.8, 0.88, 1.71, 1.79));
+      // The cellar under the landing takes its air through barred openings.
+      for (const x of [-7, 3.2, 6.4]) {
+        trim("night", block("night", x - 0.5, x + 0.5, -1.62, -1, 1.8, 1.82));
+        for (const i of [-2, -1, 0, 1, 2]) trim("iron", block("iron", x + i * 0.18 - 0.02, x + i * 0.18 + 0.02, -1.62, -1, 1.82, 1.85));
+        trim("stone_dark", block("stone_dark", x - 0.62, x + 0.62, -1, -0.86, 1.8, 1.9), block("stone_dark", x - 0.62, x + 0.62, -1.72, -1.62, 1.8, 1.92));
+      }
+      place("mill-hoist", localAt(base, 7.02, 0, 0));
+      const cart = new Vector3(7.2, -drop, 3.1).applyMatrix4(base);
+      put("market-street-handcart", { x: cart.x, y: cart.y, z: cart.z, turn: 0.08 });
+    }
 
     // ---------------------------------------------------------------- the stalls
     const hang = (at: Vector3, power = 0.2) => {
