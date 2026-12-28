@@ -612,6 +612,13 @@ ${LEAVES}  #ifndef NO_DISCARD
   diffuseColor.rgb *= stem7 ? .48 : .88 + .45 * rib7 + .36 * abs(v7);
   diffuseColor.rgb *= .72 + .52 * noise(vWorld * 1.7);
   bumpN = normalize(flatN + vec3(side7 * v7, .25, v7));
+  if (!stem7 && vViewPosition.z < 9.) {
+    // Up close a leaf folds along its rib, so one half is darker. Its edge has dried, and rust sits in spots.
+    float near7 = smoothstep(9., 4., vViewPosition.z), fold7 = clamp(v7 / max(.02, width7), -1., 1.), rust7 = noise(vec3(sprig * vec2(24., 46.), own7 + side7 * 3.));
+    diffuseColor.rgb *= 1. + near7 * (.24 * fold7 * side7 - .3 * smoothstep(.62, .3, u7) + .22 * (rust7 - .5));
+    float dry7 = max(smoothstep(.72, .84, rust7) * step(.45, fract(seed7 * 23.)), smoothstep(.72, .98, abs(fold7) + .3 * (rust7 - .5)) * step(.6, fract(seed7 * 41.)));
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.16, .085, .03), .7 * dry7 * near7);
+  }
   glowColor = diffuseColor.rgb * uSunColor * vec3(1.18, 1., .38);
   glowing = .42 * max(0., -dot(worldFlat, uSun)) * sprig.y;
 #elif KIND == 43 // one leaf of a garden plant, with its midrib in the middle of the texture. Stalks have no number.
@@ -634,7 +641,7 @@ ${LEAVES}  #ifndef NO_DISCARD
   }
 #elif KIND == 44 // One blade of grass. A tuft is green or dry as a whole, and dries from the tips. Ears lie above 1.
   float blade44 = hash(vec3(floor(vCloth.x), 9., vOne)), age44 = clamp(vOne * .7 + blade44 * .5 - .1, 0., 1.), up44 = min(vCloth.y, 1.);
-  vec3 dry44 = mix(vec3(1.05, .86, .62), vec3(1.5, 1.32, 1.05), blade44), green44 = mix(vec3(.34, .55, .3), vec3(.62, .86, .42), blade44);
+  vec3 dry44 = mix(vec3(1.05, .86, .62), vec3(1.5, 1.32, 1.05), blade44), green44 = mix(vec3(.48, .8, .4), vec3(.92, 1.24, .6), blade44);
   diffuseColor.rgb *= mix(green44, dry44, smoothstep(.25, .8, age44 + .45 * up44 - .15)) * mix(.42, 1.08, smoothstep(0., .8, up44));
   if (vCloth.y > 1.02) diffuseColor.rgb *= vec3(.82, .66, .5);
 #elif KIND == 9 // into a workshop: a row of lamps, columns and flywheels in warm haze
