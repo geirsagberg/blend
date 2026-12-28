@@ -118,12 +118,14 @@ const ask = (text: string, open: boolean) => {
   field.placeholder = text;
   field.disabled = !open;
 };
-/** Hands something to the server that the page came from, and shows how many reports are in the batch there. Says whether anybody listened. */
+/** Hands something to the server that the page came from, and shows how many reports are in the batch there. Answers nothing if nobody listened. */
 const tellServer = async (body?: FormData) => {
-  const count = await fetch("./reports", { method: body ? "POST" : "GET", body }).then((answer) => (answer.ok ? answer.json() : undefined), () => undefined);
-  document.body.dataset.batch = document.querySelector("#batch")!.textContent = `${count ?? 0}`;
-  return count !== undefined;
+  const answer: { batch: number; told: boolean } | undefined = await fetch("./reports", { method: body ? "POST" : "GET", body }).then((answer) => (answer.ok ? answer.json() : undefined)).catch(() => undefined);
+  document.body.dataset.batch = document.querySelector("#batch")!.textContent = `${answer?.batch ?? 0}`;
+  return answer;
 };
+/** A report is sent once an agent has been told of it. Until then it only lies on the machine. */
+const sentOrSaved = ({ told }: { told: boolean }) => (told ? "Sent" : "Saved");
 /** Hands over the picture, what is in it and the last seconds of play. Where nobody listens, they are downloaded. */
 const report = async (note: string, later: boolean) => {
   const files = {
@@ -134,9 +136,9 @@ const report = async (note: string, later: boolean) => {
   const body = new FormData();
   for (const [name, file] of Object.entries(files)) body.append(name, file, name);
   if (later) body.append("batch", "");
-  const sent = await tellServer(body);
-  if (!sent) for (const [name, file] of Object.entries(files)) download(`${spot()} ${name}`, file);
-  ask(sent ? (later ? "In the batch" : "Sent") : "Downloaded", false);
+  const answer = await tellServer(body);
+  if (!answer) for (const [name, file] of Object.entries(files)) download(`${spot()} ${name}`, file);
+  ask(answer ? (later ? "In the batch" : sentOrSaved(answer)) : "Downloaded", false);
 };
 const submit = (later: boolean) => {
   const note = field.value;
@@ -179,7 +181,7 @@ document.addEventListener("keydown", (event) => {
     if (event.code === "KeyB" && Number(document.body.dataset.batch)) {
       form.hidden = false;
       ask("Sending", false);
-      tellServer(new FormData()).then((sent) => ask(sent ? "Sent" : "Not sent", false));
+      tellServer(new FormData()).then((answer) => ask(answer ? sentOrSaved(answer) : "Not sent", false));
     }
     if (event.code === "KeyP") lock();
   } else if (event.code === "KeyP") {

@@ -13,12 +13,12 @@ let told = false;
 const reportsIn = async (folder: string) => (await readdir(folder).catch(() => [])).filter((name) => name.startsWith("20")).sort();
 
 /** Keeps a report for the batch, or sends it together with the batch. A form without a report sends the batch alone. Answers how many are
- * in the batch, and so does a GET. Agents act on what a report says, so only the game itself may send one: from this machine, or through
+ * in the batch and whether an agent has been told, and so does a GET. Agents act on what a report says, so only the game itself may send one: from this machine, or through
  * the private network's proxy on it. */
 export async function keepReport(request: Request, server: Server<unknown>) {
   const from = server.requestIP(request)?.address ?? "";
   if (request.headers.get("sec-fetch-site") !== "same-origin" || !["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(from)) return new Response(null, { status: 403 });
-  if (request.method !== "POST") return Response.json((await reportsIn(BATCH)).length);
+  if (request.method !== "POST") return Response.json({ batch: (await reportsIn(BATCH)).length, told });
   const form = await request.formData();
   const waiting = await reportsIn(FOLDER);
   const name = new Date().toISOString().slice(0, 19).replace(/[T:]/g, "-");
@@ -28,13 +28,13 @@ export async function keepReport(request: Request, server: Server<unknown>) {
     if (part instanceof Blob) await Bun.write(join(BATCH, name, file), part);
   }
   const batch = await reportsIn(BATCH);
-  if (form.has("batch")) return Response.json(batch.length);
+  if (form.has("batch")) return Response.json({ batch: batch.length, told });
   for (const report of batch) {
     await rename(join(BATCH, report), join(FOLDER, report));
     console.log(`Report: ${relative(process.cwd(), join(FOLDER, report))}`);
   }
   if (batch.length && process.env.REPORT_WEBHOOK && !(told && waiting.length)) told = await tell(process.env.REPORT_WEBHOOK, batch[0]);
-  return Response.json(0);
+  return Response.json({ batch: 0, told });
 }
 
 /** Wakes the agent that handles reports, and says whether that worked. Only the folder's name leaves this machine. */
