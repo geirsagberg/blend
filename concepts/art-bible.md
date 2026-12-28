@@ -46,9 +46,15 @@ Trains run on viaducts through both. Beams, cranes and the undersides of bridges
 
 ## People
 
-Places come first. People are silhouettes in windows, a few figures going about their day, small enough that the place is the subject. Their bodies are natural. For Pim and the grin the two share, see [Partners in crime](train.webp).
+Places come first. People are silhouettes in windows, a few figures going about their day, small enough that the place is the subject. Their bodies are natural. Work on characters is closed: today’s generated people fail up close, so leave them as they are unless Geir asks. For Pim and the grin the two share, see [Partners in crime](train.webp).
 
 [Crosswind](studies/crosswind.webp) defines Pom. A porcelain face with blue brows and cheek marks rides on the back of Pim’s right glove. Straps run from the cuff under the swiveling hood. The line pulls on the brass fitting above Pom’s forehead, leaving Pim’s fingers free. Pom spots the train first.
+
+Hands are what Geir notices first. Check every finger before showing a picture, the ring and little finger above all. Build a hand from the [CC0 Human Base Meshes](https://download.blender.org/demo/asset-bundles/human-base-meshes/), not from shapes in a script.
+
+## The picture
+
+The game looks realistic. Don’t lay a painted or drawn filter over it, and don’t invent a style: match an approved painting. Leave out ghibli-like faces, repeated expressions and structures that couldn’t stand.
 
 ## Core scenes
 

@@ -8,6 +8,8 @@
 
 [The performance guide](concepts/performance.md) tells how to compare two versions, and lists what has been tried. Read it before performance work.
 
+[How agents work](concepts/agent-work.md) has the rules for briefs, builders and reviews. Read it before you delegate.
+
 Use Leonardo MCP for image generation when available. Otherwise, use the built-in image generator.
 
 ## Workflow
