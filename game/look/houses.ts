@@ -280,6 +280,11 @@ export const HOUSE_WALL = /* glsl */ `
       behind = mix(style == 6 ? vec3(.030, .036, .040) : vec3(.012, .015, .018), vec3(.030, .032, .033), bar);
       vec3 flame = works ? vec3(1., .40, .085) : mix(vec3(1., .34, .05), vec3(1., .46, .10), fract(h * 57.));
       float shine = lit < .5 ? 0. : works ? workshopGlow(q + vec2(column * each + storey * 3., 0.), slant, fract(seed * 7. + column * .13), o.z + .55, soft) * 1.25 : dot(room(vec2(q.x, q.y - (o.y + o.z) * .5), slant, fract(h * 57.)), vec3(.5, .5, 0.)) * (.55 + .75 * fract(h * 131.));
+      // Behind a long roof light lie several shops. Some are dark, and each has lamps of its own.
+      if (style == 6) {
+        float shop = hash(vec3(floor((q.x - slant.x * 1.5) / 4.96 + seed * 7.), seed * 43., 2.));
+        shine *= shop < .36 ? .07 : shop < .68 ? .5 : 1.5; flame = mix(flame, vec3(1., .56, .20), step(.55, fract(shop * 17.)));
+      }
       // Some have a blind half down.
       if (!works && fract(h * 37.) > .62) shine *= mix(1., .35, step(mix(o.y, o.z, fract(h * 113.)), q.y));
       // Soot gathers along the bars and in the corners. No two panes are equally clean, and a broken one is boarded over.
@@ -411,6 +416,9 @@ export const ROOFLIGHT = /* glsl */ `
   // Some stand under a lamp, each a little out of line. Elsewhere the floor is empty and dark.
   vec2 at = vec2(floor_.x / 2.7 - row, fract(floor_.y / 3.4 + .37 * row)) * vec2(2.7, 3.4) - vec2(1.35 + .5 * (kind - .5), 1.7 + .8 * (fract(kind * 7.) - .5));
   float bench = step(.3, kind) * smoothstep(blur, -blur, max(abs(at.x + .55) - .4, abs(at.y) - .5 - .6 * fract(kind * 13.)));
+  // Walls part the hall into shops. In some the work is done for the day, in others every lamp burns, and a few have a hearth.
+  vec2 shop = floor_ / vec2(8.1, 10.2), wall_ = (.5 - abs(fract(shop) - .5)) * vec2(8.1, 10.2); float crew = hash(vec3(floor(shop), 12.));
+  float work = crew < .38 ? .07 : crew < .7 ? .75 : 1.7, hearth = step(.86, crew) * exp(-.45 * length((fract(shop) - .5) * vec2(8.1, 10.2)));
   // Work lies on the benches: boxes, tools and trays, each with a shadow beside it.
   vec2 g = vec2(at.x / .27, at.y / .36 + .5 * floor(at.x / .27)), id = floor(g), in2 = abs(fract(g) - .5); float thing = hash(vec3(id, kind * 90.)), sort_ = fract(thing * 47.);
   float item = step(.5, thing) * smoothstep(.08, -.02, max(in2.x - .16 - .26 * sort_, in2.y - .12 - .3 * fract(thing * 13.)));
@@ -418,12 +426,12 @@ export const ROOFLIGHT = /* glsl */ `
   // Flags of stone, swept along the benches and dirty at the joints.
   vec2 flag = abs(fract(floor_ / vec2(.9, .6) + vec2(.5 * mod(floor(floor_.y / .6), 2.), 0.)) - .5) * vec2(.9, .6);
   float stone = (.7 + .6 * hash(vec3(floor(floor_ / vec2(.9, .6) + vec2(.5 * mod(floor(floor_.y / .6), 2.), 0.)), 6.))) * (1. - .55 * smoothstep(.43, .45, max(flag.x, flag.y + .15)) * smoothstep(.15, .04, blur));
-  vec3 room_ = vec3(1., .54, .21) * (.045 + lit) * mix(.15 * stone, mix(.30, mix(.05, 1.1, sort_ * sort_), item) + .35 * front, bench);
+  vec3 room_ = (mix(vec3(1., .54, .21), vec3(1., .66, .36), step(fract(crew * 23.), .3)) * (.03 + lit * work) + vec3(1.6, .42, .07) * hearth) * mix(.15 * stone, mix(.30, mix(.05, 1.1, sort_ * sort_), item) + .35 * front, bench) * mix(1., .25, smoothstep(.14 + blur, .14 - blur, min(wall_.x, wall_.y)));
   // From above a lamp is the dark back of its shade, and the air under it glows.
   float under = floor(hung.x / 2.7), which = hash(vec3(under, floor(hung.y / 3.4 + .37 * under), 8.));
   vec2 lamp = vec2(hung.x / 2.7 - under, fract(hung.y / 3.4 + .37 * under)) * vec2(2.7, 3.4) - vec2(1.35 + .5 * (which - .5), 1.7 + .8 * (fract(which * 7.) - .5));
   float shade_ = length(lamp) + 9. * step(which, .3);
-  room_ = mix(room_ + vec3(1., .58, .22) * .3 * exp(-5. * max(0., shade_ - .2)), vec3(.035, .026, .018), smoothstep(.2 + blur, .2 - blur, shade_));
+  room_ = mix(room_ + vec3(1., .58, .22) * .3 * work * exp(-5. * max(0., shade_ - .2)), vec3(.035, .026, .018), smoothstep(.2 + blur, .2 - blur, shade_));
   vec2 tie_ = abs(fract(tie / vec2(1.9, 2.3)) - .5) * vec2(1.9, 2.3);
   room_ *= 1. - .9 * smoothstep(.045 + blur * .5, .045 - blur * .3, min(tie_.x, tie_.y));
   // Rain washes the soot down to the bottom of each pane, and moss sits on the curb. A few panes were broken, and are closed with tin.
