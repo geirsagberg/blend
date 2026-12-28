@@ -25,7 +25,7 @@ A `mood` changes the sky, haze and lamps down in a place. A place on the main ro
 ## Starting a new place
 
 1. **Gray model.** Block the place out in the game with plain gray solids at true scale, where it will stand. Run and swing through it, and settle the structure, the scale and the views before anything gets a surface.
-2. **Painting.** Capture each view and have an image model paint over it, with [Crosswind](../../concepts/studies/crosswind.webp) for the style. Tell it to keep the layout and proportions. [The art generation guide](../../concepts/art-generation.md) says which model to use.
+2. **Painting.** Capture each view and have an image model paint over it, with the approved painting closest to it in light and materials for the style. Tell it to keep the layout and proportions. [The art generation guide](../../concepts/art-generation.md) says which model to use.
 3. **Build.** Follow the painting for light, materials and life, and the gray model for structure and scale.
 
 ## Matching the painting

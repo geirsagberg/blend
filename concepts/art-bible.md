@@ -1,12 +1,8 @@
 # Art bible
 
-This page says how Blend should look. It decides when a painting, a model or a shader disagrees with it. [Crosswind](studies/crosswind.webp) and the paintings that [Places](places/README.md) lists for each place are the visual authority. For what belongs to no single place, follow the [core paintings](core/README.md) and [What the paintings settle](#what-the-paintings-settle). Everything else in `concepts` is exploration.
+This page says how Blend should look. It decides when a painting, a model or a shader disagrees with it. The paintings that [Places](places/README.md) lists for each place are the visual authority there, and no single painting stands for the whole city. For what belongs to no single place, follow the [core paintings](core/README.md) and [What the paintings settle](#what-the-paintings-settle). Everything else in `concepts` is exploration.
 
 **In one line:** a real city, built by engineers and worn by weather, seen in the light of a very good painting.
-
-![Crosswind, the closest thing Blend has to a target](studies/crosswind.webp)
-
-[Crosswind](studies/crosswind.webp) is the target. Wet painted steel, warm windows with silhouettes in them, ceramic mains going somewhere, a storm sky that holds it all together. One strong red against teal and slate.
 
 ## Light
 

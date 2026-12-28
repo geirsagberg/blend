@@ -2,7 +2,7 @@
 
 [README.md](README.md) holds the game's direction. Read it before changing movement, art or sound.
 
-[The art bible](concepts/art-bible.md) decides how Blend looks. Before making art, models or shaders, open [Crosswind](concepts/studies/crosswind.webp) and the paintings of [the place you work on](concepts/places/README.md) as images. Afterwards, compare the game with the painting from the same spot.
+[The art bible](concepts/art-bible.md) decides how Blend looks. Before making art, models or shaders, open the paintings of [the place you work on](concepts/places/README.md) as images. Afterwards, compare the game with the painting from the same spot.
 
 [The art generation guide](concepts/art-generation.md) says which Leonardo.Ai model to use and how to prompt it. Read it before generating concept art.
 
