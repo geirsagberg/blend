@@ -4,10 +4,10 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { LAMPS } from "../look/air";
 import { buildCityLight } from "../look/city-light";
 import { buildWear } from "../look/wear";
-import { drifting } from "../look/drift";
+import { drawPlumes } from "../look/drift";
 import { paint, shared } from "../look/paint";
 import type { Player } from "../movement/player";
-import { type Lamp, type Mark, type Vent, city } from "./city";
+import { type Lamp, type Mark, city } from "./city";
 import { drawFloats } from "./floats.draw";
 import { drawFarShores, drawHills } from "./hills.draw";
 import { drawHouses } from "./houses.draw";
@@ -65,8 +65,7 @@ export async function buildWorld() {
   const houses = await drawHouses();
   world.add(...houses.world);
 
-  const plumes = steam(city.vents);
-  air.add(plumes.mesh);
+  air.add(drawPlumes(city.vents));
 
   // ---------------------------------------------------------------- things that move
   const trains = await drawTrains(new Map([...city.spots].filter(isTrain)));
@@ -135,7 +134,6 @@ export async function buildWorld() {
       houses.update(eye);
       still.update(eye);
       for (const place of places) place.update?.(time, eye, camera);
-      plumes.update(time, eye);
       chooseLamps(all, eye);
     },
   };
@@ -170,43 +168,5 @@ function chooseLamps(lamps: Lamp[], eye: THREE.Vector3) {
     reach = Math.max(reach, lamp.at.distanceTo(eye) + lamp.reach);
   }
   shared.uLampBounds.value.set(eye.x, eye.y, eye.z, reach * reach);
-}
-
-/** Puffs that curl, swell and thin as they rise from each vent, and always face Pim. */
-function steam(vents: Vent[]) {
-  const each = 7;
-  const { mesh, setInfo } = drifting("puff", vents.length * each);
-  const matrix = new THREE.Matrix4();
-  const none = new THREE.Matrix4().makeScale(0, 0, 0);
-  const at = new THREE.Vector3();
-  const scale = new THREE.Vector3();
-  const up = new THREE.Vector3(0, 1, 0);
-  return {
-    mesh,
-    update(time: number, eye: THREE.Vector3) {
-      vents.forEach((vent, v) => {
-        const near = vent.at.distanceTo(eye) < 190;
-        for (let i = 0; i < each; i++) {
-          const slot = v * each + i;
-          if (!near) {
-            mesh.setMatrixAt(slot, none);
-            continue;
-          }
-          const life = (time * 0.13 + v * 0.37 + i / each) % 1;
-          const swirl = life * 5.2 + v * 2.1 + i * 0.9;
-          const drift = life * life * (1.5 + vent.size * 0.35);
-          at.copy(vent.at);
-          at.y += Math.pow(life, 0.82) * vent.rise;
-          at.x += drift + Math.sin(swirl) * life * (0.35 + vent.size * 0.18);
-          at.z += drift * 0.45 + Math.cos(swirl * 0.85) * life * (0.3 + vent.size * 0.14);
-          const wide = vent.size * (0.28 + Math.pow(life, 0.85) * 1.15);
-          matrix.lookAt(eye, at, up).scale(scale.setScalar(wide)).setPosition(at);
-          mesh.setMatrixAt(slot, matrix);
-          setInfo(slot, life, v * 1.7 + i * 2.4);
-        }
-      });
-      mesh.instanceMatrix.needsUpdate = true;
-    },
-  };
 }
 

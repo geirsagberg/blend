@@ -27,6 +27,8 @@ export function noiseGrid() {
 
 export const AIR = /* glsl */ `
 const float STEAM = ${STEAM.toFixed(1)}, STREET = ${STREET.toFixed(1)};
+/** Where the wind blows, on the map. */
+const vec2 BREEZE = vec2(.91, .41);
 uniform float uTime, uSteam, uHaze, uOpen;
 /** Where the steam thins for a falling Pim: x, z, strength and radius. */
 uniform vec4 uRift;

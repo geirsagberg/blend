@@ -59,6 +59,8 @@ const STEAM_AND_SHADE = /* glsl */ `
 precision highp float; in vec2 vUv; layout(location = 0) out vec4 outSteam; layout(location = 1) out vec4 outShade;
 ${AIR}${SKY}${VIEW}
 uniform vec4 uLamp[${LAMPS}]; uniform vec3 uLampColor[${LAMPS}]; uniform float uLampPower;
+/** Where to read the noise for a spot in the steam. The wind draws it out into wisps, and their tops run ahead. */
+vec3 wisps(vec3 p) { return vec3((dot(p.xz, BREEZE) - p.y * 1.8) * .042 - uTime * .05, p.y * .15 - uTime * .06, dot(p.xz, vec2(-BREEZE.y, BREEZE.x)) * .13 + uTime * .03); }
 void main() {
   vec3 dir = look(vUv); float cosine = max(.05, dot(dir, uAhead));
   vec4 data = texture(uData, vUv);
@@ -107,14 +109,15 @@ void main() {
       if (abs(height) >= 1.) continue;
       float body_ = bank(q.xz);
       if (body_ <= 0.) continue;
-      float rough = noise(q * vec3(.11, .16, .11) + vec3(0., -uTime * .12, uTime * .05)) * .7 + noise(q * .37 + vec3(0., -uTime * .3, 0.)) * .3;
-      float d = max(0., (1. - height * height) * body_ - (1. - rough) * 1.05) * 1.5 * uSteam * .13;
+      // Wisps smaller than a step would turn into ripples.
+      float rough = mix(smoothstep(.2, .8, noise(wisps(q)) * .55 + noise(q * vec3(.17, .36, .3) + vec3(-uTime * .1, -uTime * .3, 0.)) * .45), .5, smoothstep(7., 26., step_));
+      float d = max(0., (1. - height * height) * body_ - (1. - rough) * 1.25) * 2.2 * uSteam * .13;
       if (d <= 0.) continue;
       float high = smoothstep(-1., 1., height);
       // Steam a few meters closer to the sun takes light from this spot, so every billow has a bright side and a dark one.
       vec3 s = q + uSun * 18.;
       float upSun = (s.y - STEAM - swell(s.xz)) / HALF;
-      float ahead = max(0., (1. - upSun * upSun) * bank(s.xz) - (1. - noise(s * vec3(.11, .16, .11) + vec3(0., -uTime * .12, uTime * .05))) * 1.05);
+      float ahead = max(0., (1. - upSun * upSun) * bank(s.xz) - (1. - smoothstep(.2, .8, noise(wisps(s)))) * 1.15);
       float shaded = exp(-ahead * 6.);
       vec3 lit = uSunColor * mix(vec3(1.), uVeil.rgb * .5, uVeiled) * phase * (.04 + .8 * high * high * shaded) * .5 + mix(haze * .55, above * .6, .4) * mix(skyOpen(q.y), 1., high) * mix(.38, 1.2, shaded);
       for (int k = 0; k < 5; k++) { vec3 to = uLamp[k].xyz - q; float r2 = dot(to, to), R = uLamp[k].w * 1.6; if (r2 < R * R) lit += uLampColor[k] * uLampPower * .9 * (1. - r2 / (R * R)) / (r2 * .1 + 1.5); }

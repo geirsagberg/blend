@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { AIR, LAMPS } from "./air";
 import { ROOFS } from "./roofs";
 import { shared } from "./paint";
+import type { Vent } from "../world/city";
 
 /** What the painter knows about the current view. */
 export const view = {
@@ -25,6 +26,17 @@ void main() {
   vec4 w = instanceMatrix * vec4(position, 1.); vAt = w.xyz; vUv = uv; vOne = fract(float(gl_InstanceID) * .618);
   vec4 v = viewMatrix * w; vDeep = -v.z; gl_Position = projectionMatrix * v;
 }`;
+/** What the lamps around `center` give a puff or a plume. */
+const LAMPLIGHT = /* glsl */ `vec3 lampSum = vec3(0.), lampDir = vec3(0., .001, 0.);
+  for (int i = 0; i < ${LAMPS}; i++) {
+    vec3 to = uLamp[i].xyz - center; float d2 = dot(to, to), reach = uLamp[i].w * 1.45;
+    if (d2 >= reach * reach) continue;
+    float f = 1. - d2 / (reach * reach);
+    vec3 add_ = uLampColor[i] * f * f * 20. / (d2 * .3 + 2.0);
+    lampSum += add_;
+    lampDir += normalize(to) * dot(add_, vec3(.33));
+  }
+  vLamp = lampSum; vLampDir = normalize(lampDir);`;
 const PUFF_VERTEX = /* glsl */ `
 in vec2 aInfo;
 uniform vec4 uLamp[${LAMPS}]; uniform vec3 uLampColor[${LAMPS}]; uniform vec3 uEye;
@@ -38,16 +50,7 @@ void main() {
   vRight = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
   vUp = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
   vFwd = normalize(uEye - center);
-  vec3 lampSum = vec3(0.), lampDir = vec3(0., .001, 0.);
-  for (int i = 0; i < ${LAMPS}; i++) {
-    vec3 to = uLamp[i].xyz - center; float d2 = dot(to, to), reach = uLamp[i].w * 1.45;
-    if (d2 >= reach * reach) continue;
-    float f = 1. - d2 / (reach * reach);
-    vec3 add_ = uLampColor[i] * f * f * 20. / (d2 * .3 + 2.0);
-    lampSum += add_;
-    lampDir += normalize(to) * dot(add_, vec3(.33));
-  }
-  vLamp = lampSum; vLampDir = normalize(lampDir);
+  ${LAMPLIGHT}
   vec4 v = viewMatrix * w; vDeep = -v.z; gl_Position = projectionMatrix * v;
 }`;
 const HEAD = /* glsl */ `
@@ -94,6 +97,51 @@ void main() {
   lit += vLamp * uLampPower * (.35 + .85 * lampSide);
   c = vec4(lit * a, a);
 }`;
+/** A plume widens evenly from the mouth of its chimney, and leans over with the wind. */
+const PLUME_VERTEX = /* glsl */ `${AIR}
+const float MOUTH = .13, WIDENS = .56;
+in vec4 aVent; in float aRise;
+uniform vec4 uLamp[${LAMPS}]; uniform vec3 uLampColor[${LAMPS}]; uniform vec3 uEye;
+out float vAcross, vUp, vDeep, vRadius, vRolls; flat out float vOne; out vec3 vAt, vSide, vAxis, vFwd, vLamp, vLampDir;
+void main() {
+  float up = position.y, radius = aVent.w * (MOUTH + WIDENS * up), rise = aRise * 1.5, lean = rise * .62;
+  vec3 center = aVent.xyz + vec3(BREEZE.x * lean * up * up, rise * up, BREEZE.y * lean * up * up);
+  vAxis = normalize(vec3(BREEZE.x * lean * 2. * up, rise, BREEZE.y * lean * 2. * up));
+  vFwd = normalize(uEye - center); vSide = normalize(cross(vAxis, vFwd)); vFwd = cross(vSide, vAxis);
+  vAcross = position.x * 1.35; vUp = up; vRadius = radius; vOne = fract(float(gl_InstanceID) * .618);
+  // Counted in its own widths, so the billows grow as it widens.
+  vRolls = rise / (aVent.w * WIDENS) * log(1. + WIDENS / MOUTH * up);
+  vAt = center + vSide * vAcross * radius;
+  ${LAMPLIGHT}
+  vec4 v = viewMatrix * vec4(vAt, 1.); vDeep = -v.z; gl_Position = projectionMatrix * v;
+}`;
+const PLUME = /* glsl */ `${HEAD}
+in float vAcross, vUp, vDeep, vRadius, vRolls; flat in float vOne; in vec3 vAt, vSide, vAxis, vFwd, vLamp, vLampDir;
+/** Round billows with creases between them. */
+float billows(vec3 p) { return abs(noise(p) * 2. - 1.) * 1.1 + abs(noise(p * 2.3 + 11.) * 2. - 1.) * .5; }
+void main() {
+  vec3 p = vec3(vAcross * 1.25 + vOne * 40., vRolls * 1.25 - uTime * (.7 + .5 * vOne), vOne * 90. + uTime * .16);
+  // The whole column sways, more the higher it gets.
+  float across = vAcross + (noise(vec3(vOne * 60., vRolls * .5 - uTime * .45, 4.)) - .5) * 1.1 * min(1., vUp * 2.5);
+  float sphere = sqrt(max(0., 1. - across * across)), roll = billows(p);
+  float body_ = 1. - across * across * 1.25 + (roll - .55) * mix(.7, 1.15, vUp) - .75 * smoothstep(.15, 1., vUp);
+  float a = smoothstep(0., mix(.5, 2.1, vUp), body_) * smoothstep(0., .02, vUp) * mix(.82, .55, vUp) * smoothstep(1., .7, vUp);
+  a *= smoothstep(1.2, 4.4, vDeep) * smoothstep(260., 170., vDeep);
+  if (a < .004) discard;
+  float thick = max(.3, vRadius * sphere);
+  a *= smoothstep(-thick * .35, thick * 1.3, gap(vDeep));
+  if (a < .004) discard;
+  // Billows are bright towards the sun, and the creases behind them dark.
+  vec3 toSun = vec3(dot(uSun, vSide), dot(uSun, vAxis), 0.);
+  float slope = roll - billows(p + toSun * .32);
+  vec3 n = normalize(vSide * across + vFwd * max(.2, sphere) + vAxis * .25);
+  vec3 lit = uAirLight * mix(.36, 1., skyOpen(vAt.y)) * (.62 + .3 * n.y + .3 * (roll - .5));
+  float sunSide = clamp(dot(n, uSun) * .55 + .45 + slope * .75, 0., 1.4);
+  float silver = pow(max(0., dot(normalize(vAt - uEye), uSun)), 3.) * (1. - .6 * smoothstep(0., .8, body_));
+  lit += uSunColor * sunThrough(vAt, uSun) * (.05 + .52 * sunSide * sunSide + .36 * silver);
+  lit += vLamp * uLampPower * (.35 + .85 * clamp(dot(n, vLampDir) * .55 + .45 + .4 * (roll - .5), 0., 1.));
+  c = vec4(lit * a, a);
+}`;
 const STREAK = /* glsl */ `${HEAD}
 in vec2 vUv; in float vDeep, vOne; in vec3 vAt;
 void main() {
@@ -102,11 +150,28 @@ void main() {
   c = vec4(uAirLight * 1.3 * a, a * .5);
 }`;
 
+/** Drawn over the finished world, in front of what stands further away. */
+const seeThrough = { depthTest: false, depthWrite: false, transparent: true, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor } as const;
+
+/** Columns of steam that rise from the mouths of chimneys. */
+export function drawPlumes(vents: Vent[]) {
+  const strip = new THREE.PlaneGeometry(2, 1, 1, 10).translate(0, 0.5, 0);
+  const geometry = new THREE.InstancedBufferGeometry();
+  geometry.index = strip.index;
+  geometry.setAttribute("position", strip.getAttribute("position"));
+  geometry.setAttribute("aVent", new THREE.InstancedBufferAttribute(Float32Array.from(vents.flatMap(({ at, size }) => [at.x, at.y, at.z, size])), 4));
+  geometry.setAttribute("aRise", new THREE.InstancedBufferAttribute(Float32Array.from(vents.map(({ rise }) => rise)), 1));
+  geometry.instanceCount = vents.length;
+  const mesh = new THREE.Mesh(geometry, new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: PLUME_VERTEX, fragmentShader: PLUME, uniforms: { ...shared, ...view }, ...seeThrough }));
+  mesh.frustumCulled = false;
+  return mesh;
+}
+
 export function drifting(kind: "puff" | "streak", count: number) {
   const show = { value: 1 };
   const material = new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3, vertexShader: kind === "puff" ? PUFF_VERTEX : STREAK_VERTEX, fragmentShader: kind === "puff" ? PUFF : STREAK, uniforms: { ...shared, ...view, uShow: show },
-    depthTest: false, depthWrite: false, transparent: true, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+    ...seeThrough,
   });
   const geometry = new THREE.PlaneGeometry(1, 1);
   const info = kind === "puff" ? new THREE.InstancedBufferAttribute(Float32Array.from({ length: count * 2 }, (_, i) => (i % 2 ? (i >> 1) * 2.39996 : 0.38)), 2) : null;
@@ -157,5 +222,5 @@ void main() {
 export const glass = () =>
   new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3, vertexShader: PANE_VERTEX, fragmentShader: PANE, uniforms: { ...shared, ...view },
-    depthTest: false, depthWrite: false, transparent: true, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+    ...seeThrough,
   });
