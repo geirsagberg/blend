@@ -13,7 +13,7 @@ export const WEAR = { x: -128, z: -528, wide: 320, deep: 704, scale: 4, upper: 5
 const LEE = new Vector3(-.35, 0, .94);
 const [SILT, FEET, WATER, WORK] = [0, 1, 2, 3];
 
-export function buildWear({ solid, marks, spots, vents, rounds }: Tools) {
+export function buildWear({ solid, marks, spots, vents, rounds, treads }: Tools) {
   const { x, z, wide, deep, scale, upper } = WEAR;
   const w = wide * scale, h = deep * scale;
   const data = new Uint8Array(w * h * 8);
@@ -183,6 +183,8 @@ export function buildWear({ solid, marks, spots, vents, rounds }: Tools) {
   }
 
   for (const { from, to, wide } of rounds) stroke(FEET, from, to, wide + .45, 166);
+  // Dust gathers beside a line that feet keep clear.
+  for (const { from, to, wide } of treads) stroke(FEET, from, to, wide, 255), stroke(SILT, from, to, wide * 2.2, 255);
   for (const { at, size } of vents) if (at.y < STREET + 5) stroke(WORK, at, at, Math.min(2, size), 204);
   for (const { center, half, surface } of dressing) {
     if (surface === "lead" && half.y > 1 && center.y - half.y < STREET + .5)

@@ -3,7 +3,7 @@ from math import atan2, cos, hypot, pi, sin, tau
 from random import Random
 
 from city import rivets
-from kit import PALETTE, Part, rounded_path
+from kit import PALETTE, Part, rounded_path, swell
 from skin import Skin
 from train import text_on
 from railway import BORE
@@ -13,6 +13,7 @@ PALETTE |= {
     "station_shell": "#56625f", "station_rib": "#66706a", "station_brick": "#4a3b36", "station_iron": "#39464a", "station_floor": "#5b6265",
     "station_edge": "#8b8778", "station_line": "#a88124", "station_stone": "#a89f8d", "station_ballast": "#3d3c3b", "station_seam": "#22292a",
     "station_amber": "#b8790c", "glazed": "#8d877c", "collar": "#c48a38", "iron": "#303437", "lantern": "#ffb84c", "amber_dim": "#b8741e", "flagged": "#585c60",
+    "station_line_worn": "#8d7638", "station_leather": "#5e3d25", "station_canvas": "#5c6250",
 }
 
 FLOOR = .95
@@ -153,15 +154,20 @@ def booking(p):
     p.at()
 
 
+def trolley(p):
+    """A flat cart on four small wheels, with a bar to push it by at -Y."""
+    p.box((0, 0, .31), (.72, 1.48, .12), "wood")
+    for s in (-1, 1):
+        for d in (-1, 1):
+            p.tube([(s * x, d * .54, .15) for x in (.28, .36)], .15, "station_iron", 10)
+        p.box((s * .31, -.7, .69), (.05, .05, .79), "station_iron")
+    p.box((0, -.7, 1.08), (.67, .05, .05), "station_iron")
+
+
 def mail(p):
     for y in (-13, -26.6, 18.4):
         p.at(-9.95, y, FLOOR, rz=.13 if y == -13 else -.08)
-        p.box((0, 0, .31), (.72, 1.48, .12), "wood")
-        for s in (-1, 1):
-            for d in (-1, 1):
-                p.tube([(s * x, d * .54, .15) for x in (.28, .36)], .15, "station_iron", 10)
-            p.box((s * .31, -.7, .69), (.05, .05, .79), "station_iron")
-        p.box((0, -.7, 1.08), (.67, .05, .05), "station_iron")
+        trolley(p)
         for i, mat in enumerate(("wood", "livery", "glaze")):
             a, z = (.32 if i == 0 else -.3), (.52 if i < 2 else .82)
             p.box((0, a, z), (.62, .52, .29), mat)
@@ -295,7 +301,9 @@ def floor():
     for i in range(15):
         y0, y1 = (4 + 20 * (i + k) / 15 for k in (0, 1))
         p.box((6.55, (y0 + y1) / 2, FLOOR - .1), (.7, y1 - y0 - .02, .2), "station_edge")
-        p.box((7.07, (y0 + y1) / 2, FLOOR - .05), (.3, y1 - y0 - .02, .1), "station_line")
+        # Feet have worn the paint away where the doors of a train open.
+        door = any(abs((y0 + y1) / 2 - at) < 1 for at in (4.9, 14.3))
+        p.box((7.07, (y0 + y1) / 2, FLOOR - .05), (.3, y1 - y0 - .02, .1), "station_line_worn" if door else "station_line")
         cuts = [7.23, 8.95, 10.6] if i % 2 else [7.23, 8.1, 9.8, 10.6]
         for x0, x1 in zip(cuts, cuts[1:]):
             p.box(((x0 + x1) / 2, (y0 + y1) / 2, FLOOR - .05 - rng.random() * .008), (x1 - x0 - .025, y1 - y0 - .025, .1), "station_floor")
@@ -666,7 +674,163 @@ def fan():
     return p.build()
 
 
+def case(p, wide, deep, high, mat, corners="station_iron", straps=True):
+    """A suitcase that stands on its long side, with rounded corners, a seam around its lid and a handle on top. `deep` is its thickness."""
+    r = .045
+    loop = [(sx * (wide / 2 - r) + r * cos(a), sz * (high / 2 - r) + r * sin(a) + high / 2)
+            for sx, sz, start in ((1, -1, -pi / 2), (1, 1, 0), (-1, 1, pi / 2), (-1, -1, pi)) for a in (start + pi / 6 * k for k in range(4))]
+    n = len(loop)
+    verts = [(x * k, y, high / 2 + (z - high / 2) * k) for y, k in ((-deep / 2, .95), (-deep / 2 + .015, 1), (deep / 2 - .015, 1), (deep / 2, .95)) for x, z in loop]
+    p.add(verts, [(i * n + j, i * n + (j + 1) % n, i * n + n + (j + 1) % n, i * n + n + j) for i in range(3) for j in range(n)] + [tuple(range(n))[::-1], tuple(range(3 * n, 4 * n))], mat)
+    seam = [(x * 1.004, deep * .14, high / 2 + (z - high / 2) * 1.004) for x, z in loop]
+    p.tube(seam + seam[:1], .006, "station_seam", 5, caps=False)
+    for sx in (-1, 1):
+        for sz in (0, 1):
+            p.box((sx * (wide / 2 - .018), 0, sz * high + (.018 if not sz else -.018)), (.036, deep, .036), corners)
+        if straps:
+            for y in (-deep / 2 - .003, deep / 2 + .003):
+                p.box((sx * wide * .27, y, high / 2), (.035, .008, high * .97), "station_seam")
+            p.box((sx * wide * .27, -deep / 2 - .008, high * .66), (.05, .008, .045), "collar")
+            p.box((sx * wide * .27, 0, high + .002), (.035, deep, .008), "station_seam")
+    p.tube(rounded_path([(-.075, 0, high), (-.075, 0, high + .045), (.075, 0, high + .045), (.075, 0, high)], .025), .011, "station_seam", 6)
+
+
+def rule(p, a, b, c, d, mat="station_seam"):
+    """A printed line or patch: a flat quad, since even the thinnest box is too thick for ink."""
+    p.add([a, b, c, d], [(0, 1, 2, 3), (3, 2, 1, 0)], mat)
+
+
+def far_platform():
+    """What the crowd leaves on the platform across the tracks: a shelter with a bench somebody has just left, the times of the trains, and luggage that holds a place in the queue."""
+    p = Part("station_far_platform")
+    # The shelter turns its back to the wind from the valley. Its posts stand in the paving, and its roof drains towards the rail.
+    y0, y1, front, back, high = 7.4, 11.2, 9.15, 10.28, 2.5
+    for y in (y0, (y0 + y1) / 2, y1):
+        p.box((back, y, FLOOR + high / 2), (.08, .08, high), "station_iron")
+        p.box((back, y, FLOOR + .03), (.2, .2, .06), "station_iron")
+        p.beam((back, y, FLOOR + high - .55), (back - .62, y, FLOOR + high + .06), .05, "station_iron")
+        p.beam((back + .08, y, FLOOR + high - .01), (front - .1, y, FLOOR + high + .21), .07, "station_iron")
+    p.at((front + back) / 2, (y0 + y1) / 2, FLOOR + high + .155, ry=.18)
+    p.box((0, 0, 0), (1.44, y1 - y0 + .4, .04), "station_iron")
+    for i in range(9):
+        p.box((0, (i - 4) * .52, .03), (1.44, .035, .03), "station_iron")
+    p.at()
+    p.tube([(back + .19, y0 - .2, FLOOR + high - .04), (back + .19, y1 + .2, FLOOR + high - .06)], .05, "zinc", 8)
+    p.tube([(back + .13, y1 + .12, FLOOR + high - .08), (back + .13, y1 + .12, FLOOR + .1)], .03, "zinc", 8)
+    # Boards to the height of a seat back, and amber panes above them.
+    for a, b in ((y0, (y0 + y1) / 2), ((y0 + y1) / 2, y1)):
+        for k in range(5):
+            p.box((back, (a + b) / 2, FLOOR + .2 + k * .19), (.035, b - a - .08, .18), "wood")
+        for k in range(3):
+            c, d = (a + .06 + (b - a - .12) * t / 3 for t in (k + .02, k + .98))
+            if (a, k) == (y0, 1):
+                # One pane is gone, and planks cover the hole.
+                for j in range(4):
+                    p.box((back - .01, (c + d) / 2, FLOOR + 1.3 + j * .24), (.03, d - c + .1, .2 + .02 * (j % 2)), "wood")
+                continue
+            quad = [(back, c, FLOOR + 1.18), (back, d, FLOOR + 1.18), (back, d, FLOOR + 2.14), (back, c, FLOOR + 2.14)]
+            p.add(quad, [(0, 1, 2, 3), (3, 2, 1, 0)], "station_amber", uvs=[(0, 0), (1, 0), (1, 1), (0, 1)])
+        for z in (1.15, 2.17):
+            p.box((back, (a + b) / 2, FLOOR + z), (.06, b - a, .05), "station_iron")
+        for k in (1, 2):
+            p.box((back, a + (b - a) * k / 3, FLOOR + 1.66), (.04, .035, 1), "station_iron")
+    # The bench hangs from the back posts on brackets.
+    for y in (y0 + .3, (y0 + y1) / 2, y1 - .3):
+        p.box((back - .27, y, FLOOR + .4), (.5, .05, .05), "station_iron")
+        p.beam((back - .06, y, FLOOR + .12), (back - .42, y, FLOOR + .38), .04, "station_iron")
+    for k in range(4):
+        p.box((back - .12 - k * .115, (y0 + y1) / 2, FLOOR + .445), (.1, y1 - y0 - .3, .035), "wood")
+    # Somebody's paper, lunch tin and mug, a coat over the end of the seat, and an umbrella against the post.
+    seat = FLOOR + .4625
+    for k, (dx, dy, turn) in enumerate(((0, 0, .3), (.02, .03, .36), (-.01, .01, .24))):
+        p.at(back - .3 + dx, 8.55 + dy, seat + .006 + k * .008, rz=turn)
+        p.box((0, 0, 0), (.27, .36, .007), "cream")
+    top = .0045 + swell("cream")
+    for k in range(9):
+        x, wide, long = -.105 + .026 * k, .005 if k else .012, .15 if k else .11
+        rule(p, (x - wide, -long, top), (x + wide, -long, top), (x + wide, long, top), (x - wide, long, top))
+    p.at(back - .26, 9.1, seat, rz=-.2)
+    p.box((0, 0, .055), (.15, .24, .11), "glaze", .96)
+    p.box((0, 0, .115), (.155, .245, .015), "zinc")
+    p.tube([(0, -.06, .12), (0, -.05, .16), (0, .05, .16), (0, .06, .12)], .006, "zinc", 5)
+    p.at(back - .33, 9.4, seat)
+    p.tube([(0, 0, 0), (0, 0, .09)], [.036, .042], "cream", 12)
+    p.tube([(0, 0, .078), (0, 0, .08)], .036, "station_seam", 12)
+    p.at()
+    # The coat follows the seat and falls over its front edge.
+    fold = [(back - .05, seat + .3), (back - .07, seat + .05), (back - .3, seat + .025), (back - .49, seat + .02), (back - .53, seat - .1), (back - .52, seat - .34)]
+    rows = 9
+    verts = [(x - .012 * sin(k * 2.3 + i), 10.35 + (k / (rows - 1) - .5) * (.62 + .05 * i), z + .014 * sin(k * 1.9 + i * .7)) for i, (x, z) in enumerate(fold) for k in range(rows)]
+    faces = [(i * rows + k, i * rows + k + 1, i * rows + rows + k + 1, i * rows + rows + k) for i in range(len(fold) - 1) for k in range(rows - 1)]
+    p.add(verts, faces + [f[::-1] for f in faces], "station_canvas", True)
+    p.tube([(back - .6, y1 - .13, FLOOR), (back - .1, y1 - .06, FLOOR + .74)], [.012, .035], "station_seam", 8)
+    p.tube(rounded_path([(back - .1, y1 - .06, FLOOR + .74), (back - .04, y1 - .05, FLOOR + .84), (back + .02, y1 - .15, FLOOR + .84), (back, y1 - .15, FLOOR + .77)], .03), .012, "wood", 6)
+    # The times of the trains, at the foot of the stair, where people come down.
+    x, y, low, tall = 10.2, 20.6, FLOOR + .8, 1.4
+    for d in (-.66, .66):
+        p.box((x, y + d, FLOOR + 1.16), (.07, .07, 2.32), "station_iron")
+        p.box((x, y + d, FLOOR + .03), (.2, .2, .06), "station_iron")
+    p.box((x, y, low + tall / 2), (.07, 1.28, tall), "station_iron")
+    p.box((x - .04, y, low + tall / 2 - .11), (.02, 1.18, tall - .32), "cream")
+    p.at(x - .05, y, low + tall + .13, ry=-.35)
+    p.box((0, 0, 0), (.3, 1.5, .03), "station_iron")
+    p.at()
+    skin = Skin(p, lambda a, b: (x - .035 - swell("station_iron"), y + a, b), -1)
+    text_on(skin, "TRAINS", 0, low + tall - .13, .13, .012, "cream")
+    sheet = x - .053 - swell("cream")
+    skin = Skin(p, lambda a, b: (sheet, y + a, b), -1)
+    for i, (time, to) in enumerate((("6.10", "QUAY"), ("7.25", "UPPER CITY"), ("8.40", "QUAY"), ("11.05", "HARBOR"), ("14.30", "UPPER CITY"), ("17.15", "QUAY"), ("19.50", "UPPER CITY"))):
+        z = low + tall - .37 - i * .137
+        text_on(skin, time, .4, z, .058, .003, "station_seam")
+        text_on(skin, to, -.12, z, .058, .003, "station_seam")
+        rule(p, (sheet, y - .55, z - .07), (sheet, y + .55, z - .07), (sheet, y + .55, z - .067), (sheet, y - .55, z - .067))
+    # A change is pasted over one row.
+    z = low + tall - .37 - 4 * .137
+    rule(p, (sheet - .006, y - .43, z - .055), (sheet - .006, y + .17, z - .045), (sheet - .006, y + .165, z + .06), (sheet - .006, y - .435, z + .05), "station_line")
+    text_on(Skin(p, lambda a, b: (sheet - .008, y + a, b), -1), "NOT SUNDAYS", -.13, z, .05, .003, "station_seam")
+    # A bin for the papers, bolted to the rail.
+    for i in range(12):
+        a = tau * i / 12
+        p.beam((10.18 + .16 * cos(a), 19.35 + .16 * sin(a), FLOOR + .12), (10.18 + .2 * cos(a), 19.35 + .2 * sin(a), FLOOR + .8), .035, "station_iron")
+    for z, r in ((.14, .165), (.5, .185), (.79, .2)):
+        p.tube([(10.18 + r * cos(tau * i / 16), 19.35 + r * sin(tau * i / 16), FLOOR + z) for i in range(17)], .013, "station_iron", 5, caps=False)
+    p.tube([(10.18, 19.35, FLOOR + .1), (10.18, 19.35, FLOOR + .62)], [.13, .16], "station_seam", 12)
+    for k, turn in enumerate((.4, 1.9, 2.8)):
+        p.at(10.18 + .05 * cos(turn * 3), 19.35 + .06 * sin(turn * 3), FLOOR + .68 + .03 * k, rz=turn, rx=.5 - .3 * k)
+        p.box((0, 0, 0), (.16, .2, .035), "cream")
+    # A porter's trolley beside the stair, loaded for the next train.
+    p.at(9.95, 16.1, FLOOR, rz=.06)
+    trolley(p)
+    put = lambda dx, dy, z, turn: p.at(9.95 + dx, 16.1 + dy, FLOOR + z, rz=.06 + turn)
+    put(0, .33, .37, .03)
+    p.box((0, 0, .21), (.62, .7, .42), "station_canvas")
+    for d in (-.24, .24):
+        p.box((0, d, .21), (.64, .05, .44), "wood")
+        p.box((-.325, d, .3), (.02, .07, .08), "collar")
+    p.box((0, 0, .3), (.645, .72, .02), "collar")
+    put(-.17, -.36, .37, pi / 2 + .04)
+    case(p, .56, .2, .4, "station_leather")
+    put(.12, -.34, .37, pi / 2 - .05)
+    case(p, .62, .22, .46, "glaze", straps=False)
+    put(.02, .36, .79, .5)
+    p.tube([(0, 0, 0), (0, 0, .2)], .19, "livery", 20)
+    p.tube([(0, 0, .15), (0, 0, .215)], .197, "cream", 20)
+    # Three bags hold the places of people who wait in the shelter.
+    p.at(7.75, 5.1, FLOOR, rz=.25)
+    case(p, .6, .19, .42, "station_leather")
+    p.at(8.35, 5.28, FLOOR, rz=-.12)
+    case(p, .48, .17, .34, "livery")
+    p.at(8.98, 5.62, FLOOR, rz=.7)
+    p.tube([(-.31, 0, .15), (-.29, 0, .15), (.29, 0, .15), (.31, 0, .15)], [.1, .15, .15, .1], "station_canvas", 14)
+    for d in (-.16, .16):
+        p.tube([(d + .0, .152 * cos(a), .15 + .152 * sin(a)) for a in (tau * i / 16 for i in range(17))], .009, "station_leather", 5, caps=False)
+    for s in (-1, 1):
+        p.tube([(-.16, s * .07, .28), (-.1, s * .05, .4), (.1, s * .05, .4), (.16, s * .07, .28)], .012, "station_leather", 6)
+    p.at()
+    return p.build()
+
+
 MODELS = {f"station-{name}": build for name, build in {
     "hall": hall, "roof": roof, "floor": floor, "track": track, "base": base, "main": main, "kiosk": kiosk,
-    "footbridge": footbridge, "gantry": gantry, "gardens": gardens, "fan": fan,
+    "footbridge": footbridge, "gantry": gantry, "gardens": gardens, "fan": fan, "far-platform": far_platform,
 }.items()}

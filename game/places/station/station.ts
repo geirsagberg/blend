@@ -69,6 +69,15 @@ const shapes: Record<string, Shape[]> = {
     solid("station_iron", 6.83, 7.21, FLOOR, FLOOR + 4, 17.81, 18.19),
     solid("station_iron", 6.88, 7.16, FLOOR + 3.76, FLOOR + 4.04, 15.3, 18),
   ],
+  "station-far-platform": [
+    solid("wood", 10.2, 10.36, FLOOR, FLOOR + 2.4, 7.35, 11.25),
+    solid("wood", 9.7, 10.26, FLOOR + 0.4, FLOOR + 0.47, 7.5, 11.1),
+    solid("steel", 9.0, 10.42, FLOOR + 2.5, FLOOR + 2.76, 7.2, 11.4),
+    solid("steel", 10.13, 10.27, FLOOR, FLOOR + 2.3, 19.9, 21.3),
+    solid("steel", 9.98, 10.38, FLOOR, FLOOR + 0.8, 19.15, 19.55),
+    solid("wood", 9.58, 10.32, FLOOR, FLOOR + 0.8, 15.36, 16.84),
+    ...[[7.75, 5.1, 0.32, 0.42], [8.35, 5.28, 0.25, 0.34], [8.98, 5.62, 0.24, 0.3]].map(([x, n, half, high]) => solid("wood", x - half, x + half, FLOOR, FLOOR + high, n - 0.13, n + 0.13)),
+  ],
   "station-base": [
     solid("concrete", 8.2, 11.2, -16, -0.3, 0, 26),
     solid("concrete", -13, 11, -16, -0.9, 0, 26),
@@ -135,9 +144,9 @@ export const station: Place = {
     platform: { stand: at(-5.25, FLOOR, -16).toArray(), yaw: ORIGIN.turn - 0.15, pitch: 0.165, weather: "clear", at: 2.4, fov: 47 },
   },
   shapes,
-  layOut({ put, solid: solids, hold, light, vents, gather, meet, stroll }) {
+  layOut({ put, solid: solids, hold, light, vents, gather, meet, stroll, tread }) {
     const roll = random(29);
-    for (const name of ["hall", "roof", "floor", "track", "base", "main", "kiosk", "footbridge", "gantry", "gardens"]) put(`station-${name}`, ORIGIN);
+    for (const name of ["hall", "roof", "floor", "track", "base", "main", "kiosk", "footbridge", "gantry", "gardens", "far-platform"]) put(`station-${name}`, ORIGIN);
     const spot = (x: number, y: number, n: number, turn = 0, scale = 1) => {
       const { x: east, y: up, z } = at(x, y, n);
       return { x: east, y: up, z, turn: ORIGIN.turn + turn, scale };
@@ -207,6 +216,10 @@ export const station: Place = {
       gather(here.x, here.y, here.z);
     }
     stroll(at(-3.8, FLOOR, 21), at(-4.2, FLOOR, -33));
+    // Across the tracks, feet have worn a line from the stair to the shelter, and from there to the doors of the train.
+    for (const line of [[[7.45, 18.8], [8.7, 19.7], [8.9, 16.5], [8.8, 9.4], [8.7, 6.3], [7.3, 4.8]], [[8.8, 15.6], [7.3, 14.4]], [[8.9, 18.9], [9.6, 20.6]]]) {
+      for (let i = 1; i < line.length; i++) tread(at(line[i - 1][0], FLOOR, line[i - 1][1]), at(line[i][0], FLOOR, line[i][1]), 0.75);
+    }
     for (const n of [-24, -10, 16.4]) put("bench", spot(n > 0 ? -11.2 : -10.2, FLOOR, n, -Math.PI / 2));
     // Goods wait along the back of the platform: spare valves for the upper city, and oranges on their way down.
     put("yard-crates", spot(-10.5, FLOOR, -16.5, Math.PI / 2));

@@ -70,6 +70,9 @@ function createTools() {
   const meet = (who: string, at: Vector3, toward: Vector3) => known.push({ who, at, turn: Math.atan2(at.x - toward.x, at.z - toward.z) });
   const rounds: Round[] = [];
   const stroll = (from: Vector3, to: Vector3, wide = 1) => rounds.push({ from, to, wide });
+  /** Where many feet have passed, so that the paving is polished there. */
+  const treads: Round[] = [];
+  const tread = (from: Vector3, to: Vector3, wide = 0.8) => treads.push({ from, to, wide });
   const light = (x: number, y: number, z: number, reach: number, color: number[], power = 1) =>
     lamps.push({ at: new Vector3(x, y, z), reach, color: new Vector3(...color).multiplyScalar(power) });
   const pool = (x: number, y: number, z: number, radius: number, color: number[], power = 1) =>
@@ -200,7 +203,7 @@ function createTools() {
       build("concrete_dark", boxAt(x, foot + 0.4, z, 2, 0.6, 2));
     }
   };
-  return { lamps, pools, vents, crowds, gather, known, meet, rounds, stroll, light, pool, solid, spots, place, put, built, trim, build, marks, mark, holds, nextBeam, hold, lineUp, blocks, floorAt, pier, carry, main };
+  return { lamps, pools, vents, crowds, gather, known, meet, rounds, stroll, treads, tread, light, pool, solid, spots, place, put, built, trim, build, marks, mark, holds, nextBeam, hold, lineUp, blocks, floorAt, pier, carry, main };
 }
 export type Tools = ReturnType<typeof createTools>;
 
