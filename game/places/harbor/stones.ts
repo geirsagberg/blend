@@ -53,7 +53,7 @@ export function mason({ place, mark }: Tools, seed: number) {
       for (let at = -between(0.2, 0.7) * long * (row % 2); at < length; ) {
         const wide = long * between(0.6, 1.35);
         const [p, q] = [Math.max(0, at), Math.min(length, at + wide)];
-        if (q - p > 0.1) stone("flag", surface, from.clone().addScaledVector(way, (p + q) / 2).addScaledVector(face, between(-0.2, -0.13)).setY(top - (row + 0.5) * course), face, way, [q - p - 0.022, course - 0.022, 0.4]);
+        if (q - p > 0.1) stone("flag", surface, from.clone().addScaledVector(way, (p + q) / 2).addScaledVector(face, between(-0.18, -0.135)).setY(top - (row + 0.5) * course), face, way, [q - p - 0.022, course - 0.022, 0.4]);
         // Water finds an open joint in the top course. The wall below it may stand a little proud.
         if (row === 0 && q < length - 0.4 && seep() < 0.19) {
           const joint = from.clone().addScaledVector(way, q).addScaledVector(face, 0.065);
