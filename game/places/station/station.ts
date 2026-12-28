@@ -2,7 +2,7 @@
 import { MathUtils, Matrix4, Vector3 } from "three";
 import { CAR_HALF, CAR_LENGTH, fromBranch } from "../../world/level";
 import { AMBER, PALE, boxAt, matrixAt, random } from "../../world/place";
-import { type Shape, leaning, part, solid } from "../../world/shapes";
+import { type Shape, leaning, part, railing, solid } from "../../world/shapes";
 import type { Place } from "../place";
 import { surfaces } from "./surfaces";
 
@@ -114,6 +114,11 @@ const shapes: Record<string, Shape[]> = {
     solid("steel", -2.4, 8.2, DECK, DECK + 1.05, 11.96, 12.04),
     solid("steel", -2.4, 6.7, DECK, DECK + 1.05, 13.56, 13.64),
     solid("steel", 8.16, 8.24, DECK, DECK + 1.05, 12, 13.6),
+    ...[-6.85, -5.35].map((x) => railing("steel", [x, FLOOR, 8], [x, LANDING, 12], 1.05)),
+    railing("steel", [-6.85, LANDING, 12], [-6.85, LANDING, 13.6], 1.05),
+    railing("steel", [-6.85, LANDING, 13.6], [-4.65, LANDING, 13.6], 1.05),
+    ...[12, 13.6].map((n) => railing("steel", [-4.65, LANDING, n], [-2.4, DECK, n], 1.05)),
+    ...[6.7, 8.2].map((x) => railing("steel", [x, FLOOR, 18.6], [x, DECK, 13.6], 1.05)),
     ...[-4.9, 2.1, 7.6].flatMap((x) => [12.1, 13.5].map((n) => solid("steel", x - 0.11, x + 0.11, -0.3, DECK - 0.3 - (x < -4 ? 1.3 : 0), n - 0.11, n + 0.11))),
   ],
   "station-gantry": [

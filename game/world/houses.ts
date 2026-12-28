@@ -8,7 +8,7 @@ import { type Box, GROUND, orchardLine } from "./level";
 import { AMBER, MOSS, RUST, boxAt, matrixAt, random } from "./place";
 import type { Stone } from "./stones";
 import { remember } from "./past";
-import { type Shape, part } from "./shapes";
+import { type Shape, leaning, part, railing } from "./shapes";
 
 /** A wall with a front on it: its corners from the lower left around, each with its place on the wall in meters. */
 export type Front = { closed?: number; corners: Vector3[]; at: [number, number][]; size: [number, number]; front: number; seed: number; brick: number; awake: number };
@@ -36,6 +36,15 @@ export const HOUSE_SHAPES: Record<string, Shape[]> = {
   "house-skylight-lit": [part("steel", 0, 0.5, 0, 2, 1, 3.2)],
   "house-hut": [part("brick", 0, 1.25, 0, 2.8, 2.5, 3.4)],
   "house-vent": [part("steel", 0, 0.6, 0, 1.1, 1.2, 1.1)],
+  // Two landings, one a storey above the other, and the stair between them.
+  "mill-gallery": [
+    ...[-1, 1].flatMap((s) => {
+      const y = 1.6 + s * 1.6;
+      return [part("lead", s * 3.12, y - 0.09, 0.61, 1.44, 0.18, 1.28), railing("iron", [s * 3.12 - 0.72, y, -1.21], [s * 3.12 + 0.72, y, -1.21], 1.1), railing("iron", [s * 3.8, y, 0], [s * 3.8, y, -1.21], 1.1)];
+    }),
+    leaning("lead", [[-2.45, 0, -0.03], [-2.45, 0, -1.21]], [[2.4, 3.2, -0.03], [2.4, 3.2, -1.21]], 0.2),
+    railing("iron", [-2.4, 0, -1.21], [2.4, 3.2, -1.21], 1.1),
+  ],
   "house-main": [part("ceramic", 0, 0.75, 0, 1.1, 1.3, 5), part("ceramic", 0, -0.4, 2.9, 1.1, 2.4, 1.1)],
 };
 

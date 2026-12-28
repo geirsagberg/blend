@@ -1,6 +1,7 @@
 // The solid parts of the models, as boxes in the model's own space. Small and soft things such as leaves are left out.
 import { Matrix4, Quaternion, Vector3 } from "three";
 import type { Box } from "./level";
+import { matrixAt } from "./place";
 
 export type Shape = (place: Matrix4) => Box;
 const [at, turned, size] = [new Vector3(), new Quaternion(), new Vector3()];
@@ -31,6 +32,16 @@ export function leaning(surface: string, [a, b]: number[][], [c, d]: number[][],
   const wide = (at(a).distanceTo(at(b)) + at(c).distanceTo(at(d))) / 2;
   const middle = low.add(high).divideScalar(2).addScaledVector(out, -thick / 2);
   return (place) => ({ center: middle.clone().applyMatrix4(place), half: new Vector3(wide / 2, thick / 2, up.length() / 2), turn: new Quaternion().setFromRotationMatrix(place).multiply(own), surface });
+}
+/** A railing between two points on the floor, each given by x, up and n. */
+export function railing(surface: string, from: number[], to: number[], high: number): Shape {
+  const [a, b] = [from, to].map(([x, y, n]) => new Vector3(x, y, -n));
+  const back = a.clone().sub(b);
+  const flat = Math.hypot(back.x, back.z);
+  const middle = a.clone().lerp(b, 0.5).add(new Vector3(0, high / 2, 0));
+  const own = matrixAt({ x: 0, y: 0, z: 0, turn: Math.atan2(back.x, back.z) }).multiply(new Matrix4().makeRotationX(-Math.atan2(back.y, flat))).setPosition(middle);
+  const wall = part(surface, 0, 0, 0, 0.08, (high * flat) / back.length(), back.length());
+  return (place) => wall(place.clone().multiply(own));
 }
 /** The ribs of an arch, as a row of straight pieces. It has to match `viaduct_arch` in `models/city.py`. */
 const arch = Array.from({ length: 8 }, (_, i) => {
@@ -146,6 +157,7 @@ export const SHAPES: Record<string, Shape[]> = {
   "roof-light": [part("steel", 0, 0.34, 0, 2.2, 0.68, 3), part("steel", 0, 0.95, 0, 0.9, 0.75, 3)],
   "main-drop": [part("ceramic", 0, 2, 0, 1.15, 4, 1.15)],
   "rail-bay": [part("steel", 0, -1, 0, 2.5, 1.7, 6)],
+  "rail-walk": [part("tunnel_walk", 1.76, -0.23, 0, 0.83, 0.09, 6), part("steel", 2.15, 0.3, 0, 0.07, 1.37, 6)],
   "viaduct-arch": arch,
   "tunnel-ring": tunnel,
   "tunnel-niche": tunnel,

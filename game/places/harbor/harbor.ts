@@ -127,6 +127,10 @@ const hull = [
   part("cream_paint", -22.4, DECK + 1.3, 0, 9.4, 2.6, 8.6),
   part("cream_paint", -20.7, DECK + 3.9, 0, 5, 2.6, 7),
   part("buff", -25.4, DECK + 5.6, 0, 2.4, 6.2, 2.4),
+  part("harbor_iron", -27.2, DECK + 3.1, 0, 0.08, 0.96, 8.8),
+  ...[-4.4, 4.4].map((z) => part("harbor_iron", -25.25, DECK + 3.1, z, 3.9, 0.96, 0.08)),
+  ...[-23.3, -18.1].map((x) => part("harbor_iron", x, DECK + 5.6, 0, 0.08, 0.81, 7.4)),
+  ...[-3.7, 3.7].map((z) => part("harbor_iron", -20.7, DECK + 5.6, z, 5.2, 0.81, 0.08)),
   // The mast, the hatch and the winches.
   part("harbor_iron", -9.6, DECK + 8.6, 0, 0.5, 17.2, 0.5),
   part("harbor_timber", -3.2, DECK + 0.47, 0, 7.6, 0.95, 5.1),

@@ -297,6 +297,7 @@ function layOut() {
   // Leave the ends of the run open for the jumps. The east edge steps out around the fan.
   const guard = (x: number, y: number, z: number, dx: number, dz: number) => {
     const spans = Math.ceil(Math.hypot(dx, dz) / 2.2);
+    tools.solid.push(boxAt(x + dx / 2, y + 1.13, z + dz / 2, Math.abs(dx) || 0.08, 1.13, Math.abs(dz) || 0.08, "lead"));
     for (const up of [0.57, 1.1]) dressing.push(boxAt(x + dx / 2, y + up, z + dz / 2, Math.abs(dx) || 0.065, 0.065, Math.abs(dz) || 0.065, "lead"));
     for (let i = 0; i <= spans; i++) {
       const px = x + dx * i / spans, pz = z + dz * i / spans;
