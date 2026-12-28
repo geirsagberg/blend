@@ -2,9 +2,11 @@
 
 Everything faces -Y. The numbers that make things solid stand in `game/places/market-street/market-street.ts` and have to match."""
 
+import json
 import math
 import random
 from functools import partial
+from pathlib import Path
 
 from doors import entrance
 import fronts
@@ -14,6 +16,7 @@ import stalls
 import steam
 from stalls import barrel
 
+ROOFS = json.loads((Path(__file__).parents[2] / "game/places/market-street/roofs.json").read_text())
 TAU = 2 * math.pi
 PALETTE |= {
     "shutter": "#5b5248",
@@ -312,7 +315,7 @@ def course(part, w, z, high=0.3, out=0.16, mat="stone_dark", holes=()):
         x = max(x, x1)
 
 
-def felted(part, w, h, d, seed, flues):
+def felted(part, w, h, d, seed, roof):
     """Tarred felt laid in strips that lap, turned up the walls under lead, with what a flat roof needs: outlets, skylights, a hatch and boards to walk on."""
     rng = random.Random(seed + 500)
     part.box((0, d / 2, h - 0.1), (w - 0.2, d - 0.2, 0.2), "felt")
@@ -320,7 +323,7 @@ def felted(part, w, h, d, seed, flues):
     part.add([(-w / 2 + 0.4, 0.4, h + 0.02), (w / 2 - 0.4, 0.4, h + 0.02), (w / 2 - 0.4, d - 0.4, h + 0.02), (-w / 2 + 0.4, d - 0.4, h + 0.02)], [(0, 1, 2, 3)], "felt",
              uvs=[(40 * seed + x, 1 - y) for x, y in ((0, 0), (w - 0.8, 0), (w - 0.8, d - 0.8), (0, d - 0.8))])
     # It leaks where something stands through it, and there it is patched.
-    leaks = [(x + s * (0.5 + pots * 0.21), y + t * 0.75) for x, y, _, pots in flues for s, t in ((1, 1), (-1, -1))]
+    leaks = [(x + s * 0.57, y + t * 0.53) for x, y, *_ in roof["flues"] + roof["stacks"][1:] for s, t in ((1, 1), (-1, -1))]
     leaks += [(-0.27 * w + rng.uniform(-1, 1), 1.75), (0.27 * w + rng.uniform(-0.4, 0.4), 3.5), (-0.02 * w + 1.9, 2.2)]
     for x, y in leaks:
         a, b = rng.uniform(0.45, 1.1), rng.uniform(0.4, 0.8)
@@ -368,46 +371,42 @@ def felted(part, w, h, d, seed, flues):
             part.box((-long / 2 + 0.05 + k * 1.2, 0, 0.055), (0.09, 0.66, 0.05), "timber")
         part.at()
     # Pipes and cowls stand along the back wall.
-    for k in range(3 + seed % 2):
-        x, high = -w * 0.1 + k * 1.15 + rng.uniform(-0.2, 0.2), rng.uniform(0.7, 1.5)
+    for k, (x, high) in enumerate(roof["pipes"]):
         y = d - 1.2
         part.tube([(x, y, h), (x, y, h + 0.08)], 0.22, "lead", 12, smooth=False)
         part.tube([(x, y, h), (x, y, h + high)], 0.085, "iron" if k % 2 else "lead", 10)
         part.tube([(x, y, h + high), (x, y, h + high + 0.05), (x, y, h + high + 0.17)], [0.19, 0.2, 0.04], "iron", 10, smooth=False)
 
 
-def flat_roof(part, w, h, d, seed=0, tank=False):
-    rng = random.Random(seed)
-    flues = []
-    for i in range(2 + seed % 2):
-        x, y, high, pots = rng.uniform(-w * 0.35, w * 0.18), rng.uniform(d * 0.38, d * 0.78), rng.uniform(2.2, 3.6), 2 + i % 2
-        if tank and x > 0:  # The tank stands there.
-            x -= w * 0.26
-        if all(math.hypot(x - at, y - to) > 2.2 for at, to, _, _ in flues):
-            flues.append((x, y, high, pots))
-    felted(part, w, h, d, seed, flues)
+def flat_roof(part, w, h, d, seed, roof):
+    felted(part, w, h, d, seed, roof)
     for s in (-1, 1):
         part.box((s * (w / 2 - 0.2), d / 2, h + 0.4), (0.42, d, 0.8), "brick")
         part.box((s * (w / 2 - 0.2), d / 2, h + 0.86), (0.6, d + 0.2, 0.14), "stone_dark")
         y = 0.2 if s < 0 else d - 0.2
         part.box((0, y, h + 0.4), (w - 0.8, 0.42, 0.8), "brick")
         part.box((0, y, h + 0.86), (w - 0.6, 0.6, 0.14), "stone_dark")
-    for x, y, high, pots in flues:
-        for s in (-1, 1):
-            part.box((x, y + s * 0.5, h + 0.12), (1.0 + pots * 0.42, 0.14, 0.22), "lead")
-        chimney(part, x, y, h, high, pots)
+    # Low twin flues with the clay mouths set into the coping, clear of a vaulting hand.
+    for x, y, high in roof["flues"]:
+        part.box((x, y, h + 0.07), (1.08, 0.94, 0.14), "lead")
+        part.box((x, y, h + high / 2), (0.94, 0.8, high - 0.16), "brick")
+        part.box((x, y, h + high - 0.08), (1.04, 0.9, 0.16), "stone_dark")
+        for dx in (-0.22, 0.22):
+            at = (x + dx, y)
+            part.tube([(*at, h + high), (*at, h + high + 0.02)], 0.17, "coral", 10)
+            part.tube([(*at, h + high + 0.02), (*at, h + high + 0.023)], 0.13, "night", 10)
     # The front rises to a step in the middle, or at one end, and a great stack stands at the back.
-    x, wide, rise = rng.choice((0, -w * 0.28, w * 0.28)), w * rng.uniform(0.26, 0.4), rng.uniform(1.0, 2.2)
+    x, wide, rise = roof["front"]
     for k, up in ((1, rise * 0.55), (0.6, rise)):
         part.box((x, 0.2, h + 0.9 + up / 2), (wide * k, 0.4, up), "brick")
         part.box((x, 0.2, h + 0.96 + up), (wide * k + 0.3, 0.6, 0.14), "stone_dark")
-    great = (w * 0.4 * (-1 if seed % 2 else 1), d * 0.86, rng.uniform(5, 8), 3)
-    chimney(part, *great[:2], h, *great[2:])
-    if tank:
+    for x, y, high, pots in roof["stacks"]:
+        chimney(part, x, y, h, high, pots)
+    if roof["stacks"][0][0] > 0:
         for x, y in ((-1.2, -1.2), (1.2, -1.2), (-1.2, 1.2), (1.2, 1.2)):
-            part.beam((w * 0.2 + x, d * 0.35 + y, h), (w * 0.2 + x, d * 0.35 + y, h + 2.6), 0.18, "iron")
-        part.tube([(w * 0.2, d * 0.35, h + 2.6), (w * 0.2, d * 0.35, h + 5.2)], 1.7, "timber", 20, smooth=False)
-        part.tube([(w * 0.2, d * 0.35, h + 5.2), (w * 0.2, d * 0.35, h + 6.3)], [1.85, 0.1], "shingle", 20, smooth=False)
+            part.beam((w * 0.19 + x, d * 0.38 + y, h), (w * 0.19 + x, d * 0.38 + y, h + 2.6), 0.18, "iron")
+        part.tube([(w * 0.19, d * 0.38, h + 2.6), (w * 0.19, d * 0.38, h + 5.2)], 1.7, "timber", 20, smooth=False)
+        part.tube([(w * 0.19, d * 0.38, h + 5.2), (w * 0.19, d * 0.38, h + 6.3)], [1.85, 0.1], "shingle", 20, smooth=False)
 
 
 def chimney(part, x, y, z, high, pots=2):
@@ -539,7 +538,7 @@ def workshop_tower():
     ]
     wall(part, -w / 2, w / 2, 0, h, holes)
     shell(part, w, h, d)
-    flat_roof(part, w, h, d, 3)
+    flat_roof(part, w, h, d, 3, ROOFS["market-street-works"])
     for z in (6.0 - 0.5, 13.6, 20.0, 26.0):
         course(part, w, z, 0.26 if z > 6 else 0.4)
     wall(part, -w / 2, w / 2, 0, 1.0, holes, "stone_dark", 0.4, -0.28)
@@ -764,7 +763,7 @@ def house(name, w, h, seed, roof, ground="stone", floors=None, d=17, lit=0.3, do
                     recessed_side_window(part, ex, z + high / 2, ww, high - 1.2, lit=rng.random() < 0.35, columns=2 + k, rows=4)
         part.at()
     if roof == "flat":
-        flat_roof(part, w, h, d, seed, tank=seed % 2 == 0)
+        flat_roof(part, w, h, d, seed, ROOFS[name.replace("_", "-")])
     elif roof == "saw":
         saw_roof(part, w, h, d)
     elif roof == "gable":

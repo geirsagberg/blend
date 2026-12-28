@@ -4,8 +4,9 @@ import { Matrix4, Quaternion, Vector3 } from "three";
 import { props, roofs } from "../../world/houses";
 import { type Box, GROUND, STREET, TRACK_LENGTH, alongTrack } from "../../world/level";
 import { AMBER, RUNOFF, RUST, SALTS, type Spot, boxAt, matrixAt, random } from "../../world/place";
-import { type Shape, part } from "../../world/shapes";
+import { SHAPES, type Shape, part } from "../../world/shapes";
 import type { Place } from "../place";
+import layouts from "./roofs.json";
 import { surfaces } from "./surfaces";
 
 /** The lane between the stalls: its middle, its width, and where it begins and ends. */
@@ -177,39 +178,67 @@ const saw = (wide: number, eaves: number, deep: number): Shape[] =>
     const long = deep / 3;
     return [part("zinc", 0, eaves + 1.45, -(i + 0.5) * long, wide, 0.16, Math.hypot(long, 2.9), -Math.atan2(2.9, long)), part("steel", 0, eaves + 1.4, -i * long - 0.1, wide, 2.8, 0.2)];
   });
-/** A flat roof: its walls, two skylights and a great stack on one side. Where the stack stands on the right, there is a water tank too. */
-const parapet = (wide: number, eaves: number, deep: number, stack: -1 | 1): Shape[] => [
-  ...[-0.27, -0.02].map((x) => part("lead", x * wide, eaves + 0.45, -3, 3.1, 0.9, 1.3)),
-  part("brick", stack * wide * 0.4, eaves + 2.5, -deep * 0.86, 1.8, 5, 0.9),
-  ...(stack > 0 ? [part("timber", wide * 0.2, eaves + 3.9, -deep * 0.35, 3, 2.6, 3)] : []),
-  ...[-1, 1].map((s) => part("slab", s * (wide / 2 - 0.2), eaves + 0.46, -deep / 2, 0.42, 0.92, deep)),
-  ...[0.2, deep - 0.2].map((z) => part("slab", 0, eaves + 0.46, -z, wide - 0.8, 0.92, 0.42)),
-];
-/** The chimneys on each flat roof, with the great stack last: how far along the front, how far in and how high they are. */
-const FLUES: Record<string, [number, number, number][]> = {
-  "market-street-works": [[-4.59, 10.16, 2.72], [-0.61, 10.71, 2.29], [-7.03, 12.15, 2.56], [-8.2, 14.62, 6.62]],
-  "market-street-house-b": [[-4.1, 7.49, 3.11], [-7.17, 10.1, 2.71], [-9.2, 14.62, 6.65]],
-  "market-street-house-e": [[-2.57, 12.43, 2.24], [-4.81, 13, 3.13], [9.6, 14.62, 7.23]],
-  "market-street-house-f": [[-2.1, 6.83, 3.22], [-2.15, 12.86, 2.77], [9.2, 14.62, 6.24]],
+/** Coordinates from the front of each house, shared with flat_roof in market_street.py. */
+type FlatRoof = (typeof layouts)[keyof typeof layouts];
+const FLAT: Record<string, FlatRoof> = layouts;
+function parapet(wide: number, eaves: number, deep: number, roof: FlatRoof) {
+  const [stack] = roof.stacks;
+  const [middle, width, rise] = roof.front;
+  const standing = (surface: string, x: number, y: number, w: number, h: number, d: number) =>
+    part(surface, x, eaves + h / 2, -y, w, h, d);
+  const chimney = ([x, y, h, pots]: number[]) => [
+    standing("brick", x, y, 0.5 + pots * 0.42, h + 0.1, 0.9),
+    ...Array.from({ length: pots }, (_, i) => part("clay", x + (i - (pots - 1) / 2) * 0.46, eaves + h + 0.45, -y, 0.32, 0.7, 0.32)),
+  ];
+  const parts = [
+    ...[-0.27, -0.02].map((x) => standing("lead", x * wide, 3, 3.1, 1, 1.3)),
+    standing("timber", 0.27 * wide, 2.4, 1.2, 0.32, 1.4),
+    ...roof.flues.map(([x, y, h]) => standing("brick", x, y, 1.04, h, 0.9)),
+    ...roof.stacks.flatMap(chimney),
+    ...roof.pipes.map(([x, h]) => standing("steel", x, deep - 1.2, 0.22, h + 0.17, 0.22)),
+    ...[-1, 1].map((s) => standing("slab", s * (wide / 2 - 0.2), deep / 2, 0.42, 0.93, deep)),
+    ...[0.2, deep - 0.2].map((y) => standing("slab", 0, y, wide - 0.8, 0.93, 0.42)),
+    standing("brick", middle, 0.2, width, 1.03 + rise * 0.55, 0.4),
+    standing("brick", middle, 0.2, width * 0.6, 1.03 + rise, 0.4),
+  ];
+  // On roofs with a tank Pim can run between its legs.
+  if (stack[0] > 0) {
+    parts.push(part("timber", wide * 0.19, eaves + 3.9, -deep * 0.38, 3.4, 2.6, 3.4));
+    for (const dx of [-1.2, 1.2]) for (const dy of [-1.2, 1.2]) {
+      parts.push(standing("steel", wide * 0.19 + dx, deep * 0.38 + dy, 0.18, 2.6, 0.18));
+    }
+  }
+  return parts;
+}
+
+const furniture: Record<string, Shape[]> = {
+  "roof-chair": SHAPES["roof-chair"],
+  "roof-bench": SHAPES["sail-repair"],
+  "roof-pails": [part("zinc", 0, 0.14, 0, 0.72, 0.28, 0.72), part("zinc", 0.56, 0.15, -0.12, 0.29, 0.3, 0.29), part("steel", -0.5, 0.15, -0.2, 0.24, 0.3, 0.24)],
+  "roof-loft": [part("wood", 0, 1.04, 0, 2.14, 2.08, 1.3)],
+  "roof-wash": [part("cloth", 0, 1.45, 0, 2.7, 1, 0.2), ...[-1.32, 1.32].map((x) => part("wood", x, 1, 0, 0.08, 2, 0.08))],
+  "roof-garden": [[-0.68, 0.26], [0.56, 0.28], [-0.33, -0.48]].map(([x, y]) => part("wood", x, 0.22, -y, 1.14, 0.44, 0.69)),
+  "roof-ladder": [part("wood", 0, 1.45, 0.415, 0.46, 2.9, 0.07, -0.255)],
+  "roof-repair": [part("lead", -0.745, 0.195, 0, 0.69, 0.39, 1.1), part("lead", 0.68, 0.215, -0.28, 0.38, 0.43, 0.38)],
 };
 /** What people have on each flat roof, laid out like the chimneys and with its turn. It stands clear of the boards. */
 const KEPT: Record<string, [string, number, number, number][]> = {
-  "market-street-works": [["roof-repair", 1.9, 8.6, 0.1], ["roof-leftovers", -3.4, 0.95, Math.PI], ["roof-sweep", -0.61, 10.1, 0], ["roof-tarp", -7.6, 7.4, 0.2], ["roof-ladder", -7.3, 14.62, Math.PI / 2]],
-  "market-street-house-b": [["roof-wash", 1.6, 9.4, 0.08], ["roof-garden", 9.2, 9.6, Math.PI / 2], ["roof-chair", 9, 12, -0.4], ["roof-tarp", -1.4, 12.4, -0.15], ["roof-sweep", -4.1, 6.9, 0], ["roof-leftovers", 9.6, 0.95, Math.PI]],
-  "market-street-house-e": [["roof-loft", -9.4, 9.2, Math.PI / 2], ["roof-pails", 2.5, 6.4, 0], ["roof-tarp", 1.9, 10.6, 0.2], ["roof-sweep", -2.57, 11.8, 0], ["roof-garden", -8.9, 13.2, Math.PI / 2], ["roof-chair", -7.2, 9.4, 1.2]],
-  "market-street-house-f": [["roof-wash", 2.4, 10.6, -0.1], ["roof-pails", 2.3, 6.4, 0], ["roof-tarp", -7.6, 8.2, 0.15], ["roof-sweep", -2.15, 12.2, 0], ["roof-leftovers", 9.4, 0.95, Math.PI], ["roof-bench", -8.4, 13.4, 0]],
+  "market-street-works": [["roof-repair", 1.9, 8.6, 0.1], ["roof-leftovers", -3.4, 0.95, Math.PI], ["roof-tarp", -7.6, 7.4, 0.2], ["roof-ladder", -7.3, 14.62, Math.PI / 2]],
+  "market-street-house-b": [["roof-wash", 1.6, 9.4, 0.08], ["roof-garden", 9.2, 9.6, Math.PI / 2], ["roof-chair", 9, 12, -0.4], ["roof-tarp", -1.4, 12.4, -0.15], ["roof-leftovers", 9.6, 0.95, Math.PI]],
+  "market-street-house-e": [["roof-loft", -9.4, 9.2, Math.PI / 2], ["roof-pails", 3.15, 8.45, 0], ["roof-tarp", 1.9, 10.6, 0.2], ["roof-garden", -8.9, 13.2, Math.PI / 2], ["roof-chair", -7.2, 9.4, 1.2]],
+  "market-street-house-f": [["roof-wash", 2.4, 10.6, -0.1], ["roof-pails", 3.15, 8.45, 0], ["roof-tarp", -7.6, 8.2, 0.15], ["roof-leftovers", 9.4, 0.95, Math.PI], ["roof-bench", -8.4, 13.4, 0]],
 };
 const WALK = 10.2;
 const shapes: Record<string, Shape[]> = {
   "market-street-arches": [...ridge(7.5, 14.9, 5.2, 15, 17), ...ridge(-7.5, 14.9, 4.2, 15, 17)],
-  "market-street-works": parapet(20.5, 32, 17, -1),
+  "market-street-works": parapet(20.5, 32, 17, layouts["market-street-works"]),
   "market-street-pottery": [...ridge(-5.9, 5.2, 2.7, 11.4, 8.6), ...ridge(0.6, 7.8, 4.3, 11.4, 8.6), ...ridge(6.5, 4, 2.5, 11.4, 8.6)],
   "market-street-house-a": [...ridge(-11 + 6.38, 12.76, 5.36, 24, 17), ...ridge(11 - 4.62, 9.24, 3.33, 24, 17)],
-  "market-street-house-b": parapet(23, 41, 17, -1),
+  "market-street-house-b": parapet(23, 41, 17, layouts["market-street-house-b"]),
   "market-street-house-c": saw(18, 14.5, 17),
   "market-street-house-d": ridge(0, 21, 6.72, 26, 17),
-  "market-street-house-e": parapet(24, 19.5, 17, 1),
-  "market-street-house-f": parapet(23, 40, 17, 1),
+  "market-street-house-e": parapet(24, 19.5, 17, layouts["market-street-house-e"]),
+  "market-street-house-f": parapet(23, 40, 17, layouts["market-street-house-f"]),
   "market-street-house-g": saw(22, 21, 17),
   "market-street-main": [part("ceramic", 0, 0, 0, 6, 1.8, 1.7)],
   "market-street-main-mended": [part("ceramic", 0, 0, 0, 6, 1.8, 1.7)],
@@ -270,22 +299,28 @@ export const marketStreet: Place = {
       base.clone().multiply(matrixAt({ x, y, z, turn }));
 
     for (const { name, spot, size: [wide, high, deep] } of HOUSES) {
-      const model = name.split("/")[0], flues = FLUES[model];
-      if (!flues) continue;
-      const at = (x: number, y: number, up = 0) => new Vector3(x, high + up, -y).applyMatrix4(matrixAt(spot));
-      for (const [thing, x, y, turn] of KEPT[model]) props.push({ name: thing, place: localAt(matrixAt(spot), x, high + 0.02, -y, turn) });
+      const model = name.split("/")[0], roof = FLAT[model];
+      if (!roof) continue;
+      const [x, y, up] = roof.stacks[0];
+      const base = matrixAt(spot);
+      const at = (x: number, y: number, up = 0) => new Vector3(x, high + up, -y).applyMatrix4(base);
+      for (const [thing, x, y, turn] of KEPT[model]) {
+        const place = localAt(base, x, high + 0.02, -y, turn);
+        props.push({ name: thing, place });
+        for (const shape of furniture[thing] ?? []) solids.push(shape(place));
+      }
+      props.push({ name: "roof-sweep", place: localAt(base, x, high + 0.02, 0.45 - y) });
       const hatch = 0.27 * wide, wet = KEPT[model].filter(([thing]) => thing === "roof-pails" || thing === "roof-tarp");
       roofs.push({
-        frame: localAt(matrixAt(spot), 0, high, -deep / 2),
+        frame: localAt(base, 0, high, -deep / 2),
         wide, deep,
         drains: [-1, 1].map((s) => at(s * (wide / 2 - 0.85), deep - 0.85)),
         // Boards run from the hatch past the skylights and to the back. People step off them where they have something to do.
         walks: [[at(hatch, 3.2), at(hatch, deep - 1.2)], [at(hatch, 4.7), at(-0.35 * wide, 4.7)], ...KEPT[model].map(([, x, y]) => Math.abs(x) > hatch || y < 3 ? [at(Math.sign(x) * hatch, y + 0.9), at(x, y + (y < 3 ? 0.9 : 0))] : [at(x, 4.7), at(x, y - 0.8)])],
-        smoke: flues.map(([x, y]) => at(x, y)),
+        smoke: [...roof.flues, ...roof.stacks].map(([x, y]) => at(x, y)),
         wet: wet.map(([, x, y]) => at(x, y)),
       });
-      // The first fire is lit in most of the houses, and the boiler under the works draws through its stack.
-      const [x, y, up] = model === "market-street-works" ? flues[3] : flues[0];
+      // The tall stack carries the smoke clear of the run.
       vents.push({ at: at(x, y, up + 1), size: 4.2, rise: 11 });
     }
 

@@ -192,11 +192,16 @@ export function step(p: Player, input: Input) {
     if (!p.grounded && !p.rope?.run) drag(p);
     if (!p.rope && p.sinceJumpPress < FEEL.buffer && p.sinceGround < FEEL.coyote && !startVault(p)) jump(p);
     if (!p.vault) {
-      p.position.addScaledVector(p.velocity, STEP);
-      if (carried) p.position.addScaledVector(p.ground, -STEP);
-      if (p.rope?.run) runLine(p, p.rope, p.rope.run, input.move.y);
-      else if (p.rope) holdRope(p, p.rope);
-      collide(p);
+      // At high speed, check for contact before a body sphere can cross a face in one step.
+      const steps = Math.max(1, Math.ceil(p.velocity.length() * STEP / RADIUS));
+      for (let i = 1; i <= steps; i++) {
+        came.copy(p.position);
+        p.position.addScaledVector(p.velocity, STEP / steps);
+        if (carried) p.position.addScaledVector(p.ground, -STEP / steps);
+        if (i === steps && p.rope?.run) runLine(p, p.rope, p.rope.run, input.move.y);
+        else if (i === steps && p.rope) holdRope(p, p.rope);
+        collide(p);
+      }
       // On the ground a vault takes the jump key. In the air Pim grabs what they reach.
       if (!p.rope && (input.jump || p.sinceGround > FEEL.coyote)) startVault(p);
     }
@@ -601,7 +606,6 @@ function meetBank(p: Player) {
 }
 
 function collide(p: Player) {
-  came.copy(p.position).addScaledVector(p.velocity, -STEP);
   const wasGrounded = p.grounded;
   const falling = p.velocity.y - p.ground.y;
   let floor = -1;
