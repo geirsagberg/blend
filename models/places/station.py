@@ -248,7 +248,7 @@ def roof():
         face(p, a, b, y0, "station_edge", False)
         face(p, a, b, y1, "station_edge")
     for side, x in ((-1, LEFT - 1), (1, RIGHT + 1)):
-        p.box((x - side * .3, (BACK - 3.6) / 2, -2), (.8, 3.6 - BACK, 16.5), "station_stone")
+        p.box((x - side * .05, (BACK - 3.6) / 2, -2), (.8, 3.6 - BACK, 16.5), "station_stone")
         p.box((x + side * .15, (BACK - 3.6) / 2, SPRING + .15), (1.1, 3.8 - BACK, .4), "station_edge")
         for i in range(6):
             p.box((x + side * .45, BACK + i * BAY - (.8 if i == 5 else 0), -2.3), (1.3, 1.5, 16.6), "station_stone", .9)
@@ -267,7 +267,7 @@ def roof():
     top = [(min(max(x * 1.12 + .2, LEFT - 1.6), RIGHT + 1.6), max(z + .9, SPRING + 2.2)) for x, z in ring]
     face(p, ring, top, .1, "station_stone")
     sweep(p, top, -.9, .3, "station_edge", False, False)
-    for x0, x1 in ((LEFT - 1.6, LEFT), (RIGHT, RIGHT + 1.6)):
+    for x0, x1 in ((LEFT - 1.6, LEFT - 0.05), (RIGHT + 0.05, RIGHT + 1.6)):
         p.box(((x0 + x1) / 2, -.45, (SPRING + 2.2 - 10) / 2), (x1 - x0, 1.3, SPRING + 12.2), "station_stone")
     return p.build()
 
@@ -277,7 +277,7 @@ def floor():
     rng = Random(4)
     end = 24
     # Flagstones with open joints.
-    p.box(((LEFT - 2.1) / 2, (BACK + end) / 2, FLOOR - .32), (-2.1 - LEFT, end - BACK, .56), "station_seam")
+    p.box(((LEFT + .04 - 2.1) / 2, (BACK + end) / 2, FLOOR - .32), (-2.1 - LEFT - .04, end - BACK, .56), "station_seam")
     rows = 25
     for i in range(rows):
         y0, y1 = (BACK + (end - BACK) * (i + k) / rows for k in (0, 1))
@@ -290,7 +290,7 @@ def floor():
         if i % 3 == 1:
             p.box((-3.1, y0 + .55, FLOOR), (.36, .68, .012), "station_seam")
             for j in range(7):
-                p.box((-3.1, y0 + .27 + .09 * j, FLOOR + .008), (.37, .038, .016), "station_iron")
+                p.box((-3.1, y0 + .27 + .09 * j, FLOOR + .014), (.37, .038, .016), "station_iron")
         for j in range(5):
             p.box((-1.72, rng.uniform(y0, y1), FLOOR), (.058, rng.uniform(.025, .14), .01), "station_rib")
     p.box((-2, (BACK + end) / 2, -.1), (.3, end - BACK, 1.8), "station_rib")

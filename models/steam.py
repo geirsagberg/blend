@@ -47,8 +47,8 @@ def valve(part, radius, wall):
         a = math.pi * i / 3
         part.beam(*[(s * 0.27 * math.cos(a), 0.6 + s * 0.27 * math.sin(a), z + 0.42) for s in (-1, 1)], 0.035, "livery")
     part.tube([(-0.38, 0, radius - 0.05), (-0.38, 0, z)], 0.034, "brass", 8)
-    for y, r, mat in ((-0.08, 0.175, "brass"), (-0.09, 0.145, "cream")):
-        part.tube([(-0.38, 0.04, z), (-0.38, y, z)], r, mat, 20)
+    for y, back, r, mat in ((-0.08, 0.045, 0.175, "brass"), (-0.09, 0.035, 0.145, "cream")):
+        part.tube([(-0.38, back, z), (-0.38, y, z)], r, mat, 20)
     for i in range(11):
         a = -0.8 + i * 0.47
         part.beam(*[(-0.38 + k * math.cos(a), -0.094, z + k * math.sin(a)) for k in (0.104, 0.13)], 0.009, "ink")

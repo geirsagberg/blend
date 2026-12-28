@@ -118,23 +118,23 @@ def framed_panel(part, x0, x1, z0, z1, y, seed=0, horizontal=True, mat="stall_wo
     if w < 0.08 or h < 0.08:
         return
     cx, cz = (x0 + x1) / 2, (z0 + z1) / 2
-    part.box((cx, y, cz), (w, 0.045, h), mat)
+    part.box((cx, y, cz), (w, 0.020, h), mat)
     if horizontal:
         n = max(2, round(h / 0.24))
         bh = h / n
         for i in range(n):
             bz = z0 + (i + 0.5) * bh
             bmat = "stall_pale" if rng.random() < 0.16 else (frame if rng.random() < 0.14 else mat)
-            off = rng.uniform(-0.008, 0.008)
-            part.box((cx, y + off, bz), (w - 0.02, 0.058, bh - 0.014), bmat)
+            off = rng.uniform(-0.003, 0.003)
+            part.box((cx, y + off, bz), (w - 0.02, 0.072, bh - 0.014), bmat)
     else:
         n = max(2, round(w / 0.24))
         bw = w / n
         for i in range(n):
             bx = x0 + (i + 0.5) * bw
             bmat = "stall_pale" if rng.random() < 0.18 else (frame if rng.random() < 0.15 else mat)
-            off = rng.uniform(-0.008, 0.008)
-            part.box((bx, y + off, cz), (bw - 0.015, 0.058, h - 0.02), bmat)
+            off = rng.uniform(-0.003, 0.003)
+            part.box((bx, y + off, cz), (bw - 0.015, 0.072, h - 0.02), bmat)
 
 
 def framed_back(part, w, d, h, seed, door_kind="dutch", vent=True, curtain_mat="canvas_cream"):
@@ -288,7 +288,7 @@ def framed_side(part, x, y0, y1, h, seed, open_top=False):
     part.box((x, y_mid, 0.05), (0.14, span, 0.1), "stone_dark")
     part.box((x, y_mid, 0.13), (0.11, span, 0.08), "stall_frame")
     part.box((x, y_mid, top_wall), (0.12, span, 0.09), "oak_worn" if open_top else "stall_frame")
-    part.box((x, y_mid, (0.17 + top_wall) / 2), (0.05, span - 0.06, max(0.1, top_wall - 0.18)), "stall_wood")
+    part.box((x, y_mid, (0.17 + top_wall) / 2), (0.020, span - 0.06, max(0.1, top_wall - 0.18)), "stall_wood")
     # Vertical studs and diagonal brace.
     for py in (y0 + 0.05, y1 - 0.05):
         part.box((x, py, h / 2), (0.11, 0.11, h), "stall_frame")
@@ -305,7 +305,7 @@ def framed_side(part, x, y0, y1, h, seed, open_top=False):
         for i in range(n):
             bz = 0.18 + (i + 0.5) * bh
             bmat = "stall_pale" if rng.random() < 0.14 else "stall_wood"
-            part.box((x, y_mid, bz), (0.068, span - 0.1, bh - 0.015), bmat)
+            part.box((x, y_mid, bz), (0.072, span - 0.1, bh - 0.015), bmat)
 
 
 FRONTS = ("boards", "panels", "slats", "zinc", "herringbone", "cloth")

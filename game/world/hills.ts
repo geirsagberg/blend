@@ -125,7 +125,7 @@ export function layOutHills({ build, trim, put, solid }: Tools, landAt: (x: numb
       const middle = a.clone().add(b).multiplyScalar(0.5);
       if (!wild(middle.x, middle.z, 14) || way.length() > 14) return;
       const turn = new Quaternion().setFromRotationMatrix(new Matrix4().lookAt(b, a, new Vector3(0, 1, 0)));
-      const box: Box = { center: middle.add(new Vector3(-Math.sign(a.x) * off, over - high / 2, 0)), half: new Vector3(wide / 2, high / 2, way.length() / 2 + 0.25), turn, surface };
+      const box: Box = { center: middle.add(new Vector3(-Math.sign(a.x) * off, over - high / 2, 0)), half: new Vector3(wide / 2, high / 2, way.length() / 2 + (onlyDrawn ? 0.22 : 0.25)), turn, surface };
       (onlyDrawn ? trim : build)(surface, box);
     });
   };
@@ -144,7 +144,7 @@ export function layOutHills({ build, trim, put, solid }: Tools, landAt: (x: numb
       for (const wall of runs) if (wall.length > 2) {
         along(wall, "drystone", 5.4, 8, high, 1);
         along(wall, "soil", 4.84, 0.14, high + 0.055, 0.74, true);
-        along(wall, "limestone", 0.5, 0.35, high + 0.3, 3.5, true);
+        along(wall, "limestone", 0.5, 0.35, high + 0.3, 3.54, true);
         line(wall, 3.4);
         for (const { x, y: level, z } of wall) if (wild(x, z, 14)) {
           const top = level + high;
@@ -242,7 +242,7 @@ export function layOutHills({ build, trim, put, solid }: Tools, landAt: (x: numb
       build("ashlar", box(118.4, 8.4, top, 9));
       trim("limestone", box(114.4, 0.7, top + 0.3, 0.32));
       // The hill has slid out over the stones behind the coping and taken root there.
-      trim("hillside", box(118.62, 7.7, top + 0.12, 0.2));
+      trim("hillside", { ...box(118.62, 7.7, top + 0.12, 0.2), half: new Vector3(3.85, 0.1, 3.46) });
       // It stands on a footing course, and water from the hill runs off in a gutter along it.
       trim("ashlar", box(114.3, 0.7, GROUND + 0.46, 0.6));
       trim("kerb", box(113.82, 0.3, GROUND + 0.075, 0.2), box(113.32, 0.18, GROUND + 0.13, 0.25));

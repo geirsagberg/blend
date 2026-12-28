@@ -183,7 +183,7 @@ export const baths: Place = {
       light(X + x + 0.9, WALK + 4.7, Z - n, 14, PALE, 0.8);
     }
     // Carts have always gone straight across, from the steps in the lane to the broad ones down to the street. Setts take their wheels better than slabs.
-    trim("setts_dark", boxAt(X - 17.45, WALK + 0.012, Z + 26.5, 37.1, 0.05, 5.2));
+    trim("setts_dark", boxAt(X - 17.49, WALK + 0.012, Z + 26.5, 37.02, 0.05, 5.2));
     for (const s of [-1, 1]) trim("kerb", boxAt(X - 17.45, WALK + 0.018, Z + 26.5 + s * 2.72, 37.1, 0.06, 0.24));
     // Somebody is picking the oranges of the court.
     put("fruit-crates", { x: X - 26.6, y: WALK, z: Z + 36.3, turn: 0.5 });
@@ -222,8 +222,8 @@ export const baths: Place = {
     box("dressed", -30.12, -12, -2.2, 0.01, -0.32, 9.12);
     box("dressed", -16.42, -12, -2.2, 0, 9, 31.12);
     // Earth behind the walls of the garden.
-    box("soil", 14.8, 17.6, 0, 3.8, -40, -5.4);
-    box("soil", 18.3, 26, 0, 7.7, -40, -5.4);
+    box("soil", 14.88, 17.56, 0.05, 3.8, -40, -5.4);
+    box("soil", 18.35, 26, 0, 7.7, -40, -5.4);
     box("soil", 11.7, 20, 0, 5.4, 31, 79);
     box("dressed", 14.05, 17.6, -2.6, 4.1, -40.5, -40);
     box("coping", 13.99, 17.6, 4.1, 4.22, -40.56, -39.94);
@@ -244,7 +244,7 @@ export const baths: Place = {
     buildHouses(tools, [[61, -280, 10, 11, 12], [69, -294, 13, 14, 9], [64, -312, 15, 18, 5], [74.2, -328, 11, 16, 4], [63, -334, 11, 14, 4]].map(([x, z, wide, deep, storeys]) => block(x, z, wide, deep, storeys, GROUND)));
 
     // The street goes on as an avenue between houses and trees. Where it bends towards the quay, more houses close the view.
-    box("flagged", -12, 26, -2.2, -0.02, 79, 141);
+    box("flagged", -12, 26, -2.2, -0.02, 78.96, 141);
     box("dressed", -20.15, -12, -2.2, 0, 77.85, 123.15);
     box("dressed", -13.65, -12, -2.2, 0, 125.85, 140.15);
     buildHouses(tools, [[-13.5, 84.5, 13, 13, 3], [-13.5, 99, 13, 14, 4], [-13.5, 115, 13, 16, 3], [-7, 133, 13, 14, 4], [4.5, 136, 9, 10, 3], [21, 131, 12, 15, 4]]

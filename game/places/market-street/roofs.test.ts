@@ -41,7 +41,7 @@ test("Space carries Pim over a chimney at running speed", () => {
 });
 
 test("Pim can run along both board paths past the water tanks", () => {
-  for (const [x, y, z, width, side] of [[-17, 18, -303, 23, 1], [-17, -2.5, -352, 24, 1], [33, 18, -247.9, 23, -1], [34.7, -2.5, -202, 24, -1]]) {
+  for (const [x, y, z, width, side] of [[-17, 18, -303, 23, 1], [-17, -2.5, -352, 24, 1], [33, 18, -248.45, 23, -1], [34.7, -2.5, -201.6, 24, -1]]) {
     const hatch = new Vector3(x - side * 4.7, y, z - side * 0.27 * width);
     // Across to the middle of the house, and back along the long boards from the hatch.
     for (const yaw of [side * Math.PI / 2, side > 0 ? Math.PI : 0]) {

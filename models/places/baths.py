@@ -113,7 +113,7 @@ def wall(part, x, y, rz, a0, a1, z0, z1, holes=(), depth=0.45, mat="dressed", se
                      [(0, 1, 2, 3), (0, 4, 5, 1), (3, 2, 6, 7)], "limestone")
         if kind != "open":
             joinery(part, to, mid, w, sill, spring, rise, depth * 0.55, kind, plain)
-            interior(part, to, mid, sill if kind == "window" else z0 + 0.03, w, spring + rise - (sill if kind == "window" else z0), depth + 0.5, seed * 31 + n, plain)
+            interior(part, to, mid, sill + 0.02 if kind == "window" else z0 + 0.03, w, spring + rise - (sill if kind == "window" else z0), depth + 0.5, seed * 31 + n, plain)
         at = mid + r
     slab(at, a1, z0, z1)
 
@@ -496,7 +496,7 @@ def west_house():
     wall(part, 0, y0, 0, -30, x, 6.0, top, [(-13.75, 1.7, 6.35, 7.6, 0.6, "window"), (-18.6, 1.3, 6.4, 7.5, 0.6, "window"), (-24.8, 2.2, 6.35, 7.4, 0.8, "window")], 0.55, seed=14)
     # The end wall, towards the brick houses.
     wall(part, -30, 0, -math.pi / 2, 0, 8.2, 0, top, [(4.3, 1.8, 1.2, 3.0, 0.9, "window")], 0.55, seed=15)
-    stone(part, -30, x + 0.13, y0 - 0.13, -0.2, 5.86, 6.12, "limestone", 0.05)
+    stone(part, -30.04, x + 0.13, y0 - 0.13, -0.16, 5.86, 6.12, "limestone", 0.05)
     # Plinths, and a strip of large corner stones.
     for a, b in ((y0 - 0.16, -6.75), (-2.2, -0.9)):
         stone(part, x - 0.2, x + 0.2, a, b, 0, 1.25, "dressed", 0.12)
@@ -768,7 +768,7 @@ def shop(part, y0, y1, high, seed, hood_=None, face=WEST, gable=False):
         wall(part, face, 0, math.pi / 2, y0, y1, z, end, [(y0 + long * (i + 0.5) / count, w, z + 0.75, z + 2.0, rng.choice([0.12, w / 2, 0.3]), "window") for i in range(count)], 0.35, mat, seed=seed * 7 + k, plain=True)
         stone(part, face - 0.2, face + 0.1, y0, y1, z - 0.1, z + 0.08, "limestone")
     # The back stands on the lower lane, two meters under the street, with a door for deliveries.
-    back, foot = face - 10, -2.2
+    back, foot = face - 10, -2.24
     for y in (y0, y1 - 0.4):
         stone(part, back + 0.4, face - 0.4, y, y + 0.4, foot, high, mat)
     wall(part, back, 0, -math.pi / 2, -y1, -y0, foot, 0.9, [(-y0 - long * 0.3, 1.3, foot + 0.22, -0.1, 0.3, "door"), (-y0 - long * 0.7, 1.0, -0.95, -0.2, 0.2, "window")], 0.4, seed=seed + 60, plain=True)

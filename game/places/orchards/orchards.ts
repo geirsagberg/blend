@@ -185,7 +185,7 @@ export const orchards: Place = {
     {
       const { x, top, z, wide, deep } = LANDING;
       build("orchards_concrete", boxAt(x, top - .1, z, wide, 2.2, deep));
-      build("orchards_stone", boxAt(x, top, z, wide, .12, deep));
+      build("orchards_stone", boxAt(x, top, z, wide + .08, .12, deep + .08));
       for (const s of [-1, 1]) {
         pillar(x, top - 2.3, z + s * 4, .5);
         fence(x - wide / 2 + .2, z + s * (deep / 2 - .2), wide - .4, 0, top, false);

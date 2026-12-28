@@ -277,7 +277,7 @@ def stair():
         end = b + s * LANDING
         inner, outer = lanes(i)[0] + WIDE / 2, lanes(i + 1)[1] - WIDE / 2
         mid, wide = (inner + outer) / 2, inner - outer
-        p.box((mid, (b + end) / 2, high - .03), (wide, LANDING, .045), "grating")
+        p.box((mid, (b + end) / 2, high - .03), (wide - .14, LANDING, .045), "grating")
         for y in (b + s * .04, end - s * .04):
             p.box((mid, y, high - .12), (wide, .08, .2), "quay_steel")
         for x in (inner - .04, mid, outer + .04):
@@ -766,7 +766,7 @@ def tools():
     """A corner where work goes on: sacks of soil, one of them open, clay pots, a can, a spade and a broom."""
     p = Part("graft_quay_tools")
     rng = Random(9)
-    for n, (x, y, z, turn) in enumerate(((0, 0, .1, .1), (.6, .06, .1, -.12), (.28, .02, .275, .06), (.05, .8, .1, 1.5))):
+    for n, (x, y, z, turn) in enumerate(((0, 0, .105, .1), (.6, .06, .105, -.12), (.28, .02, .275, .06), (.05, .8, .105, 1.5))):
         # A filled sack: flat below, slack at the corners, with a stitched end and creases that run in from it.
         p.at(x, y, z, rz=turn)
         rows, sides = 14, 22

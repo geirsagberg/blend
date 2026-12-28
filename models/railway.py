@@ -66,7 +66,7 @@ def rail_bay():
     part = Part("rail_bay")
     open_track(part)
     for x in (-1.1, 1.1):
-        for z0, z1, wide in ((-0.76, -0.34, 0.3), (-1.88, -1.58, 0.26)):
+        for z0, z1, wide in ((-0.76, -0.39, 0.3), (-1.88, -1.58, 0.26)):
             # A rolled beam: two flanges and the web between them.
             a, b, t = wide / 2, 0.025, 0.05
             shape = [(-a, z0), (a, z0), (a, z0 + t), (b, z0 + t), (b, z1 - t), (a, z1 - t), (a, z1), (-a, z1), (-a, z1 - t), (-b, z1 - t), (-b, z0 + t), (-a, z0 + t)]
@@ -81,10 +81,10 @@ def rail_bay():
             for dy in (-0.14, 0.14):
                 for dz in (-0.1, 0.1):
                     part.box((x + s * 0.12, y + dy, z + dz), (0.035, 0.052, 0.052), "close_steel")
-        part.box((x, 0, -1.9), (0.2, 6, 0.04), "rail")
+        part.box((x, 0, -1.945), (0.2, 5.1, 0.04), "rail")
     for y in (-3, 0):
         part.box((0, y, -1.69), (2.2, 0.055, 0.36), "steel")
-        part.box((0, y, -1.87), (2.3, 0.23, 0.05), "sleeper_iron")
+        part.box((0, y, -1.83), (2.3, 0.23, 0.05), "sleeper_iron")
         for side in (-1, 1):
             part.beam((side * 1.1, y, -1.64), (side * 0.42, y, -0.56), 0.09, "steel")
             part.box((side * 0.99, y, -1.9), (0.39, 0.38, 0.04), "steel")

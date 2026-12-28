@@ -50,9 +50,9 @@ const HOUSES = [
   house("house-c", "brick_house", FACE, -375, 18, 14.5),
   house("pottery", "brick_house", 5.6, -183.2, 17, 11.4, 8.6),
   house("house-d", "brick_tan", 35, -178, 21, 26),
-  house("house-e", "brick_soot", 34.7, -202, 24, 19.5),
+  house("house-e", "brick_soot", 34.7, -201.6, 24, 19.5),
   house("house-g", "brick_house", 36, -225.2, 22, 21),
-  house("house-f", "brick_blue", 33, -247.9, 23, 40),
+  house("house-f", "brick_blue", 33, -248.45, 23, 40),
   house("house-a", "brick_tan", 35, -271.7, 22, 24),
   house("house-b", "brick_dark", 33, -296.4, 23, 41),
   house("house-c", "brick_house", 36, -321, 18, 14.5),
@@ -401,16 +401,16 @@ export const marketStreet: Place = {
       for (let i = 0; i <= across; i++) {
         const half = course % 2 ? 0.5 : 0;
         const x = LANE.x + (i - across / 2 + half - 0.25) * SLATE.wide;
-        const slate = boxAt(x, STREET + 0.028 + roll() * 0.012, z - SLATE.deep / 2, SLATE.wide - 0.022, 0.05, SLATE.deep - 0.022);
+        const slate = boxAt(x, STREET + 0.034 + roll() * 0.012, z - SLATE.deep / 2, SLATE.wide - 0.022, 0.052, SLATE.deep - 0.022);
         tilt.set(roll() - 0.5, 0, roll() - 0.5).multiplyScalar(0.022);
         slate.turn.set(tilt.x / 2, 0, tilt.z / 2, 1).normalize();
         trim(roll() < 0.16 ? "slate_pale" : "slate", slate);
       }
     // The upper end of the street is a bank of earth held by walls, with a course of flat stones along the edge.
-    build("stone_house", boxAt(-2.5, STREET - 0.004, -110, 22.98, STREET - GROUND, 60));
-    trim("slab", ...[-13.86, 8.86].map((x) => boxAt(x, STREET + 0.05, -110, 0.42, 0.24, 60)), ...[[-9.6, 8.4], [4.6, 8.4]].map(([x, wide]) => boxAt(x, STREET + 0.05, -80.14, wide, 0.24, 0.42)));
-    trim("setts_dark", boxAt(-2.5, STREET + 0.008, -110, 23, 0.02, 60), boxAt(6.5, STREET + 0.008, -267, 57, 0.02, 254));
-    for (const [x, z] of [[-5.5, -168.3], [-6.6, -182.4], [-3.8, -156], [-5.4, -203], [-4.4, -226], [-6, -249], [-4.2, -277], [-5.6, -301], [-5, -335]]) put("market-street-drain", { x, y: STREET + 0.034, z });
+    build("stone_house", boxAt(-2.5, STREET - 0.02, -110, 22.98, STREET - GROUND, 60));
+    trim("slab", ...[-13.86, 8.86].map((x) => boxAt(x, STREET + 0.05, -110, 0.42, 0.24, 60.08)), ...[[-9.6, 8.4], [4.6, 8.4]].map(([x, wide]) => boxAt(x, STREET + 0.05, -80.14, wide, 0.24, 0.42)));
+    trim("setts_dark", boxAt(-2.5, STREET + 0.02, -110, 23.08, 0.05, 60.08), boxAt(6.5, STREET + 0.02, -267, 57.08, 0.05, 254.08));
+    for (const [x, z] of [[-5.5, -168.3], [-6.6, -182.4], [-3.8, -156], [-5.4, -203], [-4.4, -226], [-6, -249], [-4.2, -277], [-5.6, -301], [-5, -335]]) put("market-street-drain", { x, y: STREET + 0.04, z });
 
     // ---------------------------------------------------------------- the stalls
     const hang = (at: Vector3, power = 0.2) => {

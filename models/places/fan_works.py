@@ -113,7 +113,7 @@ def duct():
                 p.at(ry=-(i + .5) * tau / 96)
                 nut(p, (30.31, y - 1, 0), (-1, 0, 0), .11)
             p.at()
-    flange(p, [(30.3, -2.5), (30, -2.3), (30, 2.8), (31.7, 2.8)], "steel")
+    flange(p, [(30.24, -2.5), (30, -2.3), (30, 2.8), (31.7, 2.8)], "steel")
     # The front bearing stands still. Its three box arms reach the ring at depth 24.
     p.tube([(0, y, 0) for y in (-1.8, -4.8, -5, -5.26)], [2.64, 2.64, 2.42, 2.21], "steel", 64, smooth=False)
     # A cover with a raised rim, held by its own bolts.
@@ -480,7 +480,7 @@ def walks():
     buoy(p, (7, 1.51, .62))
     for x in range(2, 20, 4):
         p.beam((x, 1.3, -.2), (x, -.3, -3.6), .2, "steel")
-        p.box((x, 0, -.28), (.2, 3, .22), "frame")
+        p.box((x, 0, -.30), (.2, 2.9, .18), "frame")
     p.at()
     # The upper inspection walk and its side passage.
     p.at(28.15, -28, -7, rz=pi / 2)
@@ -489,7 +489,7 @@ def walks():
         rail(p, (a, .82, 0), (b, .82, 0))
         for x in (0, 3, 6, 9, 12) if a < 0 else (20, 22):
             p.beam((x, .8, -.21), (x, -2.2, -3.3), .19, "steel")
-            p.box((x, -.65, -.26), (.21, 3, .2), "frame")
+            p.box((x, -.65, -.30), (.21, 2.9, .18), "frame")
         tip = b if a < 0 else a
         for y in (-.8, .8):
             p.beam((tip, y, -.2), (tip + (-1.8 if a < 0 else 1.8), y, -2.6), .16, "steel")
@@ -508,13 +508,13 @@ def walks():
     p.tube([(22.12, 0, 2.55), (22.12, 0, 2.3)], .09, "lamp", 10)
     # Riveted straps up the wall between the lamps, leaning with the curve of the bore.
     for x in (2.6, 9.5, 14.6):
-        p.box((x, -.93, 2.6), (1.1, .16, 11), "fan_rib")
-        p.box((x, -.86, 2.6), (.3, .12, 11), "frame")
+        p.box((x, -.98, 2.6), (1.1, .16, 11), "fan_rib")
+        p.box((x, -.91, 2.6), (.3, .12, 11), "frame")
         for k in range(13):
             for s in (-.38, .38):
-                nut(p, (x + s, -.85, k * .85 - 2.3), (0, 1, 0), .07)
+                nut(p, (x + s, -.885, k * .85 - 2.3), (0, 1, 0), .07)
     for z in (2.72, 2.86):
-        p.tube([(-.4, -.93, z), (23, -.93, z)], .035, "frame", 8)
+        p.tube([(-.4, -.98, z), (23, -.98, z)], .035, "frame", 8)
     # What the crew keeps at hand: a hose on its reel, spanners for the bolts of the blades, a can of oil, and a buoy over the water.
     hose(p, 5.2, -1, 1.25)
     spanners(p, 12.2, -1, 1.55)

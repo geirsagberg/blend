@@ -33,15 +33,15 @@ export function foundations({ build, trim, light, pool }: Tools) {
     if (surface !== "house" || Math.abs(center.y - half.y - STREET) > 0.01) continue;
     // The baths run starts in the loading recess under the east row.
     if (byBaths(center)) {
-      build("stone_house", boxAt(39, STREET, center.z, 12, 2.2, half.x * 2),
-        boxAt(47.5, STREET, center.z - 3, 5, 2.2, half.x * 2 - 6));
-      trim("slab", boxAt(47.5, STREET + 0.14, center.z + half.x - 3, 5, 0.14, 6));
+      build("stone_house", boxAt(39, STREET - 0.005, center.z, 12, 2.2, half.x * 2),
+        boxAt(47.5, STREET - 0.005, center.z - 3, 5, 2.2, half.x * 2 - 6));
+      trim("slab", boxAt(47.48, STREET + 0.14, center.z + half.x - 3, 4.96, 0.18, 6));
       trim("lamp", boxAt(45.05, GROUND + 1.8, -239.5, 0.14, 0.18, 0.54));
       light(45.55, GROUND + 1.65, -239.5, 11, AMBER, 0.95);
       pool(47.2, GROUND + 1.2, -239.5, 6.5, AMBER, 0.8);
       continue;
     }
-    build("stone_house", { ...boxAt(center.x, STREET + 0.02, center.z, 2 * half.x + 0.06, STREET - GROUND + 0.2, 2 * half.z + 0.06), turn });
+    build("stone_house", { ...boxAt(center.x, STREET - 0.005, center.z, 2 * half.x + 0.06, STREET - GROUND + 0.2, 2 * half.z + 0.06), turn });
   }
 }
 
@@ -49,8 +49,8 @@ export const byBaths = (center: Vector3) => center.x === 41.5 && center.z === -2
 
 // Cart roads between the mills, and the shorter loading yards off them. Each one runs on until it meets a curb or another road.
 export const lanes = [
-  [112, -445.5, 10, 49], [91, -437, 32, 8], [90.65, -429, 31.3, 8], [-78.25, -418, 72.5, 10], [-3.5, -418, 77, 10],
-  [94.45, -416, 46.9, 10], [52, -407, 18, 8], [66, -401.1, 10, 47.8], [75, -394.1, 8, 33.8], [83, -400, 8, 22],
+  [112, -445.45, 10, 48.9], [91.03, -437, 31.94, 8], [90.68, -429, 31.24, 8], [-78.25, -418, 72.5, 10], [-3.5, -418, 77, 10],
+  [94.45, -416, 46.9, 10], [52, -407, 18, 8], [66, -401.05, 10, 47.7], [75, -394.1, 8, 33.8], [83, -400, 8, 22],
   [25.43, -398, 19.15, 6], [39, -401.15, 8, 44.3], [-90, -388, 10, 50], [-104.75, -385, 19.5, 8], [-61, -383, 24, 8],
   [-82, -363.77, 6, 17.55], [56, -355, 6, 56], [-42.75, -360, 18.1, 6], [-109, -359.35, 8, 43.3],
   [-59.35, -351, 51.3, 8], [73, -345.35, 8, 19.3], [84, -331.57, 6, 25.15], [61, -324, 16, 6], [-60, -318, 22, 6],
@@ -74,8 +74,8 @@ export const lanes = [
   [-42.35, 69, 25.3, 8], [15.2, 69, 20.4, 8], [58.2, 73, 18.4, 8], [90.1, 78, 17.8, 6], [-28.1, 88, 21.8, 6],
   [-79, 90.4, 8, 26.8], [34.65, 93, 19.3, 8], [104.35, 96, 20.3, 6], [15, 99, 20, 8], [-55.4, 109, 36.8, 8],
   [43, 114.6, 8, 24.8], [-69, 122, 8, 18], [-62, 122, 6, 18], [30.35, 122, 17.3, 6], [84.6, 124, 16.8, 6],
-  [-38, 131, 18, 8], [14, 136, 18, 6], [-77.75, 154, 73.5, 10], [60, 161, 30, 8], [101, 161.5, 8, 17],
-  [109, 161.5, 8, 17], [-54.57, 163, 27.15, 8], [8, 165, 30, 8],
+  [-38, 131, 18, 8], [14, 136, 18, 6], [-77.75, 154, 73.5, 10], [60, 161, 30, 8], [101, 161.45, 8, 16.9],
+  [109, 161.45, 8, 16.9], [-54.57, 163, 27.15, 8], [8, 165, 30, 8],
 ];
 
 /** The roads lie level with the ground. The footways belong to the houses, in `layYards`. */

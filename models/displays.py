@@ -39,7 +39,7 @@ def room(part, x, w, z_top, lamp, low=0.1, front=0.1):
         part.add(side, [q[::s] for q in quads], "render")
     part.box((x, 1.26, low), (wide, 1.3, 0.04), "oak")
     for i in range(6):
-        part.box((x, 0.25 + i * 0.31, z_top - 0.03), (wide, 0.295, 0.05), "oak_worn")
+        part.box((x, 0.25 + i * 0.31, z_top - 0.045), (wide, 0.295, 0.05), "oak_worn")
     part.box((x, BACK - 0.03, low + 0.12), (wide, 0.04, 0.2), "timber")
     for dx in lamps(w):
         part.tube([(x + dx, LAMP, z_top - 0.05), (x + dx, LAMP, lamp)], 0.01, "iron", 4, caps=False)
@@ -209,7 +209,7 @@ def dummy(part, x, y, z, coat, up=0.62):
 
 def candles(part, rng, x, y, z):
     """Candles of one kind, in a cluster on a tin plate."""
-    part.tube([(x, y, z), (x, y, z + 0.012)], 0.125, "zinc", 12)
+    part.tube([(x, y, z + 0.004), (x, y, z + 0.016)], 0.125, "zinc", 12)
     mat, r = rng.choice([("cream", 0.03), ("cream", 0.04), ("canvas_gold", 0.034), ("coral", 0.034)])
     for i in range(5):
         a, d = TAU * i / 4, 0 if i == 4 else 0.075
@@ -364,10 +364,10 @@ def clock(part, rng, x, y, z):
 def picture(part, x, z, w, h, mat, frame="collar"):
     """A framed picture on the back wall: sky, a hill and something that stands on it."""
     y = BACK - 0.03
-    part.box((x, y, z), (w, 0.04, h), frame)
-    part.box((x, y - 0.018, z), (w - 0.09, 0.02, h - 0.09), mat)
-    part.box((x, y - 0.024, z - h * 0.2), (w - 0.09, 0.016, h * 0.3), "canvas_moss")
-    part.box((x + w * 0.12, y - 0.03, z - h * 0.02), (w * 0.12, 0.014, h * 0.3), "linen")
+    part.box((x, y + 0.01, z), (w, 0.04, h), frame)
+    part.box((x, y - 0.025, z), (w - 0.09, 0.02, h - 0.09), mat)
+    part.box((x, y - 0.036, z - h * 0.2), (w - 0.09, 0.016, h * 0.3), "canvas_moss")
+    part.box((x + w * 0.12, y - 0.045, z - h * 0.02), (w * 0.12, 0.014, h * 0.3), "linen")
 
 
 def fiddle(part, x, y, z):

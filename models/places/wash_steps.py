@@ -60,7 +60,7 @@ def arch(p, width, spring, rise, top, depth):
               [(0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1)], ["boards", "boards", "slab"])
         key = i == n // 2
         thick = .63 if key else .48
-        ring = [arc(t, h) for t, h in ((a+.002, 0), (b-.002, 0), (b-.002, thick), (a+.002, thick))]
+        ring = [arc(t, h) for t, h in ((a+.002, -.025 if key else -.015), (b-.002, -.025 if key else -.015), (b-.002, thick), (a+.002, thick))]
         out = depth + (.18 if key else .09 + .008 * (i % 3))
         p.add([(x, y, z) for y in (-out, out) for x, z in ring],
               [(0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)], "capital" if key else "coping")
@@ -99,7 +99,7 @@ def hall():
         spring = z - high - 1.2
         for x, y in (FRONT, BACK):
             p.at(x, y)
-            for w, low, top, mat in ((2.32, -.12, 0, "capital"), (2.08, -.4, -.12, "boards"), (1.84, -.52, -.4, "capital")):
+            for w, low, top, mat in ((2.32, -.15, 0, "capital"), (2.08, -.4, -.15, "boards"), (1.84, -.52, -.4, "capital")):
                 p.box((0, 0, spring + (low + top)/2), (w, w, top - low), mat)
     # The power truss sits in a saddle suspended from two straps over the keystone.
     p.at(38.45, 122.25, rz=TURN)
@@ -120,7 +120,7 @@ def hall():
         p.box((39.475, y, 12.1 - h/2), (14.95, .175, h), "girder")
         p.box((39.475, y, 12.15 - h), (14.95, .5, .1), "girder")
         for x in (32.45, 36, 39.45, 43, 46.6):
-            p.box((x, y, 12.1 - h/2), (.08, .44, h), "riveted")
+            p.box((x, y, 12.1 - h/2), (.08, .44, h - .08), "riveted")
     p.box((34.3, 130.5, 11.21), (2.8, .52, .085), "rail")
     for x in (32.4, 36, 39.45, 43, 46.65):
         p.box((x, 133.5, 11.92), (.3, 14, .36), "boards")
@@ -128,7 +128,7 @@ def hall():
     for x in (.45, 3.65, 7, 10.2, 13.5, SPAN - .45):
         p.box((x, -2.66, 11.87), (.28, 5.3, .46), "girder")
     p.box((SPAN / 2, -5.25, 11.8), (SPAN, .34, .6), "girder")
-    p.box((SPAN / 2, -5.25, 11.52), (SPAN, .45, .1), "steel")
+    p.box((SPAN / 2, -5.25, 11.49), (SPAN, .45, .1), "steel")
     lit(p)
     return p.build()
 
@@ -174,7 +174,7 @@ def paving():
     kit.PALETTE.update(dict.fromkeys(colors + ["wash_mend", "wash_grout"], "#456468"))
     border = [edge(0, 5.5), edge(SPAN, 5.5), (44.66, 115), (50.4, 115), (50.4, 116.7),
               (46.95, 116.7), (46.95, 141), (30.6, 141), (30.6, 126.5), FRONT]
-    slab(p, border, 12.1, 12.998, "wash_grout")
+    slab(p, border, 12.1, 12.995, "wash_grout")
     for j in range(376, 470):
         y = j * .3
         row = cut(cut(border, 1, y + .007, 1), 1, y + .293, -1)
@@ -207,9 +207,9 @@ def paving():
                   [tuple(range(n, 2*n))] + [(k, (k+1)%n, n+(k+1)%n, n+k) for k in range(n)], mat)
     for k in range(8):
         x = 36.3 + (k + .5) * 1.275
-        p.box((x, 132.45, 12.99), (1.25, .2, .012), "grating")
+        p.box((x, 132.45, 12.995), (1.25, .2, .012), "grating")
         for s in (-1, 1):
-            p.box((x, 132.45 + s*.122, 12.99), (1.27, .034, .012), "brass")
+            p.box((x, 132.45 + s*.122, 12.998), (1.27, .034, .012), "brass")
         for s in (-.55, .55):
             p.tube([(x + s, 132.45 + .122, 12.99), (x + s, 132.45 + .122, 13.004)], .009, "iron", 6)
     # The gallery lip folds over the exposed edge.
@@ -221,7 +221,7 @@ def paving():
     # The gates of the loading bay stand open, and a brass sill marks where loads come in.
     for x, lean in ((2.5, -.35), (8, .35)):
         low_wall(p, (x, -5.38), (x + lean, -3.9), 13)
-    p.box((5.25, -5.36, 13.012), (5.2, .2, .024), "brass")
+    p.box((5.25, -5.36, 13.016), (5.2, .2, .024), "brass")
     for x in (.08, SPAN-.08):
         low_wall(p, (x, -5.38), (x, -.83 if x < 1 else -3), 13)
     p.at()
@@ -233,7 +233,7 @@ def paving():
     low_wall(p, (44.2, 140.8), (45.5, 140.8), 13)
     for x, lean in ((39.34, -.3), (44.2, .3)):
         low_wall(p, (x, 140.8), (x + lean, 139.35), 13)
-    p.box((41.77, 140.83, 13.012), (4.6, .22, .024), "brass")
+    p.box((41.77, 140.83, 13.016), (4.6, .22, .024), "brass")
     lit(p)
     return p.build()
 
@@ -498,7 +498,7 @@ def laundry():
         draped(p, -.41, .22, -.64, .8, .52, .2, "linen", rng)
     for x, y, z, full in ((32.2, 130, 13, True), (43.52, 116.7, 13, False), (36.3, 138.5, 13, True),
                           (50, 140.58, .65, False), (50, 140.58, .85, True), (50, 115.39, -11.7, True), (46.33, 138.65, -24, True)):
-        basket(p.at(x, y, z, rz=rng.uniform(-.3, .3)), rng, full)
+        basket(p.at(x, y, z + 0.004, rz=rng.uniform(-.3, .3)), rng, full)
     lit(p)
     return p.build()
 
@@ -515,7 +515,7 @@ def flight(p, x, y, low, high, run, rng):
         h, t = (i + .5)*dz, (i + .5)*dy
         p.box((0, t, h-.145), (1.58, abs(dy), .28), "slab" if rng.random() > .16 else "capital")
         lip = t - .46*dy
-        p.box((0, lip, h-.034), (1.56, .055, .055), "coping")
+        p.box((0, lip, h-.025), (1.56, .055, .055), "coping")
     for s in (-1, 1):
         a = s*.76
         p.beam((a, 0, -.18), (a, run, rise-.18), .25, "girder")
@@ -531,7 +531,7 @@ def flight(p, x, y, low, high, run, rng):
         t = y0-y
         z, back = rise*t/run, 50.26-x
         p.box(((back-.88)/2, t, z-.42), (back+.88, .22, .25), "girder")
-        p.box((back-.055, t, z-.98), (.12, .4, 1.63), "riveted")
+        p.box((back-.055, t, z-.98), (.12, .34, 1.63), "riveted")
         p.beam((back, t, z-1.61), (-.59, t, z-.51), .16, "steel")
 
 
@@ -562,7 +562,7 @@ def stair():
         outer = [(-mid, w*.82, bottom, spring-.42, rise, kind) for k, (mid, w, bottom, spring, rise, kind) in enumerate(openings) if (k+i)%3 != 0]
         wall(p, 51.96, 128, pi/2, -13, 13, lo, hi, outer, .25, "brick_red", 15+i, True)
         p.box((51.18, 128, hi-.22), (1.75, 26.14, .44), "boards")
-        for y in (115.11, 140.89):
+        for y in (115.09, 140.91):
             p.box((51.18, y, (lo+hi)/2), (1.14, .22, hi-lo), "brick")
         for y in [115.25, 119.2, 123.54, 128, 132.5, 136.8, 140.75]:
             p.box((51.2, y, (lo+hi)/2), (1.88, .41, hi-lo), "brick")
@@ -760,10 +760,10 @@ def works():
         wall(p, 0, 0, 0, -length/2, length/2, 6.05, 16.13,
              [(a, w, 7.4, 11.3, w/2, "window") for a, w in top], .22, "brick_red", 427+i)
         for a in (-length/2+.3, length/2-.3):
-            p.box((a, -.08, 8), (.6,.36,16), "brick")
+            p.box((a, -.08, 8), (.68,.36,16), "brick")
             p.box((a, -.09, .67), (.76,.49,1.34), "ashlar")
-        for h, d, mat in ((5.85,.14,"brick_red"), (6.08,.28,"coping"), (14.82,.16,"brick"), (15.98,.32,"boards"), (16.27,.41,"copper")):
-            p.box((0, -.04, h), (length+.34, d*2, d), mat)
+        for h, d, off, mat in ((5.85,.14,-.08,"brick_red"), (6.08,.28,-.04,"coping"), (14.82,.16,-.09,"brick"), (15.98,.32,-.04,"boards"), (16.27,.41,-.04,"copper")):
+            p.box((0, off, h), (length+.34, d*2, d), mat)
         p.box((0, .37, 16.36), (length, .82, .28), "boards")
         for mid, w, sill, *_ in holes:
             if sill == 0:

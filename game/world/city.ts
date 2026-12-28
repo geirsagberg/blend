@@ -142,7 +142,7 @@ function createTools() {
     const foot = floorAt(x, z, top);
     const base = matrixAt({ x, y: foot, z, turn });
     const height = top - foot;
-    build(surface, part(surface, 0, height / 2, 0, width, height, width)(base), part(surface, 0, 0.25, 0, width + 0.9, 0.5, width + 0.9)(base));
+    build(surface, part(surface, 0, height / 2, 0, width, height, width)(base), part(surface, 0, 0.23, 0, width + 0.9, 0.54, width + 0.9)(base));
     // Water drips from the deck over a pier and runs down one or two of its sides, longest below a corner.
     const drip = random(Math.round(x * 71 + z * 193));
     if (surface === "boards") for (let side = 0; side < 4; side++) {
@@ -181,7 +181,7 @@ function createTools() {
     const wide = (right - left) / bays;
     for (let i = 1; i < ends.length; i++)
       for (let b = 0; b < bays; b++)
-        place("vault-bay", matrixAt({ x: left + (b + 0.5) * wide, y: under, z: (ends[i - 1] + ends[i]) / 2 }).scale(new Vector3(wide / 4, 1, ends[i] - ends[i - 1])));
+        place("vault-bay", matrixAt({ x: left + (b + 0.5) * wide, y: under, z: (ends[i - 1] + ends[i]) / 2 }).scale(new Vector3(wide / 4, 1, Math.max(0.2, ends[i] - ends[i - 1] - 0.14))));
     // A work lamp hangs in every other space.
     for (let i = 1; i < count; i += 2) {
       const z = (rows[i - 1] + rows[i]) / 2;
@@ -620,7 +620,7 @@ function layOut() {
         mark(SOOT, at.x + Math.sin(a), at.y - 2.05 - long / 2, at.z + Math.cos(a), 1.08 + spill() * .56, long, a);
       }
       for (const side of [-1, 1]) {
-        trim("steel", part("steel", side * 1.1, -1.97, 0, 0.68, 0.18, 0.68)(top));
+        trim("steel", part("steel", side * 1.1, -2.06, 0, 0.68, 0.18, 0.68)(top));
         stain(RUST, side * 1.8, -2.42, 0, 0.8, 0.52, side * Math.PI / 2);
       }
       const foot = pier("boards", at.x, at.y - 2.5, at.z, 2, turn);
@@ -805,7 +805,7 @@ function layOut() {
     const face = center.x - half.x;
     if (high < 1.5) {
       trim("slab", boxAt(center.x, top, center.z, wide, 0.3, deep));
-      trim("concrete", boxAt(center.x, top - 0.3, center.z, wide - 0.3, high - 0.3, deep - 0.3));
+      trim("concrete", boxAt(center.x, top - 0.3, center.z, wide - 0.34, high - 0.3, deep - 0.3));
       // The landing is short and rests on the walls beside it.
       if (deep > 7.2) for (let z = center.z - half.z + 1.5; z < center.z + half.z; z += 7.2) pier("concrete", center.x, top - 1, z, 1);
       continue;

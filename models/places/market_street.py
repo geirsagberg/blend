@@ -84,7 +84,7 @@ def stone_around(part, x, z, w, h, band=0.2, out=0.1, mat="stone_dark"):
     part.box((x, -0.11, z - h / 2 - 0.09), (w + band * 2.5, 0.48, 0.18), mat)
     part.box((x, -0.04, z + h / 2 + 0.14), (w + band * 2.1, 0.3, 0.28), mat)
     if z < 16.0:
-        part.box((x, -0.09, z + h / 2 + 0.17), (0.24, 0.14, 0.34), "ashlar_wet")
+        part.box((x, -0.09, z + h / 2 + 0.14), (0.24, 0.14, 0.38), "ashlar_wet")
 
 
 def lit_pane(part, x, y, z, w, h):
@@ -194,7 +194,7 @@ def arch(part, x, sill, r, spring, columns=6, rows=6, machine=True, person=0.0):
     for (xa, za), (xb, zb) in zip(arc, arc[1:]):
         part.add([(xa, 0, za), (xb, 0, zb), (xb, 0, spring + r), (xa, 0, spring + r)], [(0, 1, 2, 3)], "brick")
         part.add([(xa, 0, za), (xb, 0, zb), (xb, 0.45, zb), (xa, 0.45, za)], [(0, 3, 2, 1)], "stone_dark")
-    outline = [(x - r, sill), *arc, (x + r, sill)]
+    outline = [(x - r + 0.015, sill), *arc, (x + r - 0.015, sill)]
     band = 0.42
     for i, ((xa, za), (xb, zb)) in enumerate(zip(outline, outline[1:])):
         def out(px, pz):
@@ -330,7 +330,7 @@ def felted(part, w, h, d, seed, roof):
         a, b = rng.uniform(0.45, 1.1), rng.uniform(0.4, 0.8)
         part.at(x, y, h + 0.024, rz=rng.uniform(-0.12, 0.12))
         part.box((0, 0, 0), (a + 0.09, b + 0.09, 0.008), "ink")
-        part.box((0, 0, 0.004), (a, b, 0.012), rng.choice(("tar", "tar", "tar_pale", "tar_red")))
+        part.box((0, 0, 0.008), (a, b, 0.008), rng.choice(("tar", "tar", "tar_pale", "tar_red")))
         part.at()
     for s in (-1, 1):
         part.box((s * (w / 2 - 0.43), d / 2, h + 0.13), (0.05, d - 0.8, 0.26), "lead")
@@ -874,7 +874,7 @@ def bracket(part, x):
     """An iron bracket under the main, from the wall."""
     wall_at = OFF
     part.box((x, 0.75, -MAIN - 0.12), (0.5, 3.6, 0.24), "iron")
-    part.box((x, wall_at - 0.05, -MAIN - 1.1), (0.6, 0.12, 2.8), "iron")
+    part.box((x, wall_at + 0.01, -MAIN - 1.1), (0.6, 0.12, 2.8), "iron")
     part.beam((x, -0.6, -MAIN - 0.24), (x, wall_at - 0.08, -MAIN - 2.2), 0.2, "iron")
     for s in (-1, 1):
         part.box((x, s * (MAIN + 0.25), -0.42), (0.46, 0.14, 1.5), "iron")
@@ -935,7 +935,7 @@ def main_in(side):
     """The main comes from `side` along X, turns at the origin and goes into the wall at y = OFF."""
     part = Part(f"market_street_socket_{side}")
     part.main(rounded_path([(side * 2.0, 0, 0), (0, 0, 0), (0, OFF + 0.2, 0)], 1.2, 9), MAIN, "glazed", [(side * 1.65, 0, 0), (0, OFF, 0)], 36)
-    collar(part, (side * 1.4, 0, 0), (side * 1.9, 0, 0))
+    collar(part, (side * 1.36, 0, 0), (side * 1.94, 0, 0))
     bracket(part, side * 1.65)
     flange(part, 0)
     return part.build()

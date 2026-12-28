@@ -91,6 +91,7 @@ def fascia_cornice(part, x0, x1, z_bot, paint="door_green", brackets=()):
     """A shopfront fascia board with a projecting molded cornice, lead flashing lip and corbel brackets."""
     w = x1 - x0
     cx = (x0 + x1) / 2
+    z_bot += 0.008
     fh = 0.54
     # Lower architrave molding and painted fascia board.
     part.box((cx, -0.16, z_bot + 0.05), (w + 0.12, 0.34, 0.1), "timber")
@@ -123,15 +124,15 @@ def stall_riser(part, x, w, z_top=1.02, paint="timber", vent=True):
         part.box((px, -0.175, rz), (pw - 0.2, 0.05, rh - 0.24), paint)
     if vent and w >= 2.2:
         # Cast-iron cellar ventilation grille centered low in the stall riser.
-        part.box((x, -0.19, 0.46), (0.76, 0.05, 0.26), "night")
-        part.box((x, -0.20, 0.46), (0.82, 0.05, 0.05), "iron")
-        part.box((x, -0.20, 0.58), (0.82, 0.05, 0.04), "iron")
-        part.box((x, -0.20, 0.34), (0.82, 0.05, 0.04), "iron")
+        part.box((x, -0.175, 0.46), (0.76, 0.05, 0.26), "night")
+        part.box((x, -0.215, 0.46), (0.82, 0.05, 0.05), "iron")
+        part.box((x, -0.215, 0.58), (0.82, 0.05, 0.04), "iron")
+        part.box((x, -0.215, 0.34), (0.82, 0.05, 0.04), "iron")
         for k in range(5):
-            part.box((x - 0.3 + k * 0.15, -0.20, 0.46), (0.035, 0.05, 0.24), "iron")
+            part.box((x - 0.3 + k * 0.15, -0.215, 0.46), (0.035, 0.05, 0.24), "iron")
     # Projecting molded display sill.
     part.box((x, -0.14, z_top + 0.04), (w + 0.26, 0.46, 0.12), "stone_dark")
-    part.box((x, 0.24, z_top + 0.06), (w - 0.06, 0.48, 0.06), "oak_worn")
+    part.box((x, 0.24, z_top + 0.075), (w - 0.06, 0.48, 0.06), "oak_worn")
 
 
 def shop_bay(part, x, w, z_bot=1.05, z_top=3.6, paint="door_green", cols=None, rows=3):

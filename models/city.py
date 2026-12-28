@@ -363,7 +363,7 @@ def shop_bay():
 def home_bay():
     """One terraced home, 6 m wide, 3.2 m to the next floor and 7 m deep. It looks out over -Y; its front edge is at y = 0."""
     part = Part("home_bay")
-    part.box((0, 3.5, -0.18), (6, 7, 0.36), "concrete")
+    part.box((0, 3.5, -0.18), (5.92, 7, 0.36), "concrete")
     part.box((0, 0.09, 0.42), (6, 0.18, 0.86), "stucco")
     part.box((0, 0.42, 0.2), (6, 0.5, 0.42), "concrete_dark")
     for s in (-1, 1):
@@ -455,7 +455,7 @@ def arched_window(part, w, h, hole, sill, spring, depth, panes=(5, 5), above=0):
             return x * k, spring + (z - spring) * k
         (xc, zc), (xd, zd) = out(xb, zb), out(xa, za)
         front = [(x, -0.09, z) for x, z in ((xa, za), (xb, zb), (xc, zc), (xd, zd))]
-        back = [(x, 0.02, z) for _, x, z in ((0, xa, za), (0, xb, zb), (0, xc, zc), (0, xd, zd))]
+        back = [(x, 0.02, z) for x, z in ((xa, za), (xb, zb), (xc, zc), (xd, zd))]
         part.add(front + back, [(0, 1, 2, 3), (0, 4, 5, 1), (2, 6, 7, 3)], "slab")
     part.box((0, -0.12, spring + r + band * 0.6), (band * 1.3, 0.2, band * 2.2), "slab")
     part.box((0, -0.1, sill - 0.08), (hole + band * 2.6, 0.4, 0.16), "slab")
@@ -506,10 +506,10 @@ def viaduct_arch():
             part.tube([(x, y, rib(y, drop)) for y in ys], 0.24, "steel", 4, smooth=False)
         part.tube([(x, y, rib(y, 1.12)) for y in ys], 0.09, "rail", 6, smooth=False)
         for i, y in enumerate(ys):
-            part.beam((x, y, rib(y, 0.9)), (x, y, -1.8), 0.17, "steel")
+            part.beam((x, y, rib(y, 0.9)), (x, y, -2.08), 0.17, "steel")
             if i < steps:
                 part.beam((x, y, rib(y, 0.9)), (x, ys[i + 1], rib(ys[i + 1])), 0.1, "steel")
-        part.box((x, 0, -1.95), (0.36, 30, 0.22), "steel")
+        part.box((x, 0, -2.28), (0.36, 30, 0.08), "steel")
     for i, y in enumerate(ys):
         part.beam((-1.25, y, rib(y, 0.9)), (1.25, y, rib(y, 0.9)), 0.14, "steel")
         if i < steps:
@@ -613,10 +613,10 @@ def girder_bay():
 def vault_bay():
     """A shallow brick vault under a floor, 4 m wide and 1 m long along +Y, resting on small steel beams. The floor is at z = 0."""
     part = Part("vault_bay")
-    arc = [(x, -0.08 - 0.6 * (x / 2) ** 2) for x in (-2, -1.3, -0.45, 0.45, 1.3, 2)]
+    arc = [(x, -0.08 - 0.6 * (x / 2) ** 2) for x in (-1.97, -1.3, -0.45, 0.45, 1.3, 1.97)]
     for (xa, za), (xb, zb) in zip(arc, arc[1:]):
-        part.add([(xa, -0.5, za), (xb, -0.5, zb), (xb, 0.5, zb), (xa, 0.5, za)], [(0, 1, 2, 3)], "brick_red")
-        for y in (-0.5, 0.5):
+        part.add([(xa, -0.49, za), (xb, -0.49, zb), (xb, 0.49, zb), (xa, 0.49, za)], [(0, 1, 2, 3)], "brick_red")
+        for y in (-0.49, 0.49):
             part.add([(xa, y, za), (xb, y, zb), (xb, y, 0), (xa, y, 0)], [(0, 1, 2, 3)], "brick_red")
     for x in (-2, 2):
         part.box((x, 0, -0.72), (0.26, 1, 0.05), "girder")
@@ -903,7 +903,7 @@ def oriel_bay():
     part.box((0, -0.42, 0.42), (2.3, 0.86, 0.84), "girder")
     part.box((0, -0.42, 3.02), (2.4, 0.92, 0.3), "girder")
     part.box((0, -0.42, 0.9), (2.4, 0.94, 0.1), "slab")
-    part.box((0, -0.78, 1.9), (2.1, 0.02, 1.95), "pane")
+    part.box((0, -0.73, 1.9), (2.1, 0.02, 1.95), "pane")
     for s in (-1, 1):
         part.box((s * 1.08, -0.4, 1.9), (0.02, 0.76, 1.95), "pane")
         part.box((s * 1.09, -0.8, 1.9), (0.12, 0.12, 1.95), "frame")

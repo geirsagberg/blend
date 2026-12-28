@@ -133,7 +133,7 @@ def room(name, w, h, d, kind, cols=(1, 1), transom=(0.72,), seed=1, sill=0.0):
     side = "room_wood" if kind == "loggia" else "room_wall"
     sheet(part, (-wide / 2, y0, low), (0, d - y0, 0), (0, 0, top - low), side)
     sheet(part, (wide / 2, d, low), (0, y0 - d, 0), (0, 0, top - low), side)
-    sheet(part, (-wide / 2, y0, low), (wide, 0, 0), (0, d - y0, 0), "room_wood")
+    sheet(part, (-wide / 2, y0, low + 0.04), (wide, 0, 0), (0, d - y0, 0), "room_wood")
     sheet(part, (-wide / 2, d, top), (wide, 0, 0), (0, y0 - d, 0), "room_wall")
     lamps = []
     if kind == "parlor":

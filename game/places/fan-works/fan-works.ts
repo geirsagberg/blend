@@ -271,13 +271,13 @@ export const fanWorks: Place = {
     // A stone mole runs out from the quay.
     const mole = (x: number, top: number, z0: number, z1: number, wide: number) => boxAt(x, top, (z0 + z1) / 2, wide, top + 32, z0 - z1);
     build("ashlar_wet", mole(-85.4, -21.9, -476, -505, 8));
-    build("fan_flags", mole(-85.4, -21.5, -476, -504.6, 7.4));
+    build("fan_flags", boxAt(-85.4, -21.5, (-476.04 - 504.6) / 2, 7.4, 0.42, 504.6 - 476.04));
     // Its ramp comes up out of the sand.
     const [foot, head] = [new Vector3(-85.4, -26.9, -461.5), new Vector3(-85.4, -21.5, -476)];
     const rise = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), Math.atan2(head.y - foot.y, foot.z - head.z));
-    const ramp = (wide: number, under: number, high: number) => ({ center: foot.clone().lerp(head, 0.5).add(new Vector3(0, -under - high / 2, 0).applyQuaternion(rise)), half: new Vector3(wide / 2, high / 2, foot.distanceTo(head) / 2), turn: rise, surface: "stair" });
-    build("ashlar_wet", ramp(8, 0.4, 5));
-    build("fan_flags", ramp(7.4, 0, 0.8));
+    const ramp = (wide: number, under: number, high: number, trimEnd = 0) => ({ center: foot.clone().lerp(head, 0.5).add(new Vector3(0, -under - high / 2, 0).applyQuaternion(rise)), half: new Vector3(wide / 2, high / 2, foot.distanceTo(head) / 2 - trimEnd), turn: rise, surface: "stair" });
+    build("ashlar_wet", ramp(8, 0.4, 5, 0.04));
+    build("fan_flags", ramp(7.4, 0, 0.44));
 
     // The rock is solid in slabs that follow it.
     const { from, to, step, rows } = HEADLAND;

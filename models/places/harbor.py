@@ -646,10 +646,10 @@ def on_deck(part, rng):
         a, b = 15.4 + rng.uniform(-0.6, 0.4), 20.2 + rng.uniform(-0.5, 0.6)
         part.box(((a + b) / 2, y + 0.004, z), (b - a, 0.012, 0.3), "ink")
         if i < 4:
-            part.box(((a + b) / 2, y + 0.008, z), (b - a - 0.03, 0.03, 0.27), "pine_board")
+            part.box(((a + b) / 2, y + 0.016, z), (b - a - 0.03, 0.03, 0.27), "pine_board")
         else:
             for x in (16.2, 17.3, 18.4, 19.5):
-                part.box((x, y + 0.009, z), (0.16, 0.006, 0.3), "harbor_timber")
+                part.box((x, y + 0.016, z), (0.16, 0.01, 0.3), "harbor_timber")
     sx, sz = STACK
     for layer in range(4):
         for i in range(5 - (layer == 3) * 2):
