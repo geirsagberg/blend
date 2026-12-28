@@ -137,6 +137,11 @@ export function createSound<C extends Context>(context: C) {
       synth.tone({ at, from: 130, to: 70, length: 0.07, gain: 0.24 * weight, pan, out: near });
     }
   };
+  /** A gloved palm on stone. */
+  const palm = (at: number) => {
+    synth.burst({ at, type: "bandpass", from: 1300, to: 600, q: 0.9, length: 0.07, gain: 0.42, pan: -0.2, out: near });
+    synth.tone({ at, from: 170, to: 80, length: 0.09, gain: 0.26, pan: -0.2, out: near });
+  };
   const cloth = (at: number, gain: number, seconds: number) => synth.burst({ at, type: "bandpass", from: 700, to: 1700, q: 0.7, length: seconds, attack: seconds * 0.35, gain, out: near });
 
   /** What floats sounds hollow when the hook bites: a lid like a cracked bell, a lamp like a drum, a comb like a gutter. */
@@ -197,11 +202,11 @@ export function createSound<C extends Context>(context: C) {
       music.land(at, event.impact);
     }
     if (event.kind === "vault") {
-      // A gloved palm, then the sweep of the legs.
-      synth.burst({ at: at + 0.05, type: "bandpass", from: 1300, to: 600, q: 0.9, length: 0.07, gain: 0.42, pan: -0.2, out: near });
-      synth.tone({ at: at + 0.05, from: 170, to: 80, length: 0.09, gain: 0.26, pan: -0.2, out: near });
+      // The palm, then the sweep of the legs. On a climb the palm waits for the grip.
+      if (!event.high) palm(at + 0.05);
       cloth(at + 0.08, 0.17, event.high ? 0.42 : 0.28);
     }
+    if (event.kind === "grip") palm(at);
     if (event.kind === "hook") {
       const flight = event.arrives;
       const side = pan(p, event.point);

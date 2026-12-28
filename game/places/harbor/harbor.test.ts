@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { Vector3 } from "three";
-import { type Player, createPlayer, step } from "../../movement/player";
+import { type Input, type Player, createPlayer, step } from "../../movement/player";
 import { raycast } from "../../movement/solid";
 import { WATER } from "../../world/level";
 import { sandAt } from "./harbor";
@@ -85,4 +85,62 @@ test("Pom catches the hoists on both sides of the fruit house, and Pim swings fr
     }
     expect(hung).toBeGreaterThan(60);
   }
+});
+
+/** The sea wall below the city, seen from the sand. */
+const WALL = { x: -69.91, face: -425.06, top: -21.97 };
+/** Runs at the sea wall from so far out and jumps so close to it. During the pull-up `then` may take over, and after it Pim lets the keys go. Returns every step from the grip on. */
+function climbWall(out: number, near: number, then: (p: Player) => Partial<Input> = () => ({})) {
+  const p = createPlayer(new Vector3(WALL.x, sandAt(WALL.x, WALL.face - out) + 0.05, WALL.face - out));
+  const steps: { velocity: Vector3; vault: boolean; position: Vector3 }[] = [];
+  const heard: string[] = [];
+  for (let i = 0; i < 3 * 120 && !(steps.length && !p.vault && p.grounded); i++) {
+    const close = WALL.face - p.position.z < near;
+    const done = steps.length > 0 && !p.vault;
+    step(p, { move: { x: 0, y: done ? 0 : 1 }, yaw: Math.PI, pitch: 0, jump: close && !p.vault && !done, hook: false, ...(p.vault ? then(p) : {}) });
+    heard.push(...p.events.map(({ kind }) => kind));
+    if (p.vault || steps.length) steps.push({ velocity: p.velocity.clone(), vault: !!p.vault, position: p.position.clone() });
+  }
+  return { p, steps, heard };
+}
+
+test("Pim jumps from the sand and pulls up onto the sea wall, running or from standing", () => {
+  for (const [out, near] of [[14, 5], [14, 3], [14, 1.5], [0.9, 2]]) {
+    const { p, heard } = climbWall(out, near);
+    expect(heard).toContain("vault");
+    expect(p.position.y).toBeCloseTo(WALL.top, 1);
+    expect(p.position.z).toBeGreaterThan(WALL.face);
+  }
+});
+
+test("a pull-up never stops at the edge, and gives the run back", () => {
+  const { p, steps } = climbWall(14, 3);
+  expect(Math.min(...steps.map(({ velocity }) => velocity.length()))).toBeGreaterThan(2);
+  expect(p.velocity.z).toBeGreaterThan(8);
+});
+
+test("pulling back or jumping takes Pim off the wall in that very step", () => {
+  for (const share of [0.2, 0.5, 0.7]) {
+    for (const input of [{ move: { x: 0, y: -1 } }, { jump: true }]) {
+      let calls = 0;
+      const { p, heard, steps } = climbWall(14, 3, (p) => {
+        if (p.vault!.time <= p.vault!.length * share) return {};
+        calls++;
+        return input;
+      });
+      expect(calls).toBe(1);
+      const away = steps[steps.findIndex(({ vault }) => !vault)];
+      expect(away.velocity.z).toBeLessThan(-1);
+      expect(heard.filter((kind) => kind === "jump")).toHaveLength(input.jump ? 2 : 1);
+      expect(p.position.z).toBeLessThan(WALL.face);
+      expect(p.position.y).toBeLessThan(WALL.top - 3);
+    }
+  }
+});
+
+test("a jump at the end of a pull-up carries Pim on over the wall", () => {
+  const { p, heard, steps } = climbWall(14, 3, (p) => ({ jump: p.vault!.time > p.vault!.length * 0.9 }));
+  expect(heard.filter((kind) => kind === "jump")).toHaveLength(2);
+  expect(Math.max(...steps.map(({ position }) => position.y))).toBeGreaterThan(WALL.top + 1);
+  expect(p.position.z).toBeGreaterThan(WALL.face);
 });

@@ -1,5 +1,5 @@
 // Pim's movement at a fixed step. Everything the picture and the sound need is in the state and its events.
-import { Quaternion, Vector3 } from "three";
+import { MathUtils, Quaternion, Vector3 } from "three";
 import { type Hold, city } from "../world/city";
 import { type Buoy, FLOAT_LINE, chimneyUnder, createBuoys, floats, jolt, onFloat, stepBuoy } from "../world/floats";
 import { type Box, START_POSITION, WATER, orchardLine, route } from "../world/level";
@@ -41,6 +41,9 @@ export const FEEL = {
   stepHeight: 0.35,
   vaultHeight: 1.4,
   climbHeight: 2.45,
+  /** How much higher Pim reaches with a foot against the wall, and the fastest fall in which they still find that footing. */
+  wallStep: 0.6,
+  wallFall: 4,
   ropeReach: 48,
   ropeMin: 6,
   swingGravity: 21,
@@ -76,6 +79,8 @@ export type Event =
   | { kind: "jump" }
   | { kind: "land"; impact: number; speed: number; surface: string }
   | { kind: "vault"; high: boolean; hand: Vector3 }
+  /** On a climb, the hands take the edge. */
+  | { kind: "grip" }
   | { kind: "hook"; point: Vector3; beam: number; arrives: number }
   | { kind: "taut" }
   | { kind: "release"; speed: number }
@@ -83,7 +88,8 @@ export type Event =
   | { kind: "pylon" }
   | { kind: "respawn" };
 
-type Vault = { time: number; length: number; from: Vector3; direction: Vector3; distance: number; edge: number; rise: number; over: boolean; speed: number; car: number };
+/** On a climb the hands take the edge at `grip`, `entry` is how fast Pim came, forward and up, `along` is the way the ledge runs, and `back` is how far something solid holds the body off its way. */
+type Vault = { grip: number; along: Vector3; back: Vector3; entry: { ahead: number; up: number }; time: number; length: number; from: Vector3; direction: Vector3; distance: number; edge: number; rise: number; over: boolean; speed: number; car: number };
 /** `arrives` is when the hook, thrown at age 0, bites the beam. */
 type Rope = { point: Vector3; beam: number; length: number; target: number; taut: boolean; age: number; arrives: number; run: Run | null; float: Hung | null; mover: Carried | null };
 /** Running along the orchard line: how far along it the hook is, which way it goes, and how fast. */
@@ -759,9 +765,14 @@ function startVault(p: Player) {
   // A vault takes off well before the obstacle. A climb needs the wall within reach of the hands.
   let ahead = 0;
   let height = 0;
-  for (const [reach, top] of [[RADIUS + 0.3 + speed * 0.13, FEEL.vaultHeight], [RADIUS + 0.25 + speed * 0.05, FEEL.climbHeight]]) {
+  const near = RADIUS + 0.25 + speed * 0.05;
+  const up = p.velocity.y - p.ground.y;
+  const tries = [[RADIUS + 0.3 + speed * 0.13, FEEL.vaultHeight], [near, FEEL.climbHeight]];
+  // In a jump Pim also goes as high as they are still rising, and a foot on the wall gives a little more.
+  if (!p.grounded && up > -FEEL.wallFall) tries.push([near, FEEL.climbHeight + FEEL.wallStep + Math.max(0, up) ** 2 / (2 * FEEL.gravity)]);
+  for (const [reach, top] of tries) {
     // The nearest face in the way, seen from the knees and from the chest.
-    const face = Math.min(...[0.4, 1].map((up) => raycast(probe.copy(p.position).addScaledVector(UP, up), heading, reach)));
+    const face = Math.min(...[0.4, 1].map((from) => raycast(probe.copy(p.position).addScaledVector(UP, from), heading, reach)));
     if (face >= reach) continue;
     ahead = face + 0.05;
     probe.copy(p.position).addScaledVector(heading, ahead);
@@ -772,10 +783,27 @@ function startVault(p: Player) {
   }
   // A stair and the landing at its top are for running up, not for climbing over.
   if (!height || STAIRS.has(solids[hit.box].surface) || (p.grounded && STAIRS.has(p.surface)) || !ledgeAhead(p, heading, ahead, height)) return false;
-  if (p.velocity.y - p.ground.y > 5.5 && height < 0.9) return false;
+  if (up > 5.5 && height < 0.9) return false;
+  if (vaultOnto(p, heading, ahead, height, hit.box)) return true;
+  if (height <= FEEL.vaultHeight) return false;
+  // Where a railing leaves no room to stand at the edge, Pim climbs over the railing.
+  ahead = raycast(probe.copy(p.position).addScaledVector(UP, height + 0.4), heading, ahead + 1) + 0.05;
+  if (ahead === Number.POSITIVE_INFINITY) return false;
+  probe.copy(p.position).addScaledVector(heading, ahead).y += height + FEEL.vaultHeight;
+  const down = raycast(probe, scratch.set(0, -1, 0), FEEL.vaultHeight, hit);
+  return down > 0 && down < FEEL.vaultHeight && vaultOnto(p, heading, ahead, height + FEEL.vaultHeight - down, hit.box);
+}
+
+/** Starts over or onto the ledge that begins `ahead` and is so much higher than the feet, if there is room. */
+function vaultOnto(p: Player, heading: Vector3, ahead: number, height: number, ledge: number) {
+  const speed = flat.copy(p.velocity).sub(p.ground).setY(0).length();
+  const up = p.velocity.y - p.ground.y;
   // The space above the ledge has to be free.
+  probe.copy(p.position).addScaledVector(heading, ahead).y += height + 0.05;
   if (raycast(probe, UP, 1.2) < 1.2) return false;
   const high = height > FEEL.vaultHeight;
+  // So does the way up to it.
+  if (high && raycast(scratch.copy(p.position).addScaledVector(UP, BODY[2]).clone(), UP, height) < height) return false;
   // How far away the edge is, and how deep the obstacle is beyond it.
   let edge = ahead;
   const at = (distance: number) => {
@@ -783,70 +811,188 @@ function startVault(p: Player) {
     return raycast(probe, scratch.set(0, -1, 0), 0.6) < 0.6;
   };
   while (edge > 0.1 && at(edge)) edge -= 0.08;
+  // Hands hang by the edge, so a climb has to know it to the centimeter.
+  if (high) for (let half = 0.04; half > 0.005; half /= 2) edge += at(edge + half) ? 0 : half;
   let depth = 0;
   while (depth < 1.6 && at(ahead + depth)) depth += 0.1;
   const over = !high && depth < 1.5;
-  const pace = Math.max(high ? 4.2 : 6, speed * (high ? 0.7 : 0.98));
-  const distance = over ? ahead + depth + RADIUS + 0.25 : edge + RADIUS + 0.45;
+  const pace = Math.max(high ? 4.2 : 6, speed * (high ? 0.8 : 0.98));
+  // On top of a thin wall the feet land in its middle.
+  const distance = over ? ahead + depth + RADIUS + 0.25 : edge + Math.min(RADIUS + 0.45, high ? (ahead + depth - edge) / 2 : 9);
   // Where the hill is cut off, a ledge below its top leads into the hill.
   probe.copy(p.position).addScaledVector(heading, distance).y += height + 1.5;
   if (insideHill(probe.x, probe.y, probe.z)) return false;
-  const car = hit.box > HILL ? hit.box : -1;
+  const car = ledge > HILL ? ledge : -1;
   const hand = p.position.clone().addScaledVector(heading, edge + 0.14);
   hand.y += height;
-  p.vault = { time: 0, length: Math.max(distance / pace, high ? 0.6 : 0.2), from: p.position.clone(), direction: heading, distance, edge, rise: height + 0.03, over, speed: pace, car };
+  const rise = height + 0.03;
+  // From the ground a climb begins with a jump.
+  const entry = { ahead: speed, up: p.grounded ? Math.max(up, 5) : up };
+  const grip = high ? MathUtils.clamp((2 * hangAt(rise)) / (Math.max(entry.up, 3) + PULL), 0.08, 0.5) : 0;
+  const length = high ? grip + MathUtils.clamp((4 * (distance - Math.max(0, edge - 0.3))) / pace, 0.38, 0.5) : Math.max(distance / pace, 0.2);
+  // The face of the wall says which way the ledge runs.
+  const along = new Vector3(-heading.z, 0, heading.x);
+  probe.copy(p.position).addScaledVector(heading, edge - 0.05).y += height - 0.05;
+  if (high && overlap(solids[ledge], probe, 0.5, normal) && Math.abs(normal.y) < 0.1) along.set(-normal.z, 0, normal.x).normalize();
+  const vault: Vault = { grip, along, back: new Vector3(), entry, time: 0, length, from: p.position.clone(), direction: heading, distance, edge, rise, over, speed: pace, car };
+  if (high && !hasRoom(vault)) return false;
+  p.vault = vault;
   p.grounded = false;
-  groundVelocity(hit.box, p, p.ground);
+  groundVelocity(ledge, p, p.ground);
   p.events.push({ kind: "vault", high, hand });
   return true;
 }
 
 const ease = (t: number) => t * t * (3 - 2 * t);
+/** How fast Pim still rises when the hands take the edge. */
+const PULL = 3;
+/** How far the feet have come up by then: the eyes are level with the edge. */
+const hangAt = (rise: number) => Math.max(0, rise - 1.44);
+/** A smooth way from 0 to `to` in `length` seconds that starts and ends at the given speeds, `t` of the way through. */
+const between = (t: number, to: number, length: number, start: number, end: number) =>
+  to * ease(t) + length * (start * t * (1 - t) ** 2 - end * t * t * (1 - t));
+/** How far forward and up a climb has come. First the jump carries Pim up the wall to the edge, then the arms pull them over it and into a run. */
+function climb(v: Vault) {
+  const hang = Math.max(0, v.edge - 0.3);
+  if (v.time < v.grip) {
+    const t = v.time / v.grip;
+    const bend = Math.max(1.5, (v.entry.ahead * v.grip) / Math.max(0.05, hang));
+    return { forward: hang * (1 - (1 - t) ** bend), lift: between(t, hangAt(v.rise), v.grip, Math.min(v.entry.up, (3 * hangAt(v.rise)) / v.grip), Math.min(PULL, (3 * hangAt(v.rise)) / v.grip)) };
+  }
+  const length = v.length - v.grip;
+  const t = Math.min(1, (v.time - v.grip) / length);
+  // The feet are over the edge a little before the body is.
+  const over = length * 0.85;
+  const step = v.distance - hang;
+  return {
+    forward: hang + step * t ** Math.max(1.5, (v.speed * length) / step),
+    lift: hangAt(v.rise) + between(Math.min(1, t / 0.85), v.rise - hangAt(v.rise), over, PULL, 0),
+  };
+}
+/** Whether there is a floor no more than `within` above or below a spot that is not inside something solid. */
+const floorAt = (spot: Vector3, within: number) => {
+  const drop = raycast(side.copy(spot).addScaledVector(UP, within), scratch.set(0, -1, 0), 2 * within);
+  return drop > 0 && drop < 2 * within;
+};
+
+/** How high the top of a solid is. */
+const topOf = ({ center, half, turn: { x, y, z, w } }: Box) =>
+  center.y + Math.abs(2 * (x * y + z * w)) * half.x + Math.abs(1 - 2 * (x * x + z * z)) * half.y + Math.abs(2 * (y * z - x * w)) * half.z;
+
+/** Moves a climb on to `spot`, and out of whatever solid stands in the way there, so that Pim slides along it. Says whether that left room for the body. */
+function climbTo(v: Vault, spot: Vector3) {
+  const { forward, lift } = climb(v);
+  spot.copy(v.from).add(v.back).addScaledVector(v.direction, forward).y += lift;
+  const ledge = v.from.y + v.rise;
+  let left = 0;
+  for (let pass = 0; pass < 4; pass++) {
+    left = 0;
+    for (const index of near(spot.x, spot.z, spot.x, spot.z, RADIUS)) {
+      // A passing train must not sweep Pim along.
+      if (index > HILL) continue;
+      const top = topOf(solids[index]);
+      for (const height of BODY) {
+        const depth = overlap(solids[index], probe.copy(spot).addScaledVector(UP, height), RADIUS, normal);
+        if (!depth || normal.y > FLOOR) continue;
+        const beside = normal.dot(v.along);
+        // Pim leans on the wall they climb and goes over its edge. What is no higher only stops them from the side.
+        if (top < ledge + 0.1 && (Math.abs(beside) < 0.7 || probe.y > top)) continue;
+        // Nobody is pushed out of the middle of something.
+        if (depth > RADIUS) return false;
+        const level = Math.max(0.3, Math.hypot(normal.x, normal.z));
+        // Hanging Pim is a little closer to the wall than they stand.
+        const out = depth - 0.05 * Math.sqrt(Math.max(0, 1 - (beside / level) ** 2));
+        if (out < 1e-4) continue;
+        left = Math.max(left, out);
+        push.copy(normal).setY(0).multiplyScalar(out / level ** 2);
+        spot.add(push);
+        // The hands go along the ledge with the body, and stay on its edge.
+        const aside = push.dot(v.along);
+        v.from.addScaledVector(v.along, aside);
+        v.back.add(push.addScaledVector(v.along, -aside));
+      }
+    }
+    if (!left) return true;
+  }
+  // Less than a centimeter is not worth letting go for.
+  return left < 0.01;
+}
+
+/** Whether Pim gets through a climb, and still has a floor to land on if something pushes them aside. */
+function hasRoom(vault: Vault) {
+  const v = { ...vault, from: vault.from.clone(), back: vault.back.clone() };
+  while (v.time < v.length) {
+    v.time = Math.min(v.length, v.time + 2 * STEP);
+    if (!climbTo(v, spot)) return false;
+  }
+  return (v.from.equals(vault.from) && !v.back.lengthSq()) || floorAt(spot, 0.4);
+}
+
+const shift = new Vector3();
+/** Moves Pim sideways along the ledge, up to where it ends. */
+function shuffle(v: Vault, pace: number) {
+  if (Math.abs(pace) < 0.01) return;
+  shift.copy(v.along).multiplyScalar(pace * 2.6 * STEP);
+  spot.copy(v.from).add(shift).add(v.back).addScaledVector(v.direction, v.distance).y += v.rise;
+  if (!floorAt(spot, 0.3) || insideHill(spot.x, spot.y + 1.5, spot.z)) return;
+  // The foremost hand needs the edge under it.
+  spot.copy(v.from).add(shift).addScaledVector(v.along, RADIUS * Math.sign(pace)).addScaledVector(v.direction, v.edge + 0.06).y += v.rise;
+  if (floorAt(spot, 0.1)) v.from.add(shift);
+}
+
 function stepVault(p: Player, jumpPressed: boolean) {
   const v = p.vault!;
   const climbing = v.rise > FEEL.vaultHeight;
+  const [from, back] = [v.from.clone(), v.back.clone()];
   if (climbing) {
-    // Pim can shuffle along the ledge, drop off by pulling back, or kick away with a jump.
+    // Pim can shuffle along the ledge, drop off by pulling back, or jump: away from the wall while they hang, and onward once they are over the edge.
     const pull = wish.dot(v.direction);
-    if (pull < -0.4 || (jumpPressed && v.time < v.length * 0.6)) {
+    if (pull < -0.4 || jumpPressed) {
+      const hanging = v.time < (v.grip + v.length) / 2;
       p.vault = null;
-      p.velocity.copy(v.direction).multiplyScalar(jumpPressed ? -6 : -1.5).add(p.ground);
+      p.velocity.copy(v.direction).multiplyScalar(!jumpPressed ? -1.5 : hanging ? -6 : v.speed).add(p.ground);
       if (jumpPressed) {
-        p.velocity.y += FEEL.jump * 0.8;
+        p.velocity.y += FEEL.jump * (hanging ? 0.8 : 1);
         p.events.push({ kind: "jump" });
       }
       p.sinceJumpPress = p.sinceGround = 9;
       return;
     }
-    v.from.addScaledVector(probe.copy(wish).addScaledVector(v.direction, -pull), 2.6 * STEP);
+    shuffle(v, push.copy(wish).addScaledVector(v.direction, -pull).dot(v.along));
   }
   const last = scratch.copy(p.position).clone();
   v.time += STEP;
-  const s = Math.min(1, v.time / v.length);
-  // The vault is one low arc.
-  let forward = s;
-  let lift = ease(Math.min(1, s / Math.max(0.16, Math.min(0.75, (v.edge / v.distance) * 0.95))));
   if (climbing) {
-    // The climb leaps to the wall until the hands reach the ledge, pulls up, then steps in.
-    // For a moment the weight hangs on the palms, with the eyes just over the edge.
-    const leap = 1 - (1 - Math.min(1, s / 0.27)) ** 2;
-    const near = Math.max(0, v.edge - 0.3) / v.distance;
-    const after = (from: number, length: number) => ease(Math.max(0, Math.min(1, (s - from) / length)) ** 1.3);
-    forward = near * leap + (1 - near) * after(0.36, 0.64);
-    lift = 0.28 * leap + 0.72 * after(0.22, 0.72);
+    let room = climbTo(v, p.position);
+    if (!room) {
+      // The move sideways left no room, so Pim stays where they were along the ledge.
+      v.from.copy(from);
+      v.back.copy(back);
+      room = climbTo(v, p.position);
+    }
+    if (!room) {
+      // Without any way on, they let go of the wall.
+      p.position.copy(last);
+      p.velocity.copy(p.ground);
+      p.vault = null;
+      p.sinceJumpPress = p.sinceGround = 9;
+      return;
+    }
+    if (v.time >= v.grip && v.time - STEP < v.grip) p.events.push({ kind: "grip" });
+  } else {
+    // A vault is one low arc.
+    const s = Math.min(1, v.time / v.length);
+    p.position.copy(v.from).addScaledVector(v.direction, v.distance * s);
+    p.position.y += v.rise * ease(Math.min(1, s / Math.max(0.16, Math.min(0.75, (v.edge / v.distance) * 0.95)))) + (v.over ? Math.sin(s * Math.PI) * 0.1 : 0);
   }
-  p.position.copy(v.from).addScaledVector(v.direction, v.distance * forward);
-  p.position.y += v.rise * lift + (v.over ? Math.sin(s * Math.PI) * 0.1 : 0);
   p.velocity.copy(p.position).sub(last).divideScalar(STEP);
   if (v.time < v.length) return;
   p.velocity.copy(v.direction).multiplyScalar(v.speed).add(p.ground);
   p.velocity.y = p.ground.y + (v.over ? 0.8 : 0);
   p.vault = null;
   p.sinceGround = 0;
-  if (!v.over) {
-    p.grounded = true;
-    p.car = v.car;
-  } else p.car = -1;
+  p.grounded = !v.over && floorAt(p.position, 0.4);
+  p.car = p.grounded ? v.car : -1;
 }
 
 function respawn(p: Player) {

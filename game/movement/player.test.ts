@@ -2,10 +2,12 @@ import { expect, test } from "bun:test";
 import { Vector3 } from "three";
 import { GROUND, STAIR, STEAM, STREET, beams, orchardLine } from "../world/level";
 import { props } from "../world/houses";
-import { FIRST_CAR, solids } from "../world/solids";
+import { FIRST_CAR, HILL, near, solids } from "../world/solids";
 import { createBot } from "./bot";
 import { Head } from "./camera";
 import { type Event, FEEL, type Input, type Player, STEP, createPlayer, step } from "./player";
+import { overlap } from "./overlap";
+import { raycast } from "./solid";
 
 const still: Input = { move: { x: 0, y: 0 }, yaw: 0, pitch: 0, jump: false, hook: false };
 const press = (input: Partial<Input>): Input => ({ ...still, ...input });
@@ -155,6 +157,148 @@ test("pulling back lets go of a ledge halfway through a climb", () => {
   play(p, 0.1, press({ move: { x: 0, y: -1 } }));
   expect(p.vault).toBeNull();
   expect(p.position.y).toBeLessThan(40.5);
+});
+
+/** Pim jumps at a wall in front of them and climbs it, with the strafe key held all the way up. */
+function shuffleUp(start: [number, number, number], yaw: number, strafe: number) {
+  const p = airborne(...start, new Vector3(-Math.sin(yaw) * 3, 3, -Math.cos(yaw) * 3));
+  const [path, input] = [[] as Vector3[], press({ move: { x: strafe, y: 0.3 }, yaw })];
+  play(p, STEP, press({ move: forward, yaw }));
+  expect(p.vault!.rise).toBeGreaterThan(FEEL.vaultHeight);
+  play(p, 2, input, () => {
+    path.push(p.position.clone());
+    return !p.vault;
+  });
+  return { p, path };
+}
+
+test("a shuffle along a ledge stops at the wall beside it", () => {
+  // The balconies of the stepped house: the wall of the next one stands at the end of each.
+  const wall = 156 + raycast(new Vector3(156, 9.4, -57.4), new Vector3(1, 0, 0), 5);
+  expect(wall).toBeLessThan(160);
+  const { path } = shuffleUp([wall - 0.6, 5.99, -58.05], Math.PI, -1);
+  const furthest = Math.max(...path.map(({ x }) => x));
+  expect(furthest).toBeLessThan(wall - 0.33);
+  expect(furthest).toBeGreaterThan(wall - 0.4);
+});
+
+test("a shuffle along a ledge stops at its end, and Pim stands on it afterwards", () => {
+  const { center, half } = solids[0];
+  const from = (z: number) => shuffleUp([center.x + half.x + 0.45, center.y + half.y - 2.4, z], Math.PI / 2, 1);
+  const { p, path } = from(center.z - half.z + 0.6);
+  expect(Math.min(...path.map(({ z }) => z))).toBeGreaterThan(center.z - half.z);
+  play(p, 0.8, still);
+  expect(p.grounded).toBe(true);
+  expect(p.position.y).toBeCloseTo(center.y + half.y, 1);
+  // With room beside them they get along well.
+  const roomy = center.z - half.z + 3.5;
+  expect(roomy - from(roomy).p.position.z).toBeGreaterThan(1);
+});
+
+test("a shuffle into a solid leaves out the move sideways, or Pim lets go", () => {
+  const spots: [[number, number, number], number, number][] = [[[113.65, -20.3, -258.9], -1.571, -1], [[354.7, 8.42, -642.7], -0.984, 1]];
+  for (const [start, yaw, strafe] of spots) {
+    const { path } = shuffleUp(start, yaw, strafe);
+    const inside = path.filter((spot) => near(spot.x, spot.z, spot.x, spot.z, 0.34).some((index) => {
+      const { center, half } = solids[index];
+      if (index > HILL || center.y + half.y < start[1] + 2.6) return false;
+      return [0.34, 0.92, 1.5].some((height) => overlap(solids[index], spot.clone().setY(spot.y + height), 0.34, new Vector3()) >= 0.34);
+    }));
+    expect(inside).toEqual([]);
+  }
+});
+
+test("a climb beside a railing slides along it, or stays on this side of it, whatever the angle", () => {
+  // The open edge at the end of the first terrace, where a railing begins.
+  const { center, half } = solids[0];
+  const [edge, top, rail] = [center.z - half.z, center.y + half.y, solids[386]];
+  for (const beside of [0.44, 0.7, 1]) {
+    for (const slant of [0, 0.3, 0.5, 0.7, 1]) {
+      const heading = new Vector3(-slant, 0, 1).normalize();
+      const p = airborne(rail.center.x + beside, top - 2.4, edge - 0.45, heading.clone().multiplyScalar(3).setY(3));
+      const input = press({ move: forward, yaw: Math.atan2(-heading.x, -heading.z) });
+      step(p, input);
+      // Straight at the end of the railing from close by, there is no room to land.
+      if (!p.vault && slant > beside) continue;
+      expect(p.vault!.rise).toBeGreaterThan(FEEL.vaultHeight);
+      play(p, 2, input, (p) => {
+        // Hanging, Pim may be 5 cm closer than they stand.
+        for (const height of [0.34, 0.92, 1.5]) expect(overlap(rail, p.position.clone().setY(p.position.y + height), 0.28, new Vector3())).toBe(0);
+        expect(p.position.x).toBeGreaterThan(rail.center.x);
+        return !p.vault;
+      });
+      expect(p.position.y).toBeCloseTo(top, 1);
+      expect(p.grounded).toBe(true);
+    }
+  }
+});
+
+test("climbs all over the city keep the body out of whatever is taller than the ledge", () => {
+  const [climbs, ways] = [[] as number[], [[0, 1], [0.6, 0.8], [-0.6, 0.8]]];
+  const taller = (p: Player, ledge: number) => near(p.position.x, p.position.z, p.position.x, p.position.z, 0.3).some((index) => {
+    const { center, half, turn } = solids[index];
+    if (index > HILL || turn.x || turn.z || center.y + half.y < ledge + 0.1) return false;
+    return [0.34, 0.92, 1.5].some((height) => overlap(solids[index], p.position.clone().setY(p.position.y + height), 0.28, new Vector3()));
+  });
+  for (let index = 0; index < HILL; index += 15) {
+    const { center, half, turn } = solids[index];
+    if (half.x < 0.5 || half.y < 0.1 || turn.x || turn.z) continue;
+    for (const [across, ahead] of ways) {
+      const heading = new Vector3(across, 0, ahead).applyQuaternion(turn);
+      const start = new Vector3(half.x - 0.6, half.y - 2.4, -half.z - 0.45).applyQuaternion(turn).add(center);
+      const p = airborne(start.x, start.y, start.z, heading.clone().multiplyScalar(3).setY(3));
+      const input = press({ move: forward, yaw: Math.atan2(-heading.x, -heading.z) });
+      if (taller(p, start.y)) continue;
+      step(p, input);
+      if (!p.vault || p.vault.rise < 1.45) continue;
+      const ledge = p.vault.from.y + p.vault.rise;
+      climbs.push(index);
+      play(p, 2, input, (p) => {
+        if (p.vault && taller(p, ledge)) throw new Error(`a climb at ${start.toArray()} goes into a solid`);
+        return !p.vault;
+      });
+    }
+  }
+  expect(climbs.length).toBeGreaterThan(200);
+});
+
+test("where a railing leaves no room at the edge, a climb goes over the railing", () => {
+  const { center, half } = solids[0];
+  const [edge, top] = [center.x - half.x, center.y + half.y];
+  const rail = solids[386];
+  const p = airborne(edge - 0.45, top - 2.4, 0, new Vector3(3, 3, 0));
+  const input = press({ move: forward, yaw: -Math.PI / 2 });
+  play(p, 1.5, input, (p) => {
+    if (Math.abs(p.position.x - rail.center.x) < 0.2) expect(p.position.y).toBeGreaterThan(rail.center.y + rail.half.y - 0.1);
+    return p.grounded && p.position.x > rail.center.x + 0.4;
+  });
+  expect(p.position.x).toBeGreaterThan(rail.center.x + 0.4);
+  expect(p.position.y).toBeCloseTo(top, 1);
+});
+
+test("Pim only stands at the end of a climb if something is under them", () => {
+  const { center, half } = solids[0];
+  const p = airborne(center.x + half.x + 0.45, center.y + half.y - 2.4, center.z - half.z + 3.5, new Vector3(-3, 3, 0));
+  play(p, STEP, press({ move: forward, yaw: Math.PI / 2 }));
+  p.vault!.from.y += 3;
+  play(p, 2, press({ move: forward, yaw: Math.PI / 2 }), (p) => !p.vault);
+  expect(p.grounded).toBe(false);
+});
+
+test("the hands take the edge once in a climb, and never when it is called off before that", () => {
+  const climb = (until: number) => {
+    const { center, half } = solids[0];
+    const p = airborne(center.x + half.x + 0.45, center.y + half.y - 2.4, center.z - half.z + 3.5, new Vector3(-3, 3, 0));
+    const taken: boolean[] = [];
+    const events = play(p, 1, (p) => press({ move: { x: 0, y: p.vault && p.vault.time > p.vault.grip * until ? -1 : 1 }, yaw: Math.PI / 2 }), (p) => {
+      if (p.events.some(({ kind }) => kind === "grip")) taken.push(p.vault!.time >= p.vault!.grip && p.vault!.time < p.vault!.grip + STEP);
+      return !p.vault;
+    });
+    expect(events.some(({ kind }) => kind === "vault")).toBe(true);
+    return taken;
+  };
+  expect(climb(9)).toEqual([true]);
+  for (const share of [0.1, 0.5, 0.9]) expect(climb(share)).toEqual([]);
 });
 
 test("letting go on the way up throws Pim onward without losing speed", () => {

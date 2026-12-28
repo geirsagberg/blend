@@ -133,8 +133,9 @@ export async function createBody() {
       const high = v.rise > 1.4;
       both = high;
       const across = v3(-v.direction.z, 0, v.direction.x);
-      const edge = v.from.clone().addScaledVector(v.direction, v.edge + 0.1);
-      edge.y = v.from.y + v.rise - 0.03;
+      const edge = v.from.clone().addScaledVector(v.direction, v.edge + (high ? 0.06 : 0.1));
+      // On the way up a high wall the palms push against it in front of the eyes, until the edge is there.
+      edge.y = Math.min(v.from.y + v.rise - 0.03, high ? head.position.y + 0.04 : Infinity);
       // `upright` hands point up the wall. They fold flat over the edge.
       const plant = (side: number, upright: number): Pose => {
         const point = v.direction.clone().addScaledVector(across, -side * 0.25).transformDirection(eye.matrixWorldInverse);
@@ -144,19 +145,19 @@ export async function createBody() {
         const flat = aim(point.addScaledVector(viewUp, -0.11), viewUp);
         return { wrist, turn: flat.multiply(new THREE.Quaternion().setFromAxisAngle(v3(1, 0, 0), 1.3 * upright)), curl: 0 };
       };
-      const upright = high ? 1 - smoothstep(v.time / v.length, 0.2, 0.42) : 0;
+      const upright = high ? 1 - smoothstep((v.time - v.grip) / (v.length - v.grip), -0.1, 0.3) : 0;
       l = plant(-1, upright);
       r = high ? plant(1, upright) : posed(mix(RIGHT.air, RIGHT.balance, down));
       // The free hand makes room for the legs.
       if (!high) r.wrist.x += 0.08 * down;
-      // The hands hold the ledge for as long as the arms reach it.
+      // The hands hold the ledge for as long as the arms reach it, and push down on it as Pim comes up.
       const shoulder = eye.localToWorld(shoulders.left.clone());
       const away = shoulders.left.distanceTo(l.wrist);
       const passed = shoulder.sub(edge).dot(v.direction);
       const hold = (1 - smoothstep(away, REACH, REACH + 0.22)) * (1 - smoothstep(passed, 0.075, 0.22));
       pinned = hold;
       haste = high ? 46 : 26;
-      if (passed < 0) {
+      if (passed < 0 && (!high || v.time <= v.grip)) {
         // Until they get there, the hands reach for the spot where they will land.
         l.wrist.sub(shoulders.left).clampLength(0, REACH).add(shoulders.left);
         if (high) r.wrist.sub(shoulders.right).clampLength(0, REACH).add(shoulders.right);

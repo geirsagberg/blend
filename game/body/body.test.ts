@@ -8,6 +8,7 @@ import { Arm, FOREARM, Rig, UPPER, aim, bendLimb, pointAt, pose } from "./arms";
 import { Head } from "../movement/camera";
 import { EYE, STEP, createPlayer, step } from "../movement/player";
 import { Body, gait } from "./legs";
+import { sandAt } from "../places/harbor/harbor";
 
 const v3 = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
@@ -272,6 +273,45 @@ test("Pim climbs with hands in front of the wall, and Pom turns smoothly to the 
     }
   }
   expect(climbing).toBeGreaterThan(30);
+});
+
+test("in a pull-up both hands hold the edge of the wall with bent elbows", async () => {
+  const model = await playerModel();
+  const [eye, armsEye, head] = [new THREE.PerspectiveCamera(), new THREE.PerspectiveCamera(), new Head()];
+  const [face, top] = [-425.06, -21.97];
+  const p = createPlayer(v3(-69.91, sandAt(-69.91, face - 12) + 0.05, face - 12));
+  let held = 0;
+  for (let i = 0; i < 240; i++) {
+    step(p, { move: { x: 0, y: 1 }, yaw: Math.PI, pitch: 0, jump: p.position.z > face - 3 && !p.vault, hook: false });
+    head.step(p, STEP);
+    eye.position.copy(head.position);
+    eye.rotation.set(p.pitch, p.yaw, head.roll, "YXZ");
+    eye.fov = head.fov;
+    eye.updateMatrixWorld();
+    model.update(p, head, p.events, eye, armsEye, STEP, null);
+    if (!p.vault) continue;
+    const lens = Math.tan((armsEye.fov * Math.PI) / 360) / Math.tan((eye.fov * Math.PI) / 360);
+    const bones = (name: string) => {
+      const found: THREE.Object3D[] = [];
+      model.arms.traverse((bone) => bone.name === name && found.push(bone));
+      return found.map((bone) => bone.getWorldPosition(v3(0, 0, 0)));
+    };
+    const [hands, elbows, shoulders] = [bones("hand"), bones("forearm"), bones("upper")];
+    expect(hands).toHaveLength(2);
+    hands.forEach((hand, k) => {
+      expect(hand.distanceTo(shoulders[k])).toBeLessThan(0.55);
+      const since = p.vault!.time - p.vault!.grip;
+      if (since < 0 || since > 0.14) return;
+      held++;
+      // A straight arm is 0 degrees.
+      const bend = elbows[k].clone().sub(shoulders[k]).angleTo(hand.clone().sub(elbows[k]));
+      expect(THREE.MathUtils.radToDeg(bend)).toBeWithin(35, 120);
+      const at = eye.localToWorld(hand.clone().divide(v3(lens, lens, 1)));
+      expect(Math.abs(at.y - top)).toBeLessThan(0.12);
+      expect(Math.abs(at.z - face)).toBeLessThan(0.16);
+    });
+  }
+  expect(held).toBeGreaterThan(10);
 });
 
 /** How many degrees the hand bends sideways from the forearm. */
