@@ -206,9 +206,6 @@ export const COMMON: Record<string, Surface> = {
   house: { map: "brick", tile: 1.6, color: "#ffffff", rough: 0.8, stain: 0.3, kind: "house" },
   slates: { map: "concrete", tile: 1.9, color: "#ffffff", rough: 0.45, bump: 0.7, kind: "slates" },
   pavement: { map: "slabs", tile: 3.4, color: "#4b4b49", rough: 0.5, bump: 1.3, stain: 0.3, soaked: 0.45, trodden: true },
-  /** Paving stones that have been laid again, and the bed they lie on. */
-  sett_worn: { trodden: true, map: "concrete", tile: 0.9, color: "#484742", rough: 0.5, bump: 1.8, soaked: 0.45 },
-  setts_bed: { trodden: true, map: "setts", tile: 1.9, color: "#3a3833", rough: 0.75, bump: 1.4, soaked: 0.5 },
   kerb: { trodden: true, map: "concrete", tile: 1.7, color: "#5f5c54", rough: 0.55, bump: 1.6, soaked: 0.45 },
   brick_house: { map: "brick", tile: 1.6, color: "#563b33", rough: 0.75, bump: 1.2, stain: 0.8 },
   brick_blue: { map: "brick", tile: 1.6, color: "#3c3d3f", rough: 0.7, bump: 1.2, stain: 0.8 },

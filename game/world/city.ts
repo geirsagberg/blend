@@ -12,7 +12,7 @@ import { movers, onMover } from "./movers";
 import { PLACES, placeAt } from "../places";
 import type { Round } from "./people";
 import { SHAPES as COMMON, type Shape, part } from "./shapes";
-import { cartStands, foundations, mills } from "./streets";
+import { foundations, mills } from "./streets";
 import { spanStreets } from "./spans";
 import { groundFloors, layYards } from "./yards";
 
@@ -876,7 +876,6 @@ function layOut() {
   buildHouses(tools, blocks);
   layYards(tools, blocks);
   groundFloors(tools);
-  cartStands(tools);
   spanStreets(tools);
   movers.forEach(({ grips }, mover) => {
     const beam = nextBeam();
