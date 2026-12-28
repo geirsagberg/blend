@@ -283,7 +283,63 @@ function createMason({ build, trim, put, solid, mark, light }: Tools, roll: () =
     trim("lamp", c.box(u, v + 0.075, w + 0.035, 0.17, 0.16, 0.05));
     c.light(u, v, w + 0.4, 5, AMBER, power);
   };
-  return { corner, barOf, rail, weather, plant, home, flight, stepLamp, flank };
+  return { corner, barOf, rail, weather, plant, home, flight, stepLamp, flank, pane };
+}
+
+/** The foot of the house below the lookout, where two more families live. Their doors open onto a yard of their own above the slope,
+ * and a third door leads from the back of the house into the garden, `soil` high, with a path through it at `path`. */
+function layFoot(tools: Tools, yard: number, soil: number, path: number) {
+  const { build, trim, put } = tools;
+  const { corner, barOf, rail, weather, flight, pane } = createMason(tools, random(53));
+  const front = corner(140.03, 0, -23.9, VALLEY);
+  const [south, north, edge] = [-28.7, -19, 137.4];
+  const slab = (x0: number, x1: number, z0: number, z1: number, top: number, foot: number, surface = "cast") => boxAt((x0 + x1) / 2, top, (z0 + z1) / 2, x1 - x0, top - foot, z1 - z0, surface);
+  build("drystone", slab(edge, 140.1, south, north, yard - 0.12, hillAt(edge) - 1.2));
+  build("steps", slab(edge - 0.1, 140.1, south - 0.05, north + 0.05, yard, yard - 0.14));
+  // Steps lead down along the wall to the slope.
+  flight(139.2, yard, south, Math.PI, 7, { wide: 1.4, tread: 0.28, body: 1.6 });
+  rail(new Vector3(edge, yard, north), new Vector3(edge, yard, south), 1, 0.3);
+  rail(new Vector3(edge, yard, north), new Vector3(139.9, yard, north), 1, 0.3);
+  rail(new Vector3(edge, yard, south), new Vector3(138.4, yard, south), 1, 0.3);
+
+  // The doors and windows of the lowest two floors, with a string course between them.
+  for (const v of [yard + 3.05, yard + 6.2]) trim("cast", front.box(0, v, 0.05, 9.7, 0.16, 0.14));
+  front.put("door-teal", -3.3, yard + 0.05, 0.24);
+  front.put("door-blue", 2.75, yard + 0.05, 0.24);
+  pane(front, -0.9, yard + 1.05, 1.5, 1.25, true);
+  pane(front, 0.7, yard + 1.2, 0.7, 1.05, false);
+  for (const [u, lit] of [[-3.3, false], [-1.1, true], [3.2, false]] as const) pane(front, u, yard + 4.1, 1.2, 1.35, lit);
+  // One window has been bricked up. Its sill and lintel are still there.
+  trim("brick_red", front.box(1.1, yard + 5.45, 0, 1.2, 1.35, 0.05));
+  trim("cast", front.box(1.1, yard + 4.1, 0.1, 1.5, 0.1, 0.24), front.box(1.1, yard + 5.63, 0.12, 1.6, 0.12, 0.3));
+  // The corner toward the woods has sunk. Iron ties go through the house, and a buttress props it up.
+  for (const [u, v] of [[-4.2, 3.35], [0, 3.35], [4.35, 6.6], [2.2, 6.6]]) for (const s of [-1, 1]) trim("homes_iron", barOf(front.point(u - 0.2, yard + v + s * 0.2, 0.05), front.point(u + 0.2, yard + v - s * 0.2, 0.05), 0.07, 0.04));
+  [[5.2, 0.3], [3.6, 0.62], [1.8, 0.95]].forEach(([top, out], i) => {
+    build("drystone", front.box(4.35, yard + top, out / 2 - 0.02, 0.84 + i * 0.06, top + 0.3, out));
+    trim("cast", front.box(4.35, yard + top + 0.08, out / 2, 0.94 + i * 0.06, 0.1, out + 0.08));
+  });
+  weather(front, 0, yard + 6.1, 0.014, 9.4, 2.4, 0, 0.7);
+  weather(corner(edge, yard, (south + north) / 2, VALLEY), 0, -0.14, 0.014, 9.4, 2.4, 0, 0.8);
+
+  // They sit by the doors in the evening, and grow what they can in pots.
+  const bench = front.point(-0.95, yard, 0.04);
+  put("bench", { x: bench.x, y: bench.y, z: bench.z, turn: front.turn });
+  front.put("wall-lamp", -2.35, yard + 1.95, 0);
+  front.light(-2.35, yard + 1.9, 0.55, 6, AMBER, 0.9);
+  front.put("climber", 1.62, yard, 0.03);
+  front.put("tomatoes", 0.6, yard, 2.2, 1);
+  front.put("tomatoes", -0.5, yard, 2.25, 4, 0.85);
+  for (const [u, w, size] of [[-4.25, 0.4, 1.25], [3.6, 0.35, 1], [-2.45, 0.35, 0.8], [1.5, 2.25, 1.1]]) front.put("potted", u, yard, w, u * 3, size);
+  for (const u of [-1.6, 2.6, 4.1]) front.put("spill", u, yard + 0.02, 2.75, 0, 0.75 + Math.abs(u) * 0.08);
+
+  // At the back, flagstones cross the garden from the landing of the stair to a low door.
+  const back = corner(path, soil + 0.36, -28.77, Math.PI);
+  back.put("door-blue", 0, 0, 0.24);
+  trim("steps", back.box(0, -0.14, 0.62, 1.3, 0.3, 0.42));
+  for (let i = 0; i < 6; i++) trim("steps", boxAt(path + 0.14 * Math.sin(i * 2.4), soil + 0.085, -29.95 - i * 0.6, 0.66 + 0.1 * Math.sin(i * 1.7), 0.12, 0.44 + 0.05 * Math.cos(i * 3.1)));
+  back.put("climber", 1.55, -0.34, 0.03, 0, 0.95);
+  back.put("climber", -1.75, -0.34, 0.03, 0, 1.05);
+  pane(back, -1.5, 3.35, 1.1, 1.2, true);
 }
 
 function layOut(tools: Tools) {
@@ -316,9 +372,12 @@ function layOut(tools: Tools) {
     weather(corner(x0, soil, (z0 + z1) / 2, VALLEY), 0, 0.3, 0.012, z1 - z0, 3);
   };
   const KINDS = ["bush", "bush", "bush", "bush", "lavender", "bush-pink"];
-  /** Fills a bed with shrubs. */
-  const grow = (x0: number, x1: number, z0: number, z1: number, y: number, count: number, size = 1, kinds = KINDS) => {
-    for (let i = 0; i < count; i++) mine(kinds[Math.floor(roll() * kinds.length)], x0 + roll() * (x1 - x0), y - 0.05, z0 + roll() * (z1 - z0), roll() * 6, size * (0.7 + roll() * 0.6));
+  /** Fills a bed with shrubs, apart from a strip around `path` if one leads through it. */
+  const grow = (x0: number, x1: number, z0: number, z1: number, y: number, count: number, size = 1, kinds = KINDS, path?: number) => {
+    for (let i = 0; i < count; i++) {
+      const [kind, x, z, turn, scale] = [kinds[Math.floor(roll() * kinds.length)], x0 + roll() * (x1 - x0), z0 + roll() * (z1 - z0), roll() * 6, size * (0.7 + roll() * 0.6)];
+      if (path === undefined || Math.abs(x - path) > 1.15) mine(kind, x, y - 0.05, z, turn, scale);
+    }
   };
 
   // ---------------------------------------------------------------- the land
@@ -454,8 +513,10 @@ function layOut(tools: Tools) {
   flank(corner(end.x, end.y, end.z, VALLEY + Math.PI / 2), 5.9, -0.3, 1 - 13.6, (u) => hillAt(end.x - u) - 13.6, 0.3);
   // A garden between it and the house with the tall windows.
   bed(140.2, 149.2, -33.5, -28.8, LANE - 0.4);
-  grow(140.8, 148.6, -33, -29.4, LANE - 0.4, 16, 0.9);
+  const PATH = 143.2;
+  grow(140.8, 148.6, -33, -29.4, LANE - 0.4, 16, 0.9, KINDS, PATH);
   mine("olive", 146.5, LANE - 0.5, -31, 2, 1);
+  layFoot(tools, hillAt(140) + 0.08, LANE - 0.4, PATH);
 
   // ---------------------------------------------------------------- the house with the loggias, over its garden
   bed(149.9, 159, -46, -41.4, 14.9, 5);
