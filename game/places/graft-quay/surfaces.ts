@@ -5,7 +5,7 @@ export const NURSERY_SURFACES: Record<string, Surface> = {
   /** Cast against boards, pale and sound, with the marks of rain. */
   quay_cast: { map: "boards", tile: 2.4, color: "#a0937d", rough: 0.88, stain: 0.7 },
   quay_concrete: { ...concrete, color: "#a2947c", stain: 0.55 },
-  quay_paving: { map: "slabs", tile: 3.4, color: "#978770", rough: 0.78, stain: 0.3, trodden: true },
+  quay_paving: { map: "slabs", tile: 3.4, color: "#978770", rough: 0.78, stain: 0.65, trodden: true },
   quay_joint: { color: "#3a352d", rough: 0.95 },
   quay_yellow: { ...painted, color: "#cf9218", rough: 0.42, metal: 0.05, rust: 0.2 },
   quay_steel: { ...painted, tile: 1.1, color: "#77766c", rough: 0.5, metal: 0.25, rust: 0.35, stain: 0.3 },

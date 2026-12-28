@@ -137,8 +137,8 @@ function layOut(tools: Tools) {
   }
   // One tub is on its way to the landing.
   put("graft-quay-trolley", { x: -98.6, y: top, z: -59.4 });
-  put("graft-quay-tub-1", { x: -98.6, y: top + 0.36, z: -59.4 });
-  solid.push(boxAt(-98.6, top + 1.74, -59.4, 1.98, 1.74, 2.5, "wood"));
+  put("graft-quay-tub-1", { x: -98.6, y: top + 0.62, z: -59.4 });
+  solid.push(boxAt(-98.6, top + 2, -59.4, 1.98, 2, 2.5, "wood"));
   // The ship sets its three tubs down on these squares, as far apart as they hang. The first lies over the rails of the trolley.
   for (const x of [-98.6, -94.4, -90.2]) for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
     trim("quay_yellow", boxAt(x + sx * 0.98, top + 0.005, -48 + sz * 1.21, 0.52, 0.02, 0.1));
@@ -147,8 +147,10 @@ function layOut(tools: Tools) {
   put("graft-quay-tools", { x: -85.4, y: top, z: -59.8, turn: 0.35 });
   solid.push(boxAt(-85.2, top + 0.4, -59.9, 1.2, 0.4, 0.9, "canvas"));
   put("fruit-crates", { x: -101.8, y: top, z: -54.2, turn: 1.6 });
-  // Two bays of the paving have been cast anew, and moss grows along the back kerb.
+  // Two bays of the paving have been cast anew. Moss grows along the back kerb.
   for (const [x, z] of [[-94.8, -51.1], [-88.4, -54.5]]) trim("quay_recast", boxAt(x, top + 0.003, z, 3.17, 0.02, 3.37));
+  // Tubs and tie-down rings have left rust where they stood wet.
+  for (const [x, z, turn] of [[-97.7, -47.1, 0.4], [-95.3, -48.8, 2.1], [-93.4, -47.2, 1.2], [-91.2, -49.1, 3.3], [-89.2, -46.9, 5], [-94.3, -49.9, 0.8], [-90.1, -49.7, 4], [-99.9, -55.6, 2.6], [-87.1, -56.2, 1.7]]) mark(RUST, x, top + 0.012, z, 0.9, 0.7, turn, true);
   for (const x of [-105, -96.5, -91.4, -86]) mark(MOSS, x, top + 0.012, z0 + 0.5, 2.6, 0.5, Math.PI, true);
   meet("docker", new Vector3(-88.4, top, -52.4), new Vector3(-94, top, -36));
   put("graft-quay-bench", { x: -84.2, y: top, z: -55.6, turn: -Math.PI / 2 });

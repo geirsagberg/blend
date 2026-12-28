@@ -440,36 +440,42 @@ def clods(p, rng, n, xs, ys, z):
 
 
 def trolley():
-    """A flat trolley under a tub. Flanged wheels in sprung axle boxes run on the rails, with a bar to push, a brake and a chock."""
+    """A flat trolley under a tub. Its bed stands clear over four flanged wheels in sprung brackets, with a bar to push, a brake and a chock."""
     p = Part("graft_quay_trolley")
+    bed = .62
     for s in SIDES:
         x = s * .75
-        p.box((s * .86, 0, .265), (.09, 2.5, .13), "quay_yellow")
-        for y in (-.8, .8):
-            p.tube([(x - .045, y, .165), (x + .045, y, .165)], .165, "quay_bright", 24)
-            p.tube([(x - s * .075, y, .165), (x - s * .045, y, .165)], .2, "quay_steel", 24)
-            p.tube([(x, y, .165), (s * .95, y, .165)], .035, "quay_steel", 10)
-            p.box((s * .95, y, .165), (.1, .17, .15), "quay_steel")
+        # The sills lie inside the wheels, so that the wheels are seen from the side.
+        p.box((s * .5, 0, bed - .1), (.1, 2.5, .15), "quay_yellow")
+        for y in (-.78, .78):
+            p.tube([(x - .05, y, .22), (x + .05, y, .22)], .22, "quay_bright", 28)
+            p.tube([(x - s * .085, y, .22), (x - s * .05, y, .22)], .26, "quay_steel", 28)
+            p.tube([(x + s * .05, y, .22), (x + s * .056, y, .22)], .16, "quay_yellow", 24)
+            for k in range(5):
+                a = k * tau / 5
+                p.tube([(x + s * .056, y + .11 * cos(a), .22 + .11 * sin(a)), (x + s * .062, y + .11 * cos(a), .22 + .11 * sin(a))], .026, "quay_joint", 10)
+            p.tube([(s * .4, y, .22), (s * .86, y, .22)], .035, "quay_steel", 10)
+            p.tube([(s * .82, y, .22), (s * .87, y, .22)], .062, "brass", 12)
+            # A fork comes down from the bed and holds the axle on the outside.
             for d in SIDES:
-                p.box((s * .95, y + d * .11, .2), (.07, .03, .22), "quay_yellow")
-            p.tube([(s * 1.0, y, .165), (s * 1.015, y, .165)], .05, "brass", 10)
+                p.beam((s * .85, y + d * .2, bed - .06), (s * .85, y, .22), .045, "quay_yellow")
             for k in range(3):
-                p.box((s * .95, y, .255 + k * .016), (.07, .52 - k * .14, .013), "quay_steel")
+                p.box((s * .62, y, bed - .19 - k * .02), (.07, .6 - k * .16, .016), "quay_steel")
         for y in (-1.27, 1.27):
-            p.tube([(s * .55, y, .27), (s * .55, y + (.07 if y > 0 else -.07), .27)], [.05, .075], "quay_rubber", 12)
-    for y in (-1.22, -.4, .4, 1.22):
-        p.box((0, y, .265), (1.7, .1, .11), "quay_yellow")
-    for k in range(7):
-        p.box((-.72 + k * .24, 0, .345), (.228, 2.5 - (k % 3) * .02, .04), ("quay_tub", "quay_tub_old", "quay_tub")[k % 3])
-        for y in (-1.18, 1.18):
-            bolt(p, (-.72 + k * .24, y, .365), (0, 0, 1), .014)
+            p.tube([(s * .5, y, bed - .1), (s * .5, y + (.08 if y > 0 else -.08), bed - .1)], [.05, .08], "quay_rubber", 12)
+    for y in (-1.2, -.78, 0, .78, 1.2):
+        p.box((0, y, bed - .08), (1.8, .1, .1), "quay_yellow")
+    for k in range(8):
+        x = -.875 + k * .25
+        p.box((x, 0, bed - .02), (.238, 2.5 - (k % 3) * .02, .04), ("quay_tub", "quay_tub_old", "quay_tub")[k % 3])
+        for y in (-1.2, 1.2):
+            bolt(p, (x, y, bed), (0, 0, 1), .014)
     for x in (-.5, .5):
-        p.tube([(x, 1.2, .3), (x, 1.42, 1.02)], .024, "quay_steel", 8)
-    p.tube([(-.62, 1.42, 1.02), (.62, 1.42, 1.02)], .026, "quay_bright", 10)
-    p.tube([(-.98, .3, .25), (-1.02, .45, .75)], .016, "quay_steel", 8)
-    p.blob((-1.02, .45, .77), (.035, .035, .035), "quay_yellow", rings=6, sides=8)
-    p.box((-.95, -.8, .12), (.05, .06, .2), "quay_steel")
-    p.at(.75, -1.02, .0)
+        p.tube([(x, 1.2, bed - .05), (x, 1.45, 1.12)], .024, "quay_steel", 8)
+    p.tube([(-.62, 1.45, 1.12), (.62, 1.45, 1.12)], .026, "quay_bright", 10)
+    p.tube([(-.93, .25, bed - .1), (-1.0, .42, 1.0)], .016, "quay_steel", 8)
+    p.blob((-1.0, .42, 1.02), (.035, .035, .035), "quay_yellow", rings=6, sides=8)
+    p.at(.75, -1.08, .0)
     p.add([(-.07, -.16, .012), (.07, -.16, .012), (.07, .12, .012), (-.07, .12, .012), (-.07, .12, .14), (.07, .12, .14)], [(0, 1, 5, 4), (2, 3, 4, 5), (1, 2, 5), (0, 4, 3)], "quay_tub_old")
     p.at()
     return p.build()
@@ -626,12 +632,24 @@ def tools():
     """A corner where work goes on: sacks of soil, one of them open, clay pots, a can, a spade and a broom."""
     p = Part("graft_quay_tools")
     rng = Random(9)
-    for x, y, z, turn in ((0, 0, .1, .1), (.62, .06, .1, -.12), (.3, .02, .29, .06), (.05, .56, .1, 1.5)):
+    for n, (x, y, z, turn) in enumerate(((0, 0, .1, .1), (.6, .06, .1, -.12), (.28, .02, .275, .06), (.05, .8, .1, 1.5))):
+        # A filled sack: flat below, slack at the corners, with a stitched end and creases that run in from it.
         p.at(x, y, z, rz=turn)
-        p.blob((0, 0, 0), (.3, .42, .115), "burlap", rings=9, sides=16)
+        rows, sides = 14, 22
+        outlines = []
+        for i in range(rows + 1):
+            v = i / rows * 2 - 1
+            wide, thick = .27 * (1 - .22 * abs(v) ** 5), .115 * (1 - abs(v) ** 3.2) + .012
+            line = []
+            for k in range(sides):
+                a = k / sides * tau
+                cx, cz = (abs(cos(a)) ** .7) * (1 if cos(a) > 0 else -1), (abs(sin(a)) ** .85) * (1 if sin(a) > 0 else -1)
+                crease = 1 + .1 * abs(v) ** 2 * sin(k * 2.9 + n) + .035 * sin(v * 9 + k * .8 + n * 2)
+                line.append((cx * wide * (1 + .03 * sin(v * 7 + n)), v * .43, max(-.098, cz * thick * crease - (.02 * v * v))))
+            outlines.append(line)
+        ring(p, outlines, "burlap", True)
         for s in SIDES:
-            p.blob((s * .16, .4, 0), (.05, .06, .035), "burlap", rings=5, sides=8)
-        p.tube([(-.19, -.36, .035), (0, -.4, .04), (.19, -.36, .035)], .008, "rope", 5)
+            p.tube([(-.2, s * .425, -.015), (0, s * .435, -.005), (.2, s * .425, -.015)], .009, "rope", 5)
         p.at()
     # The open one has been dragged a little, and has leaked.
     p.at(-.62, -.2, .0)
