@@ -317,7 +317,7 @@ if (flatN.y > .7) {
   diffuseColor.rgb *= 1. - .8 * split_;
   bumpN = normalize(bumpN + skinned(flatN, s, vec2((noise(vec3(s * 2.2, 8.)) - .5) * .16 + .5 * lap * step(x, y), .5 * lap * step(y, x)) + at * up * 1.1) - flatN);
   // Rain stands longest against a lap, so moss starts there and creeps out over the chips.
-  float moss = smoothstep(.56, .68, noise(vec3(s * vec2(1.1, .8), 31.)) * .6 + fine * .3 + .24 * smoothstep(.22, .02, seam));
+  float moss = smoothstep(.59, .71, noise(vec3(s * vec2(1.1, .8), 31.)) * .6 + fine * .3 + .24 * smoothstep(.22, .02, seam));
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.058, .075, .024) * (.5 + noise(vec3(s * 60., 9.))), moss * .85); roughHere = mix(roughHere, .95, moss);
   bumpN = normalize(bumpN + (fine - .5) * .4 * moss);
   // Silt starts in the laps.
@@ -364,20 +364,24 @@ export const ROOFLIGHT = /* glsl */ `
   vec3 in_ = normalize(vWorld - cameraPosition);
   vec2 pane = floor(vCloth), q = vCloth - pane; float own = hash(vec3(pane, floor(vWorld.x * .25) + floor(vWorld.z * .25) * 7.)), soft = max(fwidth(vCloth.x), fwidth(vCloth.y));
   float steep = max(.12, -in_.y);
-  // The floor lies 3.4 m down, with benches on it, and lamps hang halfway.
-  vec2 floor_ = vWorld.xz + in_.xz / steep * 3.4, hung = vWorld.xz + in_.xz / steep * 1.5;
-  vec2 cell = floor(floor_ / 2.7), at = floor_ - (cell + .5) * 2.7, lamp = hung - (floor(hung / 2.7) + .5) * 2.7;
-  float blur = .02 + fwidth(floor_.x) + fwidth(floor_.y), kind = hash(vec3(cell, 8.)), board = .7 + .35 * hash(vec3(floor(floor_.x / .19), 2., 6.));
-  board *= 1. - .5 * smoothstep(.012 + blur, .0, abs(fract(floor_.x / .19 + .5) - .5) * .19) * smoothstep(.12, .03, blur);
-  // Work lies on the benches: boxes, tools and trays, square to the bench and each with a shadow beside it.
-  float bench = smoothstep(blur, -blur, max(abs(at.x + .55) - .4, abs(at.y) - .6 - .5 * kind));
-  vec2 g = vec2(floor_.x / .27, floor_.y / .36 + .5 * floor(floor_.x / .27)), id = floor(g), in2 = abs(fract(g) - .5); float thing = hash(vec3(id, 12.)), sort_ = fract(thing * 47.);
+  // The floor lies 3.4 m down, with benches on it. Lamps hang halfway, and iron ties cross right under the glass.
+  vec2 floor_ = vWorld.xz + in_.xz / steep * 3.4, hung = vWorld.xz + in_.xz / steep * 1.5, tie = vWorld.xz + in_.xz / steep * .7;
+  float blur = .02 + fwidth(floor_.x) + fwidth(floor_.y), row = floor(floor_.x / 2.7), kind = hash(vec3(row, floor(floor_.y / 3.4 + .37 * row), 8.));
+  // Some stand under a lamp, each a little out of line. Elsewhere the floor is empty and dark.
+  vec2 at = vec2(floor_.x / 2.7 - row, fract(floor_.y / 3.4 + .37 * row)) * vec2(2.7, 3.4) - vec2(1.35 + .5 * (kind - .5), 1.7 + .8 * (fract(kind * 7.) - .5));
+  float bench = step(.3, kind) * smoothstep(blur, -blur, max(abs(at.x + .55) - .4, abs(at.y) - .5 - .6 * fract(kind * 13.)));
+  // Work lies on the benches: boxes, tools and trays, each with a shadow beside it.
+  vec2 g = vec2(at.x / .27, at.y / .36 + .5 * floor(at.x / .27)), id = floor(g), in2 = abs(fract(g) - .5); float thing = hash(vec3(id, kind * 90.)), sort_ = fract(thing * 47.);
   float item = step(.5, thing) * smoothstep(.08, -.02, max(in2.x - .16 - .26 * sort_, in2.y - .12 - .3 * fract(thing * 13.)));
-  float lit = exp(-dot(at, at) * .6);
-  vec3 room_ = vec3(1., .50, .16) * (.07 + 1. * lit) * mix(.34 * board, mix(.62, mix(.16, .95, sort_), item), bench);
+  float lit = step(.3, kind) * exp(-dot(at, at) * 1.5), stone = .75 + .5 * noise(vec3(floor_ * 1.3, 6.));
+  vec3 room_ = vec3(1., .52, .19) * (.025 + lit) * mix(.17 * stone, mix(.42, mix(.10, .85, sort_), item), bench);
   // From above a lamp is the dark back of its shade, and the air under it glows.
-  float shade_ = length(lamp);
-  room_ = mix(room_ + vec3(1., .58, .22) * .35 * exp(-5. * max(0., shade_ - .2)), vec3(.035, .026, .018), smoothstep(.2 + blur, .2 - blur, shade_));
+  float under = floor(hung.x / 2.7), which = hash(vec3(under, floor(hung.y / 3.4 + .37 * under), 8.));
+  vec2 lamp = vec2(hung.x / 2.7 - under, fract(hung.y / 3.4 + .37 * under)) * vec2(2.7, 3.4) - vec2(1.35 + .5 * (which - .5), 1.7 + .8 * (fract(which * 7.) - .5));
+  float shade_ = length(lamp) + 9. * step(which, .3);
+  room_ = mix(room_ + vec3(1., .58, .22) * .3 * exp(-5. * max(0., shade_ - .2)), vec3(.035, .026, .018), smoothstep(.2 + blur, .2 - blur, shade_));
+  vec2 tie_ = abs(fract(tie / vec2(1.9, 2.3)) - .5) * vec2(1.9, 2.3);
+  room_ *= 1. - .9 * smoothstep(.045 + blur * .5, .045 - blur * .3, min(tie_.x, tie_.y));
   // Rain washes the soot down to the bottom of each pane, and moss sits on the curb. A few panes were broken, and are closed with tin.
   float dirt = noise(vec3(vCloth * vec2(3., 5.), 4.)) * .6 + noise(vec3(vCloth * vec2(11., 7.), 9.)) * .4;
   float edge = min(min(q.x, 1. - q.x), 1. - q.y), film = clamp(.06 + .3 * own * dirt + .8 * smoothstep(.42 * dirt + .06, .0, q.y) + .55 * smoothstep(.13 * dirt, .0, edge), 0., .94);
@@ -387,6 +391,6 @@ export const ROOFLIGHT = /* glsl */ `
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.12, .125, .13) * (.6 + .6 * dirt), tin);
   roughHere = mix(mix(.07, .6, film), .5, tin);
   bumpN = normalize(bumpN + (own - .5) * vec3(.05, 0., .035));
-  glowColor = room_ * uWindows; glowing = uGlow * .75 * (1. - .8 * film) * (1. - tin);
+  glowColor = room_ * uWindows; glowing = uGlow * (1. - .8 * film) * (1. - tin);
 }
 `;

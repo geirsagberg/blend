@@ -17,8 +17,6 @@ PALETTE |= {
     "iron": "#23272b",
     "skylight": "#d98a35",
     "night": "#10181b",
-    "rooflight": "#1a1f20",
-    "rooflight_dark": "#1a1f20",
     "glazed": "#9b968a",
     "collar": "#b98232",
 }

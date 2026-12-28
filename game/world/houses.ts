@@ -500,7 +500,7 @@ function house(tools: Tools, block: Box, roll: () => number, standing: { min: Ve
       for (let i = 0; i < lights; i++) {
         const [px, s] = [((i + 0.5) / lights - 0.5) * (long - 3), roll() < 0.5 ? -1 : 1];
         dress("lead", px, rise * 0.5 + 0.1, z + (s * run) / 2, 1.7, 0.2, ridge * 0.42, s * pitch);
-        dress(roll() < 0.35 ? "skylight" : "night", px, rise * 0.5 + 0.12, z + (s * run) / 2, 1.5, 0.2, ridge * 0.42 - 0.2, s * pitch);
+        dress(roll() < 0.35 ? "rooflight" : "rooflight_dark", px, rise * 0.5 + 0.12, z + (s * run) / 2, 1.5, 0.2, ridge * 0.42 - 0.2, s * pitch);
         for (const m of [-0.25, 0.25]) dress("lead", px + m, rise * 0.5 + 0.14, z + (s * run) / 2, 0.05, 0.2, ridge * 0.42 - 0.2, s * pitch);
       }
       if (kind === "homes") for (let i = 0; i < Math.floor(long / 5.5); i++) for (const s of [-1, 1]) if (roll() < 0.7 && (count === 1 || s === (k ? 1 : -1))) dormer(((i + 0.5) / Math.floor(long / 5.5) - 0.5) * (long - 2), rise * 0.2, z + s * run * 0.86, s > 0 ? 0 : Math.PI);

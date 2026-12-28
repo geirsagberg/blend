@@ -5,7 +5,7 @@ import { Box2, type Box3, MathUtils, Matrix4, Quaternion, Vector2, Vector3 } fro
 import { FLOAT_SHAPES, layOutFloats } from "./floats";
 import { HILL_SHAPES, groundAt, layOutHills } from "./hills";
 import { overlap } from "../movement/overlap";
-import { HOUSE_SHAPES, buildHouses, dressing } from "./houses";
+import { HOUSE_SHAPES, buildHouses, dressing, leadRoof, props } from "./houses";
 import { type Box, GROUND, PYLONS, QUAY, STAIR, STREET, TRACK_LENGTH, TUNNELS, WATER, MOUTHS, alongTrack, beams, besideLine, branch, branchBy, fromBranch, oldStreet, orchardLine, route } from "./level";
 import { AMBER, CITRUS, COVER, DANGER, ESTUARY, GRATE, MOSS, PALE, PATCH, RUNOFF, RUST, SALTS, SEVEN, SOOT, THREE, TRAIN, TWELVE, type Spot, boxAt, matrixAt, random } from "./place";
 import { movers, onMover } from "./movers";
@@ -751,6 +751,12 @@ function layOut() {
     }
     trim("slab", boxAt(center.x, top, center.z, wide + 0.6, 0.35, deep));
     trim("brick", boxAt(center.x, top - 0.35, center.z, wide - 0.3, high - 0.35, deep));
+    // Whoever sweeps the two chimneys walks past the roof lights on the side of the trains.
+    const roof = leadRoof(matrixAt({ x: center.x, y: top, z: center.z, turn: Math.PI / 2 }), deep, wide, 0);
+    const [north, south] = [-347.2, -324.8].map((z) => new Vector3(9.4, top, z));
+    roof.smoke.push(north, south);
+    roof.walks.push([north, south].map(({ z }) => new Vector3(12.6, top, z)), ...[north, south].map((at) => [at.clone().setX(12.6), at.clone().setX(10.2)]));
+    props.push({ name: "roof-sweep", place: matrixAt({ x: 9.95, y: top + 0.03, z: south.z, turn: Math.PI / 2 }) }, { name: "roof-leftovers", place: matrixAt({ x: 11.6, y: top + 0.03, z: -347.4, turn: Math.PI }) });
     mark(TRAIN, 14.36, -8.6, -332.2, 1.35, 1.12, Math.PI / 2);
     mark(CITRUS, 14.36, -8.7, -341, 0.95, 0.95, Math.PI / 2);
     for (const k of [-1, 0, 1]) mark(SALTS, face + 0.15, STREET + 0.75, center.z + (k + 0.5) * 8, 2.4, -1.3, -Math.PI / 2);

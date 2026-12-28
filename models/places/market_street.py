@@ -44,8 +44,6 @@ PALETTE |= {
     "tar_red": "#5a2a22",
     "tar_pale": "#4c4036",
     "felt": "#2b2521",
-    "rooflight": "#1a1f20",
-    "rooflight_dark": "#1a1f20",
     "lead": "#4a4f55",
 }
 

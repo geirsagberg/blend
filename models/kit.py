@@ -23,6 +23,8 @@ PALETTE = {
     "grating": "#504b45",
     "render": "#9b9184",
     "pane": "#1c2529",
+    "rooflight": "#1a1f20",
+    "rooflight_dark": "#1a1f20",
     "concrete": "#f3ece0",
     "concrete_dark": "#c9c3d2",
     "shell": "#f3ece0",
