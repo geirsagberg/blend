@@ -16,7 +16,7 @@ Coordinates are meters in the game. Facing the sea is facing −z, with the rail
 | --- | --- | --- | --- | --- |
 | Lift Court | −28 to 0 | 72 to 36 | 40 | Where people arrive from below. Two headframes on the west edge, at z 62 and 46, with a brick winding house between them. |
 | Lane | −13 to 13 | 34 to −2 | 40 | Puppet makers' shops and a two-floor saw-tooth workshop on the west edge, a rope walk on the east edge, 11 m of lane between. |
-| Mirror court | −13 to 13 | −2 to −49 | 40 | A light well 16 m across at (0, −12), ringed by eight tracking mirrors in two arcs, and the keepers' tower at (−10, −28). |
+| Mirror court | −13 to 13 | −2 to −49 | 40 | A light well 16 m across at (0, −12), ringed by eight tracking mirrors in two arcs, under a chandelier of fixed mirrors on two steel arches. The keepers' tower stands at (−10, −28). |
 | Crown walk | −9.5 to 7.5 | −49 to −59 | 41 | The top row of the theater. Climbed from the foyer. |
 | Seating | −13 to 13 | −59 to −73 | 41 to 35 | 14 rows, each 0.43 high and 1 deep, two stair aisles with brass handrails. Pim runs down it. |
 | Orchestra | −10 to 10 | −73 to −80 | 35 | A flat floor in front of the stage. |
@@ -43,14 +43,21 @@ Everything on the deck answers the four questions of the [art bible](../../art-b
 Three options were blocked out and painted: a backstage quarter, a lido and a mirror court ([block-outs](blockout/), [paintings](options/)). The chosen one is the mirror court, with the backstage quarter's trades along the lane (`d-court` in the block-out).
 
 - **The lane** is the start. The theater's trades work in it: marionettes are carved in the shops, scenery is built and painted in the workshop, and rope for the fly tower is laid in the rope walk. Carts, crates and the rope walk's roof make the first climbs. A hoist beam over the workshop's big door is the first high catch.
-- **The light well** keeps the charter's promise to the street. Mirrors track the sun and throw it down a shaft whose arcaded wall also lights the workshops in the top arches. Ring beams at y 32, 24 and 16 tie the piers across the shaft, where a pair has no arch. Pom can catch them, so the well is a way down.
-- **The mirrors** stand in two arcs, east and west, so the stage stays in sight from the start. Each is 3 by 5 m of silvered glass on an iron post with a geared head. The keepers' tower has an outside stair and a gallery at y 56.8.
+- **The light well** keeps the charter's promise to the street. Mirrors throw the sun down a shaft whose arcaded wall opens onto the workshops in the top arches. Ring beams at y 32, 24 and 16 tie the piers across the shaft, where a pair has no arch.
+- **The mirrors on the deck** follow the sun and throw it up. Eight of them stand in two arcs, east and west, so the stage stays in sight from the start. Each is 3 by 3.6 m of silvered glass, on an iron post with a geared head.
+- **The chandelier** hangs over the well at y 51 and faces down. Its eight fixed mirrors form an octagon 14 m across with an open middle. Each takes the light of one mirror on the deck and sends it straight down, so the light clears the shaft's wall at any hour.
+- **Two steel arches** carry the chandelier. They cross the deck at z −8.7 and −20.4, stand on the piers and reach y 57.4. Two girders join them at the top.
+- **The keepers** clean the glass. Their tower has an outside stair and a gallery at y 56.8. A bridge leads from the gallery to a walkway on the west girder, and a ladder goes down to the chandelier.
+- **Pom catches** the arches, the girders' inland ends at (±3.3, 56, −5.6), the ties between the arches at (±9.8, 50), the chandelier's outer frame at y 52 and the ring beams in the shaft.
+
+![Section through the light well](well-section.svg)
+
 - **The seaward end** is paved and open, with a pergola on the east edge and a row of planters before the steps to the crown walk.
 
 ## Ways in and out
 
 - Start at the inland end of the lane and run seaward through it and the court to the crown walk, then run down the seating, climb the stage and leap.
-- Drop into the light well and swing down its ring beams to the street.
+- Drop into the light well and swing down its ring beams to the street. From the keepers' walkway, the way in is through the middle of the chandelier.
 - Swing from the fly tower's gridiron over the stage.
 - Ride a lift cage down to the lift yard, or catch a headframe and drop.
 - Step off the train onto the rope walk's roof.
@@ -67,6 +74,7 @@ The paintings are made from these spots, in the afternoon:
 | --- | --- | --- |
 | Start | (0, 41.7, 30) | Down the lane toward the court, the stage and the sea |
 | Court | (2, 41.7, 3) | Out of the lane onto the well, the keepers' tower and the stage |
+| Well | (−6, 46.1, −3.3) | From the workshop's gallery, over the mirrors and into the well |
 | Lane | (1.5, 41.7, 1) | Back up the lane, the workshop on the right |
 | Lifts | (−4, 41.7, 30) | West and inland at the headframes, a cage coming up |
 | Stage | (0, 42.7, −58) | From the crown walk, down the seating to the stage and the sea |
@@ -77,4 +85,4 @@ The paintings are made from these spots, in the afternoon:
 
 The directions that led here are in [studies](studies/): the mirror court, the lift heads, the sky stage, both together, and the leap. The options for the middle are in [options](options/), and the gray model's captures in [gray](gray/).
 
-The block-out in [blockout](blockout/) rebuilds the game's city in Blender as gray boxes, with each option on top. `blockout/render.sh` dumps the city and renders every view, one at a time under the capture lock.
+The block-out in [blockout](blockout/) rebuilds the game's city in Blender as gray boxes, with each option on top. [`well.py`](blockout/well.py) holds the mirrors' geometry, prints how much light reaches the steam and draws the section. `blockout/render.sh` dumps the city and renders every view, one at a time under the capture lock.

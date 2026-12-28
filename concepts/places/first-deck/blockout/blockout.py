@@ -6,7 +6,7 @@
 
 The city comes from out/city.json, which `bun dump.ts out/city.json` writes. render.sh makes every picture into out/.
 
-uv run blockout.py <none|a|b|c> <start|air|under|side> [--scale 100] [--samples 128]
+uv run blockout.py <none|a|b|c|d> <view> [--scale 100] [--samples 128]
 """
 
 import argparse
@@ -20,11 +20,12 @@ from mathutils import Matrix, Quaternion
 from mathutils import Vector as V
 from mathutils.geometry import tessellate_polygon
 
+from well import AFTERNOON as SUN
+from well import WELL, around, chandelier, trackers
+
 HERE = Path(__file__).parent
 NAMES = {"none": "none", "a": "a-backstage", "b": "b-lido", "c": "c-mirror", "d": "d-court"}
 GROUND, STEAM = -24.0, 14.0
-SUN = V((math.sin(math.radians(52)) * math.cos(math.radians(24)), math.sin(math.radians(24)),
-         -math.cos(math.radians(52)) * math.cos(math.radians(24))))
 UP = V((0, 1, 0))
 
 
@@ -36,7 +37,7 @@ def to_blender(p):
 # ---------------------------------------------------------------- mesh pieces
 
 meshes = []  # imported meshes that still need a material
-parts = {m: ([], []) for m in ("clay", "steel", "steam")}
+parts = {m: ([], []) for m in ("clay", "steel", "steam", "mirror")}
 
 
 def add(verts, faces, m):
@@ -957,9 +958,6 @@ def diving_tower():
 
 # ---------------------------------------------------------------- C. Mirror court
 
-WELL = (0.0, -12.0)
-
-
 def option_c():
     cx, cz = WELL
     well = circle(cx, cz, 8)
@@ -1043,30 +1041,108 @@ def ring_beams():
 def heliostat(a):
     """A 3 x 5 m mirror that splits the angle between the sun and the bottom of the well."""
     cx, cz = WELL
-    foot = V((cx + 10 * math.cos(a), 40.12, cz + 10 * math.sin(a)))
-    c = V((foot.x, 44.9, foot.z))
+    c = V((cx + 10 * math.cos(a), 44.9, cz + 10 * math.sin(a)))
     n = (SUN + (V((cx, STEAM, cz)) - c).normalized()).normalized()
     w = UP.cross(n).normalized()
     h = n.cross(w).normalized()
     obox(c, w, h, n, 1.5, 2.5, 0.05)
+    post(c, w, h, n, 1.5, 2.5)
+
+
+def post(c, w, h, n, hw, hh):
+    """The iron back of a mirror on the deck, on a post with a carriage that runs on the ring of rails."""
     back = c - n * 0.18
-    for k in (-2.35, -0.8, 0.8, 2.35):
-        beam(back + h * k - w * 1.45, back + h * k + w * 1.45, 0.12)
-    for k in (-1.4, 1.4):
-        beam(back + w * k - h * 2.45, back + w * k + h * 2.45, 0.12)
+    for k in (-0.94, -0.32, 0.32, 0.94):
+        beam(back + h * (hh * k) - w * (hw - 0.05), back + h * (hh * k) + w * (hw - 0.05), 0.12)
+    for k in (-1, 1):
+        beam(back + w * (k * (hw - 0.1)) - h * (hh - 0.05), back + w * (k * (hw - 0.1)) + h * (hh - 0.05), 0.12)
     hub = c - n * 0.45
     beam(hub - w * 1.0, hub + w * 1.0, 0.24)
     for k in (-0.9, 0.9):
         beam(hub + w * k, back + w * k + h * 0.8, 0.12)
         beam(hub + w * k, back + w * k - h * 0.8, 0.12)
-    d = V((math.cos(a), 0, math.sin(a)))
-    t = V((-d.z, 0, d.x))
-    obox(foot + UP * 0.18, d, UP, t, 0.5, 0.14, 0.7, "steel")
-    top = V((hub.x, 0, hub.z))
-    cyl(foot + UP * 0.3, (top.x, hub.y, top.z), 0.17, "steel")
+    d = V((c.x - WELL[0], 0, c.z - WELL[1])).normalized()
+    foot = V((c.x, 40.12, c.z))
+    obox(foot + UP * 0.18, d, UP, V((-d.z, 0, d.x)), 0.5, 0.14, 0.7, "steel")
+    cyl(foot + UP * 0.3, hub, 0.17, "steel")
 
 
-def keepers_tower():
+def glass(m):
+    """A mirror from well.py: silvered glass in an iron rim."""
+    corners = [m.at(i, j) for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+    add([p + m.n * 0.01 for p in corners], [(0, 1, 2, 3)], "mirror")
+    add([p - m.n * k for k in (0, 0.1) for p in corners], CUBE_SIDES, "steel")
+    for p, q in zip(corners, corners[1:] + corners[:1]):
+        beam(p - m.n * 0.04, q - m.n * 0.04, 0.12)
+
+
+CUBE_SIDES = [(0, 1, 2, 3), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
+ARCH_Z = (-8.7, -20.4)  # over the piers at z -8 and -21
+GIRDER_X, WALK = 3.3, 56.8
+
+
+def arch_truss(z):
+    """A riveted steel arch across the deck, from pier to pier. Its crown is at y 57.4."""
+    n = 22
+    outer, inner = ([V((r * math.cos(math.pi * i / n), 40 + rise * math.sin(math.pi * i / n), z)) for i in range(n + 1)]
+                    for r, rise in ((12.4, 17.4), (11.6, 16.3)))
+    for i in range(n):
+        beam(outer[i], outer[i + 1], 0.5, 0.16)
+        beam(inner[i], inner[i + 1], 0.5, 0.16)
+        beam(outer[i], inner[i], 0.3, 0.12)
+        beam(*((outer[i], inner[i + 1]) if i % 2 else (inner[i], outer[i + 1])), 0.12)
+    for s in (-1, 1):
+        box(s * 11.2, s * 12.7, 40, 40.35, z - 0.6, z + 0.6)
+
+
+def chandelier_and_arches():
+    """The fixed mirrors that face down the shaft, hung from two girders on two arches."""
+    cx, cz = WELL
+    # Its frame: an octagon outside, one inside, and a spoke between each pair of mirrors.
+    ring_at = lambda r, y: [around(45 * i, r / math.cos(math.radians(22.5)), y) for i in range(9)]
+    outer, inner = ring_at(7.0, 51.95), ring_at(2.95, 51.0)
+    for i in range(8):
+        beam(outer[i], outer[i + 1], 0.22, 0.3)
+        beam(inner[i], inner[i + 1], 0.16, 0.22)
+        beam(inner[i], outer[i], 0.16, 0.22)
+    for m in chandelier():  # each hangs from the frame at its four corners
+        glass(m)
+        for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+            p = m.at(i, j)
+            beam(p, min(outer if j > 0 else inner, key=lambda q: (q - p).length), 0.08)
+    for z in ARCH_Z:
+        arch_truss(z)
+    # The girders reach past the inland arch, to the edge of the chandelier.
+    for s in (-1, 1):
+        x = s * GIRDER_X
+        lattice((x, 56.2, -5.6), (x, 56.2, ARCH_Z[1]), 0.6, 0.9, 1.2, 0.14)
+        for z in (cz + 6.15, cz - 6.15):
+            beam((x, 55.8, z), (x, 52.0, z), 0.14)
+        beam((x, 55.8, cz), (s * 3.2, 51.1, cz), 0.14)
+        beam((x, 55.8, cz + 3), (x, 52.0, cz + 6.15), 0.07)
+        beam((x, 55.8, cz - 3), (x, 52.0, cz - 6.15), 0.07)
+        # A tie between the arches on each side, high over the mirrors on the deck.
+        beam((s * 9.75, 50.4, ARCH_Z[0]), (s * 9.75, 50.4, ARCH_Z[1]), 0.25, 0.35)
+    for z in (-5.6, -14.4):
+        beam((-GIRDER_X, 56.2, z), (GIRDER_X, 56.2, z), 0.2, 0.3)
+    # The keepers walk along the west girder, over a bridge from their gallery, and climb down to clean the glass.
+    x, w = -GIRDER_X, 0.55
+    box(x - w, x + w, WALK - 0.1, WALK, -5.6, -21.0)
+    a, b = V((-8.1, WALK, -25.3)), V((x, WALK, -20.7))
+    beam(a - UP * 0.05, b - UP * 0.05, 1.1, 0.1, "clay")
+    side = (b - a).cross(UP).normalized() * w
+    for s in (-1, 1):
+        beam(a + side * s - UP * 0.2, b + side * s - UP * 0.2, 0.1, 0.3)
+        railing(a + side * s, b + side * s)
+    railing((x - w, WALK, -19.9), (x - w, WALK, -5.6), (x + w, WALK, -5.6), (x + w, WALK, -11.2))
+    railing((x + w, WALK, -12.8), (x + w, WALK, -21.0))
+    for z in (-14.6, -15.0):
+        beam((x + w, WALK, z), (x + w, 51.7, z), 0.05)
+    for k in range(17):
+        beam((x + w, 51.9 + 0.3 * k, -14.6), (x + w, 51.9 + 0.3 * k, -15.0), 0.035)
+
+
+def keepers_tower(bridge=False):
     cx, cz, r, w = -10.1, -28.0, 1.7, 1.0
     box(cx - r, cx + r, 40, 56.6, cz - r, cz + r)
     q = r + w / 2
@@ -1092,7 +1168,9 @@ def keepers_tower():
     box(cx - r, cx + g, 56.6, y, cz - g, cz + g)
     box(cx - g, cx - r, 56.6, y, cz + r, cz + g)
     box(cx - g, cx - r, 56.6, y, cz - g, cz - r)
-    railing((cx - g, y, cz + g - 0.05), (cx + g - 0.05, y, cz + g - 0.05), (cx + g - 0.05, y, cz - g + 0.05), (cx - r, y, cz - g + 0.05))
+    if bridge:
+        railing((cx - g, y, cz + g - 0.05), (-8.75, y, cz + g - 0.05))
+    railing((cx + g - 0.05 if bridge else cx - g, y, cz + g - 0.05), (cx + g - 0.05, y, cz + g - 0.05), (cx + g - 0.05, y, cz - g + 0.05), (cx - r, y, cz - g + 0.05))
     box(cx - 1.4, cx + 1.4, y, 57.6, cz - 1.4, cz + 1.4)
     for x in (-1.3, 0, 1.3):
         for z in (-1.3, 0, 1.3):
@@ -1116,10 +1194,12 @@ def option_d():
     hall_with_shaft(well)
     ring_beams()
     well_rim()
-    # Two arcs of mirrors, east and west, so the stage stays in sight down the middle.
-    for i in (0, 1, 4, 5, 6, 7, 10, 11):
-        heliostat(math.radians(15 + 30 * i))
-    keepers_tower()
+    # Two arcs of mirrors follow the sun and throw it up to the chandelier, which throws it down the shaft.
+    for m in trackers():
+        glass(m)
+        post(m.c, m.w, m.h, m.n, m.hi, m.half)
+    chandelier_and_arches()
+    keepers_tower(bridge=True)
     puppet_shops()
     workshop(-12.9, -4.6, 19.6, -1.6, 48.4)
     rope_walk(31, 1)
@@ -1240,6 +1320,7 @@ VIEWS = {
     "side": {"at": (-42, 24, 34), "look": (-2, 27, -30)},  # the arches, from the west
     "under": {"at": (-6, -22.3, -12), "pitch": 1.3},
     "court": {"at": (2, 41.7, 3), "look": (-1, 42.5, -30)},  # out of the lane, onto the well
+    "well": {"at": (-6, 46.1, -3.3), "look": (1, 45.0, -13)},  # from the workshop's gallery, over the well
     "lane": {"at": (1.5, 41.7, 1), "look": (-2.5, 44.5, 25)},  # back up the lane, the workshops on the right
 }
 
@@ -1249,7 +1330,14 @@ def material(name, gray, alpha=1.0):
     m.use_nodes = True
     nodes, links = m.node_tree.nodes, m.node_tree.links
     nodes.clear()
-    out, diffuse = nodes.new("ShaderNodeOutputMaterial"), nodes.new("ShaderNodeBsdfDiffuse")
+    out = nodes.new("ShaderNodeOutputMaterial")
+    if name == "mirror":
+        silver = nodes.new("ShaderNodeBsdfGlossy")
+        silver.inputs["Color"].default_value = (gray, gray, gray, 1)
+        silver.inputs["Roughness"].default_value = 0
+        links.new(silver.outputs[0], out.inputs[0])
+        return m
+    diffuse = nodes.new("ShaderNodeBsdfDiffuse")
     diffuse.inputs["Color"].default_value = (gray, gray, gray, 1)
     if alpha == 1:
         links.new(diffuse.outputs[0], out.inputs[0])
@@ -1265,7 +1353,7 @@ def material(name, gray, alpha=1.0):
 def picture(option, view, scale, samples):
     scene = bpy.context.scene
     # From below, the steam has to thin out or it hides the well.
-    grays = {"clay": (0.5, 1), "steel": (0.27, 1), "steam": (0.9, 0.35 if view == "under" else 0.88)}
+    grays = {"clay": (0.5, 1), "steel": (0.27, 1), "mirror": (0.95, 1), "steam": (0.9, 0.35 if view == "under" else 0.88)}
     materials = {name: material(name, *gray) for name, gray in grays.items()}
     for mesh, name in meshes:
         mesh.materials.append(materials[name])
@@ -1309,6 +1397,7 @@ def picture(option, view, scale, samples):
     scene.cycles.samples = samples
     scene.cycles.use_denoising = True
     scene.cycles.max_bounces = 5
+    scene.cycles.caustics_reflective = False
     scene.view_settings.view_transform = "Standard"
     scene.view_settings.exposure = 0.9 if view == "under" else 0.0
     scene.render.resolution_x, scene.render.resolution_y = 2720, 1530
