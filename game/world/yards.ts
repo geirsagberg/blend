@@ -1,11 +1,11 @@
 // The ground between the ordinary houses: pavements, drains, steam mains along the walls and what people leave outside. Here are also
 // the backs of the houses on the market street, and the long house that closes the city towards the quay. The models come from `models/yards.py`.
-import { Matrix4, Vector3 } from "three";
+import { Euler, MathUtils, Matrix4, Vector3 } from "three";
 import { BAYS, CORNER, FRONTS, baysIn } from "../look/houses";
 import type { Tools } from "./city";
 import { BRICKS, type Look, around, coped, dressing, fronts, leadRoof, mossy, props, upright } from "./houses";
 import { type Box, GROUND, STREET, route } from "./level";
-import { AMBER, COVER, GRATE, boxAt, matrixAt, random } from "./place";
+import { AMBER, COVER, GRATE, boxAt, matrixAt, noise, random } from "./place";
 import { byBaths, streets } from "./streets";
 import { type Shape, part } from "./shapes";
 
@@ -44,15 +44,24 @@ export function layYards(tools: Tools, blocks: Box[]) {
     const mends = random(Math.round(center.x * 53 + center.z * 389) + 5);
     const [wide, deep] = [half.x * 2, half.z * 2];
     build("pavement", boxAt(center.x, CURB, center.z, wide + PAVED * 2, 0.3, deep + PAVED * 2));
-    trim("kerb", boxAt(center.x, CURB - 0.015, center.z, wide + PAVED * 2 + 0.36, 0.3, deep + PAVED * 2 + 0.36));
+    // What shows in the joints between the curb stones lies deep enough for them to sink.
+    trim("kerb", boxAt(center.x, CURB - 0.085, center.z, wide + PAVED * 2 + 0.3, 0.3, deep + PAVED * 2 + 0.3));
     // The curb is a row of stones, laid and worn unlike each other. Where two pavements meet there is none.
     const stones = random(Math.round(center.x * 17 + center.z * 613) + 3);
     for (let side = 0; side < 4; side++) {
       const [size, out] = side % 2 ? [deep, half.x] : [wide, half.z];
-      const long = size + PAVED * 2 + 0.36, count = Math.round(long / 1.05), frame = matrixAt({ x: center.x, y: CURB, z: center.z, turn: (side * Math.PI) / 2 });
-      for (let i = 0; i < count; i++) {
-        const box = part("kerb", ((i + 0.5) / count - 0.5) * long, -0.13 + stones() * 0.012, out + PAVED + 0.03 + stones() * 0.02, long / count - 0.012 - stones() * 0.014, 0.3, 0.34)(frame);
-        if (!blocks.some((other) => other.center !== center && Math.abs(box.center.x - other.center.x) < other.half.x + PAVED + 0.1 && Math.abs(box.center.z - other.center.z) < other.half.z + PAVED + 0.1)) dressing.push(box);
+      const long = size + PAVED * 2 + 0.36, frame = matrixAt({ x: center.x, y: CURB, z: center.z, turn: (side * Math.PI) / 2 });
+      for (let from = -long / 2; from < long / 2 - 0.01; ) {
+        const left = long / 2 - from, size = left < 1.5 ? left : 0.72 + stones() * 0.62;
+        const s = from + size / 2, { x, z } = new Vector3(s, 0, out + PAVED).applyMatrix4(frame);
+        from += size;
+        if (blocks.some((other) => other.center !== center && Math.abs(x - other.center.x) < other.half.x + PAVED + 0.1 && Math.abs(z - other.center.z) < other.half.z + PAVED + 0.1)) continue;
+        // Where the ground is soft a few stones in a row have sunk under the carts and lean out over the gutter.
+        const sunk = MathUtils.smoothstep(noise(x * 0.31 + 7, z * 0.31), 0.6, 0.85);
+        const place = frame.clone().multiply(new Matrix4().makeRotationFromEuler(new Euler(sunk * 0.1 * stones(), (stones() - 0.5) * (0.012 + sunk * 0.03), (stones() - 0.5) * sunk * 0.05))
+          .setPosition(s, 0.02 + stones() * 0.012 - sunk * (0.02 + 0.035 * stones()), out + PAVED + 0.03 + (stones() - 0.4) * 0.03 + sunk * 0.03 * stones()));
+        const kind = stones();
+        dressing.push({ ...part(kind < 0.08 ? "house_coping" : kind < 0.2 ? "flags" : "kerb", 0, -0.15, 0, size - 0.012 - stones() * 0.016, 0.3, 0.34)(place), worn: stones() });
       }
     }
     const near = low.filter(({ min, max }) => min.x < center.x + half.x + 5 && max.x > center.x - half.x - 5 && min.z < center.z + half.z + 5 && max.z > center.z - half.z - 5);
@@ -70,8 +79,19 @@ export function layYards(tools: Tools, blocks: Box[]) {
       // Rain runs along the curb to a drain, and there is a cover over the pipes.
       const drain = at((roll() - 0.5) * size, PAVED + 0.55, GROUND);
       mark(GRATE, drain.elements[12], GROUND + 0.004, drain.elements[14], 0.6, 0.6, turn, true);
-      const cover = at((roll() - 0.5) * size, 1.1);
+      const coverAt = (roll() - 0.5) * size, cover = at(coverAt, 1.1);
       if (roll() < 0.5) mark(COVER, cover.elements[12], CURB + 0.004, cover.elements[14], 0.8, 0.8, turn, true);
+      // A few slabs rock on their beds. Some have cracked across, and lie on the sand that was packed under them.
+      for (let n = Math.floor(size / 7); n > 0; n--) {
+        const [s, o, w, d] = [(stones() - 0.5) * (size - 1), 0.62 + stones() * 0.6, 0.62 + stones() * 0.4, 0.55 + stones() * 0.15];
+        if (Math.hypot(s - coverAt, o - 1.1) < 1.1) continue;
+        dressing.push(part("sand_heap", 0, -0.02, 0, w + 0.03, 0.052, d + 0.03)(at(s, o)));
+        const crack = stones() < 0.6 ? 0.3 + stones() * 0.4 : 1, kind = stones() < 0.3 ? "flags" : "pavement";
+        for (const [from, to] of crack < 1 ? [[0, crack], [crack, 1]] : [[0, 1]]) {
+          const lean = new Matrix4().makeRotationFromEuler(new Euler((stones() - 0.5) * 0.03, crack < 1 ? (stones() - 0.5) * 0.05 : 0, (stones() - 0.5) * 0.03));
+          dressing.push({ ...part(kind, 0, -0.04, 0, w * (to - from) - 0.014, 0.1, d)(at(s, o).multiply(lean.setPosition(w * ((from + to) / 2 - 0.5), 0.008, 0))), worn: stones() });
+        }
+      }
       // One wall of many a house has a main along it.
       if (roll() < 0.3 && size > 11) {
         const count = Math.floor((size - 5) / 4);

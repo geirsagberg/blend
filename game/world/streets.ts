@@ -104,9 +104,18 @@ export function streets({ build, mark, put, light, pool, lamps, solid, trim, spo
     build(road ? "street" : "setts_dark", strip("", 0, PAVING, width));
     // The rim lies level with the paving, so carts and feet cross it anywhere. Along a road it is also the gutter.
     const rim = road ? "setts_dark" : "kerb";
+    const stones = random(x * 419 + z * 83);
     for (const side of [-1, 1]) {
       const edge = side * (width / 2 - 0.2);
-      dressing.push(strip(rim, edge, PAVING + 0.01, 0.4), part(rim, 0, PAVING - 0.05, side * (length / 2 - 0.2), width - 0.8, 0.12, 0.4)(frame));
+      if (road) dressing.push(strip(rim, edge, PAVING + 0.01, 0.4), part(rim, 0, PAVING - 0.05, side * (length / 2 - 0.2), width - 0.8, 0.12, 0.4)(frame));
+      // In a yard it is a row of long stones, some of them knocked out of line.
+      else for (const [long, turned] of [[length, 0], [width - 0.8, 1]]) for (let from = -long / 2; from < long / 2 - 0.01; ) {
+        const left = long / 2 - from, size = left < 1.6 ? left : 0.7 + stones() * 0.8, s = from + size / 2;
+        from += size;
+        const loose = stones() < 0.15 ? 1 : 0.2, out = (stones() - 0.5) * 0.05 * loose;
+        const lie = new Matrix4().makeRotationY((stones() - 0.5) * 0.06 * loose).setPosition(turned ? s : edge + out, PAVING - 0.048 + stones() * 0.006, turned ? side * (length / 2 - 0.2) + out : s);
+        dressing.push({ ...part(rim, 0, 0, 0, turned ? size - 0.02 : 0.38, 0.12, turned ? 0.38 : size - 0.02)(frame.clone().multiply(lie)), worn: stones() });
+      }
       const drains = Math.ceil(length / 20);
       for (let i = 0; i < drains; i++) {
         const at = new Vector3(edge, PAVING + 0.015, length * ((i + 0.5) / drains - 0.5)).applyMatrix4(frame);

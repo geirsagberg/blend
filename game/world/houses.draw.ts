@@ -4,6 +4,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { paint } from "../look/paint";
 import { type Front, dressing, fronts, leads, props, slopes } from "./houses";
 import { boxGeometry, load } from "./models";
+import { stoneGeometry } from "./stones";
 
 /** What shapes the skyline. The rest is too small to see from afar, or to cast a shadow that anyone notices. */
 const BIG = new Set(["house-tank", "house-stack", "house-chimney", "house-chimney-row", "house-hut", "yard-arch"]);
@@ -61,7 +62,7 @@ async function drawParts() {
       add(bricks && (made === "brick" || made.startsWith("door_")) ? bricks : made, kind.startsWith("entry-") ? "entry" : BIG.has(kind) ? "big" : kind.startsWith("yard-") ? "yard" : "small", place.elements[12], place.elements[14], geometry);
     });
   }
-  for (const box of dressing) add(box.surface, "small", box.center.x, box.center.z, boxGeometry(box));
+  for (const box of dressing) add(box.surface, "small", box.center.x, box.center.z, box.worn === undefined ? boxGeometry(box) : stoneGeometry(box, box.worn));
   const materials = new Map<string, THREE.Material>();
   return [...parts].map(([key, geometries]) => {
     const [surface, size] = key.split("/");

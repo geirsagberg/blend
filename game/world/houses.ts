@@ -6,6 +6,7 @@ import { BAYS, CORNER, FRONTS, baysIn } from "../look/houses";
 import type { Tools } from "./city";
 import { type Box, GROUND, orchardLine } from "./level";
 import { AMBER, MOSS, RUST, boxAt, matrixAt, random } from "./place";
+import type { Stone } from "./stones";
 import { remember } from "./past";
 import { type Shape, part } from "./shapes";
 
@@ -15,7 +16,7 @@ export const fronts: Front[] = [];
 /** Slated faces that are not boxes, such as the sides of a hipped roof. */
 export const slopes: Vector3[][] = [];
 /** Ledges, piers and rainwater pipes on the walls. They stand out too little to be solid, and are only drawn from close by. */
-export const dressing: Box[] = [];
+export const dressing: Stone[] = [];
 /** Level roofs covered in lead, as one outline for each slope, with its place on the sheets in meters. */
 export const leads: { corners: Vector3[]; at: [number, number][] }[] = [];
 /** What wears a level roof, for the map in `look/wear.ts`. Walks go from the door to what people use. */
@@ -83,7 +84,8 @@ export function coped(box: Box, roll: () => number, { trim }: Pick<Tools, "trim"
     half.y += 0.012 + roll() * 0.014;
     const offset = new Vector3();
     offset[along] = ((i + 0.5) / count - 0.5) * box.half[along] * 2;
-    dressing.push({ ...box, surface: roll() < 0.3 ? "kerb" : box.surface, half, center: offset.applyQuaternion(box.turn).add(box.center) });
+    const other = roll();
+    dressing.push({ ...box, surface: other < 0.3 ? "kerb" : box.surface, ...(other < 0.45 && { worn: other }), half, center: offset.applyQuaternion(box.turn).add(box.center) });
   }
 }
 /** Moss at the foot of a wall. It grows `up` the wall and `out` over the floor. `place` is at the foot and faces away from the wall. */
