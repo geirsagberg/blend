@@ -6,7 +6,8 @@ import { raycast } from "../movement/solid";
 import { type FloatKind, GAP, floats } from "../world/floats";
 import { STEAM, TRAIN_SPEED, WATER, branchBy } from "../world/level";
 import { PLACES } from "../places";
-import { FIRST_CAR, carVelocity, near as around, solids } from "../world/solids";
+import { movers, poses } from "../world/movers";
+import { FIRST_CAR, velocityOn, near as around, solids } from "../world/solids";
 import { createMusic } from "./music";
 import { type Context, Synth, wav } from "./synth";
 
@@ -20,7 +21,11 @@ const UP = new Vector3(0, 1, 0);
 const ear = new Vector3();
 const aside = new Vector3();
 const laps = PLACES.flatMap(({ shore }) => shore?.laps?.map(([x, z]) => new Vector3(x, WATER, z)) ?? []);
-const creaks = PLACES.flatMap(({ shore }) => shore?.creaks ?? []);
+/** Where the airships are. These spots move along with them. */
+const ships = movers.flatMap(({ propelled }, i) => (propelled ? [poses[i].position] : []));
+/** The gears whose teeth are heard while they turn, by their number in `movers`. */
+const geared = movers.flatMap(({ geared }, i) => (geared ? [i] : []));
+const creaks = [...PLACES.flatMap(({ shore }) => shore?.creaks ?? []), ...ships];
 const falls = PLACES.flatMap(({ shore }) => shore?.falls ?? []);
 const tubs = PLACES.flatMap(({ washing }) => washing?.tubs ?? []);
 const sheets = PLACES.flatMap(({ washing }) => washing?.sheets ?? []);
@@ -75,6 +80,10 @@ export function createSound<C extends Context>(context: C) {
   // The steam that the lids dance on.
   const vapor = synth.stream("bandpass", 2400, 0.7, near);
 
+  // The propellers of an airship: slow blades in the air, and the note of the motor behind them.
+  const blades = synth.stream("bandpass", 380, 0.7, near);
+  const motor = synth.hold("sawtooth", 0, near);
+
   let energy = 0;
   let last = -1;
   let below: boolean | null = null;
@@ -90,6 +99,8 @@ export function createSound<C extends Context>(context: C) {
   let nextHiss = 1.5;
   let nextLap = 0;
   let nextCreak = 1.5;
+  /** How each gear stood when its last tooth clicked. */
+  const teeth = geared.map((i) => poses[i].turn.clone());
   let nextSlosh = 0;
   let nextSnap = 0.8;
 
@@ -229,7 +240,7 @@ export function createSound<C extends Context>(context: C) {
     const deep = eye < STEAM;
     const speed = p.velocity.length();
     const own = Math.hypot(p.velocity.x - p.ground.x, p.velocity.z - p.ground.z);
-    const riding = p.car >= 0;
+    const riding = p.car >= FIRST_CAR;
     if (below !== null && below !== deep) {
       synth.burst({ at, type: "lowpass", from: 300, to: 3800, length: 0.95, attack: 0.2, gain: 0.32, out: near });
       synth.burst({ at: at + 0.05, type: "highpass", from: 5200, length: 0.8, attack: 0.1, gain: 0.1, out: near });
@@ -281,6 +292,13 @@ export function createSound<C extends Context>(context: C) {
     ease(taps.level, 0.34 * washed ** 1.5 * (0.8 + 0.2 * Math.sin(at * 5.7) * Math.sin(at * 2.9)), 0.2);
     ease(taps.frequency, 1900 + 250 * Math.sin(at * 3.7) * Math.sin(at * 1.3), 0.1);
     ease(taps.pan, pan(p, tub) * 0.7, 0.2);
+    const [craft, flown] = nearestOf(ships, p.position, 30);
+    const chop = Math.max(0, Math.sin(at * 19)) ** 2;
+    ease(blades.level, 2.2 * flown ** 1.5 * (0.2 + 0.8 * chop), 0.02);
+    ease(blades.frequency, 240 + 260 * flown, 0.2);
+    ease(blades.pan, pan(p, craft) * 0.7, 0.2);
+    ease(motor.level, 0.1 * flown ** 2 * (0.7 + 0.3 * chop), 0.03);
+    ease(motor.frequency, 82.4 + 0.8 * Math.sin(at * 1.1), 0.2);
     ease(city.level, 0.03 + 0.37 * depth, 0.3);
     // The steam under the lids hisses softly, and harder while one is pulled down.
     const [mouth, blowing] = nearestOf(mouths, p.position, 18);
@@ -300,7 +318,7 @@ export function createSound<C extends Context>(context: C) {
     }
     const nearest = solids[car].center;
     /** From 0 for a train that stands in the station to 1 at full speed. */
-    const roll = Math.min(1, carVelocity(car, nearest, aside).length() / TRAIN_SPEED);
+    const roll = Math.min(1, velocityOn(car, nearest, aside).length() / TRAIN_SPEED);
     const close = riding ? 1 : 1 / (1 + (Math.max(0, distance - 6) / 11) ** 2);
     const side = riding ? 0 : pan(p, nearest) * 0.8;
     const heavy = 0.85 + 0.15 * Math.sin(at * 8.6) * Math.sin(at * 3.1);
@@ -375,6 +393,15 @@ export function createSound<C extends Context>(context: C) {
         synth.tone({ at: at + 0.2 + synth.random() * long, from: drop, to: drop * 1.7, length: 0.05, attack: 0.008, gain: 0.05 * loud, pan: side, out: near });
       }
     }
+    geared.forEach((gear, i) => {
+      if (teeth[i].angleTo(poses[gear].turn) < 0.07) return;
+      teeth[i].copy(poses[gear].turn);
+      const close = 1 / (1 + (poses[gear].position.distanceTo(p.position) / 22) ** 2);
+      const side = pan(p, poses[gear].position) * 0.8;
+      // The pawl drops into the next tooth, and the thin glass rattles in its frame.
+      synth.burst({ at, type: "bandpass", from: 1500, to: 900, q: 6, length: 0.06, attack: 0.002, gain: 2.4 * close, pan: side, out: near });
+      synth.burst({ at: at + 0.02, type: "bandpass", from: 3800, q: 3, length: 0.12, attack: 0.01, gain: 0.7 * close, pan: side, out: near });
+    });
     const [wood, creaky] = nearestOf(creaks, p.position, 24);
     if (creaky > 0.05 && at > nextCreak) {
       nextCreak = at + 2.5 + synth.random() * 5;
@@ -420,8 +447,10 @@ export function createSound<C extends Context>(context: C) {
 }
 
 /** The nearest of some points, and how loud it is from 0 to 1. It is half as loud from `half` meters away. */
+/** Too far away to be heard, for when no place has any. */
+const NOWHERE = new Vector3(0, 1e6, 0);
 function nearestOf(points: Vector3[], from: Vector3, half: number): [Vector3, number] {
-  const point = points.reduce((a, b) => (a.distanceToSquared(from) < b.distanceToSquared(from) ? a : b));
+  const point = points.reduce((a, b) => (a.distanceToSquared(from) < b.distanceToSquared(from) ? a : b), NOWHERE);
   return [point, 1 / (1 + (point.distanceTo(from) / half) ** 2)];
 }
 

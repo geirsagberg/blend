@@ -1,6 +1,7 @@
 // What places draw in their own way: things that move, and shapes that are not models or boxes.
 import { drawBaths } from "./baths/draw";
 import { drawFanWorks } from "./fan-works/draw";
+import { drawGraftQuay } from "./graft-quay/draw";
 import { drawHarbor } from "./harbor/draw";
 import { drawMarketStreet } from "./market-street/draw";
 import { drawOrchards } from "./orchards/draw";
@@ -18,5 +19,6 @@ const DRAWINGS: (() => Promise<Drawing>)[] = [
   drawHarbor,
   drawStation,
   drawWashSteps,
+  drawGraftQuay,
 ];
 export const drawPlaces = () => Promise.all(DRAWINGS.map((draw) => draw()));

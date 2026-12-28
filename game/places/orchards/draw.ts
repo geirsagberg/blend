@@ -158,6 +158,8 @@ export async function drawOrchards(): Promise<Drawing> {
   }));
   const distant = await copies("orchards-tree-far", groves.flatMap(({ spots }) => spots), new Sphere(new Vector3(-80, 42, 4), 60));
   const { path, sway: breeze } = paving(await shadows(groves));
+  // The leaves have their shadows drawn on it. What passes overhead, such as an airship, throws its own.
+  path.receiveShadow = true;
   world.add(path);
   const sway = new Matrix4(), bend = new Matrix4();
   const show = ({ group, meshes }: { group: Group; meshes: InstancedMesh[] }, count: number) => {

@@ -1,6 +1,7 @@
 // The places of Saltcourt, mapped in `concepts/places`. Each has a folder here, and may have one line in `draw.ts` for what moves.
 import { baths } from "./baths/baths";
 import { fanWorks } from "./fan-works/fan-works";
+import { graftQuay } from "./graft-quay/graft-quay";
 import { harbor } from "./harbor/harbor";
 import { hillsideHomes } from "./hillside-homes/hillside-homes";
 import { marketStreet } from "./market-street/market-street";
@@ -13,6 +14,7 @@ import type { Place } from "./place";
 /** A place inside the area of another comes before it. */
 export const PLACES: Place[] = [
   washSteps,
+  graftQuay,
   marketStreet,
   hillsideHomes,
   orchards,

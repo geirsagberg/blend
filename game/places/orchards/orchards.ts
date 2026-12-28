@@ -1,4 +1,5 @@
 import { Quaternion, Vector3 } from "three";
+import { placeAt } from "..";
 import type { Place } from "../place";
 import { surfaces } from "./surfaces";
 import { type Box, GROUND } from "../../world/level";
@@ -16,6 +17,8 @@ const CISTERN = { x: -51.5, top: 43.6, z: 23.6, wide: 4.6 };
 export const feeder = (t: number, side = 0) =>
   start.clone().lerp(end, t).add(new Vector3(side * Math.cos(heading), -3 * t * (1 - t), -side * Math.sin(heading)));
 
+/** The way out to the nursery of Graft Quay, once that is built: a gate in the north rail. Its trunk stands where the house at `foot` was. */
+export const GATE = { x: -94.5, wide: 4, foot: [-95, -54] };
 const beds = [
   [-76.7, 13.3, 7.8],
   [-82, 11.9, 11], [-86, 15.1, 5.6], [-91, 15, 8], [-96, 15, 8], [-101, 15, 8],
@@ -95,7 +98,8 @@ export const orchards: Place = {
     const { build, trim, solid, put, place, mark, light, hold } = tools;
     // Below lies a quarter of low houses in pale brick, open enough for the sun to reach its streets.
     const roofed = (add: typeof build): typeof build => (surface, ...boxes) => add(surface === "slates" ? "orchards_roof" : surface, ...boxes);
-    buildHouses({ ...tools, build: roofed(build), trim: roofed(trim) }, TOWN.map(([x, z, wide, deep, storeys]) => boxAt(x, GROUND + .8 + 3.2 * storeys, z, wide, 60, deep)), "brick_pale");
+    const nursery = placeAt(GATE.foot[0], GATE.foot[1]);
+    buildHouses({ ...tools, build: roofed(build), trim: roofed(trim) }, TOWN.filter(([x, z]) => !nursery || x !== GATE.foot[0] || z !== GATE.foot[1]).map(([x, z, wide, deep, storeys]) => boxAt(x, GROUND + .8 + 3.2 * storeys, z, wide, 60, deep)), "brick_pale");
     for (const [x, z, scale] of GREEN) put("tree", { x, y: GROUND, z, turn: x * 7, scale });
 
     build("orchards_concrete", boxAt(-89, 39.83, 1, 42, 2.43, 46));
@@ -147,7 +151,11 @@ export const orchards: Place = {
       }
       solid.push(boxAt(x + dx / 2, y + 1.1, z + dz / 2, dx || .08, 1.1, dz || .08, "steel"));
     };
-    fence(-109.8, -21.8, 41.6, 0);
+    if (nursery) {
+      const [west, east] = [GATE.x - GATE.wide / 2, GATE.x + GATE.wide / 2];
+      fence(-109.8, -21.8, west + 109.8, 0);
+      fence(east, -21.8, -68.2 - east, 0);
+    } else fence(-109.8, -21.8, 41.6, 0);
     fence(-109.8, 23.8, 41.6, 0);
     fence(-109.8, -21.8, 0, 45.6);
     fence(-68.2, -21.8, 0, 3.8);

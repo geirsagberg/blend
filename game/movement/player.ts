@@ -4,7 +4,8 @@ import { type Hold, city } from "../world/city";
 import { type Buoy, FLOAT_LINE, chimneyUnder, createBuoys, floats, jolt, onFloat, stepBuoy } from "../world/floats";
 import { type Box, START_POSITION, WATER, orchardLine, route } from "../world/level";
 import { insideHill, landAt } from "../world/land";
-import { FIRST_CAR, HILL, carVelocity, moveTrains, near, solids } from "../world/solids";
+import { movers, onMover } from "../world/movers";
+import { HILL, moveSolids, near, solids, velocityOn } from "../world/solids";
 import { overlap } from "./overlap";
 import { STAIRS, raycast } from "./solid";
 
@@ -84,11 +85,13 @@ export type Event =
 
 type Vault = { time: number; length: number; from: Vector3; direction: Vector3; distance: number; edge: number; rise: number; over: boolean; speed: number; car: number };
 /** `arrives` is when the hook, thrown at age 0, bites the beam. */
-type Rope = { point: Vector3; beam: number; length: number; target: number; taut: boolean; age: number; arrives: number; run: Run | null; float: Hung | null };
+type Rope = { point: Vector3; beam: number; length: number; target: number; taut: boolean; age: number; arrives: number; run: Run | null; float: Hung | null; mover: Carried | null };
 /** Running along the orchard line: how far along it the hook is, which way it goes, and how fast. */
 type Run = { along: number; way: number; speed: number };
 /** Hanging from something that floats: which one, where on it, how fast that spot moves, and how hard Pim pulls, in times their weight. */
 type Hung = { index: number; grip: Vector3; drift: Vector3; pull: Vector3 };
+/** Hanging from something that travels: which one, where on it, and how fast that spot moves. */
+type Carried = { index: number; grip: Vector3; drift: Vector3 };
 const castTime = (distance: number) => 0.05 + distance / 330;
 export type Target = Hold;
 
@@ -99,7 +102,7 @@ export type Player = {
   yaw: number;
   pitch: number;
   grounded: boolean;
-  /** Index of the train car underfoot, or -1. */
+  /** Index of the train car underfoot, or of another box that moves, or -1. */
   car: number;
   /** What Pim last stood on. */
   surface: string;
@@ -171,7 +174,7 @@ export function step(p: Player, input: Input) {
   p.sinceJumpPress = jumpPressed ? 0 : p.sinceJumpPress + STEP;
   p.reaching = input.hook && (p.reaching || hookPressed);
 
-  const carried = rideTrain(p);
+  const carried = ride(p);
 
   wish.set(input.move.x, 0, -input.move.y).applyAxisAngle(UP, p.yaw);
   if (wish.lengthSq() > 1) wish.normalize();
@@ -203,8 +206,8 @@ export function step(p: Player, input: Input) {
   if (p.position.y < WATER - EYE || p.position.length() > 1000) respawn(p);
 }
 
-/** Moves Pim with the car underfoot, including through curves and climbs. */
-function rideTrain(p: Player) {
+/** Moves Pim with the car or the mover underfoot, including through curves and climbs. */
+function ride(p: Player) {
   const car = p.vault ? p.vault.car : p.grounded ? p.car : -1;
   const box = car >= 0 ? solids[car] : null;
   if (box) {
@@ -212,7 +215,7 @@ function rideTrain(p: Player) {
     before.turn.copy(box.turn);
   }
   p.time += STEP;
-  moveTrains(p.time);
+  moveSolids(p.time);
   if (!box) return false;
   const carry = (v: Vector3) => v.sub(before.center).applyQuaternion(before.turn.clone().invert()).applyQuaternion(box.turn).add(box.center);
   scratch.copy(p.position);
@@ -318,6 +321,9 @@ function jump(p: Player) {
 const look = new Vector3();
 export const lookDirection = (yaw: number, pitch: number, out = new Vector3()) => out.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
 
+/** What floats may have been pulled away from where it rests, and what travels is somewhere else all the time. */
+const whereIs = (p: Player, { float, mover, grip }: Hold) => (float === undefined ? onMover(mover!, grip!, spot) : onFloat(float, p.buoys[float], p.time, grip!, spot));
+
 /** The best catch near where the player looks: high enough, in reach, in sight. */
 function findTarget(p: Player): Target | null {
   const eye = probe.copy(p.position).addScaledVector(UP, EYE);
@@ -326,12 +332,11 @@ function findTarget(p: Player): Target | null {
   let bestScore = 0.62;
   const to = new Vector3();
   for (const hold of city.holds) {
-    // What floats may have been pulled away from where it rests.
-    const point = hold.float === undefined ? hold.point : onFloat(hold.float, p.buoys[hold.float], p.time, hold.grip!, spot);
+    const point = hold.grip ? whereIs(p, hold) : hold.point;
     if (point.y < eye.y + 3 || Math.abs(point.z - eye.z) > FEEL.ropeReach) continue;
     to.copy(point).sub(eye);
     const distance = to.length();
-    if (distance > FEEL.ropeReach || distance < 5) continue;
+    if (distance > (hold.mover === undefined ? FEEL.ropeReach : movers[hold.mover].reach) || distance < 5) continue;
     to.divideScalar(distance);
     // Looking level still finds the beam overhead, because height is forgiven more than heading.
     const heading = Math.abs(Math.atan2(look.x * to.z - look.z * to.x, look.x * to.x + look.z * to.z));
@@ -342,7 +347,7 @@ function findTarget(p: Player): Target | null {
     if (score >= bestScore) continue;
     if (raycast(eye, to, distance - 1.5) < distance - 1.5) continue;
     if (hold.along !== undefined && !clearToHang(p, point)) continue;
-    const found = hold.float === undefined ? hold : { ...hold, point: point.clone() };
+    const found = hold.grip ? { ...hold, point: point.clone() } : hold;
     if (hold.float !== undefined && !clearToSwing(p, found, distance)) continue;
     bestScore = score;
     best = found;
@@ -358,8 +363,9 @@ function clearToHang(p: Player, point: Vector3) {
   return raycast(feet, way.divideScalar(distance), distance) >= distance;
 }
 
-/** How long a line may be, so that it clears whatever lies under the arc. */
-function lineFor({ point, float }: Hold, length: number) {
+/** How long a line may be, so that it clears whatever lies under the arc. Under something that travels that changes all the time, so its course has to stay clear. */
+function lineFor({ point, float, mover }: Hold, length: number) {
+  if (mover !== undefined) return Math.max(FEEL.ropeMin, Math.min(length, movers[mover].line));
   const drop = raycast(point, new Vector3(0, -1, 0), 90);
   const clear = Math.min(drop, point.y - WATER, 60) - 3.1;
   return Math.max(FEEL.ropeMin, Math.min(length, clear, float === undefined ? clear : FLOAT_LINE[floats[float].kind]));
@@ -406,21 +412,24 @@ function clearToSwing(p: Player, hold: Hold, distance: number) {
 }
 
 const spot = new Vector3();
-/** Moves everything that floats, and the end of the line with it. */
+/** Moves everything that floats, and the end of the line with it, also when that is on something that travels. */
 function floatOn(p: Player) {
   const hung = p.rope?.float;
   p.buoys.forEach((buoy, i) => (hung?.index === i ? stepBuoy(i, buoy, STEP, p.rope!.point, hung.pull) : stepBuoy(i, buoy, STEP)));
-  if (!p.rope || !hung) return;
-  onFloat(hung.index, p.buoys[hung.index], p.time, hung.grip, spot);
-  hung.drift.subVectors(spot, p.rope.point).divideScalar(STEP);
+  const held = p.rope?.mover ?? hung;
+  if (!p.rope || !held) return;
+  if (held === hung) onFloat(hung.index, p.buoys[hung.index], p.time, hung.grip, spot);
+  else onMover(held.index, held.grip, spot);
+  held.drift.subVectors(spot, p.rope.point).divideScalar(STEP);
   p.rope.point.copy(spot);
 }
 
 function catchBeam(p: Player, target: Target) {
   const hand = scratch.copy(p.position).addScaledVector(UP, EYE);
   const length = hand.distanceTo(target.point);
-  p.rope = { point: target.point.clone(), beam: target.beam, length, target: lineFor(target, length), taut: false, age: 0, arrives: castTime(length), run: null, float: null };
+  p.rope = { point: target.point.clone(), beam: target.beam, length, target: lineFor(target, length), taut: false, age: 0, arrives: castTime(length), run: null, float: null, mover: null };
   if (target.float !== undefined) p.rope.float = { index: target.float, grip: target.grip!, drift: new Vector3(), pull: new Vector3() };
+  if (target.mover !== undefined) p.rope.mover = { index: target.mover, grip: target.grip!, drift: new Vector3() };
   if (target.along !== undefined) {
     const way = lineWay(target.along, scratch).dot(lookDirection(p.yaw, 0, look)) < 0 ? -1 : 1;
     p.rope.run = { along: target.along, way, speed: Math.max(0, p.velocity.dot(scratch) * way) };
@@ -507,6 +516,8 @@ function swing(p: Player, reel: boolean) {
   if (rope.taut && rope.length < from) p.velocity.multiplyScalar(Math.min(1.01, 1 + (from / rope.length - 1) * 0.25));
 }
 
+/** How many meters a line to something that travels may stretch before Pom lets go. */
+const SNAG = 0.5;
 /** A line only pulls. It never pushes, and it removes only the speed that would stretch it. */
 function holdRope(p: Player, rope: Rope) {
   if (rope.age < rope.arrives) return;
@@ -514,6 +525,8 @@ function holdRope(p: Player, rope: Rope) {
   const distance = out.length();
   rope.float?.pull.set(0, 0, 0);
   if (distance < rope.length) {
+    // Something that travels can come closer. Pom takes in the line as it does, so that it never hangs slack and then snaps tight.
+    if (rope.mover) rope.length = Math.max(FEEL.ropeMin, distance);
     if (rope.taut && distance < rope.length - 0.6) rope.taut = false;
     return;
   }
@@ -522,7 +535,11 @@ function holdRope(p: Player, rope: Rope) {
     rope.taut = true;
     p.events.push({ kind: "taut" });
   }
-  const { float } = rope;
+  const { float, mover } = rope;
+  // Something solid holds Pim back while the hook travels on.
+  if (mover && distance > rope.length + SNAG) return letGo(p);
+  // Under something that travels, the swing is the same as under a beam, as seen from there.
+  if (mover) p.velocity.sub(mover.drift);
   const outward = p.velocity.dot(out) - (float ? float.drift.dot(out) : 0);
   if (float) {
     // The weight along the line, and what it takes to bend the path into an arc.
@@ -537,6 +554,7 @@ function holdRope(p: Player, rope: Rope) {
     const kept = p.velocity.length();
     if (kept > 1) p.velocity.setLength(kept + Math.max(0, speed - kept) * 0.4);
   }
+  if (mover) p.velocity.add(mover.drift);
   p.position.addScaledVector(out, rope.length - distance);
 }
 
@@ -650,8 +668,8 @@ function collide(p: Player) {
     }
     return;
   }
-  if (!wasGrounded && falling < -FEEL.deadFall && floor >= route.length && floor < FIRST_CAR) return respawn(p);
-  const car = floor >= FIRST_CAR ? floor : -1;
+  if (!wasGrounded && falling < -FEEL.deadFall && floor >= route.length && floor <= HILL) return respawn(p);
+  const car = floor > HILL ? floor : -1;
   if (!wasGrounded || car !== p.car) groundVelocity(floor, p, p.ground);
   p.grounded = true;
   p.car = car;
@@ -707,8 +725,8 @@ function meetWall(p: Player, { center, half, turn }: Box, facing: Vector3) {
   p.position.addScaledVector(side, (scratch.subVectors(p.position, center).dot(side) < 0 ? -2 : 2) * STEP);
 }
 
-/** Velocity of the solid where Pim touches it. Only the train moves. */
-const groundVelocity = (index: number, p: Player, out: Vector3) => (index < FIRST_CAR ? out.set(0, 0, 0) : carVelocity(index, p.position, out));
+/** Velocity of the solid where Pim touches it. Most stand still. */
+const groundVelocity = (index: number, p: Player, out: Vector3) => (index > HILL ? velocityOn(index, p.position, out) : out.set(0, 0, 0));
 
 /** Whether the ground rises at once somewhere on the way to a spot `reach` ahead, and has a top that Pim can stand on. */
 function ledgeAhead(p: Player, heading: Vector3, reach: number, height: number) {
@@ -769,7 +787,7 @@ function startVault(p: Player) {
   // Where the hill is cut off, a ledge below its top leads into the hill.
   probe.copy(p.position).addScaledVector(heading, distance).y += height + 1.5;
   if (insideHill(probe.x, probe.y, probe.z)) return false;
-  const car = hit.box >= FIRST_CAR ? hit.box : -1;
+  const car = hit.box > HILL ? hit.box : -1;
   const hand = p.position.clone().addScaledVector(heading, edge + 0.14);
   hand.y += height;
   p.vault = { time: 0, length: Math.max(distance / pace, high ? 0.6 : 0.2), from: p.position.clone(), direction: heading, distance, edge, rise: height + 0.03, over, speed: pace, car };
