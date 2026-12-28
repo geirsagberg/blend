@@ -278,13 +278,17 @@ def stair():
             p.beam((-5.62, b + s * .1, high - .12), (-5.2, s * 4.02, high - .12), .1, "quay_steel")
             p.box((-5.52, s * 3.7, high - .12), (.05, .5, .42), "quay_steel")
             p.beam((-5.56, s * 3.75, high - .12), (-5.62, b + s * .1, high - .12), .09, "quay_steel")
+            # Below it a knee runs down to a second plate and carries the weight into the concrete.
+            p.beam((-7.8, s * 4.5, high - .2), (-5.52, s * 3.7, high - 1.9), .11, "quay_steel")
+            p.beam((-7.8, s * 4.5, high - .2), (-7.8, b + s * .1, high - .2), .11, "quay_steel")
+            p.box((-5.52, s * 3.7, high - 1.9), (.05, .5, .5), "quay_steel")
             for dy in (-.17, .17):
                 for dz in (-.13, .13):
                     bolt(p, (-5.545, s * 3.7 + dy, high - .12 + dz), (-1, 0, 0), .022)
     foot, head = STREET + .16, FORK
     for s in SIDES:
         for x in (-5.62, -8.48):
-            p.box((x, s * 6.36, (foot + head) / 2), (.14, .14, head - foot), "quay_steel")
+            p.box((x, s * 6.36, (foot + head) / 2), (.22, .22, head - foot), "quay_steel")
             p.box((x, s * 6.36, foot + .02), (.4, .4, .05), "quay_steel")
             for dx in SIDES:
                 for dy in SIDES:
@@ -294,12 +298,24 @@ def stair():
             if (k % 2 == 0) == (s > 0) or k == 0:
                 continue
             z = LEVELS[k]
-            p.tube([(-5.62, s * 6.42, z), (-8.48, s * 6.42, z + 4.6)], .013, "quay_steel", 5)
-            p.tube([(-8.48, s * 6.42, z), (-5.62, s * 6.42, z + 4.6)], .013, "quay_steel", 5)
+            p.tube([(-5.62, s * 6.42, z), (-8.48, s * 6.42, z + 4.6)], .028, "quay_steel", 5)
+            p.tube([(-8.48, s * 6.42, z), (-5.62, s * 6.42, z + 4.6)], .028, "quay_steel", 5)
         for x in (-8.28, -11.22):
             y = -5.18 if s < 0 else 5.38
-            p.tube([(x, y, FORK if s < 0 else LEVELS[LOW + 1]), (x, y, UNDER)], .035, "quay_steel", 8)
-            p.box((x, y, UNDER - .03), (.34, .34, .06), "quay_steel")
+            low = FORK if s < 0 else LEVELS[LOW + 1]
+            p.box((x, y, (low + UNDER) / 2), (.16, .16, UNDER - low), "quay_steel")
+            p.box((x, y, UNDER - .03), (.5, .5, .06), "quay_steel")
+    # Every landing up here is also braced against the nearest branch.
+    for i in range(LOW + 1, LOW + HIGH):
+        z = LEVELS[i] - .12
+        x, y, wide, deep = branch(z)
+        s = -1 if i % 2 == 0 else 1
+        face, edge = -(x + wide / 2) + .1, -5.18 if s < 0 else 5.38
+        if face < -8.3:
+            continue
+        for a, drop in ((edge, 0), (edge, 1.5)):
+            p.beam((-8.28, a, z), (face, s * y, z - drop), .12, "quay_steel")
+        p.box((face - .1, s * y, z - .75), (.05, .5, 2.1), "quay_steel")
     # The gangway to the first short flight, and the gallery in between the western branches.
     p.box((-9, -4.2, FORK - .03), (WIDE, 1.2, .045), "grating")
     p.box((-6.3, -1.5, FORK - .03), (1.6, 6.6, .045), "grating")

@@ -43,6 +43,8 @@ const blade = (i: number): Mover => {
     grips: [],
     reach: 0,
     line: 0,
+    // One gear folds them all. The last blade turns the farthest, so it sounds for the rest.
+    geared: i === OPEN.length - 1,
   };
 };
 export const blades = OPEN.map((_, i) => blade(i));

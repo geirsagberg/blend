@@ -13,7 +13,7 @@ export const NURSERY_SURFACES: Record<string, Surface> = {
   quay_bright: { map: "paint", tile: 0.9, color: "#a9a8a2", rough: 0.32, metal: 0.6, stain: 0.2 },
   quay_enamel: { ...painted, color: "#5f7357", rust: 0.4, metal: 0.1 },
   quay_plate: { map: "tread", tile: 0.9, color: "#7f7a6f", rough: 0.55, metal: 0.4, stain: 0.3 },
-  quay_amber: { color: "#b8790c", rough: 0.35, kind: "amberGlass", glow: 0.3 },
+  quay_amber: { color: "#cc8a1a", rough: 0.32, kind: "amberGlass", glow: 0.34 },
   quay_tub: { map: "wood", tile: 1.3, color: "#8f6c46", rough: 0.78, stain: 0.5 },
   quay_rubber: { map: "rubber", tile: 1, color: "#2c2a29", rough: 0.85 },
   quay_soil: { map: "concrete", tile: 0.9, color: "#5a4230", rough: 0.95, kind: "earth" },

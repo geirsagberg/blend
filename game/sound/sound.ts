@@ -23,6 +23,8 @@ const aside = new Vector3();
 const laps = PLACES.flatMap(({ shore }) => shore?.laps?.map(([x, z]) => new Vector3(x, WATER, z)) ?? []);
 /** Where the airships are. These spots move along with them. */
 const ships = movers.flatMap(({ propelled }, i) => (propelled ? [poses[i].position] : []));
+/** The gears whose teeth are heard while they turn, by their number in `movers`. */
+const geared = movers.flatMap(({ geared }, i) => (geared ? [i] : []));
 const creaks = [...PLACES.flatMap(({ shore }) => shore?.creaks ?? []), ...ships];
 const falls = PLACES.flatMap(({ shore }) => shore?.falls ?? []);
 const tubs = PLACES.flatMap(({ washing }) => washing?.tubs ?? []);
@@ -97,6 +99,8 @@ export function createSound<C extends Context>(context: C) {
   let nextHiss = 1.5;
   let nextLap = 0;
   let nextCreak = 1.5;
+  /** How each gear stood when its last tooth clicked. */
+  const teeth = geared.map((i) => poses[i].turn.clone());
   let nextSlosh = 0;
   let nextSnap = 0.8;
 
@@ -289,10 +293,10 @@ export function createSound<C extends Context>(context: C) {
     ease(taps.frequency, 1900 + 250 * Math.sin(at * 3.7) * Math.sin(at * 1.3), 0.1);
     ease(taps.pan, pan(p, tub) * 0.7, 0.2);
     const [craft, flown] = nearestOf(ships, p.position, 48);
-    ease(blades.level, 0.5 * flown ** 1.5 * (0.6 + 0.4 * Math.sin(at * 13)), 0.03);
+    ease(blades.level, 1.3 * flown ** 1.5 * (0.45 + 0.55 * Math.sin(at * 13) ** 3), 0.03);
     ease(blades.frequency, 150 + 130 * flown, 0.2);
     ease(blades.pan, pan(p, craft) * 0.7, 0.2);
-    ease(motor.level, 0.03 * flown ** 2, 0.2);
+    ease(motor.level, 0.11 * flown ** 2, 0.2);
     ease(motor.frequency, 82.4 + 0.8 * Math.sin(at * 1.1), 0.2);
     ease(city.level, 0.03 + 0.37 * depth, 0.3);
     // The steam under the lids hisses softly, and harder while one is pulled down.
@@ -388,6 +392,15 @@ export function createSound<C extends Context>(context: C) {
         synth.tone({ at: at + 0.2 + synth.random() * long, from: drop, to: drop * 1.7, length: 0.05, attack: 0.008, gain: 0.05 * loud, pan: side, out: near });
       }
     }
+    geared.forEach((gear, i) => {
+      if (teeth[i].angleTo(poses[gear].turn) < 0.07) return;
+      teeth[i].copy(poses[gear].turn);
+      const close = 1 / (1 + (poses[gear].position.distanceTo(p.position) / 22) ** 2);
+      const side = pan(p, poses[gear].position) * 0.8;
+      // The pawl drops into the next tooth, and the thin glass rattles in its frame.
+      synth.burst({ at, type: "bandpass", from: 1500, to: 900, q: 6, length: 0.06, attack: 0.002, gain: 1.1 * close, pan: side, out: near });
+      synth.burst({ at: at + 0.02, type: "bandpass", from: 3800, q: 3, length: 0.12, attack: 0.01, gain: 0.25 * close, pan: side, out: near });
+    });
     const [wood, creaky] = nearestOf(creaks, p.position, 24);
     if (creaky > 0.05 && at > nextCreak) {
       nextCreak = at + 2.5 + synth.random() * 5;

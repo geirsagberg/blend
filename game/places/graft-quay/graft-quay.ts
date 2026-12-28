@@ -13,8 +13,8 @@ import { NURSERY_SURFACES } from "./surfaces";
 
 /** The deck: x from and to, z from and to, its top and how thick the slab is. */
 export const QUAY = { x0: -107.4, x1: -83, z0: -63, z1: -45, top: 40, thick: 1.3 };
-/** Where the deck has no rail: the landing in front and the way out at the back, as x from and to. */
-const OPEN = { front: [-102.6, -87.2], back: [-100, -89] };
+/** Where the deck has no rail: the landing in front, as x from and to. */
+const LANDING = [-102.6, -87.2];
 /** The middle of the trunk, its size at the foot and under the fork, and the floor of the fork. */
 export const TRUNK = { x: -95, z: -54, wide: 11, deep: 8.8, fork: 16 };
 const UNDER = QUAY.top - QUAY.thick;
@@ -108,7 +108,7 @@ function layOut(tools: Tools) {
   guard((edge + wall) / 2, TRUNK.fork, end, wall - edge, 0);
   guard(edge, TRUNK.fork, (STAIR.south + end) / 2, 0, STAIR.south - end);
 
-  // The same railing as in the orchard guards the hatch and the edges of the deck. The landing in front and the way out at the back are open.
+  // The same railing as in the orchard guards the hatch and the edges of the deck. Only the landing in front is open.
   const fence = (x: number, z: number, dx: number, dz: number) => {
     const n = Math.max(1, Math.round((Math.abs(dx) + Math.abs(dz)) / 2)), turn = dx ? 0 : Math.PI / 2;
     for (let i = 0; i <= n; i++) {
@@ -120,10 +120,9 @@ function layOut(tools: Tools) {
   for (const x of [HATCH.x0, HATCH.x1]) fence(x, HATCH.z0, 0, HATCH.z1 - HATCH.z0);
   fence(HATCH.x0, HATCH.z1, HATCH.x1 - HATCH.x0, 0);
   for (const x of [x0 + 0.2, x1 - 0.2]) fence(x, z0 + 0.2, 0, z1 - z0 - 0.4);
-  for (const [z, [west, east]] of [[z1 - 0.2, OPEN.front], [z0 + 0.2, OPEN.back]] as const) {
-    fence(x0 + 0.2, z, west - x0 - 0.2, 0);
-    fence(east, z, x1 - 0.2 - east, 0);
-  }
+  fence(x0 + 0.2, z1 - 0.2, LANDING[0] - x0 - 0.2, 0);
+  fence(LANDING[1], z1 - 0.2, x1 - 0.2 - LANDING[1], 0);
+  fence(x0 + 0.2, z0 + 0.2, x1 - x0 - 0.4, 0);
 
   // The nursery itself: orange trees that wait for the ship, this winter's grafts, and the bench where they are made.
   for (const [x, z, turn, scale, kind] of TREES) {
@@ -160,8 +159,8 @@ export const graftQuay: Place = {
   weather: "harvest",
   views: {
     ramp: { stand: [-94.5, 40, -17.5], yaw: 0, pitch: 0.1, weather: "harvest", at: 4 },
-    dusk: { stand: [-140, 50, -30], yaw: -1.3, pitch: -0.14, weather: "dusk", at: 10 },
-    pier: { stand: [-109, -12, -86], yaw: 3.6, pitch: 0.55, weather: "afternoon", at: 16 },
+    dusk: { stand: [-133, 50, -26], yaw: -1.08, pitch: -0.16, weather: "sunset", at: 10 },
+    pier: { stand: [-109, -12, -86], yaw: 3.6, pitch: 0.55, weather: "ebb", at: 16 },
   },
   movers: [ship, ...blades],
   surfaces: { ...SHIP_SURFACES, ...NURSERY_SURFACES },
