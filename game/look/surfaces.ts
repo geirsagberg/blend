@@ -125,7 +125,7 @@ export const COMMON: Record<string, Surface> = {
   wood: { map: "wood", tile: 1.6, color: "#5b4636", rough: 0.75 },
   trunk: { map: "wood", tile: 0.9, color: "#4a4038", rough: 0.92 },
   turf: { color: "#5b6a2a", rough: 0.9 },
-  straw: { color: "#7b7036", rough: 0.94 },
+  straw: { color: "#7b7036", rough: 0.94, kind: "grass" },
   pine: { ...leaf, color: "#43552f" },
   leaf: { ...leaf, color: "#66773a" },
   /** Foliage seen from afar, in billows. */

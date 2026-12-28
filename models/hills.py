@@ -55,18 +55,25 @@ def bough(part, root, center, size, mat, seed):
 
 
 def undergrowth():
+    """A tuft of long grass: fine blades that arch outwards, and a few stems that carry ears."""
     part = Part("undergrowth")
     rng = random.Random(32)
-    for i in range(24):
-        a = i * 2.4
+    for i in range(30):
+        a, stem = i * 2.4 + rng.uniform(-0.4, 0.4), i % 8 == 3
         out = Vector((math.cos(a), math.sin(a), 0))
-        width = Vector((-out.y, out.x, 0)) * rng.uniform(0.005, 0.016)
-        foot = out * rng.uniform(0, 0.085)
+        width = Vector((-out.y, out.x, 0)) * (0.003 if stem else rng.uniform(0.004, 0.009))
+        foot = out * rng.uniform(0, 0.07)
         foot.z = -0.05
-        high = rng.uniform(0.12, 0.38)
-        knee = foot + out * 0.04 + Vector((0, 0, high * 0.7))
-        tip = foot + out * rng.uniform(0.08, 0.23) + Vector((0, 0, high))
-        part.add([foot - width, foot + width, knee + width * 0.62, knee - width * 0.62, tip], [(0, 1, 2, 3), (3, 2, 4)], "canopy_dry")
+        high = rng.uniform(0.36, 0.46) if stem else rng.uniform(0.1, 0.33)
+        reach = high * (rng.uniform(0.2, 0.35) if stem else rng.uniform(0.35, 0.95))
+        knee = foot + out * reach * 0.36 + Vector((0, 0, high * (0.78 if stem else 0.72)))
+        tip = foot + out * reach + Vector((0, 0, high))
+        at = knee + width * 0.8, knee - width * 0.8
+        uvs = [(i + 0.1, 1), (i + 0.9, 1), (i + 0.9, 0.35), (i + 0.1, 0.35), (i + 0.5, 0)]
+        part.add([foot - width, foot + width, *at, tip], [(0, 1, 2, 3), (3, 2, 4)], "canopy_dry", uvs=uvs)
+        if stem:
+            ear, half = tip - knee, Vector((-out.y, out.x, 0)) * 0.011
+            part.add([knee, knee + ear * 0.45 + half, tip + ear * 0.25, knee + ear * 0.45 - half], [(0, 1, 2, 3)], "canopy_dry", uvs=[(i + 0.5, -0.1)] * 4)
     return part.build()
 
 
@@ -79,21 +86,27 @@ def turf():
         foot = Vector((math.cos(a) * out, math.sin(a) * out, -0.04))
         lean, high = rng.uniform(0, TAU), rng.uniform(0.05, 0.13) * (1 - out)
         tip = foot + Vector((math.cos(lean) * high * 0.6, math.sin(lean) * high * 0.6, 0.04 + high))
-        width = Vector((-math.sin(lean), math.cos(lean), 0)) * rng.uniform(0.007, 0.013)
-        part.add([foot - width, foot + width, tip], [(0, 1, 2)], "canopy")
+        width = Vector((-math.sin(lean), math.cos(lean), 0)) * rng.uniform(0.005, 0.01)
+        part.add([foot - width, foot + width, tip], [(0, 1, 2)], "canopy", uvs=[(i + 0.1, 1), (i + 0.9, 1), (i + 0.5, 0)])
     return part.build()
 
 
 def rosette():
+    """A low herb with broad leaves that arch out from the root, some of them old and flat on the ground."""
     part = Part("rosette")
-    for i in range(11):
-        a = i * 2.4
+    rng = random.Random(15)
+    for i in range(10):
+        a, long = i * 2.4 + rng.uniform(-0.3, 0.3), rng.uniform(0.13, 0.25)
+        rise = 0.35 + 0.09 * i
         d = Vector((math.cos(a), math.sin(a), 0))
-        width = Vector((-d.y, d.x, 0)) * (0.045 - i * 0.001)
-        root = Vector((0, 0, -0.025))
-        tip = d * (0.25 - i * 0.018) + Vector((0, 0, 0.09 + i * 0.02))
-        mid = tip * 0.55 + Vector((0, 0, 0.035))
-        part.add([root, mid - width, mid + Vector((0, 0, -0.02)), mid + width, tip], [(0, 1, 2), (0, 2, 3), (1, 4, 2), (2, 4, 3)], "leaf")
+        side = Vector((-d.y, d.x, 0)) * long * 0.21
+        spine = lambda t: d * long * t + Vector((0, 0, long * (rise * t * 1.5 - rise * 1.25 * t * t) - 0.02))
+        points, uvs = [spine(0.55)], [(i + 2.5, 0.45)]
+        for s in (1, -1):
+            for t, w in ((0, 0.12), (0.35, 0.7), (0.62, 1), (0.86, 0.6)) if s > 0 else ((1, 0), (0.86, 0.6), (0.62, 1), (0.35, 0.7)):
+                points.append(spine(t) + side * s * w + Vector((0, 0, long * 0.07 * w)))
+                uvs.append((i + 2.5 - s * 0.4 * w, 1 - t))
+        part.add(points, [(0, 1 + (k + 1) % 8, 1 + k) for k in range(8)], "leaf", True, uvs)
     return part.build()
 
 

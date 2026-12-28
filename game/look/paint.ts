@@ -632,6 +632,11 @@ ${LEAVES}  #ifndef NO_DISCARD
     glowColor = diffuseColor.rgb * uSunColor * vec3(1.18, 1., .38);
     glowing = .5 * max(0., -dot(worldFlat, uSun)) * (1. - .5 * rib43);
   }
+#elif KIND == 44 // One blade of grass. A tuft is green or dry as a whole, and dries from the tips. Ears lie above 1.
+  float blade44 = hash(vec3(floor(vCloth.x), 9., vOne)), age44 = clamp(vOne * .7 + blade44 * .5 - .1, 0., 1.), up44 = min(vCloth.y, 1.);
+  vec3 dry44 = mix(vec3(1.05, .86, .62), vec3(1.5, 1.32, 1.05), blade44), green44 = mix(vec3(.34, .55, .3), vec3(.62, .86, .42), blade44);
+  diffuseColor.rgb *= mix(green44, dry44, smoothstep(.25, .8, age44 + .45 * up44 - .15)) * mix(.42, 1.08, smoothstep(0., .8, up44));
+  if (vCloth.y > 1.02) diffuseColor.rgb *= vec3(.82, .66, .5);
 #elif KIND == 9 // into a workshop: a row of lamps, columns and flywheels in warm haze
   vec3 to9 = normalize(cameraPosition - vWorld);
   vec2 slant9 = vec2(abs(flatN.x) > abs(flatN.z) ? to9.z : to9.x, to9.y) / max(.3, abs(dot(to9, flatN)));
@@ -1402,7 +1407,9 @@ export function texture(name: string, colors: boolean) {
 }
 export const texturesLoaded = () => Promise.all(loading);
 
-const KINDS = { room: 1, facade: 2, petal: 3, pitch: 4, harlequin: 6, leaf: 7, pool: 8, hall: 9, net: 10, mark: 11, stucco: 12, blocks: 13, parlor: 14, sand: 15, lamplit: 16, swell: 17, wet: 18, citrusLeaf: 19, amberGlass: 19, slope: 20, canopy: 21, house: 25, slates: 26, paved: 27, formed: 28, wires: 29, sea: 30, baked: 31, coach: 32, cells: 33, canvas: 34, stones: 35, earth: 36, rill: 37, felt: 38, deck: 39, thicket: 40, leads: 41, rooflight: 42, blade: 43 };
+const KINDS = { room: 1, facade: 2, petal: 3, pitch: 4, harlequin: 6, leaf: 7, pool: 8, hall: 9, net: 10, mark: 11, stucco: 12, blocks: 13, parlor: 14, sand: 15, lamplit: 16, swell: 17, wet: 18, citrusLeaf: 19, amberGlass: 19, slope: 20, canopy: 21, house: 25, slates: 26, paved: 27, formed: 28, wires: 29, sea: 30, baked: 31, coach: 32, cells: 33, canvas: 34, stones: 35, earth: 36, rill: 37, felt: 38, deck: 39, thicket: 40, leads: 41, rooflight: 42, blade: 43, grass: 44 };
+/** The kinds that read the texture coordinates of the model. */
+const LAID_OUT = new Set<string>(["baked", "harlequin", "petal", "leaf", "hall", "mark", "lamplit", "slope", "parlor", "wet", "swell", "citrusLeaf", "amberGlass", "leads", "felt", "rooflight", "blade", "grass"]);
 /** Kinds that are drawn after the rest: those with holes, and the hillsides, which the city and the woods hide most of. */
 const LATE = new Set(["leaf", "net", "wires", "mark", "swell", "sea", "canopy", "slope", "rill"]);
 /** Pom's face is glazed, though the model calls it cream like cloth. */
@@ -1555,7 +1562,7 @@ export function paint(name: string, options: Options = {}) {
     ...(rust && { RUSTS: "" }),
     ...(map && ["ashlar", "boards", "brick", "concrete", "render", "peeling", "slabs", "paving"].includes(map) && { MASONRY: "" }),
     ...(map === "cliff" && { ROCKY: "" }),
-    ...((name === "glazed" || kind === "baked" || kind === "harlequin" || kind === "petal" || kind === "leaf" || kind === "hall" || kind === "mark" || kind === "lamplit" || kind === "slope" || kind === "parlor" || kind === "wet" || kind === "swell" || kind === "citrusLeaf" || kind === "amberGlass" || kind === "leads" || kind === "felt" || kind === "rooflight" || kind === "blade" || laid) && { USE_UV_: "" }),
+    ...((name === "glazed" || (kind && LAID_OUT.has(kind)) || laid) && { USE_UV_: "" }),
     ...((options.held || options.rides || options.flaps || options.own || options.bones) && { OWN_SPACE: "" }),
     ...(kind === "amberGlass" && { GLASS: "" }),
     ...(options.held && { HELD: "" }),
