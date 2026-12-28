@@ -96,3 +96,42 @@ test("Every corner of every tunnel wing reaches the ground", async () => {
     expect(y).toBeLessThanOrEqual(overWeir ? ground(x, z) : groundAt(x, z));
   }
 });
+
+test("Every railway pier and its solid shaft face along the track", () => {
+  const bays = city.spots.get("rail-bay")!;
+  const feet = city.spots.get("rail-foot")!;
+  expect(feet.length).toBeGreaterThan(0);
+  for (const foot of feet) {
+    const base = new Vector3().setFromMatrixPosition(foot);
+    const here = (p: Vector3) => Math.hypot(p.x - base.x, p.z - base.z) < 0.03;
+    const bay = bays.find((m) => here(new Vector3(0, 0, 3).applyMatrix4(m)))!;
+    const across = new Vector3().setFromMatrixColumn(bay, 0);
+    expect(new Vector3().setFromMatrixColumn(foot, 0).dot(across)).toBeCloseTo(1, 6);
+    const shaft = solids.find(({ center, surface, half }) => here(center) && surface === "boards" && Math.abs(half.x - 1) < 0.01)!;
+    expect(new Vector3(1, 0, 0).applyQuaternion(shaft.turn).dot(across)).toBeCloseTo(1, 6);
+  }
+});
+
+test("The whole foot of every arch rib goes into the ledge of a corbel from above", () => {
+  const ledges = solids.filter(({ surface, half }) => surface === "boards" && half.x > 1.5 && half.y < 1);
+  /** The underside of a rib, `z` along the arch. */
+  const under = (z: number) => -3.55 - 7.6 * (z / 14.4) ** 2;
+  const loose: string[] = [];
+  for (const arch of city.spots.get("viaduct-arch")!) for (const s of [-1, 1]) for (const x of [-1.49, -1.01, 1.01, 1.49]) {
+    const from = (ledge: Box, y: number, z: number) => new Vector3(x, y, s * z).applyMatrix4(arch).sub(ledge.center).applyQuaternion(ledge.turn.clone().invert());
+    const holds = ledges.some((ledge) => {
+      const { half } = ledge;
+      const [low, high] = [under(14.4), under(14.4) + 0.52].map((y) => from(ledge, y, 14.4));
+      if (low.y < -half.y || high.y > half.y) return false;
+      // Follow the rib out until it is clear of the ledge.
+      for (let z = 14.4; z > 12; z -= 0.05) {
+        const at = from(ledge, under(z), z);
+        if (at.y > half.y) return true;
+        if (Math.abs(at.x) > half.x || Math.abs(at.z) > half.z) return false;
+      }
+      return false;
+    });
+    if (!holds) loose.push(`${new Vector3(x, -10.8, s * 14.4).applyMatrix4(arch).toArray().map(Math.round)}`);
+  }
+  expect(loose).toEqual([]);
+});

@@ -1,7 +1,7 @@
 // Lays out the city around the route as plain data: terraces on tall piers, brick streets and steam mains
 // below. The hills on both sides are in `hills.ts`. Everything stands on something: `floorAt` finds what is under a pier. What is laid out here is both
 // drawn and solid, so nothing can look firm and give way. No rendering here.
-import { Box2, type Box3, MathUtils, Matrix4, Quaternion, Vector2, Vector3 } from "three";
+import { Box2, Box3, MathUtils, Matrix4, Quaternion, Vector2, Vector3 } from "three";
 import { FLOAT_SHAPES, layOutFloats } from "./floats";
 import { HILL_SHAPES, groundAt, layOutHills } from "./hills";
 import { overlap } from "../movement/overlap";
@@ -137,13 +137,15 @@ function createTools() {
       const at = new Vector3(x - center.x, 0, z - center.z).applyQuaternion(turn.clone().invert());
       return Math.abs(at.x) < half.x && Math.abs(at.z) < half.z && top < under - 1 ? Math.max(best, top) : best;
     }, z < QUAY ? WATER - 8 : GROUND);
-  const pier = (surface: string, x: number, top: number, z: number, width: number) => {
+  const pier = (surface: string, x: number, top: number, z: number, width: number, turn = 0) => {
     const foot = floorAt(x, z, top);
-    build(surface, boxAt(x, top, z, width, top - foot, width), boxAt(x, foot + 0.5, z, width + 0.9, 0.5, width + 0.9));
+    const base = matrixAt({ x, y: foot, z, turn });
+    const height = top - foot;
+    build(surface, part(surface, 0, height / 2, 0, width, height, width)(base), part(surface, 0, 0.25, 0, width + 0.9, 0.5, width + 0.9)(base));
     // Water drips from the deck over a pier and runs down one or two of its sides, longest below a corner.
     const drip = random(Math.round(x * 71 + z * 193));
     if (surface === "boards") for (let side = 0; side < 4; side++) {
-      const a = (side * Math.PI) / 2, wide = 0.5 + drip() * 0.6, long = Math.min((top - foot) * 0.6, 3 + drip() * 6), s = (drip() < 0.5 ? -1 : 1) * (width / 2 - wide / 2 - 0.05);
+      const a = turn + (side * Math.PI) / 2, wide = 0.5 + drip() * 0.6, long = Math.min((top - foot) * 0.6, 3 + drip() * 6), s = (drip() < 0.5 ? -1 : 1) * (width / 2 - wide / 2 - 0.05);
       if (drip() < 0.6) mark(RUNOFF, x + Math.sin(a) * width / 2 + Math.cos(a) * s, top - long / 2, z + Math.cos(a) * width / 2 - Math.sin(a) * s, wide, long, a);
     }
     return foot;
@@ -589,6 +591,8 @@ function layOut() {
   /** The bed of the railway along a row of spots 6 m apart, and what holds it up. */
   const layRails = (track: { at: Vector3; next: Vector3 }[]) => {
     const arched = new Set<number>();
+    const corbels = new Map<number, Box3>();
+    const pierTurn = ({ at, next }: (typeof track)[number]) => Math.atan2(at.x - next.x, at.z - next.z);
     const laid = track.map(({ at }) => placeAt(at.x, at.z)?.laysRails?.(at));
     track.forEach(({ at, next }, i) => {
       const m = new Matrix4().lookAt(next, at, new Vector3(0, 1, 0)).multiply(new Matrix4().makeRotationY(Math.PI));
@@ -598,38 +602,40 @@ function layOut() {
       place("rail-walk", m);
       if (i % 15 === 4) place("rail-signal", m);
       if (i % 5) return;
-      tools.solid.push(boxAt(at.x, at.y - 1.75, at.z, 3.6, 0.9, 3.6, "concrete"));
+      const turn = pierTurn(track[i]);
+      const top = matrixAt({ ...at, turn });
+      tools.solid.push(part("concrete", 0, -2.2, 0, 3.6, 0.9, 3.6)(top));
       // Soot and oily water drop from the line onto the cap first, and run over its edge.
-      trim("rail_cap", boxAt(at.x, at.y - 2.1, at.z, 3.6, 0.55, 3.6), boxAt(at.x, at.y - 2.05, at.z, 3.68, 0.14, 3.68));
+      trim("rail_cap", part("rail_cap", 0, -2.375, 0, 3.6, 0.55, 3.6)(top), part("rail_cap", 0, -2.12, 0, 3.68, 0.14, 3.68)(top));
+      const stain = (cell: number, x: number, y: number, z: number, wide: number, high: number, side = 0) => {
+        const spot = new Vector3(x, y, z).applyMatrix4(top);
+        mark(cell, spot.x, spot.y, spot.z, wide, high, turn + side);
+      };
       const spill = random(Math.round(at.x * 43 + at.z * 97));
       for (let side = 0; side < 4; side++) {
-        const a = (side * Math.PI) / 2, long = 1.6 + spill() * 2.6;
+        const a = turn + (side * Math.PI) / 2, long = 1.6 + spill() * 2.6;
         const offset = (spill() - .5) * 1.1, wide = 1.4 + spill() * .96;
         mark(SOOT, at.x + Math.sin(a) * 1.8 + Math.cos(a) * offset, at.y - 2.42, at.z + Math.cos(a) * 1.8 - Math.sin(a) * offset, wide, .46, a);
         mark(SOOT, at.x + Math.sin(a), at.y - 2.05 - long / 2, at.z + Math.cos(a), 1.08 + spill() * .56, long, a);
       }
-      const across = new Vector3(at.z - next.z, 0, next.x - at.x).normalize();
       for (const side of [-1, 1]) {
-        const seat = at.clone().addScaledVector(across, side * 1.1);
-        trim("steel", boxAt(seat.x, at.y - 1.88, seat.z, 0.68, 0.18, 0.68));
-        // The iron seat rusts, and the cap shows it on the side that is nearest.
-        const flat = Math.abs(across.x) > Math.abs(across.z), way = Math.sign(side * (flat ? across.x : across.z));
-        mark(RUST, flat ? at.x + way * 1.8 : seat.x, at.y - 2.42, flat ? seat.z : at.z + way * 1.8, 0.8, 0.52, flat ? way * Math.PI / 2 : way > 0 ? 0 : Math.PI);
+        trim("steel", part("steel", side * 1.1, -1.97, 0, 0.68, 0.18, 0.68)(top));
+        stain(RUST, side * 1.8, -2.42, 0, 0.8, 0.52, side * Math.PI / 2);
       }
-      const foot = pier("boards", at.x, at.y - 2.5, at.z, 2);
-      put("rail-foot", { x: at.x, y: foot, z: at.z });
+      const foot = pier("boards", at.x, at.y - 2.5, at.z, 2, turn);
+      put("rail-foot", { x: at.x, y: foot, z: at.z, turn });
       const weep = random(Math.round(at.x * 37 + at.z * 59));
       for (let y = foot + 3.2; y < at.y - 2.7; y += 3.2) {
-        trim("concrete_dark", boxAt(at.x, y, at.z, 2.025, 0.045, 2.025));
+        trim("concrete_dark", part("concrete_dark", 0, y - at.y - 0.0225, 0, 2.025, 0.045, 2.025)(top));
         // Lime weeps from a joint that was cast badly.
         if (weep() > 0.45) continue;
-        const a = Math.floor(weep() * 4) * Math.PI / 2, wide = 0.6 + weep() * 0.8, s = (weep() - 0.5) * (2 - wide), long = 0.6 + weep() * 0.9;
+        const a = turn + Math.floor(weep() * 4) * Math.PI / 2, wide = 0.6 + weep() * 0.8, s = (weep() - 0.5) * (2 - wide), long = 0.6 + weep() * 0.9;
         mark(SALTS, at.x + Math.sin(a) * 1.005 + Math.cos(a) * s, y - long / 2, at.z + Math.cos(a) * 1.005 - Math.sin(a) * s, wide, long, a);
       }
-      trim("steel", boxAt(at.x - 0.67, at.y - 2.36, at.z + 1.47, 0.21, 0.15, 0.99));
-      mark(RUNOFF, at.x - 0.67, at.y - 4.05, at.z + 1, 0.56, 2.8);
-      if (i % 3 === 0) mark([THREE, TWELVE, SEVEN][(i / 5) % 3], at.x, at.y - 5.4, at.z + 1, 1.2, 1.1);
-      mark(RUST, at.x + 0.4, at.y - 4.1, at.z + 1, 0.5, 1.4);
+      trim("steel", part("steel", -0.67, -2.435, 1.47, 0.21, 0.15, 0.99)(top));
+      stain(RUNOFF, -0.67, -4.05, 1, 0.56, 2.8);
+      if (i % 3 === 0) stain([THREE, TWELVE, SEVEN][(i / 5) % 3], 0, -5.4, 1, 1.2, 1.1);
+      stain(RUST, 0.4, -4.1, 1, 0.5, 1.4);
       // High up and where it runs straight, the line is a viaduct.
       const span = track[i + 5];
       if (!span) return;
@@ -639,7 +645,25 @@ function layOut() {
       for (let k = 0; k < 5; k++) arched.add(i + k);
       const arch = new Matrix4().lookAt(span.at, at, new Vector3(0, 1, 0)).multiply(new Matrix4().makeRotationY(Math.PI));
       place("viaduct-arch", arch.scale(new Vector3(1, 1, at.distanceTo(span.at) / 30)).setPosition(middle));
+      // On a slope an arch leans past the shaft at one end. The corbel has to reach as far out as the ribs go into it.
+      for (const [end, s] of [[i, 1], [i + 5, -1]]) {
+        const local = matrixAt({ ...track[end].at, turn: pierTurn(track[end]) }).invert().multiply(arch);
+        const seat = corbels.get(end) ?? new Box3();
+        for (const x of [-1.6, 1.6]) for (const [y, z] of [[-10.6, 13.6], [-10.6, 14.5], [-11.2, 14.5]]) seat.expandByPoint(new Vector3(x, y, s * z).applyMatrix4(local));
+        corbels.set(end, seat);
+      }
     });
+    // The arches stand on a corbel cast with the shaft: a ledge, and two steps that narrow into it.
+    for (const [i, { min, max }] of corbels) {
+      const top = matrixAt({ ...track[i].at, turn: pierTurn(track[i]) });
+      const ledge = max.y - min.y + 0.2;
+      const step = Math.max(0.6, (Math.max(max.z, -min.z) - 1) * 0.45);
+      build("boards", ...[1, 0.64, 0.28].map((out, k) => {
+        const [left, right, back, front] = [min.x, max.x, min.z, max.z].map((edge, n) => (n % 2 ? 1 : -1) * (1 + Math.max(0.15, (n % 2 ? edge : -edge) - 1) * out));
+        const high = k ? step : ledge, over = k ? ledge + (k - 1) * step : 0;
+        return part("boards", (left + right) / 2, max.y - over - high / 2, (back + front) / 2, right - left, high, front - back)(top);
+      }));
+    }
 
     // Pom can hold on under both sides of the line, from pier to pier. Under an arch the holds follow the rib.
     for (let i = 0; i + 5 <= track.length; i += 5)
