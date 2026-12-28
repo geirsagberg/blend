@@ -1,5 +1,6 @@
+import { materials } from "./materials"
 import * as T from "three/webgpu"
-import { atan, cameraPosition, clamp, dot, float, mix, pass, positionLocal, texture, vec2, vec3, vec4, uniform } from "three/tsl"
+import { atan, clamp, dot, float, mix, pass, positionLocal, texture, vec2, vec3, vec4, uniform } from "three/tsl"
 import { HDRLoader } from "three/addons/loaders/HDRLoader.js"
 import { ssgi } from "three/addons/tsl/display/SSGINode.js"
 import { bloom } from "three/addons/tsl/display/BloomNode.js"
@@ -24,10 +25,10 @@ sky.mapping=T.EquirectangularReflectionMapping
 scene.environment=sky
 scene.environmentIntensity=.19
 scene.environmentRotation.y=2.6
-const direction=new V(-.63,.121,-1).normalize()
+const direction=new V(-.63,.20,-1).normalize()
 const ray=positionLocal.normalize()
 const delta=float(1).sub(dot(ray,vec3(direction))).max(0)
-const clouds=texture(sky,vec2(atan(ray.x,ray.z.negate()).mul(.15915).add(.69),ray.y.mul(.84).add(.486))).rgb
+const clouds=texture(sky,vec2(atan(ray.x,ray.z.negate()).mul(.15915).add(.716),ray.y.mul(.84).add(.502))).rgb
 const warm=mix(vec3(.38,.29,.59),vec3(1,.45,.19),clamp(float(1).sub(ray.y.mul(6.5))))
 const radiance=clouds.pow(1.25).mul(warm).mul(.32)
 scene.backgroundNode=radiance.add(vec3(1,.52,.14).mul(float(.003).div(delta.add(.002))))
@@ -39,12 +40,13 @@ Object.assign(sun.shadow.camera,{left:-6,right:6,bottom:-6,top:6,near:.1,far:36}
 sun.shadow.normalBias=.004
 sun.shadow.bias=-.00008
 sun.shadow.radius=2
-const lantern=new T.PointLight(0xffac4f,1.45,3)
+const lantern=new T.PointLight(0xffac4f,1.08,3)
 lantern.position.set(...lamp)
 const stairLight=new T.PointLight(0xffab50,.58,2)
 stairLight.position.set(0,-1.06,-4.31)
 scene.add(sun,lantern,stairLight,new T.HemisphereLight(0xadb8ff,0xffba92,.57))
-landing()
+const palette=await materials()
+landing(palette)
 city()
 
 const beauty=pass(scene,camera)
@@ -67,8 +69,8 @@ const image=texture(sum.texture)
 const output=new T.RenderPipeline(renderer, image.add(bloom(image,.22,.65,1.25)))
 function pose(view:string,t:number) {
   camera.fov=52
-  camera.position.set(.68,2.06,4.75)
-  camera.rotation.set(-.139,.119,0,"YXZ")
+  camera.position.set(.29,2.21,4.93)
+  camera.rotation.set(-.159,.055,0,"YXZ")
   if(view==="door") {
     camera.fov=73
     camera.position.set(1.83,1.22,1.25)
@@ -98,7 +100,7 @@ function draw(view:string,t=0,samples=1) {
   weight.value=1/samples
   for(let i=1;i<=samples;i++){
     camera.setViewOffset(width,height,halton(i,2)-.5,halton(i,3)-.5,width,height)
-    const a=i*2.4,r=.009*Math.sqrt((i-1)/samples)
+    const a=i*2.4,r=.014*Math.sqrt((i-1)/samples)
     sun.position.copy(direction).add(new V(Math.cos(a)*r,Math.sin(a)*r,0)).multiplyScalar(16)
     renderer.setRenderTarget(sum)
     renderer.autoClear=i===1
