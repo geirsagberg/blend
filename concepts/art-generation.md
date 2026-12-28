@@ -2,7 +2,19 @@
 
 How to choose Leonardo.Ai image and video models when making concept art, textures, turnarounds, or animation and modeling references for Blend. Read [the art bible](art-bible.md) first for what the paintings must look like.
 
-## Repainting an existing scene
+## Repainting a place so that it fits the game
+
+The painting sets the fidelity the game is built towards. The game only decides where things stand, how large they are and how they connect.
+
+1. **Capture the gray model** from the painting's spot, without colors or textures. A game picture as a reference brings its simple trees and surfaces along.
+2. **Paint with Nano Banana 3** (`google/gemini-nano-banana-3`, complexity HIGH, 2720 × 1530, 64 credits). Image 1 is the gray model, for layout only. Image 2 is the old painting, for detail, light and style. Say that plants and surfaces in image 1 are placeholders. Name real species and materials.
+3. **Paint the next view of the place** with the finished view as a third reference, so that the two agree.
+4. **Fix single faults in enlarged crops** and paste them back. An edit of the whole picture changes other things too, so compare it with its source.
+5. **Check at full size.** Lay the painting over the gray model at half opacity. Then compare crops of trees, near plants, walls, a window and the distant city with the old painting. None may be poorer.
+
+On Hillside Homes, Seedream 5.5 with the same two references kept the old painting's layout. From a picture with the right layout it kept the low fidelity as well. GPT Image 2.6 Sunburst was richer but busier and flatter, at 127 credits.
+
+## Repainting a scene whose layout is right
 
 In the [four-scene comparison](https://geirsagberg.github.io/blend/compare/), judge the light at full size and the surface up close. Keep the originals’ deep contrast. Remove the rough grain that covers everything equally, but keep wear where rain, feet and hands leave it.
 

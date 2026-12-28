@@ -4,7 +4,8 @@ What is in progress, what comes next and what is waiting. Check Git and the runn
 
 ## In progress
 
-- **Repaint the city.** All current place paintings, the ten core paintings and Crosswind. Use Leonardo only. Compare each view with the game at scale, keep the stronger design and correct the geometry in both. Start with the two views of Hillside Homes. Geir on the first pair: “this repaint keeps the low fidelity of the game; blobby trees etc. Concept art should be the absolute wanted high fidelity”. The game decides only layout and scale.
+- **Repaint the city.** All current place paintings, the ten core paintings and Crosswind, one place at a time. Show Geir each place before the next. Follow [the method](art-generation.md#repainting-a-place-so-that-it-fits-the-game), use Leonardo only, and correct the geometry in the game too. Hillside Homes is approved and gets its last corrections.
+- **What can WebGPU save?** A proof of concept measures culling on the graphics card and parallax in brick and setts. Geir’s bar for a port is 1 ms.
 
 ## Next
 
