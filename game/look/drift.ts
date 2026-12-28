@@ -120,12 +120,14 @@ in float vAcross, vUp, vDeep, vRadius, vRolls; flat in float vOne; in vec3 vAt, 
 /** Round billows with creases between them. */
 float billows(vec3 p) { return abs(noise(p) * 2. - 1.) * 1.1 + abs(noise(p * 2.3 + 11.) * 2. - 1.) * .5; }
 void main() {
-  vec3 p = vec3(vAcross * 1.25 + vOne * 40., vRolls * 1.25 - uTime * (.7 + .5 * vOne), vOne * 90. + uTime * .16);
+  // Billows overtake each other, so they never stack in rings.
+  float rolls = vRolls * 1.05 - uTime * (.7 + .5 * vOne), warp = noise(vec3(vAcross * .9 + vOne * 20., rolls * .6, uTime * .1)) - .5;
+  vec3 p = vec3(vAcross * 1.7 + warp * 1.2 + vOne * 40., rolls + warp * 1.9 + vAcross * (vOne - .5) * 1.6, vOne * 90. + uTime * .16);
   // The whole column sways, more the higher it gets.
   float across = vAcross + (noise(vec3(vOne * 60., vRolls * .5 - uTime * .45, 4.)) - .5) * 1.1 * min(1., vUp * 2.5);
   float sphere = sqrt(max(0., 1. - across * across)), roll = billows(p);
   float body_ = 1. - across * across * 1.25 + (roll - .55) * mix(.7, 1.15, vUp) - .75 * smoothstep(.15, 1., vUp);
-  float a = smoothstep(0., mix(.5, 2.1, vUp), body_) * smoothstep(0., .02, vUp) * mix(.82, .55, vUp) * smoothstep(1., .7, vUp);
+  float a = smoothstep(0., mix(.5, 2.1, vUp), body_) * smoothstep(0., .02, vUp) * mix(.74, .46, vUp) * smoothstep(1., .7, vUp) * (.72 + .5 * roll);
   a *= smoothstep(1.2, 4.4, vDeep) * smoothstep(260., 170., vDeep);
   if (a < .004) discard;
   float thick = max(.3, vRadius * sphere);

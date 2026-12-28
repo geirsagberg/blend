@@ -111,7 +111,7 @@ void main() {
       if (body_ <= 0.) continue;
       // Wisps smaller than a step would turn into ripples.
       float rough = mix(smoothstep(.2, .8, noise(wisps(q)) * .55 + noise(q * vec3(.17, .36, .3) + vec3(-uTime * .1, -uTime * .3, 0.)) * .45), .5, smoothstep(7., 26., step_));
-      float d = max(0., (1. - height * height) * body_ - (1. - rough) * 1.25) * 2.2 * uSteam * .13;
+      float d = max(0., (1. - height * height) * body_ - (1. - rough) * 1.36) * 2.2 * uSteam * .13;
       if (d <= 0.) continue;
       float high = smoothstep(-1., 1., height);
       // Steam a few meters closer to the sun takes light from this spot, so every billow has a bright side and a dark one.
