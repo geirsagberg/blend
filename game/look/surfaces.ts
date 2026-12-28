@@ -124,7 +124,9 @@ export const COMMON: Record<string, Surface> = {
   door_gray: { map: "wood", tile: 0.9, color: "#897f70", rough: 0.72, stain: 0.4 },
   wood: { map: "wood", tile: 1.6, color: "#5b4636", rough: 0.75 },
   trunk: { map: "wood", tile: 0.9, color: "#4a4038", rough: 0.92 },
-  turf: { color: "#5b6a2a", rough: 0.9 },
+  turf: { color: "#66702f", rough: 0.9, kind: "grass" },
+  /** Matte, since all of its leaves are lit as if they lay flat. */
+  herb: { color: "#5d7626", rough: 0.9, kind: "blade" },
   straw: { color: "#7b7036", rough: 0.94, kind: "grass" },
   pine: { ...leaf, color: "#43552f" },
   leaf: { ...leaf, color: "#66773a" },

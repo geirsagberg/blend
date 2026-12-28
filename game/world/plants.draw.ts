@@ -1,5 +1,6 @@
 // Fine branches share the distant trees' roots. Ground cover grows on the triangles Pim sees.
 import * as THREE from "three";
+import { driftAt } from "../look/meadow";
 import { paint } from "../look/paint";
 import { thinned } from "./detail";
 import { overlap } from "../movement/overlap";
@@ -18,7 +19,7 @@ function clear(point: THREE.Vector3, obstacles: Box[]) {
 }
 
 /** How wide a square of ground cover is, and how far off the last of it shrinks to nothing (see COVER in `paint.ts`). */
-const PLOT = 5, COVER_REACH = 14, TURF_REACH = 9;
+const PLOT = 5, COVER_REACH = 17, TURF_REACH = 11;
 const KINDS = ["grass", "herbs", "stones", "turf"] as const;
 type Kind = (typeof KINDS)[number];
 type Plot = { room: THREE.Sphere; at: Record<Kind, Float32Array> };
@@ -62,23 +63,26 @@ function groundCover(world: THREE.Scene) {
       const obstacles = near(a.x, a.z, a.x, a.z, reach)
         .filter((i) => i < FIRST_CAR && solids[i].surface !== "hillside" && solids[i].surface !== "rock")
         .map((i) => solids[i]).filter((box) => overlap(box, a, reach, normal) > 0);
+      // Little grows in the shade of the woods.
+      const shade = terrain.getAttribute("uv").getY(index.getX(i)) * 2;
       const spot = () => {
         const u = Math.sqrt(roll()), v = roll() * u;
         point.copy(a).addScaledVector(b, u - v).addScaledVector(c, v);
-        return noise(point.x * 0.46, point.z * 0.29) * 0.65 + noise(point.x * 2, point.z * 2) * 0.35;
+        return driftAt(point.x, point.z) + 0.3 * (noise(point.x * 1.7, point.z * 1.7) - 0.5) - 0.3 * shade;
       };
-      for (let k = Math.floor(area * 2.6 + roll()); k > 0; k--) {
-        const patch = spot();
-        const rock = up.y < 0.69 || roll() < 0.04 + 0.38 * hollow ** 2 + Math.max(0, 0.82 - up.y);
-        const keep = roll() < (rock ? 0.41 : THREE.MathUtils.smoothstep(patch, 0.39, 0.69));
-        // Many small stones and few large ones.
-        const scale = rock ? 0.14 + 0.75 * roll() ** 5 : 0.42 + roll() ** 2 * 0.96;
+      for (let k = Math.floor(area * 5 + roll()); k > 0; k--) {
+        const drift = THREE.MathUtils.smoothstep(spot(), 0.4, 0.72);
+        const rock = up.y < 0.69 || roll() < 0.02 + 0.16 * hollow ** 2 + Math.max(0, 0.82 - up.y);
+        const keep = roll() < (rock ? 0.2 : 0.05 + 0.95 * drift);
+        // Many small stones and few large ones. Grass stands tallest in the middle of a drift.
+        const scale = rock ? 0.14 + 0.75 * roll() ** 5 : (0.5 + 0.65 * drift) * (0.75 + 0.5 * roll());
         const turn = roll() * 6.28;
-        if (keep && clear(point, obstacles)) found[rock ? "stones" : k % 5 ? "grass" : "herbs"].push(...matrixAt({ ...point, scale, turn }).elements);
+        if (keep && clear(point, obstacles)) found[rock ? "stones" : k % 11 ? "grass" : "herbs"].push(...matrixAt({ ...point, scale, turn }).elements);
       }
-      for (let k = Math.floor(area * 3 + roll()); k > 0; k--) {
-        const patch = spot() - 0.1 * hollow, [thick, turn] = [roll(), roll() * 6.28];
-        if (thick > THREE.MathUtils.smoothstep(patch, 0.27, 0.42) || !clear(point, obstacles)) continue;
+      for (let k = Math.floor(area * 6 + roll()); k > 0; k--) {
+        const drift = spot(), [thick, turn] = [roll(), roll() * 6.28];
+        // Tall grass hides the ground under it.
+        if (thick > THREE.MathUtils.smoothstep(drift, 0.05, 0.32) - 0.8 * THREE.MathUtils.smoothstep(drift, 0.5, 0.75) || !clear(point, obstacles)) continue;
         // Turf lies along the slope.
         lying.compose(point, tilt.setFromUnitVectors(sky, up).multiply(spin.setFromAxisAngle(sky, turn)), size.setScalar(0.8 + 0.6 * thick));
         found.turf.push(...lying.elements);
@@ -235,7 +239,7 @@ export async function drawPlants(world: THREE.Scene) {
     ...[...plantings].filter(([name]) => hillPlant.test(name)).map(([name, places]) => stand(name + "-near", places)),
     ...[...plantings].filter(([name]) => gardenPlant.test(name)).map(([name, places]) => stand(name, places)),
   ]);
-  const low = await Promise.all([lay("undergrowth", "grass", "straw"), lay("shale", "stones", "cliff"), lay("rosette", "herbs", "foliage")]);
+  const low = await Promise.all([lay("undergrowth", "grass", "straw"), lay("shale", "stones", "cliff"), lay("rosette", "herbs", "herb")]);
   const turf = await lay("turf", "turf", "turf", TURF_REACH);
   const center = new THREE.Vector3(Infinity, 0, 0);
   world.add(group);

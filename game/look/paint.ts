@@ -3,6 +3,7 @@
 import * as THREE from "three";
 import { AIR, LAMPS, noiseGrid } from "./air";
 import { WEAR } from "./wear";
+import { DRIFT } from "./meadow";
 import { FLOORS, ROOFS } from "./roofs";
 import { SEA } from "./sea";
 import { HOUSE_HEAD, HOUSE_VERTEX, HOUSE_WALL, FELT, LEADS, ROOFLIGHT, SLATES } from "./houses";
@@ -185,7 +186,7 @@ float insideHall(vec3 spot) {
   vec3 q = spot - uHall.xyz; float deep = -dot(q.xz, uHallOut.xy);
   return deep < uHallOut.w && q.y < uHall.w && abs(dot(q.xz, vec2(-uHallOut.y, uHallOut.x))) < uHallOut.z ? max(0., deep) : 0.;
 }
-${AIR}${ROOFS}${FLOORS}
+${AIR}${ROOFS}${FLOORS}${DRIFT}
 vec2 oct(vec3 n) { n /= abs(n.x) + abs(n.y) + abs(n.z); return n.z >= 0. ? n.xy : (1. - abs(n.yx)) * vec2(n.x >= 0. ? 1. : -1., n.y >= 0. ? 1. : -1.); }
 vec3 sides(vec3 n) { vec3 w = pow(abs(n), vec3(6.)); return w / (w.x + w.y + w.z); }
 vec3 threeSides(sampler2D t, vec3 p, vec3 w) {
@@ -872,7 +873,7 @@ ${LEAVES}  #ifndef NO_DISCARD
   #else
     vec2 land20 = vCloth;
   #endif
-  float far20 = step(.75, land20.y), steep20 = 1. - flatN.y + .28 * step(land20.y, -.5), broad20 = fbm(vSpot * .031 + 4.), tuft20 = noise(vSpot * vec3(.9, .5, .9)) * .6 + noise(vSpot * vec3(2.7, 1.2, 2.7)) * .4;
+  float drift20 = 0., far20 = step(.75, land20.y), steep20 = 1. - flatN.y + .28 * step(land20.y, -.5), broad20 = fbm(vSpot * .031 + 4.), tuft20 = noise(vSpot * vec3(.9, .5, .9)) * .6 + noise(vSpot * vec3(2.7, 1.2, 2.7)) * .4;
   float shore20 = smoothstep(-19., -25., vSpot.y + 5. * broad20) * step(vSpot.z, -470.);
   float rock20 = max(smoothstep(.30, .46, steep20 + (noise(vSpot * .2) - .5) * .4) * (1. - far20), shore20);
   vec3 stone20 = diffuseColor.rgb, green20 = vec3(0.);
@@ -884,15 +885,19 @@ ${LEAVES}  #ifndef NO_DISCARD
   if (far20 > .5) green20 = vec3(.045, .055, .028) * (.6 + 1.5 * smoothstep(.42, .6, fbm(vSpot * .02))); // on a far shore, woods are only a change of tone
   else if (rock20 < .99) {
     green20 = mix(vec3(.046, .056, .018), vec3(.115, .105, .042), smoothstep(.44, .68, broad20 + (tuft20 - .5) * .35)) * (.55 + .9 * tuft20);
-    green20 *= mix(1., .55, smoothstep(.56, .66, noise(vSpot * vec3(.42, .3, .42) + 21.))) * mix(1., .62, min(1., land20.y * 2.)); // low scrub, and shade under the trees
+    // Long grass bleaches in drifts, with short green turf between them.
+    drift20 = driftAt(vSpot.xz) + .3 * (tuft20 - .5) - .6 * max(0., land20.y);
+    green20 = mix(mix(green20, vec3(.070, .088, .024), .6), vec3(.150, .128, .045), smoothstep(.4, .75, drift20)) * (.62 + .76 * tuft20);
+    green20 *= mix(1., .62, min(1., land20.y * 2.)); // shade under the trees
   }
   diffuseColor.rgb = mix(green20, stone20, rock20) * mix(.35, 1.15, land20.x);
   bumpN = normalize(mix(flatN + (vec3(tuft20, 0., broad20) - .5) * .7 * (1. - far20), bumpN, rock20));
   float close20 = 1. - smoothstep(9., 32., length(vViewPosition));
   if (close20 > 0.) {
-    float grit = noise(vSpot * 94.), bed = noise(vSpot * 12.), moss = smoothstep(.47, .64, tuft20 + .24 * (bed - .5));
-    vec3 earth = mix(vec3(.108, .064, .034), vec3(.073, .108, .025), moss);
-    earth = mix(earth, vec3(.185, .153, .084), smoothstep(.64, .78, bed + .18 * (grit - .5)));
+    float grit = noise(vSpot * 94.), bed = noise(vSpot * 12.);
+    // Roots and old blades between the tufts, and bare earth where the turf has worn through.
+    vec3 thatch = mix(vec3(.088, .110, .030), vec3(.172, .142, .056), smoothstep(.4, .75, drift20 + .3 * (bed - .5)));
+    vec3 earth = mix(vec3(.108, .072, .042), thatch, smoothstep(.02, .24, drift20 + .5 * (bed - .5)));
     // Dry leaves settle under the trees, catching light along their midribs.
     for (int i = 0; i < 2; i++) {
       vec2 fallen = vSpot.xz * (i > 0 ? 12.7 : 8.1) + float(i) * 3.7;
@@ -904,9 +909,14 @@ ${LEAVES}  #ifndef NO_DISCARD
       vec3 dry = mix(vec3(.20, .105, .030), vec3(.060, .040, .022), smoothstep(.1, .75, fract(own * 91.))) * (blade.y > 0. ? 1.15 : .7) * (.8 + .4 * grit);
       earth = mix(earth * (1. - .4 * smoothstep(.46, .34, outline) * step(.86 - .56 * land20.y, fract(own * 7.))), dry, litter);
     }
-    vec3 soil = mix(earth * (.42 + 1.12 * grit), stone20 * (.86 + .28 * grit), rock20) * mix(.35, 1.15, land20.x);
+    vec3 soil = mix(earth * (.42 + 1.12 * grit), stone20 * (.86 + .28 * grit), rock20) * mix(.6, 1.15, land20.x);
     diffuseColor.rgb = mix(diffuseColor.rgb, soil, .74 * close20);
-    bumpN = normalize(bumpN + close20 * (vec3(bed, grit, noise(vSpot * 35.)) - .5) * .84);
+    // The ground lies in hummocks, darker in the dips between them. The screen tells which way they lean.
+    vec3 right20 = dFdx(vSpot), up20 = dFdy(vSpot), r120 = cross(up20, flatN), r220 = cross(flatN, right20);
+    float det20 = dot(right20, r120);
+    vec3 lean20 = sign(det20) * (dFdx(tuft20) * r120 + dFdy(tuft20) * r220) / max(abs(det20), 1e-7);
+    diffuseColor.rgb *= mix(1., .7 + .6 * tuft20, close20 * (1. - rock20));
+    bumpN = normalize(bumpN - close20 * (1. - rock20) * clamp(lean20 * .22, -.6, .6) + close20 * (vec3(bed, grit, tuft20) - .5) * .5);
   }
 #elif KIND == 21 // foliage seen from afar. Leaves gather in clumps with shade between them, and break up the edge.
   float clump21 = noise(vSpot * 1.15), spray21 = noise(vSpot * 3.1 + 5.), away21 = length(vViewPosition);
@@ -1123,7 +1133,11 @@ ${ROOFLIGHT}
 
 // Rain darkens, smooths, and stands in the low spots.
 #if KIND != 8 && KIND != 17 && KIND != 30
+  #if KIND == 44 || KIND == 43 && defined(COVER)
+  float level = 0.; // blades and leaves are lit as if they lay flat, but no water stands on them
+  #else
   float level = smoothstep(.75, .97, flatN.y);
+  #endif
   #ifdef HELD
     diffuseColor.rgb *= mix(1., .78, wetness); roughHere = mix(roughHere, roughHere * .55, wetness);
   #else

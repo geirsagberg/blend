@@ -78,15 +78,15 @@ def undergrowth():
 
 
 def turf():
-    """A mat of short grass, 70 cm across. Its blades lean every way, and stand lower towards its edge."""
+    """A mat of short grass, 80 cm across. Its blades lean every way, and stand lower towards its edge."""
     part = Part("turf")
     rng = random.Random(8)
-    for i in range(34):
-        a, out = i * 2.4, math.sqrt(rng.random()) * 0.36
+    for i in range(48):
+        a, out = i * 2.4, math.sqrt(rng.random()) * 0.42
         foot = Vector((math.cos(a) * out, math.sin(a) * out, -0.04))
-        lean, high = rng.uniform(0, TAU), rng.uniform(0.05, 0.13) * (1 - out)
+        lean, high = rng.uniform(0, TAU), rng.uniform(0.04, 0.12) * (1 - out)
         tip = foot + Vector((math.cos(lean) * high * 0.6, math.sin(lean) * high * 0.6, 0.04 + high))
-        width = Vector((-math.sin(lean), math.cos(lean), 0)) * rng.uniform(0.005, 0.01)
+        width = Vector((-math.sin(lean), math.cos(lean), 0)) * rng.uniform(0.004, 0.008)
         part.add([foot - width, foot + width, tip], [(0, 1, 2)], "canopy", uvs=[(i + 0.1, 1), (i + 0.9, 1), (i + 0.5, 0)])
     return part.build()
 
