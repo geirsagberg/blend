@@ -38,6 +38,14 @@ Before building something large, measure the most it could save, with its own co
 | Drawing things that share a shader one after another | 0.5–1 ms less script, at most 0.2 ms per frame |
 | Simpler models from closer by (`LEVELS` in `detail.ts`) | kept: weir 0.5 ms frozen, 0.2 live. It was 1.0 while trunks and other thin things lost half their triangles, but that left holes |
 
+## Concrete at Hillside Homes
+
+Keep the 1K scan with [generated grain](../textures/pack.py) for now. In the WebGPU landing, Geir found the 4K concrete noticeably better. Its worn patches and pits vary more across each slab. The grain brings out fine detail on the treads, but the paving still looks softer. The comparison held lighting, geometry and displacement fixed. The scans show different concrete, so we can’t tell how much of the difference comes from resolution.
+
+Blend’s two 1K maps and 512 × 512 grain tile total 334 kB as AVIF. The spike’s 4K color, normal and roughness maps total 32.8 MB as JPEG. That excludes displacement. We haven’t measured a 4K version packed as AVIF for Blend.
+
+The grain adds one texture read within 3.5 m. On the M4 Mac mini at 1600 × 900, the median change across 37 views was +0.14 ms per frame. Timings varied widely. The wide weir took about 16.7 ms with or without grain. The stair clip showed no obvious tiling or added shimmer.
+
 ## Startup on the M4 Mac mini
 
 These are median times in seconds from three cold Chromium loads per version at 1600×900. The production build ran over local HTTP. The game submits its first frame before it enables the start button. File requests overlap world building.

@@ -6,7 +6,6 @@ What is in progress, what comes next and what is waiting. Check Git and the runn
 
 - **Repaint the city.** All current place paintings, the ten core paintings and Crosswind, one place at a time. Show Geir each place before the next. Follow [the method](art-generation.md#repainting-a-place-so-that-it-fits-the-game), use Leonardo only, and correct the geometry in the game too. Hillside Homes is done.
 - **What can WebGPU save?** A proof of concept measures culling on the graphics card and parallax in brick and setts. Geir’s bar for a port is 1 ms.
-- **How far can a browser get towards AAA?** A spike apart from the game: the top landing of Hillside Homes in WebGPU, built from its new painting. Geir scores it.
 
 ## Next
 
@@ -40,6 +39,7 @@ What is in progress, what comes next and what is waiting. Check Git and the runn
 
 ## Good to know
 
+- The WebGPU landing spike is on `t3/spike-an-aaa-looking-landing-in-webgpu`. [Concrete comparison](performance.md#concrete-at-hillside-homes).
 - Slowest view: the weir, 15.3–16.1 ms live on the M4.
 - Reports from the game wait in `reports/` in the main folder and move to `reports/seen/` when picked up. `reports/batch/` belongs to the player. A scheduled task wakes the leading thread for them, so point it at the new thread when the lead changes.
 - After a pull that adds a file `serve.ts` imports, the play server can stay on the old code. Restart it if the game doesn’t load.
