@@ -211,6 +211,9 @@ function layOut(tools: Tools) {
   block("wood", boxAt(46.28, 13.9, -123.4, .8, .9, 2.78));
   block("girder", boxAt(33, 14.3, -128.4, .74, 1.3, 1.48), { ...boxAt(42.1, 14.3, -115.64, 1.48, 1.3, .74), turn: DIAGONAL });
   for (const [x, y, z, h] of [[32.2, 13, -130, .5], [43.52, 13, -116.7, .45], [36.3, 13, -138.5, .5], [50, .65, -140.58, .7], [50, -11.7, -115.39, .5], [46.33, GROUND, -138.65, .5]]) block("wood", boxAt(x, y + h, z, .75, h, .58));
+  // The mop bucket, the rinse tub with its stool, and the drying horse out on the floor.
+  block("wood", boxAt(36.75, FLOOR + .44, -134.2, .5, .44, .42), boxAt(44.3, FLOOR + .42, -133.9, .9, .42, .9), boxAt(43.55, FLOOR + .36, -133.3, .3, .36, .3),
+    { ...boxAt(42.9, FLOOR + 1.22, -127.6, 1.5, 1.22, .6), turn: new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), .35) });
   put("baths-hamper", { x: 44, y: FLOOR, z: -119.2, turn: -.83 });
   put("baths-hamper", { x: 36.7, y: FLOOR, z: -130.1, turn: .43 });
   mark(CITRUS, 45.26, 14.54, FRONT, .42, .51, -Math.PI / 2);

@@ -159,6 +159,18 @@ def paving():
     p = Part("wash_steps_paving")
     rng = Random(43)
     colors = ["wash_blue", "wash_deep", "wash_green", "wash_blue"]
+    kit.PALETTE.update(wash_worn="#6d8792", wash_patch="#7f7d74")
+    # Everyone walks from the gate at the back past the tubs to the loading bay, and from the stair to the sink. There the glaze is gone.
+    trails = [((41.8, 141), (39.6, 137.4), (36.4, 134.8), (36.3, 131.4), (38.2, 126.6), (38.4, 121.2)), ((46.6, 117.6), (44.9, 121), (44.7, 124.4), (41.6, 128.4), (36.6, 132))]
+
+    def trodden(x, y):
+        """How far a spot is from the nearest trail."""
+        near = 9
+        for trail in trails:
+            for (ax, ay), (bx, by) in zip(trail, trail[1:]):
+                t = min(1, max(0, ((x-ax)*(bx-ax) + (y-ay)*(by-ay)) / ((bx-ax)**2 + (by-ay)**2)))
+                near = min(near, hypot(x - ax - t*(bx-ax), y - ay - t*(by-ay)))
+        return near
     kit.PALETTE.update(dict.fromkeys(colors + ["wash_mend", "wash_grout"], "#456468"))
     border = [edge(0, 5.5), edge(SPAN, 5.5), (44.66, 115), (50.4, 115), (50.4, 116.7),
               (46.95, 116.7), (46.95, 141), (30.6, 141), (30.6, 126.5), FRONT]
@@ -168,6 +180,9 @@ def paving():
         row = cut(cut(border, 1, y + .007, 1), 1, y + .293, -1)
         for i in range(95, 168):
             x = i * .3
+            # The rain that falls in through the opening runs to a channel across the middle.
+            if j == 441 and 121 <= i < 155:
+                continue
             rim = cut(cut(row, 0, x + .007, 1), 0, x + .293, -1)
             if len(rim) < 3:
                 continue
@@ -176,7 +191,13 @@ def paving():
                 mat = "wash_deep" if (i+j) % 3 else "wash_mend"
             if (x - 36.3)**2 + (y - 130)**2 < rng.uniform(.1, .46) or (x - 43.4)**2 + (y - 118)**2 < rng.uniform(.1, .31):
                 mat = "wash_mend"
-            if len(rim) == 4 and rng.random() < .09:
+            worn = trodden(x + .15, y + .15)
+            if rng.random() < .85 * max(0, 1 - worn / .75):
+                mat = "wash_worn"
+            # Tiles that came loose were bedded in cement, or left out and filled.
+            if rng.random() < (.035 if worn < .9 else .012) or (i, j) in ((135, 428), (136, 428), (136, 429), (128, 453), (129, 453), (141, 446), (142, 446), (142, 447)):
+                mat = "wash_patch"
+            if len(rim) == 4 and rng.random() < (.16 if worn < .8 else .09):
                 a, b, c, d = rim
                 k = rng.uniform(.05, .24)
                 rim = [(a[0] + k*(b[0]-a[0]), a[1] + k*(b[1]-a[1])), b, c, d, (a[0]+.08*(d[0]-a[0]), a[1]+.08*(d[1]-a[1]))]
@@ -184,6 +205,13 @@ def paving():
             n = len(rim)
             p.add([(a, b, 12.9988) for a, b in rim] + [(a + (x+.15-a)*.06, b + (y+.15-b)*.06, z) for a, b in rim],
                   [tuple(range(n, 2*n))] + [(k, (k+1)%n, n+(k+1)%n, n+k) for k in range(n)], mat)
+    for k in range(8):
+        x = 36.3 + (k + .5) * 1.275
+        p.box((x, 132.45, 12.99), (1.25, .2, .012), "grating")
+        for s in (-1, 1):
+            p.box((x, 132.45 + s*.122, 12.99), (1.27, .034, .012), "brass")
+        for s in (-.55, .55):
+            p.tube([(x + s, 132.45 + .122, 12.99), (x + s, 132.45 + .122, 13.004)], .009, "iron", 6)
     # The gallery lip folds over the exposed edge.
     p.at(*FRONT, rz=TURN)
     for y, z, w, h, mat in ((-5.5, 12.93, .17, .14, "coping"), (-5.5, 12.22, .12, .18, "steel"), (-5.51, 12.56, .05, .07, "copper")):
@@ -340,11 +368,119 @@ def sink(p, rng):
             p.box((dx+.15, -.302, z+.04+i*.088), (.022, .007, .069), "livery")
 
 
+def dropped(p, rng, wide, long, mat, high=.09):
+    """A cloth that slid off onto the floor. It lies bunched, with folds that run across it and one corner turned over."""
+    n, m = 30, 22
+    a, b, c = (rng.uniform(0, tau) for _ in range(3))
+    verts, uvs = [], []
+    for j in range(m + 1):
+        for i in range(n + 1):
+            u, v = i/n*2 - 1, j/m*2 - 1
+            # The folds pull the cloth together, so its hems run in waves.
+            fold = sin(u*8 + 2.2*sin(v*1.7 + a) + b)
+            low = max(0, 1 - u*u*.55 - v*v*.45)
+            x = wide*(u*(.72 + .2*sin(v*2.3 + c)) + .07*cos(u*8 + 2.2*sin(v*1.7 + a) + b))
+            y = long*(v*(.86 + .13*sin(u*4 + a)) + .2*sin(u*2.2 + c) + .05*fold)
+            z = .007 + high*(.5 + .5*fold)**1.7*low + .3*high*max(0, sin(v*7 + u*2 + c))*low
+            if u + v > 1.25:
+                k = u + v - 1.25
+                x, y, z = x - 1.5*k*wide, y - 1.5*k*long, z + .02 + .03*k
+            verts.append((x, y, z))
+            uvs.append((u*wide, v*long))
+    p.add(verts, [(j*(n+1)+i, j*(n+1)+i+1, (j+1)*(n+1)+i+1, (j+1)*(n+1)+i) for j in range(m) for i in range(n)], mat, True, uvs)
+
+
+def bucket(p, r=.15, high=.3, water=True):
+    p.tube([(0, 0, h) for h in (0, .012, high - .02, high)], [r*.74, r*.76, r, r*1.02], "zinc", 20, caps=False)
+    p.tube([(0, 0, .004), (0, 0, .01)], r*.74, "zinc", 20)
+    for h in (.05, high*.62, high):
+        q = r*(.76 + .25*h/high)
+        p.tube([(q*cos(t*tau/20), q*sin(t*tau/20), h) for t in range(21)], .006, "zinc", 5, caps=False)
+    p.tube([(-r*1.04, 0, high - .03), (-r*.95, -.09, high - .012), (0, -r*1.25, high - .0), (r*.95, -.09, high - .012), (r*1.04, 0, high - .03)], .005, "iron", 5)
+    if water:
+        p.tube([(0, 0, high*.72), (0, 0, high*.725)], r*.93, "wash_water", 20)
+
+
+def middle(p, rng):
+    """What people leave where they wash, out on the open floor."""
+    # Whoever mops the floor has parked the bucket by the drain, with the mop in the wringer.
+    p.at(36.75, 134.2, 13, rz=.5)
+    p.box((0, 0, .1), (.5, .3, .025), "iron")
+    for x in (-.2, .2):
+        for y in (-.13, .13):
+            p.tube([(x, y - .012, .042), (x, y + .012, .042)], .042, "ink", 12)
+            p.box((x, y, .075), (.03, .03, .05), "iron")
+    p.at(36.75 - .1*cos(.5), 134.2 - .1*sin(.5), 13.11, rz=.5)
+    bucket(p, .16, .32)
+    p.at(36.75, 134.2, 13.11, rz=.5)
+    p.box((.12, 0, .3), (.2, .26, .02), "iron")
+    for y in (-.07, .07):
+        p.tube([(.03, y, .36), (.21, y, .36)], .034, "stall_pale", 10)
+    p.tube([(.12, 0, .3), (.12, 0, 0)], .016, "iron", 6)
+    p.tube([(.22, .09, .36), (.3, .09, .36), (.33, .09, .5)], .011, "iron", 6)
+    p.tube([(.1, 0, .34), (-.06, .05, 1.34)], .014, "wood", 8)
+    for k in range(22):
+        a, r = k*2.4, .012*k**.5
+        x, y = .1 + r*cos(a), r*sin(a)*.6
+        p.tube([(x*.98 + .002, y*.4, .42), (x, y, .3), (x + .02*cos(a), y*1.5, .13 + rng.uniform(0, .05))], .0085, "cream", 5)
+    # The rinse tub stands under the open sky with a washboard in it, a stool beside it and the soap within reach.
+    p.at(44.3, 133.9, 13, rz=.25)
+    staves = 20
+    for k in range(staves):
+        a, b = k*tau/staves, (k + .94)*tau/staves
+        verts = [(r*cos(t), r*sin(t), z) for z, r in ((0, .4), (.4, .46)) for t in (a, b)] + [(r*cos(t), r*sin(t), z) for z, r in ((0, .375), (.4, .435)) for t in (a, b)]
+        p.add(verts, [(0, 1, 3, 2), (5, 4, 6, 7), (2, 3, 7, 6), (1, 5, 7, 3), (4, 0, 2, 6)], "wood" if k % 6 else "stall_pale")
+    for z in (.07, .3):
+        r = .403 + .15*z
+        p.tube([(r*cos(t*tau/40), r*sin(t*tau/40), z) for t in range(41)], .009, "iron", 5, caps=False)
+    p.tube([(0, 0, .29), (0, 0, .295)], .42, "wash_water", 32)
+    p.blob((-.13, .06, .29), (.2, .16, .07), "cream", .5, 3, 2, 8, 14)
+    p.blob((.12, -.17, .285), (.13, .11, .05), "teal_cloth", .5, 3, 5, 8, 12)
+    on = lambda u, h: (.16 + .2*h, u*cos(.2) + .05, .14 + .62*h)
+    for u in (-.15, .15):
+        p.beam(on(u, 0), on(u, 1), .028, "wood")
+    for h in (.12, .74, .97):
+        p.beam(on(-.15, h), on(.15, h), .026, "wood")
+    for k in range(17):
+        p.tube([on(-.14, .16 + k*.034), on(.14, .16 + k*.034)], .0095, "zinc", 6)
+    p.box((-.42, -.2, .412), (.1, .16, .014), "stall_pale")
+    p.stone((-.42, -.2, .437), (.036, .05, .018), "cream", 7, 5, .02)
+    p.at(43.55, 133.3, 13, rz=.7)
+    p.tube([(0, 0, .33), (0, 0, .365)], [.15, .155], "wood", 18, smooth=False)
+    for k in range(3):
+        a = k*tau/3
+        p.tube([(.09*cos(a), .09*sin(a), .33), (.15*cos(a), .15*sin(a), 0)], .017, "wood", 7)
+    p.at(43.95, 134.75, 13, rz=1.9)
+    bucket(p, .14, .28)
+    # What has been rinsed dries in the sun on a folding horse. One cloth slid off on the way there.
+    p.at(42.9, 127.6, 13, rz=.35)
+    for x in (-.72, .72):
+        for s in (-1, 1):
+            p.beam((x, -s*.36, 0), (x + .03*s, s*.3, 1.22), .03, "stall_pale")
+        p.tube([(x - .03, 0, .6), (x + .03, 0, .6)], .012, "brass", 6)
+    for y, z in ((-.295, 1.2), (.295, 1.2), (-.2, 1.0), (.2, 1.0), (-.25, .24), (.25, .24)):
+        p.tube([(-.76, y, z), (.76, y, z)], .012, "stall_pale", 7)
+    for x0, x1, y, front, back, mat in ((-.68, -.12, -.295, .62, .5, "cream"), (-.02, .3, -.295, .44, .52, "teal_cloth"), (.36, .69, -.295, .58, .4, "linen"), (-.6, .1, .295, .52, .6, "linen"), (.2, .66, .295, .5, .38, "cream")):
+        draped(p, x0, x1, y, 1.214, front, back, mat, rng)
+    p.at(42.1, 129.6, 13, rz=.9)
+    dropped(p, rng, .42, .33, "cream")
+    p.at(40.1, 134.3, 13, rz=2.2)
+    dropped(p, rng, .24, .3, "teal_cloth", .06)
+    # A scrubbing brush lies where the scrubbing stopped.
+    p.at(39.55, 131.7, 13, rz=.6)
+    p.box((0, 0, .045), (.2, .07, .025), "wood", .92)
+    for x in range(9):
+        for y in range(3):
+            p.tube([(-.08 + x*.02, -.022 + y*.022, .035), (-.082 + x*.0205, -.025 + y*.025, .002)], .007, "rope", 4)
+    p.at()
+
+
 def laundry():
     p = Part("wash_steps_laundry")
     rng = Random(553)
     kit.PALETTE.update(wash_water="#78958b", wash_spout="#dfe9e6", stall_pale="#aa8e61")
     sink(p.at(46.28, 123.4, 13, rz=-pi/2), rng)
+    middle(p, Random(77))
     for i, y in enumerate((138.4, 136.2, 134, 131.8)):
         tub(p.at(34.2, y, 13), rng, i)
     p.at()

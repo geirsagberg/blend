@@ -12,6 +12,9 @@ export const surfaces: Record<string, Surface> = {
   wash_green: { ...tile, color: "#305f84" },
   wash_deep: { ...tile, color: "#1d3a5e" },
   wash_mend: { ...tile, color: "#577084" },
+  /** The glaze has been walked off, down to the clay. */
+  wash_worn: { ...tile, color: "#51707f", bump: .3 },
+  wash_patch: { map: "concrete", tile: .9, color: "#4b5053", rough: .9, bump: 1.4, soaked: .34 },
   wash_water: { map: "render", tile: .52, color: "#78958b", rough: .07, bump: .32, soaked: 1.3 },
   // Washed down more often than the mains of the street.
   wash_main: { map: "crackle", tile: .48, color: "#dcd6c8", rough: .3, bump: .23, stain: .35 },
