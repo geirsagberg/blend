@@ -129,6 +129,7 @@ export const baths: Place = {
     }),
     "baths-tap": [solid("stone", -0.48, 0.48, 0, 1.22, -0.31, 0), solid("stone", -0.62, 0.62, 0, 0.2, -1.15, -0.31)],
     "baths-clogs": [solid("wood", -0.85, 0.85, 0, 0.52, -0.35, 0)],
+    "baths-baskets": [solid("rope", -0.65, 0.47, 0, 0.42, -0.34, 0.27), solid("rope", 0.4, 0.86, 0, 0.72, -0.4, 0.08)],
     "baths-hamper": [solid("steel", -0.52, 0.52, 0, 0.95, -0.36, 0.36)],
     ...Object.fromEntries(["baths-lounger", "baths-lounger-blue"].map((name) => [name, [solid("wood", -0.36, 0.36, 0, 0.45, -0.66, 0.76)]])),
     "baths-pot": [solid("stone", -0.45, 0.45, 0, 1.16, -0.45, 0.45)],
@@ -272,6 +273,21 @@ export const baths: Place = {
     }
     for (const [x, n, turn] of [[-14.2, 21.6, 1.5], [14.9, 15.9, 1.62]] as const) put("baths-towels", { x: X + x, y: DECK, z: Z - n, turn });
     put("baths-hamper", { x: X - 14.4, y: DECK, z: Z - 18.2, turn: -0.3 });
+    for (const [x, n, turn] of [[-1, -0.24, 0], [6.4, 31.24, Math.PI]] as const) put("baths-buoy", { x: X + x, y: DECK + 1.1, z: Z - n, turn });
+
+    // The shops lay out their goods under their windows. What came in this morning stands beside them.
+    for (const [n, ware] of [[38.7, "bread"], [47.7, "fish"], [56.4, "citrus"], [63.9, "greens"], [74.2, "fish"]] as const) {
+      const top = 0.74;
+      build("joinery", boxAt(X - 7.35, STREET + top - 0.05, Z - n, 0.66, top - 0.05, 1.44));
+      build("zinc", boxAt(X - 7.35, STREET + top, Z - n, 0.78, 0.05, 1.6));
+      put(`market-street-ware-${ware}`, { x: X - 7.35, y: STREET + top, z: Z - n, turn: Math.PI / 2 });
+    }
+    for (const [x, n, turn] of [[-7.25, 36.5, 1.5], [-7.2, 45, 1.7], [-7.3, 59.75, 1.55]] as const) put("baths-baskets", { x: X + x, y: STREET, z: Z - n, turn });
+    for (const [x, n, turn] of [[-7.3, 54.6, 1.62], [-9.9, -16.8, 0.1]] as const) put("market-street-clutter-crates-food", { x: X + x, y: STREET, z: Z - n, turn });
+    put("fruit-crates", { x: X - 7.3, y: STREET, z: Z - 66.95, turn: 1.7 });
+    put("market-street-handcart", { x: X + 8.9, y: STREET, z: Z - 45.5, turn: 0.12 });
+    // People sit along the garden wall, across from the shops.
+    for (const n of [36.4, 51.6, 60.2, 72.4]) put("bench", { x: X + 10.85, y: STREET, z: Z - n, turn: -Math.PI / 2 });
     // The garden spills over both of its walls.
     for (const [x, y, wild] of [[14.75, 4.1, 0.75], [18.3, 8, 0.6]]) {
       for (let n = -39; n < -6.3; n += 1.35 + roll() * 0.6) {

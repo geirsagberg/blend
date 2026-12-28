@@ -242,15 +242,15 @@ vec3 throughPool(vec3 p, vec3 n, float wet) {
   vec2 at = p.xz + to.xz / to.y * max(under, 0.);
   vec2 edge = min(at - uPool.xy, uPool.zw - at);
   float inside = smoothstep(-.3 - .22 * under, .3 + .1 * under, min(edge.x, edge.y)) * smoothstep(0., .3, under);
-  // Far away the ripples blend together. Drawn sharp there, they would flicker.
-  float blur = max(.8, log2(distance(p, cameraPosition) * .22) + up_);
+  // Far away the ripples blend together. Drawn sharp there, they would flicker. On the ground, far below the glass, they have spread into a soft wash.
+  float blur = max(.8 + 1.4 * up_, log2(distance(p, cameraPosition) * .22) + 1.4 * up_);
   vec3 light = mix(vec3(.37, .335, .29), vec3(.27, .28, .26), up_) * smoothstep(-1.4, .1, n.y) * inside;
   #if KIND != 7
   if (inside > .01) {
     float gate = smoothstep(mix(.60, .36, up_), mix(.74, .84, up_), noise(vec3(at * .33, uTime * .035)) * .75 + noise(vec3(at * 1.1, uTime * .05 + 4.)) * .25);
     if (gate > 0.) {
-      float ripple = min(textureLod(uRipples, at / 6.5, blur).r, 3.);
-      light += mix(vec3(1., .43, .09) * 1.45, vec3(.30, .95, .72) * (1.6 + 4.2 * wet), up_) * (ripple * ripple + .12 * up_) * gate * inside;
+      float ripple = min(textureLod(uRipples, at / mix(6.5, 4.6, up_), blur).r, 3.);
+      light += mix(vec3(1., .43, .09) * 1.45, vec3(.92, .78, .43) * (.75 + 1.6 * wet), up_) * mix(ripple * ripple, .3 + 1.7 * ripple / (1. + .55 * ripple), up_) * gate * inside;
     }
   }
   // Beside the pool only stray glints get through.
@@ -1143,6 +1143,14 @@ ${ROOFLIGHT}
       puddle *= level;
     }
   #endif
+    #if KIND == 0
+    // Swimmers splash the stone around the pool. It dries from the outside in.
+    if (level > 0. && uPoolGlass.y > 0. && abs(vWorld.y - uPoolGlass.x - 3.05) < .08) {
+      vec2 far_ = max(max(uPool.xy + vec2(0., 1.25) - vWorld.xz, vWorld.xz - uPool.zw + vec2(0., 1.25)), 0.);
+      float splash_ = smoothstep(.12, -.1, max(far_.x, far_.y) - 2.7 * noise(vec3(vWorld.xz * 1.1, 5.)) + .55 + .5 * noise(vec3(vWorld.xz * 5., 7.)));
+      wetness = max(wetness, splash_ * .9); puddle = max(puddle, level * splash_ * smoothstep(.55, .7, noise(vec3(vWorld.xz * 2.1, 2.))));
+    }
+    #endif
     float damp = min(1., wetness) * mix(max(.55, min(1., uSoaked)), 1., level);
     diffuseColor.rgb *= mix(1., KIND == 31 ? .82 : .55, damp * (1. - metalHere) * step(KIND == 18 ? 0. : glowing, .01));
     roughHere = mix(roughHere, roughHere * (KIND == 31 ? .85 : .6), damp);

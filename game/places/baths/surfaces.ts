@@ -12,6 +12,8 @@ export const surfaces: Record<string, Surface> = {
   /** The heating main: curved plates under a silver glaze. */
   baths_glaze: { map: "render", tile: 1.7, color: "#a9acab", rough: 0.2, metal: 0.35, bump: 0.4 },
   seam: { color: "#4c4e4d", rough: 0.6 },
+  pool_tile: { map: "crackle", tile: 0.6, color: "#1d5f7c", rough: 0.22, bump: 0.3 },
+  pool_tile_white: { map: "crackle", tile: 0.6, color: "#b9bcb2", rough: 0.24, bump: 0.3 },
   baths_lamp: { color: "#ffa048", glow: 5 },
   stoneware: { map: "render", tile: 0.9, color: "#5d5449", rough: 0.3, bump: 1.2, stain: 0.6 },
   bloom: { ...leaf, bloom: true, color: "#d9d4c0" },

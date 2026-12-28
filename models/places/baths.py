@@ -18,7 +18,7 @@ GLASS, DECK = 7.9, 10.95
 ARCHES = [0, 6.2, 12.4, 18.6, 24.8, 31]
 CAP = 4.25
 
-kit.PALETTE |= {"capital": "#a39d92", "baths_glaze": "#c4c6c4", "seam": "#6a6c6a", "dressed": "#a39a88", "limestone": "#b3a68c", "parlor": "#f29a3e", "soil": "#33271d", "copper": "#5c7a74", "stoneware": "#6d645a", "riveted": "#46525a", "joinery": "#36424a", "bloom": "#d8d2bd", "coping": "#a49a8a", "canvas": "#6e2d2f", "baths_lamp": "#ff9d3f", "pink": "#c98a9c"}
+kit.PALETTE |= {"pool_tile": "#1f6f8c", "pool_tile_white": "#cfd2c8", "capital": "#a39d92", "baths_glaze": "#c4c6c4", "seam": "#6a6c6a", "dressed": "#a39a88", "limestone": "#b3a68c", "parlor": "#f29a3e", "soil": "#33271d", "copper": "#5c7a74", "stoneware": "#6d645a", "riveted": "#46525a", "joinery": "#36424a", "bloom": "#d8d2bd", "coping": "#a49a8a", "canvas": "#6e2d2f", "baths_lamp": "#ff9d3f", "pink": "#c98a9c"}
 
 
 def turned(x, y, rz):
@@ -347,6 +347,21 @@ def deck():
         for k in range(20):
             a = 1.25 + k * (LONG - 2.5) / 20
             stone(part, x0, x1, a, a + (LONG - 2.5) / 20 - 0.015, DECK - 0.2, DECK, "limestone", 0.03)
+    # A band of tiles runs around the water, and the slot beside it takes what splashes over.
+    rng = random.Random(6)
+    x0, x1, y0, y1 = WEST + 0.05, EAST - 0.05, 1.25, LONG - 1.25
+    for a, b, at in ((x0, x1, lambda t, o: (t, y0 - o)), (x0, x1, lambda t, o: (t, y1 + o)), (y0, y1, lambda t, o: (x0 - o, t)), (y0, y1, lambda t, o: (x1 + o, t))):
+        count = round((b - a) / 0.3)
+        for k in range(count):
+            t = a + (k + 0.5) * (b - a) / count
+            (cx, cy), (dx, dy) = at(t, 0.13), at(t + 1, 0.13)
+            along = abs(dx - cx) > 0.5
+            mat = "pool_tile_white" if k % 6 == 3 else "pool_tile"
+            part.box((cx, cy, DECK - 0.02 + rng.uniform(0.0, 0.004)), ((0.288, 0.25) if along else (0.25, 0.288)) + (0.06,), mat, 0.97)
+        for k in range(math.ceil((b - a) / 1.5)):
+            u, v = a + k * 1.5, min(b, a + (k + 1) * 1.5) - 0.02
+            (ux, uy), (vx, vy) = at(u, 0.27), at(v, 0.39)
+            part.box(((ux + vx) / 2, (uy + vy) / 2, DECK - 0.022), (abs(vx - ux), abs(vy - uy), 0.056), "grating")
     # Two ladders down into the water.
     for y in (9.0, 23.0):
         for q in (-0.25, 0.25):
@@ -953,6 +968,48 @@ def hamper():
     return part.build()
 
 
+def baskets():
+    """Two woven baskets and a tall one with a lid, as the shops along the street keep their goods in. They stand within 1.3 m along X."""
+    part = Part("baths_baskets")
+    rng = random.Random(21)
+
+    def woven(x, y, foot, belly, mouth, high, rows, full=None):
+        spokes = 16
+        for r in range(rows):
+            t = r / (rows - 1)
+            wide = foot + (belly - foot) * math.sin(math.pi * min(t, 0.62) / 1.24) + (mouth - belly) * max(0, (t - 0.62) / 0.38)
+            # Each round of cane goes in and out between the stakes, the other way around than the one below.
+            ring = [(x + math.cos(TAU * i / spokes) * (wide + 0.008 * (-1) ** (i + r)), y + math.sin(TAU * i / spokes) * (wide + 0.008 * (-1) ** (i + r)), 0.015 + high * t) for i in range(spokes + 1)]
+            part.tube(ring, high / rows * 0.56, "rope", 5, caps=False)
+        part.tube([(x + math.cos(TAU * i / 18) * mouth, y + math.sin(TAU * i / 18) * mouth, high + 0.02) for i in range(19)], 0.024, "wood", 6, caps=False)
+        part.tube([(x, y, 0.01), (x, y, 0.03)], foot, "wood", 14)
+        if full:
+            for i in range(16):
+                a, out = i * 2.4, math.sqrt(i / 16) * mouth * 0.78
+                size = rng.uniform(0.045, 0.06)
+                part.blob((x + math.cos(a) * out, y + math.sin(a) * out, high - 0.02 + 0.09 * (1 - out / mouth)), (size, size, size), full, 0.08, 2, i, rings=5, sides=8)
+
+    woven(-0.36, -0.02, 0.2, 0.29, 0.27, 0.42, 11, "orange")
+    woven(0.24, -0.1, 0.17, 0.24, 0.23, 0.34, 9, "cream")
+    woven(0.62, 0.16, 0.17, 0.25, 0.2, 0.68, 17)
+    part.tube([(0.62, 0.16, 0.69), (0.62, 0.16, 0.72), (0.62, 0.16, 0.755)], [0.225, 0.2, 0.05], "rope", 16)
+    part.tube([(0.62, 0.16, 0.75), (0.62, 0.16, 0.79)], 0.022, "wood", 8)
+    return part.build()
+
+
+def buoy():
+    """A lifebuoy that hangs on a rail along X by its rope. The top of the ring is at z = 0, and it faces -Y."""
+    part = Part("baths_buoy")
+    ring = lambda a, r=0.3, y=-0.09: (r * math.sin(a), y, -0.37 + r * math.cos(a))
+    for k in range(8):
+        part.tube([ring(TAU * (k + i / 4) / 8) for i in range(5)], 0.07, "coral" if k % 2 else "cream", 9)
+    for k in range(4):
+        a = TAU * (k + 0.5) / 4
+        part.tube([ring(a - TAU / 8 + TAU / 4 * i / 6, 0.385 + 0.035 * math.sin(math.pi * i / 6)) for i in range(7)], 0.011, "rope", 5)
+    part.tube([(-0.05, -0.09, -0.02), (-0.03, -0.02, 0.05), (0.03, -0.02, 0.05), (0.05, -0.09, -0.02)], 0.014, "rope", 5)
+    return part.build()
+
+
 def lounger(name, towel):
     """A deck chair of wood and canvas that looks along -Y, with somebody's things beside it."""
     part = Part(name)
@@ -1008,6 +1065,8 @@ MODELS = {
     "baths-clogs": clogs,
     "baths-tap": foot_tap,
     "baths-hamper": hamper,
+    "baths-baskets": baskets,
+    "baths-buoy": buoy,
     "baths-lounger": lambda: lounger("baths_lounger", "awning_gold"),
     "baths-lounger-blue": lambda: lounger("baths_lounger_blue", "indigo"),
 }
