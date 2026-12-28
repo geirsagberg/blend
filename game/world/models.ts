@@ -5,6 +5,7 @@ import { paint } from "../look/paint";
 import { type Piece, detailOf, detailsAt, merge } from "./detail";
 import type { Loading } from "../loading";
 import type { Box } from "./level";
+import { bakedIndices, modelDetail, readModelDetail, type ModelDetail } from "./model-detail";
 import { hillPlant, gardenPlant } from "./plantings";
 import { PLACES } from "../places";
 
@@ -35,11 +36,29 @@ function shade(surface: string, options: Partial<Paint> & { merged?: boolean }) 
   return paints.get(key)!;
 }
 
-const loaded = new Map<string, Promise<THREE.Group>>();
+export async function readModel(bytes: ArrayBuffer) {
+  const [{ scene }, detail] = await Promise.all([loader.parseAsync(bytes, "./models/"), readModelDetail(bytes)]);
+  const known = new Set<THREE.BufferGeometry>();
+  scene.traverse((node) => {
+    if (!(node instanceof THREE.Mesh) || known.has(node.geometry)) return;
+    modelDetail(node.geometry, detail, String(known.size));
+    known.add(node.geometry);
+  });
+  return { scene, detail };
+}
+
+const files = new THREE.FileLoader().setResponseType("arraybuffer");
+const loaded = new Map<string, Promise<Awaited<ReturnType<typeof readModel>>>>();
 /** The parts of a model, each with its surface. A name such as `street-bay/plaster` swaps the brick for something else. */
 export async function partsOf(variant: string, moves = false) {
+  const [name] = variant.split("/");
+  // Keep the bundled detail request apart from base-only GLBs that browsers may have cached.
+  if (!loaded.has(name)) loaded.set(name, files.loadAsync(`./models/${name}.glb?detail`).then((bytes) => readModel(bytes as ArrayBuffer)));
+  return modelParts(variant, await loaded.get(name)!, moves);
+}
+
+export function modelParts(variant: string, { scene: model, detail }: Awaited<ReturnType<typeof readModel>>, moves = false) {
   const [name, wall] = variant.split("/");
-  const model = await (loaded.get(name) ?? loaded.set(name, load(name)).get(name)!);
   model.updateMatrixWorld(true);
   const parts: { geometry: THREE.BufferGeometry; local: THREE.Matrix4; surface: string; options: Paint }[] = [];
   model.traverse((node) => {
@@ -53,7 +72,7 @@ export async function partsOf(variant: string, moves = false) {
     const options = { crown, flaps: name.includes("washing") && CLOTH.has(surface), catch: surface === "rail", rides: name.startsWith("train"), own: moves || surface === "pane" || surface === "window", warm };
     parts.push({ geometry: node.geometry, local: node.matrixWorld.clone(), surface, options });
   });
-  return { name, parts };
+  return { name, parts, detail };
 }
 
 export const instances = (geometry: THREE.BufferGeometry, material: THREE.Material, places: THREE.Matrix4[], local: THREE.Matrix4) => {
@@ -80,6 +99,11 @@ export function moved(geometry: THREE.BufferGeometry, matrix: THREE.Matrix4, kee
   return out.applyMatrix4(matrix);
 }
 
+/** A model's parts joined in local space to cast one shadow. */
+export function shadowShape(parts: ReturnType<typeof modelParts>["parts"], detail: ModelDetail, key: string) {
+  return modelDetail(mergeGeometries(parts.map(({ geometry, local }) => moved(geometry, local, ["position"]))), detail, key);
+}
+
 /** Thin things throw a shadow from both sides. */
 export const unseen = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
 /** A mesh that throws a shadow and is never seen itself. One can stand in for many surfaces. */
@@ -91,7 +115,12 @@ export function shadowOf(mesh: THREE.Mesh) {
 }
 
 /** Everything that stands still, in as few draws as possible. `update` suits the detail to where the eye is. */
-export async function stand(spots: Map<string, THREE.Matrix4[]>, load: Loading) {
+export const stillSpots = (spots: Map<string, THREE.Matrix4[]>, plants: Map<string, THREE.Matrix4[]>) =>
+  new Map([...spots, ...plants].filter(([name]) => !name.startsWith("train-")));
+
+/** The asset build walks the same models, in the same order, to bake their index lists. */
+const liveModels = { partsOf, shade, indices: bakedIndices };
+export async function stand(spots: Map<string, THREE.Matrix4[]>, load: Loading, modelsFrom = liveModels) {
   const group = new THREE.Group();
   const fittings: { mesh: THREE.InstancedMesh; places: THREE.Matrix4[] }[] = [];
   const merged = new Map<string, { surface: string; crown: boolean; catch: boolean; warm: boolean; pieces: Piece[]; triangles: number }>();
@@ -99,13 +128,14 @@ export async function stand(spots: Map<string, THREE.Matrix4[]>, load: Loading) 
   await load.step("models");
   let fetched = 0;
   const models = await Promise.all([...spots].map(async ([variant, places]) => {
-    const model = await partsOf(variant);
+    const model = await modelsFrom.partsOf(variant);
     load.report?.("models", ++fetched / spots.size);
     return { variant, places, ...model };
   }));
   await load.step("placement");
   const placed = load.batch("placement", models.length);
-  for (const [i, { variant, name, parts: all, places }] of models.entries()) {
+  const { shade, indices } = modelsFrom;
+  for (const [i, { variant, name, parts: all, places, detail }] of models.entries()) {
     const pause = placed(i);
     if (pause) await pause;
     const parts = all.filter(({ surface }) => !surface.startsWith("close_"));
@@ -122,7 +152,7 @@ export async function stand(spots: Map<string, THREE.Matrix4[]>, load: Loading) 
     const ofPlace = PLACES.some((place) => name.startsWith(`${place.name}-`));
     const shadowless = PLACES.some((place) => place.shadowless?.includes(name));
     const shadowParts = parts.filter(({ surface }) => !SHADOW_SKIP.has(surface));
-    const whole = shadowParts.length ? mergeGeometries(shadowParts.map(({ geometry, local }) => moved(geometry, local, ["position"]))) : null;
+    const whole = shadowParts.length ? shadowShape(shadowParts, detail, `shadow:${variant}`) : null;
     // Small parts that keep their own space (such as distant window panes) stay in one draw instead of one per cell.
     const wholeOwn = new Set<typeof parts[number]>();
     for (const part of parts) {
@@ -184,7 +214,7 @@ export async function stand(spots: Map<string, THREE.Matrix4[]>, load: Loading) 
   for (const [i, mesh] of (group.children as THREE.Mesh[]).entries()) {
     const pause = detailed(i);
     if (pause) await pause;
-    details.push(detailOf(mesh));
+    details.push(detailOf(mesh, indices));
   }
   const update = detailsAt(details);
   const point = new THREE.Vector3();

@@ -1,12 +1,11 @@
 // Draws the trains, those that run and those that stand on a siding. Near the eye a car has all its rivets, further away a plainer model stands in.
 import * as THREE from "three";
-import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { glass } from "../look/drift";
 import { paint } from "../look/paint";
 import type { Lamp } from "./city";
 import { thinned } from "./detail";
 import { CARS, TRAINS, placeCar } from "./level";
-import { instances, moved, partsOf, shadowOf } from "./models";
+import { instances, partsOf, shadowOf, shadowShape } from "./models";
 
 /** The first car of a train is a nose and the last a tail. */
 const KINDS = ["train-nose", "train-car", "train-tail"];
@@ -26,7 +25,7 @@ async function fleet(kind: string, most: number, runs: boolean) {
       mesh.receiveShadow = true;
       return mesh;
     });
-  const shadow = shadowOf(instances(thinned(mergeGeometries(far.parts.map(({ geometry, local }) => moved(geometry, local, ["position"]))), 1 / 16), new THREE.Material(), places, still)) as THREE.InstancedMesh;
+  const shadow = shadowOf(instances(thinned(shadowShape(far.parts, far.detail, "train-shadow"), 1 / 16), new THREE.Material(), places, still)) as THREE.InstancedMesh;
   const lots = { near: drawn(near.parts, false), far: drawn(far.parts, true), shadow: [shadow], glass: panes.parts.map(({ geometry, local }) => instances(geometry, glass(), places, local)) };
   const all = Object.values(lots).flat();
   for (const mesh of all) mesh.frustumCulled = false;

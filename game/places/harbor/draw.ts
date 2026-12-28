@@ -1,6 +1,8 @@
 // The sand of the harbor and the weed on its banks.
 import * as THREE from "three";
-import { detailed } from "../../world/detail";
+import { detailOf, detailsAt } from "../../world/detail";
+import { modelDetail, readDetail } from "../../world/model-detail";
+import { sandShape } from "./sand";
 import { scatter } from "../../world/models";
 import { paint } from "../../look/paint";
 import { WATER, orchardLine } from "../../world/level";
@@ -9,12 +11,9 @@ import type { Drawing } from "../place";
 import { BASIN, SKIFFS, sandAt } from "./harbor";
 
 export async function drawHarbor(): Promise<Drawing> {
-  const [x0, x1, z0, z1] = BASIN;
-  const [wide, deep] = [x1 - x0, z1 - z0];
-  const sand = new THREE.PlaneGeometry(wide, deep, Math.round(wide * 1.5), Math.round(deep * 1.5)).rotateX(-Math.PI / 2).translate((x0 + x1) / 2, 0, (z0 + z1) / 2);
-  const at = sand.getAttribute("position");
-  for (let i = 0; i < at.count; i++) at.setY(i, sandAt(at.getX(i), at.getZ(i)));
-  sand.computeVertexNormals();
+  const [x0, x1, , z1] = BASIN;
+  const wide = x1 - x0;
+  const detail = fetch("./models/harbor-sand.bin").then((file) => file.arrayBuffer()).then((bytes) => readDetail(new Uint8Array(bytes)));
 
   // Weed grows where the banks stand proud, in clumps.
   const roll = random(17);
@@ -52,13 +51,13 @@ export async function drawHarbor(): Promise<Drawing> {
   const rope = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ropes), 80, 0.065, 6);
 
   const world = new THREE.Group();
-  const [flats, wrack] = ([[sand, "sand"], [weed, "wrack"], [rope, "rail"]] as const).map(([geometry, name]) => {
+  const [flats, wrack] = ([[modelDetail(sandShape(), await detail, "sand"), "sand"], [weed, "wrack"], [rope, "rail"]] as const).map(([geometry, name]) => {
     const mesh = new THREE.Mesh(geometry, paint(name));
     mesh.receiveShadow = true;
     world.add(mesh);
     return mesh;
   });
-  const suit = detailed([flats]);
+  const suit = detailsAt([detailOf(flats)]);
   const banks = new THREE.Box3().setFromObject(wrack);
   const places = SKIFFS.map((x) => matrixAt({ x, y: WATER, z: -459 }));
   const [boats, sail] = await Promise.all([scatter("harbor-skiff", places), scatter("harbor-sail", [places[1]])]);

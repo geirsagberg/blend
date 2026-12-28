@@ -16,7 +16,7 @@ import { fronts } from "./houses";
 import { orchardLine } from "./level";
 import { REACHES } from "./detail";
 import { drawBirds } from "./birds.draw";
-import { boxGeometry, scatter, shadowOf, stand } from "./models";
+import { boxGeometry, scatter, shadowOf, stand, stillSpots } from "./models";
 import { drawPeople } from "./people.draw";
 import { plantings } from "./plantings";
 import { drawPlants } from "./plants.draw";
@@ -64,7 +64,7 @@ export async function buildWorld(load: Loading) {
   marks.receiveShadow = true;
   world.add(marks);
   const isTrain = ([name]: [string, unknown]) => name.startsWith("train-");
-  const still = await stand(new Map([...city.spots, ...plantings].filter((entry) => !isTrain(entry))), load);
+  const still = await stand(stillSpots(city.spots, plantings), load);
   world.add(still.group);
 
   await load.step("houses");

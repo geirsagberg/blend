@@ -42,7 +42,7 @@ const save = (path: () => string) => async (request: Request) => {
   await Bun.write(path(), await request.arrayBuffer());
   return new Response();
 };
-const server = serve(0, {
+const server = await serve(0, {
   "/video": async (request) => {
     await appendFile(video, new Uint8Array(await request.arrayBuffer()));
     return new Response();

@@ -1,7 +1,11 @@
 import { expect, test } from "bun:test";
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { REACHES, detailed, merge } from "./detail";
+import { REACHES, detailOf, detailsAt, merge } from "./detail";
+import { modelDetail, readModelDetail, writeDetail, writeModelDetail, type ModelDetail } from "./model-detail";
+import { bakeIndices, bakeList } from "./simplify";
+
+const detailed = (meshes: THREE.Mesh[]) => detailsAt(meshes.map((mesh) => detailOf(mesh, bakeIndices)));
 
 const ball = () => new THREE.SphereGeometry(1, 48, 24);
 const seen = (geometry: THREE.BufferGeometry, away: number) => {
@@ -29,6 +33,26 @@ test("a merged mesh is as simple from afar as its pieces are", () => {
   const source = ball();
   const pair = merge([0, 5].map((x) => ({ source, scale: 1, moved: source.clone().translate(x, 0, 0) })));
   expect(seen(pair, 300)).toBe(seen(source, 300) * 2);
+});
+
+test("a packed model reads the same triangles as the detail build", async () => {
+  const source = await Bun.file(new URL("../../models/hill-oak-0.glb", import.meta.url)).arrayBuffer();
+  const loader = new GLTFLoader();
+  const trunkOf = async (bytes: ArrayBuffer) => {
+    const { scene } = await loader.parseAsync(bytes, "");
+    let trunk: THREE.BufferGeometry | undefined;
+    scene.traverse((part) => {
+      if (part instanceof THREE.Mesh && part.material.name === "trunk") trunk = part.geometry;
+    });
+    return trunk!;
+  };
+  const detail: ModelDetail = new Map();
+  const tree = new THREE.Mesh(modelDetail(await trunkOf(source), detail, "trunk"));
+  const expected = detailOf(tree, bakeList);
+  const packed = writeModelDetail(source, Bun.gzipSync(writeDetail(detail)));
+  const restored = new THREE.Mesh(modelDetail(await trunkOf(packed), await readModelDetail(packed), "trunk"));
+  const actual = detailOf(restored);
+  expect(actual.levels.map(({ geometry }) => geometry.index?.array)).toEqual(expected.levels.map(({ geometry }) => geometry.index?.array));
 });
 
 test("a tree on the hills keeps its trunk from every side, however far away it is", async () => {
