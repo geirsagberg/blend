@@ -9,6 +9,7 @@ from functools import partial
 from pathlib import Path
 
 from doors import entrance
+import displays
 import fronts
 from kit import PALETTE, Part, bezier, rounded_path
 from mathutils import Vector
@@ -478,8 +479,8 @@ def workshop_arches():
     holes = [
         arch(part, 7.0, 8.3, 4.1, 10.5, columns=8, rows=6, person=-0.6),
         arch(part, -3.5, 9.8, 2.7, 13.0, columns=7, rows=7, person=0.55),
-        fronts.shop_bay(part, 10.4, 5.8, 1.02, 3.95, paint="door_blue", lit=True, cols=7, rows=3),
-        fronts.shop_bay(part, 0.6, 4.4, 1.02, 3.95, paint="girder", lit=True, cols=5, rows=3),
+        fronts.shop_bay(part, 10.4, 5.8, 1.02, 3.95, paint="door_blue", cols=7, rows=3),
+        fronts.shop_bay(part, 0.6, 4.4, 1.02, 3.95, paint="girder", cols=5, rows=3),
         door(part, 5.2, 1.6, 2.7, lit=True),
         door(part, -7.4, 2.6, 3.1, lit=True),
         sash(part, 12.9, 10.4, 1.1, 2.5, lit=True, columns=2, rows=5, shutters="door_blue", box=True, seed=101),
@@ -532,9 +533,9 @@ def workshop_tower():
         sash(part, 7.4, 23.0, 1.3, 2.8, columns=3, rows=5),
         sash(part, -6.4, 28.4, 1.2, 2.2, columns=2, rows=4),
         works_window(part, 2.0, 28.4, 6.4, 2.0, 10, 3, 4, busy=False),
-        fronts.shop_bay(part, -5.0, 4.4, 1.02, 3.9, paint="door_tar", lit=True, cols=5, rows=3),
+        fronts.shop_bay(part, -5.0, 4.4, 1.02, 3.9, paint="door_tar", cols=5, rows=3),
         door(part, -0.4, 1.5, 2.7, lit=True),
-        fronts.shop_bay(part, 5.2, 5.8, 1.02, 3.9, paint="door_green", lit=True, cols=7, rows=3),
+        fronts.shop_bay(part, 5.2, 5.8, 1.02, 3.9, paint="door_green", cols=7, rows=3),
     ]
     wall(part, -w / 2, w / 2, 0, h, holes)
     shell(part, w, h, d)
@@ -574,7 +575,7 @@ def pottery():
     wall(part, -w / 2, w / 2, 7.6, h, holes)
     lower = [
         door(part, -6.4, 1.35, 2.65, lit=True),
-        fronts.shop_bay(part, -2.2, 3.8, 1.02, 3.65, paint="door_red", lit=True, cols=5, rows=3),
+        fronts.shop_bay(part, -2.2, 3.8, 1.02, 3.65, paint="door_red", cols=5, rows=3),
         door(part, 2.8, 2.4, 3.0, lit=True),
         sash(part, 6.4, 2.4, 1.5, 2.1, lit=True, columns=3, rows=3, shutters="door_red", box=True, seed=305),
     ]
@@ -651,25 +652,25 @@ def house(name, w, h, seed, roof, ground="stone", floors=None, d=17, lit=0.3, do
     left_x = -w * 0.27
     left_w = min(4.6, w * 0.25)
     door_x = -w * 0.02
-    holes.append(fronts.shop_bay(part, left_x, left_w, 1.02, fz - 0.08, paint, lit=True))
+    holes.append(fronts.shop_bay(part, left_x, left_w, 1.02, fz - 0.08, paint))
     holes.append(door(part, door_x, 1.45, 2.68, lit=True))
     pilaster_xs = [-w / 2 + 0.42, left_x + left_w / 2 + 0.32, door_x + 1.05]
 
     right_mode = seed % 3
     if right_mode == 0:
         rx, rw = w * 0.22, min(4.4, w * 0.23)
-        holes.append(fronts.shop_bay(part, rx, rw, 1.02, fz - 0.08, paint2, lit=True))
+        holes.append(fronts.shop_bay(part, rx, rw, 1.02, fz - 0.08, paint2))
         if w >= 21:
             holes.append(door(part, w * 0.42, 1.25, 2.55, lit=(seed % 2 == 0)))
         pilaster_xs += [rx + rw / 2 + 0.32, w / 2 - 0.42]
     elif right_mode == 1:
         holes.append(door(part, w * 0.17, 2.35, 2.95, lit=(seed % 2 == 1)))
         rx, rw = w * 0.37, min(3.2, w * 0.16)
-        holes.append(fronts.shop_bay(part, rx, rw, 1.02, fz - 0.08, paint, lit=True))
+        holes.append(fronts.shop_bay(part, rx, rw, 1.02, fz - 0.08, paint))
         pilaster_xs += [w * 0.27, w / 2 - 0.42]
     else:
         rx, rw = w * 0.18, min(3.8, w * 0.21)
-        holes.append(fronts.shop_bay(part, rx, rw, 1.02, fz - 0.08, paint2, lit=True))
+        holes.append(fronts.shop_bay(part, rx, rw, 1.02, fz - 0.08, paint2))
         sx, sw = w * 0.39, min(2.5, w * 0.13)
         shutter(part, sx, 1.5, sw, 3.0, y=0.22)
         part.box((sx, -0.06, 3.2), (sw + 0.5, 0.38, 0.36), "iron")
@@ -786,7 +787,7 @@ def cottage(seed, w, h, d, lit=2):
     bay_x = -w * 0.21
     bay_w = min(3.3, w * 0.33)
     door_x = w * 0.14 if w >= 11 else w * 0.22
-    holes.append(fronts.shop_bay(part, bay_x, bay_w, 0.92, 2.75, paint, lit=True, cols=4, rows=2))
+    holes.append(fronts.shop_bay(part, bay_x, bay_w, 0.92, 2.75, paint, cols=4, rows=2))
     holes.append(door(part, door_x, 1.22, 2.38, lit=True))
     if w >= 11:
         holes.append(sash(part, w * 0.38, 1.85, 1.15, 1.45, lit=(seed % 2 == 0), columns=2, rows=3, shutters=paint, box=True, seed=seed + 50))
@@ -1033,7 +1034,10 @@ def timber_booth(seed, w, h, lit, up=0.0):
     ww, hh = w * rng.uniform(0.32, 0.42), rng.uniform(1.1, 1.38)
     x = -rng.uniform(0.04, 0.18) * w
     c = 1.65 + up
-    lit_pane(part, x, 0.22, c, ww, hh) if lit else part.box((x, 0.22, c), (ww, 0.03, hh), "night")
+    if lit:
+        displays.booth(part, {3: "glass", 9: "bakery"}.get(seed, "tea"), x, ww, c - hh / 2, c + hh / 2)
+    else:
+        part.box((x, 0.22, c), (ww, 0.03, hh), "night")
     bars(part, x, c, ww, hh, 4, 3, y=0.14, mat="stall_frame")
     left, right = x - ww / 2, x + ww / 2
     # Framed carpentry front (warm stall_wood & stall_frame, stone plinth).

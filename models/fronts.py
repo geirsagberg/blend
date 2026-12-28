@@ -6,6 +6,7 @@ import math
 import random
 
 from kit import PALETTE, Part, bezier, rounded_path
+import displays
 import stalls
 
 TAU = 2 * math.pi
@@ -133,24 +134,18 @@ def stall_riser(part, x, w, z_top=1.02, paint="timber", vent=True):
     part.box((x, 0.24, z_top + 0.06), (w - 0.06, 0.48, 0.06), "oak_worn")
 
 
-def shop_bay(part, x, w, z_bot=1.05, z_top=3.6, paint="door_green", lit=True, cols=None, rows=3):
-    """A deep recessed shopfront display window with stall riser, timber display deck, mullions, transom and baked warm glow.
+def shop_bay(part, x, w, z_bot=1.05, z_top=3.6, paint="door_green", cols=None, rows=3):
+    """A shopfront window with stall riser, display deck, mullions and transom, and a lit room behind it. `displays` fills it.
     Returns its wall hole `(left, right, bottom, top)`."""
     h = z_top - z_bot
     cz = (z_bot + z_top) / 2
     if cols is None:
         cols = max(3, round(w / 0.82))
     stall_riser(part, x, w, z_bot, paint, vent=w >= 2.4)
-    # Recessed interior walls & ceiling of the display bay (0.62 m deep) so wares stand in warm architectural depth.
-    back_mat = "hearth" if lit else "night"
-    part.box((x, 0.62, cz), (w, 0.04, h), back_mat)
-    for s in (-1, 1):
-        part.box((x + s * (w / 2 - 0.03), 0.31, cz), (0.06, 0.62, h), "oak_worn" if lit else "timber")
-    part.box((x, 0.31, z_top - 0.03), (w, 0.62, 0.06), "oak_worn" if lit else "timber")
-    # Deep display shelf inside the window, and a second upper half-shelf.
+    displays.room(part, x, w, z_top, min(z_top - 0.42, 3.0))
+    # The deck behind the glass, where the goods stand.
     part.box((x, 0.34, z_bot + 0.04), (w - 0.08, 0.56, 0.07), "oak_worn")
-    if h > 2.0:
-        part.box((x, 0.46, z_bot + h * 0.48), (w - 0.16, 0.28, 0.045), "oak")
+    part.box((x, 0.61, z_bot / 2), (w, 0.04, z_bot), "timber")
     # Recessed outer glass frame & glazing bars (sitting at y = 0.06, behind the projecting sill).
     for s in (-1, 1):
         part.box((x + s * (w / 2 - 0.05), 0.06, cz), (0.1, 0.14, h), paint)
@@ -165,12 +160,11 @@ def shop_bay(part, x, w, z_bot=1.05, z_top=3.6, paint="door_green", lit=True, co
     for i in range(1, rows):
         mz = z_bot + (transom - z_bot) * i / rows
         part.box((x, 0.08, mz), (w, 0.06, 0.032), "iron")
-    if lit:
-        # Bake warm light from the shopfront onto the display shelf, sill, reveals, stall riser, pilasters and cornice!
-        part.emit((x, -0.05, z_bot + h * 0.42), radius=max(2.8, w * 0.95), power=1.05, facing=(0, -1, 0))
-        if w > 3.5:
-            for s in (-1, 1):
-                part.emit((x + s * w * 0.28, -0.05, z_bot + h * 0.36), radius=2.5, power=0.75, facing=(0, -1, 0))
+    # Bake warm light from the shopfront onto the display shelf, sill, reveals, stall riser, pilasters and cornice!
+    part.emit((x, -0.05, z_bot + h * 0.42), radius=max(2.8, w * 0.95), power=1.05, facing=(0, -1, 0))
+    if w > 3.5:
+        for s in (-1, 1):
+            part.emit((x + s * w * 0.28, -0.05, z_bot + h * 0.36), radius=2.5, power=0.75, facing=(0, -1, 0))
     return (x - w / 2, x + w / 2, 0.0, z_top)
 
 
@@ -479,31 +473,18 @@ def trade_sign(part, kind, x, z):
 
 
 # ---------------------------------------------------------------- modular trade kits (window display + hanging sign + door tools)
-def trade_kit(kind):
-    """A self-contained modular trade dressing centered on a shopfront window (x = 0, shelf z = 1.08, y = 0.28),
-    with a carved hanging sign at x = -2.2, z = 3.25 and door-side tools at x = +2.35, y = -0.32, z = 0."""
-    part = Part(f"market_street_trade_{kind}")
-    rng = random.Random(hash(kind) & 0xFFFF)
+def trade_kit(kind, wide=False):
+    """What a trade puts in and around its window, whose middle is at x = 0: the goods, a carved sign over the pilaster at x = 2.3, and tools beside the door."""
+    part = Part(f"market_street_trade_{kind}{'_wide' if wide else ''}")
+    displays.dress(part, kind, wide)
 
-    # 1. Carved 3D hanging sign mounted clear of any canvas blind, right over the pilaster beside the door.
+    # The sign is mounted clear of any canvas blind, right over the pilaster beside the door.
     if kind != "home":
         trade_sign(part, kind, 2.32, 3.36)
 
-    # 2. Window display sitting on the recessed shelf (y = 0.24..0.46, z = 1.12) & upper shelf (z = 2.25).
-    # 3. Tools & wares right beside the door (x = 2.1..2.75, y = -0.42..-0.08, z = 0).
-    sy = 0.28
-    sz = 1.12
-    uz = 2.26
+    # Tools and wares beside the door.
     tx = 2.25
-    # Warm interior light baked onto the displayed wares and sign.
-    part.emit((0.0, 0.22, sz + 0.55), radius=2.4, power=0.85)
-
     if kind == "glassblower":
-        # Glowing glass flasks, carboys & coiled tubes on both shelves.
-        for i, (dx, r, h, mat) in enumerate([(-1.25, 0.14, 0.44, "glass_amber"), (-0.82, 0.18, 0.56, "glass_green"), (-0.32, 0.12, 0.38, "glass_amber"), (0.18, 0.2, 0.62, "glass_green"), (0.72, 0.15, 0.46, "glass_amber"), (1.18, 0.13, 0.42, "glass_green")]):
-            part.tube([(dx, sy, sz), (dx, sy, sz + h * 0.35), (dx, sy, sz + h * 0.72), (dx, sy, sz + h)], [r * 0.65, r, r * 0.35, r * 0.42], mat, 9)
-        for dx, mat in ((-0.95, "glass_green"), (-0.25, "glass_amber"), (0.45, "glass_green"), (1.05, "glass_amber")):
-            part.tube([(dx, 0.44, uz), (dx, 0.44, uz + 0.16), (dx, 0.44, uz + 0.36)], [0.11, 0.13, 0.045], mat, 8)
         # Door tools: iron blowpipes leaning in a timber rack + wooden bottle crate + quenching bucket.
         part.box((tx, -0.24, 0.45), (0.48, 0.26, 0.9), "stall_frame")
         for k in range(4):
@@ -515,17 +496,6 @@ def trade_kit(kind):
             part.tube([(tx + 0.44 + k * 0.18, -0.32, 0.22), (tx + 0.44 + k * 0.18, -0.32, 0.56)], [0.065, 0.025], "glass_green" if k % 2 else "glass_amber", 7)
 
     elif kind == "valves":
-        # Brass flanged valves, handwheels, copper boiler cylinder & pressure gauges in the window.
-        part.tube([(-1.1, sy, sz + 0.22), (-0.2, sy, sz + 0.22)], 0.16, "copper_worn", 10)
-        part.tube([(-0.95, sy, sz + 0.22), (-0.85, sy, sz + 0.22)], 0.2, "collar", 10, smooth=False)
-        part.tube([(-0.4, sy, sz + 0.22), (-0.3, sy, sz + 0.22)], 0.2, "collar", 10, smooth=False)
-        for dx in (0.25, 0.85, 1.3):
-            part.tube([(dx, sy, sz), (dx, sy, sz + 0.36)], 0.09, "iron", 8)
-            part.tube([(dx, sy, sz + 0.36), (dx, sy, sz + 0.46)], 0.16, "collar", 8, smooth=False)
-            part.box((dx, sy - 0.08, sz + 0.22), (0.24, 0.06, 0.06), "brass")
-        for dx in (-0.8, 0.0, 0.8):
-            part.tube([(dx, 0.44, uz + 0.14), (dx, 0.36, uz + 0.14)], 0.13, "brass", 10)
-            part.tube([(dx, 0.36, uz + 0.14), (dx, 0.34, uz + 0.14)], 0.1, "cream", 10)
         # Door tools: heavy flanged ceramic/iron pipe elbows on a timber pallet + big iron wrench.
         part.box((tx + 0.25, -0.34, 0.05), (1.05, 0.54, 0.1), "stall_wood")
         part.tube(rounded_path([(tx - 0.1, -0.32, 0.14), (tx - 0.1, -0.32, 0.62), (tx + 0.35, -0.32, 0.62)], 0.18, 5), 0.12, "iron", 9)
@@ -536,19 +506,6 @@ def trade_kit(kind):
         part.box((tx - 0.22, -0.1, 1.16), (0.18, 0.06, 0.12), "iron")
 
     elif kind == "chandler":
-        # Clusters of tall cream & ochre pillar candles, hanging taper hoops, tallow jars.
-        for dx, n in ((-1.1, 4), (-0.45, 5), (0.35, 4), (1.05, 5)):
-            for k in range(n):
-                cx = dx + (k - (n - 1) / 2) * 0.1
-                ch = 0.22 + ((k * 3 + int(abs(dx * 5))) % 4) * 0.1
-                part.tube([(cx, sy + (k % 2) * 0.08 - 0.04, sz), (cx, sy + (k % 2) * 0.08 - 0.04, sz + ch)], 0.042, "cream" if k % 3 else "canvas_gold", 7)
-        for dx in (-0.65, 0.55):
-            # Hanging candle dipping hoop above.
-            ring = [(dx + 0.24 * math.cos(TAU * i / 10), 0.36 + 0.24 * math.sin(TAU * i / 10), uz + 0.38) for i in range(11)]
-            part.tube(ring, 0.02, "stall_wood", 5, caps=False)
-            for i in range(6):
-                a = TAU * i / 6
-                part.tube([(dx + 0.22 * math.cos(a), 0.36 + 0.22 * math.sin(a), uz + 0.36), (dx + 0.22 * math.cos(a), 0.36 + 0.22 * math.sin(a), uz + 0.04)], 0.018, "cream", 5)
         # Door tools: tallow barrel + coiled rope bundle + standing wooden taper rack.
         stalls.barrel(part, tx + 0.05, -0.32, r=0.28, h=0.76, lid=False)
         part.tube([(tx + 0.05, -0.32, 0.64), (tx + 0.05, -0.32, 0.7)], 0.25, "cream", 10)
@@ -557,18 +514,6 @@ def trade_kit(kind):
             part.tube([(tx + 0.62, -0.3, z), (tx + 0.62, -0.3, z + 0.04)], 0.2, "stall_pale", 10)
 
     elif kind == "tailor":
-        # Colorful cloth bolts stacked & upright + turned wooden dressmaker's bust in the center!
-        mats = ("canvas_wine", "canvas_slate", "glaze", "canvas_gold", "cream", "canvas_red")
-        for i, dx in enumerate((-1.25, -0.95, -0.65, 0.72, 1.02, 1.32)):
-            ch = 0.56 + (i % 3) * 0.14
-            part.tube([(dx, sy, sz), (dx, sy, sz + ch)], 0.11, mats[i % len(mats)], 9)
-            part.tube([(dx, sy, sz + ch), (dx, sy, sz + ch + 0.05)], 0.03, "stall_pale", 6)
-        # Dressmaker's dummy on tripod stand in the center of the display.
-        part.tube([(0.0, sy, sz), (0.0, sy, sz + 0.46)], 0.025, "oak_worn", 6)
-        part.tube([(0.0, sy, sz + 0.44), (0.0, sy, sz + 0.64), (0.0, sy, sz + 0.86), (0.0, sy, sz + 1.02)], [0.16, 0.11, 0.18, 0.06], "canvas_cream", 10)
-        part.box((0.0, sy, sz + 0.82), (0.36, 0.18, 0.26), "canvas_wine")
-        for dx, m in ((-0.7, "canvas_slate"), (0.0, "glaze"), (0.7, "canvas_red")):
-            part.box((dx, 0.44, uz + 0.12), (0.52, 0.24, 0.18), m)
         # Door tools: low oak bench with folded cloth bales and a heavy cast-iron pressing iron.
         part.box((tx + 0.25, -0.28, 0.42), (0.95, 0.4, 0.06), "oak_worn")
         for s in (-1, 1):
@@ -578,14 +523,6 @@ def trade_kit(kind):
         part.box((tx + 0.56, -0.28, 0.5), (0.22, 0.14, 0.1), "iron")
 
     elif kind == "bakery":
-        # Tiered wooden bread shelves heaped with golden round loaves, boules & braided rolls!
-        for shelf_z in (sz, sz + 0.48):
-            part.box((0.0, sy + 0.04, shelf_z + 0.03), (2.7, 0.42, 0.05), "stall_pale")
-            for k in range(7):
-                lx = -1.15 + k * 0.38
-                part.blob((lx, sy, shelf_z + 0.14), (0.14, 0.11, 0.095), "bread_crust", bumps=0.16, freq=3, seed=k + int(shelf_z * 10), rings=4, sides=7)
-        for dx in (-0.85, -0.1, 0.65):
-            part.blob((dx, 0.44, uz + 0.14), (0.2, 0.13, 0.11), "bread_crust", rings=4, sides=7)
         # Door tools: two plump flour sacks on a duckboard + long wooden baker's peel leaning on the wall!
         part.box((tx + 0.22, -0.32, 0.04), (0.92, 0.52, 0.08), "stall_wood")
         for dx, h in ((tx + 0.02, 0.64), (tx + 0.44, 0.54)):
@@ -595,17 +532,6 @@ def trade_kit(kind):
         part.box((tx - 0.18, -0.07, 1.96), (0.28, 0.03, 0.36), "stall_pale")
 
     elif kind == "pawnshop":
-        # Eclectic curiosities: brass clock, copper kettle, framed portrait, stacked books, porcelain vase & lute!
-        part.box((-1.15, sy, sz + 0.24), (0.26, 0.18, 0.48), "stall_wood")
-        part.tube([(-1.15, sy - 0.08, sz + 0.34), (-1.15, sy - 0.1, sz + 0.34)], 0.09, "cream", 10)
-        part.blob((-0.55, sy, sz + 0.18), (0.16, 0.16, 0.15), "copper_worn", rings=5, sides=8)
-        part.box((0.05, sy + 0.04, sz + 0.32), (0.48, 0.05, 0.62), "collar")
-        part.box((0.05, sy + 0.02, sz + 0.32), (0.38, 0.04, 0.52), "canvas_slate")
-        part.tube([(0.65, sy, sz), (0.65, sy, sz + 0.22), (0.65, sy, sz + 0.44)], [0.08, 0.15, 0.07], "glaze", 9)
-        for k, m in enumerate(("canvas_wine", "canvas_slate", "canvas_moss")):
-            part.box((1.15, sy, sz + 0.06 + k * 0.09), (0.34 - k * 0.03, 0.24, 0.08), m)
-        for dx, m in ((-0.8, "brass"), (0.0, "coral"), (0.75, "cream")):
-            part.tube([(dx, 0.44, uz), (dx, 0.44, uz + 0.32)], [0.09, 0.12], m, 8)
         # Door tools: iron-strapped wooden chest + brass birdcage resting on it!
         part.box((tx + 0.22, -0.32, 0.28), (0.86, 0.48, 0.52), "stall_wood")
         for s in (-1, 1):
@@ -614,15 +540,6 @@ def trade_kit(kind):
         part.tube([(tx + 0.45, -0.3, 0.54), (tx + 0.45, -0.3, 0.92)], [0.14, 0.12], "brass", 7, caps=False)
 
     elif kind == "tearoom":
-        # Warm ceramic teapots, stacked cups, colored tea tins & lower cafe curtain across the window!
-        part.box((0.0, 0.14, sz + 0.22), (2.75, 0.02, 0.44), "canvas_cream")
-        part.tube([(-1.38, 0.13, sz + 0.45), (1.38, 0.13, sz + 0.45)], 0.014, "brass", 6)
-        for dx, m in ((-1.05, "glaze"), (-0.52, "coral"), (0.08, "canvas_slate"), (0.64, "glaze"), (1.12, "copper_worn")):
-            part.blob((dx, sy + 0.06, sz + 0.58), (0.12, 0.12, 0.11), m, rings=5, sides=8)
-            part.tube([(dx, sy + 0.06, sz + 0.68), (dx, sy + 0.06, sz + 0.74)], 0.04, "brass", 6)
-        for dx, m in ((-0.9, "glaze"), (-0.3, "coral"), (0.3, "canvas_gold"), (0.9, "canvas_red")):
-            part.box((dx, 0.44, uz + 0.16), (0.24, 0.2, 0.32), m)
-            part.box((dx, 0.44, uz + 0.33), (0.26, 0.22, 0.04), "brass")
         # Door tools: small round tea table/stool + potted green herb + stacked wooden tea chests!
         stalls.stool(part, tx - 0.04, -0.34, 0.0, h=0.56, turn=0.3)
         part.blob((tx - 0.04, -0.34, 0.66), (0.1, 0.1, 0.09), "glaze", rings=5, sides=8)
@@ -631,16 +548,6 @@ def trade_kit(kind):
         part.blob((tx + 0.52, -0.3, 0.84), (0.2, 0.18, 0.16), "greens", bumps=0.35, freq=3, seed=7, rings=4, sides=6, smooth=False)
 
     elif kind == "lamps":
-        # Rows of hanging & standing brass lanterns, glowing amber globes and copper reflectors!
-        for dx, h, glow in ((-1.18, 0.38, True), (-0.65, 0.48, False), (-0.1, 0.56, True), (0.48, 0.42, True), (1.06, 0.5, False)):
-            part.tube([(dx, sy, sz), (dx, sy, sz + 0.12)], [0.12, 0.09], "brass", 8, smooth=False)
-            part.tube([(dx, sy, sz + 0.12), (dx, sy, sz + h - 0.1)], [0.095, 0.08], "amber" if glow else "glass_amber", 8)
-            part.tube([(dx, sy, sz + h - 0.1), (dx, sy, sz + h)], [0.13, 0.03], "copper_worn", 8, smooth=False)
-        for dx in (-0.85, 0.0, 0.85):
-            part.tube([(dx, 0.36, uz + 0.42), (dx, 0.36, uz + 0.14)], 0.015, "brass", 5)
-            part.tube([(dx, 0.36, uz + 0.14), (dx, 0.36, uz - 0.14)], [0.11, 0.08], "amber", 6, smooth=False)
-            part.tube([(dx, 0.36, uz + 0.22), (dx, 0.36, uz + 0.14)], [0.04, 0.15], "iron", 6, smooth=False)
-        part.emit((0.0, 0.2, uz), radius=2.6, power=0.85, facing=(0, -1, 0))
         # Door tools: lamplighter's short wooden ladder leaning against wall + copper oil can & crate of glass globes!
         for sx in (-0.18, 0.18):
             part.beam((tx + sx, -0.44, 0.02), (tx + sx, -0.06, 1.95), 0.045, "stall_wood")
@@ -650,21 +557,11 @@ def trade_kit(kind):
         part.tube([(tx + 0.52, -0.3, 0.0), (tx + 0.52, -0.3, 0.36), (tx + 0.52, -0.3, 0.48)], [0.14, 0.12, 0.04], "copper_worn", 8)
 
     elif kind == "pottery":
-        # Ground-floor ceramic display: amphorae, glazed platters, kiln-stacked pots & clay barrel by door!
-        for dx, r, h, m in ((-1.05, 0.16, 0.46, "coral"), (-0.52, 0.2, 0.54, "glaze"), (0.12, 0.15, 0.38, "canvas_cream"), (0.68, 0.19, 0.52, "coral"), (1.18, 0.14, 0.4, "cream")):
-            part.tube([(dx, sy, sz), (dx, sy, sz + h * 0.45), (dx, sy, sz + h * 0.85), (dx, sy, sz + h)], [r * 0.6, r, r * 0.55, r * 0.72], m, 9)
-        for dx, m in ((-0.7, "cream"), (0.0, "coral"), (0.7, "glaze")):
-            part.tube([(dx, 0.44, uz), (dx, 0.44, uz + 0.3)], [0.12, 0.15], m, 8)
         stalls.barrel(part, tx + 0.1, -0.32, r=0.28, h=0.72, lid=False)
         for k, (px, py, m) in enumerate(((tx + 0.58, -0.28, "coral"), (tx + 0.82, -0.36, "glaze"))):
             part.tube([(px, py, 0.0), (px, py, 0.24), (px, py, 0.44)], [0.11, 0.16, 0.1], m, 9)
 
     elif kind == "home":
-        # Residential cozy parlor window: draped curtain, potted fern on the sill, milk jugs & broom by the door!
-        for s in (-1, 1):
-            part.box((s * 0.95, 0.22, sz + 0.65), (0.36, 0.04, 1.3), "canvas_cream")
-        part.tube([(0.0, sy, sz), (0.0, sy, sz + 0.2)], [0.1, 0.14], "coral", 8)
-        part.blob((0.0, sy, sz + 0.32), (0.22, 0.18, 0.18), "greens", bumps=0.35, freq=3, seed=19, rings=4, sides=6, smooth=False)
         # Milk jug, clay pot and leaning birch broom by the home doorstep.
         part.tube([(tx - 0.1, -0.26, 0.0), (tx - 0.1, -0.26, 0.22), (tx - 0.1, -0.26, 0.36)], [0.09, 0.08, 0.05], "cream", 8)
         part.tube([(tx + 0.22, -0.24, 0.0), (tx + 0.22, -0.24, 0.24)], [0.12, 0.16], "coral", 8)
@@ -727,6 +624,7 @@ BLINDS = ("gold", "wine", "red", "moss", "slate")
 
 MODELS = {
     **{f"market-street-trade-{k}": (lambda kind=k: trade_kit(kind)) for k in TRADES},
+    **{f"market-street-trade-{k}-wide": (lambda kind=k: trade_kit(kind, True)) for k in TRADES if k != "pottery"},
     **{f"market-street-blind-{c}": (lambda col=c: shop_blind(col)) for c in BLINDS},
     "market-street-upper-boxes": upper_boxes,
     "market-street-upper-washing": upper_washing,

@@ -344,16 +344,11 @@ export const marketStreet: Place = {
         narrowRight ? w * 0.37 :
         model === "market-street-house-g" ? w * 0.22 : w * 0.18;
 
-      // Place primary trade kit (window display, 3D hanging sign, tools by the door).
-      if (isCottage) {
-        ware(`market-street-trade-${plan.trade}`, localAt(base, primaryX, -0.08, 0).scale(new Vector3(0.84, 0.88, 1)));
-      } else {
-        ware(`market-street-trade-${plan.trade}`, localAt(base, primaryX, 0, 0));
-      }
+      // What the trades have in their windows, their signs, and the tools by the door. A window from 4.2 m on takes the wide display.
+      ware(`market-street-trade-${plan.trade}${isCottage || model === "market-street-pottery" ? "" : "-wide"}`, isCottage ? localAt(base, primaryX, -0.1, 0).scale(new Vector3(0.98, 0.98, 1)) : localAt(base, primaryX, 0, 0));
       if (plan.trade2 && !isCottage) {
-        const m = localAt(base, secondaryX, 0, 0);
-        if (narrowRight) m.scale(new Vector3(0.76, 1, 1));
-        ware(`market-street-trade-${plan.trade2}`, m);
+        const wide = ["market-street-arches", "market-street-works", "market-street-house-g"].includes(model);
+        ware(`market-street-trade-${plan.trade2}${wide ? "-wide" : ""}`, localAt(base, secondaryX, 0, 0));
       }
       if (plan.blind && !isCottage) {
         ware(`market-street-blind-${plan.blind}`, localAt(base, primaryX, 0, 0));
