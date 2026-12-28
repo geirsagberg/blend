@@ -133,6 +133,7 @@ const ask = (text: string, open: boolean) => {
 const tellServer = async (body?: FormData) => {
   const answer: { batch: number; told: boolean } | undefined = await fetch("./reports", { method: body ? "POST" : "GET", body }).then((answer) => (answer.ok ? answer.json() : undefined)).catch(() => undefined);
   document.body.dataset.batch = document.querySelector("#batch")!.textContent = `${answer?.batch ?? 0}`;
+  document.body.toggleAttribute("data-served", !!answer);
   return answer;
 };
 /** A report is sent once an agent has been told of it. Until then it only lies on the machine. */
@@ -202,6 +203,7 @@ document.addEventListener("keydown", (event) => {
       ask("Sending", false);
       tellServer(new FormData()).then((answer) => ask(answer ? sentOrSaved(answer) : "Not sent", false));
     }
+    if (event.code === "KeyQ" && document.body.hasAttribute("data-served")) open("quality/", "quality");
     if (event.code === "KeyP") lock();
   } else if (event.code === "KeyP") {
     ink.clear();

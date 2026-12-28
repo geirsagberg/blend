@@ -32,7 +32,7 @@
       box-sizing: border-box; width: 100%; padding: 0.6rem 0.9rem; border: 0; border-radius: 0.5rem; outline: 0;
       color: #f3e6cf; background: #0c1a1acc; font: 500 1rem/1.5 ui-rounded, system-ui, sans-serif;
     }
-    body:is([data-mode="playing"], [data-mode="paused"]) button, body:not([data-mode="playing"]) .playing, body:not([data-mode="paused"]) .paused, body.quiet dl, body:is(:not([data-batch]), [data-batch="0"]) .batch { display: none; }
+    body:is([data-mode="playing"], [data-mode="paused"]) button, body:not([data-mode="playing"]) .playing, body:not([data-mode="paused"]) .paused, body.quiet dl, body:is(:not([data-batch]), [data-batch="0"]) .batch, body:not([data-served]) .served { display: none; }
   </style>
   <canvas id="picture"></canvas>
   <canvas id="ink" class="paused"></canvas>
@@ -58,6 +58,7 @@
     <dt>C</dt><dd>Clear</dd>
     <dt>S</dt><dd>Save screenshot</dd>
     <dt>R</dt><dd>Report to an agent</dd>
+    <dt class="served">Q</dt><dd class="served">Quality table</dd>
     <dt class="batch">B</dt><dd class="batch">Send the batch: <span id="batch"></span></dd>
     <dt>1–9</dt><dd>Keep one weather</dd>
     <dt>0</dt><dd>Let the weather change</dd>

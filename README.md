@@ -18,7 +18,7 @@ To play locally, run `bun install`, then `bun run play` and open the address it 
 | Hold a mouse button | Pom catches whatever gives a good arc: beams, girders, pipes, cranes and the railway. A worn golden rail shows where. Let go to fly. On the orchard line Pom runs along the cable, the way you look. Hold W for full speed and S to slow down. |
 | 1–9 | Keep one weather, in the order of `WEATHERS` in [`weather.ts`](game/look/weather.ts) |
 | 0 | Let the weather change along the route |
-| P | Pause. The mouse draws on the picture, C clears the drawing, S saves a screenshot and R [reports to an agent](#reports). |
+| P | Pause. The mouse draws on the picture, C clears the drawing, S saves a screenshot, R [reports to an agent](#reports) and Q opens [the quality table](#quality) in a tab of its own, while `bun run play` runs. |
 | L | Set how sharp the picture is: at most 720, 900, 1080 or 1440 lines. More lines take longer to draw. |
 | H | Show or hide the help on screen |
 | F | Show or hide [what a frame costs](#frame-costs) |
