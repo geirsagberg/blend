@@ -3,29 +3,12 @@
 import { Euler, MathUtils, Matrix4, Vector3 } from "three";
 import { BAYS, CORNER, FRONTS, baysIn } from "../look/houses";
 import type { Tools } from "./city";
-import { BRICKS, type Look, around, coped, dressing, fronts, leadRoof, mossy, props, upright } from "./houses";
+import { BRICKS, HOUSE_SHAPES, type Look, around, coped, dressing, fronts, leadRoof, mossy, props, upright } from "./houses";
 import { type Box, GROUND, STREET, route } from "./level";
 import { AMBER, COVER, GRATE, boxAt, matrixAt, noise, random } from "./place";
 import { byBaths, streets } from "./streets";
 import { type Shape, part } from "./shapes";
 
-/** The solid parts of the models. They have to match `models/yards.py`. */
-const SHAPES: Record<string, Shape[]> = {
-  "yard-pump": [part("stone_house", 0, 0.32, 0.53, 1.94, 0.64, 1), part("iron", 0.71, 1.16, 0.53, 0.3, 1.04, 0.3)],
-  "yard-crates": [part("wood", -0.02, 0.43, 0.63, 2.5, 0.85, 0.95), part("wood", -0.5, 1.2, 0.62, 1, 0.7, 0.8), part("wood", 1.75, 0.3, 0.7, 0.9, 0.6, 0.9)],
-  "yard-barrels": [part("wood", -0.09, 0.48, 0.46, 2.1, 0.95, 0.7), part("wood", -0.4, 0.48, 1.1, 0.68, 0.95, 0.68)],
-  "yard-coal": [part("wood", 0, 0.45, 0.95, 3.1, 0.9, 1.9)],
-  "yard-cart": [part("wood", 0, 0.6, 0.95, 1.6, 1.2, 2)],
-  "yard-spares": [part("ceramic", 0, 0.32, 0.87, 3.5, 0.62, 1.6), part("ceramic", 0, 0.82, 0.87, 3.5, 0.5, 1.02)],
-  "yard-run": [part("ceramic", 0, 0.53, 0.5, 4, 1.06, 0.7)],
-  ...Object.fromEntries(["length", "sleeve", "straps"].map((mend) => [`yard-run-${mend}`, [part("ceramic", 0, 0.53, 0.5, 4, 1.06, 0.7)]])),
-  "yard-run-end": [part("ceramic", 0.6, 0.53, 0.55, 1.2, 1.06, 0.7)],
-  "yard-run-start": [part("ceramic", -0.6, 0.53, 0.55, 1.2, 1.06, 0.7)],
-  "yard-arch": [
-    part("brick", 0, 6.95, 0, 8.4, 2.9, 16),
-    ...[-1, 1].flatMap((s) => [part("brick", s * 3.85, 1.75, 0, 0.7, 7.5, 16), part("brick", s * 2.95, 4.85, 0, 1.3, 1.3, 16)]),
-  ],
-};
 /** What stands against the walls: how wide it is, and how far it reaches out. */
 const THINGS: [name: string, wide: number, out: number][] = [["yard-crates", 3.6, 1.3], ["yard-barrels", 2.3, 1.6], ["yard-coal", 3.4, 2.6], ["yard-cart", 1.8, 3.4], ["yard-spares", 3.8, 1.9]];
 const PAVED = 1.7;
@@ -38,7 +21,7 @@ export function layYards(tools: Tools, blocks: Box[]) {
   const low = [...route, ...solid].map(around).filter(({ min, max }) => min.y < GROUND + 2.5 && max.y > GROUND + 0.3);
   const put = (name: string, place: Matrix4) => {
     props.push({ name, place });
-    solid.push(...(SHAPES[name.split("/")[0]] ?? []).map((shape) => shape(place)));
+    solid.push(...(HOUSE_SHAPES[name.split("/")[0]] ?? []).map((shape) => shape(place)));
   };
 
   for (const [index, { center, half }] of blocks.entries()) {
@@ -288,7 +271,10 @@ export function groundFloors({ solid, light, lamps }: Tools) {
         const layout = Math.floor(seed * 3);
         const finish = ["red", "green", "tar", "blue", "gray"][Math.floor(seed * 5)];
         props.push({ name: kind === "shutter" ? "entry-shutter" : `entry-${kind}${layout ? "-" + layout : ""}/door_${finish}`, place });
-        if (kind === "shutter") props.push({ name: "mill-hoist", place });
+        if (kind === "shutter") {
+          props.push({ name: "mill-hoist", place });
+          solid.push(...HOUSE_SHAPES["mill-hoist"].map((shape) => shape(place)));
+        }
         const lamp = new Vector3(0, 3.05, 0.95).applyMatrix4(place);
         if (kind !== "cellar" && !lamps.some(({ at }) => at.distanceToSquared(lamp) < 9)) {
           props.push({ name: "house-lamp", place: place.clone().multiply(new Matrix4().makeTranslation(0, 3.38, 0)) });

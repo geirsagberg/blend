@@ -1,10 +1,10 @@
 // Market street: a dark, wet lane between workshops, under a railway bridge and a shaft of pale light.
 // The models come from `models/places/market_street.py`, and the sizes here have to match it.
 import { Matrix4, Quaternion, Vector3 } from "three";
-import { props, roofs } from "../../world/houses";
+import { HOUSE_SHAPES, props, roofs } from "../../world/houses";
 import { type Box, GROUND, STREET, TRACK_LENGTH, alongTrack } from "../../world/level";
 import { AMBER, RUNOFF, RUST, SALTS, type Spot, boxAt, matrixAt, random } from "../../world/place";
-import { SHAPES, type Shape, part } from "../../world/shapes";
+import { type Shape, part } from "../../world/shapes";
 import type { Place } from "../place";
 import layouts from "./roofs.json";
 import { surfaces } from "./surfaces";
@@ -211,16 +211,6 @@ function parapet(wide: number, eaves: number, deep: number, roof: FlatRoof) {
   return parts;
 }
 
-const furniture: Record<string, Shape[]> = {
-  "roof-chair": SHAPES["roof-chair"],
-  "roof-bench": SHAPES["sail-repair"],
-  "roof-pails": [part("zinc", 0, 0.14, 0, 0.72, 0.28, 0.72), part("zinc", 0.56, 0.15, -0.12, 0.29, 0.3, 0.29), part("steel", -0.5, 0.15, -0.2, 0.24, 0.3, 0.24)],
-  "roof-loft": [part("wood", 0, 1.04, 0, 2.14, 2.08, 1.3)],
-  "roof-wash": [part("cloth", 0, 1.45, 0, 2.7, 1, 0.2), ...[-1.32, 1.32].map((x) => part("wood", x, 1, 0, 0.08, 2, 0.08))],
-  "roof-garden": [[-0.68, 0.26], [0.56, 0.28], [-0.33, -0.48]].map(([x, y]) => part("wood", x, 0.22, -y, 1.14, 0.44, 0.69)),
-  "roof-ladder": [part("wood", 0, 1.45, 0.415, 0.46, 2.9, 0.07, -0.255)],
-  "roof-repair": [part("lead", -0.745, 0.195, 0, 0.69, 0.39, 1.1), part("lead", 0.68, 0.215, -0.28, 0.38, 0.43, 0.38)],
-};
 /** What people have on each flat roof, laid out like the chimneys and with its turn. It stands clear of the boards. */
 const KEPT: Record<string, [string, number, number, number][]> = {
   "market-street-works": [["roof-repair", 1.9, 8.6, 0.1], ["roof-leftovers", -3.4, 0.95, Math.PI], ["roof-tarp", -7.6, 7.4, 0.2], ["roof-ladder", -7.3, 14.62, Math.PI / 2]],
@@ -307,7 +297,7 @@ export const marketStreet: Place = {
       for (const [thing, x, y, turn] of KEPT[model]) {
         const place = localAt(base, x, high + 0.02, -y, turn);
         props.push({ name: thing, place });
-        for (const shape of furniture[thing] ?? []) solids.push(shape(place));
+        for (const shape of HOUSE_SHAPES[thing] ?? []) solids.push(shape(place));
       }
       props.push({ name: "roof-sweep", place: localAt(base, x, high + 0.02, 0.45 - y) });
       const hatch = 0.27 * wide, wet = KEPT[model].filter(([thing]) => thing === "roof-pails" || thing === "roof-tarp");

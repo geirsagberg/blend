@@ -193,7 +193,7 @@ export const baths: Place = {
     // Oma Quill holds her plumb line up to the lamp in the court.
     meet("oma", new Vector3(X - 17.6, WALK, Z + 26.4), new Vector3(X - 10, WALK, Z + 34));
     light(X - 17.3, WALK + 1.25, Z + 27.2, 5, AMBER, 0.5);
-    gather(X - 25, WALK, Z + 36);
+    gather(X - 23.6, WALK, Z + 34.6);
     gather(X + 7, STREET, Z - 47);
     stroll(new Vector3(X - 33, WALK, Z + 22), new Vector3(X - 2, WALK, Z + 35));
     stroll(new Vector3(X - 2, STREET, Z - 74), new Vector3(X - 2, STREET, Z - 20));

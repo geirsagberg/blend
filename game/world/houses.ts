@@ -8,7 +8,7 @@ import { type Box, GROUND, orchardLine } from "./level";
 import { AMBER, MOSS, RUST, boxAt, matrixAt, random } from "./place";
 import type { Stone } from "./stones";
 import { remember } from "./past";
-import { type Shape, leaning, part, railing } from "./shapes";
+import { SHAPES, type Shape, leaning, part, railing } from "./shapes";
 
 /** A wall with a front on it: its corners from the lower left around, each with its place on the wall in meters. */
 export type Front = { closed?: number; corners: Vector3[]; at: [number, number][]; size: [number, number]; front: number; seed: number; brick: number; awake: number };
@@ -46,6 +46,33 @@ export const HOUSE_SHAPES: Record<string, Shape[]> = {
     railing("iron", [-2.4, 0, -1.21], [2.4, 3.2, -1.21], 1.1),
   ],
   "house-main": [part("ceramic", 0, 0.75, 0, 1.1, 1.3, 5), part("ceramic", 0, -0.4, 2.9, 1.1, 2.4, 1.1)],
+  // Over a loading door: a canopy, the arm of the hoist and two posts that keep carts off the frame.
+  "mill-hoist": [part("iron", 0, 4.2, 0.94, 0.19, 0.19, 1.87), part("lead", 0, 3.61, 0.68, 3.24, 0.1, 1.5, 0.15), ...[-1.43, 1.43].map((x) => part("wood", x, 0.38, 0.25, 0.16, 0.76, 0.5))],
+  // What people have on the flat roofs.
+  "roof-chair": SHAPES["roof-chair"],
+  "roof-bench": SHAPES["sail-repair"],
+  "roof-pails": [part("zinc", 0, 0.14, 0, 0.72, 0.28, 0.72), part("zinc", 0.56, 0.15, -0.12, 0.29, 0.3, 0.29), part("steel", -0.5, 0.15, -0.2, 0.24, 0.3, 0.24)],
+  "roof-loft": [part("wood", 0, 1.04, 0, 2.14, 2.08, 1.3)],
+  "roof-wash": [part("cloth", 0, 1.45, 0, 2.7, 1, 0.2), ...[-1.32, 1.32].map((x) => part("wood", x, 1, 0, 0.08, 2, 0.08))],
+  "roof-garden": [[-0.68, 0.26], [0.56, 0.28], [-0.33, -0.48]].map(([x, y]) => part("wood", x, 0.22, -y, 1.14, 0.44, 0.69)),
+  "roof-ladder": [part("wood", 0, 1.45, 0.415, 0.46, 2.9, 0.07, -0.255)],
+  "roof-repair": [part("lead", -0.745, 0.195, 0, 0.69, 0.39, 1.1), part("lead", 0.68, 0.215, -0.28, 0.38, 0.43, 0.38)],
+  // What stands in the yards and on the pavements. They have to match `models/yards.py`.
+  "yard-pump": [part("stone_house", 0, 0.32, 0.53, 1.94, 0.64, 1), part("iron", 0.71, 1.16, 0.53, 0.3, 1.04, 0.3)],
+  "yard-crates": [part("wood", -0.02, 0.43, 0.63, 2.5, 0.85, 0.95), part("wood", -0.5, 1.2, 0.62, 1, 0.7, 0.8), part("wood", 1.75, 0.3, 0.7, 0.9, 0.6, 0.9)],
+  "yard-barrels": [part("wood", -0.09, 0.48, 0.46, 2.1, 0.95, 0.7), part("wood", -0.4, 0.48, 1.1, 0.68, 0.95, 0.68)],
+  "yard-coal": [part("wood", 0, 0.45, 0.95, 3.1, 0.9, 1.9)],
+  "yard-cart": [part("wood", 0, 0.6, 0.95, 1.6, 1.2, 2)],
+  "yard-spares": [part("ceramic", 0, 0.32, 0.87, 3.5, 0.62, 1.6), part("ceramic", 0, 0.82, 0.87, 3.5, 0.5, 1.02)],
+  "yard-run": [part("ceramic", 0, 0.53, 0.5, 4, 1.06, 0.7)],
+  ...Object.fromEntries(["length", "sleeve", "straps"].map((mend) => [`yard-run-${mend}`, [part("ceramic", 0, 0.53, 0.5, 4, 1.06, 0.7)]])),
+  "yard-run-end": [part("ceramic", 0.6, 0.53, 0.55, 1.2, 1.06, 0.7)],
+  "yard-run-start": [part("ceramic", -0.6, 0.53, 0.55, 1.2, 1.06, 0.7)],
+  "yard-arch": [
+    part("brick", 0, 6.95, 0, 8.4, 2.9, 16),
+    ...[-1, 1].flatMap((s) => [part("brick", s * 3.85, 1.75, 0, 0.7, 7.5, 16), part("brick", s * 2.95, 4.85, 0, 1.3, 1.3, 16)]),
+  ],
+  "yard-planks": [part("wood", 0, 0.41, -1.3, 1.5, 0.82, 0.46)],
 };
 
 /** What the bricks of a house are called, by the number that its front knows them by. */
@@ -500,7 +527,9 @@ function house(tools: Tools, block: Box, roll: () => number, standing: { min: Ve
       // A raised monitor draws warm air out of the middle of a mill.
       if (!own && kind !== "homes" && seed > .43 && clear(0, z, long * .42, 1.4, 1.6, rise)) {
         const span = long * .38;
-        dress("iron", 0, rise + .12, z, span, 1.22, 1.22);
+        const monitor = part("iron", 0, rise + .12, z, span, 1.22, 1.22)(frame);
+        dressing.push(monitor);
+        solid.push(monitor);
         for (const side of [-1, 1]) {
           dress("lead", 0, rise + .89, z + side * .38, span + .36, .11, .85, side * .35);
           for (let i = 0; i < 4; i++) dress("lead", 0, rise + .23 + i * .13, z + side * .64, span, .055, .15, side * .45);

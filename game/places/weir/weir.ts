@@ -265,7 +265,8 @@ export const weir: Place = {
   surfaces,
   name: "weir",
   shapes: {
-    "weir-oak": [part("wood", 0.1, 1.6, 0, 0.44, 3.2, 0.44)],
+    // The trunk leans to one side, and its foot stands in the ground. Like the other trees, it is too high to climb.
+    "weir-oak": [part("wood", 0.12, 0.4, 0, 0.6, 2, 0.6), part("wood", 0.62, 5, 0, 0.5, 8, 0.5)],
   },
   area: [80, 204, -640, -480],
   ground,

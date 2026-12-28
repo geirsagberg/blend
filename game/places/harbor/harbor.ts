@@ -163,6 +163,8 @@ const cradles = [[24, 2.2, -16.5], [13.6, 5.4, -17.7], [2.8, 6.3, -18.6], [-7.9,
 const [x0, x1, z0, z1] = [-29.5, -6.5, -434.5, -414];
 const slot = [-15.85, -12.15];
 const gap = [-17.9, -10.2];
+/** A leg of the gantry from its foot at 0 to its head at 1. It has to match `leg` in `models/places/harbor.py`. */
+const gantryLeg = (x: number, z: number, t: number): Point => [-13 + x * (1.35 - 0.62 * t), ROOF + 0.35 + 12.35 * t, -425 + z * (1.25 - 0.6 * t)];
 const house = [
   fixed("wet_flag", (x0 + x1) / 2, ROOF, (z1 + RAMP.from) / 2, x1 - x0, 25.2, z1 - RAMP.from),
   fixed("wet_flag", (x0 + slot[0]) / 2, ROOF, (z0 + RAMP.from) / 2, slot[0] - x0, 25.2, RAMP.from - z0),
@@ -174,7 +176,14 @@ const house = [
   ...[x0 + 0.2, x1 - 0.2].map((x) => fixed("granite", x, ROOF + 0.72, (z0 + z1) / 2, 0.5, 0.72, z1 - z0)),
   fixed("granite", (x0 + x1) / 2, ROOF + 0.16, z1 - 0.18, x1 - x0, 0.3, 0.6),
   // The gantry over the end of the line.
-  fixed("harbor_green", -13, 13.8, -425, 1.7, 12.6, 1.7),
+  // Four legs lean together. The braces between their feet are at the height of a head, and higher up the lattice is close enough to be one block.
+  ...[-1, 1].flatMap((x) => [-1, 1].flatMap((z) => [
+    beam("harbor_green", gantryLeg(x, z, 0), gantryLeg(x, z, 1), 0.3, 0.3, 0.15),
+    fixed("harbor_green", -13 + x * 1.35, ROOF + 0.58, -425 + z * 1.25, 0.9, 0.58, 0.9),
+    beam("harbor_green", gantryLeg(x, z, 0.02), gantryLeg(-x, z, 0.26), 0.12, 0.12, 0.06),
+    beam("harbor_green", gantryLeg(x, z, 0.02), gantryLeg(x, -z, 0.26), 0.12, 0.12, 0.06),
+  ])),
+  fixed("harbor_green", -13, 13.8, -425, 1.7, 9, 1.7),
   fixed("harbor_green", -14, 14.85, -425, 13.4, 1, 1.2),
   fixed("harbor_green", -7.3, 13.8, -425, 0.4, 12.6, 1.5),
   // The loading door and the pipe on the side towards the city, and the stores on the quay.

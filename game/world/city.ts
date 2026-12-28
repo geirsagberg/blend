@@ -446,6 +446,7 @@ function layOut() {
     trim("cells", boxAt(-8.04, 41.212, z, .96, .025, 1.72));
     trim("steel", boxAt(-8.04, 41.12, z, 1.49, .09, .06));
   }
+  tools.solid.push(boxAt(-8.04, 41.24, 22.35, 1.03, 1.24, 7.3, "steel"));
   trim("cable", boxAt(-8.37, 41.04, 23.51, .046, .046, 9.41));
   // Chalk hopscotch beside the washing.
   for (let i = 0; i < 7; i++) {
@@ -875,6 +876,8 @@ function layOut() {
         const worn = 1.35 + .19 * Math.sin(k * 4 + flight);
         trim("kerb", boxAt(x, height + .01, at + tread / 2, worn, .04, .08));
         trim("brick", boxAt(x, height - .1, at, wide - .1, height - STREET, tread));
+        // Solid to just below the ramp, which is what the feet run on.
+        tools.solid.push(boxAt(x, height - .4, at, wide - .1, height - STREET, tread, "brick"));
       }
     }
     for (const s of [-1, 1]) {
