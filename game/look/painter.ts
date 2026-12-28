@@ -98,6 +98,9 @@ void main() {
   if (t1 > t0) {
     vec3 haze = hazeColor(dir), above = sky(vec3(0., 1., 0.), 7.);
     float phase = .5 + .7 * pow(max(0., dot(dir, uSun)), 4.);
+    // Steam from the city is whiter than the clouds, whatever color the sky has, and the lit streets warm it from below.
+    vec3 pale = mix(haze * .55, above * .6, .4); pale = mix(pale, dot(pale, vec3(.33)) * vec3(1.15, 1.22, 1.17), .75);
+    vec3 streets = vec3(1., .50, .20) * uLampPower * .045;
     const int STEPS = 20;
     float before = t0;
     for (int i = 0; i < STEPS; i++) {
@@ -119,7 +122,8 @@ void main() {
       float upSun = (s.y - STEAM - swell(s.xz)) / HALF;
       float ahead = max(0., (1. - upSun * upSun) * bank(s.xz) - (1. - smoothstep(.2, .8, noise(wisps(s)))) * 1.15);
       float shaded = exp(-ahead * 6.);
-      vec3 lit = uSunColor * mix(vec3(1.), uVeil.rgb * .5, uVeiled) * phase * (.04 + .8 * high * high * shaded) * .5 + mix(haze * .55, above * .6, .4) * mix(skyOpen(q.y), 1., high) * mix(.38, 1.2, shaded);
+      vec3 lit = uSunColor * mix(vec3(1.), uVeil.rgb * .5, uVeiled) * phase * (.04 + .8 * high * high * shaded) * .5 + pale * mix(skyOpen(q.y), 1., high) * mix(.38, 1.2, shaded)
+        + streets * (1. - high) * (1. - high) * smoothstep(${(QUAY - 20).toFixed(1)}, ${(QUAY + 60).toFixed(1)}, q.z);
       for (int k = 0; k < 5; k++) { vec3 to = uLamp[k].xyz - q; float r2 = dot(to, to), R = uLamp[k].w * 1.6; if (r2 < R * R) lit += uLampColor[k] * uLampPower * .9 * (1. - r2 / (R * R)) / (r2 * .5 + 1.2); }
       float through = exp(-d * step_);
       light += clear_ * (1. - through) * lit; reached += clear_ * (1. - through) * before; clear_ *= through;
