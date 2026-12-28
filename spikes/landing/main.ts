@@ -5,6 +5,7 @@ import { materials } from "./materials"
 import * as T from "three/webgpu"
 import { atan, dot, float, mix, pass, positionLocal, texture, vec2, vec3, vec4, uniform } from "three/tsl"
 import { HDRLoader } from "three/addons/loaders/HDRLoader.js"
+import { boxBlur } from "three/addons/tsl/display/boxBlur.js"
 import { godrays } from "three/addons/tsl/display/GodraysNode.js"
 import { ssgi } from "three/addons/tsl/display/SSGINode.js"
 import { bloom } from "three/addons/tsl/display/BloomNode.js"
@@ -13,6 +14,9 @@ import { lamp, landing } from "./landing"
 import { scene, V } from "./geometry"
 
 const args=new URLSearchParams(location.search)
+const quality=args.get("quality")??"unlimited"
+const fast=quality==="16"
+const live=fast || quality==="33"
 const renderer=new T.WebGPURenderer()
 await renderer.init()
 renderer.frameAutoUpdate=false
@@ -62,6 +66,12 @@ skylight.name="sky"
 skylight.castShadow=true
 skylight.shadow.mapSize.setScalar(2048)
 Object.assign(skylight.shadow.camera,{left:-6,right:6,bottom:-6,top:6,near:.1,far:36})
+if(live){
+  skylight.intensity=.56
+  scene.environmentIntensity=.263
+  skylight.shadow.radius=9
+  sun.shadow.radius=5
+}
 skylight.shadow.normalBias=.008
 skylight.shadow.bias=-.00015
 scene.add(skylight,bounce,sun,lantern,stairLight,new T.HemisphereLight(0xbecfff,0xffbd89,.42))
@@ -71,21 +81,25 @@ garden(palette)
 laundry(palette)
 city()
 
-const beauty=pass(scene,camera)
+const beauty=pass(scene,camera,{samples:live?4:0})
 const color=beauty.getTextureNode()
+// A null normals input asks SSGI to reconstruct them from depth.
 const gi=ssgi(color,beauty.getTextureNode("depth"),null!,camera)
-gi.sliceCount.value=4
-gi.stepCount.value=12
+gi.useTemporalFiltering=!live
+gi.resolutionScale=fast ? .57 : live ? .84 : 1
+gi.sliceCount.value=fast?3:4
+gi.stepCount.value=fast?9:12
 gi.radius.value=1.5
 gi.useScreenSpaceSampling.value=false
 gi.giIntensity.value=2
 gi.aoIntensity.value=1.14
-const indirect=gi.getGINode().rgb
+const indirect=live?boxBlur(gi.getGINode()).rgb:gi.getGINode().rgb
+const occlusion=live?boxBlur(gi.getAONode()).r:gi.getAONode().r
 const rays=godrays(beauty.getTextureNode("depth"),camera,sun)
-rays.raymarchSteps.value=56
+rays.raymarchSteps.value=fast?18:56
 rays.density.value=.377
 rays.distanceAttenuation.value=1.25
-const lit=color.rgb.mul(gi.getAONode().r).add(indirect.mul(color.rgb.add(.06))).add(vec3(1,.50,.19).mul(rays.getTextureNode().r))
+const lit=color.rgb.mul(occlusion).add(indirect.mul(color.rgb.add(.06))).add(vec3(1,.50,.19).mul(rays.getTextureNode().r))
 const sum=new T.RenderTarget(width,height,{type:T.HalfFloatType,depthBuffer:false})
 const weight=uniform(1)
 const accumulate=Object.assign(new T.NodeMaterial(),{transparent:true,blending:T.AdditiveBlending,depthTest:false,depthWrite:false})
@@ -143,10 +157,12 @@ function draw(view:string,t=0,samples=1) {
   const pxPerMetre=height/(2*focus*Math.tan(camera.fov*Math.PI/360))
   weight.value=1/samples
   for(let i=1;i<=samples;i++){
+    // Frame-scoped nodes must rerun for every subpixel and light sample.
     renderer.updateFrame(0)
     const phi=i*2.39996,cosine=(i-.5)/samples
     const radius=Math.sqrt(1-cosine*cosine)
     skylight.position.set(Math.cos(phi)*radius,cosine,Math.sin(phi)*radius).multiplyScalar(16)
+    if(live)skylight.position.set(-3,14,7)
     const angle=halton(i,5)*Math.PI*2, aperture=.0049*Math.sqrt((i-1)/samples)
     const dx=aperture*Math.cos(angle),dy=aperture*Math.sin(angle)
     camera.position.copy(lens)
@@ -163,8 +179,20 @@ function draw(view:string,t=0,samples=1) {
   renderer.setRenderTarget(null)
   output.render()
 }
-Object.assign(window,{draw,profile:async(view:string)=>{
-  const result=await profile(renderer,(t,n)=>draw(view,t,n),[sun,skylight],{gi,rays,sceneWithShadows:beauty},output,args.has("passes"))
-  return result
-}})
-if(!args.has("capture")) draw(args.get("view")??"eye",0,96)
+if(args.has("capture")){
+  Object.assign(window,{draw,profile:(view:string)=>profile(
+    renderer,t=>draw(view,t),[sun,skylight],{gi,rays,sceneWithShadows:beauty},output,args.has("passes")
+  )})
+}else{
+  const view=args.get("view")??"eye"
+  if(live){
+    draw(view)
+    const start=performance.now()
+    const tick=()=>{
+      const elapsed=(performance.now()-start)/1000
+      draw(view,Math.min(elapsed,10))
+      if(elapsed<10)requestAnimationFrame(tick)
+    }
+    requestAnimationFrame(tick)
+  }else draw(view,0,96)
+}

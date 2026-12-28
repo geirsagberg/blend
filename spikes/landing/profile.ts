@@ -2,13 +2,13 @@ import type {DirectionalLight, Node, RenderPipeline, WebGPURenderer} from "three
 
 // Timestamp intervals on Metal overlap. As in the game, measure how much
 // faster the same frame finishes with one pass frozen, including submission.
-export async function profile(renderer:WebGPURenderer, render:(t:number,samples:number)=>void,
+export async function profile(renderer:WebGPURenderer, render:(t:number)=>void,
   lights:DirectionalLight[], passes:Record<string,Node>, output:RenderPipeline, detailed:boolean) {
   const {queue}=(renderer.backend as unknown as {device:GPUDevice}).device
-  async function mean(n:number,samples=1) {
+  async function mean(n:number) {
     await queue.onSubmittedWorkDone()
     const start=performance.now()
-    for(let i=0;i<n;i++)render(i/60,samples)
+    for(let i=0;i<n;i++)render(10*i/n)
     await queue.onSubmittedWorkDone()
     return (performance.now()-start)/n
   }
