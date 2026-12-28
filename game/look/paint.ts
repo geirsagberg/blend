@@ -1218,6 +1218,13 @@ vec4 skies(samplerCube now, vec3 d, float blur) {
 }
 ${THREE.ShaderChunk.envmap_physical_pars_fragment.replaceAll("textureLod( envMap,", "skies( envMap,")}`;
 
+/** Leaves are so rough that what they mirror is the even light around them, which is known already. */
+const SKY_ON_LEAVES = THREE.ShaderChunk.lights_fragment_maps.replace("vec3 iblRadiance = getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );", `
+#if KIND == 7 || KIND == 21
+  vec3 iblRadiance = irradiance * RECIPROCAL_PI;
+#else
+  vec3 iblRadiance = getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );
+#endif`);
 const SKY_SHARE = /* glsl */ `
 float open_ = skyOpen(vWorld.y);
 #ifndef HELD
@@ -1272,7 +1279,8 @@ irradiance *= 1. - .8 * shut_; radiance *= 1. - .92 * shut_;
 #endif
 #if KIND == 21
   // Leaves at the edge of a crown glow when the sun stands behind them.
-  reflectedLight.directDiffuse += diffuseColor.rgb * uSunColor * sunThrough(vWorld, uSun) * pow(max(0., dot(normalize(vWorld - cameraPosition), uSun)), 4.) * smoothstep(-.3, .8, worldFlat.y) * .3;
+  float behind_ = dot(normalize(vWorld - cameraPosition), uSun);
+  if (behind_ > .35) reflectedLight.directDiffuse += diffuseColor.rgb * uSunColor * sunThrough(vWorld, uSun) * pow(behind_, 4.) * smoothstep(-.3, .8, worldFlat.y) * .3;
 #endif
 #ifndef HELD
   if (uPoolGlass.y > 0. && wetHere > .02 && vWorld.y < uPoolGlass.x) {
@@ -1597,7 +1605,7 @@ export function paint(name: string, options: Options = {}) {
       .replace("#include <normal_fragment_maps>", BUMP)
       .replace("#include <emissivemap_fragment>", "totalEmissiveRadiance = glowColor * glowing;")
       .replace("#include <lights_fragment_begin>", `${lights}\n${LAMPLIGHT}`)
-      .replace("#include <lights_fragment_maps>", `#include <lights_fragment_maps>\n${SKY_SHARE}`)
+      .replace("#include <lights_fragment_maps>", `${SKY_ON_LEAVES}\n${SKY_SHARE}`)
       .replace("#include <dithering_fragment>", "outData = vec4(oct(inverseTransformDirection(normal, viewMatrix)), wetHere, KIND == 30 ? 1.25 : float(THING));");
   };
   material.customProgramCacheKey = () => JSON.stringify(material.defines);
