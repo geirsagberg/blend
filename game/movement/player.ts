@@ -351,8 +351,7 @@ const whereIs = (p: Player, { float, mover, grip }: Hold) => (float === undefine
 function findTarget(p: Player): Target | null {
   const eye = probe.copy(p.position).addScaledVector(UP, EYE);
   lookDirection(p.yaw, p.pitch, look);
-  let best: Target | null = null;
-  let bestScore = 0.62;
+  const inView: { hold: Hold; score: number }[] = [];
   const to = new Vector3();
   for (const hold of city.holds) {
     const point = hold.grip ? whereIs(p, hold) : hold.point;
@@ -367,15 +366,19 @@ function findTarget(p: Player): Target | null {
     if (!p.grounded && p.velocity.y < 0 && rise > FEEL.steepest && hold.along === undefined) continue;
     const height = rise - p.pitch;
     const score = heading + Math.max(0, Math.abs(height - 0.35) - 0.55) * 0.8 + distance * 0.0016;
-    if (score >= bestScore) continue;
-    if (raycast(eye, to, distance - 1.5) < distance - 1.5) continue;
+    if (score < 0.62) inView.push({ hold, score });
+  }
+  // The best one first, so that the slow look for what is in the way soon ends.
+  for (const { hold } of inView.sort((a, b) => a.score - b.score)) {
+    const point = hold.grip ? whereIs(p, hold) : hold.point;
+    const distance = to.copy(point).sub(eye).length();
+    if (raycast(eye, to.divideScalar(distance), distance - 1.5) < distance - 1.5) continue;
     if (hold.along !== undefined && !clearToHang(p, point)) continue;
     const found = hold.grip ? { ...hold, point: point.clone() } : hold;
     if (hold.chimney && !clearToSwing(p, found, distance)) continue;
-    bestScore = score;
-    best = found;
+    return found;
   }
-  return best;
+  return null;
 }
 
 /** Whether nothing is in the way of Pim's legs from here to where they would hang under the orchard line. */
