@@ -9,13 +9,13 @@ Edit freely. A number under **Geir** counts instead of the average, and a new ro
 | | What | Score | Astra | Neon | Geir | Worst flaw | Next step | State |
 | --: | --- | --: | --: | --: | --: | --- | --- | --- |
 | 1 | Plants, bushes and hillsides up close | 3 | 3 | | | Leaves are angular, and the fruit is too glossy | Rounder leaves near the paths, and duller peel | reworked |
-| 2 | Roofs | 3 | | 3 | | The felt is bare between the chimneys | Things a roof collects: aerials, buckets, a loose board | reworked |
-| 3 | Steam and spray | 3 | 3 | | | Plumes merge into an even gray blanket | Shape in the steam seen from above | reworked |
-| 4 | Baths | 3 | 3.5 | 2.5 | | Water light on dry paving; bare plazas | Pool edges, benches, people's things | |
-| 5 | Fan works | 3 | 3.5 | 2.5 | | Blades are black shapes up close | Plates, rivets, worn edges | |
-| 6 | Sea and still water | 3.5 | | 3.5 | | Foam lies flat on the water, and breakers never curl over | Spray off the breakers, and splashes where the sea meets rock and the fan blades | reworked |
-| 7 | Sky and weather | 3.5 | 4 | 3 | | Fog lies as an even band | | |
-| 8 | Plain houses in the lower city | 3.5 | | 3.5 | | Large brick walls are flat and bare up close | Uneven brick courses, mended joints and more roof shapes | reworked |
+| 2 | Steam and spray | 3 | 3 | | | Plumes merge into an even gray blanket | Shape in the steam seen from above | reworked |
+| 3 | Baths | 3 | 3.5 | 2.5 | | Water light on dry paving; bare plazas | Pool edges, benches, people's things | |
+| 4 | Fan works | 3 | 3.5 | 2.5 | | Blades are black shapes up close | Plates, rivets, worn edges | |
+| 5 | Sea and still water | 3.5 | | 3.5 | | Foam lies flat on the water, and breakers never curl over | Spray off the breakers, and splashes where the sea meets rock and the fan blades | reworked |
+| 6 | Sky and weather | 3.5 | 4 | 3 | | Fog lies as an even band | | |
+| 7 | Plain houses in the lower city | 3.5 | | 3.5 | | Large brick walls are flat and bare up close | Uneven brick courses, mended joints and more roof shapes | reworked |
+| 8 | Roofs | 3.5 | 3.5 | | | The lamplit rooms under the skylights blur together from a distance | Fewer, larger rooms that differ, and clearer soot beside the chimneys | reworked |
 | 9 | Steam mains and pipes | 4 | | 4 | | Flange rings are flat and alike next to the glazed pipe | Chipped paint, bolts and drips on the rings | reworked |
 | 10 | Harbor | 4 | | 4 | | Big concrete blocks and retaining walls are clean and boxy up close | Worn corners and tide marks on the blocks | reworked |
 | 11 | Elevated railway and piers | 4 | | 4 | | Pier shafts are smooth and plain below the rusty steel | Cast joints, repairs and bills on the shafts | reworked |

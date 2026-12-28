@@ -461,7 +461,7 @@ vec2 wearDx = dFdx(vWorld.xz), wearDz = dFdy(vWorld.xz);
     float rise = min(1., wetness);
     pool = smoothstep(.48, .60, fbm(vec3(g_ * .21, 2.)) + mix(-.36, .05, rise) + .42 * ragged.b - .10 * silt) * underfoot;
     // Wheels and feet polish the stone pale and pack the joints with dust. Where nobody goes it stays dark, with moss in the joints.
-    vec3 grown = diffuseColor.rgb * mix(below_ ? vec3(.76, .77, .73) : vec3(.90, .89, .84), vec3(below_ ? 1.48 : 1.22), trod);
+    vec3 grown = diffuseColor.rgb * mix(below_ ? vec3(.76, .77, .73) : vec3(.90, .89, .84), vec3(ROOFED ? 2.1 : below_ ? 1.48 : 1.22), trod);
     grown /= mix(vec3(1.), max(tone, vec3(.25)), .45 * trod);
     grown = mix(grown, below_ ? vec3(.036, .050, .017) : vec3(.085, .096, .040), (below_ ? .85 : .5) * joint_ * (1. - trod) * (.3 + .7 * smoothstep(.02, .4, max(ragged.b, ragged.r))));
     // Silt dries to a crust with grit in it. Coal dust makes it black.

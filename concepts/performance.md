@@ -35,3 +35,4 @@ Before building something large, measure the most it could save, with its own co
 | Skipping the slope textures where they don't show | nothing, and pixels change |
 | Leaving out what solid things hide, worked out by the processor in the same frame | station 1.6 ms, baths 1.0, hillside and Hillside Homes nothing, for 800 lines |
 | Leaving out what leaves hide too, by asking the graphics card | hillside 1.7 ms, but things pop in one or two frames late |
+| Drawing things that share a shader one after another | 0.5–1 ms less script, at most 0.2 ms per frame |

@@ -345,7 +345,7 @@ export const LEADS = /* glsl */ `
   float lap = smoothstep(.022 + soft, .0, abs(y - .012)) * show, fold = smoothstep(.05 + soft, .02, abs(y - long_ + .03)) * show, foot = smoothstep(.09, .02, side) * show;
   diffuseColor.rgb *= (1. - .72 * lap) * (1. + .45 * fold) * (1. - .5 * foot);
   // Sheets that split were mended with a patch, and the solder around it stayed bright.
-  float split_ = step(.80, fract(own * 91.)) * (1. - fresh);
+  float split_ = step(.90, fract(own * 91.)) * (1. - fresh);
   vec2 patch_ = abs(vec2(x - .52, y - long_ * (.35 + .3 * age))) - vec2(.17 + .13 * age, .13 + .2 * fract(own * 13.));
   float rim = max(patch_.x, patch_.y), solder = split_ * smoothstep(.022 + soft, .008, abs(rim)) * show, on = split_ * smoothstep(soft, -soft, rim);
   diffuseColor.rgb = mix(mix(diffuseColor.rgb, vec3(.105, .110, .118), on * .7), vec3(.23, .235, .24), solder * .8);
@@ -373,8 +373,11 @@ export const ROOFLIGHT = /* glsl */ `
   // Work lies on the benches: boxes, tools and trays, each with a shadow beside it.
   vec2 g = vec2(at.x / .27, at.y / .36 + .5 * floor(at.x / .27)), id = floor(g), in2 = abs(fract(g) - .5); float thing = hash(vec3(id, kind * 90.)), sort_ = fract(thing * 47.);
   float item = step(.5, thing) * smoothstep(.08, -.02, max(in2.x - .16 - .26 * sort_, in2.y - .12 - .3 * fract(thing * 13.)));
-  float lit = step(.3, kind) * exp(-dot(at, at) * 1.5), stone = .75 + .5 * noise(vec3(floor_ * 1.3, 6.));
-  vec3 room_ = vec3(1., .52, .19) * (.025 + lit) * mix(.17 * stone, mix(.42, mix(.10, .85, sort_), item), bench);
+  float lit = step(.3, kind) * (.35 + .9 * fract(kind * 29.)) * exp(-dot(at, at) * .85), front = smoothstep(.05 + blur, .02, abs(abs(at.x + .55) - .4)) * bench;
+  // Flags of stone, swept along the benches and dirty at the joints.
+  vec2 flag = abs(fract(floor_ / vec2(.9, .6) + vec2(.5 * mod(floor(floor_.y / .6), 2.), 0.)) - .5) * vec2(.9, .6);
+  float stone = (.7 + .6 * hash(vec3(floor(floor_ / vec2(.9, .6) + vec2(.5 * mod(floor(floor_.y / .6), 2.), 0.)), 6.))) * (1. - .55 * smoothstep(.43, .45, max(flag.x, flag.y + .15)) * smoothstep(.15, .04, blur));
+  vec3 room_ = vec3(1., .54, .21) * (.045 + lit) * mix(.15 * stone, mix(.30, mix(.05, 1.1, sort_ * sort_), item) + .35 * front, bench);
   // From above a lamp is the dark back of its shade, and the air under it glows.
   float under = floor(hung.x / 2.7), which = hash(vec3(under, floor(hung.y / 3.4 + .37 * under), 8.));
   vec2 lamp = vec2(hung.x / 2.7 - under, fract(hung.y / 3.4 + .37 * under)) * vec2(2.7, 3.4) - vec2(1.35 + .5 * (which - .5), 1.7 + .8 * (fract(which * 7.) - .5));
