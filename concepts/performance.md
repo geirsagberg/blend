@@ -55,6 +55,25 @@ Together the checks save over 1 ms in four still views. The slow weir saves 2.77
 
 Depth matches drawing everything in all 1,512 frames, including fast turns, jumps between views, forward motion and climbs. Twenty frames have small color differences, at most 25 pixels in one frame. Moving objects and the full game shaders remain untested.
 
+### Precomputed visibility
+
+The WebGL test freezes the game at the same 12 views. Each 4 m cube has one list of static meshes to skip, built by looking in six directions from the center and eight corners. Moving objects, meshes within 8 m and the shadow pass stay unfiltered. The frame timings include looking up and applying the list. They exclude loading lists and crossing cell boundaries.
+
+On the M4 Mac mini at 1600 × 900, the median saving is 1.25 ms still and 0.56 ms turning. Eight still views and two turns save over 1 ms. The lists change pixels in 103 of 288 frames. In 34 of 144 views from unsampled positions, at least one color channel changes by more than 4 out of 255. Repeating the baseline gives identical pictures.
+
+Testing bounding boxes expanded by 1 m instead of the meshes reduces the differences to ten pixels in one of 96 frames across four spots. Three alternating rounds give these savings in milliseconds.
+
+| View | Still | Turning |
+| --- | ---: | ---: |
+| Station platform | 2.15 | 0.70 |
+| Hillside Homes | 0.77 | 0.25 |
+| Wooded hillside | 0.73 | 0.36 |
+| Slow weir | 0.45 | 0.09 |
+
+For a direct comparison, the standalone WebGPU test runs both methods on the same geometry. It gives the original lists a skip flag per mesh with no lookup cost. Against whole-mesh frustum culling, the lists save a median 0.52 ms still and 0.41 ms turning. Live GPU culling saves 0.76 ms and 0.72 ms. At the slow weir it beats the list by 1.82 ms still and 1.08 ms turning. At the station the list wins by 0.73 ms still.
+
+The station is the strongest candidate for a local list. A citywide bake needs stable mesh identifiers and a rebuild when scenery changes. Sampling a cell cannot guarantee that every opening is visible from a sample.
+
 ## Concrete at Hillside Homes
 
 Keep the 1K scan with [generated grain](../textures/pack.py) for now. In the WebGPU landing, Geir found the 4K concrete noticeably better. Its worn patches and pits vary more across each slab. The grain brings out fine detail on the treads, but the paving still looks softer. The comparison held lighting, geometry and displacement fixed. The scans show different concrete, so we can’t tell how much of the difference comes from resolution.
