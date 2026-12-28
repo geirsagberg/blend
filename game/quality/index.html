@@ -12,19 +12,20 @@
     article.closed:not(:focus-within,:hover) { opacity: 0.6; }
     h2 { font-size: 1.12rem; line-height: 1.2; margin: 0 0 0.75rem; }
     button { font: inherit; color: inherit; background: none; cursor: pointer; border: none; padding: 0; }
-    button:focus-visible, label:has(:focus-visible) { outline: 3px solid var(--gold); outline-offset: 2px; }
+    button:focus-visible, textarea:focus-visible, label:has(:focus-visible) { outline: 3px solid var(--gold); outline-offset: 2px; }
     .photo { position: relative; cursor: zoom-in; }
     img { display: block; width: 100%; border-radius: 5px; }
     time { position: absolute; left: 0; bottom: 0; padding: 0.12rem 0.4rem; border-radius: 0 4px; background: #0e1b1cd9; font-size: 0.72rem; }
-    .marks { display: flex; gap: 0.4rem; }
-    .marks button { border: 1px solid #f3e6cf55; border-radius: 6px; padding: 0.26rem 0.6rem; font-size: 0.84rem; }
-    .marks [aria-pressed=true], label:not(:last-child):has(:checked) { background: var(--paper); color: var(--ink); font-weight: 700; }
-    .marks button:hover, label:hover { box-shadow: inset 0 0 0 1px var(--gold); }
+    .marks label:has(:checked), .scale label:not(:last-child):has(:checked) { background: var(--paper); color: var(--ink); font-weight: 700; }
+    label:hover { box-shadow: inset 0 0 0 1px var(--gold); }
     .scores, .scale { display: flex; align-items: center; justify-content: space-between; font-variant-numeric: tabular-nums; }
     .scores { margin-bottom: 0.5rem; color: var(--muted); }
     strong { color: var(--paper); font-size: 1.65rem; min-width: 3.7rem; }
     b { color: var(--gold); font-size: 1.05rem; }
-    .scale { background: #f3e6cf0d; border-radius: 6px; }
+    .scale, .marks, textarea { background: #f3e6cf0d; border-radius: 6px; }
+    .marks { display: flex; max-width: 16rem; font-size: 0.84rem; }
+    textarea { box-sizing: border-box; display: block; width: 100%; margin-top: 0.5rem; padding: 0.4rem 0.6rem; border: 0; color: inherit; font: inherit; resize: none; field-sizing: content; }
+    textarea::placeholder { color: var(--muted); }
     label { position: relative; flex: 1; text-align: center; line-height: 2.15rem; cursor: pointer; border-radius: 5px; }
     input { position: absolute; opacity: 0; margin: 0; inset: 0; width: 100%; height: 100%; cursor: pointer; }
     p { margin: 0; }
@@ -44,7 +45,6 @@
       article { grid-template-columns: 38% 1fr; }
       .photo { grid-row: 1; }
       .ratings, .notes { grid-column: 1 / -1; }
-      .marks { flex-wrap: wrap; }
     }
   </style>
   <h1>Quality</h1>
@@ -56,11 +56,12 @@
       <button class="photo"><img alt="" /><time></time></button>
       <div>
         <h2></h2>
-        <div class="marks"><button></button><button></button></div>
+        <div class="marks" role="radiogroup"></div>
       </div>
       <div class="ratings">
         <div class="scores"><strong></strong><b></b><span></span><span></span></div>
         <div class="scale" role="radiogroup"></div>
+        <textarea rows="1" placeholder="Comment"></textarea>
       </div>
       <div class="notes"><p></p><p class="next"></p></div>
     </article>

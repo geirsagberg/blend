@@ -64,7 +64,7 @@ The 16 ms target applies to the Mac mini. There the slowest of 2,430 views takes
 
 ## Quality
 
-[The quality table](concepts/quality.md) ranks everything by how good it looks up close. Prioritized rows come first, then the lowest. While `bun run play` runs, `/quality/` shows it with pictures, and takes Geir’s scores and marks. `bun run quality` takes the pictures again, or only those of the rows it is given.
+[The quality table](concepts/quality.md) ranks everything by how good it looks up close. Prioritized rows come first, then the lowest. While `bun run play` runs, `/quality/` shows it with pictures, and takes Geir’s comments, scores and marks. `bun run quality` takes the pictures again, or only those of the rows it is given.
 
 ## Look and sound
 

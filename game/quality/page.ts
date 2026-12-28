@@ -8,6 +8,18 @@ const template = document.querySelector("template")!;
 const date = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 dialog.onclick = () => dialog.close();
 
+/** One of several choices that exclude each other. */
+function choice(group: string, text: string, checked: boolean, pick: () => void) {
+  const label = document.createElement("label");
+  const radio = document.createElement("input");
+  radio.type = "radio";
+  radio.name = group;
+  radio.checked = checked;
+  radio.onchange = pick;
+  label.append(text, radio);
+  return label;
+}
+
 function entry(row: Entry) {
   const article = template.content.querySelector("article")!.cloneNode(true) as HTMLElement;
   const { name, state, taken } = row;
@@ -25,15 +37,10 @@ function entry(row: Entry) {
     };
   } else photo.replaceWith(document.createElement("div"));
 
-  const [priority, close] = article.querySelectorAll<HTMLButtonElement>(".marks button");
-  function mark(button: HTMLButtonElement, value: "prioritized" | "closed", action: string) {
-    const active = state === value;
-    button.textContent = active ? value[0].toUpperCase() + value.slice(1) : action;
-    button.setAttribute("aria-pressed", String(active));
-    button.onclick = () => save({ name, state: active ? "" : value });
-  }
-  mark(priority, "prioritized", "Prioritize");
-  mark(close, "closed", "Close");
+  const marks = article.querySelector(".marks")!;
+  marks.setAttribute("aria-label", `What to do with ${name}`);
+  for (const [value, text] of [["closed", "Close"], ["", "Default"], ["prioritized", "Priority"]] as const)
+    marks.append(choice(`${name} state`, text, value === state, () => save({ name, state: value })));
 
   const [score, geir, astra, neon] = article.querySelectorAll(".scores > *");
   score.textContent = String(row.score ?? "—");
@@ -44,20 +51,23 @@ function entry(row: Entry) {
   const scale = article.querySelector(".scale")!;
   scale.setAttribute("aria-label", `Geir’s score for ${name}`);
   for (const value of [1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5, null]) {
-    const label = document.createElement("label");
-    label.textContent = String(value ?? "×");
-    const radio = document.createElement("input");
-    radio.type = "radio";
-    radio.name = name;
-    radio.checked = value === row.geir;
+    const label = choice(name, String(value ?? "×"), value === row.geir, () => save({ name, geir: value }));
     if (value === null) {
       label.title = "Clear score";
-      radio.setAttribute("aria-label", label.title);
+      label.querySelector("input")!.setAttribute("aria-label", label.title);
     }
-    radio.onchange = () => save({ name, geir: value });
-    label.append(radio);
     scale.append(label);
   }
+  const comment = article.querySelector("textarea")!;
+  comment.setAttribute("aria-label", `Comment on ${name}`);
+  comment.value = row.comment;
+  comment.onchange = () => send({ name, comment: comment.value });
+  comment.onkeydown = (event) => {
+    if (event.key === "Enter" && !event.isComposing) {
+      event.preventDefault();
+      comment.blur();
+    }
+  };
   article.querySelector("p")!.textContent = row.flaw;
   const next = article.querySelector(".next")!;
   if (row.next) next.textContent = row.next;
@@ -66,20 +76,29 @@ function entry(row: Entry) {
 }
 
 let rows: Entry[] = [];
-async function save(change?: Change) {
+let sent: Promise<unknown> = Promise.resolve();
+/** Changes reach the table one at a time, in the order they were made. */
+function send(change?: Change) {
   alert.textContent = "";
-  const active = document.activeElement;
-  const keyboard = active?.matches(":focus-visible");
-  main.inert = true;
-  const controls = "button, input";
-  const index = Array.from(active?.closest("article")?.querySelectorAll(controls) ?? []).indexOf(active!);
-  try {
+  const done = sent.then(async () => {
     const response = await fetch("table", change && { method: "POST", body: JSON.stringify(change) });
     if (!response.ok) throw new Error();
     rows = await response.json();
-  } catch {
+  }).catch(() => {
     alert.textContent = change ? `Couldn’t save ${change.name}. Try again.` : "Couldn’t load the quality table.";
-  }
+  });
+  sent = done;
+  return done;
+}
+
+/** Saves what moves a row, and shows the rows in their new order. */
+async function save(change?: Change) {
+  const active = document.activeElement;
+  const keyboard = active?.matches(":focus-visible");
+  main.inert = true;
+  const controls = "button, input, textarea";
+  const index = Array.from(active?.closest("article")?.querySelectorAll(controls) ?? []).indexOf(active!);
+  await send(change);
   main.replaceChildren(...rows.map(entry));
   main.inert = false;
   const article = main.children[rows.findIndex(row => row.name === change?.name)];

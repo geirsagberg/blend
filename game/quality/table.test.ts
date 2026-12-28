@@ -3,20 +3,20 @@ import { isChange, quality } from "./table";
 
 const heading = `# Quality
 
-| | What | Score | Astra | Neon | Geir | Worst flaw | Next step | State |
-| --: | --- | --: | --: | --: | --: | --- | --- | --- |
+| | What | Score | Astra | Neon | Geir | Geir’s comment | Worst flaw | Next step | State |
+| --: | --- | --: | --: | --: | --: | --- | --- | --- | --- |
 `;
 const rest = "\n\n## Sound\n\n| Other | table |\n";
-const source = heading + `| 1 | A | 4 | 4 | 3.5 | | Flat  glass | Add light | |
-| 2 | B | 2 | | 2 | | Dark | | |
-| 3 | C | | | | | Missing | | closed |
-| 4 | D | | | | | Rough | | |` + rest;
+const source = heading + `| 1 | A | 4 | 4 | 3.5 | | | Flat  glass | Add light | |
+| 2 | B | 2 | | 2 | | | Dark | | |
+| 3 | C | | | | | | Missing | | closed |
+| 4 | D | | | | | | Rough | | |` + rest;
 
 test("A priority comes before unscored and low rows while closed rows stay last", () => {
-  expect(quality(source, { name: "A", state: "prioritized" })?.text).toBe(heading + `| 1 | A | 3.75 | 4 | 3.5 | | Flat  glass | Add light | prioritized |
-| 2 | D | | | | | Rough | | |
-| 3 | B | 2 | | 2 | | Dark | | |
-| 4 | C | | | | | Missing | | closed |` + rest);
+  expect(quality(source, { name: "A", state: "prioritized" })?.text).toBe(heading + `| 1 | A | 3.75 | 4 | 3.5 | | | Flat  glass | Add light | prioritized |
+| 2 | D | | | | | | Rough | | |
+| 3 | B | 2 | | 2 | | | Dark | | |
+| 4 | C | | | | | | Missing | | closed |` + rest);
 });
 
 test("Geir's score takes precedence until he clears it", () => {
@@ -28,6 +28,13 @@ test("Geir's score takes precedence until he clears it", () => {
 test("Removing a mark returns the row to its place among open rows", () => {
   const closed = quality(source, { name: "B", state: "closed" })!;
   expect(quality(closed.text, { name: "B", state: "" })).toEqual(quality(source));
+});
+
+test("Geir's comment is kept as he wrote it, on one line of the table", () => {
+  const commented = quality(source, { name: "B", comment: " Too dark | dull,\nadd lamps " })!;
+  expect(commented.text).toContain("| Too dark \\| dull, add lamps | Dark |");
+  expect(quality(commented.text)!.rows.find(({ name }) => name === "B")!.comment).toBe("Too dark | dull, add lamps");
+  expect(quality(commented.text, { name: "B", comment: "" })).toEqual(quality(source));
 });
 
 test("Only one valid change to a known row is accepted", () => {
