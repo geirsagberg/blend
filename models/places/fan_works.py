@@ -4,11 +4,18 @@ from random import Random
 
 from kit import PALETTE, Part
 
-PALETTE |= {"fan_plate": "#3a3536", "fan_rib": "#5a5350", "fan_stone": "#6a665f", "fan_wall": "#5a4c3e"}
+PALETTE |= {"fan_plate": "#3a3536", "fan_rib": "#5a5350", "fan_stone": "#6a665f", "fan_wall": "#5a4c3e", "bolt": "#6d655c", "red": "#6d1f16"}
+
+
+def nut(p, at, out, r):
+    """A hex head on a washer. `out` points away from what it holds."""
+    spot = lambda f: tuple(a + b * r * f for a, b in zip(at, out))
+    p.tube([spot(0), spot(.14)], 1.4 * r, "steel", 12, smooth=False)
+    p.tube([spot(f) for f in (.14, .62, .74)], [r, r, .8 * r], "bolt", 6, smooth=False)
 
 
 def bolt(p, x, z, face, r):
-    p.tube([(x, face + r * f, z) for f in (0, -.48, -.6)], [r, r, .8 * r], "brass", 8, smooth=False)
+    nut(p, (x, face, z), (0, -1, 0), r)
 
 
 def flange(p, profile, mat="steel", opening=(), count=96, at=(0, 0, 1)):
@@ -26,6 +33,13 @@ def flange(p, profile, mat="steel", opening=(), count=96, at=(0, 0, 1)):
     p.add(verts, faces, mat)
 
 
+def on_blade(r, s):
+    """A spot on a blade, `r` metres from the shaft. `s` runs from -1 to 1 between its edges."""
+    t = (r - 3.75) / 25.95
+    a = .36 * (t - .5) + s * (1.4 + 3.2 * sin(pi * .8 * t ** .9)) / r
+    return r * cos(a), .94 * s * (1.3 - t) + .57 * s * s, r * sin(a)
+
+
 def rotor():
     p = Part("rotor")
     # Six pitched blades, rolled at the edges. They curve like sickles and are widest in the middle.
@@ -33,21 +47,33 @@ def rotor():
         p.at(ry=-i * tau / 6)
         verts, faces = [], []
         for j in range(33):
-            t = j / 32
-            r = 3.75 + 25.95 * t
             for k in range(17):
-                s = k / 8 - 1
-                a = .36 * (t - .5) + s * (1.4 + 3.2 * sin(pi * .8 * t ** .9)) / r
-                verts.append((r * cos(a), .94 * s * (1.3 - t) + .57 * s * s, r * sin(a)))
+                verts.append(on_blade(3.75 + 25.95 * j / 32, k / 8 - 1))
                 a = j * 17 + k
                 if j and k:
                     faces.append((a - 18, a - 1, a, a - 17))
         p.add(verts, faces, "steel", True)
         for edge in (0, 16):
             p.tube(verts[edge::17], .083, "brass", 6)
-        p.box((4.38, -.98, -.4), (1.86, .9, 2.1), "frame")
-        for z in (-1.5, -.1):
-            bolt(p, 4.86, z, -1.43, .15)
+        # The root sits in a forged shoe on the hub. Its tongue runs out along the blade on both sides, bolted through.
+        p.box((4.2, -.55, -.62), (1.5, 1.5, 2.3), "frame")
+        p.box((5.02, -.55, -.62), (.16, 1.74, 2.54), "frame")
+        for z in (-1.32, .08):
+            bolt(p, 4.3, z, -1.3, .17)
+        for side in (-1, 1):
+            tongue = []
+            for j in range(9):
+                r = 4.6 + 4.2 * j / 8
+                wide = (.62 - .30 * (j / 8) ** 2) * (1 if j < 8 else .72)
+                for k in range(5):
+                    x, y, z = on_blade(r, wide * (k / 2 - 1))
+                    edge = k in (0, 4) or j == 8
+                    tongue.append((x, y + side * (.02 if edge else .15), z))
+            faces = [(j * 5 + k, j * 5 + k + 1, j * 5 + k + 6, j * 5 + k + 5) for j in range(8) for k in range(4)]
+            p.add(tongue, faces if side < 0 else [f[::-1] for f in faces], "frame")
+            for r, s in ((5.7, -.3), (5.7, .3), (6.7, -.27), (6.7, .27), (7.8, -.2), (7.8, .2)):
+                x, y, z = on_blade(r, s * .9)
+                p.tube([(x, y + side * f, z) for f in (.12, .24, .27)], [.13, .13, .1], "frame", 6, smooth=False)
     p.at()
     p.tube([(0, y, 0) for y in (2.6, -1.1, -1.52, -1.72)], [4, 4, 3.86, 2.8], "frame", 64, smooth=False)
     p.tube([(0, -1.72, 0), (0, -1.9, 0)], 1.12, "zinc", 48)
@@ -83,25 +109,43 @@ def duct():
         if y < 0:
             for i in range(96):
                 p.at(ry=-(i + .5) * tau / 96)
-                p.tube([(30.32, y - 1, 0), (30.16, y - 1, 0), (30.12, y - 1, 0)], [.13, .11, .02], "brass", 6)
+                nut(p, (30.31, y - 1, 0), (-1, 0, 0), .11)
             p.at()
     flange(p, [(30.3, -2.5), (30, -2.3), (30, 2.8), (31.7, 2.8)], "steel")
     # The front bearing stands still. Its three box arms reach the ring at depth 24.
     p.tube([(0, y, 0) for y in (-1.8, -4.8, -5, -5.26)], [2.64, 2.64, 2.42, 2.21], "steel", 64, smooth=False)
-    p.tube([(0, -5.26, 0), (0, -5.41, 0)], 1.53, "zinc", 48)
+    # A cover with a raised rim, held by its own bolts.
+    p.tube([(0, y, 0) for y in (-5.2, -5.38, -5.42)], [1.62, 1.62, 1.57], "frame", 48, smooth=False)
+    p.tube([(0, y, 0) for y in (-5.4, -5.47, -5.5)], [1.08, 1.08, .98], "steel", 48, smooth=False)
+    p.tube([(0, -5.48, 0), (0, -5.56, 0)], .3, "zinc", 24)
+    for i in range(10):
+        bolt(p, 1.33 * cos(tau * i / 10), 1.33 * sin(tau * i / 10), -5.42, .1)
     for i in range(14):
         a = tau * i / 14
         bolt(p, 1.9 * cos(a), 1.9 * sin(a), -5.26, .145)
     for i in range(3):
         p.at(ry=-pi / 2 - i * tau / 3)
-        p.box((16, -4, 0), (29, .95, 1), "frame")
+        # A flanged beam: a web lies deep between two flanges, with a stiffener wherever a sheet of the web ends.
+        p.box((16, -4, 0), (29, .42, .96), "frame")
         for s in (-1, 1):
-            p.box((16, -4, s * .5), (29, 1.23, .14), "steel")
-        for x in (2.6, 29.5):
-            p.box((x, -4, 0), (1.54, 1.57, 2.1), "steel")
-            for z in (-.53, .53):
-                bolt(p, x, z, -4.78, .19)
-        p.box((29.9, -4, 0), (1.2, 2.6, 3.6), "frame")
+            p.box((16, -4, s * .51), (29, 1.24, .13), "steel")
+            for y in (-4.6, -3.4):
+                p.box((16, y, s * .43), (29, .07, .3), "steel")
+            for k in range(54):
+                p.tube([(3.6 + k * .47, -4.63, s * .38), (3.6 + k * .47, -4.67, s * .38)], [.05, .035], "bolt", 6, smooth=False)
+        for k in range(8):
+            for y in (-4.36, -3.64):
+                p.box((4.4 + k * 3.35, y, 0), (.09, .46, .9), "frame")
+        # Bolted plates spread the load where the beam meets the bearing and the ring.
+        for x0, x1, a, b, holes in ((1.9, 5.2, 1.5, .57, ((2.6, .85), (2.6, 0), (3.5, .6), (4.5, .34))), (26.6, 30.3, .57, 1.9, ((27.4, .36), (28.6, .7), (29.6, 1.3), (29.6, .45)))):
+            for y0, y1 in ((-4.78, -4.62), (-3.38, -3.22)):
+                corner = [(x0, a), (x1, b), (x1, -b), (x0, -a)]
+                p.add([(x, y, z) for y in (y0, y1) for x, z in corner], [(0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)], "steel")
+            for x, z in holes:
+                for s in ((-1, 1) if z else (1,)):
+                    bolt(p, x, s * z, -4.78, .15)
+        p.box((29.9, -4, 0), (1.2, 2.6, 3.9), "frame")
+        p.box((29.24, -4, 0), (.12, 2.2, 3.4), "steel")
     # The feeds follow the wall up around the bore, held off it by ceramic insulators.
     p.at()
     for k, y in enumerate((-9.9, -10.25, -10.6)):
@@ -268,6 +312,65 @@ def cliff_at(x):
     return 28 + 27 * smooth(-x, 33, 47) - .33 * max(0, x - 46)
 
 
+def ring(p, middle, wide, thick, mat, sides=10, count=28, turns=(0, 1)):
+    """A round of pipe, or a part of one, that faces along y."""
+    x, y, z = middle
+    path = []
+    for i in range(count + 1):
+        a = tau * (turns[0] + (turns[1] - turns[0]) * i / count)
+        path.append((x + wide * cos(a), y, z + wide * sin(a)))
+    p.tube(path, thick, mat, sides, caps=turns != (0, 1))
+
+
+def buoy(p, middle):
+    """A lifebuoy on the rail, with red bands and a line around it."""
+    ring(p, middle, .29, .07, "glaze", 12)
+    for i in range(4):
+        ring(p, middle, .29, .074, "red", 12, 5, (.09 + i / 4, .16 + i / 4))
+    ring(p, middle, .375, .012, "rope", 6, 28)
+    # Two hooks from the rail hold it, one on each side of the top.
+    x, y, z = middle
+    for s in (-.09, .09):
+        p.tube([(x + s, y - .09, z + .52), (x + s, y - .02, z + .53), (x + s, y + .07, z + .44), (x + s, y + .09, z + .27), (x + s, y, z + .185), (x + s, y - .08, z + .24)], .011, "bolt", 6)
+
+
+def hose(p, x, wall, z):
+    """A fire hose on a red reel, fed from the pipes over it."""
+    p.box((x, wall + .03, z), (.34, .06, .9), "frame")
+    p.tube([(x, wall + .07, z), (x, wall + .085, z)], .4, "red", 28, smooth=False)
+    ring(p, (x, wall + .25, z), .39, .016, "red", 8)
+    ring(p, (x, wall + .25, z), .15, .014, "red", 8)
+    for i in range(5):
+        a = tau * (i + .3) / 5
+        p.tube([(x + d * cos(a), wall + .25, z + d * sin(a)) for d in (.05, .39)], .013, "red", 6)
+    for i, wide in enumerate((.22, .27, .32, .35)):
+        for y in (.115, .165, .215):
+            ring(p, (x, wall + y, z), wide, .027, "rope", 6, 24)
+    p.tube([(x, wall + .24, z), (x, wall + .31, z)], .06, "frame", 12, smooth=False)
+    # The end hangs down with its nozzle, and a valve sits on the feed.
+    p.tube([(x + .36, wall + .16, z), (x + .38, wall + .16, z - .25), (x + .36, wall + .17, z - .52)], .027, "rope", 8)
+    p.tube([(x + .36, wall + .17, z - .5), (x + .35, wall + .17, z - .6), (x + .35, wall + .17, z - .78)], [.036, .03, .018], "bolt", 10)
+    p.tube([(x - .55, wall + .07, 2.72), (x - .55, wall + .07, z), (x - .5, wall + .07, z - .05), (x, wall + .07, z - .05)], .03, "frame", 8)
+    p.tube([(x - .55, wall + .07, z + .55), (x - .55, wall + .17, z + .55)], .014, "bolt", 6)
+    ring(p, (x - .55, wall + .17, z + .55), .085, .012, "red", 6, 16)
+
+
+def spanners(p, x, wall, z):
+    """Three great spanners on a board, with one more out in use, and an oil can on the shelf under them."""
+    p.box((x, wall + .02, z), (1.3, .04, 1), "frame")
+    for i, long in enumerate((.78, .66, .52)):
+        at_, top = x - .42 + i * .3, z + .4
+        nut(p, (at_, wall + .04, top - .06), (0, 1, 0), .02)
+        p.box((at_, wall + .075, top - long / 2 - .05), (.055, .025, long - .1), "bolt")
+        ring(p, (at_, wall + .075, top - .06), .06, .022, "bolt", 6, 14)
+        ring(p, (at_, wall + .075, top - long - .03), .062, .026, "bolt", 6, 12, (-.13, .63))
+    # The fourth peg is empty.
+    nut(p, (x + .48, wall + .04, z + .34), (0, 1, 0), .02)
+    p.box((x, wall + .12, z - .54), (1.3, .24, .04), "steel")
+    p.tube([(x + .4, wall + .13, z + h) for h in (-.52, -.34, -.28, -.24)], [.085, .085, .03, .024], "red", 14)
+    p.tube([(x + .4, wall + .13, z - .25), (x + .36, wall + .13, z - .18), (x + .16, wall + .13, z - .1)], [.016, .013, .006], "bolt", 8)
+
+
 def walks():
     p = Part("walks")
     # The lower gallery, broken in the middle. The left half hangs from the bearing frame, and the right half is braced against the wall.
@@ -314,6 +417,7 @@ def walks():
     p.at(21.9, -30.2, -18.6, rz=pi / 2)
     walk(p, 0, 19.4, 3)
     rail(p, (-2, 1.4, 0), (17, 1.4, 0))
+    buoy(p, (7, 1.51, .62))
     for x in range(2, 20, 4):
         p.beam((x, 1.3, -.2), (x, -.3, -3.6), .2, "steel")
         p.box((x, 0, -.28), (.2, 3, .22), "frame")
@@ -340,7 +444,7 @@ def walks():
     p.box((22.28, 0, .95), (.08, 2.04, 1.9), "frame")
     for i in range(9):
         a = pi * i / 8
-        p.tube([(22.3, 1.18 * cos(a), 1.9 + 1.18 * sin(a)), (22.24, 1.18 * cos(a), 1.9 + 1.18 * sin(a)), (22.2, 1.18 * cos(a), 1.9 + 1.18 * sin(a))], [.08, .07, .01], "brass", 8)
+        nut(p, (22.3, 1.18 * cos(a), 1.9 + 1.18 * sin(a)), (-1, 0, 0), .07)
     p.tube([(22.12, 0, 2.55), (22.12, 0, 2.3)], .09, "lamp", 10)
     # Riveted straps up the wall between the lamps, leaning with the curve of the bore.
     for x in (2.6, 9.5, 14.6):
@@ -348,9 +452,13 @@ def walks():
         p.box((x, -.86, 2.6), (.3, .12, 11), "frame")
         for k in range(13):
             for s in (-.38, .38):
-                p.tube([(x + s, -.86, k * .85 - 2.3), (x + s, -.8, k * .85 - 2.3), (x + s, -.76, k * .85 - 2.3)], [.085, .07, .01], "brass", 8)
+                nut(p, (x + s, -.85, k * .85 - 2.3), (0, 1, 0), .07)
     for z in (2.72, 2.86):
         p.tube([(-.4, -.93, z), (23, -.93, z)], .035, "frame", 8)
+    # What the crew keeps at hand: a hose on its reel, spanners for the bolts of the blades, a can of oil, and a buoy over the water.
+    hose(p, 5.2, -1, 1.25)
+    spanners(p, 12.2, -1, 1.55)
+    buoy(p, (6.8, .93, .62))
     # Return around the outside of the rotor via a lined side bore.
     p.at(29.05, -8, -7)
     walk(p, 0, 6.35, 3)
@@ -407,6 +515,7 @@ def walks():
     p.at()
     # Gangways and stairs, as `WALKS` in the game.
     way(p, BRIDGE, 1.8, [(1, -1)] * 5 + [(-1,)])
+    buoy(p, (-5, -19.93, -21.68))
     way(p, [(20.4, -18.6, 31.2), (23.4, -18.6, 31.2)], 2, [(-1,)])
     way(p, [(23, -18.62, 30), (23, -18.62, 30.9)], .8, [(1,)])
     slope(p, (23, -18.6, 31.5), (46.8, -7, 31.5), 1.4, (1, -1))

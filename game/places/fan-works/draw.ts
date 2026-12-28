@@ -136,7 +136,11 @@ void main() {
   float r = length(p.xy);
   vec3 lead = normalize(SOURCE - p);
   #ifdef CASING
-    vec2 uv = vec2(atan(p.y, p.x) * 31.7, p.z);
+    vec2 uv = vec2(atan(p.y, p.x) * 31.7, abs(N.z) > .7 ? r : p.z);
+  #elif defined(ROTOR)
+    // Scratches run the way the blade moves.
+    float own_ = floor(atan(local.y, local.x) * .95493 + .5) * 1.0472;
+    vec2 uv = mat2(cos(own_), -sin(own_), sin(own_), cos(own_)) * local.xy;
   #else
     vec2 uv = abs(N.x) > .7 ? local.zy : abs(N.y) > .7 ? local.xz : local.xy;
   #endif
@@ -172,32 +176,50 @@ void main() {
     base = mix(base, vec3(.060, .030, .016) * (.5 + .6 * rust), drip * .55);
   #endif
   #ifdef WALL
-    // Rolled plates over each other, with a long seam at the height of a person and streaks that run down from it.
-    vec2 lap = vec2(abs(fract(local.z / 5.6 + .5) - .5) * 5.6, abs(fract(local.y / 2.7 + .32) - .5) * 2.7);
-    float joint = min(lap.x, lap.y), run = texture(paintMap, vec2(local.z * .9, local.y * .13)).r * 4., grain_ = texture(paintMap, vec2(local.z * .35, local.y * .05) + .4).r * 4.;
-    base *= (.45 + .55 * run) * (.55 + .45 * grain_) * (.7 + .6 * broad);
+    // Rolled plates over each other, riveted along both sides of a joint, with a long seam at the height of a person and streaks that run down from it.
+    vec2 face = abs(N.z) > .7 ? local.xy : abs(N.y) > .7 ? local.zx : local.zy;
+    vec2 lap = vec2(abs(fract(face.x / 5.6 + .5) - .5) * 5.6, abs(fract(face.y / 2.7 + .32) - .5) * 2.7);
+    float joint = min(lap.x, lap.y), run = texture(paintMap, vec2(face.x * .9, face.y * .22)).r * 4., grain_ = texture(paintMap, vec2(face.x * .35, face.y * .05) + .4).r * 4.;
+    float fine = mix(1., texture(paintMap, face * 1.9 + .2).r * 4., .5 * close_);
+    base *= (.55 + .45 * run) * (.6 + .4 * grain_) * (.7 + .6 * broad) * fine;
     base *= mix(.25, 1., smoothstep(.008, .03, joint)) * (1. + .7 * smoothstep(.07, .03, joint) * smoothstep(.01, .03, joint));
-    base = mix(base, vec3(.070, .036, .018) * (.4 + .7 * rust), .4 * smoothstep(.56, .80, cloud(vec3(local.z * 2.4, local.y * .22, 2.)).r));
+    vec2 one = lap.x < lap.y ? vec2(lap.x - .10, (fract(face.y / .225) - .5) * .225) : vec2((fract(face.x / .2333) - .5) * .2333, lap.y - .10);
+    float stud = smoothstep(.030, .023, length(one)) * smoothstep(22., 8., away);
+    base = mix(base * (1. - .5 * smoothstep(.07, .03, length(one + vec2(0., .012))) * smoothstep(22., 8., away)), base * 1.5 + .008, stud);
+    N = normalize(N + stud * 12. * (abs(N.z) > .7 ? vec3(one, 0.) : abs(N.y) > .7 ? vec3(one.y, 0., one.x) : vec3(0., one.y, one.x)) + (vec3(fine, scuff, fine) - 1.) * .07 * close_);
+    // Rust starts at a joint and runs down from there.
+    float under_ = fract(-face.y / 2.7 - .32) * 2.7;
+    base = mix(base, vec3(.070, .036, .018) * (.4 + .7 * rust), .6 * smoothstep(.54, .78, cloud(vec3(face.x * 2.4, face.y * .16, 2.)).r) * (.35 + .65 * exp(-under_ * 1.4)));
   #endif
-  #if defined(ROTOR) && !defined(EDGE)
-    // Each blade is riveted together from overlapping plates. The edge that meets the air is worn to bare metal, and oil creeps out from the shaft.
+  #if defined(ROTOR) && !defined(EDGE) && !defined(HUB)
+    // Each blade is skinned with three rows of long sheets that follow its curve, lapped and riveted. A bare cap folds around the edge that meets the air.
     float t_ = clamp((r - 3.75) / 25.95, 0., 1.), half_ = 1.4 + 3.2 * sin(2.51327 * pow(t_, .9));
-    float across = (fract((atan(local.y, local.x) - .36 * (t_ - .5)) * .95493 + .5) - .5) * 1.0472 * r;
-    float row = floor(r / 2.3), shift = .5 * mod(row, 2.);
-    vec2 in_ = vec2((fract(across / 1.7 + shift) - .5) * 1.7, (fract(r / 2.3) - .5) * 2.3), off = vec2(.85, 1.15) - abs(in_);
-    float own = hash(vec3(floor(across / 1.7 + shift), row, 4.)), seam = min(off.x, off.y), sharp = smoothstep(60., 18., away);
+    float across = (fract((atan(local.y, local.x) - .36 * (t_ - .5)) * .95493 + .5) - .5) * 1.0472 * r, s_ = across / half_;
+    float low_ = (s_ + .34) * half_, high_ = (s_ - .36) * half_, strake = step(0., low_) + step(0., high_), front_ = half_ - across;
+    float along = r + 2.9 * strake + 1.3, sheet = floor(along / 8.6), own = hash(vec3(strake, sheet, 4.));
+    float lengthwise = abs(low_) < abs(high_) ? low_ : high_, crosswise = (fract(along / 8.6 + .5) - .5) * 8.6;
+    bool capped = front_ < .62;
+    if (abs(front_ - .62) < abs(lengthwise)) lengthwise = .62 - front_;
+    float seam = capped ? abs(lengthwise) : min(abs(lengthwise), abs(crosswise)), sharp = smoothstep(60., 18., away);
+    float lap = capped || abs(lengthwise) < abs(crosswise) ? lengthwise : crosswise;
     float streak_ = texture(paintMap, vec2(across * .8, r * .09)).r * 4.;
-    base = mix(vec3(.060, .052, .050), vec3(.118, .100, .086), own) * (.5 + .5 * streak_);
-    base = mix(base, vec3(.095, .048, .026) * (.4 + .7 * rust), .75 * smoothstep(.52, .78, cloud(vec3(across * .7, r * .16, own * 9.)).r));
-    float bare = smoothstep(.95, .1, half_ - across + .5 * (fleck - 1.));
-    base = mix(base, vec3(.24, .215, .185) * (.45 + .6 * scuff), bare * .8);
+    base = mix(vec3(.078, .067, .062), vec3(.094, .081, .071), own) * (.62 + .38 * streak_);
+    // Rust runs outward from the laps, where the turning flings the water.
+    float after = crosswise > 0. ? crosswise : crosswise + 8.6;
+    base = mix(base, vec3(.095, .048, .026) * (.4 + .7 * rust), .7 * smoothstep(.50, .78, cloud(vec3(across * 1.1, r * .12, own * 9.)).r) * (.3 + .7 * exp(-after * .5)));
+    // Spray and grit scour the front of the blade, most of all out where it moves fastest.
+    float bare = capped ? .55 + .35 * fleck : smoothstep(2.6 * t_ + .7, .5, front_ + .9 * (fleck - 1.) + .7 * (streak_ - 1.)) * .75;
+    base = mix(base, vec3(.24, .215, .185) * (.45 + .6 * scuff), clamp(bare, 0., 1.) * .8);
     base *= mix(1., .3, smoothstep(9.5, 4.5, r + 2.2 * (streak_ - 1.)));
-    base *= mix(1., mix(.25, 1., smoothstep(.012, .04, seam)) * (1. + .6 * smoothstep(.12, .06, seam) * smoothstep(.03, .06, seam)), sharp);
-    vec2 one = off.x < off.y ? vec2(off.x - .13, (fract(in_.y / .23) - .5) * .23) : vec2((fract(in_.x / .243) - .5) * .243, off.y - .13);
-    float stud = smoothstep(.042, .034, length(one)) * smoothstep(26., 9., away);
-    base = mix(base * (1. - .45 * smoothstep(.085, .04, length(one)) * smoothstep(26., 9., away)), base * 1.7 + .012, stud);
-    N = normalize(N + (vec3(fleck, scuff, rust) - 1.) * .10 * close_ + stud * 9. * vec3(one, 0.));
-    gloss = mix(gloss, 1.8, bare);
+    base *= mix(1., mix(.3, 1., smoothstep(.0, .035, abs(lap + .012))) * (1. + .55 * smoothstep(.07, .0, lap) * step(0., lap)) * (1. - .3 * smoothstep(-.22, 0., lap) * step(lap, 0.)), sharp);
+    vec2 one = capped || abs(lengthwise) < abs(crosswise) ? vec2(seam - .11, (fract(r / .3) - .5) * .3) : vec2((fract(across / .3) - .5) * .3, seam - .11);
+    float studded = step(0., capped ? 1. : lap);
+    float stud = studded * smoothstep(.040, .031, length(one)) * smoothstep(26., 9., away);
+    base = mix(base * (1. - .45 * studded * smoothstep(.085, .04, length(one)) * smoothstep(26., 9., away)), base * 1.6 + .010, stud);
+    // The wind has pressed the middle of each sheet in, some more than others.
+    float dent = .07 * own * crosswise / 4.3 * smoothstep(.0, .8, seam);
+    N = normalize(N + (vec3(fleck, scuff, rust) - 1.) * .08 * close_ + stud * 9. * vec3(one, 0.) + dent * vec3(local.xy / max(r, 1.), 0.));
+    gloss = mix(gloss, 1.8, clamp(bare, 0., 1.));
   #endif
   // Rust gathers where paint has let go, and more of it low down.
   float low = smoothstep(-6., -27., p.y);
@@ -388,14 +410,16 @@ export async function drawFanWorks(): Promise<Drawing> {
     fan_plate: material("#3a3536", 0.35, "CASING", "PLATES"), fan_rib: material("#4d4541", 0.4, "CASING"), fan_wall: material("#484543", 0.8, "WALL"), fan_stone: material("#4a4640", 0.5),
     steel: material("#352d27", 0.8), frame: material("#2a2627", 0.6), brass: material("#2c2119", 1.7), zinc: material("#6b645a", 1),
     grating: material("#3b3430", 1, "GRATE"), glaze: material("#8b8272", 1.6), ceramic: material("#fff", 1, "WHITE"), lamp: material("#fff", 1, "LAMP"),
+    bolt: material("#4a423b", 1.5), red: material("#4f130c", 1.1), rope: material("#7d6d52", 0.1),
   };
-  const [blade, edge] = [material("#2b2125", 0.5, "ROTOR"), material("#54402a", 0.8, "ROTOR", "EDGE")];
+  const [blade, hub, edge] = [material("#2b2125", 0.5, "ROTOR"), material("#352c2a", 0.8, "ROTOR", "HUB"), material("#54402a", 0.8, "ROTOR", "EDGE")];
+  const turning: Record<string, THREE.Material> = { steel: blade, frame: hub, brass: edge };
   const [rotor, ...parts] = await Promise.all(["rotor", "duct", "walks"].map((part) => load(`fan-works-${part}`)));
   for (const part of [rotor, ...parts]) {
     part.traverse((node) => {
       if (!(node instanceof THREE.Mesh)) return;
       const { name } = node.material as THREE.Material;
-      node.material = part === rotor && name !== "zinc" ? (name === "brass" ? edge : blade) : materials[name];
+      node.material = (part === rotor && turning[name]) || materials[name];
     });
     world.add(part);
   }
