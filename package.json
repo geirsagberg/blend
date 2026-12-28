@@ -8,6 +8,7 @@
     "build": "bun build game/index.html game/map/index.html game/compare/index.html --minify --root game --outdir dist && mkdir -p dist/models dist/textures && bun game/map/copy.ts && bun game/compare/copy.ts && bun models/bake-detail.ts dist/models && cp textures/*.avif dist/textures/",
     "check": "tsc --noEmit && bun test --parallel --timeout 60000",
     "play": "bun --hot game/serve.ts",
+    "spike": "bun spikes/landing/fetch.ts && bun spikes/landing/serve.ts",
     "capture": "bun game/capture/capture.ts",
     "quality": "bun game/quality/capture.ts",
     "replay": "bun game/replay.ts"

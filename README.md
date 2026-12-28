@@ -10,6 +10,8 @@ A first-person parkour game about Pim, a puppeteer, and Pom, the grappling hook 
 
 To play locally, run `bun install`, then `bun run play` and open the address it prints.
 
+Run `bun run spike` for the separate [WebGPU landing](spikes/landing/README.md). Click to fly, look with the mouse and move with WASD. Q and E move down and up. Hold Shift for speed. Esc releases the mouse.
+
 | | |
 | --- | --- |
 | Mouse | Look. − and + set how far it turns. I switches raw input, which skips the system's mouse speed and acceleration. |
