@@ -81,8 +81,8 @@ export function createSound<C extends Context>(context: C) {
   const vapor = synth.stream("bandpass", 2400, 0.7, near);
 
   // The propellers of an airship: slow blades in the air, and the note of the motor behind them.
-  const blades = synth.stream("lowpass", 190, 1.2, near);
-  const motor = synth.hold("triangle", 0, near);
+  const blades = synth.stream("bandpass", 380, 0.7, near);
+  const motor = synth.hold("sawtooth", 0, near);
 
   let energy = 0;
   let last = -1;
@@ -292,11 +292,12 @@ export function createSound<C extends Context>(context: C) {
     ease(taps.level, 0.34 * washed ** 1.5 * (0.8 + 0.2 * Math.sin(at * 5.7) * Math.sin(at * 2.9)), 0.2);
     ease(taps.frequency, 1900 + 250 * Math.sin(at * 3.7) * Math.sin(at * 1.3), 0.1);
     ease(taps.pan, pan(p, tub) * 0.7, 0.2);
-    const [craft, flown] = nearestOf(ships, p.position, 48);
-    ease(blades.level, 1.3 * flown ** 1.5 * (0.45 + 0.55 * Math.sin(at * 13) ** 3), 0.03);
-    ease(blades.frequency, 150 + 130 * flown, 0.2);
+    const [craft, flown] = nearestOf(ships, p.position, 30);
+    const chop = Math.max(0, Math.sin(at * 19)) ** 2;
+    ease(blades.level, 2.2 * flown ** 1.5 * (0.2 + 0.8 * chop), 0.02);
+    ease(blades.frequency, 240 + 260 * flown, 0.2);
     ease(blades.pan, pan(p, craft) * 0.7, 0.2);
-    ease(motor.level, 0.11 * flown ** 2, 0.2);
+    ease(motor.level, 0.1 * flown ** 2 * (0.7 + 0.3 * chop), 0.03);
     ease(motor.frequency, 82.4 + 0.8 * Math.sin(at * 1.1), 0.2);
     ease(city.level, 0.03 + 0.37 * depth, 0.3);
     // The steam under the lids hisses softly, and harder while one is pulled down.
@@ -398,8 +399,8 @@ export function createSound<C extends Context>(context: C) {
       const close = 1 / (1 + (poses[gear].position.distanceTo(p.position) / 22) ** 2);
       const side = pan(p, poses[gear].position) * 0.8;
       // The pawl drops into the next tooth, and the thin glass rattles in its frame.
-      synth.burst({ at, type: "bandpass", from: 1500, to: 900, q: 6, length: 0.06, attack: 0.002, gain: 1.1 * close, pan: side, out: near });
-      synth.burst({ at: at + 0.02, type: "bandpass", from: 3800, q: 3, length: 0.12, attack: 0.01, gain: 0.25 * close, pan: side, out: near });
+      synth.burst({ at, type: "bandpass", from: 1500, to: 900, q: 6, length: 0.06, attack: 0.002, gain: 2.4 * close, pan: side, out: near });
+      synth.burst({ at: at + 0.02, type: "bandpass", from: 3800, q: 3, length: 0.12, attack: 0.01, gain: 0.7 * close, pan: side, out: near });
     });
     const [wood, creaky] = nearestOf(creaks, p.position, 24);
     if (creaky > 0.05 && at > nextCreak) {
