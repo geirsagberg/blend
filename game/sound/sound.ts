@@ -23,6 +23,8 @@ const aside = new Vector3();
 const laps = PLACES.flatMap(({ shore }) => shore?.laps?.map(([x, z]) => new Vector3(x, WATER, z)) ?? []);
 /** Where the airships are. These spots move along with them. */
 const ships = movers.flatMap(({ propelled }, i) => (propelled ? [poses[i].position] : []));
+/** How far off an airship can be heard, in meters. */
+const EARSHOT = 45;
 /** The gears whose teeth are heard while they turn, by their number in `movers`. */
 const geared = movers.flatMap(({ geared }, i) => (geared ? [i] : []));
 const creaks = [...PLACES.flatMap(({ shore }) => shore?.creaks ?? []), ...ships];
@@ -81,8 +83,13 @@ export function createSound<C extends Context>(context: C) {
   const vapor = synth.stream("bandpass", 2400, 0.7, near);
 
   // The propellers of an airship: slow blades in the air, and the note of the motor behind them.
-  const blades = synth.stream("bandpass", 380, 0.7, near);
-  const motor = synth.hold("sawtooth", 0, near);
+  // Both come from where the ship is, and the air between takes off their edge.
+  const bearing = context.createStereoPanner();
+  bearing.connect(near);
+  const haze = synth.filter("lowpass", 200, 0.5);
+  haze.connect(bearing);
+  const blades = synth.stream("bandpass", 150, 0.7, haze);
+  const motor = synth.hold("triangle", 0, haze);
 
   let energy = 0;
   let last = -1;
@@ -292,13 +299,16 @@ export function createSound<C extends Context>(context: C) {
     ease(taps.level, 0.34 * washed ** 1.5 * (0.8 + 0.2 * Math.sin(at * 5.7) * Math.sin(at * 2.9)), 0.2);
     ease(taps.frequency, 1900 + 250 * Math.sin(at * 3.7) * Math.sin(at * 1.3), 0.1);
     ease(taps.pan, pan(p, tub) * 0.7, 0.2);
-    const [craft, flown] = nearestOf(ships, p.position, 30);
+    const [craft] = nearestOf(ships, p.position, 1);
+    /** From 1 beside the ship to 0 where it is out of earshot. */
+    const flown = Math.max(0, 1 - craft.distanceTo(p.position) / EARSHOT) ** 2;
     const chop = Math.max(0, Math.sin(at * 19)) ** 2;
-    ease(blades.level, 2.2 * flown ** 1.5 * (0.2 + 0.8 * chop), 0.02);
-    ease(blades.frequency, 240 + 260 * flown, 0.2);
-    ease(blades.pan, pan(p, craft) * 0.7, 0.2);
-    ease(motor.level, 0.1 * flown ** 2 * (0.7 + 0.3 * chop), 0.03);
+    ease(blades.level, 0.75 * flown * (0.45 + 0.55 * chop), 0.04);
+    ease(blades.frequency, 120 + 70 * flown, 0.2);
+    ease(motor.level, 0.05 * flown * (0.8 + 0.2 * chop), 0.04);
     ease(motor.frequency, 82.4 + 0.8 * Math.sin(at * 1.1), 0.2);
+    ease(haze.frequency, 200 + 500 * flown, 0.2);
+    ease(bearing.pan, pan(p, craft) * 0.9, 0.1);
     ease(city.level, 0.03 + 0.37 * depth, 0.3);
     // The steam under the lids hisses softly, and harder while one is pulled down.
     const [mouth, blowing] = nearestOf(mouths, p.position, 18);
