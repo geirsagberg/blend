@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { Vector3 } from "three";
 import { type Input, STEP, createPlayer, step } from "../movement/player";
+import { city } from "./city";
 import { alongTrack } from "./level";
 import { matrixAt } from "./place";
 
@@ -38,3 +39,34 @@ for (const [name, from, rail] of rails) {
     expect(over.past).toBeGreaterThanOrEqual(0.5);
   });
 }
+
+/** On the footbridge of the station, in the frame of its model: x, up and n. */
+const bridge = city.spots.get("station-footbridge")![0];
+const onBridge = (x: number, y: number, n: number) => new Vector3(x, y, -n).applyMatrix4(bridge);
+const [FLOOR, LANDING, DECK] = [0.95, 4.65, 5.95];
+
+test("Pim runs over the footbridge of the station, up the stairs, across the landing and the deck, and down again", () => {
+  const way = [[-6.1, 7, FLOOR], [-6.1, 12.8, LANDING], [-2.4, 12.8, DECK], [7.45, 12.8, DECK], [7.45, 18.4, FLOOR]].map(([x, n, y]) => onBridge(x, y, n));
+  const p = createPlayer(way[0].clone().add(new Vector3(0, 0.05, 0)));
+  for (const goal of way.slice(1)) {
+    for (let t = 0; t < 4 && Math.hypot(goal.x - p.position.x, goal.z - p.position.z) > 0.4; t += STEP)
+      step(p, { ...still, move: { x: 0, y: 0.6 }, yaw: Math.atan2(p.position.x - goal.x, p.position.z - goal.z) });
+    expect(p.position.distanceTo(goal)).toBeLessThan(0.8);
+  }
+});
+
+test("the railings of the footbridge hold Pim on the stairs, the landing and the deck, and keep them out from the side", () => {
+  const middle = (FLOOR + LANDING) / 2;
+  for (const [from, rail] of [
+    [[-6.1, middle, 10], [-6.85, middle, 10]], [[-6.1, middle, 10], [-5.35, middle, 10]],
+    [[-6.1, LANDING, 12.8], [-6.85, LANDING, 12.8]], [[-5.7, LANDING, 12.6], [-5.7, LANDING, 13.6]],
+    [[-3.5, 5.3, 12.8], [-3.5, 5.3, 12]], [[-3.5, 5.3, 12.8], [-3.5, 5.3, 13.6]],
+    [[2, DECK, 12.8], [2, DECK, 12]], [[2, DECK, 12.8], [2, DECK, 13.6]], [[7.4, DECK, 12.8], [8.2, DECK, 12.8]],
+    [[7.45, 3.45, 16.1], [6.7, 3.45, 16.1]], [[7.45, 3.45, 16.1], [8.2, 3.45, 16.1]],
+    // From the platform, into the side of the stairs and into the posts.
+    [[-8, FLOOR, 9.2], [-6.85, FLOOR, 9.2]], [[-6.7, FLOOR, 15], [-6.7, FLOOR, 13.5]], [[-4.9, FLOOR, 15], [-4.9, FLOOR, 13.5]],
+  ]) {
+    const [a, b] = [from, rail].map(([x, y, n]) => onBridge(x, y, n));
+    expect(cross(a.add(new Vector3(0, 0.05, 0)), b, false).past, `${from}`).toBeLessThan(-0.1);
+  }
+});

@@ -138,6 +138,12 @@ function layOut(tools: Tools) {
     solid.push(boxAt(x, top + 0.7, z, 3.05, 0.7, 1.35, "wood"));
   }
   // One tub is on its way to the landing.
+  // The columns of the stair, from the ground to the fork and from there to the deck.
+  for (const s of [-1, 1]) {
+    for (const x of [-5.62, -8.48]) solid.push(boxAt(TRUNK.x + x, TRUNK.fork, TRUNK.z - s * 6.36, 0.22, TRUNK.fork - GROUND, 0.22, "steel"));
+    const low = s < 0 ? TRUNK.fork : LEVELS[LOW + 1];
+    for (const x of [-8.28, -11.22]) solid.push(boxAt(TRUNK.x + x, UNDER, TRUNK.z + (s < 0 ? 5.18 : -5.38), 0.16, UNDER - low, 0.16, "steel"));
+  }
   put("graft-quay-trolley", { x: -98.6, y: top, z: -59.4 });
   put("graft-quay-tub-1", { x: -98.6, y: top + 0.62, z: -59.4 });
   solid.push(boxAt(-98.6, top + 2, -59.4, 1.98, 2, 2.5, "wood"));

@@ -125,6 +125,9 @@ const shapes: Record<string, Shape[]> = {
     ...[12, 13.6].map((n) => railing("steel", [-4.65, LANDING, n], [-2.4, DECK, n], 1.05)),
     ...[6.7, 8.2].map((x) => railing("steel", [x, FLOOR, 18.6], [x, DECK, 13.6], 1.05)),
     ...[-4.9, 2.1, 7.6].flatMap((x) => [12.1, 13.5].map((n) => solid("steel", x - 0.11, x + 0.11, -0.3, DECK - 0.3 - (x < -4 ? 1.3 : 0), n - 0.11, n + 0.11))),
+    solid("steel", -6.8, -6.6, FLOOR, LANDING, 13.4, 13.6),
+    // The feet of the columns.
+    ...[[-4.9, FLOOR], [2.1, -0.3], [7.6, FLOOR]].map(([x, y]) => solid("concrete", x - 0.33, x + 0.33, y, y + 0.4, 11.85, 13.75)),
   ],
   "station-gantry": [
     solid("steel", 1.95, 2.25, 6.95, 7.45, BACK, 3.3),

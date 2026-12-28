@@ -50,6 +50,12 @@ const arch = Array.from({ length: 8 }, (_, i) => {
   return part("steel", 0, (ya + yb) / 2, (a + b) / 2, 2.7, 1.1, Math.hypot(3.6, yb - ya), -Math.atan2(yb - ya, 3.6));
 });
 
+/** The posts between the ribs and the girders. */
+const posts = Array.from({ length: 13 }, (_, i) => -14.4 + 2.4 * i).flatMap((z) => {
+  const low = -3.2 - 7.6 * (z / 14.4) ** 2;
+  return [-1.25, 1.25].map((x) => part("steel", x, (low - 1.8) / 2, z, 0.17, -1.8 - low, 0.17));
+});
+
 /** A ring of a tunnel: floor, walk and walls, and an arch in steps. It has to match `bore` in `models/railway.py`. */
 const tunnel = [
   part("concrete", 0, -0.82, 0, 7.4, 1, 3.05),
@@ -141,6 +147,8 @@ export const SHAPES: Record<string, Shape[]> = {
     ...[-1, 1].flatMap((s) => [part("wood", s * 1.22, .975, .65, .08, 1.95, .08), part("wood", s * 1.22, 1.175, -.65, .08, 2.35, .08)]),
   ],
   touchline: [
+    // The flags at the corners.
+    ...[-11.4, 11.4].flatMap((x) => [-15.6, 15.6].map((z) => part("ceramic", x, 0.77, z, 0.05, 1.54, 0.05))),
     ...[6.97, 6.23].map((z) => part("cloth", 11.94, .21, z, .38, .38, .62)),
     part("rubber", 11.71, .12, 5.73, .22, .22, .22),
     part("rubber", 12.02, .08, 7.55, .3, .14, .29),
@@ -159,7 +167,7 @@ export const SHAPES: Record<string, Shape[]> = {
   "main-drop": [part("ceramic", 0, 2, 0, 1.15, 4, 1.15)],
   "rail-bay": [part("steel", 0, -1, 0, 2.5, 1.7, 6)],
   "rail-walk": [part("tunnel_walk", 1.76, -0.23, 0, 0.83, 0.09, 6), part("steel", 2.15, 0.3, 0, 0.07, 1.37, 6)],
-  "viaduct-arch": arch,
+  "viaduct-arch": [...arch, ...posts],
   "tunnel-ring": tunnel,
   "tunnel-niche": tunnel,
   "tunnel-shaft": tunnel,

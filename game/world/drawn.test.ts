@@ -22,10 +22,11 @@ const gives = (surface: string) => GIVES_WAY.some(([, surfaces]) => surfaces.tes
 
 /** Between the knees and the head, in meters above the floor. Lower things are for stepping over. */
 const BAND = [0.45, 1.5];
-/** How far apart the drawn surfaces are looked at, how far in front of a solid they may lie, and how large a gap may be. */
+/** How far apart the drawn surfaces are looked at, how far in front of a solid they may lie, and how large a gap may be. A post is thin, but tall. */
 const FINE = 0.2;
 const SKIN = 0.4;
 const LARGE = 0.5;
+const TALL = 0.9;
 
 const key = (x: number, z: number) => Math.floor(x) * 4096 + Math.floor(z);
 /** Where Pim can stand within a step of each square meter. */
@@ -78,10 +79,9 @@ function dotsOn(geometry: THREE.BufferGeometry, surface: string, place = new THR
   return found;
 }
 
-/** The largest group of dots that hang together: its size along the axes of the model, largest first, its middle and what it is made of. */
-function largest(dots: Dot[]) {
+/** The groups of dots that hang together and are large or tall: their size, their middle and what they are made of. */
+function* inTheWay(dots: Dot[]) {
   const left = new Set(dots);
-  let best = { size: [0, 0, 0], middle: new THREE.Vector3(), surfaces: "" };
   for (const first of dots) {
     if (!left.delete(first)) continue;
     const group = [first], box = new THREE.Box3();
@@ -89,10 +89,9 @@ function largest(dots: Dot[]) {
       box.expandByPoint(at);
       for (const other of left) if (other.at.distanceToSquared(at) < (FINE * 2) ** 2) { left.delete(other); group.push(other); }
     }
-    const size = box.getSize(new THREE.Vector3()).toArray().sort((a, b) => b - a);
-    if (size[1] > best.size[1]) best = { size, middle: box.getCenter(new THREE.Vector3()), surfaces: [...new Set(group.map(({ surface }) => surface))].join(", ") };
+    const size = box.getSize(new THREE.Vector3()).toArray();
+    if (size[1] >= TALL || size.filter((n) => n >= LARGE).length > 1) yield { size, middle: box.getCenter(new THREE.Vector3()), surfaces: [...new Set(group.map(({ surface }) => surface))].join(", ") };
   }
-  return best;
 }
 
 test("what looks solid is solid, wherever Pim can touch it", async () => {
@@ -108,8 +107,7 @@ test("what looks solid is solid, wherever Pim can touch it", async () => {
       compared++;
       if (!covered(world) && open(world)) found.push(dot);
     }
-    const { size, middle, surfaces } = largest(found);
-    if (size[1] >= LARGE) loose.push(`${name} (${surfaces})  ${size.map((n) => n.toFixed(1)).join(" x ")}  at ${(place ? middle.applyMatrix4(place) : middle).toArray().map((n) => n.toFixed(1))}`);
+    for (const { size, middle, surfaces } of inTheWay(found)) loose.push(`${name} (${surfaces})  ${size.map((n) => n.toFixed(1)).join(" x ")}  at ${(place ? middle.applyMatrix4(place) : middle).toArray().map((n) => n.toFixed(1))}`);
   };
   const spot = ({ center, half }: Box) => [...center.toArray(), ...half.toArray()].map((n) => n.toFixed(2)).join();
   const firm = new Set(solids.map(spot));
