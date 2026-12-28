@@ -41,6 +41,14 @@ T slows the game to a half and then a quarter, to catch what is over in a blink.
 - `pace` in `report.json` lists the slowest pictures of the last thirty seconds, with where Pim stood, and `cost` is a [profile](#frame-costs) of the paused picture on the player’s own machine.
 - `replay.json` holds the last thirty seconds of input. `bun run replay reports/<report>` plays them again step for step, and `replay` in [`replay.ts`](game/replay.ts) does the same in a test.
 
+Read a report in layers, and stop when you know enough. The lead puts the first layer in the brief.
+
+1. `picture.png`, and the core of the report: `jq -c '{note,place,again,weather,at:.ahead.point,models:[.ahead.models[].model]}' report.json`
+2. `drawn`, when it is unclear what the player circled.
+3. `player`, for faults in movement and collision.
+4. `pace` and `cost`, when something is slow.
+5. The replay, when the fault depends on what the player did just before. Play it with `bun run replay` instead of reading the file.
+
 ### Frame costs
 
 `bun run capture --profile` measures a spot, every view of a place, or a list from `--views`, and `--slowest` finds the spots worth measuring.
