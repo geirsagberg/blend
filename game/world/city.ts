@@ -7,7 +7,7 @@ import { HILL_SHAPES, groundAt, layOutHills } from "./hills";
 import { landAt } from "./land";
 import { overlap } from "../movement/overlap";
 import { HOUSE_SHAPES, buildHouses, dressing, leadRoof, props } from "./houses";
-import { type Box, GROUND, PYLONS, QUAY, STAIR, STREET, TRACK_LENGTH, TUNNELS, WATER, MOUTHS, alongTrack, beams, besideLine, branch, branchBy, fromBranch, oldStreet, orchardLine, route } from "./level";
+import { type Box, GROUND, PYLONS, QUAY, STAIR, STREET, TRACK_LENGTH, TUNNELS, WATER, HOISTS, MOUTHS, alongTrack, beams, besideLine, branch, branchBy, fromBranch, oldStreet, orchardLine, route } from "./level";
 import { AMBER, CITRUS, COVER, DANGER, ESTUARY, GRATE, MOSS, PALE, PATCH, RUNOFF, RUST, SALTS, SEVEN, SOOT, THREE, TRAIN, TWELVE, type Spot, boxAt, matrixAt, noise, random } from "./place";
 import { movers, onMover } from "./movers";
 import { PLACES, placeAt } from "../places";
@@ -704,6 +704,12 @@ function layOut() {
       const side = new Vector3(a.z - b.z, 0, b.x - a.x).setLength(2.8);
       light(a.x + side.x, a.y + 4.3, a.z + side.z, 19, AMBER, 1.5);
     }
+  }
+  // Under the crown a hoist runs along. Pom can hold on to its foot.
+  for (const { along, way } of HOISTS) {
+    const [near, far] = [3, 9].map((inside) => branch.at(along - way * inside, new Vector3()));
+    place("tunnel-hoist", new Matrix4().lookAt(far, near, new Vector3(0, 1, 0)).scale(new Vector3(1, 1, near.distanceTo(far) / 6)).setPosition(near.clone().lerp(far, 0.5)));
+    hold(...[near, far].map((end) => end.setY(end.y + 7.68)));
   }
   for (const { at, out } of MOUTHS) put("tunnel-mouth", { x: at.x, y: at.y, z: at.z, turn: Math.atan2(-out.x, -out.z) });
 

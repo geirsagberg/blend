@@ -343,6 +343,36 @@ def lamp():
     return part.build()
 
 
+def hoist():
+    """A runway for the gang that mends the track: 6 m of iron beam under the crown, with a chain block drawn up at one end.
+    Pom holds on to its worn foot, 7.7 m over the rails."""
+    part = Part("tunnel_hoist")
+    crown = SPRING + WIDE
+    low, high = 7.68, 7.82
+    part.box((0, 0, (low + high) / 2), (0.03, 6, high - low - 0.02), "sleeper_iron")
+    slab(part, (0, 0, high - 0.01), (0.15, 6, 0.025), "sleeper_iron", 0.005)
+    # Its foot is the same round, golden rail as on the trusses over the streets, so it shows against the dark vault.
+    part.tube([(0, -3, low), (0, 3, low)], 0.12, "rail", 10)
+    for y in (-2.99, 2.99):
+        slab(part, (0, y, (low + high) / 2 - 0.03), (0.34, 0.04, 0.26), "sleeper_iron", 0.01)
+    # Plates bolted to the brick carry it by a strap on each side. The rib in the middle stays clear.
+    for y in (-2.5, -0.9, 0.9, 2.5):
+        slab(part, (0, y, crown - 0.03), (0.5, 0.22, 0.05), "girder", 0.012)
+        for s in (-1, 1):
+            part.box((s * 0.09, y, (high + crown) / 2 - 0.03), (0.03, 0.12, crown - high + 0.03), "brass")
+            lathe(part, (s * 0.19, y, crown - 0.055), (0, 0, -1), [(0, 0.028), (0.022, 0.028), (0.03, 0)], "sleeper_iron", 6)
+    # The chain block: two wheels on the foot of the beam, a drum and a hook.
+    y = -2.55
+    for s in (-1, 1):
+        slab(part, (s * 0.17, y, low - 0.05), (0.02, 0.26, 0.3), "brass", 0.008)
+        for along in (-0.08, 0.08):
+            lathe(part, (s * 0.155, y + along, low + 0.07), (-s, 0, 0), [(0, 0.035), (0.05, 0.035), (0.05, 0)], "sleeper_iron", 10)
+    lathe(part, (-0.155, y, low - 0.16), (1, 0, 0), [(0, 0), (0, 0.075), (0.31, 0.075), (0.31, 0)], "brass", 14)
+    part.tube([(0, y, low - 0.18), (0, y, low - 0.34)], 0.014, "sleeper_iron", 6)
+    part.tube([(0, y, low - 0.34), (0, y + 0.05, low - 0.38), (0, y + 0.045, low - 0.44), (0, y - 0.02, low - 0.46), (0, y - 0.05, low - 0.42)], 0.014, "steel", 6)
+    return part.build()
+
+
 def mouth():
     """The stone front of a tunnel. It faces +Y, and its wings hold back the hill on both sides."""
     part = Part("tunnel_mouth")
@@ -434,6 +464,7 @@ MODELS = {
     "tunnel-patched": patched,
     "tunnel-rib": rib,
     "tunnel-lamp": lamp,
+    "tunnel-hoist": hoist,
     "tunnel-end": partial(end, 1),
     "tunnel-end-back": partial(end, -1),
     "tunnel-mouth": mouth,

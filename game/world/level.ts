@@ -147,10 +147,12 @@ export const inTunnel = (along: number) => TUNNELS.some(([mouth, end]) => along 
 /** Where the branch goes in or out of the hill, and the way out of it on the map. The last tunnel ends in the station. */
 export const TUNNEL_ENDS = TUNNELS.flatMap(([mouth, end]) => [[mouth, -1], [end, 1]]).map(([along, way]) => {
   const at = branch.at(along, new Vector3());
-  return { at, out: branch.at(along + way * 3, new Vector3()).sub(at).setY(0).normalize() };
+  return { along, way, at, out: branch.at(along + way * 3, new Vector3()).sub(at).setY(0).normalize() };
 });
 
 export const MOUTHS = TUNNEL_ENDS.slice(0, -1);
+/** The mouths with a hoist a little way in. The short tunnel has room for one, at its far end. */
+export const HOISTS = MOUTHS.filter(({ along }) => !TUNNELS.some(([mouth, end]) => along === mouth && end - mouth < 20));
 
 const SQUARE = 24;
 const squares = new Map<string, { at: Vector3; inside: boolean }[]>();
