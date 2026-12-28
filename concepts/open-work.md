@@ -6,6 +6,7 @@ What is in progress, what comes next and what is waiting. Check Git and the runn
 
 - **Repaint the city.** All current place paintings, the ten core paintings and Crosswind, one place at a time. Show Geir each place before the next. Follow [the method](art-generation.md#repainting-a-place-so-that-it-fits-the-game), use Leonardo only, and correct the geometry in the game too. Hillside Homes is approved and gets its last corrections.
 - **What can WebGPU save?** A proof of concept measures culling on the graphics card and parallax in brick and setts. Geir’s bar for a port is 1 ms.
+- **How far can a browser get towards AAA?** A spike apart from the game: the top landing of Hillside Homes in WebGPU, built from its new painting. Geir scores it.
 
 ## Next
 
