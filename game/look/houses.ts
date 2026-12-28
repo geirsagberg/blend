@@ -415,10 +415,15 @@ export const ROOFLIGHT = /* glsl */ `
   float blur = .02 + fwidth(floor_.x) + fwidth(floor_.y), row = floor(floor_.x / 2.7), kind = hash(vec3(row, floor(floor_.y / 3.4 + .37 * row), 8.));
   // Some stand under a lamp, each a little out of line. Elsewhere the floor is empty and dark.
   vec2 at = vec2(floor_.x / 2.7 - row, fract(floor_.y / 3.4 + .37 * row)) * vec2(2.7, 3.4) - vec2(1.35 + .5 * (kind - .5), 1.7 + .8 * (fract(kind * 7.) - .5));
-  float bench = step(.3, kind) * smoothstep(blur, -blur, max(abs(at.x + .55) - .4, abs(at.y) - .5 - .6 * fract(kind * 13.)));
+  // Most shops are built around one large thing: a dye vat, a hull on its stocks, cloth hung to dry, or a press. Nothing else stands there, and no lamp hangs over it.
+  vec2 SHOP = vec2(5.4, 6.8), shop = floor_ / SHOP; float crew = hash(vec3(floor(shop), 12.)), trade = fract(crew * 61.), dye = fract(crew * 137.);
+  vec2 size_ = trade < .25 ? vec2(1.6) : trade < .45 ? vec2(1.2, 3.) : trade < .65 ? vec2(2.2, 2.7) : trade < .85 ? vec2(2.1, 1.6) : vec2(-9.);
+  vec2 mid = (fract(shop) - .5) * SHOP, tall = vWorld.xz + in_.xz / steep * 1.9 - (floor(shop) + .5) * SHOP;
+  float clear_ = smoothstep(-.1, .5, max(abs(mid.x) - size_.x, abs(mid.y) - size_.y));
+  float bench = clear_ * step(.3, kind) * smoothstep(blur, -blur, max(abs(at.x + .55) - .4, abs(at.y) - .5 - .6 * fract(kind * 13.)));
   // Walls part the hall into shops. In some the work is done for the day, in others every lamp burns, and a few have a hearth.
-  vec2 shop = floor_ / vec2(8.1, 10.2), wall_ = (.5 - abs(fract(shop) - .5)) * vec2(8.1, 10.2); float crew = hash(vec3(floor(shop), 12.));
-  float work = crew < .38 ? .07 : crew < .7 ? .75 : 1.7, hearth = step(.86, crew) * exp(-.45 * length((fract(shop) - .5) * vec2(8.1, 10.2)));
+  vec2 wall_ = (.5 - abs(fract(shop) - .5)) * SHOP;
+  float work = crew < .38 ? .07 : crew < .7 ? .75 : 1.7, hearth = step(.86, crew) * exp(-.45 * length(mid));
   // Work lies on the benches: boxes, tools and trays, each with a shadow beside it.
   vec2 g = vec2(at.x / .27, at.y / .36 + .5 * floor(at.x / .27)), id = floor(g), in2 = abs(fract(g) - .5); float thing = hash(vec3(id, kind * 90.)), sort_ = fract(thing * 47.);
   float item = step(.5, thing) * smoothstep(.08, -.02, max(in2.x - .16 - .26 * sort_, in2.y - .12 - .3 * fract(thing * 13.)));
@@ -427,10 +432,44 @@ export const ROOFLIGHT = /* glsl */ `
   vec2 flag = abs(fract(floor_ / vec2(.9, .6) + vec2(.5 * mod(floor(floor_.y / .6), 2.), 0.)) - .5) * vec2(.9, .6);
   float stone = (.7 + .6 * hash(vec3(floor(floor_ / vec2(.9, .6) + vec2(.5 * mod(floor(floor_.y / .6), 2.), 0.)), 6.))) * (1. - .55 * smoothstep(.43, .45, max(flag.x, flag.y + .15)) * smoothstep(.15, .04, blur));
   vec3 room_ = (mix(vec3(1., .54, .21), vec3(1., .66, .36), step(fract(crew * 23.), .3)) * (.03 + lit * work) + vec3(1.6, .42, .07) * hearth) * mix(.15 * stone, mix(.30, mix(.05, 1.1, sort_ * sort_), item) + .35 * front, bench) * mix(1., .25, smoothstep(.14 + blur, .14 - blur, min(wall_.x, wall_.y)));
+  if (trade < .85) {
+    vec3 big = vec3(0.); float cover = 0., far = length(tall), thin = smoothstep(.2, .05, blur);
+    if (trade < .25) { // hoops around the staves, and dye that turns slowly
+      cover = smoothstep(1.5 + blur, 1.5 - blur, far);
+      float swirl = noise(vec3(tall * 1.6 + vec2(sin(far * 2.4 + uTime * .2), cos(far * 2.4 + uTime * .2)), 5.));
+      big = mix(mix(vec3(.05, .16, .24), vec3(.34, .05, .06), step(.5, dye)) * (.5 + 1.1 * swirl), vec3(.42, .27, .15), smoothstep(1.3 - blur, 1.3 + blur, far));
+      // The dye stands lower than the rim, which shades it on one side. Froth gathers there, and a paddle lies across.
+      float inside = smoothstep(1.3, 1.2, far), froth = smoothstep(.5, .75, noise(vec3(tall * 5., 2.)) + .5 * smoothstep(.7, 1.25, far) - .2) * inside;
+      big = mix(big, vec3(.34, .27, .22), .55 * froth) * mix(1., .25 + .75 * smoothstep(1.25, .75, length(tall + vec2(.28, .2))), inside);
+      big *= mix(.6 + .4 * step(.12, abs(fract(atan(tall.y, tall.x) * 5.1) - .5)), 1., inside) * (1. - .6 * smoothstep(.08, .02, abs(far - 1.28)));
+      float paddle = abs(dot(tall, vec2(.86, .5)) - .3); big = mix(big, vec3(.30, .20, .11), smoothstep(.07 + blur, .07 - blur, paddle));
+    } else if (trade < .45) { // ribs and a keel, with planks up one side
+      float wide = 1.15 * (1. - pow(min(1., abs(tall.y) / 3.), 2.4)), rib = abs(fract(tall.y / .5) - .5) * .5;
+      cover = smoothstep(-blur, blur, wide - abs(tall.x));
+      float open_ = step(-.2, tall.x * sign(dye - .5)), wood = max(max(smoothstep(.17, .2, rib), smoothstep(.12, .09, abs(tall.x))), smoothstep(.16, .1, wide - abs(tall.x)));
+      big = vec3(.40, .28, .16) * mix(.75 + .25 * noise(vec3(tall * vec2(9., 1.4), 3.)) - .35 * thin * smoothstep(.06, .02, abs(fract(tall.x / .24) - .5) * .24), mix(.10, 1., mix(.5, wood, thin)), open_);
+      // The ribs curve down to the keel, so they darken inwards, and one side turns from the lamp.
+      big *= mix(.38, 1., smoothstep(0., wide + .01, abs(tall.x))) * (.75 + .4 * tall.x) * (.7 + .6 * noise(vec3(tall * vec2(3., 11.), 7.)));
+    } else if (trade < .65) { // each length has its own color, and sags in folds
+      float strip = tall.x / .7, own_ = hash(vec3(floor(strip), floor(shop))), across = abs(fract(strip) - .5);
+      cover = smoothstep(.44 + blur, .44 - blur, across) * smoothstep(blur, -blur, abs(tall.y) - 1.7 - .9 * own_) * step(abs(tall.x), 2.1);
+      big = (own_ < .3 ? vec3(.44, .10, .07) : own_ < .55 ? vec3(.09, .20, .25) : own_ < .8 ? vec3(.50, .36, .13) : vec3(.50, .46, .38)) * .8;
+      big *= (.35 + .95 * noise(vec3(tall * vec2(9., .7), own_ * 40.))) * (.72 + .28 * smoothstep(.44, .3, across)) * (.75 + .5 * noise(vec3(tall * 1.4, 6.)));
+    } else { // three rollers in a frame, with a sheet running over them and a flywheel at the end
+      float roll_ = tall.y / 1. + 1.5, round_ = sqrt(max(0., 1. - pow(2. * fract(roll_) - 1., 2.)));
+      float wheel = length(vec2((tall.x - 1.8) * 4., tall.y)) - 1.2;
+      cover = max(smoothstep(blur, -blur, abs(tall.x) - 1.5) * smoothstep(blur, -blur, abs(tall.y) - 1.5), smoothstep(blur, -blur, wheel));
+      big = abs(tall.x) < 1.1 ? mix(vec3(.10, .11, .12), vec3(.52, .48, .40), step(1., roll_)) * (.2 + .9 * round_) : vec3(.07, .10, .09) * (1. + 1.5 * step(1.4, abs(tall.x)));
+    }
+    // It stands in a pool of light of its own, and shades the floor beside it.
+    room_ *= mix(.45, 1., clear_);
+    room_ = mix(room_, big * vec3(1., .66, .36) * (.02 + work * .8 * exp(-.3 * dot(tall - .8 * (dye - .5), tall - .8 * (dye - .5)))), cover);
+  }
   // From above a lamp is the dark back of its shade, and the air under it glows.
   float under = floor(hung.x / 2.7), which = hash(vec3(under, floor(hung.y / 3.4 + .37 * under), 8.));
   vec2 lamp = vec2(hung.x / 2.7 - under, fract(hung.y / 3.4 + .37 * under)) * vec2(2.7, 3.4) - vec2(1.35 + .5 * (which - .5), 1.7 + .8 * (fract(which * 7.) - .5));
-  float shade_ = length(lamp) + 9. * step(which, .3);
+  vec2 over = abs((fract(hung / SHOP) - .5) * SHOP) - size_;
+  float shade_ = length(lamp) + 9. * max(step(which, .3), step(max(over.x, over.y), .3));
   room_ = mix(room_ + vec3(1., .58, .22) * .3 * work * exp(-5. * max(0., shade_ - .2)), vec3(.035, .026, .018), smoothstep(.2 + blur, .2 - blur, shade_));
   vec2 tie_ = abs(fract(tie / vec2(1.9, 2.3)) - .5) * vec2(1.9, 2.3);
   room_ *= 1. - .9 * smoothstep(.045 + blur * .5, .045 - blur * .3, min(tie_.x, tie_.y));
