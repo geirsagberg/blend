@@ -1,12 +1,12 @@
 # Graft Quay above the orchard quarter
 
-A proposed crossing off the north edge of the [Orchards](https://geirsagberg.github.io/blend/map/#orchards). The cable carries crates to the harbor. The airship carries whole trees to a rooftop nursery, where the crew can lower them onto the deck without threading the branches through cables.
+The study that Graft Quay was built from: a crossing off the north edge of the [Orchards](https://geirsagberg.github.io/blend/map/#orchards). The cable carries crates to the harbor. The airship carries whole trees to a rooftop nursery, where the crew can lower them onto the deck without threading the branches through cables.
 
 ![Graft Quay at dusk, with the nursery on the left, the orchard on the right and the airship over the gap](dusk.webp)
 
 ## Where it fits
 
-![The proposed landing and crossing over the orchard quarter, with the pier footprint on the lower map](plan.webp)
+![The landing and crossing over the orchard quarter, with the pier footprint on the lower map](plan.webp)
 
 The sea is up. The red railway and gold fruit cable stay east of the crossing. The deck sits about 26 m above the top of the steam. Its trunk passes through the mist to the streets below.
 
@@ -28,7 +28,7 @@ A single trunk divides into four branches close to the slab. A maintenance beam 
 
 Use the paintings for shapes and light, and the map for placement. The gate painting shifts the landing to the right to show it beside the ship. Keep it opposite the gate in the blockout. The next test is a playable blockout of both swings, including clearance from the first fog comb and its tether. The ship needs a safe path when Pim misses it or stays attached.
 
-## Game views
+## The spot before it was built
 
 Seedream 5.5 combines the [original concept](../seedream-5.5.webp) with the orchard gate capture. The other paintings use that design and their own game views. Keep [Sunburst 2.6](../gpt-image-2.6-sunburst.webp) for the rail silhouette and [Nano Banana 3](../nano-banana-3.webp) for the truss and suspension.
 

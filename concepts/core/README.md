@@ -64,36 +64,4 @@ The shipyard gives the sand flats a place below the city. When the tide covers t
 
 ## Built in 3D
 
-The scenes are built at true scale in Blender by the scripts in [`models/core`](../../models/core). Render one with `uv run models/core/render.py solar`, and add `--clay` for the gray version. [`textures.py`](../../models/core/textures.py) downloads the textures and lists their sources.
-
-### Solar
-
-![A solar fan and a red train beyond a terrace in low sun.](built/solar.webp)
-
-The fan, the viaduct and the housing keep their true sizes and still leave the vault over the wall clear. The far shore is still bare hills, and nobody is out on the terraces.
-
-[Gray version](built/solar-clay.webp)
-
-### Between
-
-![White mains run down between lamplit vaults as the sun sets behind the viaduct.](built/between.webp)
-
-The garden, the vaults and the quay stand on one structure, and each main runs from a valve house to a foot on the quay. The pools are hard to see from here, and the gap needs a far bank.
-
-[Gray version](built/between-clay.webp)
-
-### Steam
-
-![Rain falls on stalls and lit windows, with pale light at the end of the street.](built/steam.webp)
-
-One pale light at the end of a warm street shows the way. The awnings hide the stalls from above, so the market shows only as light through cloth.
-
-[Gray version](built/steam-clay.webp)
-
-### Swing
-
-![Pom holds the line beside a red train, with a lit roof ahead.](built/swing.webp)
-
-The arm, the train and the landing all fit in one view at true scale, with 48 cm from shoulder to wrist. The train still feels slower and tidier than the one in Crosswind.
-
-[Gray version](built/swing-clay.webp)
+The scripts in [`models/core`](../../models/core) build the first four scenes at true scale in Blender, apart from the game. Render one with `uv run models/core/render.py solar`, and add `--clay` for the gray version. Git ignores the pictures.

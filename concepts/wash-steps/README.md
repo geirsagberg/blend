@@ -32,7 +32,7 @@ The [garden](../../game/world/city.ts) is 20 × 26 m, centered at x 40, z −128
 
 It is a second way down from the pitch. Pim catches the power truss on the right and releases toward the landing, or swings through the wide arch from the beam under the washroom floor. One arch spans the whole corner that faces the leap, so both ways in are visible from the air. The stair runs against the side wall, clear of the swing.
 
-## Game views
+## The spot before it was built
 
 | From the pitch side · dusk | Service walk · dusk | Lane · harvest |
 | --- | --- | --- |

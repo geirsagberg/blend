@@ -6,3 +6,4 @@ __pycache__/
 concepts/*.mp4
 .env.local
 game/quality/pictures/
+concepts/core/built/

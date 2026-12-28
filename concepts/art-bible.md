@@ -1,6 +1,6 @@
 # Art bible
 
-This page says how Blend should look. It decides when a painting, a model or a shader disagrees with it. The [core paintings](core/README.md) and those listed under [What the paintings settle](#what-the-paintings-settle) are the visual authority. Everything else in `concepts` is exploration.
+This page says how Blend should look. It decides when a painting, a model or a shader disagrees with it. [Crosswind](studies/crosswind.webp) and the paintings that [Places](places/README.md) lists for each place are the visual authority. For what belongs to no single place, follow the [core paintings](core/README.md) and [What the paintings settle](#what-the-paintings-settle). Everything else in `concepts` is exploration.
 
 **In one line:** a real city, built by engineers and worn by weather, seen in the light of a very good painting.
 
@@ -57,15 +57,15 @@ Four scenes define the look. Each has a fixed place, time and view, so different
 | Scene | What it shows |
 | --- | --- |
 | **[Solar](core/painted/solar.webp)** | Late afternoon on a rooftop terrace, at eye height. Worn concrete paving, a low wall to vault and planters of citrus. A solar fan stands on its mast to the left. A viaduct crosses ahead with a red train. Stepped housing climbs the estuary side on the right. The far shore is hazy. |
-| **[Between](core/painted/between.webp)** | The place in [Daybreak below](studies/seam.webp), at dusk, from a few meters out from the terrace edge. A garden above on piers, bathhouses in the vaults beneath, ceramic mains running down between them. A viaduct springs from the terrace on the right. Steam from two vents catches the last sun. |
+| **[Between](core/painted/between.webp)** | Dusk, from a few meters out from the terrace edge. A garden above on piers, bathhouses in the vaults beneath, ceramic mains running down between them. A viaduct springs from the terrace on the right. Steam from two vents catches the last sun. |
 | **[Steam](core/painted/steam.webp)** | A street in the lower city at night, in the rain, from a walkway 6 m up. Brick and steel buildings with lit windows on both sides and a main running along one of them. Covered stalls below, the viaduct overhead and wet paving. A well far down the street lets in a shaft of pale light. |
 | **[Swing](core/painted/swing.webp)** | First person, in the storm of [Crosswind](studies/crosswind.webp). Pom holds the line, low on the right, and leaves the landing in clear view. The red train passes on the left, close enough to see silhouettes in the windows. The line meets a girder that belongs to a crane or a bridge. |
 
-The [core paintings](core/README.md) show these four and six more scenes with structures that hold up. Where one of them repeats a study below, build from the core painting. The [older Pressure](studies/pressure.webp) is the exception: the fan works keep its grand scale.
+The [core paintings](core/README.md) show these four and six more scenes with structures that hold up. Where one of them repeats a study, build from the core painting. The [older Pressure](studies/pressure.webp) is the exception: the fan works keep its grand scale.
 
 ## Places
 
-[Places](places/README.md) maps the city: where each place lies, what makes it itself and which painting it follows.
+[Places](places/README.md) maps the city: where each place lies, what makes it itself and which paintings to open before working on it.
 
 ## What the paintings settle
 
@@ -73,13 +73,7 @@ The [core paintings](core/README.md) show these four and six more scenes with st
 | --- | --- | --- |
 | [Crosswind](studies/crosswind.webp) | Pom’s design and glance, the near miss, the storm light | The glove’s height in frame. Keep it lower in play to clear the landing. |
 | [Rainbow estate](rainbow-estate.webp) | Concrete, planting, wear, city light | The rainbow and the crowd |
-| [Daybreak below](studies/seam.webp) | A garden over bathhouses, the light in the steam | The figure, the pink sky at full strength |
 | [Pressure](studies/pressure.webp) | Scale, darkness, one color of light | A catwalk fixed to a turning blade |
-| [Spillway](studies/spillway.webp) | Sweeping curves, water, a train you can race | The saturated paint |
-| [The orchard line](studies/orchard.webp) | Open air, orchards that ship fruit by cable | Islands with nothing holding them up |
-| [Last ferry](studies/last-ferry.webp) | One lamp, still water, quiet | The repeated background buildings |
-| [The deep end](studies/underwater.webp) | A glass-bottomed pool overhead, its light on the street | The faces and the swimmers |
-| [The salt road](studies/salt-road.webp) | Ships stranded on their stilts | The animal and the market |
 | [Dawn](dawn.webp) | Restraint and distance | The flat sun disc |
 
 The other studies are set aside.
