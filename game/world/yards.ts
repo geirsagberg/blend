@@ -30,6 +30,8 @@ const SHAPES: Record<string, Shape[]> = {
 const THINGS: [name: string, wide: number, out: number][] = [["yard-crates", 3.6, 1.3], ["yard-barrels", 2.3, 1.6], ["yard-coal", 3.4, 2.6], ["yard-cart", 1.8, 3.4], ["yard-spares", 3.8, 1.9]];
 const PAVED = 1.7;
 const CURB = GROUND + 0.14;
+/** Two pavements closer than this are laid as one. */
+const SLOT = 1;
 
 export function layYards(tools: Tools, blocks: Box[]) {
   const { build, trim, solid, mark } = tools;
@@ -39,13 +41,22 @@ export function layYards(tools: Tools, blocks: Box[]) {
     solid.push(...(SHAPES[name.split("/")[0]] ?? []).map((shape) => shape(place)));
   };
 
-  for (const { center, half } of blocks) {
+  for (const [index, { center, half }] of blocks.entries()) {
     const roll = random(Math.round(center.x * 31 + center.z * 977) + 11);
     const mends = random(Math.round(center.x * 53 + center.z * 389) + 5);
     const [wide, deep] = [half.x * 2, half.z * 2];
     build("pavement", boxAt(center.x, CURB, center.z, wide + PAVED * 2, 0.3, deep + PAVED * 2));
+    // Slabs close the slot between two pavements.
+    for (const other of blocks.slice(index + 1)) {
+      const shared = (axis: "x" | "z") => {
+        const from = Math.max(center[axis] - half[axis], other.center[axis] - other.half[axis]) - PAVED, to = Math.min(center[axis] + half[axis], other.center[axis] + other.half[axis]) + PAVED;
+        return { middle: (from + to) / 2, long: to - from };
+      };
+      const x = shared("x"), z = shared("z");
+      if ((x.long > 0 && z.long < 0 && z.long > -SLOT) || (z.long > 0 && x.long < 0 && x.long > -SLOT)) build("pavement", boxAt(x.middle, CURB, z.middle, Math.abs(x.long), 0.3, Math.abs(z.long)));
+    }
     // What shows in the joints between the curb stones lies deep enough for them to sink.
-    trim("kerb", boxAt(center.x, CURB - 0.085, center.z, wide + PAVED * 2 + 0.3, 0.3, deep + PAVED * 2 + 0.3));
+    trim("kerb", boxAt(center.x, CURB - 0.045, center.z, wide + PAVED * 2 + 0.3, 0.3, deep + PAVED * 2 + 0.3));
     // The curb is a row of stones, laid and worn unlike each other. Where two pavements meet there is none.
     const stones = random(Math.round(center.x * 17 + center.z * 613) + 3);
     for (let side = 0; side < 4; side++) {
@@ -55,11 +66,15 @@ export function layYards(tools: Tools, blocks: Box[]) {
         const left = long / 2 - from, size = left < 1.5 ? left : 0.72 + stones() * 0.62;
         const s = from + size / 2, { x, z } = new Vector3(s, 0, out + PAVED).applyMatrix4(frame);
         from += size;
-        if (blocks.some((other) => other.center !== center && Math.abs(x - other.center.x) < other.half.x + PAVED + 0.1 && Math.abs(z - other.center.z) < other.half.z + PAVED + 0.1)) continue;
+        const close = (apart: number, room: number, reach: number) => apart < room + PAVED + reach;
+        if (blocks.some((other) => {
+          const dx = Math.abs(x - other.center.x), dz = Math.abs(z - other.center.z);
+          return other.center !== center && ((close(dx, other.half.x, 0.1) && close(dz, other.half.z, SLOT)) || (close(dx, other.half.x, SLOT) && close(dz, other.half.z, 0.1)));
+        })) continue;
         // Where the ground is soft a few stones in a row have sunk under the carts and lean out over the gutter.
         const sunk = MathUtils.smoothstep(noise(x * 0.31 + 7, z * 0.31), 0.6, 0.85);
-        const place = frame.clone().multiply(new Matrix4().makeRotationFromEuler(new Euler(sunk * 0.06 * stones(), (stones() - 0.5) * (0.012 + sunk * 0.03), (stones() - 0.5) * sunk * 0.05))
-          .setPosition(s, 0.02 + stones() * 0.012 - sunk * (0.02 + 0.025 * stones()), out + PAVED + 0.03 + (stones() - 0.4) * 0.03 + sunk * 0.03 * stones()));
+        const place = frame.clone().multiply(new Matrix4().makeRotationFromEuler(new Euler(sunk * 0.03 * stones(), (stones() - 0.5) * (0.012 + sunk * 0.01), (stones() - 0.5) * sunk * 0.02))
+          .setPosition(s, 0.02 + stones() * 0.012 - sunk * (0.006 + 0.012 * stones()), out + PAVED + 0.03 + (stones() - 0.4) * 0.03 + sunk * 0.01 * stones()));
         const kind = stones();
         dressing.push({ ...part(kind < 0.08 ? "house_coping" : kind < 0.2 ? "flags" : "kerb", 0, -0.15, 0, size - 0.012 - stones() * 0.016, 0.3, 0.34)(place), worn: stones() });
       }
