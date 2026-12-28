@@ -15,6 +15,12 @@ export const NURSERY_SURFACES: Record<string, Surface> = {
   quay_plate: { map: "tread", tile: 0.9, color: "#7f7a6f", rough: 0.55, metal: 0.4, stain: 0.3 },
   quay_amber: { color: "#cc8a1a", rough: 0.32, kind: "amberGlass", glow: 0.34 },
   quay_tub: { map: "wood", tile: 1.3, color: "#8f6c46", rough: 0.78, stain: 0.5 },
+  /** Staves that have stood in the rain for years, and ones that were put in last spring. */
+  quay_tub_old: { map: "wood", tile: 1.1, color: "#75695b", rough: 0.88, stain: 0.7 },
+  quay_tub_new: { map: "wood", tile: 1.5, color: "#a98456", rough: 0.7, stain: 0.25 },
+  /** A bay that has been cast anew. */
+  quay_recast: { map: "slabs", tile: 2.7, color: "#857c6e", rough: 0.72, stain: 0.2, trodden: true },
+  quay_clay: { map: "concrete", tile: 0.6, color: "#9c5433", rough: 0.85, stain: 0.4 },
   quay_rubber: { map: "rubber", tile: 1, color: "#2c2a29", rough: 0.85 },
   quay_soil: { map: "concrete", tile: 0.9, color: "#5a4230", rough: 0.95, kind: "earth" },
   quay_leaf: { color: "#8a6424", rough: 0.8 },

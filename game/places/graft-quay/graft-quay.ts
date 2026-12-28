@@ -1,7 +1,7 @@
 // Graft Quay: a rooftop tree nursery on a single forked trunk, north of the orchards. A freight airship circles it with whole trees.
 import { Quaternion, Vector3 } from "three";
 import { type Box, GROUND } from "../../world/level";
-import { AMBER, RUNOFF, boxAt, matrixAt } from "../../world/place";
+import { AMBER, MOSS, RUNOFF, RUST, boxAt, matrixAt } from "../../world/place";
 import { part } from "../../world/shapes";
 import type { Tools } from "../../world/city";
 import type { Place } from "../place";
@@ -126,18 +126,30 @@ function layOut(tools: Tools) {
 
   // The nursery itself: orange trees that wait for the ship, this winter's grafts, and the bench where they are made.
   for (const [x, z, turn, scale, kind] of TREES) {
-    put("graft-quay-tub", { x, y: top, z, turn: turn * 0.06 });
+    put(`graft-quay-tub-${kind % 2}`, { x, y: top, z, turn: turn * 0.06 });
+    mark(RUST, x + 0.3, top + 0.012, z + 1.25, 2.3, 1.1, turn, true);
     put(`graft-quay-litter-${kind % 2}`, { x, y: top, z, turn: turn * 2 });
     solid.push(boxAt(x, top + 1.37, z, 1.98, 1.37, 1.98, "wood"), boxAt(x, top + 2.6, z, 0.24, 1.3, 0.24, "wood"));
   }
-  for (const [x, z, turn] of [[-105.6, -47.6, 0], [-85.4, -46.6, 0]]) {
-    put("graft-quay-trough", { x, y: top, z, turn });
+  for (const [i, [x, z]] of [[-105.6, -47.6], [-85.4, -46.6]].entries()) {
+    put(`graft-quay-trough-${i}`, { x, y: top, z });
     solid.push(boxAt(x, top + 0.7, z, 3.05, 0.7, 1.35, "wood"));
   }
   // One tub is on its way to the landing.
   put("graft-quay-trolley", { x: -98.6, y: top, z: -59.4 });
-  put("graft-quay-tub", { x: -98.6, y: top + 0.36, z: -59.4 });
-  solid.push(boxAt(-98.6, top + 1.74, -59.4, 1.98, 1.74, 2.3, "wood"));
+  put("graft-quay-tub-1", { x: -98.6, y: top + 0.36, z: -59.4 });
+  solid.push(boxAt(-98.6, top + 1.74, -59.4, 1.98, 1.74, 2.5, "wood"));
+  // The ship sets its three tubs down on these squares, as far apart as they hang. The first lies over the rails of the trolley.
+  for (const x of [-98.6, -94.4, -90.2]) for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    trim("quay_yellow", boxAt(x + sx * 0.98, top + 0.005, -48 + sz * 1.21, 0.52, 0.02, 0.1));
+    trim("quay_yellow", boxAt(x + sx * 1.19, top + 0.005, -48 + sz * 0.98, 0.1, 0.02, 0.36));
+  }
+  put("graft-quay-tools", { x: -85.4, y: top, z: -59.8, turn: 0.35 });
+  solid.push(boxAt(-85.2, top + 0.4, -59.9, 1.2, 0.4, 0.9, "canvas"));
+  put("fruit-crates", { x: -101.8, y: top, z: -54.2, turn: 1.6 });
+  // Two bays of the paving have been cast anew, and moss grows along the back kerb.
+  for (const [x, z] of [[-94.8, -51.1], [-88.4, -54.5]]) trim("quay_recast", boxAt(x, top + 0.003, z, 3.17, 0.02, 3.37));
+  for (const x of [-105, -96.5, -91.4, -86]) mark(MOSS, x, top + 0.012, z0 + 0.5, 2.6, 0.5, Math.PI, true);
   meet("docker", new Vector3(-88.4, top, -52.4), new Vector3(-94, top, -36));
   put("graft-quay-bench", { x: -84.2, y: top, z: -55.6, turn: -Math.PI / 2 });
   solid.push(boxAt(-84.2, top + 0.93, -55.6, 0.85, 0.93, 2.4, "wood"), boxAt(-83.8, top + 1.78, -55.6, 0.08, 0.85, 2.3, "wood"));
