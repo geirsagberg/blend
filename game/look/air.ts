@@ -48,8 +48,9 @@ float bank(vec2 p) {
   float rift = smoothstep(uRift.w + 9., uRift.w - 3., distance(p, uRift.xy)) * uRift.z;
   return smoothstep(.38, .72, n) * (1. - .85 * rift);
 }
-/** How far the steam has risen or sunk over a spot, in meters. */
-float swell(vec2 p) { return (noise(vec3(p * .011 - uTime * vec2(.006, .003), 5.)) - .5) * 34. + (noise(vec3(p * .045 + uTime * vec2(0., .02), 6.)) - .5) * 13.; }
+/** How far the steam has risen or sunk over a spot, in meters. \`lump\` is the share of it that differs within a bank, from 0 to 1. */
+float swell(vec2 p, out float lump) { lump = noise(vec3(p * .045 + uTime * vec2(0., .02), 6.)); return (noise(vec3(p * .011 - uTime * vec2(.006, .003), 5.)) - .5) * 34. + (lump - .5) * 13.; }
+float swell(vec2 p) { float lump; return swell(p, lump); }
 /** Share of the sun that comes through the steam to a point. */
 float sunThrough(vec3 p, vec3 sun) {
   float under = smoothstep(STEAM + 5., STEAM - 6., p.y);
