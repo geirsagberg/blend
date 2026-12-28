@@ -1,8 +1,8 @@
 // The station: a vaulted hall half inside the hill, where the trains stop on their way from the sea to the upper city. Beyond it two bastions carry gardens under sails of amber glass.
-import { MathUtils, Vector3 } from "three";
+import { MathUtils, Matrix4, Vector3 } from "three";
 import { CAR_HALF, CAR_LENGTH, fromBranch } from "../../world/level";
 import { AMBER, PALE, boxAt, matrixAt, random } from "../../world/place";
-import { type Shape, leaning, solid } from "../../world/shapes";
+import { type Shape, leaning, part, solid } from "../../world/shapes";
 import type { Place } from "../place";
 import { surfaces } from "./surfaces";
 
@@ -38,6 +38,20 @@ function ground(x: number, z: number) {
 
 /** The ground the two bastions stand on. */
 const BASTIONS = [[-26, -9, 41, 58], [14.5, 28, 36, 51]];
+
+/** The four bands of glass between the hoops in station.py's fan. Each pane rises towards the rim. */
+const rings = [0.9, 3.6, 6.4, 8.8, 11];
+const bowl = (r: number) => 9.15 + 3.25 * (0.25 + 0.75 * r / 11) * r / 11;
+const panes = Array.from({ length: 24 }, (_, i) => {
+  const turn = new Matrix4().makeRotationY((i + 0.5) * Math.PI / 12);
+  return rings.slice(1).map((outer, k): Shape => {
+    const inner = rings[k];
+    const rise = bowl(outer) - bowl(inner);
+    const run = outer - inner;
+    const pane = part("glass", 0, (bowl(inner) + bowl(outer)) / 2 - 0.04, (inner + outer) / 2, 2 * outer * Math.tan(Math.PI / 24), 0.18, Math.hypot(run, rise), -Math.atan2(rise, run));
+    return (place) => pane(place.clone().multiply(turn));
+  });
+}).flat();
 
 const shapes: Record<string, Shape[]> = {
   "station-hall": [
@@ -126,7 +140,7 @@ const shapes: Record<string, Shape[]> = {
     ...[43.9, 49.1].map((n) => solid("concrete", -9, 14.5, 18.9, 20, n - 0.15, n + 0.15)),
   ],
   // The sail holds Pim along its spokes. Two boxes over each other come close to a circle.
-  "station-fan": [solid("steel", -0.8, 0.8, 0, 8.6, -0.8, 0.8), solid("glass", -4.4, 4.4, 9.2, 9.8, -4.4, 4.4), solid("glass", -10.2, 10.2, 10.8, 11.4, -4.2, 4.2), solid("glass", -4.2, 4.2, 10.8, 11.4, -10.2, 10.2), solid("glass", -7.6, 7.6, 10.8, 11.4, -7.6, 7.6)],
+  "station-fan": [solid("steel", -0.8, 0.8, 0, 8.6, -0.8, 0.8), ...panes],
 };
 
 /** Where the sails stand: x, y and n in the frame of the station, and their size. */
@@ -183,14 +197,16 @@ export const station: Place = {
       put(wide ? `hill-oak-${roll() < 0.5 ? 0 : 1}` : "hill-scrub", { x, y: ground(x, z) - 0.2, z, turn: roll() * 6, scale: 0.7 + roll() * (wide ? 0.4 : 0.7) });
     }
 
-    // Pom can hold on under the girder, the footbridge, the arch of the bridge and the spokes of the sails.
+    // Pom can hold on under the girder, the footbridge, the arch of the bridge and the rims of the sails.
     hold(at(2.1, 6.9, BACK + 2), at(2.1, 6.9, 3));
     hold(at(-2, DECK - 0.4, 12.8), at(8, DECK - 0.4, 12.8));
     hold(at(4, 16.5, 44.2), at(4, 16.5, 48.8));
     hold(at(-9.35, FLOOR + 2.55, BACK + 2), at(-9.35, FLOOR + 2.55, 0));
-    for (const [x, y, n, scale] of FANS) for (const turn of [0, Math.PI / 2]) {
-      const [dx, dn] = [Math.cos(turn) * 8.4 * scale, Math.sin(turn) * 8.4 * scale];
-      hold(at(x - dx, y + 9.8 * scale, n - dn), at(x + dx, y + 9.8 * scale, n + dn));
+    for (const [x, y, n, scale] of FANS) {
+      hold(...Array.from({ length: 48 }, (_, i) => {
+        const angle = i * Math.PI / 24;
+        return at(x + 11 * scale * Math.cos(angle), y + bowl(11) * scale, n + 11 * scale * Math.sin(angle));
+      }));
     }
 
     for (let i = 0; i < 5; i++) {

@@ -38,3 +38,17 @@ test("Pim runs over the footbridge onto the roof of a train and leaves the stati
   expect(p.position.distanceTo(at(0, 0, 0))).toBeGreaterThan(100);
   expect(p.grounded).toBe(true);
 });
+
+test("Pom catches the outer hoop and Pim swings up onto the glass", () => {
+  const p = createPlayer(new Vector3(138, 32.7, -349));
+  const events: Event[] = [];
+  while (p.time < 3.8) {
+    step(p, { move: { x: 0, y: 1 }, yaw: p.time < 1.64 ? -1.54 : -1.69, pitch: 0.3, jump: p.time > 1.61 && p.time < 3.15, hook: p.time >= 1.49 && p.time < 3.15 });
+    events.push(...p.events);
+  }
+  const rim = events.find(e => e.kind === "hook")!.point;
+  expect(rim.distanceTo(at(-12.6, 19.4 + 12.4 * 0.95, 47))).toBeCloseTo(11 * 0.95);
+  expect(events.map(e => e.kind)).toContain("taut");
+  expect(events.find(e => e.kind === "land")?.surface).toBe("glass");
+  expect(p.grounded).toBe(true);
+});
