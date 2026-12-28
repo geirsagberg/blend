@@ -15,7 +15,7 @@ Coordinates are meters in the game. Facing the sea is facing −z, with the rail
 | Part | x | z | Top y | What it is |
 | --- | --- | --- | --- | --- |
 | Lift Court | −28 to 0 | 72 to 36 | 40 | Where people arrive from below. Two headframes on the west edge, at z 62 and 46, with a brick winding house between them. |
-| Middle | −13 to 13 | 34 to −49 | 40 | Rebuilt completely. Three options are being blocked out and painted: a backstage quarter, a lido and a mirror court. |
+| Middle | −13 to 13 | 34 to −49 | 40 | Rebuilt completely. Three options: a backstage quarter, a lido and a mirror court. See the [block-outs](blockout/) and [paintings](options/). |
 | Crown walk | −9.5 to 7.5 | −49 to −59 | 41 | The top row of the theater. Climbed from the foyer. |
 | Seating | −13 to 13 | −59 to −73 | 41 to 35 | 14 rows, each 0.43 high and 1 deep, two stair aisles with brass handrails. Pim runs down it. |
 | Orchestra | −10 to 10 | −73 to −80 | 35 | A flat floor in front of the stage. |
