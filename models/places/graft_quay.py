@@ -7,7 +7,7 @@ from kit import Part, bezier, rounded_path
 from mathutils import Vector
 from places.orchards import leaf
 
-kit.PALETTE.update(quay_cast="#a89c88", quay_concrete="#b0a591", quay_paving="#a3957f", quay_yellow="#c08a1e", quay_steel="#7f7a70", quay_amber="#d08a22", quay_tub="#8d6a45", quay_tub_old="#82766a", quay_tub_new="#a88258", quay_clay="#a8603c", quay_joint="#4a453d", quay_soil="#5a4230", quay_wax="#d9c48c", quay_enamel="#66785a", quay_bright="#a39a88")
+kit.PALETTE.update(quay_cast="#a89c88", quay_concrete="#b0a591", quay_paving="#a3957f", quay_yellow="#c08a1e", quay_steel="#7f7a70", quay_amber="#d08a22", quay_tub="#8d6a45", quay_tub_old="#82766a", quay_tub_new="#a88258", quay_clay="#a8603c", quay_joint="#4a453d", quay_soil="#5a4230", quay_wax="#d9c48c", quay_enamel="#66785a", quay_bright="#a39a88", quay_lime="#b9b3a2", quay_recast="#857c6e", quay_shadow="#3f5148", quay_blade="#77777a", quay_red="#8c3324")
 SIDES = (-1, 1)
 STREET, FORK, UNDER, TOP = -23.86, 16, 38.7, 40
 # The deck: west, east, south and north.
@@ -177,6 +177,21 @@ def deck():
             hoop = [(x + .12 * cos(k * tau / 16), y + .12 * sin(k * tau / 16), TOP + .014) for k in range(17)]
             p.tube(hoop, .017, "quay_bright", 6, caps=False)
             p.box((x, y + .12, TOP + .012), (.09, .06, .03), "quay_steel")
+    # Hairline cracks run out from the hatch, the joints and the rings, where the slab is pulled. Some were filled, and one corner has broken out and been patched.
+    rng = Random(31)
+    for x, y, way, long, filled in ((hx1, hy0, -.5, 3.1, False), (hx1, hy1, .7, 2.6, True), (.6, -4.4, .9, 2.3, False), (4.8, -7.6, 2.4, 2.7, True), (-1.4, 5.6, -1.1, 2.9, False), (8.2, 1.2, 2.7, 2.4, False), (1.8, 2.2, -2.2, 1.9, False), (5, -1.2, .4, 2.2, True), (-6.6, -4.8, 1.2, 1.7, False)):
+        spots, turn = [(x, y)], way
+        while long > 0:
+            step = rng.uniform(.07, .2)
+            turn += (way - turn) * .5 + rng.uniform(-.7, .7)
+            x, y, long = x + step * cos(turn), y + step * sin(turn), long - step
+            spots.append((x, y))
+        wide = [(.017 if filled else .006) * rng.uniform(.5, 1.2) * (1 - k / len(spots)) + .0015 for k in range(len(spots))]
+        rim = [(a - w * sin(way) * side, b + w * cos(way) * side, TOP + .0065) for side in (-1, 1) for (a, b), w in zip(spots, wide)]
+        n = len(spots)
+        p.add(rim, [(k, k + 1, n + k + 1, n + k) for k in range(n - 1)], "quay_recast" if filled else "quay_joint")
+    for x, y, r in ((-1.4, 2.2, .3), (5, -4.6, .2), (8.2, 4.6, .26), (1.8, -1.2, .17)):
+        p.add([(x + r * rng.uniform(.6, 1.1) * cos(k * tau / 11), y + r * rng.uniform(.6, 1.1) * sin(k * tau / 11), TOP + .006) for k in range(11)], [tuple(range(11))], "quay_recast")
     # Kerbs under the railing keep soil and tools from going over.
     for a, b in (((WEST + .2, SOUTH + .2), (WEST + .2, NORTH - .2)), ((EAST - .2, SOUTH + .2), (EAST - .2, NORTH - .2)), ((WEST + .2, SOUTH + .2), (-7.6, SOUTH + .2)), ((7.8, SOUTH + .2), (EAST - .2, SOUTH + .2)), ((WEST + .2, NORTH - .2), (EAST - .2, NORTH - .2))):
         n = max(1, round(hypot(b[0] - a[0], b[1] - a[1]) / 2.4))
@@ -563,6 +578,139 @@ def trough(seed):
     return p.build()
 
 
+def plate(p, points, y, thick, mat, bevel=0, edge=None):
+    """A flat piece that faces -Y, cut along `points` in x and z, counterclockwise as seen from the front. Its rim slopes back by `bevel`."""
+    n, inner = len(points), []
+    for i, q in enumerate(points):
+        a, b = Vector(points[i - 1]), Vector(points[(i + 1) % n])
+        q = Vector(q)
+        ins = [Vector((-w.y, w.x)) for w in ((q - a).normalized(), (b - q).normalized())]
+        way = (ins[0] + ins[1]).normalized()
+        inner.append(q + way * bevel / max(.5, way.dot(ins[0])))
+    verts = [(x, y, z) for x, z in points] + [(x, y - thick, z) for x, z in inner]
+    p.add(verts, [tuple(range(n, 2 * n))], mat)
+    p.add(verts, [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)], edge or mat)
+
+
+def along(path, wide):
+    """The outline around a bent line in x and z. `wide` is half its width at every point."""
+    sides = ([], [])
+    for i, (x, z) in enumerate(path):
+        a, b = path[max(0, i - 1)], path[min(i + 1, len(path) - 1)]
+        long = hypot(b[0] - a[0], b[1] - a[1])
+        nx, nz = -(b[1] - a[1]) / long * wide[i], (b[0] - a[0]) / long * wide[i]
+        sides[0].append((x - nx, z - nz))
+        sides[1].append((x + nx, z + nz))
+    return sides[0] + sides[1][::-1]
+
+
+def tool_board(p):
+    """A limewashed board with a painted shape for every tool, so that anyone can see what is missing."""
+    face = .352
+    for k in range(6):
+        p.box((0, .38, 1.0 + k * .142), (2.3, .024, .137), "quay_lime")
+    for x in (-1.1, 0, 1.1):
+        p.box((x, .415, 1.2), (.07, .04, 1.2), "quay_tub")
+    p.box((0, .37, 1.795), (2.36, .1, .03), "quay_tub")
+
+    def shadow(points, grow=.013):
+        plate(p, points, face, .0015, "quay_shadow", -grow)
+
+    def peg(x, z):
+        p.tube([(x, face + .01, z), (x, face - .055, z), (x, face - .065, z + .018)], .0055, "quay_steel", 6)
+
+    def handle(path, wide, mat, y=face - .008, thick=.026):
+        plate(p, along(path, wide), y, thick, mat, .007)
+
+    def rivets(path):
+        for x, z in path:
+            p.tube([(x, face - .03, z), (x, face - .038, z)], .0055, "brass", 8, smooth=False)
+
+    # Three grafting knives, the longest ground thin by years on the stone. The fourth lies on the bench.
+    for i, (x, long, wide) in enumerate(((-1.02, .2, .021), (-.9, .17, .025), (-.79, .21, .014), (-.68, .18, .021))):
+        top = 1.66
+        grip = [(x, top - .15), (x + .003, top - .1), (x, top - .05), (x, top)]
+        blade = [(x - wide, top - .15), (x - wide * .8, top - .15 - long * .7), (x + wide * .75, top - .15 - long), (x + wide, top - .15 - long * .8), (x + wide * .9, top - .15)]
+        shadow(blade)
+        shadow(along(grip, [.015, .019, .016, .02]))
+        peg(x, top - .012)
+        if i == 3:
+            continue
+        plate(p, blade, face - .014, .005, "quay_blade", .008, "quay_bright")
+        handle(grip, [.015, .019, .016, .02], ("quay_tub", "quay_tub_old", "quay_tub_new")[i])
+        rivets([(x, top - .125), (x, top - .075)])
+        p.box((x, face - .021, top - .153), (.03, .026, .014), "brass")
+    # A pruning saw with a bent back. The teeth are filed bright.
+    back = [(-.5 + .05 * sin(t * 1.5), 1.52 - .36 * t) for t in (k / 26 for k in range(27))]
+    saw = along(back, [.034 - .016 * k / 26 for k in range(27)])
+    shadow(saw)
+    plate(p, saw, face - .014, .004, "quay_blade", .003, "quay_bright")
+    for k in range(26):
+        (x0, z0), (x1, z1) = saw[k], saw[k + 1]
+        out = -.011 if saw[0][0] < back[0][0] else .011
+        q = [(x0, face - .017, z0), (x1, face - .017, z1), (x1 + out, face - .017, z1 + .002)]
+        p.add(q, [(0, 1, 2), (2, 1, 0)], "quay_bright")
+    grip = [(-.5, 1.5), (-.507, 1.56), (-.495, 1.62), (-.462, 1.68)]
+    shadow(along(grip, [.026, .021, .022, .028]))
+    handle(grip, [.026, .021, .022, .028], "quay_tub_new")
+    rivets([(-.502, 1.53), (-.503, 1.59)])
+    peg(-.47, 1.665)
+    # Raffia, waxed tape and rubber, each wound into a coil of its own size with its end hanging out.
+    for i, (x, r, wound, mat) in enumerate(((-.27, .085, 9, "rope"), (-.06, .06, 6, "quay_wax"), (.11, .072, 5, "quay_rubber"))):
+        z, rng = 1.6 - r, Random(i)
+        peg(x, z + r - .008)
+        for k in range(wound):
+            a, d = k * 2.4, .013 * sqrt(k / wound)
+            wide = r + d * cos(a) + rng.uniform(-.004, .004)
+            p.tube([(x + wide * cos(t * tau / 22) * .93, face - .024 + d * sin(a) * .9, z + wide * sin(t * tau / 22) - .006 * cos(t * tau / 11)) for t in range(23)], .0052, mat, 5, caps=False)
+        p.tube([(x + r * .7, face - .03, z - r * .7), (x + r * .95, face - .026, z - r - .05), (x + r * .8, face - .018, z - r - .13)], .0048, mat, 5)
+        # A turn around the whole coil keeps it together.
+        for s in (.0, .008):
+            p.tube([(x + s + .016 * cos(t * tau / 8), face - .024 + .022 * sin(t * tau / 8), z - r) for t in range(9)], .004, mat, 4, caps=False)
+    # Secateurs: two bent handles that cross in a bolt, a hooked jaw and a blade, held open by a spring.
+    def secateurs(x, z, k, mat):
+        one = [(x + dx * k, z + dz * k) for dx, dz in ((.012, .02), (-.02, -.03), (-.05, -.1), (-.056, -.18), (-.045, -.245))]
+        two = [(2 * x - a, b) for a, b in one]
+        wide = [.012 * k, .015 * k, .013 * k, .013 * k, .011 * k]
+        jaw = [(x + dx * k, z + dz * k) for dx, dz in ((-.022, 0), (.012, -.004), (.02, .05), (.002, .105), (-.02, .085), (-.004, .045))]
+        cut = [(x + dx * k, z + dz * k) for dx, dz in ((-.012, -.006), (.026, 0), (.04, .055), (.018, .11), (-.002, .04))]
+        for line in (one, two):
+            shadow(along(line, wide), .01)
+        shadow(cut)
+        shadow(jaw)
+        handle(two, wide, mat, face - .006, .015)
+        handle(one, wide, mat, face - .02, .015)
+        plate(p, jaw, face - .012, .008, "quay_steel", .003, "quay_bright")
+        plate(p, cut, face - .021, .005, "quay_blade", .007 * k, "quay_bright")
+        p.tube([(x, face - .02, z), (x, face - .034, z), (x, face - .038, z)], [.013, .013, .009], "brass", 6, smooth=False)
+        p.tube([(x + (t / 40 - .5) * .062 * k, face - .02 + .007 * cos(t * 1.1), z - .075 * k + .007 * sin(t * 1.1)) for t in range(41)], .0018, "quay_bright", 4)
+        peg(x + .022 * k, z - .028 * k)
+    secateurs(.33, 1.62, 1, "quay_enamel")
+    secateurs(.5, 1.6, .8, "quay_red")
+    # Loppers for branches as thick as a thumb, with grips of rubber.
+    x, z = .72, 1.58
+    for s in SIDES:
+        line = [(x + s * .008, z), (x + s * .035, z - .1), (x + s * .062, z - .3), (x + s * .055, z - .46)]
+        shadow(along(line, [.013, .011, .011, .015]))
+        handle(line, [.013, .011, .011, .013], "quay_tub", face - .01, .02)
+        p.tube([(q[0], face - .021, q[1]) for q in ((x + s * .0605, z - .35), (x + s * .055, z - .47))], [.017, .019], "quay_rubber", 10)
+    hook = [(x - .02, z - .02), (x + .022, z - .02), (x + .04, z + .06), (x + .01, z + .13), (x - .03, z + .12), (x + .004, z + .06)]
+    shadow(hook)
+    plate(p, hook, face - .02, .008, "quay_blade", .009, "quay_bright")
+    p.tube([(x, face - .02, z - .01), (x, face - .036, z - .01)], .013, "brass", 6, smooth=False)
+    peg(x, z - .035)
+    # A mallet for splitting stocks. Its faces are bruised pale.
+    x, z = .94, 1.55
+    shaft_ = [(x, z), (x + .004, z - .14), (x, z - .3)]
+    head = [(x - .068, z - .035), (x + .068, z - .035), (x + .06, z + .055), (x - .06, z + .055)]
+    shadow(head)
+    shadow(along(shaft_, [.015, .015, .02]))
+    handle(shaft_, [.012, .014, .018], "quay_tub_old", face - .024, .024)
+    plate(p, head, face - .004, .07, "quay_tub_old", .012, "quay_tub_new")
+    for s in SIDES:
+        peg(x + s * .03, z - .05)
+
+
 def bench():
     """Where the grafting is done: a scarred bench with a vise, knives, tape, wax over a small burner, and bundles of scions in a bucket."""
     p = Part("graft_quay_bench")
@@ -575,21 +723,7 @@ def bench():
         p.box((x, 0, .82), (.07, .7, .09), "quay_tub")
     for k in range(4):
         p.box((0, -.22 + k * .15, .25), (2.2, .135, .03), "quay_tub")
-    # At the back, a board with tools on hooks.
-    p.box((0, .38, 1.35), (2.3, .03, .85), "quay_tub")
-    for x in (-1.1, 1.1):
-        p.box((x, .4, 1.2), (.07, .05, 1.2), "quay_tub")
-    for x, long in ((-.95, .34), (-.8, .28), (-.62, .4)):
-        p.tube([(x, .34, 1.68), (x, .36, 1.68)], .008, "brass", 5)
-        p.tube([(x, .345, 1.66), (x, .345, 1.52)], .017, "wood", 6)
-        p.box((x, .345, 1.52 - long / 2 + .05), (.045, .006, long - .1), "quay_bright")
-    for k in range(5):
-        x = -.3 + k * .17
-        p.tube([(x, .345, 1.62), (x + .05, .345, 1.55), (x, .345, 1.48), (x - .05, .345, 1.55), (x, .345, 1.62)], .012, ("rope", "quay_wax", "quay_rubber")[k % 3], 5, caps=False)
-    for x, h in ((.72, .3), (.9, .22)):
-        p.tube([(x, .34, 1.66), (x, .34, 1.66 - h)], .015, "quay_enamel", 6)
-        p.tube([(x + .05, .34, 1.66), (x + .02, .34, 1.66 - h)], .015, "quay_enamel", 6)
-        p.box((x + .01, .34, 1.62 - h), (.03, .008, .12), "quay_bright")
+    tool_board(p)
     rng = Random(4)
     # Bundles of scions, cut ends in damp sacking.
     for x, y, turn in ((-.7, -.05, .2), (-.42, .1, -.1)):
