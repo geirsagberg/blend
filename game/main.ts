@@ -1,4 +1,4 @@
-import { DefaultLoadingManager, Vector3 } from "three";
+import { DefaultLoadingManager } from "three";
 import { createGame } from "./game";
 import type { Input } from "./movement/player";
 import { costTable } from "./look/costs";
@@ -6,24 +6,35 @@ import { createInk, download } from "./pause";
 import { createRecorder, createReport } from "./report";
 import { WEATHERS, type WeatherName, rainIn, weatherFrom } from "./look/weather";
 import { createSound } from "./sound/sound";
-import { PLACES } from "./places";
+import { shortcut, startAt } from "./shortcuts";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#picture")!;
 const cover = document.querySelector("button")!;
 const bar = document.querySelector("progress")!;
 const ink = createInk(canvas, document.querySelector<HTMLCanvasElement>("#ink")!);
-/** `?place=harbor` starts the game there. */
-const asked = PLACES.find(({ name }) => name === new URLSearchParams(location.search).get("place"));
-const start = asked && Object.values(asked.views)[0];
 // More files turn up while the first ones load, so the line waits instead of moving back.
 DefaultLoadingManager.onProgress = (_, loaded, total) => (bar.value = Math.max(bar.value, loaded / total));
-const game = await createGame(canvas, weatherFrom(location.search), start && new Vector3(...start.stand));
+const game = await createGame(canvas, weatherFrom(location.search));
 
-const input: Input = { move: { x: 0, y: 0 }, yaw: start?.yaw ?? 0, pitch: start?.pitch ?? 0, jump: false, hook: false };
+const input: Input = { move: { x: 0, y: 0 }, yaw: 0, pitch: 0, jump: false, hook: false };
 const held = new Set<string>();
 /** Taps shorter than a frame still count for one. */
 const tapped = new Set<string>();
 const recorder = createRecorder();
+function visit(slug: string) {
+  const player = startAt(slug);
+  if (!player) return;
+  held.clear();
+  tapped.clear();
+  input.move.x = input.move.y = 0;
+  input.jump = input.hook = false;
+  input.yaw = player.yaw;
+  input.pitch = player.pitch;
+  game.restart(player, input);
+  recorder.reset();
+}
+const asked = new URLSearchParams(location.search).get("place");
+if (asked) visit(asked);
 let mode: "cover" | "playing" | "paused" = "cover";
 /** How fast the game runs. Slowed down, moments that are over in a blink can be paused on and reported. */
 const SPEEDS = ["1", "½", "¼"];
@@ -164,6 +175,14 @@ document.addEventListener("keydown", (event) => {
   if (mode === "cover" || (mode === "paused" && (event.metaKey || event.ctrlKey))) return;
   event.preventDefault();
   if (event.repeat) return;
+  const place = event.shiftKey && shortcut(event.code);
+  if (place) {
+    if (mode === "playing") {
+      visit(place.slug);
+      document.querySelector("#place")!.textContent = place.name;
+    }
+    return;
+  }
   if (event.code === "KeyH") document.body.classList.toggle("quiet");
   if (event.code === "KeyF") game.costs.on = !(readout.hidden = !readout.hidden);
   const picked = Object.keys(WEATHERS)[Number(event.key) - 1] as WeatherName | undefined;

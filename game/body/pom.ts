@@ -23,6 +23,14 @@ export class Pom {
     this.rest = rig.find("pom_neck").quaternion.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), degToRad(-40)));
   }
 
+  reset() {
+    for (const spring of [...this.gaze, ...this.turn]) spring.value = spring.velocity = 0;
+    this.mood = { ...CALM };
+    this.blinkAt = 2;
+    this.rig.find("pom_neck").quaternion.copy(this.rest);
+    this.rig.find("guide").quaternion.identity();
+  }
+
   /** The hood leans into the pull. The brass socket can swivel the rest of the way. */
   guide(target: THREE.Vector3 | null, dt: number) {
     const neck = this.rig.find("pom_neck");

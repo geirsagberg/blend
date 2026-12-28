@@ -60,9 +60,10 @@ export async function createBody() {
   const [rightModel, leftModel, bodyModel] = await Promise.all(["pim-right-with-pom", "pim-left", "pim-body"].map(load));
   for (const model of [rightModel, leftModel]) arms.add(repaint(model, { held: true, grain: 34 }));
   body.add(repaint(bodyModel, { held: true, grain: 14 }));
-  const right = new Arm(new Rig(rightModel), 1, RIGHT.low);
-  const left = new Arm(new Rig(leftModel), -1, LEFT.low);
-  const trunk = new Body(new Rig(bodyModel));
+  let right = new Arm(new Rig(rightModel), 1, RIGHT.low);
+  let left = new Arm(new Rig(leftModel), -1, LEFT.low);
+  const bodyRig = new Rig(bodyModel);
+  let trunk = new Body(bodyRig);
   const pom = new Pom(right.rig);
 
   const cable = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 6), paint("cable", { line: true }), PIECES);
@@ -313,5 +314,18 @@ export async function createBody() {
     hook.scale.setScalar(clamp(tip.distanceTo(eye.position) * 0.11, 0.7, 3));
   }
 
-  return { arms, body, line: [cable, hook], update };
+  function reset(p: Player) {
+    right = new Arm(right.rig, 1, RIGHT.low);
+    left = new Arm(left.rig, -1, LEFT.low);
+    trunk = new Body(bodyRig, p.yaw);
+    pom.reset();
+    line = null;
+    sinceLanding = knock = 9;
+    impact = still = lag.yaw = lag.pitch = 0;
+    lag.lastYaw = p.yaw;
+    lag.lastPitch = p.pitch;
+    shared.uLure.value = 0;
+  }
+
+  return { arms, body, line: [cable, hook], update, reset };
 }

@@ -119,7 +119,6 @@ function hang(down: THREE.Vector3, side: THREE.Vector3) {
 export class Body {
   private legs = [new Leg(1), new Leg(-1)];
   private mode: Mode = "stand";
-  private lastYaw = 0;
   private previous = new THREE.Vector3();
   private direction = new THREE.Vector2();
   private lean = v3(0, 0, 0);
@@ -130,7 +129,7 @@ export class Body {
   private twist = 0;
   private aloft = 0;
 
-  constructor(private rig: Rig) {}
+  constructor(private rig: Rig, private lastYaw = 0) {}
 
   /** Poses the body and returns the shoulders. Everything is given in the space of the eyes. */
   update(p: Player, head: Head, eye: THREE.PerspectiveCamera, dt: number) {

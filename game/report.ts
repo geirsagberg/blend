@@ -18,6 +18,10 @@ export function createRecorder() {
   let parts: { start: string; steps: number; inputs: Recording["inputs"] }[] = [];
   let pictures: { ms: number; script: number; at: Moment }[] = [];
   return {
+    reset() {
+      parts = [];
+      pictures = [];
+    },
     /** Call it before every step. */
     note(player: Player, { move, yaw, pitch, jump, hook }: Input) {
       if (!parts.length || parts.at(-1)!.steps === PART) parts = [...parts, { start: JSON.stringify(player), steps: 0, inputs: [] }].slice(-MEMORY - 1);

@@ -66,7 +66,7 @@ export async function createGame(canvas: HTMLCanvasElement, keep?: WeatherName, 
 
   await texturesLoaded();
   painter.prepare();
-  const forecast = createForecast();
+  let forecast = createForecast();
   let kept = keep;
   if (kept) forecast.keep(kept);
   painter.setWeather(forecast.now.from, forecast.now.to, forecast.now.blend);
@@ -79,7 +79,27 @@ export async function createGame(canvas: HTMLCanvasElement, keep?: WeatherName, 
     head,
     arms: pim.arms,
     /** What the sky is doing. */
-    weather: forecast.now,
+    get weather() {
+      return forecast.now;
+    },
+    restart(start: Player, controls: Input) {
+      Object.assign(player, start);
+      input = controls;
+      spare = 0;
+      Object.assign(head, new Head());
+      head.step(player, STEP);
+      before.position.copy(head.position);
+      before.roll = head.roll;
+      before.fov = head.fov;
+      pim.reset(player);
+      pierced = 99;
+      noticed = 0;
+      wasAbove = head.position.y > STEAM;
+      shared.uRift.value.set(0, 0, 0, 0);
+      forecast = createForecast();
+      if (kept) forecast.keep(kept);
+      painter.settle();
+    },
     /** Keeps one weather, or lets it change along the route again. */
     keepWeather(name?: WeatherName) {
       kept = name;
