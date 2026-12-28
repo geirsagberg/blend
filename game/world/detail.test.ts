@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import * as THREE from "three";
-import { detailed, merge } from "./detail";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { REACHES, detailed, merge } from "./detail";
 
 const ball = () => new THREE.SphereGeometry(1, 48, 24);
 const seen = (geometry: THREE.BufferGeometry, away: number) => {
@@ -28,4 +29,32 @@ test("a merged mesh is as simple from afar as its pieces are", () => {
   const source = ball();
   const pair = merge([0, 5].map((x) => ({ source, scale: 1, moved: source.clone().translate(x, 0, 0) })));
   expect(seen(pair, 300)).toBe(seen(source, 300) * 2);
+});
+
+test("a tree on the hills keeps its trunk from every side, however far away it is", async () => {
+  /** How much of a shape faces one way. */
+  const shown = (geometry: THREE.BufferGeometry, turn: number) => {
+    const way = new THREE.Vector3(Math.sin(turn), 0, Math.cos(turn));
+    const [at, index] = [geometry.getAttribute("position"), geometry.index!];
+    let sum = 0;
+    for (let i = 0; i < index.count; i += 3) {
+      const [a, b, c] = [0, 1, 2].map((k) => new THREE.Vector3().fromBufferAttribute(at, index.getX(i + k)));
+      sum += Math.max(0, b.sub(a).cross(c.sub(a)).dot(way) / 2);
+    }
+    return sum;
+  };
+  const thin: string[] = [];
+  for (const name of ["hill-pine", "hill-oak-0", "hill-oak-1", "hill-cypress", "hill-blossom"]) {
+    const { scene } = await new GLTFLoader().parseAsync(await Bun.file(new URL(`../../models/${name}.glb`, import.meta.url)).arrayBuffer(), "");
+    scene.traverse((part) => {
+      if (!(part instanceof THREE.Mesh) || part.material.name !== "trunk") return;
+      const mesh = new THREE.Mesh<THREE.BufferGeometry>(part.geometry);
+      const update = detailed([mesh]);
+      for (const away of REACHES) {
+        update(away);
+        for (let turn = 0; turn < 6; turn++) if (shown(mesh.geometry, turn) < shown(part.geometry, turn) * 0.4) thin.push(`${name} from ${away} m`);
+      }
+    });
+  }
+  expect(thin).toEqual([]);
 });

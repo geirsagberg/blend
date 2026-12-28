@@ -5,15 +5,15 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
 await MeshoptSimplifier.ready;
 
-/** From how many meters away the shape may be off by how much. Each is about a pixel on a screen 900 pixels high. */
+/** From how many meters away the shape may be off by how much. On a screen 900 pixels high that is half a pixel up close and about two pixels far away. */
 const LEVELS = [
   { from: 35, off: 1 / 32 },
-  { from: 70, off: 1 / 16 },
-  { from: 130, off: 1 / 8 },
-  { from: 220, off: 1 / 4 },
-  { from: 340, off: 1 / 2 },
-  { from: 520, off: 1 },
-  { from: 850, off: 2 },
+  { from: 55, off: 1 / 16 },
+  { from: 85, off: 1 / 8 },
+  { from: 130, off: 1 / 4 },
+  { from: 210, off: 1 / 2 },
+  { from: 340, off: 1 },
+  { from: 600, off: 2 },
 ];
 /** A shadow is blurred by more than this. */
 const SHADOW_OFF = 1 / 8;
@@ -26,6 +26,12 @@ function area(array: ArrayLike<number>, list: Uint32Array) {
   for (let i = 0; i < list.length; i += 3) sum += b.fromArray(array, list[i + 1] * 3).sub(a.fromArray(array, list[i] * 3)).cross(c.fromArray(array, list[i + 2] * 3).sub(a)).length();
   return sum;
 }
+/** Whether a shape is loose leaves. They share no corners, while the triangles of a trunk or a box hang together. */
+function isLoose(array: ArrayLike<number>, list: Uint32Array) {
+  const corners = new Set(Array.from(list, (i) => `${array[i * 3]},${array[i * 3 + 1]},${array[i * 3 + 2]}`));
+  return corners.size > (list.length / 3) * 1.2;
+}
+const loose = new WeakMap<THREE.BufferGeometry, boolean>();
 const areas = new WeakMap<THREE.BufferGeometry, number>();
 const listed = new WeakMap<THREE.BufferGeometry, Map<number, Uint32Array>>();
 /** The triangles it takes to stay within `off` meters of a shape. */
@@ -35,6 +41,7 @@ function triangles(geometry: THREE.BufferGeometry, off: number) {
     const base = Uint32Array.from(geometry.index?.array ?? array.keys());
     listed.set(geometry, new Map([[0, base]]));
     areas.set(geometry, area(array, base));
+    loose.set(geometry, isLoose(array, base));
   }
   const lists = listed.get(geometry)!;
   const wanted = round(off);
@@ -47,10 +54,10 @@ function triangles(geometry: THREE.BufferGeometry, off: number) {
       ? // Up close, turns of the surface count alongside position so what shines keeps its shine.
         MeshoptSimplifier.simplifyWithAttributes(from, array as Float32Array, itemSize, normal.array as Float32Array, 3, [wanted * 1.5, wanted * 1.5, wanted * 1.5], null, 0, wanted, ["ErrorAbsolute", "Prune"])
       : MeshoptSimplifier.simplify(from, array as Float32Array, itemSize, 0, wanted, ["ErrorAbsolute", "Prune"]);
-    // Loose leaves are thinner than what a shape may be off by, and would vanish from the tree.
+    // Leaves and trunks are thinner than what a shape may be off by, and would vanish from the tree.
     const whole = area(array, short) > areas.get(geometry)! * (normal ? 0.55 : 0.4);
-    // From far enough away every other leaf will do. A leaf is two triangles.
-    lists.set(wanted, whole ? short : wanted >= 0.25 ? from.filter((_, i) => Math.floor(i / 6) % 2 === 0) : from);
+    // From far enough away every other leaf will do. A leaf is two triangles. Anything else would be left with holes.
+    lists.set(wanted, whole ? short : wanted >= 0.25 && loose.get(geometry) ? from.filter((_, i) => Math.floor(i / 6) % 2 === 0) : from);
   }
   return lists.get(wanted)!;
 }
