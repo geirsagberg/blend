@@ -909,6 +909,29 @@ ${LEAVES}  #ifndef NO_DISCARD
       vec3 dry = mix(vec3(.20, .105, .030), vec3(.060, .040, .022), smoothstep(.1, .75, fract(own * 91.))) * (blade.y > 0. ? 1.15 : .7) * (.8 + .4 * grit);
       earth = mix(earth * (1. - .4 * smoothstep(.46, .34, outline) * step(.86 - .56 * land20.y, fract(own * 7.))), dry, litter);
     }
+    // Right by the feet, old blades lie matted over each other, and crumbs and pebbles lie loose in the bare earth.
+    vec2 stir20 = vec2(0.);
+    float feet20 = (1. - smoothstep(3.5, 9., away_)) * (1. - rock20);
+    if (feet20 > 0.) {
+      float grown = smoothstep(.02, .24, drift20 + .5 * (bed - .5));
+      for (int i = 0; i < 3; i++) {
+        float turn = float(i) * 1.13 + .4;
+        vec2 lay = (mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * (vSpot.xz + .11 * sin(vSpot.zx * 4.1 + float(i) * 2.))) * vec2(8.5, 34.) + float(i) * 5.3;
+        lay.x += .5 * hash(vec3(floor(lay.y), 3., float(i)));
+        vec2 strand = fract(lay) - .5; float own = hash(vec3(floor(lay), 11. + float(i)));
+        float bend20 = strand.y + (own - .5) * .4 + strand.x * (fract(own * 13.) - .5) * 1.1, straw = smoothstep(.2, .08, abs(bend20)) * smoothstep(.5, .3, abs(strand.x)) * step(.25, own) * feet20 * grown;
+        earth *= 1. - .38 * smoothstep(.46, .2, abs(bend20)) * feet20 * grown;
+        earth = mix(earth, mix(thatch * 1.6, vec3(.27, .215, .115), step(.6, fract(own * 29.)) * .8) * (.55 + .8 * fract(own * 7.)) * (1. - .5 * abs(strand.x)), straw);
+      }
+      for (int i = 0; i < 2; i++) {
+        vec2 bits = vSpot.xz * (i > 0 ? 41. : 15.) + float(i) * 2.7; float own = hash(vec3(floor(bits), 23. + float(i)));
+        vec2 off = fract(bits) - .5 - .3 * (vec2(fract(own * 17.), fract(own * 43.)) - .5);
+        float wide = .08 + .3 * pow(fract(own * 71.), 2.), lump = smoothstep(wide, wide * .6, length(off * vec2(1., 1.2 + .5 * fract(own * 5.)))) * step(i > 0 ? .35 : .72, own) * feet20 * (1. - grown);
+        earth *= 1. - .4 * smoothstep(wide * 1.7, wide, length(off + .06)) * step(i > 0 ? .35 : .72, own) * feet20 * (1. - grown);
+        earth = mix(earth, (i > 0 ? vec3(.135, .088, .052) : vec3(.21, .195, .165)) * (.7 + .6 * fract(own * 9.)), lump);
+        stir20 += off / wide * lump;
+      }
+    }
     vec3 soil = mix(earth * (.42 + 1.12 * grit), stone20 * (.86 + .28 * grit), rock20) * mix(.6, 1.15, land20.x);
     diffuseColor.rgb = mix(diffuseColor.rgb, soil, .74 * close20);
     // The ground lies in hummocks, darker in the dips between them. The screen tells which way they lean.
@@ -916,7 +939,7 @@ ${LEAVES}  #ifndef NO_DISCARD
     float det20 = dot(right20, r120);
     vec3 lean20 = sign(det20) * (dFdx(tuft20) * r120 + dFdy(tuft20) * r220) / max(abs(det20), 1e-7);
     diffuseColor.rgb *= mix(1., .7 + .6 * tuft20, close20 * (1. - rock20));
-    bumpN = normalize(bumpN - close20 * (1. - rock20) * clamp(lean20 * .22, -.6, .6) + close20 * (vec3(bed, grit, tuft20) - .5) * .5);
+    bumpN = normalize(bumpN - close20 * (1. - rock20) * clamp(lean20 * .22, -.6, .6) + close20 * (vec3(bed, grit, tuft20) - .5) * .5 + .7 * vec3(stir20.x, 0., stir20.y));
   }
 #elif KIND == 21 // foliage seen from afar. Leaves gather in clumps with shade between them, and break up the edge.
   float clump21 = noise(vSpot * 1.15), spray21 = noise(vSpot * 3.1 + 5.), away21 = length(vViewPosition);
