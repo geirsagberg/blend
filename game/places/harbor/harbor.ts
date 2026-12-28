@@ -334,7 +334,7 @@ export const harbor: Place = {
 };
 
 /** What people use on the walls of the fruit house: the door on the street, the hoists, the lamps, and the goods that wait below. `works` in the model holds the rest. */
-function workHouse({ put, light }: Tools) {
+function workHouse({ put, light, solid, hold }: Tools) {
   const [west, city] = [-Math.PI / 2, 0];
   put("entry-works-1", { x: x0 - 0.16, y: GROUND, z: -419.1, turn: west });
   put("house-lamp", { x: x0, y: GROUND + 3.38, z: -419.1, turn: west });
@@ -344,6 +344,11 @@ function workHouse({ put, light }: Tools) {
   // One hoist over each row of doors: under the roof towards the basin, and over the open door towards the city.
   put("mill-hoist", { x: x0, y: -4.12, z: -424.25, turn: west });
   put("market-street-upper-hoist", { x: -19.5, y: -13.2, z: z1, turn: city });
+  solid.push(boxAt(-19.5, -13.04, z1 + 0.78, 0.16, 0.2, 1.56, "iron"));
+  // Pom catches the hook at the tip of either arm.
+  for (const [x, y, z, turn] of [[x0 - 1.78, -0.12, -424.25, west], [-19.5, -13.42, z1 + 1.32, city]]) {
+    hold(...[-0.2, 0].map((out) => new Vector3(x + out * Math.sin(turn), y, z + out * Math.cos(turn))));
+  }
   // Shoots from the orchards hang down from the boxes under the windows.
   for (const z of [-432, -429.9, -419.4, -416]) put("orchards-creeper", { x: x0 - 0.5, y: -16.1, z, turn: west });
   for (const x of [-27.3, -23, -15.5, -12.3]) put("orchards-creeper", { x, y: -16.1, z: z1 + 0.5, turn: city });

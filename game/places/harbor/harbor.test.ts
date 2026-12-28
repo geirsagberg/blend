@@ -72,3 +72,17 @@ test("The jib of the crane is solid all the way to its tip", () => {
     expect(raycast(above, new Vector3(0, -1, 0), 10)).toBeLessThan(4);
   }
 });
+
+test("Pom catches the hoists on both sides of the fruit house, and Pim swings from them", () => {
+  for (const [from, hoist] of [[new Vector3(-41.54, -27.3, -434.21), new Vector3(-31.28, -0.12, -424.25)], [new Vector3(-20, -24, -398), new Vector3(-19.5, -13.42, -412.68)]]) {
+    const p = createPlayer(from.clone());
+    const way = hoist.clone().sub(from);
+    let hung = 0;
+    for (let i = 0; i < 3 * 120; i++) {
+      step(p, { move: { x: 0, y: 1 }, yaw: Math.atan2(-way.x, -way.z), pitch: Math.atan2(way.y, Math.hypot(way.x, way.z)), jump: false, hook: i > 10 });
+      if (p.rope) expect(p.rope.point.distanceTo(hoist)).toBeLessThan(0.3);
+      if (p.rope?.taut && !p.grounded) hung++;
+    }
+    expect(hung).toBeGreaterThan(60);
+  }
+});
