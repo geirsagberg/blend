@@ -366,6 +366,10 @@ def track():
     return p.build()
 
 
+# At the harbor a depth step is about 2 cm. Keep the infill well clear of the wall, inside its stone surround.
+INFILL = .10
+
+
 def base():
     """The walls that hold the platforms up over the valley."""
     p = Part("station_base")
@@ -381,7 +385,7 @@ def base():
         if i == 4:
             continue
         points = [(y + .65, -14)] + [(y + 2.6 - 1.95 * cos(pi * k / 10), -4 + 1.95 * sin(pi * k / 10)) for k in range(11)] + [(y + 4.55, -14)]
-        p.add([(10.72, a, b) for a, b in points], [tuple(range(len(points)))], "station_brick")
+        p.add([(10.7 + INFILL, a, b) for a, b in points], [tuple(range(len(points)))], "station_brick")
         for (a, b), (c, d) in zip(points, points[1:]):
             p.beam((10.76, a, b), (10.76, c, d), .34, "station_edge")
     # The bank behind the platform is held back by a wall.
@@ -397,7 +401,7 @@ def base():
         for middle in (y0 + 2.45, y0 + 5.75):
             spring = top - 2.75
             points = [(middle - 1.3, -5)] + [(middle - 1.3 * cos(pi * k / 12), spring + 1.3 * sin(pi * k / 12)) for k in range(13)] + [(middle + 1.3, -5)]
-            p.add([(LEFT + .012, a, b) for a, b in points], [tuple(range(len(points)))], "station_brick")
+            p.add([(LEFT + INFILL, a, b) for a, b in points], [tuple(range(len(points)))], "station_brick")
             for (a, b), (c, d) in zip(points, points[1:]):
                 p.beam((LEFT + .04, a, b), (LEFT + .04, c, d), .26, "station_edge")
             p.box((LEFT + .1, middle, spring + 1.36), (.3, .3, .46), "station_edge", 1.25)
@@ -587,7 +591,7 @@ def slab_arches(p, x0, x1, y, z0, z1, count, mat):
     for i in range(count):
         middle, half = x0 + (i + .5) * wide, wide * .34
         points = [(middle - half, z0)] + [(middle - half * cos(pi * k / 10), z1 - half + half * sin(pi * k / 10)) for k in range(11)] + [(middle + half, z0)]
-        p.add([(a, y - .03, b) for a, b in points], [tuple(range(len(points)))], mat)
+        p.add([(a, y - INFILL, b) for a, b in points], [tuple(range(len(points)))], mat)
         for (a, b), (c, d) in zip(points, points[1:]):
             p.beam((a, y - .05, b), (c, y - .05, d), .36, "station_edge")
 
