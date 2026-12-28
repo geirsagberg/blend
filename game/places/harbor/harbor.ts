@@ -200,6 +200,9 @@ const house = [
   fixed("harbor_green", -19.5, -4.7, z1 + 0.12, 7.6, 6.5, 0.24),
   fixed("ceramic", -11.4, -5.9, z1 + 0.62, 6.2, 0.8, 0.8),
   fixed("ceramic", -8.4, -5.9, z1 + 0.62, 0.8, 18.1, 0.8),
+  // Towards the open quay: the sills of the open doors with the crates on them, and the drainpipe.
+  ...[[-17.8, 1], [-4.12, 2]].flatMap(([y, high]) => [fixed("granite", x1 + 0.4, y, -417.7, 0.84, 0.18, 2.6), fixed("pine_board", x1 + 0.42, y + high * 0.58, -417.65, 0.6, high * 0.58, 1.85)]),
+  fixed("harbor_iron", x1 + 0.4, 0.1, -421, 0.3, 24.1, 0.3),
   fixed("harbor_brick", -8.59, -13.24, -435.35, 9.1, 9.6, 17.8),
   fixed("harbor_brick", 2.72, -17.84, -440.4, 3.4, 5, 7.7),
   fixed("pine_board", 0.65, QUAY_TOP + 1.45, -442, 0.9, 1.45, 2.8),
@@ -351,18 +354,21 @@ export const harbor: Place = {
 
 /** What people use on the walls of the fruit house: the door on the street, the hoists, the lamps, and the goods that wait below. `works` in the model holds the rest. */
 function workHouse({ put, light, solid, hold }: Tools) {
-  const [west, city] = [-Math.PI / 2, 0];
+  const [west, city, east] = [-Math.PI / 2, 0, Math.PI / 2];
   put("entry-works-1", { x: x0 - 0.16, y: GROUND, z: -419.1, turn: west });
   put("house-lamp", { x: x0, y: GROUND + 3.38, z: -419.1, turn: west });
   light(x0 - 1, GROUND + 3.05, -419.1, 13, AMBER, 1.1);
   for (const x of [-22.2, -16.8]) put("house-lamp", { x, y: GROUND + 3.5, z: z1, turn: city });
   light(-19.5, GROUND + 3.1, z1 + 1.4, 14, AMBER, 1.1);
-  // One hoist over each row of doors: under the roof towards the basin, and over the open door towards the city.
+  put("house-lamp", { x: x1, y: GROUND + 3.38, z: -415.2, turn: east });
+  light(x1 + 1.4, GROUND + 3.05, -417.7, 13, AMBER, 1.1);
+  // One hoist over each row of doors: under the roof towards the basin and the quay, and over the open door towards the city.
   put("mill-hoist", { x: x0, y: -4.12, z: -424.25, turn: west });
+  put("mill-hoist", { x: x1, y: -4.12, z: -417.7, turn: east });
   put("market-street-upper-hoist", { x: -19.5, y: -13.2, z: z1, turn: city });
   solid.push(boxAt(-19.5, -13.04, z1 + 0.78, 0.16, 0.2, 1.56, "iron"));
-  // Pom catches the hook at the tip of either arm.
-  for (const [x, y, z, turn] of [[x0 - 1.78, -0.12, -424.25, west], [-19.5, -13.42, z1 + 1.32, city]]) {
+  // Pom catches the hook at the tip of every arm.
+  for (const [x, y, z, turn] of [[x0 - 1.78, -0.12, -424.25, west], [x1 + 1.78, -0.12, -417.7, east], [-19.5, -13.42, z1 + 1.32, city]]) {
     hold(...[-0.2, 0].map((out) => new Vector3(x + out * Math.sin(turn), y, z + out * Math.cos(turn))));
   }
   // Shoots from the orchards hang down from the boxes under the windows.
@@ -370,6 +376,8 @@ function workHouse({ put, light, solid, hold }: Tools) {
   for (const x of [-27.3, -23, -15.5, -12.3]) put("orchards-creeper", { x, y: -16.1, z: z1 + 0.5, turn: city });
   // Crates on their way in and out, close to the wall.
   for (const [kind, x, z, turn, scale, up = 0] of [[1, -23.2, z1 + 0.75, 0.05, 1], [2, -23.3, z1 + 0.75, -0.08, 1, 0.76], [2, -24.6, z1 + 0.7, 0.1, 1.05], [1, -15.6, z1 + 0.75, -0.06, 1], [2, x0 - 0.75, -416.3, 1.5, 1.1]]) put(`harbor-crate-${kind}`, { x, y: GROUND + up, z, turn, scale });
+  // And beside the door of the low store.
+  for (const [kind, x, z, turn, scale, up = 0] of [[1, 4.95, -443.3, 1.54, 1], [2, 4.93, -443.4, 1.65, 0.95, 0.8], [2, 4.95, -438.1, 1.6, 1]]) put(`harbor-crate-${kind}`, { x, y: QUAY_TOP + up, z, turn, scale });
   for (const z of [-420.2, -417.4]) put("hillside-homes-potted", { x: x0 - 0.55, y: GROUND, z, turn: z, scale: 1.3 });
 }
 

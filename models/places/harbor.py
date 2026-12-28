@@ -1094,10 +1094,10 @@ def house():
     for a, b in (((-13.6, -6.3), (-13.4, -6.3)), ((-10.8, -6.3), (-10.6, -6.3)), ((-8.4, -9.4), (-8.4, -9.6)), ((-8.4, -16), (-8.4, -16.2))):
         part.tube([(*a, z1 + 0.62), (*b, z1 + 0.62)], 0.5, "harbor_iron", 18, smooth=False)
         part.box(((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, z1 + 0.25), (0.2, 0.2, 0.7), "harbor_iron")
-    # Windows on the sea side stand in pairs under brick arches. One room is lit.
-    for x, lit in ((-26.5, False), (-22.8, True), (-9.4, False)):
-        for y in (-8.2,):
-            arched(part, x, y, z0 - 0.02, -1, 1.5, 2.8, "window" if lit else "pane")
+    # Windows on the sea side stand under brick arches, a few of them lit. At the right the store hides the lower floors.
+    for y, lit in ((-20.6, (-22.8,)), (-14.6, (-26.5, -18.7)), (-8.2, (-22.8,))):
+        for x in (-26.5, -22.8, -18.7, *((-9.4,) if y == -8.2 else ())):
+            arched(part, x, y, z0 - 0.02, -1, 1.5, 2.8, "window" if x in lit else "pane")
 
     works(part)
 
@@ -1254,7 +1254,59 @@ def works(part):
     goods(-19.5, -17.8, 1)
     loading(-19.5, -24, 3.2, 3.3, False, 0.15)
     awning(part, -19.5, -20.0, 5.0, 1.5)
+
+    # ---------------- towards the sea, the long window goes on under the roof
+    part.at(0, 0, z0, math.pi)
+    steel_strip(part, 9.4, 4.6, 5, {1, 3})
+    steel_strip(part, 24.65, 6.0, 6, {2, 3, 4})
+
+    # ---------------- towards the open quay: fruit comes down the hoist in the far bay to carts on the street. It is stored behind the
+    # louvres, where the air is cool, and sorted in the rooms above. `a` runs towards the sea.
+    part.at(x1, 0, 0, math.pi / 2)
+    for y, wide_open in ((-17.8, True), (-11.4, False), (-4.12, True)):
+        loading(417.7, y, 2.3, 2.9, wide_open)
+        if wide_open:
+            goods(417.7, y, 0 if y < -10 else 1)
+    loading(417.7, -24, 3.2, 3.3, False, 0.15)
+    awning(part, 417.7, -20.0, 4.4, 1.5)
+    for a in (424.25, 430.8):
+        steel_strip(part, a, 4.6, 5, {1, 2, 4} if a < 427 else {0, 3})
+    for a, lit in ((422.8, True), (425.7, False), (429.4, True), (432.2, True)):
+        window(a, sills[2], lit)
+    for a, lit in ((422.7, False), (425.2, True)):
+        window(a, sills[1], lit)
+        vent(part, a, -21.4)
+    downpipe(part, 421.0, 0.1, -24)
+
+    # ---------------- the low store on the quay keeps what is about to be shipped: a wide door for it, and air under the roof
+    part.at(4.4, QUAY, -440.4, math.pi / 2)
+    loading(0.7, 0, 2.2, 2.5, False, 0.1)
+    vent(part, -2.3, 1.6, 1.1, 1.2)
     part.at()
+
+
+def vent(part, a, y, wide=1.4, high=1.9):
+    """An arched opening with slats that let the air into a fruit store and keep the rain out, in the frame of a wall."""
+    r, spring = wide / 2, high - wide / 2
+    arched(part, a, y, 0, 1, wide, high, "soot", "harbor_green")
+    for i in range(round((high - 0.14) / 0.22)):
+        up = 0.12 + i * 0.22
+        half = r if up < spring else math.sqrt(r * r - (up - spring) ** 2)
+        part.bar((a - half + 0.05, y + up, 0.12), (a + half - 0.05, y + up, 0.12), 0.14, 0.025, "harbor_green", (0, 0.75, 0.66))
+
+
+def downpipe(part, a, top, foot):
+    """Brings the rain from the roof down a pier to the street, in the frame of a wall. It stands clear of the stone bands."""
+    out = 0.4
+    part.tube([(a, top + 0.45, 0), (a, top + 0.42, out - 0.1)], 0.08, "harbor_iron", 8)
+    part.box((a, top + 0.28, out - 0.07), (0.5, 0.34, 0.42), "harbor_iron")
+    part.box((a, top + 0.48, out - 0.07), (0.58, 0.07, 0.48), "harbor_iron")
+    part.tube([(a, top + 0.14, out), (a, foot + 0.45, out), (a, foot + 0.16, out + 0.28)], 0.1, "harbor_green", 12)
+    y = top - 0.4
+    while y > foot + 0.8:
+        part.tube([(a, y - 0.07, out), (a, y + 0.07, out)], 0.14, "harbor_iron", 12, smooth=False)
+        part.box((a, y, out - 0.09), (0.14, 0.08, 0.14), "harbor_iron")
+        y -= 3.1
 
 
 def fruit_box(part, at, seed):

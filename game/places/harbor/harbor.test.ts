@@ -73,8 +73,8 @@ test("The jib of the crane is solid all the way to its tip", () => {
   }
 });
 
-test("Pom catches the hoists on both sides of the fruit house, and Pim swings from them", () => {
-  for (const [from, hoist] of [[new Vector3(-41.54, -27.3, -434.21), new Vector3(-31.28, -0.12, -424.25)], [new Vector3(-20, -24, -398), new Vector3(-19.5, -13.42, -412.68)]]) {
+test("Pom catches the hoists on every side of the fruit house, and Pim swings from them", () => {
+  for (const [from, hoist] of [[new Vector3(-41.54, -27.3, -434.21), new Vector3(-31.28, -0.12, -424.25)], [new Vector3(-20, -24, -398), new Vector3(-19.5, -13.42, -412.68)], [new Vector3(8, -22, -430), new Vector3(-4.82, -0.12, -417.7)]]) {
     const p = createPlayer(from.clone());
     const way = hoist.clone().sub(from);
     let hung = 0;
