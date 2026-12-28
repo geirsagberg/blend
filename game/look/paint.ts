@@ -52,6 +52,9 @@ flat out float vOne;
 #ifdef WARM
 in float aWarm; out float vWarm;
 #endif
+#ifdef FAN_ROCK
+in float aSoot; out float vSoot;
+#endif
 #if KIND == 19
 out vec3 vCrown;
 #endif
@@ -125,6 +128,9 @@ vWorld = (modelMatrix * spot_).xyz;
 #ifdef WARM
   vWarm = aWarm;
 #endif
+#ifdef FAN_ROCK
+  vSoot = aSoot;
+#endif
 #if KIND == 25
   ${HOUSE_VERTEX.tail}
 #endif
@@ -159,6 +165,9 @@ const float vOne = 0.;
 #endif
 #ifdef WARM
 in float vWarm;
+#endif
+#ifdef FAN_ROCK
+in float vSoot;
 #endif
 #if KIND == 19
 in vec3 vCrown;
@@ -999,6 +1008,7 @@ export function paint(name: string, options: Options = {}) {
     ...(name === "glazed" && { LAGGING: "" }),
     ...(name.startsWith("door_") && { HANDLED: "" }),
     ...(name === "hillside" && { BANK: "" }),
+    ...(name === "fan_rock" && { FAN_ROCK: "" }),
     ...(options.sprout && { SPROUT: "" }),
     ...(options.crown && { CROWN: "" }),
     ...(options.cover && { COVER: options.cover.toFixed(1) }),

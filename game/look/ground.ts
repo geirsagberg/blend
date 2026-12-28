@@ -7,6 +7,17 @@ export const HILLSIDE = /* glsl */ `#elif KIND == 20 // a hillside. vCloth.x say
   float drift20 = 0., far20 = step(.75, land20.y), steep20 = 1. - flatN.y + .28 * step(land20.y, -.5), broad20 = fbm(vSpot * .031 + 4.), tuft20 = noise(vSpot * vec3(.9, .5, .9)) * .6 + noise(vSpot * vec3(2.7, 1.2, 2.7)) * .4;
   float shore20 = smoothstep(-19., -25., vSpot.y + 5. * broad20) * step(vSpot.z, -470.);
   float rock20 = max(smoothstep(.30, .46, steep20 + (noise(vSpot * .2) - .5) * .4) * (1. - far20), shore20);
+  #ifdef FAN_ROCK
+    // Keep green turf and moss draped over the upper ridge and hanging into gullies between slanting rock spurs.
+    float warp20 = (broad20 - .5) * 1.4 + (noise(vSpot * .17 + 2.1) - .5) * .9;
+    float crackMask20 = smoothstep(.22, .78, noise(vSpot * .09 + 4.3));
+    float dip20 = vSpot.y * .19 + vSpot.x * .09 + vSpot.z * .04 + warp20;
+    float crack20 = smoothstep(.09, .015, abs(fract(dip20) - .5)) * crackMask20;
+    float joint20 = smoothstep(.06, .01, abs(fract(vSpot.x * .075 - vSpot.y * .04 + warp20 * .8) - .5)) * smoothstep(.28, .82, noise(vSpot * .13 + 7.7));
+    float soot20 = clamp(vSoot + (broad20 - .5) * .28 + (crack20 * .14 + joint20 * .10) * vSoot - .22 * smoothstep(.26, .62, flatN.y), 0., 1.) * smoothstep(.02, .14, vSoot);
+    float mantle20 = smoothstep(.18, .52, flatN.y + (broad20 - .5) * .34 + (1. - land20.x) * .24) * (1. - smoothstep(.52, .84, soot20));
+    rock20 = clamp(mix(rock20, 0., mantle20 * .9) + smoothstep(.48, .84, soot20) * (1. - mantle20 * .6), 0., 1.);
+  #endif
   vec3 stone20 = diffuseColor.rgb, green20 = vec3(0.);
   if (rock20 > .01) {
     stone20 *= mix(vec3(1.), vec3(1.12, .98, .80), smoothstep(.5, .75, broad20)) * (.7 + .6 * noise(vSpot * vec3(.16, .5, .16)));
@@ -22,6 +33,31 @@ export const HILLSIDE = /* glsl */ `#elif KIND == 20 // a hillside. vCloth.x say
     green20 *= mix(1., .62, min(1., land20.y * 2.)); // shade under the trees
   }
   diffuseColor.rgb = mix(green20, stone20, rock20) * mix(.35, 1.15, land20.x);
+  #ifdef FAN_ROCK
+    float edge20 = smoothstep(.0, .16, vSoot);
+    // Crisp faceted normals give the cliff hard, slanting rock planes instead of soft cloth-like folds.
+    vec3 fN20 = cross(dFdx(vSpot), dFdy(vSpot));
+    vec3 faceN20 = dot(fN20, fN20) > 1e-10 ? normalize(fN20) : flatN;
+    if (dot(faceN20, flatN) < 0.) faceN20 = -faceN20;
+    vec3 hardN20 = normalize(mix(flatN, faceN20, rock20 * .78 * edge20));
+    // Four-stage tonal ramp: pale warm-gray ledges -> warm gray spurs -> cool slate -> near-black only close to the rim.
+    vec3 pale20 = mix(stone20, stone20 * vec3(1.14, 1.08, .96), edge20);
+    vec3 warm20 = stone20 * vec3(.86, .84, .80);
+    vec3 slate20 = stone20 * vec3(.58, .64, .74);
+    vec3 rim20 = stone20 * vec3(.22, .26, .31);
+    float light20 = mix(.35, 1.15, land20.x);
+    vec3 cliff20 = mix(pale20, warm20, smoothstep(.08, .40, soot20));
+    cliff20 = mix(cliff20, slate20, smoothstep(.38, .70, soot20));
+    cliff20 = mix(cliff20, rim20, smoothstep(.72, .96, soot20));
+    // Crisp dark fissures and slight bright highlights on upward-facing bedding edges.
+    float upEdge20 = smoothstep(.12, .55, hardN20.y) * rock20;
+    cliff20 *= mix(1., (1. - .32 * crack20 - .24 * joint20) * (1. + .22 * upEdge20), edge20);
+    diffuseColor.rgb = mix(green20, cliff20, rock20) * light20;
+    float spray20 = smoothstep(.50, .95, soot20) * smoothstep(-10., -26., vSpot.y + 3. * broad20);
+    diffuseColor.rgb *= mix(1., .64, spray20);
+    roughHere = mix(roughHere, mix(.91, .52, max(spray20 * .8, smoothstep(.78, 1., soot20) * .45)), edge20);
+    bumpN = normalize(mix(bumpN, hardN20 + (bumpN - flatN) * .55, rock20 * edge20));
+  #endif
   bumpN = normalize(mix(flatN + (vec3(tuft20, 0., broad20) - .5) * .7 * (1. - far20), bumpN, rock20));
   float close20 = 1. - smoothstep(9., 32., length(vViewPosition));
   if (close20 > 0.) {
@@ -64,6 +100,9 @@ export const HILLSIDE = /* glsl */ `#elif KIND == 20 // a hillside. vCloth.x say
       }
     }
     vec3 soil = mix(earth * (.42 + 1.12 * grit), stone20 * (.86 + .28 * grit), rock20) * mix(.6, 1.15, land20.x);
+    #ifdef FAN_ROCK
+      soil = mix(soil, soil * vec3(.22, .25, .29), smoothstep(.1, .85, soot20));
+    #endif
     diffuseColor.rgb = mix(diffuseColor.rgb, soil, .74 * close20);
     // The ground lies in hummocks, darker in the dips between them. The screen tells which way they lean.
     vec3 right20 = dFdx(vSpot), up20 = dFdy(vSpot), r120 = cross(up20, flatN), r220 = cross(flatN, right20);

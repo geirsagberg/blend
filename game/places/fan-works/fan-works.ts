@@ -1,5 +1,6 @@
 import { MathUtils, Matrix4, Quaternion, Vector3 } from "three";
 import { bearing, shaft } from "../../world/level";
+import { woodsAt } from "../../world/hills";
 import { boxAt, lower as lowest, random } from "../../world/place";
 import type { Place } from "../place";
 import { surfaces } from "./surfaces";
@@ -15,12 +16,24 @@ const area: Place["area"] = [-250, -76, -704, -484];
 export const SEA = -29;
 
 // ---------------------------------------------------------------- the headland
-/** How far the cliff comes forward at a spot along it. On the left it runs out to meet the hill, and on the right it draws back into it. */
-export const cliffAt = (x: number) => 28 + 27 * smoothstep(-x, 33, 47) - 0.33 * Math.max(0, x - 46);
+/** How far the cliff comes forward at a spot along it. On the left it eases out into the hillside with slanting spurs, and on the right it draws back into the sea. */
+export const cliffAt = (x: number) => 28 + 22 * smoothstep(-x, 30, 74) + 3.4 * smoothstep(-x, 28, 70) * Math.sin(x * 0.13 + 0.5) - 0.33 * Math.max(0, x - 46);
 const wave = (a: number, b: number) => Math.sin(a) * Math.cos(b);
-/** Buttresses and clefts, from about -1 to 1. */
-const crags = (x: number, y: number) =>
-  0.75 * (1 - 2 * Math.abs(Math.sin(x * 0.125 + y * 0.028 + 0.5 * Math.sin(y * 0.09) + 1.1))) + 0.45 * wave(x * 0.31 + y * 0.16, x * 0.09 - y * 0.23) + 0.26 * (1 - 2 * Math.abs(Math.sin(x * 0.36 + y * 0.21 + 0.8 * Math.sin(x * 0.17)))) + 0.14 * wave(x * 1.1 + y * 0.7, y * 0.5 - x * 0.4);
+/** A sharp sawtooth-like ridge value from -1 to 1, for angular dipping rock faces instead of soft sine folds. */
+const facet = (t: number) => 1 - 2 * Math.abs(((t % 1) + 1) % 1 - 0.5);
+const slab = (t: number) => {
+  const f = ((t % 1) + 1) % 1;
+  return f < 0.72 ? f / 0.72 : 1 - (f - 0.72) / 0.28;
+};
+/** Angular buttresses, fault planes and dipping ledges, from about -1 to 1. */
+const crags = (x: number, y: number) => {
+  const dip = x * 0.042 + y * 0.022;
+  const strata = slab(y * 0.095 + x * 0.036 + 0.18 * facet(x * 0.055)) * 2 - 1;
+  const ribs = facet(dip * 1.15 + 0.3 * Math.sin(y * 0.06)) * 2 - 1;
+  const cross = facet(x * 0.075 - y * 0.048 + 0.25) * 2 - 1;
+  const grit = facet(x * 0.23 + y * 0.15) * 2 - 1;
+  return 0.55 * ribs + 0.48 * strata + 0.30 * cross + 0.18 * grit;
+};
 /** Rows of the headland: up the cliff first, and then inland over the top. */
 const FACE = 34;
 const INLAND = [2.5, 6, 10, 15, 21, 28, 36, 45, 55, 66, 78, 91, 105, 120, 136, 152, 170];
@@ -31,14 +44,22 @@ export const inside = (x: number, z: number) => Math.min(x - area[0], area[1] - 
 
 /** A point on the headland, measured from the shaft: `x` along the cliff and `row` up and over it. */
 export function headland(x: number, row: number) {
-  const top = 47 + 5 * Math.sin(x * 0.09 + 1) + 2 * Math.sin(x * 0.31) - 36 * smoothstep(x, 34, 160) + 9 * smoothstep(-x, 30, 60);
+  // One sweeping ridge up from the left hillside, peaking cleanly over the mouth, and descending toward the sea.
+  const crown = Math.exp(-((x - 2) * (x - 2)) / (2 * 30 * 30));
+  const leftDrop = 12 * smoothstep(-x, 26, 86);
+  const rightDrop = 36 * smoothstep(x, 28, 158);
+  const cragTop = 1.9 * (facet(x * 0.042 + 0.2) * 2 - 1) * (1 - 0.5 * smoothstep(-x, 20, 50)) + 0.8 * Math.sin(x * 0.19);
+  const top = 39 + 8 * crown - leftDrop - rightDrop + cragTop;
   const s = Math.min(1, row / FACE);
-  // The rock lies in steps, each with a small shelf.
-  const level = s * 9 + 0.35 * Math.sin(x * 0.5);
-  const y = lerp(SEA - 5, top, (Math.floor(level) + smoothstep(level % 1, 0.12, 0.8) - 0.35 * Math.sin(x * 0.5)) / 9 * 0.35 + s * 0.65);
+  // Stepped dipping bedding ledges along the face.
+  const level = s * 8 + 0.28 * x * 0.08 + 0.25 * Math.sin(x * 0.32);
+  const y = lerp(SEA - 5, top, ((Math.floor(level) + smoothstep(level % 1, 0.1, 0.72) - 0.28 * x * 0.08 - 0.25 * Math.sin(x * 0.32)) / 8) * 0.32 + s * 0.68);
   const near = smoothstep(Math.hypot(x, y), 33, 44);
   const foot = smoothstep(-y, 17, 30);
-  let z = cliffAt(x) - s * s * 9 * near + (2.7 * crags(x, y) + 3.6 * foot) * near - 0.6 * (1 - near);
+  // Slanting spurs cross the left shoulder from the grassy hillside down toward the mouth.
+  const spur = smoothstep(-x, 22, 54) * (3.6 * (facet((x * 0.065 + y * 0.032) + 0.15) * 2 - 1) + 2.0 * Math.sin(x * 0.17 + y * 0.09));
+  const lean = s * 13 * smoothstep(-x, 26, 62);
+  let z = cliffAt(x) - (s * s * 9 + lean) * near + (2.6 * crags(x, y) + 3.6 * foot + spur) * near - 0.6 * (1 - near);
   // A shelf is cut for the gallery and its stair.
   const cut = smoothstep(x, 26, 30) * smoothstep(-x, -98, -88);
   // It drops away below the stair, and stays closer under the rest of the gallery.
@@ -46,9 +67,22 @@ export function headland(x: number, row: number) {
   // Behind the gallery and the stair the rock is hewn straight, so that their struts and lamps have something to hold on to.
   const beyond = Math.max(0, y + 2, lerp(-24, -12, MathUtils.clamp((x - 23) / 24, 0, 1)) - y);
   z = Math.max(z, lerp(z, cliffAt(x) - 0.8 - beyond, cut));
-  if (row <= FACE) return settle(new Vector3(x, y, z), row / FACE);
+  if (row <= FACE) return settle(new Vector3(x, y, z), row / FACE, 20);
   const deep = INLAND[row - FACE - 1];
-  return settle(new Vector3(x, top + deep * 0.16 + 1.5 * wave(x * 0.2, deep * 0.23), z - deep), 1, 26 + 0.6 * deep);
+  return settle(new Vector3(x, top + deep * 0.16 + 1.5 * wave(x * 0.2, deep * 0.23), z - deep), 1, 22 + 0.55 * deep);
+}
+/** How heavily soot and spray darken a spot on the headland, from 0 on the clean hillside to 1 tightly around the mouth rim. */
+export function sootAt(local: Vector3, world: Vector3) {
+  // Tight near-black halo close to the 32 m ring, easing through slate and warm gray over ~45 m.
+  const ringDist = Math.max(0, Math.hypot(local.x, local.y - 2) - 31.5);
+  const nearMouth = (1 - smoothstep(ringDist, 2, 42)) * smoothstep(local.z, 2, 24);
+  const rim = (1 - smoothstep(ringDist, 1, 13)) * smoothstep(local.z, 10, 25);
+  const eastCliff = smoothstep(local.x, 26, 56) * (1 - smoothstep(local.x, 100, 175)) * (1 - smoothstep(local.y, -10, 40)) * 0.58;
+  // Upper crest stays clean so grass, moss, and stone pines sweep continuously across the top ridge.
+  const crestClear = 1 - 0.85 * smoothstep(local.y, 28, 45);
+  const spray = (1 - smoothstep(local.y, SEA + 1, SEA + 15)) * smoothstep(local.x, -62, -26) * 0.55;
+  const edge = smoothstep(inside(world.x, world.z), 2, 24);
+  return Math.min(1, Math.max(nearMouth * 0.72 * crestClear, rim * 0.98 * (1 - 0.45 * smoothstep(local.y, 34, 48)), eastCliff, spray) * edge);
 }
 /** Lets the land come down to `ground` along the edge of the place, where the hills take over. Inland it takes a wider stretch, so the slope stays green. */
 function settle(point: Vector3, high: number, wide = 26) {
@@ -276,17 +310,33 @@ export const fanWorks: Place = {
       return headland(from + i * step, row).lerp(headland(from + (i + 1) * step, row), column - i);
     };
     for (let x = -96; x < 176; x += 2.6) {
-      for (const row of [FACE - 3, FACE, FACE + 1, FACE + 2, FACE + 4, FACE + 6, FACE + 8, FACE + 10, FACE + 12]) {
-        const spot = drawn(x + roll() * 2.4, row);
+      for (const row of [FACE - 2, FACE - 1, FACE, FACE + 1, FACE + 2, FACE + 4, FACE + 6, FACE + 8, FACE + 10, FACE + 12]) {
+        const atX = x + roll() * 2.4;
+        const spot = drawn(atX, row);
         if (inside(spot.x, spot.z) < 3 || spot.y < -20) continue;
+        const here = spot.clone().sub(shaft).applyQuaternion(back);
+        const soot = sootAt(here, spot);
         const luck = roll();
+        // Lush olive scrub and stone pines follow the green ridge over the fan; lower cliff walls shed plants into soot and rock.
+        const maxSoot = row >= FACE ? 0.95 : 0.68;
+        if (soot > maxSoot || (row < FACE && luck < smoothstep(soot, 0.25, maxSoot) * 0.72)) continue;
+        if (row < FACE) {
+          const below = drawn(atX, row - 1);
+          if (spot.y - below.y > spot.distanceTo(below) * 0.88) continue;
+        }
         const place = { x: spot.x, y: spot.y - 0.5, z: spot.z, turn: roll() * 6 };
-        if (row >= FACE && luck < (row < FACE + 3 ? 0.09 : 0.06)) put("hill-pine", { ...place, scale: 0.55 + roll() * 0.4 });
-        else if (luck < 0.62) put("hill-scrub", { ...place, scale: 0.35 + roll() * 0.55 });
-        else if (row > FACE + 3 && luck < 0.8) put("hill-oak-1", { ...place, scale: 0.45 + roll() * 0.4 });
+        if (row > FACE && luck < (row < FACE + 4 ? 0.045 : 0.04)) put("hill-pine", { ...place, scale: 0.42 + roll() * 0.34 });
+        else if (luck < (row >= FACE - 2 ? 0.78 : 0.55)) put("hill-scrub", { ...place, scale: 0.38 + roll() * 0.52 });
+        else if (row > FACE + 3 && luck < 0.82) put("hill-oak-1", { ...place, scale: 0.45 + roll() * 0.38 });
       }
       const foot = at(x, SEA, cliffAt(x) + 3.4 + roll() * 2.5);
-      if (Math.abs(x) > 34 && roll() < 0.8 && inside(foot.x, foot.z) > 4) put("hill-crag", { x: foot.x, y: foot.y - 1.6, z: foot.z, turn: roll() * 6, scale: 0.45 + roll() ** 2 * 0.8 });
+      // Keep broken coastal rocks all along the cliff foot, including where the left grassy bank meets the cliff.
+      if (Math.abs(x) > 33 && roll() < 0.85 && (inside(foot.x, foot.z) > 4 || (x < -33 && x > -68))) put("hill-crag", { x: foot.x, y: foot.y - 1.5, z: foot.z, turn: roll() * 6, scale: 0.48 + roll() ** 2 * 0.85 });
+    }
+    // A cluster of weathered boulders bridges the grassy bank right beside the retaining wall into the cliff foot.
+    for (const [bx, by, bz, s] of [[-46, -0.4, 39, 1.05], [-49, 0.1, 42, 1.3], [-52, 0.2, 45, 1.0], [-55, 0.1, 48, 1.25], [-58, -0.1, 50, 0.95], [-61, -0.4, 52, 0.95], [-43, -0.6, 37, 0.75]]) {
+      const boulder = at(bx, SEA + by, bz);
+      put("hill-crag", { x: boulder.x, y: boulder.y, z: boulder.z, turn: roll() * 6, scale: s });
     }
   },
 };

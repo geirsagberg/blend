@@ -3,6 +3,7 @@
 Feet in meters (x, y, z).
 
 - [Mouth](mouth.webp) (−82, −21, −501). Look across the water at the left headland.
+- [Hillside](hillside.webp) (−74, −16, −456). Look from the harbor wall past the mole at where the green hillside gives way to the cliff around the mouth.
 - [Catwalk](catwalk.webp) (−118, −5, −565). Look into the duct along the right wall.
 - [Pressure](pressure.webp) (−130, −20, −537). Look up past a blade at the gap in the lower gallery, with the tunnel open on the left.
 

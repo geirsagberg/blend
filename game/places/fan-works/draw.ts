@@ -7,7 +7,8 @@ import { load } from "../../world/models";
 import { seaShape } from "../../world/sea";
 import type { Drawing } from "../place";
 import { bearing, shaft } from "../../world/level";
-import { FACE, HEADLAND, HUB_LAMPS, LAMPS, SEA, headland, inside } from "./fan-works";
+import { woodsAt } from "../../world/hills";
+import { FACE, HEADLAND, HUB_LAMPS, LAMPS, SEA, headland, inside, sootAt } from "./fan-works";
 
 /** What the mist, the sea and the steel share. All of it is measured from the shaft, and positive z points out of the duct. */
 const CHAMBER = /* glsl */ `
@@ -474,26 +475,51 @@ export async function drawFanWorks(): Promise<Drawing> {
 /** How far the fan has turned at the moment of the paintings. */
 const TURN = -0.035;
 
-/** The cliff around the mouth and the land over it, in the material of the hills. */
+/** The cliff around the mouth and the land over it, drawn as one surface that fades smoothly from the hillside into sooty coastal rock. */
 function drawHeadland() {
   const { from, to, step, rows } = HEADLAND;
   const columns = Math.round((to - from) / step) + 1;
+  const points: THREE.Vector3[] = [];
+  const locals: THREE.Vector3[] = [];
   const position: number[] = [];
   const uv: number[] = [];
+  const soot: number[] = [];
   const index: number[] = [];
   const radius: number[] = [];
   const outside: boolean[] = [];
-  let dry = 0;
+  const unspin = new THREE.Vector3(0, 1, 0);
   for (let i = 0; i < columns; i++) for (let row = 0; row < rows; row++) {
     const spot = headland(from + i * step, row);
-    const here = spot.clone().sub(shaft).applyAxisAngle(new THREE.Vector3(0, 1, 0), -bearing);
+    const here = spot.clone().sub(shaft).applyAxisAngle(unspin, -bearing);
     const r = Math.hypot(here.x, here.y);
     radius.push(row <= FACE ? r : 99);
     outside.push(inside(spot.x, spot.z) < 0);
     // Points around the hole are drawn in to its edge, under the ring.
-    if (row <= FACE && r < 32.4 && r > 29.5) spot.add(new THREE.Vector3((here.x / r) * (32.4 - r), (here.y / r) * (32.4 - r), 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), bearing));
+    if (row <= FACE && r < 32.4 && r > 29.5) spot.add(new THREE.Vector3((here.x / r) * (32.4 - r), (here.y / r) * (32.4 - r), 0).applyAxisAngle(unspin, bearing));
+    points.push(spot);
+    locals.push(here);
     position.push(spot.x, spot.y, spot.z);
-    uv.push(row > FACE || from + i * step < -38 ? 0.7 : 0.32, 0.1);
+  }
+  const heightOf = (i: number, row: number) => points[i * rows + row].y;
+  for (let i = 0; i < columns; i++) for (let row = 0; row < rows; row++) {
+    const idx = i * rows + row;
+    const spot = points[idx];
+    const here = locals[idx];
+    // Openness to the sky, matching hills.draw.ts so gullies darken and spurs catch light.
+    let sum = 0, count = 0;
+    for (const reach of [2, 5]) for (const [di, dr] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+      const ni = i + di * reach, nr = row + dr * reach;
+      if (ni < 0 || ni >= columns || nr < 0 || nr >= rows) continue;
+      sum += (heightOf(ni, nr) - spot.y) / (reach * 3.2);
+      count++;
+    }
+    const open = count ? THREE.MathUtils.clamp(0.62 - (sum / count) * 1.5, 0, 1) : 0.62;
+    const s = sootAt(here, spot);
+    const cliffFace = row <= FACE ? THREE.MathUtils.smoothstep(FACE - row, 0, 10) : 0;
+    const ridge = row >= FACE - 2 ? THREE.MathUtils.smoothstep(row, FACE - 3, FACE + 1) : 0;
+    const woods = Math.max(woodsAt(spot.x, spot.z) * (1 - cliffFace * 0.72), ridge * 0.35) * (1 - s * 0.6) / 2;
+    uv.push(open, woods);
+    soot.push(s);
   }
   for (let i = 0; i + 1 < columns; i++) for (let row = 0; row + 1 < rows; row++) {
     const at = i * rows + row;
@@ -502,14 +528,14 @@ function drawHeadland() {
     // Beyond the join the valley already has its own hills, descending to the sea.
     if (corners.every((corner) => outside[corner])) continue;
     index.push(at, at + rows, at + 1, at + 1, at + rows, at + rows + 1);
-    // Where the cliff turns away from the mouth it stays dry, like the hill it meets.
-    if (from + i * step < -38) dry = index.length;
   }
-  const land = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(position, 3)).setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)).setIndex(index);
+  const land = new THREE.BufferGeometry()
+    .setAttribute("position", new THREE.Float32BufferAttribute(position, 3))
+    .setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2))
+    .setAttribute("aSoot", new THREE.Float32BufferAttribute(soot, 1))
+    .setIndex(index);
   land.computeVertexNormals();
-  land.addGroup(0, dry, 0);
-  land.addGroup(dry, index.length - dry, 1);
-  const mesh = new THREE.Mesh(land, [paint("slope"), paint("fan_rock")]);
+  const mesh = new THREE.Mesh(land, paint("fan_rock"));
   mesh.receiveShadow = true;
   return mesh;
 }
