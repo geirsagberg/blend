@@ -16,5 +16,5 @@ export const surfaces: Record<string, Surface> = {
   weir_rock: { map: "cliff", tile: 13, color: "#6d6c69", rough: 0.9, bump: 3, kind: "slope" },
   weir_leaf: { ...leaf, color: "#a9ab3e" },
   weir_leaf_dark: { ...leaf, color: "#5c6f2f" },
-  weir_flower: { ...leaf, color: "#f6f3e6" },
+  weir_flower: { ...leaf, bloom: true, color: "#f6f3e6" },
 };

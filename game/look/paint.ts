@@ -589,6 +589,18 @@ vec2 wearDx = dFdx(vWorld.xz), wearDz = dFdy(vWorld.xz);
   vec2 g6 = fract(vCloth) - .5;
   float diamond = smoothstep(.485, .515, abs(g6.x) + abs(g6.y));
   diffuseColor.rgb = mix(vec3(.56, .49, .38), vec3(.024, .021, .032), diamond) * tone;
+#elif KIND == 7 && defined(BLOOM) // a head of small flowers, each with five petals around a yellow eye
+  vec2 g7 = vCloth * 3., cell7 = floor(g7); float own7 = hash(vec3(cell7, vOne * 9.)), own7b = fract(own7 * 57.);
+  vec2 q7 = fract(g7) - .5 + (vec2(own7, own7b) - .5) * .26; float far7 = length(q7), turn7 = atan(q7.y, q7.x) + own7 * 40.;
+  float fan7 = abs(cos(turn7 * 2.5)), petal7 = (.30 + .10 * own7b) * (.52 + .48 * sqrt(fan7));
+  #ifndef NO_DISCARD
+    if (far7 > petal7) discard;
+  #endif
+  float eye7 = smoothstep(.075, .05, far7);
+  diffuseColor.rgb *= mix(vec3(.72, .66, .74), vec3(1.2, 1.12, 1.1), own7b) * mix(.5, 1.1, smoothstep(.05, .3, far7)) * mix(.62, 1.04, smoothstep(.0, .5, fan7)) * (.8 + .4 * noise(vWorld * 7.));
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.42, .27, .045), eye7);
+  bumpN = normalize(flatN + vec3(q7.x, .25, q7.y) * 1.2);
+  glowColor = diffuseColor.rgb * uSunColor; glowing = .35 * max(0., -dot(worldFlat, uSun));
 #elif KIND == 7 // Opposite leaves meet a fine stem. The two sides are staggered.
 ${LEAVES}  #ifndef NO_DISCARD
     if (!stem7 && (row7 < 0. || row7 >= 4. || abs(v7) > width7)) discard;
@@ -1541,6 +1553,7 @@ export function paint(name: string, options: Options = {}) {
     ...(options.held && { HELD: "" }),
     ...(options.flaps && { FLAPS: "" }),
     ...(options.catch && { CATCH: "" }),
+    ...(surface.bloom && { BLOOM: "" }),
     ...(name === "trunk" && { BARK: "" }),
     ...(name === "glazed" && { LAGGING: "" }),
     ...(name.startsWith("door_") && { HANDLED: "" }),

@@ -19,6 +19,8 @@ export type Surface = {
   glow?: number;
   /** People walk on it: it takes silt, polish, puddles and spills from the map in `wear.ts`. */
   trodden?: boolean;
+  /** Flowers instead of leaves on the cards of a plant. */
+  bloom?: boolean;
   /** How wet it stays when the weather is dry. Above 1, water stands on more of it. */
   soaked?: number;
   /** A surface with a pattern of its own, drawn in `paint.ts`. */

@@ -131,7 +131,7 @@ def hedge():
     p = Part("orchards_hedge")
     rng = random.Random(77)
     lobes = [(Vector((i * .62 - .93, rng.uniform(-.1, .1), rng.uniform(.42, .7))), rng.uniform(.4, .52)) for i in range(4)]
-    crown(p, rng, lobes, 1300, 10, .28)
+    crown(p, rng, lobes, 2000, 10, .19, True)
     return p.build()
 
 
@@ -272,7 +272,7 @@ def creeper():
     for i in range(7):
         at = Vector((rng.uniform(-.37, .37), -.05, 0))
         for j in range(rng.randrange(10, 38)):
-            leaf(p, at, Vector((rng.uniform(-1, 1), -.43, rng.uniform(-.65, .28))), rng, rng.uniform(.18, .34), "orchards_shoot" if j % 5 == 0 else "orchards_citrus")
+            leaf(p, at, Vector((rng.uniform(-1, 1), -.43, rng.uniform(-.65, .28))), rng, rng.uniform(.13, .22), "orchards_shoot" if j % 5 == 0 else "orchards_citrus", True)
             at += Vector((rng.uniform(-.05, .05), 0, -.09))
     return p.build()
 
@@ -286,7 +286,7 @@ def rim():
         at = Vector((x, .3, .02))
         length = rng.uniform(.1, .62) * math.exp(-((x + .35) * 1.6) ** 2)
         while at.z > -length:
-            leaf(p, at, Vector((rng.uniform(-1, 1), -rng.uniform(.1, .7), rng.uniform(-.7, .5))), rng, rng.uniform(.07, .13), "orchards_shoot" if rng.random() < .3 else "orchards_citrus")
+            leaf(p, at, Vector((rng.uniform(-1, 1), -rng.uniform(.1, .7), rng.uniform(-.7, .5))), rng, rng.uniform(.07, .13), "orchards_shoot" if rng.random() < .3 else "orchards_citrus", True)
             at += Vector((rng.uniform(-.05, .05), -.07 if at.y > -.02 else 0, 0 if at.y > -.02 else -.04))
     for i in range(70):
         soil = i < 46
@@ -424,7 +424,7 @@ def vine():
         length = rng.uniform(.5, 2.5) * math.exp(-(x * 1.1) ** 2)
         at = Vector((x, -.04, .34))
         while at.z > -length:
-            leaf(p, at, Vector((rng.uniform(-.9, .9), -rng.uniform(.3, .9), rng.uniform(-.9, .2))), rng, rng.uniform(.15, .27), "orchards_shoot" if rng.random() < .3 else "orchards_citrus")
+            leaf(p, at, Vector((rng.uniform(-.9, .9), -rng.uniform(.3, .9), rng.uniform(-.9, .2))), rng, rng.uniform(.11, .19), "orchards_shoot" if rng.random() < .3 else "orchards_citrus", True)
             at += Vector((rng.uniform(-.06, .06), 0, -rng.uniform(.045, .085)))
             at.y = -.04 - .1 * rng.random()
     return p.build()

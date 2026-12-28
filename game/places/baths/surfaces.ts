@@ -14,6 +14,6 @@ export const surfaces: Record<string, Surface> = {
   seam: { color: "#4c4e4d", rough: 0.6 },
   baths_lamp: { color: "#ffa048", glow: 5 },
   stoneware: { map: "render", tile: 0.9, color: "#5d5449", rough: 0.3, bump: 1.2, stain: 0.6 },
-  bloom: { ...leaf, color: "#d9d4c0" },
-  pink: { ...leaf, color: "#cf8ea2" },
+  bloom: { ...leaf, bloom: true, color: "#d9d4c0" },
+  pink: { ...leaf, bloom: true, color: "#cf8ea2" },
 };
