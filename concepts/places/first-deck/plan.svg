@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 870" font-family="Helvetica, Arial, sans-serif" font-size="10">
+  <!-- 4 px per metre. x to the right, z up the page toward the sea, as on the map. px = 200 + 4x, py = 40 + 4(z + 110). -->
+  <rect width="480" height="870" fill="#f4f1ea"/>
+  <text x="10" y="16" font-size="12" font-weight="bold">The First Deck, plan. 4 px = 1 m. Sea at the top.</text>
+  <rect x="40" y="640" width="48" height="112" fill="none" stroke="#8a7a66" stroke-dasharray="4 3"/>
+  <text x="42" y="634" fill="#6b5b48">Lift yard, y −24</text>
+  <polyline points="448,40 344,232 274,368 266,480 260,616 208,768 80,824" fill="none" stroke="#b33" stroke-width="3"/>
+  <text x="330" y="300" fill="#b33">Railway, y 36</text>
+  <text x="150" y="846" fill="#b33">Railway curves 7–11 m below, y 33 → 26</text>
+  <rect x="88" y="624" width="112" height="144" fill="#d9d3c6" stroke="#555"/>
+  <text x="110" y="700">Lift Court, y 40</text>
+  <circle cx="88" cy="728" r="7" fill="#4f6b52"/><circle cx="88" cy="664" r="7" fill="#4f6b52"/>
+  <rect x="96" y="680" width="22" height="34" fill="#a5553b"/>
+  <text x="122" y="724" fill="#4f6b52">Lift heads + winding house</text>
+  <rect x="164" y="376" width="72" height="240" fill="#d9d3c6" stroke="#555"/>
+  <rect x="234" y="396" width="20" height="104" fill="#d9d3c6" stroke="#555"/>
+  <text x="172" y="520">Commons, y 40</text>
+  <circle cx="200" cy="520" r="3" fill="#000"/><text x="206" y="534">Start</text>
+  <line x1="182" y1="444" x2="218" y2="444" stroke="#000" stroke-width="2"/><text x="170" y="440">vault wall</text>
+  <circle cx="248" cy="416" r="5" fill="#c8a24a"/><text x="256" y="420">solar fan</text>
+  <text x="172" y="366" fill="#666">5 m gap, jump</text>
+  <rect x="162" y="244" width="68" height="112" fill="#d9d3c6" stroke="#555"/>
+  <rect x="162" y="244" width="68" height="40" fill="#cbc3b2" stroke="#555"/>
+  <text x="168" y="330">Foyer, y 39</text>
+  <text x="168" y="268">Crown walk, y 41</text>
+  <g stroke="#777"><line x1="148" y1="244" x2="252" y2="244"/><line x1="148" y1="236" x2="252" y2="236"/><line x1="148" y1="228" x2="252" y2="228"/><line x1="148" y1="220" x2="252" y2="220"/><line x1="148" y1="212" x2="252" y2="212"/><line x1="148" y1="204" x2="252" y2="204"/><line x1="148" y1="196" x2="252" y2="196"/><line x1="148" y1="188" x2="252" y2="188"/></g>
+  <text x="258" y="222">Seating, 14 rows, y 41 → 35</text>
+  <rect x="160" y="160" width="80" height="28" fill="#e6e0d4" stroke="#555"/>
+  <text x="258" y="178">Orchestra, y 35</text>
+  <rect x="152" y="62" width="96" height="98" fill="#b89a6e" stroke="#555"/>
+  <text x="258" y="112">Stage, y 38</text>
+  <g fill="#333"><rect x="153" y="141" width="6" height="6"/><rect x="241" y="141" width="6" height="6"/><rect x="153" y="69" width="6" height="6"/><rect x="241" y="69" width="6" height="6"/></g>
+  <text x="258" y="126">Fly tower, gridiron y 58</text>
+  <line x1="200" y1="62" x2="200" y2="26" stroke="#000" stroke-width="2" marker-end="url(#a)"/>
+  <text x="206" y="34">Leap at z −105 to the main at z −131</text>
+  <defs><marker id="a" markerWidth="8" markerHeight="8" refX="4" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z"/></marker></defs>
+  <text x="10" y="866" fill="#666">x −40 … 70, z 80 … −110. Piers on bents every 13 m, two per bent.</text>
+</svg>
