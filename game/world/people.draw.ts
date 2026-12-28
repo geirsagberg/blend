@@ -1,8 +1,8 @@
 // Draws the people of the city. The graphics card poses them, from one table of poses for each person.
 import * as THREE from "three";
-import { type GLTF, GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { paint, posedDepth } from "../look/paint";
-import { SHADOW_LAYER } from "./models";
+import { loadModel, SHADOW_LAYER } from "./models";
 import { NAMED, PEOPLE, along, people } from "./people";
 import { matrixAt } from "./place";
 
@@ -16,9 +16,8 @@ type Clip = { start: number; frames: number; speed: number };
 /** How every bone turns away from its rest in one pose, and where the hips are. */
 type Pose = { turns: Map<string, THREE.Quaternion>; hips: THREE.Vector3 };
 
-const loader = new GLTFLoader();
 const model = async (name: string) => {
-  const gltf = await loader.loadAsync(`./models/${name}.glb`);
+  const gltf = await loadModel(name);
   gltf.scene.updateMatrixWorld(true);
   return gltf;
 };

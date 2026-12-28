@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { paint } from "../look/paint";
@@ -10,8 +11,9 @@ import { bakedIndices, modelDetail, readModelDetail, type ModelDetail } from "./
 import { hillPlant, gardenPlant } from "./plantings";
 import { PLACES } from "../places";
 
-const loader = new GLTFLoader();
-export const load = async (name: string) => (await loader.loadAsync(`./models/${name}.glb`)).scene;
+const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+export const loadModel = (name: string) => loader.loadAsync(`./models/${name}.glb`);
+export const load = async (name: string) => (await loadModel(name)).scene;
 
 export const boxGeometry = ({ center, half, turn }: Box) => new THREE.BoxGeometry(half.x * 2, half.y * 2, half.z * 2).applyQuaternion(turn).translate(center.x, center.y, center.z);
 

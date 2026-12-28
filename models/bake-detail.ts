@@ -14,9 +14,9 @@ import { bakeList } from "../game/world/simplify";
 export const modelFolder = import.meta.dir;
 const glbs = new Bun.Glob("*.glb");
 
-export async function bakeModels() {
+export async function bakeModels(folder = modelFolder) {
   async function open(name: string) {
-    const bytes = await Bun.file(join(modelFolder, name + ".glb")).arrayBuffer();
+    const bytes = await Bun.file(join(folder, name + ".glb")).arrayBuffer();
     return { bytes, ...(await readModel(bytes)) };
   }
   const models = new Map<string, ReturnType<typeof open>>();
@@ -40,7 +40,7 @@ export async function bakeModels() {
     }
   }
 
-  for await (const file of new Bun.Glob("train-*-far.glb").scan(modelFolder)) {
+  for await (const file of new Bun.Glob("train-*-far.glb").scan(folder)) {
     const { parts, detail } = await partsOf(file.slice(0, -4));
     for (const { geometry } of parts) bakeList(geometry, -1 / 16);
     bakeList(shadowShape(parts, detail, "train-shadow"), -1 / 16);
@@ -61,9 +61,11 @@ export async function bakeModels() {
 if (import.meta.main) {
   const out = resolve(process.argv[2] ?? "dist/models");
   await mkdir(out, { recursive: true });
-  const baked = await bakeModels();
+  const { compress } = await import("./compress");
   for await (const name of glbs.scan(modelFolder)) {
-    if (!baked.has(name)) await Bun.write(join(out, name), Bun.file(join(modelFolder, name)));
+    const bytes = await Bun.file(join(modelFolder, name)).arrayBuffer();
+    await Bun.write(join(out, name), await compress(bytes));
   }
-  for (const [name, bytes] of baked) await Bun.write(join(out, name), bytes);
+  // Bake against the same files the browser will decode.
+  for (const [name, bytes] of await bakeModels(out)) await Bun.write(join(out, name), bytes);
 }

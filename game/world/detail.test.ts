@@ -1,6 +1,8 @@
 import { expect, test } from "bun:test";
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { compress } from "../../models/compress";
+import { readModel } from "./models";
 import { REACHES, detailOf, detailsAt, merge } from "./detail";
 import { modelDetail, readModelDetail, writeDetail, writeModelDetail, type ModelDetail } from "./model-detail";
 import { bakeIndices, bakeList } from "./simplify";
@@ -37,9 +39,8 @@ test("a merged mesh is as simple from afar as its pieces are", () => {
 
 test("a packed model reads the same triangles as the detail build", async () => {
   const source = await Bun.file(new URL("../../models/hill-oak-0.glb", import.meta.url)).arrayBuffer();
-  const loader = new GLTFLoader();
   const trunkOf = async (bytes: ArrayBuffer) => {
-    const { scene } = await loader.parseAsync(bytes, "");
+    const { scene } = await readModel(bytes);
     let trunk: THREE.BufferGeometry | undefined;
     scene.traverse((part) => {
       if (part instanceof THREE.Mesh && part.material.name === "trunk") trunk = part.geometry;
@@ -49,8 +50,11 @@ test("a packed model reads the same triangles as the detail build", async () => 
   const detail: ModelDetail = new Map();
   const tree = new THREE.Mesh(modelDetail(await trunkOf(source), detail, "trunk"));
   const expected = detailOf(tree, bakeList);
-  const packed = writeModelDetail(source, Bun.gzipSync(writeDetail(detail)));
+  const packed = writeModelDetail(await compress(source), Bun.gzipSync(writeDetail(detail)));
   const restored = new THREE.Mesh(modelDetail(await trunkOf(packed), await readModelDetail(packed), "trunk"));
+  for (const [key, attribute] of Object.entries(tree.geometry.attributes)) {
+    expect(restored.geometry.getAttribute(key).array).toEqual(attribute.array);
+  }
   const actual = detailOf(restored);
   expect(actual.levels.map(({ geometry }) => geometry.index?.array)).toEqual(expected.levels.map(({ geometry }) => geometry.index?.array));
 });
