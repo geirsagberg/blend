@@ -2,7 +2,7 @@ import type { View } from "../places/place";
 
 export const spots: Record<string, View> = {
   "Paving, kerbs and drains": { stand: [74.81, -24, -40.38], yaw: 0.802, pitch: -0.86, weather: "storm" },
-  "Plants, bushes and hillsides up close": { stand: [138.6, -7.42, -33.5], yaw: -2.78, pitch: -1.03, weather: "sunset" },
+  "Plants, bushes and hillsides up close": { stand: [138.6, -7.42, -33.5], yaw: -2.78, pitch: -1.03, weather: "clear" },
   "Hillside homes": { stand: [138.6, -7.42, -33.5], yaw: -2.97, pitch: -0.22, weather: "sunset" },
   "Baths": { stand: [96.4, -22, -262.5], yaw: -0.076, pitch: -0.25, weather: "clear" },
   "Market street fronts": { stand: [-9, -22, -175], yaw: 0.85, pitch: 0.08, weather: "storm" },
@@ -20,12 +20,12 @@ export const spots: Record<string, View> = {
   "Sea and still water": { stand: [-107, -27.35, -502], yaw: 0.49, pitch: -0.19, weather: "swell" },
   "Light in the undercity": { stand: [-12.47, 13.2, -305.02], yaw: 0.5, pitch: -0.81, weather: "storm" },
   "Rain, puddles and splashes": { stand: [-14, 1.2, -428], yaw: 0, pitch: -0.76, weather: "storm" },
-  "Open ground of the lower city": { stand: [111, -23.98, -458.5], yaw: -0.55, pitch: -0.72, weather: "afternoon" },
+  "Open ground of the lower city": { stand: [111, -23.98, -458.5], yaw: -0.55, pitch: -0.72, weather: "clear" },
   "Birds": { stand: [36.2, 64, 2.55], yaw: 0.08, pitch: 0.12, weather: "clear" },
   "People": { stand: [83.4, -20.64, -238.6], yaw: 0.785, pitch: -0.08, weather: "clear" },
   "Roofs": { stand: [12.7, -7.4, -330], yaw: 0.58, pitch: -0.43, weather: "afternoon" },
   "Plain houses in the lower city": { stand: [74.81, -24, -40.38], yaw: 0.802, pitch: 0.14, weather: "ebb" },
-  "Where things meet: walls, ground, rocks, undersides": { stand: [114.7, -24, -75], yaw: -1.03, pitch: -0.49, weather: "afternoon" },
+  "Where things meet: walls, ground, rocks, undersides": { stand: [114.7, -24, -75], yaw: -1.03, pitch: -0.49, weather: "clear" },
   "Train": { stand: [24.5, -11, -377], yaw: 2.52, pitch: -0.12, weather: "clear" },
   "Tunnels": { stand: [324.08, -3.94, -494.09], yaw: -1.03, pitch: 0.43, weather: "clear" },
   "Steam and spray": { stand: [-21.37, 1.2, -418.22], yaw: 2.942, pitch: 0.141, weather: "ebb" },
