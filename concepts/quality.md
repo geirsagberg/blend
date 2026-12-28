@@ -36,6 +36,7 @@ Edit freely. A number under **Geir** counts instead of the average, and a new ro
 | 26 | Train | 4 | 4 | | | The skirt under the cab is one flat, heavy piece | Break up the skirt with steps, pipes and joints | rebuilt |
 | 27 | Tunnels | 4 | 4 | | | The crown goes dark between lamps | | rebuilt |
 | 28 | Wash Steps | 4 | | 4 | | The broad middle of the tiled floor is bare | Things left where people wash: buckets, a mop, a dropped cloth | built |
+| 29 | Graft Quay | 4 | | 4 | | The tools over the grafting bench are flat and dark, and the open concrete is smooth in the sun | Relief and bright edges on the tools, fine relief in the slabs | built |
 | | Birds | | | | | Gray, faceted lumps when one passes close | Feathers and a real wing shape | not scored |
 | | People | | | | | AI-made faces and textures fail up close | | closed |
 
