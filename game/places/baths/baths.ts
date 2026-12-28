@@ -182,6 +182,14 @@ export const baths: Place = {
       put("street-lamp", { x: X + x, y: WALK, z: Z - n });
       light(X + x + 0.9, WALK + 4.7, Z - n, 14, PALE, 0.8);
     }
+    // Carts have always gone straight across, from the steps in the lane to the broad ones down to the street. Setts take their wheels better than slabs.
+    trim("setts_dark", boxAt(X - 17.45, WALK + 0.012, Z + 26.5, 37.1, 0.05, 5.2));
+    for (const s of [-1, 1]) trim("kerb", boxAt(X - 17.45, WALK + 0.018, Z + 26.5 + s * 2.72, 37.1, 0.06, 0.24));
+    // Somebody is picking the oranges of the court.
+    put("fruit-crates", { x: X - 26.6, y: WALK, z: Z + 36.3, turn: 0.5 });
+    put("baths-baskets", { x: X - 18.4, y: WALK, z: Z + 35, turn: 2.2 });
+    put("market-street-handcart", { x: X - 14, y: WALK, z: Z + 37.4, turn: 1.35 });
+    put("market-street-clutter-crates-food", { x: X - 11.8, y: WALK, z: Z + 39.9, turn: 0.05 });
     // Oma Quill holds her plumb line up to the lamp in the court.
     meet("oma", new Vector3(X - 17.6, WALK, Z + 26.4), new Vector3(X - 10, WALK, Z + 34));
     light(X - 17.3, WALK + 1.25, Z + 27.2, 5, AMBER, 0.5);
