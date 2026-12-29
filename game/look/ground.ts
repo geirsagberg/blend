@@ -4,6 +4,14 @@ vec3 between(float x, float seed) {
   float n = floor(x), cut = n + .1 + .8 * hash(vec3(n, seed, 1.)), way = x < cut ? -1. : 1.;
   float other = n + way + .1 + .8 * hash(vec3(n + way, seed, 1.));
   return x < cut ? vec3(n - 1., other, cut) : vec3(n, cut, other);
+}
+/** The block of a bed at \`x\` meters along it, between joints about \`reach\` meters apart. xyz: how it sits askew, each -.5 to .5. w: how dark the joint beside it is. Blocks without an open joint between them run into each other. */
+vec4 blockAt(float x, float reach, float bed, float thin) {
+  vec3 part = between(x / reach, bed * 3. + 7.);
+  float left = x / reach - part.y, right = part.z - x / reach, near = min(left, right), own = hash(vec3(part.x, bed, 9.));
+  float open_ = smoothstep(.45, .9, hash(vec3((left < right ? part.y : part.z) * 7., bed, 3.)));
+  float whole = mix(smoothstep(0., .45 * (part.z - part.y), near), 1., open_);
+  return vec4((vec3(own, fract(own * 13.), fract(own * 7.)) - .5) * whole, smoothstep(thin, 0., near * reach) * open_);
 }`;
 export const HILLSIDE = /* glsl */ `#elif KIND == 20 // a hillside. vCloth.x says how open the spot is to the sky, and vCloth.y is half the woods on it, 1 on a far shore, or -1 on bare rock.
   #ifdef BANK // boxes know nothing of the land around them
@@ -28,24 +36,28 @@ export const HILLSIDE = /* glsl */ `#elif KIND == 20 // a hillside. vCloth.x say
   vec3 stone20 = diffuseColor.rgb, green20 = vec3(0.), ledge20 = vec3(0.);
   if (rock20 > .01) {
     stone20 *= mix(vec3(1.), vec3(1.12, .98, .80), smoothstep(.5, .75, broad20)) * (.7 + .6 * noise(vSpot * vec3(.16, .5, .16)));
-    // The stone lies in beds, thick and thin, that dip as they do at the fan works. Joints across a bed break it into blocks, and stop at its borders.
+    // The stone lies in beds. Over the hill they turn from nearly level to steep, and bands of thin beds follow bands of thick ones.
     const float BED = 3.4; // meters, on average
-    float stir20 = noise(vSpot * .13 + 2.), jag20 = noise(vSpot * .9);
-    float height20 = (vSpot.y + .47 * vSpot.x + .21 * vSpot.z + 4. * broad20 + 1.4 * stir20 + .5 * jag20) / BED;
+    float stir20 = noise(vSpot * .13 + 2.), jag20 = noise(vSpot * .9), sweep20 = noise(vSpot * vec3(.009, .004, .009) + 6.);
+    float height20 = (vSpot.y + .47 * vSpot.x + .21 * vSpot.z + 44. * sweep20 + 4. * broad20 + 2. * stir20 + .6 * jag20) / BED;
+    height20 += 1.3 * sin(height20 * .55 + 4. * sweep20);
     vec3 bed20 = between(height20, 5.);
-    float own20 = hash(vec3(bed20.x, 5., 9.)), long20 = 4. + 8. * own20;
-    float along20 = ((abs(flatN.x) > abs(flatN.z) ? vSpot.z - .21 * vSpot.y : vSpot.x - .47 * vSpot.y) + 1.2 * stir20 + .6 * jag20) / long20 + own20 * 40.;
-    vec3 part20 = between(along20, bed20.x * 3. + 7.);
-    float block20 = hash(vec3(part20.x, bed20.x, 9.));
-    float foot20 = (height20 - bed20.y) * BED, top20 = (bed20.z - height20) * BED, left20 = along20 - part20.y, right20 = part20.z - along20;
-    // Some joints run deep, and others hardly show.
-    float deep20 = smoothstep(.3, .9, hash(vec3((left20 < right20 ? part20.y : part20.z) * 7., bed20.x, 3.)));
-    // Cracks gape in some stretches and close in others. Far away they would only flicker, so there the blocks keep nothing but their tones.
-    float gape20 = smoothstep(.4, .66, noise(vSpot * .14 + 5.) * .75 + jag20 * .25), thin20 = .05 + .0009 * away_, sharp20 = smoothstep(320., 120., away_);
-    float seam20 = smoothstep(thin20 * (1.5 + 2.5 * gape20), 0., min(foot20, top20)) * (.12 + .68 * gape20), split20 = smoothstep(thin20 * 2.4, 0., min(left20, right20) * long20) * .6 * deep20;
-    stone20 *= mix(1., (.8 + .4 * own20) * (.88 + .24 * block20), smoothstep(700., 300., away_)) * (1. - sharp20 * max(seam20, split20));
+    float thick20 = (bed20.z - bed20.y) * BED, foot20 = (height20 - bed20.y) * BED, top20 = (bed20.z - height20) * BED, near20 = min(foot20, top20);
+    // Each border gapes in stretches of its own and closes in others, where the beds run into each other. Far away cracks would only flicker, so there the stone keeps nothing but its tones.
+    float gape20 = smoothstep(.44, .68, noise(vec3(vSpot.xz * .12, (foot20 < top20 ? bed20.y : bed20.z) * 5.)) * .7 + jag20 * .3);
+    float whole20 = mix(smoothstep(0., .45 * thick20, near20), 1., gape20), thin20 = .05 + .0009 * away_, sharp20 = smoothstep(320., 120., away_);
+    // Two sets of upright joints cross the beds and stop at their borders. Each shows on the faces it cuts across, and both where the rock turns a corner.
+    float own20 = hash(vec3(bed20.x, 5., 9.)), long20 = 4. + 8. * own20, turn20 = abs(flatN.x) / max(.001, length(flatN.xz)), shift20 = 1.2 * stir20 + .6 * jag20;
+    vec2 cut20 = smoothstep(.35, .7, vec2(turn20, sqrt(max(0., 1. - turn20 * turn20))));
+    vec4 block20 = vec4(0.);
+    if (cut20.x > 0.) block20 += cut20.x * blockAt(vSpot.z - .21 * vSpot.y + shift20, long20, bed20.x, thin20 * 2.4);
+    if (cut20.y > 0.) block20 += cut20.y * blockAt(vSpot.x - .47 * vSpot.y + shift20, long20, bed20.x + .5, thin20 * 2.4);
+    block20.xyz *= whole20 / (cut20.x + cut20.y);
+    float seam20 = smoothstep(min(thin20 * (.8 + 3.2 * gape20), .5 * thick20), 0., near20) * .8 * gape20;
+    stone20 *= mix(1., (1. + .4 * (own20 - .5) * whole20) * (1. + .24 * block20.x), smoothstep(700., 300., away_)) * (1. - sharp20 * max(seam20, .6 * min(1., block20.w)));
     // The top of a bed juts out into the light and its foot draws back into shade. Every block sits a little askew.
-    ledge20 = sharp20 * (.5 * vec3(block20, fract(block20 * 13.), fract(block20 * 7.)) - .25 + vec3(0., (.7 * smoothstep(.7, 0., top20) - .6 * smoothstep(.8, 0., foot20)) * (.3 + .7 * gape20), 0.));
+    float lip20 = min(.8, .5 * thick20);
+    ledge20 = sharp20 * (.5 * block20.xyz + vec3(0., (.7 * smoothstep(lip20, 0., top20) - .6 * smoothstep(lip20, 0., foot20)) * (.1 + .9 * gape20), 0.));
     stone20 *= mix(1., .38, smoothstep(-25.2, -26.4, vSpot.y) * step(vSpot.z, -470.)); // the tide keeps it dark
   }
   if (far20 > .5) green20 = vec3(.045, .055, .028) * (.6 + 1.5 * smoothstep(.42, .6, fbm(vSpot * .02))); // on a far shore, woods are only a change of tone
