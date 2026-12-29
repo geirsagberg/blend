@@ -633,7 +633,10 @@ ${COACH_DECK_AND_CELLS}
     roughHere = mix(roughHere, roughHere * (KIND == 31 ? .85 : .6), damp);
     standing = KIND == 4 || KIND == 7 || KIND == 20 || KIND == 21 || KIND == 31 ? 0. : max(pooled, puddle * smoothstep(.05, .6, wetness) * (1. - uOpen * smoothstep(300., 700., away_)));
     #if KIND == 13
-      standing *= .5 * (1. - joint13) * (1. - .5 * rim13);
+      #ifndef PALE_STONE
+      standing *= .5;
+      #endif
+      standing *= (1. - joint13) * (1. - .5 * rim13);
     #endif
     #if KIND == 46
       // Rain falls through the gaps between the boards.
@@ -1066,6 +1069,7 @@ export function paint(name: string, options: Options = {}) {
     ...(map && kind !== "mark" && kind !== "baked" && { MAPPED: "" }),
     ...(laid && { LAID: "" }),
     ...(trodden && { TRODDEN: "" }),
+    ...(trodden === "pale" && { PALE_STONE: "" }),
     ...(rust && { RUSTS: "" }),
     ...(map && ["ashlar", "boards", "brick", "concrete", "render", "peeling", "slabs", "paving"].includes(map) && { MASONRY: "" }),
     ...(map === "cliff" && { ROCKY: "" }),

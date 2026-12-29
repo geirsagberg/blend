@@ -13,7 +13,7 @@ export const WEAR = { x: -128, z: -528, wide: 320, deep: 704, scale: 4, upper: 5
 const LEE = new Vector3(-.35, 0, .94);
 const [SILT, FEET, WATER, WORK] = [0, 1, 2, 3];
 
-export function buildWear({ solid, marks, spots, vents, rounds, treads }: Tools) {
+export function buildWear({ solid, marks, spots, vents, rounds, treads, hollows }: Tools) {
   const { x, z, wide, deep, scale, upper } = WEAR;
   const w = wide * scale, h = deep * scale;
   const data = new Uint8Array(w * h * 8);
@@ -188,6 +188,7 @@ export function buildWear({ solid, marks, spots, vents, rounds, treads }: Tools)
     stroke(FEET, from, to, wide, 255);
     if (!swept) stroke(SILT, from, to, wide * 2.2, 255);
   }
+  for (const { from, to, wide } of hollows) stroke(WATER, from, to, wide, 255);
   for (const { at, size } of vents) if (at.y < STREET + 5) stroke(WORK, at, at, Math.min(2, size), 204);
   for (const { center, half, surface } of dressing) {
     if (surface === "lead" && half.y > 1 && center.y - half.y < STREET + .5)
@@ -316,10 +317,19 @@ export const UNDERFOOT = /* glsl */ `vec2 wearDx = dFdx(vWorld.xz), wearDz = dFd
     float work = below_ ? smoothstep(.2, .6, ragged.a) : 0.;
     // Water stands first where the map leads it. The harder it rains, the higher it rises over the low ground around.
     float rise = min(1., wetness);
-    pool = smoothstep(.48, .60, fbm(vec3(g_ * .21, 2.)) + mix(-.36, .05, rise) + .42 * ragged.b - .10 * silt) * underfoot;
+    #ifdef PALE_STONE
+    const float HOLLOW = .56;
+    #else
+    const float HOLLOW = .42;
+    #endif
+    pool = smoothstep(.48, .60, fbm(vec3(g_ * .21, 2.)) + mix(-.36, .05, rise) + HOLLOW * ragged.b - .10 * silt) * underfoot;
     // Wheels and feet polish the stone pale and pack the joints with dust. Where nobody goes it stays dark, with moss in the joints.
+    #ifdef PALE_STONE
+    vec3 grown = diffuseColor.rgb * mix(vec3(1.), vec3(.62, .57, .51), trod);
+    #else
     vec3 grown = diffuseColor.rgb * mix(below_ ? vec3(.76, .77, .73) : vec3(.90, .89, .84), vec3(ROOFED ? 2.1 : below_ ? 1.48 : 1.22), trod);
     grown /= mix(vec3(1.), max(tone, vec3(.25)), .45 * trod);
+    #endif
     grown = mix(grown, below_ ? vec3(.036, .050, .017) : vec3(.085, .096, .040), (below_ ? .85 : .5) * joint_ * (1. - trod) * (.3 + .7 * smoothstep(.02, .4, max(ragged.b, ragged.r))));
     // Silt dries to a crust with grit in it. Coal dust makes it black.
     vec3 mud = (below_ ? vec3(.058, .053, .046) : vec3(.25, .225, .175)) * (.35 + 1.1 * grit + .5 * edge);

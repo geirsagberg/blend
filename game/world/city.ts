@@ -79,6 +79,9 @@ function createTools() {
   const treads: (Round & { swept: boolean })[] = [];
   /** Dust gathers on both sides, unless somebody sweeps there. */
   const tread = (from: Vector3, to: Vector3, wide = 0.8, swept = false) => treads.push({ from, to, wide, swept });
+  /** Where the paving has sunk, so that rain stands there in dry weather too. */
+  const hollows: Round[] = [];
+  const hollow = (from: Vector3, to = from, wide = 0.8) => hollows.push({ from, to, wide });
   const light = (x: number, y: number, z: number, reach: number, color: number[], power = 1) =>
     lamps.push({ at: new Vector3(x, y, z), reach, color: new Vector3(...color).multiplyScalar(power) });
   const pool = (x: number, y: number, z: number, radius: number, color: number[], power = 1) =>
@@ -215,7 +218,7 @@ function createTools() {
       build("concrete_dark", boxAt(x, foot + 0.4, z, 2, 0.6, 2));
     }
   };
-  return { lamps, pools, vents, crowds, gather, known, meet, rounds, stroll, treads, tread, light, pool, solid, spots, place, put, built, trim, build, marks, mark, holds, nextBeam, hold, lineUp, blocks, floorAt, pier, pierLamp, carry, main };
+  return { lamps, pools, vents, crowds, gather, known, meet, rounds, stroll, treads, tread, hollows, hollow, light, pool, solid, spots, place, put, built, trim, build, marks, mark, holds, nextBeam, hold, lineUp, blocks, floorAt, pier, pierLamp, carry, main };
 }
 export type Tools = ReturnType<typeof createTools>;
 

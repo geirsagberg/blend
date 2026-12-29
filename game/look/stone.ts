@@ -73,15 +73,27 @@ export const WET_CONCRETE = /* glsl */ `#elif KIND == 18 // concrete that the sp
   glowColor = uSunColor; glowing = level18 * film18 * grazing18 * towards18 * towards18 * 3. * min(1.6, tone.g * tone.g) * smoothstep(.38, .8, noise(vec3(vCloth.x * .5, vCloth.y * 1.1, 4.)) * .3 + noise(vec3(vCloth.x * 1.6, vCloth.y * 7., 2.)) * .35 + noise(vec3(vCloth.x * 6., vCloth.y * 26., 8.)) * .35) * sunThrough(vWorld, uSun);`;
 
 export const BLOCKS = /* glsl */ `#elif KIND == 13 // dressed stone in courses, or flags on the ground. Each block has a tone of its own.
-  vec2 at13 = abs(flatN.y) > .6 ? vSpot.zx : vec2(along, vSpot.y), size13 = abs(flatN.y) > .6 ? vec2(1.5, 1.05) : vec2(1.06, .5);
+  #ifdef PALE_STONE
+  const vec2 FLAG = vec2(1.02, .64); const float JOINT = .52;
+  #else
+  const vec2 FLAG = vec2(1.5, 1.05); const float JOINT = .38;
+  #endif
+  vec2 at13 = abs(flatN.y) > .6 ? vSpot.zx : vec2(along, vSpot.y), size13 = abs(flatN.y) > .6 ? FLAG : vec2(1.06, .5);
   float soft13 = max(fwidth(at13.x) + fwidth(at13.y), .004), row13 = floor(at13.y / size13.y);
   at13.x += size13.x * (.5 * mod(row13, 2.) + .22 * hash(vec3(row13, 2., 7.)));
   vec2 block13 = vec2(floor(at13.x / size13.x), row13), in13 = (fract(at13 / size13) - .5) * size13;
   float tone13 = hash(vec3(block13, 5.)), worn13 = noise(vSpot * 9.) * .5 + noise(vSpot * 27.) * .5;
   float gap13 = min(size13.x * .5 - abs(in13.x), size13.y * .5 - abs(in13.y)) - .012 * worn13;
-  float seam13 = abs(flatN.y) > .6 ? .012 : .006, joint13 = smoothstep(seam13 + soft13, seam13, gap13) * min(1., 4.5 * seam13 / soft13), rim13 = smoothstep(.05, .01, gap13) * (1. - joint13);
+  #ifdef PALE_STONE
+  // Limestone is full of pits, and the edges of the flags have crumbled.
+  float near13 = smoothstep(.05, .008, soft13), pits13 = noise(vSpot * 70.) * .6 + noise(vSpot * 160.) * .4;
+  gap13 -= (.016 * noise(vSpot * 14.) + .007 * noise(vSpot * 60.) - .008) * near13;
+  diffuseColor.rgb *= mix(1., (.80 + .40 * pits13) * (1. - .35 * smoothstep(.70, .82, pits13)), near13) * (.86 + .28 * noise(vSpot * 2.3));
+  bumpN = normalize(bumpN + vec3(pits13 - .5, 0., noise(vSpot * 70. + 9.) - .5) * .3 * near13 * step(.6, abs(flatN.y)));
+  #endif
+  float seam13 = abs(flatN.y) > .6 ? FLAG.x * .008 : .006, joint13 = smoothstep(seam13 + soft13, seam13, gap13) * min(1., 4.5 * seam13 / soft13), rim13 = smoothstep(.05, .01, gap13) * (1. - joint13);
   diffuseColor.rgb *= (.87 + .26 * tone13) * mix(vec3(.97, 1., 1.02), vec3(1.05, 1., .93), fract(tone13 * 13.)) * (.80 + .40 * worn13);
-  diffuseColor.rgb *= mix(1., abs(flatN.y) > .6 ? .38 : .46, joint13) * (1. + .16 * rim13 * worn13);
+  diffuseColor.rgb *= mix(1., abs(flatN.y) > .6 ? JOINT : .46, joint13) * (1. + .16 * rim13 * worn13);
   diffuseColor.rgb *= 1. - .35 * smoothstep(.66, .78, noise(vSpot * 5.) * .6 + worn13 * .4);
   bumpN = normalize(bumpN + (worn13 - .5) * .1);
   // No two flags lie quite level, so each gives back its own piece of a reflection.

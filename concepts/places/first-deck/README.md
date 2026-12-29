@@ -14,7 +14,7 @@ Coordinates are meters in the game. Facing the sea is facing −z, with the rail
 
 | Part | x | z | Top y | What it is |
 | --- | --- | --- | --- | --- |
-| Lift Court | −28 to 0 | 72 to 36 | 40 | Where people arrive from below. Two headframes on the west edge, at z 62 and 46, with a brick winding house between them. |
+| Lift Court | −28 to 0 | 72 to 36 | 40, walks 40.14 | Where people arrive from below, and goods for the theater with them. Two headframes stand on the west edge, at z 62 and 46, with a brick winding house between them. See [the Lift Court](#the-lift-court). |
 | Lane | −13 to 13 | 34 to −2 | 40 | Puppet makers' shops and a two-floor saw-tooth workshop on the west edge, a timber rope walk on the east edge, 11 m of lane between. |
 | Mirror court | −13 to 13 | −2 to −43 | 40 | A light well 16 m across at (0, −12), ringed by eight tracking mirrors in two arcs, under a chandelier of fixed mirrors on two steel arches. The keepers' tower stands at (−10, −28). |
 | Crown walk | −13 to 13 | −43 to −59 | 41 | The top row of the theater. Three broad steps lead up to it from the court. |
@@ -34,10 +34,23 @@ The First Deck was rebuilt on arches when its first straight piers cracked in th
 - **A second floor of arches** springs at about y 0, under the steam, so each line of piers reads as a two-floor viaduct.
 - **The top floor**, between the arches and the deck, is the hall of workshops: brick infill with windows. Glazed ceramic mains run down between the piers, as in [Between](../../core/painted/between.webp), which shows this deck's seaward edge.
 - **Under the stage** the piers are 5 m square and carry the fly tower's four legs. The scene dock fills the top floor there, with lit windows toward the lower city. The slot in the stage floor for raising drops is shut, because it lies across the way to the leap.
-- **The lifts** run in open steel guide frames down the outside of two piers on the west edge of the Lift Court. A glazed steam main climbs a pier to the winding house: steam from below drives the lifts above. One cage rises while the other descends, and each counterweight travels in its own guide beside the shaft. The ride takes 20 seconds, with an eight-second wait at each landing.
+- **The lifts** run in open steel guide frames down the outside of two piers on the west edge of the Lift Court. A glazed steam main climbs beside a pier to the winding house: steam from below drives the lifts above. One cage rises while the other descends, and each counterweight travels in its own guide beside the shaft. The ride takes 20 seconds, with an eight-second wait at each landing.
 - **The cage lanterns** bolt under the roofs, beside the way through. The winding-house crew fills the oil reservoirs and trims the wicks at the court landing. The warm light travels with each cage down into the steam.
 
 Everything on the deck answers the four questions of the [art bible](../../art-bible.md#how-saltcourt-is-built). Put a 2.1 m door, a 1.1 m railing or a person near anything large.
+
+## The Lift Court
+
+![The painting the court is built after](reference/lifts.webp)
+
+The court is a landing at work. `lift-court.ts` lays it out, and `models/places/first_deck_lifts.py` holds its models.
+
+- **The cart way** runs level from the lane to both landings, in small stones between raised curbs. The walks beside it stand 14 cm higher, in pale limestone flags. Feet have browned the short ways between the lane, the landings and the door of the winding house. Rain stands where the paving has sunk, and runs off through a cast-iron grate inside the railing.
+- **The winding house** stands on an island between the landings. It is red brick, with arched iron windows and a louvered vent on the ridge. Its doors stand open toward the lane, and Pim can walk in. The engine fills the room: a drum that takes in one rope while it pays out the other, a gear, two steam cylinders and the driver's gauges. The steam main comes up through the deck beside the house, past a valve and a gauge, and the exhaust leaves by a pipe on the roof.
+- **The headframes** are riveted girders in dark green. Rust gets in only at the joints. A ladder on each one leads from the landing to the platform under the wheel, for whoever oils it.
+- **At each landing** an attendant has a booth with a sliding window. A post at the edge holds a bell for calling the lift, and a red and a green lamp that the yard below can see. A slate lists the departures.
+- **The walk to the east** holds goods for the theater's trades: props, canvas, battens, paint and rope, with carts, sack trucks and a scale to weigh them on.
+- **The walk to the south** is for waiting, on benches between planters of olive, rosemary and lavender. The puppet makers file iron at a bench below the end wall of their row.
 
 ## The middle
 
@@ -60,12 +73,12 @@ Three options were blocked out and painted: a backstage quarter, a lido and a mi
 - Start at the inland end of the lane and run seaward through it and the court to the crown walk, then run down the seating, climb the stage and leap.
 - Drop into the light well and swing down its ring beams to the street. From the keepers' walkway, the way in is through the middle of the chandelier.
 - Swing from the fly tower's gridiron over the stage.
-- Catch a lift headframe and drop to the lift yard, or ride a cage between the yard and the Lift Court. Board from the yard on the west side or from the court down the short steps on the east side. The landings are open, so Pim can drop onto a cage roof from the court. Descending cages and counterweights nudge Pim aside in the yard.
+- Climb the ladder of a lift headframe, or catch the headframe with Pom, and drop to the lift yard, or ride a cage between the yard and the Lift Court. Board from the yard on the west side or from the court down the short steps on the east side. The landings are open, so Pim can drop onto a cage roof from the court. Descending cages and counterweights nudge Pim aside in the yard.
 - Step off the train onto the rope walk's roof.
 
 ## Views
 
-The views in the game's `firstDeck` place, in the afternoon. The first four are close to where the paintings in [options](options/) are made from:
+The views in the game's `firstDeck` place, in the afternoon. The first four and `lifts` are close to where their paintings are made from:
 
 | View | Stand | Looking |
 | --- | --- | --- |
@@ -74,7 +87,7 @@ The views in the game's `firstDeck` place, in the afternoon. The first four are 
 | `well` | (−5, 46.1, −3) | From the workshop's gallery, over the mirrors and into the well |
 | `lane` | (1.5, 41.7, 1) | Back up the lane, the workshop on the right |
 | `shaft` | (0, −22.1, −8) | Up the light well from the street |
-| `lifts` | (−4, 41.7, 35) | West and inland at the headframes, a cage coming up |
+| `lifts` | (−4, 41.7, 35) | West and inland over the Lift Court, at the winding house and the headframes. Made after [the painting](reference/lifts.webp) |
 | `stage` | (0, 42.7, −58) | From the crown walk, down the seating to the stage and the sea |
 | `leap` | (0, 39.7, −102) | Off the stage, down into the steam |
 | `under` | (−22, −22.2, −64) | Up from the lower city at the piers, the stepped soffit and the scene dock |
