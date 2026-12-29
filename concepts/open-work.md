@@ -46,7 +46,6 @@ Merged changes that may cost frame time or changed the scenery, for the thread t
 
 Choices the lead made without Geir: one line each, with the reason and the commit. Geir removes a line when he has looked at it.
 
-- The air shaft that rose from the lower tunnel through the station tunnel's floor is gone, with its tower, grille and Pom's hold, because the line passes over itself there (4341936).
 - The decks at (52, −26) and (−40, −118) each keep one bay open, so the trusses' swings and the railway pass through. Building the arches removed the house at (72, 34) and the chimney rings near (−49, −175) and (44, −13) (dbb21c1).
 
 ## Good to know
