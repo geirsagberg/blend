@@ -8,7 +8,7 @@
 
 [The performance guide](concepts/performance.md) tells how to compare two versions, and lists what has been tried. Read it before performance work.
 
-[How agents work](concepts/agent-work.md) has the rules for briefs, builders and reviews. Read it before you delegate.
+[How agents work](concepts/agent-work.md) has the rules for briefs, builders and reviews. Read it before you delegate, and its [machines](concepts/agent-work.md#machines) part before you capture or use the graphics card.
 
 Use Leonardo MCP for image generation when available. Otherwise, use the built-in image generator.
 
@@ -17,10 +17,8 @@ Use Leonardo MCP for image generation when available. Otherwise, use the built-i
 - Commit to `main` and push. A push that changes the game publishes it to GitHub Pages, and agents may do that. Which paths count is in `.github/workflows/pages.yml`; `gh workflow run "Publish Blend"` publishes the rest on demand.
 - End commit messages with the model and reasoning level that made the change: `Model: Opus 5.6, high`. So that the label is right, whoever makes a change commits it. A builder commits its own work, and the lead only merges it.
 - Run `bun run check` before a push: types and all tests except the sweeps. A failure there stops the publishing. The sweeps, in `*.sweep.test.ts`, walk the whole city. Run `bun run sweeps` as well when a change touches what Pim can stand on, climb or touch, or how Pim moves.
-- Astra 6.3 reviews changes to movement, picture and sound before that push. If Astra is unavailable, a fresh Neon (Gemini 4) does the review instead. Give the reviewer a captured clip with audio, not only stills. Other changes go straight out.
-- Consult Neon (Gemini 4) freely on performance work. It is good at finding where a frame spends its time, and it may write the code for frame and load time. It doesn't build 3D: models, places and shaders that change the picture.
+- Astra 6.3 reviews changes to movement, picture and sound before that push, or a fresh Neon if Astra is unavailable. Other changes go straight out.
 - Build a new place on its own branch and merge it with `--no-ff`, so one revert takes it out again.
-- Capture with `bun run capture`, without `lockf`: it takes turns on the graphics card itself. Add `--untimed` to a `--place` sheet. Run other work that needs the card through `lockf -k /tmp/blend-capture.lock`. Frame times are wrong when the card is shared.
 - Rendered video stays out of Git.
 
 ## What good means here
