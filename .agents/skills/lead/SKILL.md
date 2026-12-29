@@ -23,7 +23,7 @@ In this order: waiting reports, the item in progress in open work, then its next
 
 - Run `~/.agents/skills/usage-budget/budget.ts` and give each builder the account of its provider with the most usage left.
 - One brief per builder, each in its own worktree and branch, two or three at a time.
-- The builder commits its own work and pushes the branch. It makes the review material: a short clip with sound, the beside pictures, close stills and frame times, saved under `~/Movies/Blend/<date>-<subject>/`.
+- The builder commits its own work and pushes the branch. It makes the review material: a short clip with sound, the beside pictures and close stills, and frame times only for a change that can cost them (see [Timings and the bake](../../../concepts/agent-work.md#timings-and-the-bake)), saved under `~/Movies/Blend/<date>-<subject>/`.
 
 ## 4. Review
 
@@ -34,14 +34,14 @@ Changes to movement, picture or sound get one review before they go out. Hand th
 Check `git worktree list`. Main is usually checked out in the first folder it lists, the main checkout, and the lead often runs there. If it runs elsewhere, merge on a detached `origin/main` and push `HEAD:main`.
 
 1. `git fetch`, then `git merge --no-ff <branch>` onto `origin/main`.
-2. If the merge changed the scenery, bake `models/visibility.bin` once with `bun run visibility` and commit it. Nobody else bakes; see [the README](../../../README.md).
-3. `bun run check`. A failure stops here.
-4. Push to main, then `gh run watch <id> --exit-status` on the "Publish Blend" run.
+2. `bun run check`. A failure stops here.
+3. Push to main, then `gh run watch <id> --exit-status` on the "Publish Blend" run.
 
 The step is done when the run succeeds.
 
 ## 6. Clean up
 
+- Once per session, at its end or sooner when a view nears 16 ms: bake `models/visibility.bin` on main with `bun run visibility`, time the places the session's merges touched, then commit and publish the bake as in step 5. See [Timings and the bake](../../../concepts/agent-work.md#timings-and-the-bake).
 - Update open work: remove what is done, note the next widest gaps and log your choices.
 - Move captures worth keeping from `/tmp` and scratch folders into `~/Movies/Blend/<date>-<subject>/`. Never overwrite a file there.
 - Remove the builder's worktree after looking for ignored files worth keeping, and keep its branch.
