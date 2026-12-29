@@ -4,9 +4,9 @@ What is in progress and what comes next. Check Git and the running threads befor
 
 ## In progress
 
-- **Raise the game towards its paintings**, the widest gap first, with Geir's sign-off on each place. Choose it from a sheet of every view beside its concept painting. When a view needs a concrete target, [paint a reference](art-generation.md#painting-a-reference-from-the-game) from its gray capture. `bun run capture --place all` makes the pictures, and `--gray` the gray model. The First Deck's theater and Wash Steps' hall are done. The drop below the leap is built on `t3/the-drop-below-the-leap-towards-its`: broken, sunlit steam, a wing curtain and a sandbag on the stage, and a view turned towards the fly tower's leg. Astra says go, but beside the painting the lower city still reads as dark blocks behind the main. It waits for Geir: merge it as a step, paint a reference from the game with the main in place, or rethink the view.
+- **Raise the game towards its paintings**, the widest gap first, with Geir's sign-off on each place. Choose it from a sheet of every view beside its concept painting. When a view needs a concrete target, [paint a reference](art-generation.md#painting-a-reference-from-the-game) from its gray capture. `bun run capture --place all` makes the pictures, and `--gray` the gray model. The First Deck's theater and Wash Steps' hall are done. From the drop below the leap, only the wing curtain and the sandbag on the stage are in. Geir didn't like the thinned steam, so the rest of `t3/the-drop-below-the-leap-towards-its` stays unmerged: the steam, the light below the stage, the houses' new ends and roofs, and the turned view.
 
-  Geir wants to talk about which paintings to follow literally before more of this work. The weir from the pier was turned down: its builder added a mooring pier with bollards that nobody asked for, because the painting shows one, and its white foam doesn't look good. The branch `t3/the-weir-from-the-pier-towards-its` stays unmerged.
+  Geir wants to talk about which paintings to follow literally before more of this work. The weir from the pier was turned down as well: its builder added a mooring pier with bollards that nobody asked for, because the painting shows one, and its white foam doesn't look good. The branch `t3/the-weir-from-the-pier-towards-its` stays unmerged.
 
 - **Fewer programs, materials and passes.** Neon measured where a slow frame's CPU time goes, on the M4 Mac mini in the storm view above and on the wooded hillside. It found 2,082 world draws, 860 materials for 647 distinct ones, 216 programs, 812 program switches and four walks of the whole scene. Its first two ranks saved nothing and were dropped: fewer shader variants in `paint()`, and larger merge cells ([tried](performance.md#tried-on-the-m4)).
 
@@ -34,6 +34,7 @@ Then the worst flaw in [the quality table](quality.md), everywhere it occurs.
 Merged changes that may cost frame time or changed the scenery, for the thread that catches up ([when to time and bake](performance.md#when-to-time-and-bake)).
 
 - Wash Steps' hall (merge `9d19dc2`): new and changed Wash Steps models.
+- The wing curtain and the sandbag on First Deck's stage: new solid and models on the stage.
 
 ## Choices to look at
 

@@ -341,6 +341,17 @@ function layFlyTower({ build, trim, solid, put, hold }: Tools, { balustrade, lat
   }
   hold(at(-9, high - 0.1, NEAR + WIDE + 0.12), at(9, high - 0.1, NEAR + WIDE + 0.12));
 
+  // Performers wait behind this wing curtain, out of sight of the seats. It is drawn out along its arm for a show and tied back to the leg after it. The arm is stayed to the leg.
+  const WING = 0.7, arm = STAGE + 13.33 * WING, tip = reach - 4.7 * WING;
+  iron(at(reach, arm, FAR), at(tip, arm, FAR), 0.08);
+  iron(at(reach, arm + 1.8, FAR), at(tip + 0.1, arm + 0.04, FAR), 0.05);
+  put("first-deck-curtain", { x: reach - 0.05, y: STAGE, z: FAR, turn: Math.PI, scale: WING });
+  // A spare line hangs from the truss at the edge, with a sandbag to keep it from swinging in the wind.
+  const SPARE = { x: 3.4, z: FAR - half - 0.3 };
+  trim("iron", slab(SPARE.x - 0.05, SPARE.x + 0.05, SPARE.z - 0.06, FAR - half, LEVEL - DEPTH, 0.1), boxAt(SPARE.x, LEVEL - DEPTH - 0.1, SPARE.z, 0.09, 0.3, 0.3));
+  rope(at(SPARE.x, LEVEL - DEPTH - 0.3, SPARE.z), at(SPARE.x, STAGE + 0.85, SPARE.z));
+  put("first-deck-sandbag", { x: SPARE.x, y: STAGE, z: SPARE.z, turn: 1.1 });
+
   // Every batten hangs on five lines. They run over blocks in the gridiron to the side, and down past a sandbag to three pins of the pin rail.
   for (const { z, y, load } of BATTENS) {
     build("steel", bar("steel", at(-8.5, y, z), at(8.5, y, z), 0.1));
