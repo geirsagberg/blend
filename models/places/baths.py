@@ -51,15 +51,16 @@ def rivet(part, points, out, size=0.045, mat="riveted", sides=6):
         part.add([*rim, *mid], [(i, (i + 1) % sides, sides + (i + 1) % sides, sides + i) for i in range(sides)] + [tuple(range(sides, 2 * sides))], mat, True)
 
 
-def interior(part, to, x, z0, w, h, deep, seed, plain=False):
+def interior(part, to, x, z0, w, h, front, seed, plain=False):
     """A small lit room behind a window: a glowing wall, shelves and what the baths keep on them."""
     rng = random.Random(seed)
     quad = lambda verts, mat, uvs=None: part.add([to(*v) for v in verts], [(0, 1, 2, 3)], mat, False, uvs)
     l, r = x - w / 2, x + w / 2
-    # `out` is negative in front of the wall and positive behind it.
+    deep = front + 0.5
     quad([(l, deep, z0), (r, deep, z0), (r, deep, z0 + h), (l, deep, z0 + h)], "parlor", [(0, 0), (1, 0), (1, 1), (0, 1)])
+    # The stone jambs already line the opening up to the inner face of the wall.
     for side in (l, r):
-        quad([(side, 0.2, z0), (side, deep, z0), (side, deep, z0 + h), (side, 0.2, z0 + h)], "parlor", [(0.2, 0.1), (0.05, 0.1), (0.05, 0.9), (0.2, 0.9)])
+        quad([(side, front, z0), (side, deep, z0), (side, deep, z0 + h), (side, front, z0 + h)], "parlor", [(0.2, 0.1), (0.05, 0.1), (0.05, 0.9), (0.2, 0.9)])
     quad([(l, 0.2, z0), (r, 0.2, z0), (r, deep, z0), (l, deep, z0)], "wood")
     quad([(l, 0.2, z0 + h), (r, 0.2, z0 + h), (r, deep, z0 + h), (l, deep, z0 + h)], "wood")
     rows = max(1, int(h / 0.62))
@@ -113,7 +114,7 @@ def wall(part, x, y, rz, a0, a1, z0, z1, holes=(), depth=0.45, mat="dressed", se
                      [(0, 1, 2, 3), (0, 4, 5, 1), (3, 2, 6, 7)], "limestone")
         if kind != "open":
             joinery(part, to, mid, w, sill, spring, rise, depth * 0.55, kind, plain)
-            interior(part, to, mid, sill + 0.02 if kind == "window" else z0 + 0.03, w, spring + rise - (sill if kind == "window" else z0), depth + 0.5, seed * 31 + n, plain)
+            interior(part, to, mid, sill + 0.02 if kind == "window" else z0 + 0.03, w, spring + rise - (sill if kind == "window" else z0), depth, seed * 31 + n, plain)
         at = mid + r
     slab(at, a1, z0, z1)
 

@@ -57,6 +57,8 @@ At `63f1520`, 42 views timed live at 1600 × 900 took from 1.9 ms less to 9.4 ms
 
 On 29 December 2026, Neon found the slowest views bound by the CPU submitting draws: 2,082 world draws, 860 materials for 647 distinct ones, 216 programs and four walks of the whole scene in a storm view. `paint()` now returns one material per name, options and side, and the opaque draws are sorted by program before material. Still scenery keeps its world matrices, and the world, the foliage colors and the late layer are drawn in one call, with the foliage depth pass apart. On the M4 Mac mini at 1600 × 900, storm went from 17.3 to 16.3 ms and the wooded hillside from 16.6 to 16.0 ms, and 15 other views were faster or within noise. Every depth buffer stayed the same. Colors changed only where thin ropes and cables tie in depth with what is behind them, at most 2,557 pixels in one view.
 
+Replacing nine feature switches in `paint()` with uniforms cut storm from 218 distinct programs to 149 and from 405 binds to 338. Materials stayed at 663. Across three alternating pairs at 1600 × 900 on the M4 Mac mini, the median paired frozen frame took 0.03 ms longer in storm and 0.49 ms longer on the wooded hillside. The storm live median fell from 15.75 to 15.35 ms. The experiment was dropped. Across 128 clear, storm, dusk and ebb pictures, 79,382 pixels differed by more than 2 out of 255 in at least one channel.
+
 ## WebGPU culling
 
 The M4 Mac mini test uses Blend’s geometry at 1600 × 900 in a standalone WebGPU renderer. It freezes the city at each viewpoint, simplifies shading and holes in foliage, and excludes Pim, shadows and post-processing. These numbers measure the geometry pass. They cannot predict the total saving from a WebGL port.
