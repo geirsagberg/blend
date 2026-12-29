@@ -24,7 +24,7 @@ What is in progress and what comes next. Check Git and the running threads befor
 
 Geir's reports from the game always come first.
 
-- **The harbor's waves** sound periodic and unreal (report `2026-12-29-09-57-11`). Generating them in code failed: Geir found the result horrible. Revisit another way, such as a licensed recording of real surf. The attempt stays unmerged on `t3/reports-the-harbors-wave-sound`.
+- **The harbor's waves** sound periodic and unreal (report `2026-12-29-09-57-11`). Generating them in code failed: Geir found the result horrible. A separate research project in `~/.t3/projects/wave-sound` works out how, and a builder ports its result here. The attempt stays unmerged on `t3/reports-the-harbors-wave-sound`.
 
 1. **No rough grain in any painting.** Repaint each concept painting that still has GPT Image's even grain, as [the art generation guide](art-generation.md#concept-paintings-and-references) says.
 
