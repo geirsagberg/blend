@@ -15,7 +15,7 @@ What is in progress and what comes next. Check Git and the running threads befor
   Shared `paint()` materials, draws sorted by program, still matrices and one world pass are in. So is leaving out still scenery under three pixels. With the bake of `8cc197d`, the station platform takes 11.6 ms and the baths 11.1–11.8.
 
   Neon looked again from that bake, on the M4 Mac mini at 1600 × 900. The slowest views are bound by the graphics card, with the CPU about 13 ms below them. None of the slowest ten has a baked cell: the bake stops at hillsides (`reach.ts`), and the places' own meshes are never in the lists, because `buildWorld` in `scene.ts` makes the scenery before `drawPlaces()`. Neon's ranks, each measured in live pairs:
-  1. A builder works on this one: coarse hillside cells in the bake, and the places' still meshes in the scenery: weir 16.7 → 12.8 ms, ridge 15.5 → 8.5, storm 15.6 → 11.5, wooded hillside 15.7 → 13.3, as a ceiling. Check first with about 20 coarse cells around the slowest spots.
+  1. Coarse hillside cells and still meshes from place drawings saved 0.23 ms on the slowest ten and were [dropped](performance.md#tried-on-the-m4).
   2. Close foliage handing over to canopy at 18–28 m instead of 27–44 m (`plants.draw.ts`, the `smoothstep` in `paint.ts`): 0.2–1.4 ms. Risk: silhouettes soften or pop.
   3. Ambient occlusion with 8 taps and a clamped radius, and the lamp halos at half size (`STEAM_AND_SHADE` and `COMPOSE` in `painter.ts`): 0.8–1.1 ms in every view.
   4. Bloom in 5 passes, blended in `DEVELOP`, instead of `UnrealBloomPass`'s 13: about 0.4–1.2 ms.
@@ -34,9 +34,6 @@ Then the worst flaw in [the quality table](quality.md), everywhere it occurs.
 ## Waiting for timing and a bake
 
 Merged changes that may cost frame time or changed the scenery, for the thread that catches up ([when to time and bake](performance.md#when-to-time-and-bake)).
-
-- Wash Steps' hall (merge `9d19dc2`): new and changed Wash Steps models.
-- The wing curtain and the sandbag on First Deck's stage: new solid and models on the stage.
 
 ## Choices to look at
 
