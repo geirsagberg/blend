@@ -72,6 +72,14 @@ export async function buildWorld(load: Loading) {
   await load.step("houses");
   const houses = await drawHouses();
   world.add(...houses.world);
+  // The sea follows the eye. Freeze the other roots before adding the moving scenery.
+  for (const root of world.children) {
+    if (root === sea.mesh) continue;
+    root.updateMatrixWorld(true);
+    root.traverse((node) => {
+      node.matrixAutoUpdate = node.matrixWorldAutoUpdate = false;
+    });
+  }
   const scenery = fixed([hills, ...built, still.group, ...houses.world]);
   const hiding = await visibility(scenery);
 

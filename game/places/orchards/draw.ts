@@ -99,7 +99,7 @@ async function shadows(groves: Grove[]) {
 
 /** The paving, which lets the sun through where the leaves do. */
 function paving(map: CanvasTexture) {
-  const stone = paint("orchards_stone");
+  const stone = paint("orchards_stone", { unique: true });
   const compile = stone.onBeforeCompile;
   const sway = { value: 0 };
   stone.onBeforeCompile = (shader, renderer) => {

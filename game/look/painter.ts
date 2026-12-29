@@ -276,6 +276,18 @@ function enclosed(eye: THREE.Vector3) {
   return THREE.MathUtils.smoothstep(roofs / 8, 0.7, 1);
 }
 const sphere = new THREE.Sphere();
+type Foliage = { mesh: THREE.Mesh; depth: THREE.Mesh };
+
+const programs = new Map<string, number>();
+function programRank(material: THREE.Material) {
+  const { userData } = material;
+  if (userData.programRank === undefined) {
+    const key = `${material.type}/${material.side}/${material.customProgramCacheKey()}`;
+    if (!programs.has(key)) programs.set(key, programs.size);
+    userData.programRank = programs.get(key);
+  }
+  return userData.programRank as number;
+}
 
 export class Painter {
   readonly renderer: THREE.WebGLRenderer;
@@ -300,7 +312,9 @@ export class Painter {
   private shaded = false;
   private aways = new Map<THREE.Mesh, number>();
   private splitPlain = false;
-  private foliage: { mesh: THREE.Mesh; color: THREE.Material; depth: THREE.Material }[] | null = null;
+  private readonly moving: THREE.Object3D[];
+  private readonly foliageDepth = new THREE.Scene();
+  private foliage: Foliage[] | null = null;
   /** How far the nearest train moved since the last frame. */
   readonly carried = new THREE.Vector3();
   readonly costs: ReturnType<typeof createCosts>;
@@ -317,7 +331,11 @@ export class Painter {
     // Draw woods and hillsides from near to far so that nearer surfaces hide the ones behind them.
     this.renderer.setOpaqueSort((a, b) => {
       const late = a.material.userData.late ?? 0;
-      return a.renderOrder - b.renderOrder || late - (b.material.userData.late ?? 0) || (late && this.away(a.object) - this.away(b.object)) || a.material.id - b.material.id || a.id - b.id;
+      return a.renderOrder - b.renderOrder || late - (b.material.userData.late ?? 0)
+        || (late
+          ? this.away(a.object) - this.away(b.object)
+          : programRank(a.material) - programRank(b.material) || Number(a.object instanceof THREE.InstancedMesh) - Number(b.object instanceof THREE.InstancedMesh))
+        || a.material.id - b.material.id || a.id - b.id;
     });
     const target = (more = {}) => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false, ...more });
     this.world = target({ count: 2, depthBuffer: true, depthTexture: new THREE.DepthTexture(1, 1, THREE.FloatType) });
@@ -336,6 +354,8 @@ export class Painter {
     this.sun.layers.enableAll();
     this.sun.shadow.camera.layers.enable(SHADOW_LAYER);
     scene.add(this.sun);
+    this.moving = scene.children.filter((root) => root.matrixWorldAutoUpdate);
+    scene.matrixWorldAutoUpdate = this.foliageDepth.matrixWorldAutoUpdate = false;
 
     const value = <T>(v: T) => ({ value: v });
     view.uDepth.value = this.world.depthTexture;
@@ -498,6 +518,47 @@ export class Painter {
     return away;
   }
 
+  /** Keep the depth draws together, sharing the live geometry and transforms of the leaves. */
+  private gatherFoliage() {
+    const foliage: Foliage[] = [];
+    this.scene.traverse((node) => {
+      if (!(node instanceof THREE.Mesh) || node.layers.mask !== 1) return;
+      const materials = Array.isArray(node.material) ? node.material : [node.material];
+      const material = Array.isArray(node.material) ? undefined : node.material.userData.depth as THREE.Material | undefined;
+      if (material) {
+        const depth = node instanceof THREE.InstancedMesh ? new THREE.InstancedMesh(node.geometry, material, 0) : new THREE.Mesh(node.geometry, material);
+        depth.matrixWorld = node.matrixWorld;
+        depth.renderOrder = node.renderOrder;
+        this.foliageDepth.add(depth);
+        foliage.push({ mesh: node, depth });
+        node.layers.set(FOLIAGE_LAYER);
+        node.renderOrder += 10;
+      } else if (materials.some((m) => m.userData.late || m.transparent)) {
+        node.layers.set(LATE_LAYER);
+        node.renderOrder += 20;
+      }
+    });
+    return foliage;
+  }
+
+  private drawFoliageDepth(eye: THREE.Camera, foliage: Foliage[]) {
+    let leaves = false;
+    for (const { mesh, depth } of foliage) {
+      let shown: THREE.Object3D | null = mesh;
+      while (shown?.visible) shown = shown.parent;
+      depth.visible = shown === null;
+      if (!depth.visible) continue;
+      leaves = true;
+      depth.frustumCulled = mesh.frustumCulled;
+      if (mesh instanceof THREE.InstancedMesh && depth instanceof THREE.InstancedMesh) {
+        depth.instanceMatrix = mesh.instanceMatrix;
+        depth.boundingSphere = mesh.boundingSphere;
+        depth.count = mesh.count;
+      }
+    }
+    if (leaves) this.renderer.render(this.foliageDepth, eye);
+  }
+
   render(eye: THREE.PerspectiveCamera, armsEye: THREE.PerspectiveCamera, velocity: THREE.Vector3, elapsed: number) {
     const { renderer, passes, scene, costs, uniforms: u } = this;
     eye.updateMatrixWorld();
@@ -522,48 +583,24 @@ export class Painter {
     renderer.shadowMap.needsUpdate = this.shaded = !this.shaded;
     shared.uArmsLens.value.copy(armsEye.projectionMatrix);
     if (costs.pass("world")) {
-      if (!this.foliage) {
-        this.foliage = [];
-        scene.traverse((node) => {
-          if (!(node instanceof THREE.Mesh) || node.layers.mask !== 1) return;
-          const mats = Array.isArray(node.material) ? node.material : [node.material];
-          const depth = !Array.isArray(node.material) ? (node.material.userData?.depth as THREE.Material | undefined) : undefined;
-          if (depth) {
-            node.layers.set(FOLIAGE_LAYER);
-            this.foliage!.push({ mesh: node, color: node.material as THREE.Material, depth });
-          } else if (mats.some((m) => m.userData?.late || m.transparent)) {
-            node.layers.set(LATE_LAYER);
-          }
-        });
-      }
-      if (scene.overrideMaterial && !this.splitPlain) {
-        const { mask: worldMask } = eye.layers;
+      for (const root of this.moving) root.updateMatrixWorld(true);
+      this.foliage ??= this.gatherFoliage();
+      const { mask: worldMask } = eye.layers;
+      if (!scene.overrideMaterial || this.splitPlain) this.drawFoliageDepth(eye, this.foliage);
+      if (this.splitPlain) {
+        renderer.render(scene, eye);
+        renderer.shadowMap.needsUpdate = false;
+        eye.layers.set(FOLIAGE_LAYER);
+        renderer.render(scene, eye);
+        eye.layers.set(LATE_LAYER);
+        renderer.render(scene, eye);
+      } else {
         eye.layers.enable(FOLIAGE_LAYER);
         eye.layers.enable(LATE_LAYER);
         renderer.render(scene, eye);
-        eye.layers.mask = worldMask;
-      } else {
-        const { mask: worldMask } = eye.layers;
-        // Let close leaves hide the city before shading it. Their color still goes on after the solids.
-        const leaves = this.foliage.some(({ mesh }) => mesh.visible);
-        if (leaves) {
-          eye.layers.set(FOLIAGE_LAYER);
-          for (const item of this.foliage) item.mesh.material = item.depth;
-          renderer.render(scene, eye);
-          renderer.shadowMap.needsUpdate = false;
-          for (const item of this.foliage) item.mesh.material = item.color;
-          eye.layers.mask = worldMask;
-        }
-        renderer.render(scene, eye);
-        renderer.shadowMap.needsUpdate = false;
-        if (leaves) {
-          eye.layers.set(FOLIAGE_LAYER);
-          renderer.render(scene, eye);
-        }
-        eye.layers.set(LATE_LAYER);
-        renderer.render(scene, eye);
-        eye.layers.mask = worldMask;
       }
+      renderer.shadowMap.needsUpdate = false;
+      eye.layers.mask = worldMask;
     }
 
     const viewProjection = eye.projectionMatrix.clone().multiply(eye.matrixWorldInverse);

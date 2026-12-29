@@ -1054,16 +1054,24 @@ export const gray = { on: false };
 const GRAY = /* glsl */ `
 diffuseColor.rgb = vec3(.2); bumpN = flatN; roughHere = .9; metalHere = glowing = wetHere = 0.; leading = 1.;`;
 
-type Options = { crown?: boolean; sprout?: boolean; cover?: number; held?: boolean; line?: boolean; grain?: number; flaps?: boolean; catch?: boolean; rides?: boolean; own?: boolean; merged?: boolean; dug?: boolean; warm?: boolean; bones?: THREE.DataTexture };
+type Options = { crown?: boolean; sprout?: boolean; cover?: number; held?: boolean; line?: boolean; grain?: number; flaps?: boolean; catch?: boolean; rides?: boolean; own?: boolean; merged?: boolean; dug?: boolean; warm?: boolean; bones?: THREE.DataTexture; frontSide?: boolean; unique?: boolean };
+const paints = new Map<string, THREE.MeshStandardMaterial>();
+
 export function paint(name: string, options: Options = {}) {
+  const { bones, ...flags } = options;
+  const key = options.held || options.unique ? undefined : JSON.stringify([name, gray.on, bones?.id, Object.entries(flags).filter(([, value]) => value).sort()]);
+  const known = key && paints.get(key);
+  if (known) return known;
+
   const surface = SURFACES[(options.held && HELD_NAMES[name]) || name];
   if (!surface) throw new Error(`No surface called ${name}`);
   const { color, map, tile = 1, rough = 0.8, metal = 0, bump = 1, rust = 0, stain = 0, glow = 0, soaked = 0, laid, trodden } = surface;
   const kind = options.sprout && surface.kind === "canopy" ? "leaf" : surface.kind;
-  const side = kind === "slope" || kind === "canopy" ? THREE.FrontSide : THREE.DoubleSide;
+  const side = options.frontSide || kind === "slope" || kind === "canopy" ? THREE.FrontSide : THREE.DoubleSide;
   const prepass = !options.held && !options.own && !options.flaps && !options.bones && !!options.sprout;
   const material = new THREE.MeshStandardMaterial({
     name, color, roughness: rough, metalness: metal, side,
+    ...(options.frontSide && { shadowSide: THREE.DoubleSide }),
     ...(prepass && { depthFunc: THREE.EqualDepth, depthWrite: false }),
   });
   Object.assign(material.defines!, {
@@ -1137,7 +1145,9 @@ export function paint(name: string, options: Options = {}) {
       .replace("#include <lights_fragment_maps>", `${SKY_ON_LEAVES}\n${SKY_SHARE}`)
       .replace("#include <dithering_fragment>", "outData = vec4(oct(inverseTransformDirection(normal, viewMatrix)), wetHere, KIND == 30 ? 1.25 : float(THING));");
   };
-  material.customProgramCacheKey = () => JSON.stringify(material.defines);
+  const programKey = JSON.stringify(material.defines);
+  material.customProgramCacheKey = () => programKey;
+  if (key) paints.set(key, material);
   return material;
 }
 
