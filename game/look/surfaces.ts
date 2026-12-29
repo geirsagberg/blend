@@ -87,7 +87,8 @@ export const COMMON: Record<string, Surface> = {
   tunnel_main: { map: "peeling", tile: 0.9, color: "#6f685a", rough: 0.78, bump: 0.8 },
   tunnel_collar: { map: "paint", tile: 0.5, color: "#6b4c28", rough: 0.6, metal: 0.5, rust: 0.8, stain: 0.7 },
   tunnel_lime: { map: "render", tile: 2.2, color: "#b3ab98", rough: 0.92, stain: 0.6 },
-  sleeper: { map: "wood", tile: 1.1, color: "#4d4238", rough: 0.9, bump: 1.8, stain: 0.3 },
+  /** Each is one plank of the texture, which its model lays along it. `PLANK_TILE` in `models/railway.py` is this `tile`. */
+  sleeper: { map: "wood", tile: 2.3, laid: true, color: "#4d4238", rough: 0.9, bump: 1.8, stain: 0.3 },
   sleeper_iron: { map: "rust", tile: 0.7, color: "#4a392f", rough: 0.75, metal: 0.4 },
   ballast: { map: "render", tile: 0.8, color: "#5d5850", rough: 0.95, kind: "stones" },
   /** The sky at the top of an air shaft. */

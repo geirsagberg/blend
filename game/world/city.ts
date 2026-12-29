@@ -393,6 +393,17 @@ function layOut() {
     if (last) for (const [dx, dz] of [[3.4, 4], [3.8, 5.6], [-3.6, 4.6]]) put("fruit-crates", { x: head.x + dx, y: foot, z: head.z + dz, turn: dx * dz });
   });
   if (blocks.includes(fruitHouse)) gather(-18, 1, -436);
+  /** Bays are straight, so on a bend their rails part on the outside of every joint. A short piece of rail closes each notch. */
+  const closeJoint = (before: RailBay, after: RailBay) => {
+    const [a, b] = [before, after].map(({ at, next }) => reach(at, next, 6));
+    const way = before.next.clone().sub(before.at).normalize();
+    for (const x of [-0.75, 0.75]) {
+      const from = new Vector3(x, 0, -3).applyMatrix4(a);
+      const to = new Vector3(x, 0, 3).applyMatrix4(b);
+      // Each rail already reaches 2 cm past its bay.
+      if (to.clone().sub(from).dot(way) > 0.03) place("rail-length", reach(from, to));
+    }
+  };
   /** The bed of the railway along a row of spots 6 m apart, and what holds it up. */
   const layRails = (track: RailBay[]) => {
     const arched = new Set<number>();
@@ -402,6 +413,9 @@ function layOut() {
     track.forEach(({ at, next, slot, turnout }, i) => {
       if (laid[i]) return;
       const m = reach(at, next, 6);
+      // The line goes all the way round, and the branch's stretches do not.
+      const after = track[i + 1] ?? (track[0].at.distanceTo(next) < 0.1 ? track[0] : undefined);
+      if (!turnout && after && !after.turnout && !laid[(i + 1) % track.length]) closeJoint(track[i], after);
       if (!turnout) place("rail-bay", m);
       place("rail-walk", m);
       if (placeAt(at.x, at.z)?.carries?.(at)) return;

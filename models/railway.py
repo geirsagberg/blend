@@ -6,7 +6,7 @@ import math
 from functools import partial
 import random
 
-from kit import PALETTE, Part, rounded_path
+from kit import PALETTE, Part, rounded_path, swell
 from mathutils import Vector
 from skin import Skin, rounded, row
 from train import lathe, slab
@@ -27,6 +27,25 @@ PALETTE |= {
 }
 
 # ---------------------------------------------------------------- the track
+# Where the planks of the wood texture lie across it, as shares of its width. One is as wide as a sleeper at the `tile` of that surface in `surfaces.ts`.
+PLANKS = [at / 1024 for at in (117, 230, 346, 461, 575, 690, 804, 918)]
+PLANK_TILE = 2.3
+
+
+def timber(part, center, size, rng, grain=1.0):
+    """A box cut from one plank, with the grain along its longest side. `grain` is how much longer it is in the game than here."""
+    long = max(range(3), key=size.__getitem__)
+    plank, start = rng.choice(PLANKS) * PLANK_TILE, rng.random() * PLANK_TILE
+    half = [s / 2 for s in size]
+    corners = [(sx, sy, sz) for sz in (-1, 1) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+    for face in ((3, 2, 1, 0), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)):
+        varies = [a for a in range(3) if len({corners[i][a] for i in face}) > 1]
+        across, along = sorted(varies, key=lambda a: a == long)
+        verts = [tuple(center[a] + corners[i][a] * (half[a] + swell("sleeper")) for a in range(3)) for i in face]
+        uvs = [(plank + corners[i][across] * half[across], start + corners[i][along] * half[along] * grain) for i in face]
+        part.add(verts, [(0, 1, 2, 3)], "sleeper", uvs=uvs)
+
+
 RAIL = [(-0.065, -0.16), (0.065, -0.16), (0.065, -0.148), (0.012, -0.132), (0.01, -0.045), (0.035, -0.032), (0.035, -0.008), (0.022, 0.0), (-0.022, 0.0), (-0.035, -0.008), (-0.035, -0.032), (-0.01, -0.045), (-0.012, -0.132), (-0.065, -0.148)]
 
 
@@ -40,7 +59,7 @@ def track(part, long, count, chair="sleeper_iron"):
     rng = random.Random(count)
     for i in range(count):
         y = -long / 2 + long * (i + 0.5) / count
-        part.box((rng.uniform(-0.03, 0.03), y, -0.25), (2.5, 0.24, 0.17), "sleeper")
+        timber(part, (rng.uniform(-0.03, 0.03), y, -0.25), (2.5, 0.24, 0.17), rng)
         for x in (-0.75, 0.75):
             # Its foot is inside the sleeper, so only five sides count.
             x0, x1, y0, y1, z0, z1 = x - 0.16, x + 0.16, y - 0.08, y + 0.08, -0.17, -0.09
@@ -59,6 +78,13 @@ def open_track(part):
         part.box((x, 0, -0.084), (0.066, 0.6, 0.073), "close_steel")
         for y in (-0.22, -0.09, 0.09, 0.22):
             part.box((x, y, -0.084), (0.1, 0.037, 0.037), "close_steel")
+
+
+def rail_track():
+    """Open track without the bridge under it, for a place that has a bed of its own."""
+    part = Part("rail_track")
+    open_track(part)
+    return part.build()
 
 
 def truss(part, x, s):
@@ -119,7 +145,8 @@ def rail_length(blade=False):
 def rail_timber():
     """A meter of the long timbers under a turnout, lengthwise along +Y."""
     part = Part("rail_timber")
-    part.box((0, 0, 0), (0.24, 1, 0.17), "sleeper")
+    # The game stretches it to about the length of a sleeper.
+    timber(part, (0, 0, 0), (0.24, 1, 0.17), random.Random(3), 2.8)
     return part.build()
 
 
@@ -192,6 +219,26 @@ AROUND = 2 * WALL + math.pi * WIDE
 STONE = 1.92
 RING = 3.0
 """The outline of the opening, for whatever closes around it."""
+# The ballast the line lies on, from wall to wall: how far out from the middle, and how far below the rail head.
+BED = [(-WIDE, -0.3), (-2.25, -0.33), (-1.6, -0.2), (-1.25, -0.17), (1.25, -0.17), (1.6, -0.2), (2.25, -0.33), (WIDE, -0.3)]
+
+
+def bed(half=WIDE):
+    """The section of the ballast, out to `half` from the middle."""
+    def height(x):
+        (a, low), (b, high) = next(pair for pair in zip(BED, BED[1:]) if pair[0][0] <= x <= pair[1][0])
+        return low + (high - low) * (x - a) / (b - a)
+
+    return [(-half, height(-half)), *[point for point in BED if -half < point[0] < half], (half, height(half))]
+
+
+def ballast(part, *rows):
+    """A sheet of ballast through sections along the line, each a distance and its section."""
+    n = len(rows[0][1])
+    verts = [(x, y, z) for y, section in rows for x, z in section]
+    part.add(verts, [(k * n + i, k * n + i + 1, k * n + n + i + 1, k * n + n + i) for k in range(len(rows) - 1) for i in range(n - 1)], "ballast", False)
+
+
 BORE = [(-WIDE, FOOT)] + [(-WIDE * math.cos(math.pi * i / 20), SPRING + WIDE * math.sin(math.pi * i / 20)) for i in range(21)] + [(WIDE, FOOT)]
 
 
@@ -230,9 +277,7 @@ def floor(part):
     """Ballast between the feet of the walls, the track, a walk for the men who look after it, and what runs along the walls."""
     track(part, RING, 5)
     half = RING / 2 + 0.02
-    shape = [(-WIDE, -0.3), (-2.2, -0.34), (-1.6, -0.2), (-1.25, -0.17), (1.25, -0.17), (1.6, -0.2), (2.3, -0.3)]
-    verts = [(x, y * 1.12, z) for x, z in shape for y in (-half, half)]
-    part.add(verts, [(i * 2, i * 2 + 2, i * 2 + 3, i * 2 + 1) for i in range(len(shape) - 1)], "ballast", False)
+    ballast(part, (-half * 1.12, bed()), (half * 1.12, bed()))
     slab(part, (2.85, 0, 0.1), (1.34, RING + 0.02, 0.9), "tunnel_walk", 0.035)
     slab(part, (2.25, 0, 0.53), (0.24, RING + 0.02, 0.1), "tunnel_block", 0.03)
 
@@ -294,7 +339,7 @@ def niche():
             slab(part, (0, 0, 0), (0.12, 0.26 + 0.1 * (k % 2), 0.28), "tunnel_block", 0.02)
     part.at()
     laps(part)
-    slab(part, (WIDE + 0.5, 0, 0.98), (0.4, 1.4, 0.06), "sleeper", 0.015)
+    timber(part, (WIDE + 0.5, 0, 0.98), (0.4, 1.4, 0.06), random.Random(5))
     slab(part, (WIDE + 0.68, 0.32, 1.75), (0.14, 0.26, 0.4), "coach_dark", 0.03)
     lathe(part, (WIDE + 0.6, 0.32, 1.86), (-1, 0, 0), [(0, 0.07), (0.03, 0.065), (0.03, 0)], "brass", 12)
     floor(part)
@@ -489,13 +534,14 @@ def mouth():
         for z in (1.6, 4.6, 7.6):
             lathe(part, (s * 4.35, 0.62, z), (0, 0, 1), [(-0.05, 0.07), (-0.05, 0.09), (0.05, 0.09), (0.05, 0.07)], "sleeper_iron", 8, False)
     # The abutment: ballast between two copings on a stone bed, as far out as the land is cut away.
-    part.add([(-3.5, 0.5, -0.34), (3.5, 0.5, -0.34), (3.5, 9.1, -0.34), (-3.5, 9.1, -0.34)], [(0, 1, 2, 3)], "ballast", False)
+    # It carries on from where the ballast of the last ring ends, and runs out flat.
+    ballast(part, (0.2, bed()), (8.1, bed()), (9.1, [(x, FOOT) for x, _ in bed()]))
     for s in (-1, 1):
         part.add([(s * 3.8, 0.5, -5), (s * 3.8, 9.3, -5), (s * 3.8, 9.3, -0.4), (s * 3.8, 0.5, -0.4)], [(0, 1, 2, 3)[::s]], "tunnel_stone", False, [(0, 0), (8.8, 0), (8.8, 4.6), (0, 4.6)])
         for k in range(5):
             slab(part, (s * 3.68, 1.4 + 1.76 * k, -0.3), (0.5, 1.74, 0.28), "tunnel_block", 0.035)
     part.add([(-3.8, 9.3, -5), (3.8, 9.3, -5), (3.8, 9.3, -0.4), (-3.8, 9.3, -0.4)], [(0, 1, 2, 3)[::-1]], "tunnel_stone", False, [(0, 0), (7.6, 0), (7.6, 4.6), (0, 4.6)])
-    slab(part, (0, 9.2, -0.42), (6.9, 0.4, 0.28), "tunnel_block", 0.035)
+    slab(part, (0, 9.2, -0.48), (6.9, 0.4, 0.28), "tunnel_block", 0.035)
     return part.build()
 
 
@@ -513,6 +559,7 @@ def vent():
 
 MODELS = {
     "rail-bay": rail_bay,
+    "rail-track": rail_track,
     "rail-walk": rail_walk,
     "rail-signal": rail_signal,
     "rail-foot": rail_foot,
