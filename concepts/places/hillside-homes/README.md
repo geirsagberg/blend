@@ -14,8 +14,10 @@ The homes by the stair are built one by one. Those further along are put togethe
 
 ## Views at sunset
 
-- [Across the roofs](wide.webp) from (140.4, 16.8, −28.6), yaw −0.39, pitch −0.12.
-- [Top landing](eye.webp) from (153.6, 17.4, −35.8), yaw −0.32, pitch −0.14.
+- [Across the roofs](wide.webp) from (140.4, 16.8, −28.6), yaw −0.39, pitch −0.12. [Reference](reference/wide.webp).
+- [Top landing](eye.webp) from (153.6, 17.4, −35.8), yaw −0.32, pitch −0.14. [Reference](reference/eye.webp).
+
+The concept paintings set the look. The references are painted over the game from the same spots, for building.
 
 ## Build in metres
 

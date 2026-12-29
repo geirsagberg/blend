@@ -4,7 +4,7 @@ What is in progress and what comes next. Check Git and the running threads befor
 
 ## In progress
 
-- **Repaint the city**, one place at a time, with Geir's sign-off on each. Next is the place whose painting falls furthest below Hillside Homes. Choose it from a sheet of all paintings side by side, which Geir looks at once. Follow [the method](art-generation.md#repainting-a-place-so-that-it-fits-the-game), and correct the geometry in the game too.
+- **Raise the game towards its paintings**, the widest gap first, with Geir's sign-off on each place. Choose it from a sheet of every view beside its concept painting. When a view needs a concrete target, [paint a reference](art-generation.md#painting-a-reference-from-the-game) from its gray capture.
 
 ## Next
 
