@@ -23,7 +23,7 @@ In this order: waiting reports, the item in progress in open work, then its next
 
 - Run `~/.agents/skills/usage-budget/budget.ts` and give each builder the account of its provider with the most usage left.
 - One brief per builder, each in its own worktree and branch, two or three at a time.
-- The builder commits its own work and pushes the branch. It makes the review material: a short clip with sound, the beside pictures and close stills, and frame times only for a change that can cost them (see [Timings and the bake](../../../concepts/agent-work.md#timings-and-the-bake)), saved under `~/Movies/Blend/<date>-<subject>/`.
+- The builder commits its own work and pushes the branch. It makes the review material: a short clip with sound, the beside pictures and close stills, saved under `~/Movies/Blend/<date>-<subject>/`.
 
 ## 4. Review
 
@@ -41,7 +41,7 @@ The step is done when the run succeeds.
 
 ## 6. Clean up
 
-- Once per session, at its end or sooner when a view nears 16 ms: bake `models/visibility.bin` on main with `bun run visibility`, time the places the session's merges touched, then commit and publish the bake as in step 5. See [Timings and the bake](../../../concepts/agent-work.md#timings-and-the-bake).
+- List each merged change that may cost frame time or changed the scenery under "Waiting for timing and a bake" in open work. Nobody times or bakes before [it is time](../../../concepts/performance.md#when-to-time-and-bake).
 - Update open work: remove what is done, note the next widest gaps and log your choices.
 - Move captures worth keeping from `/tmp` and scratch folders into `~/Movies/Blend/<date>-<subject>/`. Never overwrite a file there.
 - Remove the builder's worktree after looking for ignored files worth keeping, and keep its branch.

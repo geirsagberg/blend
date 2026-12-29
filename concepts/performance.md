@@ -2,6 +2,16 @@
 
 [Frame costs](../README.md#frame-costs) explains the profile and its numbers. This is how to tell a real gain from noise, and what has been tried.
 
+## When to time and bake
+
+Timings and the visibility bake hold the graphics card, and the bake holds the whole machine for minutes. So they wait until work has settled.
+
+- **Other work doesn't time or bake.** A builder whose change may cost frame time (wide geometry, shaders, lights, post-processing or particles) or changes the scenery says so in its report. The lead lists it in [open work](open-work.md) under "Waiting for timing and a bake".
+- **One dedicated thread catches up** once several merges have settled: it bakes `models/visibility.bin` on main with `bun run visibility --settled`, times the places on the list, fixes or sends back any view over 16 ms, and clears the list.
+- **Any thread may run a pure timing check** at any time, under the capture lock.
+
+Until the bake, the game draws everything where the scenery changed. That costs about 1 ms on the median view and up to 3.2 ms at the station platform, so a branch or main without the bake reads that much high.
+
 ## Compare two versions
 
 1. **Know the noise.** Time the same code three or four times in every view you will judge by. Most views stay within 0.1 ms. Hillside Homes jumps between about 12.0 and 12.4 ms on its own.

@@ -49,15 +49,6 @@ Whoever builds doesn’t review. Set the reasoning level each time, since Astra 
 - Never tell the reviewer an earlier score or the one you hope for.
 - After fixes, check only what failed. Speed work and refactors get a picture comparison and a timing instead.
 
-## Timings and the bake
-
-Captures, timings and the visibility bake share the Mac mini, and the bake takes it whole for minutes. Use them sparingly.
-
-- **A builder times only a change that can cost frame time:** wide geometry, shaders, lights, post-processing or particles. Sound, docs, holds, small props and logic go out untimed.
-- **One alternating round:** old, new, under the capture lock, on the views the change touches and the slowest view of its place. Performance work follows [the performance guide](performance.md) instead.
-- **Builders don't bake** `models/visibility.bin`. Without the bake a branch draws everything, so its frame times read up to 3 ms high against main. Say so beside the numbers.
-- **The lead bakes once per session,** on main, at its end or sooner when a view nears 16 ms, then times the places the session's merges touched. A view over budget sends its change back to the builder. Until the bake, the published game draws everything, which costs about 1 ms on the median view.
-
 ## Clips
 
 Copy finished clips to `~/Movies/Blend` on the Mac mini at full quality, named with the date and the subject. Never overwrite one that is published.

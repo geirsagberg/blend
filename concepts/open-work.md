@@ -20,6 +20,10 @@ Geir's reports from the game always come first.
 
 Then the worst flaw in [the quality table](quality.md), everywhere it occurs.
 
+## Waiting for timing and a bake
+
+Merged changes that may cost frame time or changed the scenery, for the thread that catches up ([when to time and bake](performance.md#when-to-time-and-bake)).
+
 ## Choices to look at
 
 Choices the lead made without Geir: one line each, with the reason and the commit. Geir removes a line when he has looked at it.
