@@ -1,7 +1,7 @@
 // Through the lane and around the light well, up the keepers' tower, and down through the open middle of the chandelier to the street.
 import type { Tour } from "../../capture/tours";
 import { type Leg, follow } from "../../capture/tours/legs";
-import type { Player } from "../../movement/player";
+import { FEEL, type Player } from "../../movement/player";
 import { GROUND } from "../../world/level";
 import { GIRDER, TOWER, WALKWAY } from "./court";
 import { CROWN, DECK } from "./kit";
@@ -22,26 +22,33 @@ export const upTheTower: Leg[] = [
 ];
 
 const ring = (i: number, seaward: number): Spot => [WELL.x, RINGS[i] - 0.3, WELL.z - seaward * RING];
+/** Whether Pim comes down on the square under the well if they let go now. */
+const fallsOnSquare = ({ position, velocity }: Player) => {
+  const falls = (velocity.y + Math.sqrt(velocity.y ** 2 + 2 * FEEL.gravity * (position.y - GROUND))) / FEEL.gravity;
+  return Math.max(Math.abs(position.x + velocity.x * falls - WELL.x), Math.abs(position.z + velocity.z * falls - WELL.z)) < 5;
+};
 /** From the walkway to the floor of the street. Pim turns to the gap in the railing, steps off, and swings from the two lower ring beams, where the line stays under the hall. */
 export const downTheWell: Leg[] = [
-  ...run([[-GIRDER.x, WALKWAY, WELL.z]], 0.5),
+  ...run([[-GIRDER.x, WALKWAY, WELL.z - 1.7]], 0.5),
   { look: [0, 50, WELL.z], run: false, until: (_, since) => since > 1 },
-  { look: [0, 50, WELL.z], until: (p) => p.position.x > -GIRDER.x + 0.6 },
+  { look: [0, 50, WELL.z], until: (p) => !p.grounded },
+  // Out of reach of the edge, Pim pulls back, so that they fall down the middle of the well.
+  { look: [20, 40, WELL.z], run: false, until: (p) => p.position.y < WALKWAY - 3 },
+  { look: [20, 40, WELL.z], back: true, until: (p) => p.velocity.x < 0.5 },
   { look: ring(1, 1), run: false, until: (p) => p.position.y < CATCH[0] },
   { look: ring(1, 1), run: false, hook: true, until: (p) => !!p.rope?.taut && p.velocity.z > 2 },
   // On the way back in, Pim already looks across at the next ring.
-  { look: ring(2, -1), run: false, hook: true, until: (p) => p.position.z > WELL.z - 8 },
+  { look: ring(2, -1), run: false, hook: true, until: (p) => p.position.z > WELL.z - 12 },
   { look: ring(2, -1), run: false, until: (p) => p.position.y < CATCH[1] },
   { look: ring(2, -1), run: false, hook: true, until: (p) => !!p.rope?.taut && p.velocity.z < 0 },
-  // They let go on the way back in once more, and drop onto the square under the well.
-  { look: [0, GROUND, WELL.z], run: false, hook: true, until: (p) => p.velocity.z < -6 },
+  { look: [0, GROUND, WELL.z], run: false, hook: true, until: fallsOnSquare },
   { look: [0, GROUND, WELL.z - 12], run: false, until: () => false },
 ];
 /** How far down Pim is when they throw the line at each ring. */
-const CATCH = [17, 10];
+const CATCH = [16, 10];
 
 export const firstDeckTour: Tour = {
-  start: [0, DECK, 30], length: 27,
+  start: [0, DECK, 30], length: 30,
   createBot: () => follow([
     { look: [0, DECK + 1.6, 0], until: (p) => p.position.z < 4.8 },
     { look: [2, DECK + 1.6, 0], jump: true, until: (p) => p.position.z < 2 },
