@@ -1,7 +1,9 @@
 // Fewer triangles where nobody can tell. A model keeps its corners, and from further away it is drawn with a shorter list of triangles between them.
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { glows } from "../look/surfaces";
 import { bakedIndices } from "./model-detail";
+import type { Near } from "./visibility";
 
 /** From how many meters away the shape may be off by how much. On a screen 900 pixels high that is half a pixel up close and about two pixels far away. */
 const LEVELS = [
@@ -13,6 +15,8 @@ const LEVELS = [
   { from: 340, off: 1 },
   { from: 600, off: 2 },
 ];
+/** This many times its own length away, a thing is less than three pixels long. */
+const GONE = 200;
 /** A shadow is blurred by more than this. */
 const SHADOW_OFF = 1 / 8;
 /** Rounds to half-power-of-two steps so copies of similar sizes share lists without halving `off` unnecessarily. */
@@ -57,24 +61,37 @@ function simpler(geometry: THREE.BufferGeometry, off: number, indices: typeof ba
   return out;
 }
 
+const extent = new THREE.Vector3();
+/** How long the largest piece of a shape is, from corner to corner. */
+function longest(geometry: THREE.BufferGeometry) {
+  let most = 0;
+  for (const { source, matrix } of merged.get(geometry) ?? [{ source: geometry, matrix: new THREE.Matrix4() }]) {
+    if (!source.boundingBox) source.computeBoundingBox();
+    most = Math.max(most, source.boundingBox!.getSize(extent).length() * matrix.getMaxScaleOnAxis());
+  }
+  return most;
+}
+
 const box = new THREE.Box3();
 const matrix = new THREE.Matrix4();
 /** How far off to stand to see each version of everything. */
 export const REACHES = [0, ...LEVELS.map(({ from }) => from)];
-/** Gives a still mesh its levels of detail. */
+/** Gives a still mesh its levels of detail, and leaves it out from where all its pieces are too small to see. */
 export function detailOf(mesh: THREE.Mesh, indices = bakedIndices) {
   const { geometry } = mesh;
   geometry.computeBoundingBox();
   geometry.computeBoundingSphere();
   const room = geometry.boundingBox!.clone();
-  let scale = 1;
+  let scale = 1, largest = 1;
   if (mesh instanceof THREE.InstancedMesh) {
     room.makeEmpty();
-    scale = 0;
+    scale = largest = 0;
     for (let i = 0; i < mesh.count; i++) {
       mesh.getMatrixAt(i, matrix);
       room.union(box.copy(geometry.boundingBox!).applyMatrix4(matrix));
-      scale += matrix.getMaxScaleOnAxis();
+      const own = matrix.getMaxScaleOnAxis();
+      scale += own;
+      largest = Math.max(largest, own);
     }
     scale /= Math.max(1, mesh.count);
   }
@@ -83,6 +100,8 @@ export function detailOf(mesh: THREE.Mesh, indices = bakedIndices) {
   const further = mesh.castShadow
     ? LEVELS.filter(({ off }) => off > SHADOW_OFF).map(({ from, off }) => level(from, off))
     : LEVELS.map(({ from, off }) => level(from, off));
+  // Lights show from further away than their size does.
+  if (!mesh.castShadow && !glows((mesh.material as THREE.Material).name)) mesh.userData.near = { within: longest(geometry) * largest * GONE, around: [room] } satisfies Near;
   return { mesh, room, levels: [near, ...further].reverse() };
 }
 
@@ -91,6 +110,8 @@ export function detailsAt(all: ReturnType<typeof detailOf>[]) {
     for (const { mesh, room, levels } of all) {
       const away = typeof from === "number" ? from : room.distanceToPoint(from);
       mesh.geometry = levels.find((level) => away >= level.from)!.geometry;
+      const near: Near | undefined = mesh.userData.near;
+      if (near) mesh.visible = away < near.within;
     }
   };
 }

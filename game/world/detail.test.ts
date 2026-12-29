@@ -37,6 +37,20 @@ test("a merged mesh is as simple from afar as its pieces are", () => {
   expect(seen(pair, 300)).toBe(seen(source, 300) * 2);
 });
 
+test("a thing is left out once it is less than three pixels long, unless it glows", () => {
+  const pair = (surface: string) => {
+    const source = new THREE.BoxGeometry(1, 0.1, 0.1);
+    const mesh = new THREE.Mesh(merge([0, 80].map((x) => ({ source, matrix: new THREE.Matrix4(), moved: source.clone().translate(x, 0, 0) }))), Object.assign(new THREE.MeshBasicMaterial(), { name: surface }));
+    const update = detailed([mesh]);
+    return [190, 220].map((away) => {
+      update(new THREE.Vector3(0, 0, away));
+      return mesh.visible;
+    });
+  };
+  expect(pair("iron")).toEqual([true, false]);
+  expect(pair("lamp")).toEqual([true, true]);
+});
+
 test("a packed model reads the same triangles as the detail build", async () => {
   const source = await Bun.file(new URL("../../models/hill-oak-0.glb", import.meta.url)).arrayBuffer();
   const trunkOf = async (bytes: ArrayBuffer) => {
