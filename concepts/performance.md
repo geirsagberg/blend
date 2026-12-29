@@ -156,6 +156,56 @@ Three alternating pairs also measured from the first model request to the last m
 
 Local startup spends more time building and warming the complete scene than waiting for files at the end. Measure on a slower connection before changing how the city arrives during play.
 
+### Halving startup on local HTTP and GitHub Pages
+
+At `4db6fc7` on the M4 Mac mini at 1600×900, three alternating pairs of cold Chromium loads of `bun run build` (`dist/`) were measured over local HTTP, over a throttled GitHub Pages stand-in (50 Mbps down, 25 ms RTT, gzip on text/JS/HTML/JSON — chosen to match typical home broadband to Fastly/GitHub Pages CDN), and over a LAN / Wi-Fi stand-in (150 Mbps down, 4 ms RTT, two pairs).
+
+| Startup step (median s) | Local old | Local new | GH Pages old (50 Mbps / 25 ms) | GH Pages new (50 Mbps / 25 ms) |
+| --- | ---: | ---: | ---: | ---: |
+| Navigation (`index.html` + JS) | 0.024 | 0.022 | 0.155 | 0.150 |
+| City layout (`boot`) | 1.103 | 0.660 | 1.086 | 0.674 |
+| Wear and city lighting (`wear`) | 0.190 | 0.106 | 0.189 | 0.115 |
+| People (`people`, overlapped) | 0.135 | 0.000 | 1.558 | 0.000 |
+| Sea survey, waves, currents, clouds (`sea`) | 0.621 | 0.118 | 0.606 | 0.098 |
+| Hills (`hills`) | 0.172 | 0.136 | 0.162 | 0.092 |
+| Built boxes, shadows, marks (`boxes`) | 0.492 | 0.137 | 0.492 | 0.039 |
+| Model fetch & parse wait (`models`) | 0.293 | 0.143 | 6.499 | 5.326 |
+| Placement & merge (`placement`) | 0.402 | 0.287 | 0.411 | 0.163 |
+| Model detail lists (`detail`) | 0.440 | 0.243 | 0.415 | 0.111 |
+| Houses (`houses`) | 0.606 | 0.216 | 1.239 | 0.215 |
+| Trains, birds, floats | 0.029 | 0.018 | 1.115 | 0.018 |
+| Places (`places`) | 0.546 | 0.346 | 2.950 | 0.381 |
+| Plants (`plants`, deferred) | 0.043 | 0.000 | 0.497 | 0.000 |
+| Remaining texture wait (`textures`) | 0.042 | 0.000 | 0.126 | 0.140 |
+| Sky lighting (`skies`) | 0.109 | 0.019 | 0.106 | 0.021 |
+| Roof and floor heights (`heights`) | 0.167 | 0.152 | 0.164 | 0.153 |
+| Shader compile (`shaders`) | 0.871 | 0.741 | 0.789 | 0.755 |
+| Warmup (`warmup`) | 1.679 | 0.380 | 1.676 | 0.386 |
+| Controls, resize and first frame | 0.367 | 0.095 | 0.342 | 0.096 |
+| **Navigation to first game frame** | **8.29** | **3.77 (-54.5%)** | **20.54** | **8.94 (-56.5%)** |
+| Longest main-thread task | 1.10 | 0.66 | 1.09 | 0.67 |
+| Requests before playable | 596 | 15 | 596 | 13 |
+| Transfer before playable (MB) | 91.52 | 52.32 | 90.34 | 46.91 |
+| Shader programs linked | 299 | 263 | 299 | 263 |
+
+On the LAN / Wi-Fi stand-in (150 Mbps, 4 ms RTT), median cold load fell from **11.50 s** to **4.72 s (-58.9%)** across two alternating pairs (`dist/`). On `bun run play` (`game/serve.ts`, where Geir plays over LAN during development), models are still served unpacked and uncompressed (~161 MB across 500+ requests) for instant dev reload, so file transfer still dominates there; serving `dist/` gets the full transfer and request-count cut.
+
+What saved the time:
+- **Warmup (-1.30 s local, -1.29 s GH Pages):** `warmUp()` previously rendered all 8 `REACHES` LOD levels including 2048×2048 shadow maps and planar mirrors on every pass; passes 2–8 linked zero new shaders. One 1×1 pass skipping the throwaway shadow map and mirrors uploads every buffer, texture and Metal PSO, and frame 1 immediately renders the real shadow map and mirrors.
+- **Gzipped model packs, AVIF texture packs and boot-time prefetch (-6.9 s on GH Pages, -0.45 s local):** `bake-detail.ts` packs startup Meshopt GLBs (with raw detail chunks instead of 300+ separate nested gzip streams) into 6 size-balanced gzipped streams (`pack-0..5.bin`, 33.2 MB total vs 78.5 MB loose Meshopt GLBs, since GitHub Pages does not gzip `.glb` files) and packs AVIF textures into `textures/pack-0..1.bin` (8.2 MB, pre-decoded with `createImageBitmap`). `boot.ts` starts fetching packs and binary tables immediately before importing `main.ts`, overlapping transfer and decode with layout and world building. Gated by `--define __PACKED__=true` in `bun run build`, so `bun run play` and `bun run capture` fall back cleanly to loose files with zero 404s.
+- **Baked sea fields & fast clouds (-0.50 s):** `bake-detail.ts` writes `sea.bin` (902 kB gzipped, lossless byte-shuffled `chart`/`waves`/`drift`/`breaks`), and `clouds()` uses flat typed-array octaves (186 ms to 19 ms, bit-exact). `estuary.ts` also uses typed arrays for live fallback in `bun run play`.
+- **City layout, wear, geometry builders and places (-1.65 s local):** O(N) `trim` in `city.ts`, spatial grids in `houses.ts`/`spans.ts`/`yards.ts`/`wear.ts`, zero-allocation typed-array builders (`boxesGeometry`, `boxesShadowGeometry` with normals preserved for `normalBias`, `marksGeometry`, `stones.ts`, `houses.draw.ts`, `mergePieces` + lazy `detailOf` in `detail.ts`), early overlapped `drawPeople()`, and faster `hills.draw.ts`/`harbor`/`weir`/`orchards` builders.
+- **Lazy sky PMREMs, parallel foliage-depth compile, non-blocking shore audio (-0.49 s local):** `Painter.prepare()` builds only the initial weather's PMREM at startup (28 → 3 links, 109 ms → 19 ms) and builds other weathers lazily on demand; `compile()` gathers foliage first and compiles `[scene, air, foliageDepth]` in parallel; `loadShore()` no longer blocks startup or first frame.
+- **Deferred invisible assets (3.5 MB in `pack-later.bin`):** `drawPlants()` (`hill-*-near.glb`, `undergrowth`, `shale`, `rosette`, `turf` — closest is 46 m / 130 m from start vs 41 m / 17 m draw cutoff) and far named people (`oma` 288 m, `ama` 474 m, `halibut` 482 m — culled beyond 110 m) stream in immediately after frame 1. `game.settled` awaits them in `capture/page.ts`.
+
+Tried and dropped:
+- **Clamping `drawRange` to 3 indices and `InstancedMesh.count` to 1 during `warmUp()`:** Only saved ~13 ms (the remaining ~0.38 s in `warmUp()` is Metal PSO finalization and buffer/texture upload, not vertex shading) and corrupted the weir spray `InstancedMesh` (causing 72,584 differing pixels in `weir-crest`). Dropped.
+- **8-vertex position-only `boxesShadowGeometry()` without normals:** Saved a few milliseconds, but `Painter` uses `sun.shadow.normalBias = 0.35`, shifting box shadows by up to 35 cm without vertex normals. Reverted to 24-vertex boxes with normals (still skipping UVs).
+- **Batching 400 `sheet.ellipse(..., 0, 7)` calls into one `fill()` in `orchards/draw.ts`:** Changed Skia's canvas winding/overlap on `orchards-eye` (2,594 pixels > 4/255). Reverted.
+- **Deferring `train-*` models or splitting `sky-*.avif`:** A moving train starts 16 m from `START_POSITION`, so trains cannot be deferred; all 7 `sky-*.avif` textures total 0.52 MB, too small to warrant a second texture waterfall.
+
+Quality check (`bun run capture --place all`, 32 views at 1600×900): 5/32 views matched byte-for-byte, 611 pixels across all 46M pixels (0.0013%) differed by more than 4/255 (sub-pixel shadow/reflection/water glint rounding), all live frame times stayed within noise of `main` (max 15.2 ms vs 15.5 ms), and `hashes.json` (513 models) and the stale-scenery warning matched `main`.
+
 ## How fast the tests run
 
 On the M4 Mac mini, `bun run check` takes about 14 s and `bun run sweeps` about 18 s. Tried for the check:

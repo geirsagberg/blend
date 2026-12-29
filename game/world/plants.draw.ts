@@ -243,13 +243,16 @@ export async function drawPlants(world: THREE.Scene) {
   const turf = await lay("turf", "turf", "turf", TURF_REACH);
   const center = new THREE.Vector3(Infinity, 0, 0);
   world.add(group);
-  return (camera: THREE.Camera) => {
-    const moved = center.distanceToSquared(camera.position) >= 16;
-    if (moved) center.copy(camera.position);
-    frustum.setFromProjectionMatrix(lens.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-    for (const update of stands) update(camera.position, moved);
-    const seen = cover(camera.position).filter(({ room }) => frustum.intersectsSphere(room));
-    for (const update of low) update(seen);
-    turf(seen.filter(({ room }) => room.center.distanceTo(camera.position) - room.radius < TURF_REACH));
+  return {
+    group,
+    update(camera: THREE.Camera) {
+      const moved = center.distanceToSquared(camera.position) >= 16;
+      if (moved) center.copy(camera.position);
+      frustum.setFromProjectionMatrix(lens.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+      for (const update of stands) update(camera.position, moved);
+      const seen = cover(camera.position).filter(({ room }) => frustum.intersectsSphere(room));
+      for (const update of low) update(seen);
+      turf(seen.filter(({ room }) => room.center.distanceTo(camera.position) - room.radius < TURF_REACH));
+    },
   };
 }

@@ -24,16 +24,7 @@ const TIP = [-880, -830];
 export const LAND = { out: 400, up: 400, down: -900 };
 
 const rough = (x: number, z: number) => noise(x, z) * 0.55 + noise(x * 2.1 + 7, z * 2.1) * 0.29 + noise(x * 4.3 + 19, z * 4.3) * 0.16;
-/** The nearest place, and how far away it is. */
-function nearestPlace(x: number, z: number) {
-  let [nearest, away]: [Place | undefined, number] = [undefined, 1000];
-  for (const place of PLACES) {
-    const { area: [x0, x1, z0, z1] } = place;
-    const distance = Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1));
-    if (distance < away) [nearest, away] = [place, distance];
-  }
-  return { nearest, away };
-}
+const PLACE_LIMIT2 = (REACH + 26) * (REACH + 26);
 
 /** Where the hill breaks off into bare rock, from 0 to 1. */
 function bare(x: number, z: number) {
@@ -67,14 +58,25 @@ export function groundAt(x: number, z: number) {
   y += smoothstep(u, 0, 20) * 3.4 * (rough(x / 13, z / 13) - 0.5);
   if (u < 0) y = Math.max(-60, plain(out) + u * 2);
   if (z > HEAD - 40) y = -lower(-y, -Math.min(75, GROUND - 1 + 0.55 * (z - HEAD) + 14 * (noise(x / 40, z / 40) - 0.5)), 14);
-  const { nearest, away } = nearestPlace(x, z);
-  const wild = smoothstep(away, REACH, REACH + 26);
-  return shapedLand(x, z, wild < 1 ? lerp(nearest?.ground?.(x, z) ?? plain(out), y, wild) : y);
+  let nearest: Place | undefined;
+  let best2 = PLACE_LIMIT2;
+  for (let i = 0; i < PLACES.length; i++) {
+    const place = PLACES[i];
+    const [x0, x1, z0, z1] = place.area;
+    const dx = x < x0 ? x0 - x : x > x1 ? x - x1 : 0;
+    const dz = z < z0 ? z0 - z : z > z1 ? z - z1 : 0;
+    const d2 = dx * dx + dz * dz;
+    if (d2 < best2) { best2 = d2; nearest = place; }
+  }
+  if (nearest !== undefined) {
+    const wild = smoothstep(Math.sqrt(best2), REACH, REACH + 26);
+    if (wild < 1) y = lerp(nearest.ground?.(x, z) ?? plain(out), y, wild);
+  }
+  return shapedLand(x, z, y);
 }
 
 /** How thick the woods stand, from 0 to 1. They fill the gullies and cover the crest. */
-export function woodsAt(x: number, z: number) {
-  const y = groundAt(x, z);
+export function woodsAt(x: number, z: number, y = groundAt(x, z)) {
   if (y < (z < QUAY ? WATER + 3 : GROUND + 1)) return 0;
   return smoothstep(rough(z / 44 + 5, x / 44) + 0.26 * smoothstep(y, 30, 65) - 0.1 * bare(x, z), 0.27, 0.41);
 }

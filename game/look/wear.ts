@@ -201,12 +201,46 @@ export function buildWear({ solid, marks, spots, vents, rounds, treads, hollows 
     ...[...spots].filter(([name]) => /^market-street-(booth|counter|fruit|grocer)|^door-bay/.test(name)).flatMap(([, places]) => places),
   ].map((place) => new Vector3(0, 0, 2.2).applyMatrix4(place)).filter(({ y }) => y < STREET + 1);
   const walls = [...route, ...solid].filter(({ center, half, surface }) => center.y - half.y < STREET + 1 && center.y + half.y > GROUND + .6 && !SURFACES[surface]?.trodden && surface !== "rock" && surface !== "sand" && surface !== "hillside");
+  const WCELL = 16;
+  const wkey = (ix: number, iz: number) => ix + 4096 * iz;
+  const wallGrid = new Map<number, typeof walls>();
+  for (let i = 0; i < walls.length; i++) {
+    const wBox = walls[i];
+    const x0 = Math.floor((wBox.center.x - wBox.half.x - 1) / WCELL), x1 = Math.floor((wBox.center.x + wBox.half.x + 1) / WCELL);
+    const z0 = Math.floor((wBox.center.z - wBox.half.z - 1) / WCELL), z1 = Math.floor((wBox.center.z + wBox.half.z + 1) / WCELL);
+    for (let iz = z0; iz <= z1; iz++) for (let ix = x0; ix <= x1; ix++) {
+      const k = wkey(ix, iz);
+      let list = wallGrid.get(k);
+      if (!list) wallGrid.set(k, (list = []));
+      list.push(wBox);
+    }
+  }
+  const seenWall = new Set<typeof walls[number]>();
   const open = (a: Vector3, b: Vector3) => {
     const steps = Math.ceil(a.distanceTo(b));
-    const near = walls.filter(({ center, half }) => center.x + half.x > Math.min(a.x, b.x) - 1 && center.x - half.x < Math.max(a.x, b.x) + 1 && center.z + half.z > Math.min(a.z, b.z) - 1 && center.z - half.z < Math.max(a.z, b.z) + 1 && center.y + half.y > a.y + .5 && center.y - half.y < a.y + 1.5);
+    const minX = Math.min(a.x, b.x) - 1, maxX = Math.max(a.x, b.x) + 1;
+    const minZ = Math.min(a.z, b.z) - 1, maxZ = Math.max(a.z, b.z) + 1;
+    const near: typeof walls = [];
+    seenWall.clear();
+    for (let iz = Math.floor(minZ / WCELL); iz <= Math.floor(maxZ / WCELL); iz++)
+      for (let ix = Math.floor(minX / WCELL); ix <= Math.floor(maxX / WCELL); ix++) {
+        const list = wallGrid.get(wkey(ix, iz));
+        if (!list) continue;
+        for (let j = 0; j < list.length; j++) {
+          const wb = list[j];
+          if (wb.center.x + wb.half.x > minX && wb.center.x - wb.half.x < maxX && wb.center.z + wb.half.z > minZ && wb.center.z - wb.half.z < maxZ && wb.center.y + wb.half.y > a.y + .5 && wb.center.y - wb.half.y < a.y + 1.5 && !seenWall.has(wb)) {
+            seenWall.add(wb);
+            near.push(wb);
+          }
+        }
+      }
     for (let i = 1; i < steps; i++) {
-      const p = a.clone().lerp(b, i / steps);
-      if (near.some(({ center, half }) => Math.abs(p.x - center.x) < half.x + .4 && Math.abs(p.z - center.z) < half.z + .4)) return false;
+      const t = i / steps;
+      const px = a.x + (b.x - a.x) * t, pz = a.z + (b.z - a.z) * t;
+      for (let j = 0; j < near.length; j++) {
+        const wb = near[j];
+        if (Math.abs(px - wb.center.x) < wb.half.x + .4 && Math.abs(pz - wb.center.z) < wb.half.z + .4) return false;
+      }
     }
     return true;
   };

@@ -5,27 +5,58 @@ import { WATER, bearing, shaft } from "../world/level";
 /** Noise in a box that repeats, in two channels. Reading it is much faster than working it out for every step through the mist. */
 export function clouds() {
   const size = 64;
-  const data = new Uint8Array(size ** 3 * 2);
+  const count = size * size * size;
+  const data = new Uint8Array(count * 2);
   let seed = 7;
-  const next = () => ((seed = Math.imul(seed ^ (seed >>> 15), 0x2c1b3c6d) + 0x9e3779b9) >>> 0) / 4294967296;
-  const sum = new Float32Array(size ** 3 * 2);
-  for (const [cells, share] of [[8, 0.56], [16, 0.29], [32, 0.15]]) {
-    const wild = Float32Array.from({ length: cells ** 3 * 2 }, next);
-    const ease = Array.from({ length: size }, (_, i) => {
+  const sum = new Float32Array(count * 2);
+  const octaves: [number, number][] = [[8, 0.56], [16, 0.29], [32, 0.15]];
+  const i0 = new Int32Array(size), i1 = new Int32Array(size);
+  const ff = new Float32Array(size), omf = new Float32Array(size);
+  for (let o = 0; o < octaves.length; o++) {
+    const cells = octaves[o][0], share = octaves[o][1];
+    const wildLen = cells * cells * cells * 2;
+    const wild = new Float32Array(wildLen);
+    for (let i = 0; i < wildLen; i++) {
+      seed = (Math.imul(seed ^ (seed >>> 15), 0x2c1b3c6d) + 0x9e3779b9) | 0;
+      wild[i] = (seed >>> 0) / 4294967296;
+    }
+    for (let i = 0; i < size; i++) {
       const t = (i * cells) / size;
-      const f = t % 1;
-      return [Math.floor(t), (Math.floor(t) + 1) % cells, f * f * f * (f * (f * 6 - 15) + 10)];
-    });
-    for (let z = 0, at = 0; z < size; z++) for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) for (let c = 0; c < 2; c++, at++) {
-      const [[x0, x1, fx], [y0, y1, fy], [z0, z1, fz]] = [ease[x], ease[y], ease[z]];
-      const row = (yy: number, zz: number) => {
-        const line = (zz * cells + yy) * cells;
-        return wild[(line + x0) * 2 + c] * (1 - fx) + wild[(line + x1) * 2 + c] * fx;
-      };
-      sum[at] += share * ((row(y0, z0) * (1 - fy) + row(y1, z0) * fy) * (1 - fz) + (row(y0, z1) * (1 - fy) + row(y1, z1) * fy) * fz);
+      const fl = Math.floor(t);
+      const f = t - fl;
+      i0[i] = fl;
+      i1[i] = (fl + 1) % cells;
+      const e = f * f * f * (f * (f * 6 - 15) + 10);
+      ff[i] = e;
+      omf[i] = 1 - e;
+    }
+    const stride = cells * cells;
+    for (let z = 0, at = 0; z < size; z++) {
+      const z0 = i0[z] * stride, z1 = i1[z] * stride, fz = ff[z], omfz = omf[z];
+      for (let y = 0; y < size; y++) {
+        const y0 = i0[y] * cells, y1 = i1[y] * cells, fy = ff[y], omfy = omf[y];
+        const l00 = (z0 + y0) * 2, l10 = (z0 + y1) * 2;
+        const l01 = (z1 + y0) * 2, l11 = (z1 + y1) * 2;
+        for (let x = 0; x < size; x++) {
+          const x0 = i0[x] * 2, x1 = i1[x] * 2, fx = ff[x], omfx = omf[x];
+          const w000 = wild[l00 + x0] * omfx + wild[l00 + x1] * fx;
+          const w100 = wild[l10 + x0] * omfx + wild[l10 + x1] * fx;
+          const w010 = wild[l01 + x0] * omfx + wild[l01 + x1] * fx;
+          const w110 = wild[l11 + x0] * omfx + wild[l11 + x1] * fx;
+          sum[at++] += share * ((w000 * omfy + w100 * fy) * omfz + (w010 * omfy + w110 * fy) * fz);
+          const w001 = wild[l00 + x0 + 1] * omfx + wild[l00 + x1 + 1] * fx;
+          const w101 = wild[l10 + x0 + 1] * omfx + wild[l10 + x1 + 1] * fx;
+          const w011 = wild[l01 + x0 + 1] * omfx + wild[l01 + x1 + 1] * fx;
+          const w111 = wild[l11 + x0 + 1] * omfx + wild[l11 + x1 + 1] * fx;
+          sum[at++] += share * ((w001 * omfy + w101 * fy) * omfz + (w011 * omfy + w111 * fy) * fz);
+        }
+      }
     }
   }
-  sum.forEach((v, i) => (data[i] = 255 * Math.min(1, Math.max(0, (v - 0.5) * 1.7 + 0.5))));
+  for (let i = 0; i < data.length; i++) {
+    const v = (sum[i] - 0.5) * 1.7 + 0.5;
+    data[i] = v <= 0 ? 0 : v >= 1 ? 255 : (255 * v) | 0;
+  }
   const made = new THREE.Data3DTexture(data, size, size, size);
   made.format = THREE.RGFormat;
   made.minFilter = made.magFilter = THREE.LinearFilter;

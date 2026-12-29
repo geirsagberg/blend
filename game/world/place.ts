@@ -13,17 +13,19 @@ export function random(seed: number) {
 }
 
 /** Smooth noise over the map, from 0 to 1. */
+function hash2(a: number, b: number) {
+  let h = (Math.imul(a, 374761393) + Math.imul(b, 668265263)) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
 export function noise(x: number, z: number) {
-  const [i, k] = [Math.floor(x), Math.floor(z)];
-  const ease = (t: number) => t * t * (3 - 2 * t);
-  const [f, g] = [ease(x - i), ease(z - k)];
-  const at = (a: number, b: number) => {
-    let h = Math.imul(a, 374761393) + Math.imul(b, 668265263);
-    h = Math.imul(h ^ (h >>> 13), 1274126177);
-    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-  };
-  const { lerp } = MathUtils;
-  return lerp(lerp(at(i, k), at(i + 1, k), f), lerp(at(i, k + 1), at(i + 1, k + 1), f), g);
+  const i = Math.floor(x), k = Math.floor(z);
+  const dx = x - i, dz = z - k;
+  const f = dx * dx * (3 - 2 * dx), g = dz * dz * (3 - 2 * dz);
+  const a = hash2(i, k), b = hash2(i + 1, k);
+  const c = hash2(i, k + 1), d = hash2(i + 1, k + 1);
+  const ab = a + (b - a) * f;
+  return ab + (c + (d - c) * f - ab) * g;
 }
 
 /** The lower of two heights, rounded where they meet. */

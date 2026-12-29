@@ -10,7 +10,10 @@ import quality from "./quality/index.html";
 import { picture, table } from "./quality/server";
 import { keepReport } from "./reports";
 
-const asset = (folder: string, name: string) => new Response(Bun.file(join(import.meta.dir, "..", folder, name.replace(/[^\w.-]/g, ""))));
+const asset = async (folder: string, name: string) => {
+  const file = Bun.file(join(import.meta.dir, "..", folder, name.replace(/[^\w.-]/g, "")));
+  return (await file.exists()) ? new Response(file) : new Response(null, { status: 404 });
+};
 
 export const serve = async (port: number, more: Record<string, (request: Request, server: Bun.Server<unknown>) => Promise<Response>> = {}) => {
   let baked: ReturnType<typeof bakeModels> | undefined = bakeModels();

@@ -105,14 +105,25 @@ const WALL_TOP = 0.9;
 const cable = Array.from({ length: Math.ceil(orchardLine.ride.length / 3) }, (_, i) => orchardLine.ride.at(i * 3, new Vector3()));
 /** The upright box around a box that may be turned. */
 export function around({ center, half, turn }: Box) {
-  const reach = new Vector3();
-  for (const axis of ["x", "y", "z"] as const) {
-    const side = new Vector3();
-    side[axis] = half[axis];
-    side.applyQuaternion(turn);
-    reach.add(new Vector3(Math.abs(side.x), Math.abs(side.y), Math.abs(side.z)));
+  const { x: hx, y: hy, z: hz } = half;
+  const { x: qx, y: qy, z: qz, w: qw } = turn;
+  if (qx === 0 && qy === 0 && qz === 0) {
+    return {
+      min: new Vector3(center.x - hx, center.y - hy, center.z - hz),
+      max: new Vector3(center.x + hx, center.y + hy, center.z + hz),
+    };
   }
-  return { min: center.clone().sub(reach), max: center.clone().add(reach) };
+  const x2 = qx + qx, y2 = qy + qy, z2 = qz + qz;
+  const xx = qx * x2, xy = qx * y2, xz = qx * z2;
+  const yy = qy * y2, yz = qy * z2, zz = qz * z2;
+  const wx = qw * x2, wy = qw * y2, wz = qw * z2;
+  const rx = Math.abs(1 - (yy + zz)) * hx + Math.abs(xy - wz) * hy + Math.abs(xz + wy) * hz;
+  const ry = Math.abs(xy + wz) * hx + Math.abs(1 - (xx + zz)) * hy + Math.abs(yz - wx) * hz;
+  const rz = Math.abs(xz - wy) * hx + Math.abs(yz + wx) * hy + Math.abs(1 - (xx + yy)) * hz;
+  return {
+    min: new Vector3(center.x - rx, center.y - ry, center.z - rz),
+    max: new Vector3(center.x + rx, center.y + ry, center.z + rz),
+  };
 }
 
 /** Fronts on the four sides of an upright box, from `foot` to `head`. */
@@ -181,12 +192,44 @@ export function leadRoof(frame: Matrix4, wide: number, deep: number, floor: numb
 
 /** Builds a house on each block. They choose their own bricks, unless they get one of `BRICKS`. `ground` is where their walls start. */
 export function buildHouses(tools: Tools, blocks: Box[], bricks?: string, ground = GROUND) {
-  const standing = tools.solid.map(around);
+  const cell = 32;
+  const grid = new Map<number, { min: Vector3; max: Vector3 }[]>();
+  const key = (ix: number, iz: number) => ix + 4096 * iz;
+  for (let i = 0; i < tools.solid.length; i++) {
+    const b = around(tools.solid[i]);
+    const x0 = Math.floor(b.min.x / cell), x1 = Math.floor(b.max.x / cell);
+    const z0 = Math.floor(b.min.z / cell), z1 = Math.floor(b.max.z / cell);
+    for (let iz = z0; iz <= z1; iz++) for (let ix = x0; ix <= x1; ix++) {
+      const k = key(ix, iz);
+      let list = grid.get(k);
+      if (!list) grid.set(k, (list = []));
+      list.push(b);
+    }
+  }
+  const seen = new Set<{ min: Vector3; max: Vector3 }>();
   for (const block of blocks) {
     const { center, half } = block;
     // A house follows from where it stands, so that a new place does not change the others.
     const roll = random(Math.round(center.x * 7919 + center.z * 104729));
-    house(tools, block, roll, standing.filter(({ min, max }) => max.y > center.y + half.y + 0.05 && min.x < center.x + half.x + 2 && max.x > center.x - half.x - 2 && min.z < center.z + half.z + 2 && max.z > center.z - half.z - 2), ground, bricks);
+    const minY = center.y + half.y + 0.05;
+    const minX = center.x - half.x - 2, maxX = center.x + half.x + 2;
+    const minZ = center.z - half.z - 2, maxZ = center.z + half.z + 2;
+    const x0 = Math.floor(minX / cell), x1 = Math.floor(maxX / cell);
+    const z0 = Math.floor(minZ / cell), z1 = Math.floor(maxZ / cell);
+    const near: { min: Vector3; max: Vector3 }[] = [];
+    seen.clear();
+    for (let iz = z0; iz <= z1; iz++) for (let ix = x0; ix <= x1; ix++) {
+      const list = grid.get(key(ix, iz));
+      if (!list) continue;
+      for (let j = 0; j < list.length; j++) {
+        const b = list[j];
+        if (b.max.y > minY && b.min.x < maxX && b.max.x > minX && b.min.z < maxZ && b.max.z > minZ && !seen.has(b)) {
+          seen.add(b);
+          near.push(b);
+        }
+      }
+    }
+    house(tools, block, roll, near, ground, bricks);
   }
 }
 

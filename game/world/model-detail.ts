@@ -47,11 +47,18 @@ export async function readModelDetail(bytes: ArrayBuffer): Promise<ModelDetail> 
 }
 
 export async function readDetail(compressed: Uint8Array<ArrayBuffer>): Promise<ModelDetail> {
-  const data = new Blob([compressed]).stream().pipeThrough(new DecompressionStream("gzip"));
-  const bytes = await new Response(data).arrayBuffer();
-  const header = new DataView(bytes).getUint32(0, true);
-  const table = JSON.parse(new TextDecoder().decode(new Uint8Array(bytes, 4, header))) as Table;
-  const start = 4 + Math.ceil(header / 4) * 4;
+  let bytes: ArrayBuffer;
+  let baseOffset = 0;
+  if (compressed.length >= 2 && compressed[0] === 0x1f && compressed[1] === 0x8b) {
+    const data = new Blob([compressed]).stream().pipeThrough(new DecompressionStream("gzip"));
+    bytes = await new Response(data).arrayBuffer();
+  } else {
+    // Raw detail chunk inside an already-gzipped model pack: copy into an aligned buffer and decode synchronously.
+    bytes = compressed.slice().buffer;
+  }
+  const header = new DataView(bytes, baseOffset).getUint32(0, true);
+  const table = JSON.parse(new TextDecoder().decode(new Uint8Array(bytes, baseOffset + 4, header))) as Table;
+  const start = baseOffset + 4 + Math.ceil(header / 4) * 4;
   const decoded = new Map<number, Indices>();
   function indices(width: number, offset: number, count: number) {
     if (!width) return null;
