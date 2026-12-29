@@ -24,7 +24,7 @@ Geir's reports from the game always come first.
 
 - **The harbor's waves** sound periodic and unreal (report `2026-12-29-09-57-11`). Generating them in code failed: Geir found the result horrible. A separate research project in `~/.t3/projects/wave-sound` works out how, and a builder ports its result here. The attempt stays unmerged on `t3/reports-the-harbors-wave-sound`.
 
-1. **No rough grain in any painting.** Repaint each concept painting that still has GPT Image's even grain, as [the art generation guide](art-generation.md#concept-paintings-and-references) says.
+1. **No rough grain in any painting.** Every painting [the places](places/README.md) follow has been repainted with Seedream 5.5, and [the comparison](https://geirsagberg.github.io/blend/compare/) shows each one beside its original. The studies no place follows still have GPT Image's even grain: the art studies in `concepts/`, `studies/`, `floating/`, `core/built/`, and the fan works' `hillside` and `pressure`.
 
 Then the worst flaw in [the quality table](quality.md), everywhere it occurs.
 
