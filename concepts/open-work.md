@@ -14,7 +14,8 @@ What is in progress and what comes next. Check Git and the running threads befor
 
 Geir's reports from the game always come first.
 
-1. **No rough grain in any painting.** Repaint each concept painting that still has GPT Image's even grain, as [the art generation guide](art-generation.md#concept-paintings-and-references) says.
+1. **Captures share the graphics card.** Stills, sheets and clips are drawn one fixed step at a time, so they come out the same however busy the card is. Only frame times need the card alone. `capture.ts` takes the lock itself: shared for pictures, at most two at once for memory, and alone for timing. `--place` can skip its timing, and the tool shows who holds and waits for the lock. Led from the lifts thread, after the lift lanterns.
+2. **No rough grain in any painting.** Repaint each concept painting that still has GPT Image's even grain, as [the art generation guide](art-generation.md#concept-paintings-and-references) says.
 
 Then the worst flaw in [the quality table](quality.md), everywhere it occurs.
 
