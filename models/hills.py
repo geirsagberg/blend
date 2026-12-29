@@ -286,20 +286,109 @@ def chimney(part, x, y, z, high=1.6):
     part.box((x, y, z + high), (0.95, 0.95, 0.16), "limestone")
 
 
-def base(part, w, deep=7):
-    """The terrace a home stands on. Its wall goes down into the hill."""
+def base(part, w, door, deep=7):
+    """The terrace a home stands on. Its wall goes down into the hill, and a gate in the parapet stands before the door."""
     part.box((0, (deep - 1.4) / 2, -7), (w + 1.4, deep + 1.6, 14), "drystone")
-    part.box((0, -1.35, 0.45), (w + 1.4, 0.4, 0.9), "drystone")
-    part.box((0, -1.35, 0.95), (w + 1.5, 0.56, 0.14), "limestone")
     rng = random.Random(int(w * 10))
+    end, gate = w / 2 + 0.7, 0.6
+    for a, b in ((-end, door - gate), (door + gate, end)):
+        part.box(((a + b) / 2, -1.35, 0.45), (b - a, 0.4, 0.9), "drystone")
+        part.box(((a + b) / 2, -1.35, 0.95), (b - a + 0.05, 0.56, 0.14), "limestone")
+    for s in (-1, 1):
+        # A post on each side of the gate, with a cap that sheds the rain and the iron pins of a gate long gone.
+        x = door + s * (gate + 0.17)
+        part.box((x, -1.35, 0.6), (0.34, 0.46, 1.2), "limestone")
+        part.box((x, -1.35, 1.24), (0.44, 0.58, 0.1), "limestone")
+        part.box((x, -1.35, 1.33), (0.34, 0.46, 0.1), "limestone", 0.55)
+    for z in (0.35, 0.95):
+        part.box((door - gate + 0.025, -1.35, z), (0.05, 0.05, 0.07), "iron")
+    # Many feet have worn the sill of the gate.
+    part.at(door, 0, 0.02)
+    worn(part, -gate, gate, -1.56, -1.14, 0.05, 0.012, rng)
+    part.at()
     for i in range(4):
         x = (i / 3 - .5) * (w - .6)
+        # The boxes stand clear of the posts.
+        if abs(x - door) < 1.45:
+            x = door + math.copysign(1.45, x - door)
         part.box((x, -1.35, 1.13), (.86, .42, .27), "wood")
         leaves(part, (x, -1.36, 1.36), (.56, .33, .29), 54, "leaf", rng, .18)
     for i in range(6):
         x = -w / 2 + .42 + .23 * math.sin(i)
         part.beam((x, -1.58, 1.35 - i * .42), (x, -1.66, .89 - i * .42), .04, "trunk")
         leaves(part, (x, -1.69, 1.13 - i * .42), (.38, .2, .35), 34, "leaf", rng, .17)
+
+
+def worn(part, x0, x1, y0, y1, thick, dish, rng, mat="slab", nose=0.02, middle=0.0, spread=0.36):
+    """A slab with its top at z 0, hollowed by feet along the middle, and with a rounded, chipped edge towards -Y."""
+    columns, rows = max(3, round((x1 - x0) / 0.15)), max(2, round((y1 - y0) / 0.16))
+    xs = [x0 + (x1 - x0) * i / columns for i in range(columns + 1)]
+    chips = [rng.uniform(0, 0.012) + (rng.uniform(0.01, 0.035) if rng.random() < 0.18 else 0) for _ in xs]
+
+    def low(x, t):
+        return dish * math.exp(-(((x - middle) / spread) ** 2)) * (0.45 + 0.55 * t)
+
+    lines = []
+    for j in range(rows + 1):
+        t = j / rows
+        y = y1 + (y0 + nose - y1) * t
+        lines.append([(x, y + (chip if j == rows else 0), -low(x, t) - rng.uniform(0, 0.002)) for x, chip in zip(xs, chips)])
+    lines.append([(x, y0 + chip, -low(x, 1) - nose * 0.8 - chip * 0.6) for x, chip in zip(xs, chips)])
+    lines.append([(x, y0 + 0.012, -thick) for x in xs])
+    n = columns + 1
+    verts = [v for line in lines for v in line]
+    faces = [(j * n + i, (j + 1) * n + i, (j + 1) * n + i + 1, j * n + i + 1) for j in range(len(lines) - 1) for i in range(columns)]
+    part.add(verts, faces, mat)
+    for i, turn in ((0, 1), (columns, -1)):
+        x = xs[i]
+        rim = [line[i] for line in lines] + [(x, y1, -thick)]
+        part.add(rim, [tuple(range(len(rim)))[::turn]], mat)
+
+
+# The steps that `game/world/hill-steps.ts` lays from the gate down to the slope. Their size is `WIDE`, `TREAD` and `FOOT` there.
+WIDE, TREAD, FOOT = 1.5, 0.28, 0.7
+
+
+def tread(seed):
+    """One stone step. It lies on the dry stone below it, reaches under the next and juts out over its own riser."""
+    part, rng = Part(f"hill-tread-{seed}"), random.Random(40 + seed)
+    y0, y1 = -TREAD / 2 - 0.035, TREAD / 2 + 0.03
+    joint = (None, -0.22, 0.31)[seed]
+    end = WIDE / 2 + 0.01
+    ends = [(-end, end)] if joint is None else [(-end, joint - 0.006), (joint + 0.006, end)]
+    for a, b in ends:
+        worn(part, a, b, y0 + rng.uniform(0, 0.012), y1, 0.13, 0.026, rng, middle=(-0.05, 0.06, 0)[seed])
+    return part.build()
+
+
+def flags(name, long, rows, seed):
+    """Flagstones on a landing, laid in rows with open joints and hollowed where the way crosses them."""
+    part, rng = Part(name), random.Random(seed)
+    y = -long / 2 - 0.03
+    for k, deep in enumerate(rows):
+        y1 = y + deep * (long + 0.06)
+        cut = (-0.18, 0.24, -0.05)[k % 3] + rng.uniform(-0.05, 0.05)
+        for a, b in ((-WIDE / 2 - 0.02, cut), (cut, WIDE / 2 + 0.02)):
+            drop = rng.uniform(0, 0.007)
+            part.at(0, 0, -drop)
+            worn(part, a + 0.007, b - 0.007, y + 0.007, y1 - 0.007, 0.13, 0.014, rng, nose=0.012)
+        y = y1
+    part.at()
+    # Earth and moss fill the joints.
+    part.box((0, 0, -0.1), (WIDE - 0.04, long - 0.04, 0.1), "drystone")
+    return part.build()
+
+
+def rail_post():
+    """A post of the railing on the steps: square iron on a plate with four bolts, under the handrail."""
+    part = Part("hill-post")
+    part.box((0, 0, 0.535), (0.045, 0.045, 1.05), "homes_iron")
+    part.box((0, 0, 0.012), (0.14, 0.14, 0.024), "homes_iron")
+    part.box((0, 0, 0.045), (0.07, 0.07, 0.05), "homes_iron", 0.7)
+    for x in (-0.048, 0.048):
+        for y in (-0.048, 0.048):
+            part.box((x, y, 0.03), (0.02, 0.02, 0.018), "homes_iron")
+    return part.build()
 
 
 def body(part, x, y, w, d, floors, rows, rng, shutters="hill_shutter", door=True, wall="hill_wall"):
@@ -351,7 +440,7 @@ def swing(p):
 def villa():
     """Two floors under a hipped roof, 9 m wide."""
     part, rng = Part("hill-villa"), random.Random(2)
-    base(part, 9)
+    base(part, 9, 1.05)
     apiary(part)
     top = body(part, 0, 0, 9, 7, 2, 4, rng)
     part.box((0, 0, 3.2), (9.1, 0.16, 0.14), "limestone")
@@ -363,13 +452,14 @@ def villa():
 def cottage():
     """One floor and a pergola, 7 m wide."""
     part, rng = Part("hill-cottage"), random.Random(5)
-    base(part, 7, 6)
+    base(part, 7, 0, 6)
     swing(part)
     top = body(part, 0, 0, 7, 6, 1, 3, rng, "awning", wall="limestone")
     hip_roof(part, 0, 3, top, 7, 6, 1.9)
     chimney(part, -2, 3.8, top + 0.5, 1.8)
-    for x in (-3.6, 0, 3.6):
-        part.box((x, -1.4, 1.3), (0.16, 0.16, 2.6), "wood")
+    for x in (-3.78, -0.77, 0.77, 3.78):
+        low = 1.36 if abs(x) < 1 else 0
+        part.box((x, -1.4, (2.6 + low) / 2), (0.16, 0.16, 2.6 - low), "wood")
     part.box((0, -0.75, 2.66), (7.8, 1.7, 0.1), "wood")
     leaves(part, (1, -.8, 2.85), (3, .9, .39), 330, "leaf", rng, .3)
     return part.build()
@@ -378,7 +468,7 @@ def cottage():
 def long_house():
     """A long house of two floors with a lower wing, 13 m wide."""
     part, rng = Part("hill-long"), random.Random(9)
-    base(part, 13)
+    base(part, 13, -0.95)
     top = body(part, -2, 0, 9, 7, 2, 4, rng)
     low = body(part, 4.6, 0.8, 4, 6, 1, 1, rng, "wood", door=False, wall="drystone")
     hip_roof(part, -2, 3.5, top, 9, 7, 1.9)
@@ -391,7 +481,7 @@ def long_house():
 def stepped():
     """Flat-roofed rooms on top of each other with gardens on the roofs, 10 m wide."""
     part, rng = Part("hill-steps"), random.Random(14)
-    base(part, 10)
+    base(part, 10, 1.175)
     body(part, 0, 0, 10, 7, 1, 4, rng, None)
     body(part, 1.6, 0, 6.4, 7, 1, 2, rng, None, False)
     part.at(1.6, 2.4, 3.5)
@@ -413,7 +503,7 @@ def stepped():
 def tower():
     """A narrow house of three floors, 6 m wide."""
     part, rng = Part("hill-tower"), random.Random(17)
-    base(part, 6.4, 6.4)
+    base(part, 6.4, 1.45, 6.4)
     easel(part)
     top = body(part, 0, 0, 6.4, 6.4, 3, 2, rng, "glaze")
     part.box((0, 3.2, 6.3), (6.55, 6.55, 0.14), "limestone")
@@ -448,4 +538,8 @@ MODELS = {
     "hill-long": long_house,
     "hill-steps": stepped,
     "hill-tower": tower,
+    **{f"hill-tread-{seed}": lambda seed=seed: tread(seed) for seed in range(3)},
+    "hill-landing": lambda: flags("hill-landing", WIDE, (0.36, 0.3, 0.34), 5),
+    "hill-foot": lambda: flags("hill-foot", FOOT, (0.55, 0.45), 9),
+    "hill-post": rail_post,
 }

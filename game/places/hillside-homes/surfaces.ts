@@ -1,4 +1,4 @@
-import { type Surface, concrete, painted, cloth } from "../../look/surface";
+import { type Surface, concrete, cloth } from "../../look/surface";
 
 export const surfaces: Record<string, Surface> = {
   /** Homes on the hill: concrete cast against boards, stained by every winter, and stairs worn by feet. */
@@ -6,7 +6,6 @@ export const surfaces: Record<string, Surface> = {
   cast_damp: { map: "boards", tile: 2.4, color: "#6b6a5f", rough: 0.75, stain: 0.75, bump: 2, kind: "formed" },
   steps: { ...concrete, tile: 1.7, color: "#5f5c52", rough: 0.6, bump: 1.4, kind: "paved" },
   nosing: { ...concrete, color: "#b0a58c", rough: 0.6 },
-  homes_iron: { ...painted, tile: 0.8, color: "#3d332e", rough: 0.5, metal: 0.3, rust: 0.55 },
   terracotta: { map: "render", tile: 0.7, color: "#a6735a", rough: 0.85, stain: 0.5 },
   clouded: { color: "#8d877c", rough: 0.3 },
   door_teal: { map: "peeling", tile: 0.9, color: "#527577", rough: 0.6, stain: 0.4 },
