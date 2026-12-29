@@ -10,10 +10,24 @@ import type { Box } from "./level";
 import { bakedIndices, modelDetail, readModelDetail, type ModelDetail } from "./model-detail";
 import { hillPlant, gardenPlant } from "./plantings";
 import { PLACES } from "../places";
+import { type Near, boxPrint, madeFrom, placePrint, printOf } from "./visibility";
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 export const loadModel = (name: string) => loader.loadAsync(`./models/${name}.glb`);
-export const load = async (name: string) => (await loadModel(name)).scene;
+/** A hash of each model file, from `bakeModels`. */
+let hashes: Promise<Record<string, number>> | undefined;
+const hashOf = async (name: string) => (await (hashes ??= fetch("./models/hashes.json").then((file) => file.json())))[name];
+/** Says which file the shapes of a model are from. */
+function fromFile(scene: THREE.Object3D, hash: number) {
+  let part = 0;
+  scene.traverse((node) => {
+    if (!(node instanceof THREE.Mesh)) return;
+    const print = hash ^ part++;
+    madeFrom(node.geometry, (add) => add(node.geometry.getAttribute("position").count, print));
+  });
+  return scene;
+}
+export const load = async (name: string) => fromFile((await loadModel(name)).scene, await hashOf(name));
 
 export const boxGeometry = ({ center, half, turn, cut }: Box) => {
   const box = new THREE.BoxGeometry(half.x * 2, half.y * 2, half.z * 2);
@@ -28,6 +42,12 @@ export const boxGeometry = ({ center, half, turn, cut }: Box) => {
   box.computeVertexNormals();
   return box;
 };
+
+export function boxesGeometry(boxes: Box[]) {
+  const shapes = boxes.map(boxGeometry);
+  const corners = shapes[0].getAttribute("position").count;
+  return madeFrom(mergeGeometries(shapes), (add) => { for (const box of boxes) add(corners, boxPrint(box)); });
+}
 
 const CLOTH = new Set(["linen", "sheet_red", "awning", "awning_gold", "indigo", "coral", "teal_cloth", "purple", "cream"]);
 /** Small trim, glass and hardware surfaces that sit inside or flush against solid walls and add no visible shadow. */
@@ -68,7 +88,11 @@ const loaded = new Map<string, Promise<Awaited<ReturnType<typeof readModel>>>>()
 export async function partsOf(variant: string, moves = false) {
   const [name] = variant.split("/");
   // Keep the bundled detail request apart from base-only GLBs that browsers may have cached.
-  if (!loaded.has(name)) loaded.set(name, files.loadAsync(`./models/${name}.glb?detail`).then((bytes) => readModel(bytes as ArrayBuffer)));
+  if (!loaded.has(name)) loaded.set(name, files.loadAsync(`./models/${name}.glb?detail`).then(async (bytes) => {
+    const model = await readModel(bytes as ArrayBuffer);
+    fromFile(model.scene, await hashOf(name));
+    return model;
+  }));
   return modelParts(variant, await loaded.get(name)!, moves);
 }
 
@@ -137,7 +161,7 @@ export const stillSpots = (spots: Map<string, THREE.Matrix4[]>, plants: Map<stri
 const liveModels = { partsOf, shade, indices: bakedIndices };
 export async function stand(spots: Map<string, THREE.Matrix4[]>, load: Loading, modelsFrom = liveModels) {
   const group = new THREE.Group();
-  const fittings: { mesh: THREE.InstancedMesh; places: THREE.Matrix4[] }[] = [];
+  const fittings: { mesh: THREE.InstancedMesh; places: THREE.Matrix4[]; near: Near }[] = [];
   const merged = new Map<string, { surface: string; crown: boolean; catch: boolean; warm: boolean; pieces: Piece[]; triangles: number }>();
   const shadows = new Map<string, Piece[]>();
   await load.step("models");
@@ -160,7 +184,12 @@ export async function stand(spots: Map<string, THREE.Matrix4[]>, load: Loading, 
       const mesh = instances(geometry, shade(surface.slice(6), options), places, local);
       mesh.receiveShadow = true;
       mesh.name = variant;
-      fittings.push({ mesh, places: places.map((at) => at.clone().multiply(local)) });
+      const at = places.map((place) => place.clone().multiply(local));
+      const { center, radius } = geometry.boundingSphere!;
+      // Some models are far larger than 40 m, and lie far from their own origin.
+      const near: Near = { within: 40, around: at.map((matrix) => new THREE.Sphere(center.clone().applyMatrix4(matrix), radius * matrix.getMaxScaleOnAxis())) };
+      mesh.userData.near = near;
+      fittings.push({ mesh, places: at, near });
     }
     const cells = Map.groupBy(places, ({ elements }) => `${Math.round(elements[12] / CELL)},${Math.round(elements[14] / CELL)}`);
     // Shadows on the hillsides are too far away to see. The models of a place cast them everywhere, unless it says otherwise.
@@ -200,13 +229,13 @@ export async function stand(spots: Map<string, THREE.Matrix4[]>, load: Loading, 
           const [x, y, z] = matrix.elements.slice(12);
           const one = x * 0.317 + y * 0.731 + z * 0.173;
           piece.setAttribute("aOne", new THREE.Float32BufferAttribute(new Float32Array(piece.getAttribute("position").count).fill(one - Math.floor(one)), 1));
-          bucket.pieces.push({ source: geometry, scale: matrix.getMaxScaleOnAxis(), moved: piece });
+          bucket.pieces.push({ source: geometry, matrix, moved: piece });
         }
         bucket.triangles += count;
       }
       if (!whole || shadowless || !(ofPlace || (!name.startsWith("hill-") && cell.startsWith("0,")))) continue;
       if (triangles(whole) * (here.length - 1) > FEW) group.add(shadowOf(instances(whole, unseen, here, new THREE.Matrix4())));
-      else shadows.set(cell, [...(shadows.get(cell) ?? []), ...here.map((place) => ({ source: whole, scale: place.getMaxScaleOnAxis(), moved: whole.clone().applyMatrix4(place) }))]);
+      else shadows.set(cell, [...(shadows.get(cell) ?? []), ...here.map((place) => ({ source: whole, matrix: place, moved: whole.clone().applyMatrix4(place) }))]);
     }
   }
   const bySurface = Map.groupBy([...merged.values()], ({ surface, crown }) => `${surface} ${crown}`);
@@ -217,7 +246,8 @@ export async function stand(spots: Map<string, THREE.Matrix4[]>, load: Loading, 
       : buckets;
     for (const { surface, crown, catch: lures, warm, pieces } of lots) {
       if (!warm) for (const { moved: m } of pieces) m.deleteAttribute("aWarm");
-      const mesh = new THREE.Mesh(merge(pieces), shade(surface, { crown, catch: lures, warm, merged: true }));
+      const shape = madeFrom(merge(pieces), (add) => { for (const { source, matrix, moved } of pieces) add(moved.getAttribute("position").count, placePrint(printOf(source), matrix.elements)); });
+      const mesh = new THREE.Mesh(shape, shade(surface, { crown, catch: lures, warm, merged: true }));
       mesh.receiveShadow = true;
       group.add(mesh);
     }
@@ -232,18 +262,12 @@ export async function stand(spots: Map<string, THREE.Matrix4[]>, load: Loading, 
     details.push(detailOf(mesh, indices));
   }
   const update = detailsAt(details);
-  const point = new THREE.Vector3();
   for (const { mesh } of fittings) group.add(mesh);
   return { group, update(eye: THREE.Vector3 | number) {
     update(eye);
-    for (const { mesh, places } of fittings) {
-      // Some models are far larger than 40 m, and lie far from their own origin.
-      const { center, radius } = mesh.geometry.boundingSphere!;
+    for (const { mesh, places, near: { within, around } } of fittings) {
       mesh.count = 0;
-      for (const at of places) {
-        if ((typeof eye === "number" ? eye : point.copy(center).applyMatrix4(at).distanceTo(eye) - radius * at.getMaxScaleOnAxis()) < 40)
-          mesh.setMatrixAt(mesh.count++, at);
-      }
+      places.forEach((at, i) => { if ((typeof eye === "number" ? eye : around[i].distanceToPoint(eye)) < within) mesh.setMatrixAt(mesh.count++, at); });
       mesh.visible = mesh.count > 0;
       if (mesh.visible) mesh.instanceMatrix.needsUpdate = true;
     }

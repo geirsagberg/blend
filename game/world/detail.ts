@@ -27,7 +27,7 @@ export function thinned(geometry: THREE.BufferGeometry, off: number) {
 }
 
 /** A copy of a shape, moved into place by a matrix. */
-export type Piece = { source: THREE.BufferGeometry; scale: number; moved: THREE.BufferGeometry };
+export type Piece = { source: THREE.BufferGeometry; matrix: THREE.Matrix4; moved: THREE.BufferGeometry };
 const merged = new WeakMap<THREE.BufferGeometry, Piece[]>();
 /** One geometry of many pieces. Its levels of detail are put together from those of the pieces, which many of them share. */
 export function merge(pieces: Piece[]) {
@@ -43,8 +43,8 @@ function simpler(geometry: THREE.BufferGeometry, off: number, indices: typeof ba
   const made = known.get(off);
   if (made) return made;
   let first = 0;
-  const lists = (merged.get(geometry) ?? [{ source: geometry, scale: 1, moved: geometry }]).map(({ source, scale, moved }) => {
-    const list = indices(source, round(off / scale));
+  const lists = (merged.get(geometry) ?? [{ source: geometry, matrix: new THREE.Matrix4(), moved: geometry }]).map(({ source, matrix, moved }) => {
+    const list = indices(source, round(off / matrix.getMaxScaleOnAxis()));
     const start = first;
     first += moved.getAttribute("position").count;
     return { list, start };

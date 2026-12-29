@@ -16,7 +16,7 @@ import { fronts } from "./houses";
 import { orchardLine } from "./level";
 import { REACHES } from "./detail";
 import { drawBirds } from "./birds.draw";
-import { boxGeometry, scatter, shadowOf, stand, stillSpots } from "./models";
+import { boxGeometry, boxesGeometry, scatter, shadowOf, stand, stillSpots } from "./models";
 import { drawPeople } from "./people.draw";
 import { plantings } from "./plantings";
 import { drawPlants } from "./plants.draw";
@@ -55,7 +55,7 @@ export async function buildWorld(load: Loading) {
 
   await load.step("boxes");
   const built = [...city.built].map(([surface, boxes]) => {
-    const mesh = new THREE.Mesh(mergeGeometries(boxes.map(boxGeometry)), paint(surface));
+    const mesh = new THREE.Mesh(boxesGeometry(boxes), paint(surface));
     mesh.receiveShadow = true;
     return mesh;
   });

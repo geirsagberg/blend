@@ -7,7 +7,7 @@
 Timings and the visibility bake hold the graphics card, and the bake holds the whole machine for minutes. So they wait until work has settled.
 
 - **Other work doesn't time or bake.** A builder whose change may cost frame time (wide geometry, shaders, lights, post-processing or particles) or changes the scenery says so in its report. The lead lists it in [open work](open-work.md) under "Waiting for timing and a bake".
-- **One dedicated thread catches up** once several merges have settled: it bakes `models/visibility.bin` on main with `bun run visibility --settled`, times the places on the list, fixes or sends back any view over 16 ms, and clears the list.
+- **One dedicated thread catches up** once several merges have settled: it bakes `models/visibility.bin` on main with `bun run visibility --settled`, times the places on the list, fixes or sends back any view over 16 ms, and clears the list. The bake finds out by itself [which cells to look from again](#baking-again-after-a-change). Commit `models/visibility.bin` and `models/visibility/scenery.json.gz` together.
 - **Any thread may run a pure timing check** at any time, under the capture lock.
 
 Until the bake, the game draws everything where the scenery changed. That costs about 1 ms on the median view and up to 3.2 ms at the station platform, so a branch or main without the bake reads that much high.
@@ -92,7 +92,19 @@ The game uses the original lists, without the extra meter, because Geir could ba
 
 On the M4 Mac mini at 1600 × 900 in clear weather, the median saving across 25 views is 0.97 ms still and 0.73 ms turning, from three alternating rounds. The station platform saves 3.2 ms. Views over open water and at the fan works save nothing when still. The lists change pixels in 36 of 100 still pictures and 13 of 90 frames along the route. The worst has 103 pixels that differ by more than 4 out of 255.
 
-The citywide bake takes about four minutes in one browser. Packing the scenery into one buffer helped most, and more browsers only share the graphics card. The file is 1.8 MB. Baking a 600-cell area in one run and in three parts gave identical files.
+A bake of the whole city takes about four and a half minutes in one browser. Packing the scenery into one buffer helped most, and more browsers only share the graphics card. The file is 1.9 MB. Baking a 600-cell area in one run and in three parts gave identical files.
+
+### Baking again after a change
+
+`models/visibility.bin` begins with a hash of the scenery it was made from. The game works out the same number, and skips nothing when they differ. `fingerprint` in [`visibility.ts`](../game/world/visibility.ts) makes it from what each thing was built from: the hash of its model file or the numbers of its box, its place, turn and size, and three of its corners. In Bun on the M4 Mac mini that takes 17 ms.
+
+`models/visibility/scenery.json.gz` holds the fingerprints piece by piece, with a box around each. Only the next bake reads it.
+
+The next bake compares the pieces, in [`changes.ts`](../models/visibility/changes.ts). A list still holds when every changed piece is hidden from its cell, both where it was and where it is now, because what is hidden hides nothing itself. The bake looks from every cell for the boxes of the changed pieces, behind everything that has not changed. It bakes the cells that see one, however far away, and copies the other lists, whatever numbers their meshes have now.
+
+So there is no area to choose, and `bun run visibility --settled` is the same command after any change. It bakes everything when the record is missing or belongs to other lists, and when the code that decides what a bake sees has changed.
+
+On the M4 Mac mini, moving a house in the open valley by a meter left 6,215 of 15,665 cells to bake, and took 208 s where a bake of everything took 276 s. Moving a street lamp left 2,950. The lists were the same as those of a fresh bake in all 4,310 cells compared.
 
 ## Concrete at Hillside Homes
 

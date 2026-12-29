@@ -55,6 +55,9 @@ export async function bakeModels(folder = modelFolder) {
   const sand: ModelDetail = new Map();
   detailOf(new Mesh(modelDetail(sandShape(), sand, "sand")), bakeList);
   baked.set("harbor-sand.bin", Bun.gzipSync(writeDetail(sand)));
+  const hashes: Record<string, number> = {};
+  for await (const name of glbs.scan(modelFolder)) hashes[name.slice(0, -4)] = Number(Bun.hash(await Bun.file(join(modelFolder, name)).bytes()) & 0x7fffffffn);
+  baked.set("hashes.json", new TextEncoder().encode(JSON.stringify(hashes)));
   return baked;
 }
 
