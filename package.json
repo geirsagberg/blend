@@ -12,7 +12,6 @@
     "play": "bun --hot game/serve.ts",
     "spike": "bun spikes/landing/fetch.ts && bun spikes/landing/serve.ts",
     "capture": "bun game/capture/capture.ts",
-    "quality": "bun game/quality/capture.ts",
     "replay": "bun game/replay.ts"
   },
   "dependencies": {

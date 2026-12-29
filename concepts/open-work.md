@@ -12,22 +12,36 @@ What is in progress and what comes next. Check Git and the running threads befor
 
   Shared `paint()` materials, draws sorted by program, still matrices and one world pass are in. So is leaving out still scenery under three pixels. With the bake of `8cc197d`, the station platform takes 11.6 ms and the baths 11.1–11.8.
 
-  Neon looked again from that bake, on the M4 Mac mini at 1600 × 900. The slowest views are bound by the graphics card, with the CPU about 13 ms below them. None of the slowest ten has a baked cell: the bake stops at hillsides (`reach.ts`), and the places' own meshes are never in the lists, because `buildWorld` in `scene.ts` makes the scenery before `drawPlaces()`. Neon's ranks, each measured in live pairs:
-  1. A builder works on this one: coarse hillside cells in the bake, and the places' still meshes in the scenery: weir 16.7 → 12.8 ms, ridge 15.5 → 8.5, storm 15.6 → 11.5, wooded hillside 15.7 → 13.3, as a ceiling. Check first with about 20 coarse cells around the slowest spots.
-  2. Close foliage handing over to canopy at 18–28 m instead of 27–44 m (`plants.draw.ts`, the `smoothstep` in `paint.ts`): 0.2–1.4 ms. Risk: silhouettes soften or pop.
-  3. Ambient occlusion with 8 taps and a clamped radius, and the lamp halos at half size (`STEAM_AND_SHADE` and `COMPOSE` in `painter.ts`): 0.8–1.1 ms in every view.
-  4. Bloom in 5 passes, blended in `DEVELOP`, instead of `UnrealBloomPass`'s 13: about 0.4–1.2 ms.
+  Neon looked again from that bake, on the M4 Mac mini at 1600 × 900. The slowest views are bound by the graphics card, with the CPU about 13 ms below them. None of the slowest ten has a baked cell: the bake stops at hillsides (`reach.ts`), and the places' own meshes are never in the lists, because `buildWorld` in `scene.ts` makes the scenery before `drawPlaces()`. Neon's first rank, measured in live pairs: a builder works on coarse hillside cells in the bake, and the places' still meshes in the scenery: weir 16.7 → 12.8 ms, ridge 15.5 → 8.5, storm 15.6 → 11.5, wooded hillside 15.7 → 13.3, as a ceiling. Check first with about 20 coarse cells around the slowest spots.
 
-## Next
+  Its other ranks are under [Suggestions](#suggestions).
 
-Geir's reports from the game always come first.
+## Noticed in the game
 
+What Geir notices while playing, from his reports and his words. Nothing here is built until Geir prioritizes it and plans it with the lead. He may then say to go ahead on the lead's judgement. A report goes in with its folder in `reports/seen/` and one line on what its picture shows.
+
+Prioritized:
+
+1. **Pim walks through the pier walk's branch and its valve, and about 24 garden and roadside trees may stand 0.3–3 m above the ground.** Go ahead (Geir, 29 December 2026). One builder starts when the graphics card is free.
+2. **Pom's rope passes through what lies between its ends**, because the line is one straight segment (`Rope` in `player.ts`), and it sometimes snaps taut too late. Go ahead with a look only, nothing built (Geir, 29 December 2026): what bending the line around the edges it touches would take and cost per frame, and why the snap comes late, in one report with a clip.
+3. **Wash Steps' washing area doesn't match the geometry of its painting at all** (Geir, 29 December 2026). Block it out and repaint it properly. Windows on a single wall that doesn't enclose the building are see-through, perhaps with a nice glass effect. Plan with Geir before anyone builds.
+4. **The arches that hold up the new mains are too many, and block a lot of the city** (Geir, 29 December 2026). Fewer of them. Plan with Geir before anyone builds.
+
+Not prioritized:
+
+- **Pim casts no shadow on the ground.** A full body would be nice to have. Meanwhile, a few rough shapes of Pim's body that only cast into the sun's shadow would give a rough shadow that points the right way.
 - **The harbor's waves** (report `2026-12-29-09-57-11`) play from the recording Geir approved, in [`shore.ts`](../game/sound/shore.ts). Geir still has to judge its level against the city and how far it leans to the side, in the harbor: `LEVEL` in `shore.ts` and the lean of 0.25 in `sound.ts`.
+- **No rough grain in any painting.** Every painting [the places](places/README.md) follow has been repainted with Seedream 5.5, and [the comparison](https://geirsagberg.github.io/blend/compare/) shows each one beside its original. Geir goes through the other studies one at a time, and only those he points out are repainted.
+- **Sound:** the roll of a train follows its speed all the way to a stop. Footsteps come through where the city is loud. The song makes more room for wheels and wind in a tunnel. The fans of the fan works drone, and their blades beat the air as Pim passes.
 
-1. **Wash Steps' washing area doesn't match the geometry of its painting at all** (Geir, 29 December 2026). Geir decides how before anyone builds.
-2. **No rough grain in any painting.** Every painting [the places](places/README.md) follow has been repainted with Seedream 5.5, and [the comparison](https://geirsagberg.github.io/blend/compare/) shows each one beside its original. Geir goes through the other studies one at a time, and only those he points out are repainted.
+## Suggestions
 
-Then the worst flaw in [the quality table](quality.md), everywhere it occurs.
+Ideas from agents, for when Geir plans. Nothing here is built until he picks it.
+
+- Neon's further ranks for frame time, each measured in live pairs on the M4 Mac mini:
+  - Close foliage handing over to canopy at 18–28 m instead of 27–44 m (`plants.draw.ts`, the `smoothstep` in `paint.ts`): 0.2–1.4 ms. Risk: silhouettes soften or pop.
+  - Ambient occlusion with 8 taps and a clamped radius, and the lamp halos at half size (`STEAM_AND_SHADE` and `COMPOSE` in `painter.ts`): 0.8–1.1 ms in every view.
+  - Bloom in 5 passes, blended in `DEVELOP`, instead of `UnrealBloomPass`'s 13: about 0.4–1.2 ms.
 
 ## Waiting for timing and a bake
 
@@ -57,5 +71,5 @@ Choices the lead made without Geir: one line each, with the reason and the commi
 - The route in the README is a showcase. Its bot test must keep passing, but the work above comes first.
 - [WebGPU landing](../spikes/landing/README.md) and [concrete comparison](performance.md#concrete-at-hillside-homes).
 - Slowest views: the ten from `bun run capture --slowest 10`, 15.3–16.5 ms live on the M4 Mac mini with the bake of `8cc197d`, the slowest in afternoon at the weir (210, 27.3, −630). Every `--place` view takes at most 14.1 ms there. The mini doesn't predict the MacBook, where the ten took 16.4–17.3 ms at `63f1520`.
-- Reports from the game wait in `reports/` in the main folder and move to `reports/seen/` when picked up. `reports/batch/` belongs to the player. The "Report from Blend" scheduled task wakes the lead for them.
+- Reports from the game wait in `reports/` in the main folder and move to `reports/seen/` when the lead records them above. `reports/batch/` belongs to the player. The "Report from Blend" scheduled task wakes the lead for them.
 - After a pull that adds a file `serve.ts` imports, the play server can stay on the old code. Restart it if the game doesn’t load.

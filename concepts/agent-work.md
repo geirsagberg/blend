@@ -1,10 +1,10 @@
 # How agents work on Blend
 
-- **Geir's reports come first.** Agents don't choose polish by their own scores.
+- **Geir chooses the work.** Builders work only on what he has prioritized in [open work](open-work.md#noticed-in-the-game). Agents don't choose polish by their own scores or taste.
 - **Every brief has a stopping point:** what must hold, what may stay imperfect, and how many rounds it gets. Give a number when size matters, and say if a test has to pass before it can go in.
 - **Two or three builders at a time on the Mac mini,** counted over every thread, not per lead. Each one has to read the code first, and they share one graphics card and its memory. See [the Mac mini](#the-mac-mini).
 - **Whoever starts a piece finishes it.** A new agent has to learn it again.
-- **Write down what was dropped.** An attempt that didn't pay, or that Geir or a reviewer turned down, gets one line with its measurement or reason where the next agent looks: the performance guide's tried tables for speed, the place's notes for a place, the quality row's "Also known" for a flaw.
+- **Write down what was dropped.** An attempt that didn't pay, or that Geir or a reviewer turned down, gets one line with its measurement or reason where the next agent looks: the performance guide's tried tables for speed, the place's notes for a place, and the item in open work for anything else.
 - **Stop when the brief holds.** Once the tests and pictures show it, report. Name a doubt for the reviewer instead of chasing it.
 - **Quality rises through the brief.** To push details further, the lead raises the stopping point: more rounds, more views, a stricter review. A builder doesn't raise it on its own.
 
@@ -15,7 +15,7 @@ These come from 28 and 29 December 2026, when a third of a day’s tokens went t
 ## Lead
 
 - One thread leads, following the [`lead` skill](../.agents/skills/lead/SKILL.md).
-- Split the work by the code it touches, and name the functions to change. A brief about looks names its paintings, and the builder says which ones it opened. Geir’s comment on a quality row goes in word for word.
+- Split the work by the code it touches, and name the functions to change. A brief about looks names its paintings, and the builder says which ones it opened. Geir’s words on an item go in word for word.
 - When more pieces are ready than builders may run, start each one as another finishes. Don't run them all and pause some.
 - Before a speed-up or a tool is built, have the builder estimate the gain with the cheapest count it can make, and build only if it pays. The partial visibility bake on 29 December 2026 saved a quarter of a bake, which a count of the cells one house affects would have shown first.
 - What only Geir can judge, such as sound, reaches him as a short sample before a builder works it into the game. The harbor's waves on 29 December 2026 were built and reviewed before he heard them, and then thrown away.
@@ -42,7 +42,7 @@ Every thread builds and captures on one Mac mini with 16 GB of memory, which the
 
 On the same test, Opus 5.6 at medium ranked just behind high, for two thirds of the usage. Give it a firm stopping point.
 
-Geir's reports from the game go to the lead, and Opus 5.6 at high builds the fixes: a report is a short note, and the builder has to work out what it means and where else it holds. Use medium once the lead has turned a report into a narrow brief with named functions.
+Once Geir has prioritized a report, Opus 5.6 at high builds the fix: a report is a short note, and the builder has to work out what it means and where else it holds. Use medium once the lead has turned a report into a narrow brief with named functions.
 
 Each provider has two accounts in T3 Code: `claudeAgent` and `claude_2` for Claude, `codex` and `codexBekk` for GPT. `~/.agents/skills/usage-budget/budget.ts` shows how much each has used (`claude` is `claudeAgent`), and Neon's as well. Use the one with the most left.
 

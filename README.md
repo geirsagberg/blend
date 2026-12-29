@@ -20,7 +20,7 @@ Run `bun run spike` for the separate [WebGPU landing](spikes/landing/README.md).
 | Hold a mouse button | Pom catches whatever gives a good arc: beams, girders, pipes, cranes and the railway. A worn golden rail shows where. Let go to fly. On the orchard line Pom runs along the cable, the way you look. Hold W for full speed and S to slow down. |
 | 1–9 | Keep one weather, in the order of `WEATHERS` in [`weather.ts`](game/look/weather.ts) |
 | 0 | Let the weather change along the route |
-| P | Pause. The mouse draws on the picture, C clears the drawing, S saves a screenshot, R [reports to an agent](#reports) and Q opens [the quality table](#quality) in a tab of its own, while `bun run play` runs. |
+| P | Pause. The mouse draws on the picture, C clears the drawing, S saves a screenshot and R [reports to an agent](#reports). |
 | L | Set how sharp the picture is: at most 720, 900, 1080 or 1440 lines. More lines take longer to draw. |
 | H | Show or hide the help on screen |
 | F | Show or hide [what a frame costs](#frame-costs) |
@@ -74,10 +74,6 @@ At `9d7bc7d`, Chromium with Metal averaged **8.1 ms per frame** at 1600×900 acr
 One run at 800×450 averaged 7.5 ms, within the 7.4–8.6 ms range at 1600×900. Cutting the pixel count by 75% gave no clear win. Profile draw calls before lowering resolution.
 
 The 16 ms target applies to this MacBook. At `63f1520` the slowest of 2,556 views took 17.4 ms. The Mac mini's times don't follow from the MacBook's, as [the performance guide](concepts/performance.md#the-macbook-and-the-mac-mini) shows.
-
-## Quality
-
-[The quality table](concepts/quality.md) lists the worst flaw of everything in the city. Prioritized rows come first. While `bun run play` runs, `/quality/` shows it with pictures, and takes Geir’s comments, numbers and marks. `bun run quality` takes the pictures again, or only those of the rows it is given.
 
 ## Look and sound
 

@@ -7,17 +7,17 @@ description: Use when asked to lead, choose what's next, or orchestrate builders
 
 The lead plans, briefs, checks, merges, publishes and keeps [open work](../../../concepts/open-work.md) current. Builders and reviewers do the rest. Follow [How agents work](../../../concepts/agent-work.md) for briefs, models and reviews.
 
-Keep going while Geir is present. Choose and decide on your own, and log each choice he didn't make as one line under "Choices to look at" in open work: the choice, why, and the commit. Stop only for what open work marks as his sign-off.
+Work only on what Geir has prioritized under "Noticed in the game" in open work. Within that work, decide on your own, and log each choice he didn't make as one line under "Choices to look at": the choice, why, and the commit. When nothing prioritized is left, stop and say so.
 
 ## 1. Take the reports
 
 Bind the "Report from Blend" scheduled task to this thread with `schedule_task` (`bindToCurrentThread`), so the game's reports wake the lead. [report-task.md](report-task.md) holds its prompt and trigger: if the stored task differs, save it from that file. Rebinding needs full access in T3 Code: if it is refused, ask Geir to switch this thread to full access. Reports wait in `reports/` of the main checkout.
 
-Reports come before everything else, at every step below.
+A report starts no work. Record it under "Noticed in the game" with its folder and one line on what its picture shows, and move the folder to `reports/seen/`. Look up facts if they help, such as a replay, but build nothing.
 
 ## 2. Choose the next piece
 
-In this order: waiting reports, the item in progress in open work, then its next items. The step is done when one piece is named, with the functions and files it touches.
+Take the first prioritized item in open work that nobody works on. If it says to plan with Geir, plan it with him first. The step is done when one piece is named, with the functions and files it touches.
 
 ## 3. Brief the builders
 

@@ -28,7 +28,7 @@ Use Leonardo MCP for image generation when available. Otherwise, use the built-i
 Prioritize gameplay mechanics and visuals over audio.
 
 - **Logic and detail.** Everything Pim can reach should feel detailed, authentic and thought through. Ask what each thing is for, who uses it and what holds it up.
-- **Raise the floor.** When improving how the game looks, take Geir’s reports from the game first, then the rows he has prioritized in [the quality table](concepts/quality.md), then the worst flaw you can find, everywhere it occurs. Leave closed rows alone. Update the row afterwards.
+- **Geir chooses the work.** Reports from the game go into [open work](concepts/open-work.md#noticed-in-the-game) and start nothing. Build only what Geir has prioritized there and planned with the lead. Bring flaws you find to him as suggestions.
 - **It stays quick.** Every view draws in under 16 ms. [When to time and bake](concepts/performance.md#when-to-time-and-bake) says who checks it and when.
 - **Movement comes first.** Carry momentum between running, swinging and landing. Player input always wins over an animation, and the camera never turns on its own.
 - **Arms obey anatomy.** Shoulder to wrist never exceeds 55 cm, the elbow bends, and hands touch what they appear to touch. The arms leave the view when nothing needs them.
