@@ -10,8 +10,7 @@ What is in progress and what comes next. Check Git and the running threads befor
 
 Geir's reports from the game always come first.
 
-1. **The First Deck's lifts move.** The cages ride between the street and the deck, and Pim can ride them.
-2. **Arches under the other decks**, as under [the First Deck](places/first-deck/README.md), Wash Steps and the orchards. One older deck keeps its straight stilts, such as the one near (−40, 33, −34), with a reason in [the story](story.md).
+1. **Arches under the other decks**, as under [the First Deck](places/first-deck/README.md), Wash Steps and the orchards. One older deck keeps its straight stilts, such as the one near (−40, 33, −34), with a reason in [the story](story.md).
 
 Then the worst flaw in [the quality table](quality.md), everywhere it occurs.
 
