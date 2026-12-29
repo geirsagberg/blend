@@ -825,7 +825,7 @@ def mains():
     p.tube(rounded_path([(x,y,-24.05), (x,y,23.6), (31.41,y,23.6)], .9, 8), .41, "wash_main", 24)
     stone(p, x-.62, x+.62, y-.62, y+.62, -24, -23.72, "capital", .05)
     for z in stops:
-        steam.flange(p, (x,y,z-.12), (x,y,z+.12), .47)
+        steam.flange(p, (x,y,z-.12), (x,y,z+.12), .47, pipe=.41, front=(-1,0,0))
     # Straps hold it to the pier, between the joints.
     for z in (-18, -7.2, 3.6, 14.4, 19.7):
         p.tube([(x,y,z-.09), (x,y,z+.09)], .44, "iron", 20)

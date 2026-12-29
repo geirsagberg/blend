@@ -462,8 +462,11 @@ def truss_main(mended=False):
         part.tube([(x, 0, 2.45), (x + 0.045, 0, 2.45)], 0.611, "steel", 20, caps=False)
     part.tube([(0, -0.77, 1.84), (0, 0.77, 1.84)], 0.12, "brass", 10)
     part.main([(-2, 0, 2.45), (2, 0, 2.45)], 0.6, "glazed", [(0, 0, 2.45)])
-    steam.flange(part, (-0.14, 0, 2.45), (0.14, 0, 2.45), 0.68)
+    steam.flange(part, (-0.14, 0, 2.45), (0.14, 0, 2.45), 0.68, seat=2)
     part.box((0, 0, 1.85), (0.34, 1.5, 0.22), "steel")
+    # What runs down the rings leaves the saddle over its edge.
+    for x, y in ((-0.187, 0.12), (0.187, -0.2)):
+        steam.rust_run(part, [(x, y - 0.2, 1.955), (x, y + 0.2, 1.955)], 0.2)
     for s in (-1, 1):
         part.beam((0, s * 0.7, 1.8), (0, s * 0.62, 2.5), 0.12, "steel")
     return part.build()
@@ -485,7 +488,7 @@ def truss_main_end():
     part.at()
     part.main(rounded_path([(-0.1, 0, 2.45), (2.1, 0, 2.45), (2.1, 0, 0)], 1.4, 8), 0.6, "glazed", [(0, 0, 2.45), (0.57, 0, 2.45), (2.1, 0, 0.82)])
     steam.flange(part, (0.45, 0, 2.45), (0.7, 0, 2.45), 0.68)
-    steam.flange(part, (2.1, 0, 0.95), (2.1, 0, 0.7), 0.68)
+    steam.flange(part, (2.1, 0, 0.95), (2.1, 0, 0.7), 0.68, pipe=0.6)
     return part.build()
 
 
@@ -503,7 +506,7 @@ def main_drop():
     """4 m of the same main standing up from the origin, held to a wall or a pier 2.1 m away along -X."""
     part = Part("main_drop")
     part.main([(0, 0, 0), (0, 0, 4)], 0.6, "glazed", [(0, 0, 2)])
-    steam.flange(part, (0, 0, 1.9), (0, 0, 2.1), 0.68)
+    steam.flange(part, (0, 0, 1.9), (0, 0, 2.1), 0.68, pipe=0.6)
     part.beam((0, 0, 2), (-2.1, 0, 2), 0.16, "steel")
     return part.build()
 
@@ -776,8 +779,8 @@ def service_bay():
     part.tube([(1.35, -0.75, 3.06), (1.35, -0.75, 3.0)], 0.17, "lamp", 14)
     # A branch from the main feeds the gauges, through a valve with a red wheel.
     part.tube(rounded_path([(-2.4, 1.2, 1.15), (-2.4, -0.35, 1.15), (-1.0, -0.35, 1.15), (-1.0, -0.35, 5.6)], 0.3, 6), 0.13, "ceramic", 14)
-    for a, b in (((-2.4, 0.55, 1.15), (-2.4, 0.43, 1.15)), ((-1.85, -0.35, 1.15), (-1.73, -0.35, 1.15)), ((-1.0, -0.35, 2.2), (-1.0, -0.35, 2.32)), ((-1.0, -0.35, 4.2), (-1.0, -0.35, 4.32))):
-        ring(part, a, b, 0.19)
+    for a, b in (((-2.4, 0.55, 1.15), (-2.4, 0.43, 1.15)), ((-1.85, -0.35, 1.15), (-1.73, -0.35, 1.15)), ((-1.0, -0.35, 2.18), (-1.0, -0.35, 2.34)), ((-1.0, -0.35, 4.18), (-1.0, -0.35, 4.34))):
+        steam.flange(part, a, b, 0.19, pipe=0.13, front=(0, -1, 0))
     for z in (2.26, 4.26):
         part.box((-1.0, -0.12, z), (0.3, 0.24, 0.1), "steel")
     part.tube([(-1.5, -0.35, 1.15), (-1.5, -0.78, 1.15)], 0.035, "brass", 8)

@@ -47,7 +47,7 @@ out vec3 vSpot; out vec3 vSpotNormal;
 #ifdef USE_UV_
 out vec2 vCloth;
 #endif
-#if defined(MERGED) || defined(USE_INSTANCING)
+#if defined(MERGED) || defined(USE_INSTANCING) || defined(FLANGE)
 flat out float vOne;
 #endif
 #ifdef WARM
@@ -103,7 +103,7 @@ const VERTEX_MOVE = /* glsl */ `
 `;
 const VERTEX_TAIL = /* glsl */ `
 vec4 spot_ = vec4(transformed, 1.); vec3 turned_ = objectNormal;
-#if defined(MERGED) || defined(USE_INSTANCING)
+#if defined(MERGED) || defined(USE_INSTANCING) || defined(FLANGE)
   vOne = 0.;
 #endif
 #ifdef MERGED
@@ -159,10 +159,10 @@ in vec3 vSpot; in vec3 vSpotNormal;
 #ifdef USE_UV_
 in vec2 vCloth;
 #endif
-#if defined(MERGED) || defined(USE_INSTANCING)
+#if defined(MERGED) || defined(USE_INSTANCING) || defined(FLANGE)
 flat in float vOne;
 #else
-const float vOne = 0.;
+const float vOne = 0.; // three tells only the vertex shader about instances, so they end up here too
 #endif
 #ifdef WARM
 in float vWarm;
@@ -430,6 +430,45 @@ float falling = uRain * (1. - roof), wetness = max(uWet * (1. - .85 * roof), uSo
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.120, .054, .023) * (.25 + 1.5 * noise(vSpot * vec3(47., 19., 47.))), weep31 * .85);
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.40, .385, .34), lime31 * .7);
     roughHere += .5 * max(max(dust31, weep31), lime31);
+  }
+#endif
+#ifdef FLANGE
+  {
+    // The model says where on the flange this is: x counts bolts from the lowest point, and y runs across the ring, from the pipe over the rim to the gap.
+    // Bolts start at 100 and the drops of lime at 200. No two flanges are kept alike: each has a number of its own.
+    float own_ = fract(vOne * 5.7 + floor(vCloth.y) * .618), odd_ = floor(fract(own_ * 13.) * 8.) - 4.;
+    bool lost_ = own_ < .35, new_ = own_ > .65;
+    float grit_ = noise(vSpot * 43.);
+    vec3 rust_ = vec3(.120, .050, .020) * (.35 + 1.3 * grit_);
+    if (vCloth.x > 150.) {
+      diffuseColor.rgb = mix(rust_, vec3(.36, .33, .27), smoothstep(.35, .65, noise(vSpot * 19.)));
+      roughHere = .6; metalHere = 0.;
+    } else if (vCloth.x > 50.) {
+      bool this_ = floor(vCloth.x) - 100. == odd_;
+      if (this_ && lost_) discard;
+      float old_ = .8 * smoothstep(.52, .80, .55 * hash(vec3(floor(vCloth.x), own_ * 91., 3.)) + .55 * noise(vSpot * 21.));
+      diffuseColor.rgb = mix(vec3(.125, .122, .118) * tone, rust_, old_); roughHere = mix(.42, .85, old_); metalHere = mix(.6, 0., old_);
+      if (this_ && new_) { diffuseColor.rgb = vec3(.40, .41, .41) * tone; roughHere = .34; metalHere = .8; }
+    } else {
+      float across_ = (fract(vCloth.y) - .02) / .96, edge_ = min(abs(across_ - .45), abs(across_ - .75));
+      // Paint lets go along the edges first, and shows its red primer around each chip.
+      float chip_ = noise(vSpot * 11.) * .4 + noise(vSpot * 34.) * .35 + grit_ * .25 + .26 * smoothstep(.13, .02, edge_), soft_ = max(.012, fwidth(chip_));
+      float keeps_ = mix(.34, .58, fract(own_ * 7.));
+      float primer_ = smoothstep(keeps_ + .02 + soft_, keeps_ + .02 - soft_, chip_), paint_ = smoothstep(keeps_ + soft_, keeps_ - soft_, chip_);
+      diffuseColor.rgb *= .6 + .6 * noise(vSpot * 5. + 9.);
+      diffuseColor.rgb = mix(mix(diffuseColor.rgb, vec3(.085, .030, .018), primer_), vec3(.020, .058, .062) * tone, paint_);
+      roughHere = mix(mix(roughHere, .8, primer_), .45, paint_); metalHere *= 1. - max(primer_, paint_);
+      // Rust creeps out from under the bolts, and a lost one leaves its hole.
+      float off_ = across_ < .4 ? length(vec2((fract(vCloth.x) - .5) * .3, (across_ - .2925) * .4)) : 1.;
+      float thread_ = noise(vec3(along * 31., vSpot.y * 2.3, 5.)) * .6 + noise(vec3(along * 73., vSpot.y * 5., 8.)) * .4;
+      float weep_ = smoothstep(.062, .038, off_ + .03 * (grit_ - .5)) * .6;
+      // Water gathers at the lowest point of the ring and leaves it there.
+      float drip_ = smoothstep(1.9, .2, abs(vCloth.x) + 1.2 * (thread_ - .5)) * smoothstep(.25, .62, thread_ + .25 * fract(own_ * 3.7));
+      diffuseColor.rgb = mix(mix(diffuseColor.rgb, vec3(.030, .020, .014), weep_), rust_, drip_ * .9);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.36, .33, .27), .8 * smoothstep(.5, .1, abs(vCloth.x)) * smoothstep(.45, .62, thread_));
+      roughHere = mix(roughHere, .85, max(weep_, drip_)); metalHere *= 1. - max(weep_, drip_);
+      if (lost_ && floor(vCloth.x) == odd_) { float hole_ = smoothstep(.026, .021, off_); diffuseColor.rgb *= 1. - .96 * hole_; metalHere *= 1. - hole_; roughHere = mix(roughHere, .95, hole_); }
+    }
   }
 #endif
   #endif
@@ -1031,7 +1070,7 @@ export function paint(name: string, options: Options = {}) {
     ...(map && ["ashlar", "boards", "brick", "concrete", "render", "peeling", "slabs", "paving"].includes(map) && { MASONRY: "" }),
     ...(map === "cliff" && { ROCKY: "" }),
     ...(map === "concrete" && { CONCRETE: "" }),
-    ...((name === "glazed" || (kind && LAID_OUT.has(kind)) || laid) && { USE_UV_: "" }),
+    ...((name === "glazed" || name === "flange" || (kind && LAID_OUT.has(kind)) || laid) && { USE_UV_: "" }),
     ...((options.held || options.rides || options.flaps || options.own || options.bones) && { OWN_SPACE: "" }),
     ...(kind === "amberGlass" && { GLASS: "" }),
     ...(options.held && { HELD: "" }),
@@ -1041,6 +1080,7 @@ export function paint(name: string, options: Options = {}) {
     ...(name === "trunk" && { BARK: "" }),
     ...(name === "stage_lip" && { CROSSED: "" }),
     ...(name === "glazed" && { LAGGING: "" }),
+    ...(name === "flange" && { FLANGE: "" }),
     ...(name.startsWith("door_") && { HANDLED: "" }),
     ...(name === "hillside" && { BANK: "" }),
     ...(name === "fan_rock" && { FAN_ROCK: "" }),

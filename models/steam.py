@@ -1,23 +1,73 @@
 """Fittings for the steam network. Local X follows the main, Y points at the wall."""
 
 import math
+import random
 
 from kit import rounded_path
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 
-def flange(part, a, b, radius):
-    a, b = Vector(a), Vector(b)
+def flange(part, a, b, radius, pipe=None, front=(1, 0, 0), seat=None):
+    """Two brass rings from `a` to `b`, with bolts through both. `radius` is where the bolts sit. The surface `flange` in `game/look/paint.ts` ages each copy.
+    `pipe` is the radius of an upright pipe. Rust runs down it from the lower ring, on the side that `front` turns to. Bolts lower than `seat` would be inside what the flange rests on."""
+    a, b, front = Vector(a), Vector(b), Vector(front)
     axis = (b - a).normalized()
-    side = axis.orthogonal().normalized()
-    up = axis.cross(side)
-    part.tube([a, b], radius, "steel", 20, caps=False)
+    rng = random.Random(f"{part.name} {tuple(a)}")
+    seed = rng.randrange(64)
+    k = 1 if radius > 0.4 else 0.5
+    upright = abs(axis.z) > 0.9
+    low = Matrix.Rotation(rng.uniform(-0.9, 0.9), 3, "Z") @ front if upright else Vector((0, 0, -1))
+    low = (low - axis * low.dot(axis)).normalized()
+    side = axis.cross(low)
+    out = lambda t: low * math.cos(t) + side * math.sin(t)
+
+    part.tube([a, b], radius - 0.05 * k, "steel", 24, caps=False)
+    count = min(18, 2 * round(math.pi * radius / (0.3 * k)))
+    # Across a ring: from the pipe out to the rim, over it, and in towards the gap. The shader knows the shares. A `.glb` counts V from the top, so it is turned here.
+    face, rim, thick, worn = radius - 0.125 * k, radius + 0.045 * k, 0.045 * k, 0.01 * k
+    profile = [(face, 0, 0), (rim - worn, 0, 0.4), (rim, worn, 0.5), (rim, thick - worn, 0.7), (rim - worn, thick, 0.8), (face, thick, 1)]
     for end, sign in ((a, 1), (b, -1)):
-        part.tube([end, end + axis * sign * 0.045], radius + 0.045, "brass", 20, smooth=False)
-    for i in range(10):
-        t = math.tau * i / 10
-        d = (side * math.cos(t) + up * math.sin(t)) * radius
-        part.tube([a + d - axis * 0.035, b + d + axis * 0.035], 0.033, "close_steel", 6, smooth=False)
+        for strip in zip(profile, profile[1:]):
+            turns = [math.tau * (j / 24 - 0.5) for j in range(25)]
+            verts = [end + axis * sign * x + out(t) * r for r, x, _ in strip for t in turns]
+            uvs = [(t / math.tau * count, 1 - (seed + 0.02 + 0.96 * s)) for _, _, s in strip for t in turns]
+            part.add(verts, [(j, j + 1, j + 26, j + 25)[::sign] for j in range(24)], "flange", True, uvs)
+
+    def rod(start, end, r, sides, uv, turn=0.0, cap=True):
+        ring = [(low * math.cos(t) + side * math.sin(t)) * r for t in (turn + math.tau * j / sides for j in range(sides))]
+        faces = [(j, (j + 1) % sides, sides + (j + 1) % sides, sides + j) for j in range(sides)]
+        faces += [tuple(range(sides, 2 * sides))] * cap
+        out_way = 1 if (end - start).dot(axis) > 0 else -1
+        part.add([p + d for p in (start, end) for d in ring], [face[::out_way] for face in faces], "close_flange", False, [uv] * 2 * sides)
+
+    for i in range(-count // 2, count // 2):
+        d = out(math.tau * (i + 0.5) / count) * (radius - 0.008 * k)
+        if seat is not None and (a + d).z < seat:
+            continue
+        uv = (100.5 + i, 0.5 - seed)
+        head, nut, stud = 0.026 * k, 0.03 * k, rng.uniform(0.042, 0.06) * k
+        rod(a + d, a + d - axis * head, 0.036 * k, 6, uv, rng.uniform(0, 1))
+        rod(b + d, b + d + axis * nut, 0.036 * k, 6, uv, rng.uniform(0, 1))
+        rod(b + d + axis * nut, b + d + axis * stud, 0.02 * k, 5, uv)
+        rod(a + d + axis * thick, b + d - axis * thick, 0.02 * k, 4, uv, cap=False)
+
+    if not upright and seat is None:
+        # Lime and rust have grown into a drop where the water leaves the ring.
+        for end, sign in ((a, 1), (b, -1)):
+            at = end + axis * sign * thick / 2 + low * (rim - 0.004)
+            grown = [at + (axis * math.cos(t) + side * math.sin(t)) * 0.016 * k for t in (math.tau * j / 5 for j in range(5))]
+            part.add([*grown, at + low * rng.uniform(0.03, 0.1) * k], [(j, (j + 1) % 5, 5) for j in range(5)], "close_flange", True, [(200, 0.5 - seed)] * 6)
+    if upright and pipe:
+        foot = a if a.z < b.z else b
+        rust_run(part, [foot + out(math.tau * j * (1 if pipe > 0.3 else 2) / 40) * (pipe + 0.004 * k) for j in range(-2, 3)], rng.uniform(0.45, 0.65) * (1 if pipe > 0.3 else 0.8))
+
+
+def rust_run(part, top, long):
+    """Rust that water has carried down from the points along `top`, `long` meters far. It is the run in the second row and column of `KIND` 11 in `game/look/surface.ts`."""
+    n = len(top)
+    cell = lambda share: 0.2502 + 0.2496 * share
+    uvs = [(cell(j / (n - 1)), 1 - cell(v)) for v in (1, 0) for j in range(n)]
+    part.add([Vector(p) - Vector((0, 0, z)) for z in (0, long) for p in top], [(j, j + 1, j + n + 1, j + n) for j in range(n - 1)], "mark", True, uvs)
 
 
 def sleeve(part, a, b, radius, mat="steel"):

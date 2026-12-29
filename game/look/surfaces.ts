@@ -56,6 +56,8 @@ export const COMMON: Record<string, Surface> = {
   frame: { map: "paint", tile: 1.1, color: "#2b2f33", rough: 0.5, metal: 0.3, rust: 0.2 },
   rail: { map: "rust", tile: 0.8, color: "#a8793f", rough: 0.36, metal: 0.8 },
   brass: { map: "paint", tile: 0.7, color: "#9a7136", rough: 0.32, metal: 0.9 },
+  /** The bolted rings of a main. Its age is in `FLANGE` in `paint.ts`. */
+  flange: { map: "paint", tile: 0.7, color: "#9a7136", rough: 0.32, metal: 0.9 },
   livery: { ...painted, tile: 3, color: "#7a1a19", rough: 0.4, rust: 0.12 },
   livery_dark: { ...painted, tile: 3, color: "#3b1213", rough: 0.35, rust: 0.2 },
   livery_line: { ...painted, tile: 3, color: "#cbb994", rough: 0.35, rust: 0.1 },

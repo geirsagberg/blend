@@ -19,7 +19,7 @@ export const boxGeometry = ({ center, half, turn }: Box) => new THREE.BoxGeometr
 
 const CLOTH = new Set(["linen", "sheet_red", "awning", "awning_gold", "indigo", "coral", "teal_cloth", "purple", "cream"]);
 /** Small trim, glass and hardware surfaces that sit inside or flush against solid walls and add no visible shadow. */
-const SHADOW_SKIP = new Set(["amber", "amber_dim", "hearth", "hall", "night", "pane", "window", "brass", "collar", "oak_worn", "ashlar_wet", "door_red", "door_green", "door_blue", "door_tar", "door_gray", "ink", "lantern", "lamp"]);
+const SHADOW_SKIP = new Set(["amber", "amber_dim", "hearth", "hall", "night", "pane", "window", "brass", "flange", "mark", "collar", "oak_worn", "ashlar_wet", "door_red", "door_green", "door_blue", "door_tar", "door_gray", "ink", "lantern", "lamp"]);
 
 /** Copies further apart than this are drawn separately, so that those out of view cost nothing. */
 const CELL = 130;

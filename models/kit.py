@@ -48,6 +48,8 @@ PALETTE = {
     "crystal": "#cfe0ea",
     "ceramic": "#f7f0e2",
     "brass": "#b9824a",
+    "flange": "#b9824a",
+    "mark": "#ffffff",
     "solar": "#ffd9a0",
     "awning": "#c2334f",
     "awning_gold": "#eaa24a",
@@ -94,6 +96,7 @@ EMISSIVE = {"window", "lamp"}
 
 
 PALETTE["close_steel"] = PALETTE["steel"]
+PALETTE["close_flange"] = PALETTE["flange"]
 
 
 def _linear(channel):
