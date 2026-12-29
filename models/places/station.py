@@ -18,8 +18,6 @@ PALETTE |= {
 
 FLOOR = .95
 BACK = -36
-# The top of the cap on a pilaster.
-CAP = 6.25
 BAY = 7.2
 LEFT, RIGHT = -12, 8
 SPRING = 6.15
@@ -572,14 +570,12 @@ def gantry():
         to = RIGHT - .7 if i < 5 else 9.4
         p.box(((x + to) / 2, y, high - .05), (to - x, .16, .22), "station_iron")
         if i < 5:
-            # The arch springs from a shoe below the cap of the pier and rises to bear the girder. A post stands on the cap.
+            # The arm ends in the iron hoop of the vault. The arch springs from a shoe below the cap of the pier and rises to bear the girder.
             foot, head = (to - .18, 5.45), (x + .1, low - .02)
             curve = [(head[0] + (foot[0] - head[0]) * k / 12, y, head[1] - (head[1] - foot[1]) * (k / 12) ** 2.4) for k in range(13)]
             lattice = [(k, k - 2) for k in (5, 7, 9, 11)]
             p.box((foot[0] + .04, y, foot[1] - .09), (.14, .44, .46), "station_iron")
             rivets(p, [(foot[0] - .035, y + s * .16, foot[1] + up) for s in (-1, 1) for up in (-.25, .07)], "station_iron", .035)
-            p.box((foot[0], y, (CAP + high) / 2), (.12, .16, high - CAP), "station_iron")
-            p.box((foot[0], y, CAP + .025), (.3, .4, .05), "station_iron")
         else:
             # The last arm bears on a post at each end.
             curve = [(x + (to - x) * k / 12, y, high - .2 - 1.75 * (abs(k / 6 - 1)) ** 2.4) for k in range(13)]
