@@ -23,7 +23,7 @@ Geir's reports from the game always come first.
 
 1. **No rough grain in any painting.** Every painting [the places](places/README.md) follow has been repainted with Seedream 5.5, and [the comparison](https://geirsagberg.github.io/blend/compare/) shows each one beside its original. Geir goes through the other studies one at a time, and only those he points out are repainted.
 
-1. **Less glare at dusk.** Looking into the low sun, as from Wash Steps' `hall` view, the glare washes out the roof garden, the arch crowns and the tower's outline. The painting keeps them clear against the sky. It lives in the dusk weather in `game/look/`, not in the place.
+2. **Less glare at dusk.** Looking into the low sun, as from Wash Steps' `hall` view, the glare washes out the roof garden, the arch crowns and the tower's outline. The painting keeps them clear against the sky. It lives in the dusk weather in `game/look/`, not in the place.
 
 Then the worst flaw in [the quality table](quality.md), everywhere it occurs.
 
