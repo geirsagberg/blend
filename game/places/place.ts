@@ -16,6 +16,8 @@ export type Mover = {
   course(time: number, position: Vector3, turn: Quaternion): void;
   /** Its solid parts, in its own space. */
   shapes: Shape[];
+  /** The square-edged part that moves straight down and guides Pim away if they stand underneath. */
+  pushAside?: Shape;
   /** Where Pom can hold on, in its own space. */
   grips: Vector3[];
   /** From how many meters away Pom catches it, and how many meters down Pim may hang from it. */

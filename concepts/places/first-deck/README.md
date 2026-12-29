@@ -34,7 +34,7 @@ The First Deck was rebuilt on arches when its first straight piers cracked in th
 - **A second floor of arches** springs at about y 0, under the steam, so each line of piers reads as a two-floor viaduct.
 - **The top floor**, between the arches and the deck, is the hall of workshops: brick infill with windows. Glazed ceramic mains run down between the piers, as in [Between](../../core/painted/between.webp), which shows this deck's seaward edge.
 - **Under the stage** the piers are 5 m square and carry the fly tower's four legs. The scene dock fills the top floor there, with lit windows toward the lower city. The slot in the stage floor for raising drops is shut, because it lies across the way to the leap.
-- **The lifts** run in open steel guide frames down the outside of two piers on the west edge of the Lift Court to the lift yard, with their counterweights in the same frames. A glazed steam main climbs a pier to the winding house: steam from below drives the lifts above.
+- **The lifts** run in open steel guide frames down the outside of two piers on the west edge of the Lift Court. A glazed steam main climbs a pier to the winding house: steam from below drives the lifts above. One cage rises while the other descends, and each counterweight travels in its own guide beside the shaft. The ride takes 20 seconds, with an eight-second wait at each landing.
 
 Everything on the deck answers the four questions of the [art bible](../../art-bible.md#how-saltcourt-is-built). Put a 2.1 m door, a 1.1 m railing or a person near anything large.
 
@@ -59,7 +59,7 @@ Three options were blocked out and painted: a backstage quarter, a lido and a mi
 - Start at the inland end of the lane and run seaward through it and the court to the crown walk, then run down the seating, climb the stage and leap.
 - Drop into the light well and swing down its ring beams to the street. From the keepers' walkway, the way in is through the middle of the chandelier.
 - Swing from the fly tower's gridiron over the stage.
-- Catch a lift headframe and drop to the lift yard. The cages stand still.
+- Catch a lift headframe and drop to the lift yard, or ride a cage between the yard and the Lift Court. Board from the yard on the west side or from the court down the short steps on the east side. The landings are open, so Pim can drop onto a cage roof from the court. Descending cages and counterweights nudge Pim aside in the yard.
 - Step off the train onto the rope walk's roof.
 
 ## Views

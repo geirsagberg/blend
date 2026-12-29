@@ -7,9 +7,9 @@ import { moveMovers, movers, poses } from "./movers";
 
 const cars: Box[] = Array.from({ length: TRAINS * CARS }, () => ({ center: new Vector3(), half: CAR_HALF, turn: new Quaternion(), surface: "train" }));
 /** The solid parts of what travels. `own` is where a part is on its mover. */
-const parts = movers.flatMap(({ shapes }, mover) => shapes.map((shape) => {
+const parts = movers.flatMap(({ shapes, pushAside }, mover) => shapes.map((shape) => {
   const own = shape(new Matrix4());
-  return { mover, own, box: { ...own, center: new Vector3(), turn: new Quaternion() } };
+  return { mover, own, pushesAside: shape === pushAside, box: { ...own, center: new Vector3(), turn: new Quaternion() } };
 }));
 /** The route comes first and the cars last, so an index says which of them a box belongs to and stays the same from step to step.
  * Before the cars come the parts of the movers, and before those the land of the hills. */
@@ -17,6 +17,7 @@ export const solids: Box[] = [...route, ...city.solid, hill, ...parts.map(({ box
 export const FIRST_CAR = solids.length - cars.length;
 /** The land of the hills, which has a shape of its own in `land.ts`. `near` leaves it out. Everything after it moves. */
 export const HILL = FIRST_CAR - parts.length - 1;
+export const pushesAside = parts.flatMap((part, i) => part.pushesAside ? [HILL + 1 + i] : []);
 /** Which solids belong to each mover. */
 const belong = movers.map((_, mover) => parts.flatMap((part, i) => (part.mover === mover ? [HILL + 1 + i] : [])));
 /** How far the solid parts of each mover reach from its middle. */
