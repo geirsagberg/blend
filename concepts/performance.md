@@ -58,6 +58,7 @@ At `63f1520`, 42 views timed live at 1600 × 900 took from 1.9 ms less to 9.4 ms
 | Shadow map at 1024 instead of 2048 | 0.1–0.2 ms |
 | 5 instead of 9 taps when the steam and shade are scaled up | 0.2 ms, with more bleeding at edges |
 | Larger merge cells with the Graft Quay trees and weir strips batched | Dropped. On the M4 Mac mini at 1600 × 900, 150 m / 10,000 triangles cut storm draws from 1,906 to 1,626. The slowest ten in each scan went from a median 15.50 to 15.35 ms. Replaying the same ten from `5099c86` in three alternating pairs saved 0.13 ms despite main’s stale bake. The wooded hillside took 0.62 ms longer. Larger groups changed 30 of 32 pictures. At 200 m / 20,000 and 260 m / 30,000, storm drew more triangles again. |
+| 16 m hillside cells where the 4 m grid ends, with 348 still meshes from the places | Dropped. On the M4 Mac mini at 1600 × 900 with fresh bakes, the slowest ten of 2,580 views went from a median 15.51 to 15.28 ms. Nine of the new ten fell outside both grids. Replaying the original ten from `c75d768` in three alternating pairs saved a median 1.28 ms per view, including 4.45 ms on the ridge. No place slowed by more than 0.3 ms beyond noise. Of 42 pictures, 35 matched exactly. The largest difference was 223 pixels at Graft Quay. The 2,435 hillside cells and place meshes raised bake time from 270 to 346 s and the lists from 1.86 to 2.31 MB. |
 
 ## Fewer program switches and one world pass
 

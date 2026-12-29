@@ -8,14 +8,6 @@ What is in progress and what comes next. Check Git and the running threads befor
 
 - **Halve the load time** (Geir, 29 December 2026). Neon works on it on its own branch, without a noticeable loss of quality.
 
-- **Fewer programs, materials and passes.** Neon measured where a slow frame's CPU time goes, on the M4 Mac mini in the storm view above and on the wooded hillside. It found 2,082 world draws, 860 materials for 647 distinct ones, 216 programs, 812 program switches and four walks of the whole scene. Its first two ranks saved nothing and were dropped: fewer shader variants in `paint()`, and larger merge cells ([tried](performance.md#tried-on-the-m4)).
-
-  Shared `paint()` materials, draws sorted by program, still matrices and one world pass are in. So is leaving out still scenery under three pixels. With the bake of `8cc197d`, the station platform takes 11.6 ms and the baths 11.1–11.8.
-
-  Neon looked again from that bake, on the M4 Mac mini at 1600 × 900. The slowest views are bound by the graphics card, with the CPU about 13 ms below them. None of the slowest ten has a baked cell: the bake stops at hillsides (`reach.ts`), and the places' own meshes are never in the lists, because `buildWorld` in `scene.ts` makes the scenery before `drawPlaces()`. Neon's first rank, measured in live pairs: a builder works on coarse hillside cells in the bake, and the places' still meshes in the scenery: weir 16.7 → 12.8 ms, ridge 15.5 → 8.5, storm 15.6 → 11.5, wooded hillside 15.7 → 13.3, as a ceiling. Check first with about 20 coarse cells around the slowest spots.
-
-  Its other ranks are under [Suggestions](#suggestions).
-
 ## Noticed in the game
 
 What Geir notices while playing, from his reports and his words. Nothing here is built until Geir prioritizes it and plans it with the lead. He may then say to go ahead on the lead's judgement. A report goes in with its folder in `reports/seen/` and one line on what its picture shows.
@@ -38,7 +30,7 @@ Not prioritized:
 
 Ideas from agents, for when Geir plans. Nothing here is built until he picks it.
 
-- Neon's further ranks for frame time, each measured in live pairs on the M4 Mac mini:
+- Neon's ranks for frame time, measured in live pairs on the M4 Mac mini at 1600 × 900. The slowest views are bound by the graphics card, with the CPU about 13 ms below them. Its first rank, coarse hillside cells in the bake, saved 0.23 ms and was [dropped](performance.md#tried-on-the-m4).
   - Close foliage handing over to canopy at 18–28 m instead of 27–44 m (`plants.draw.ts`, the `smoothstep` in `paint.ts`): 0.2–1.4 ms. Risk: silhouettes soften or pop.
   - Ambient occlusion with 8 taps and a clamped radius, and the lamp halos at half size (`STEAM_AND_SHADE` and `COMPOSE` in `painter.ts`): 0.8–1.1 ms in every view.
   - Bloom in 5 passes, blended in `DEVELOP`, instead of `UnrealBloomPass`'s 13: about 0.4–1.2 ms.
@@ -46,9 +38,6 @@ Ideas from agents, for when Geir plans. Nothing here is built until he picks it.
 ## Waiting for timing and a bake
 
 Merged changes that may cost frame time or changed the scenery, for the thread that catches up ([when to time and bake](performance.md#when-to-time-and-bake)).
-
-- Wash Steps' hall (merge `9d19dc2`): new and changed Wash Steps models.
-- The wing curtain and the sandbag on First Deck's stage: new solid and models on the stage.
 
 ## Choices to look at
 
