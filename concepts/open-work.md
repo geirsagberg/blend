@@ -21,7 +21,7 @@ Geir's reports from the game always come first.
 
 1. **No rough grain in any painting.** Every painting [the places](places/README.md) follow has been repainted with Seedream 5.5, and [the comparison](https://geirsagberg.github.io/blend/compare/) shows each one beside its original. Geir goes through the other studies one at a time, and only those he points out are repainted.
 
-2. **Less glare at dusk.** Looking into the low sun, as from Wash Steps' `hall` view, the glare washes out the roof garden, the arch crowns and the tower's outline. The painting keeps them clear against the sky. It lives in the dusk weather in `game/look/`, not in the place.
+2. **Less glare at dusk.** Looking into the low sun, as from Wash Steps' `hall` view, the glare washes out the roof garden, the arch crowns and the tower's outline. The painting keeps them clear against the sky. It lives in the dusk weather in `game/look/`, not in the place. A builder works on it, on its own branch.
 
 Then the worst flaw in [the quality table](quality.md), everywhere it occurs.
 
@@ -35,6 +35,7 @@ Merged changes that may cost frame time or changed the scenery, for the thread t
 
 Choices the lead made without Geir: one line each, with the reason and the commit. Geir removes a line when he has looked at it.
 
+- Less glare at dusk was started without Geir asking, after Astra named it the largest gap at Wash Steps' hall. It goes in as one commit behind one `--no-ff` merge, so `git revert -m 1 <merge>` takes it out.
 - Pom is on the outside of the cuff, the study's Palm out, at Geir's word in the builder's thread. [Train](train.webp) still shows Pom on the palm side and wasn't repainted. To make Pom look less wide beside the hand, the right wrist sits 20 mm further forward in `RIGHT.ready`, `RIGHT.brace` and `RIGHT.air` (ce5d9c6).
 - The air shaft that rose from the lower tunnel through the station tunnel's floor is gone, with its tower, grille and Pom's hold, because the line passes over itself there (8527d16).
 - The weir's bridge sits 29 cm lower so that it meets the tunnel mouths, with three steps up to each tunnel walk. The other three mouths may end their tunnel walks in the same kind of drop, which nobody has looked at (8527d16).
