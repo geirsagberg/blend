@@ -83,6 +83,44 @@ def sleeve(part, a, b, radius, mat="steel"):
             part.tube([at - Vector((0, 0, 0.06)), at + Vector((0, 0, 0.06))], 0.022, mat, 6)
 
 
+def saddle(part, at, along, out, main, pipe, across=0.0):
+    """A bolted saddle where a branch leaves a main: a curved plate, two bands around the main that hold it, and a collar for the branch.
+    `at` is in the middle of the main, which runs `along`, and the branch goes `out`. `main` and `pipe` are their radii, and the branch passes `across` meters beside the middle."""
+    at, along, out = Vector(at), Vector(along), Vector(out)
+    side = along.cross(out)
+    lift, long, collar = 0.03, pipe * 2, pipe * 1.25
+    on = lambda t, s, up: at + (out * math.cos(t) + side * math.sin(t)) * (main + up) + along * s
+    low, high = (math.asin(max(-0.98, min(0.98, (across + s * pipe * 1.5) / main))) + s * 0.1 for s in (-1, 1))
+    turns = [low + (high - low) * i / 10 for i in range(11)]
+    rows = [[on(t, s, up) for t in turns] for s, up in ((-long, -0.01), (-long, lift), (long, lift), (long, -0.01))]
+    for a, b in zip(rows, rows[1:]):
+        part.add([*a, *b], [(i + 11, i + 12, i + 1, i) for i in range(10)], "collar", True)
+    for t, turn in ((low, 1), (high, -1)):
+        part.add([on(t, s, up) for s, up in ((-long, -0.01), (-long, lift), (long, lift), (long, -0.01))], [(0, 1, 2, 3)[::turn]], "collar")
+    for s in (-0.74 * long, 0.74 * long):
+        part.tube([at + along * (s - 0.028), at + along * (s + 0.028)], main + 0.018, "iron", 32, smooth=False)
+        for t in (low + 0.045 / main, high - 0.045 / main):
+            part.tube([on(t, s, lift), on(t, s, lift + 0.03)], 0.028, "close_steel", 6, smooth=False)
+            part.tube([on(t, s, lift + 0.03), on(t, s, lift + 0.05)], 0.014, "close_steel", 6, smooth=False)
+    # The collar follows the branch out of the plate, with a rounded seam where the two were cast together.
+    reach = lambda c, r: math.sqrt(max(0, r * r - c * c))
+    path = lambda s: at + side * across + out * s
+    part.tube([path(reach(abs(across) + collar, main) - 0.03), path(reach(max(0, abs(across) - collar), main + lift) + 0.045)], collar, "collar", 24)
+    seam = [math.tau * i / 24 for i in range(25)]
+    part.tube([at + side * (across + collar * math.cos(t)) + along * collar * math.sin(t) + out * reach(across + collar * math.cos(t), main + lift) for t in seam], 0.018, "collar", 6, caps=False)
+
+
+def gland(part, at, out, r):
+    """The stuffing box where a spindle `r` thick leaves a valve: a neck, a flange with two studs, and a nut that squeezes the packing. `at` is on the valve's axis side of the neck."""
+    at, out = Vector(at), Vector(out)
+    side = out.orthogonal().normalized()
+    part.tube([at, at + out * 0.07], r * 2, "brass", 16)
+    part.tube([at + out * 0.07, at + out * 0.09], r * 2.6, "collar", 16, smooth=False)
+    for s in (-1, 1):
+        part.tube([at + side * s * r * 2.15 + out * 0.06, at + side * s * r * 2.15 + out * 0.115], 0.011, "close_steel", 6, smooth=False)
+    part.tube([at + out * 0.09, at + out * 0.13], r * 1.6, "brass", 6, smooth=False)
+
+
 def dial(part, at, r, out=(0, -1, 0), hand=2, back=0.05):
     """A gauge that looks along `out`: a brass bezel `r` wide around a domed glass. `at` is where the bezel begins to stand out, and the case reaches `back` behind it.
     `hand` picks a face from `textures/dial.avif`: 0 is at rest, 1 to 4 climb towards the red, and 5 shows where a cage is."""
@@ -109,6 +147,7 @@ def dial(part, at, r, out=(0, -1, 0), hand=2, back=0.05):
 def valve(part, radius, wall):
     """An isolating valve on a takeoff, with a dial on the supply side."""
     z = radius + 0.43
+    saddle(part, (0, 0, 0), (1, 0, 0), (0, 0, 1), radius, 0.13)
     part.tube(rounded_path([(0, 0, radius - 0.1), (0, 0, z), (0, wall, z)], 0.25, 5), 0.13, "steel", 12)
     for y in (0.35, 0.86, wall - 0.12):
         part.tube([(0, y, z), (0, y + 0.08, z)], 0.19, "brass", 12, smooth=False)

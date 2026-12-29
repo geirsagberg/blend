@@ -192,8 +192,8 @@ class Part:
         faces = [(3, 2, 1, 0), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
         return self.add(verts, faces, mat)
 
-    def tube(self, path, radius, mat, sides=12, caps=True, smooth=True, uv_scale=(1, 1)):
-        """Sweep a circle along a path. `radius` is a number or one number per point."""
+    def tube(self, path, radius, mat, sides=12, caps=True, smooth=True, uv_scale=(1, 1), seam=None):
+        """Sweep a circle along a path. `radius` is a number or one number per point. `seam` is the way the seam faces, where a crease shows."""
         path = [Vector(p) for p in path]
         radii = radius if isinstance(radius, (list, tuple)) else [radius] * len(path)
         verts, uvs, faces = [], [], []
@@ -202,7 +202,7 @@ class Part:
         for i, point in enumerate(path):
             tangent = (path[min(i + 1, len(path) - 1)] - path[max(i - 1, 0)]).normalized()
             if side is None:
-                side = tangent.orthogonal().normalized()
+                side = Vector(seam) if seam else tangent.orthogonal().normalized()
             side = (side - tangent * side.dot(tangent)).normalized()
             up = tangent.cross(side)
             length += (point - path[i - 1]).length if i else 0
@@ -230,7 +230,7 @@ class Part:
         self.add(verts, [(0, 1, 4, 3), (1, 2, 5, 4)], mat, False,
                  [(x * across.length / leaf, y) for y in (0, pairs) for x in (-1, 0, 1)])
 
-    def main(self, path, radius, mat, joints, sides=20):
+    def main(self, path, radius, mat, joints, sides=20, seam=None):
         """A length of pipe that knows its joints: the first texture coordinate is 1 plus the distance to the nearest one, where soot and rust gather."""
         path, joints = [Vector(p) for p in path], [Vector(p) for p in joints]
         points = [path[0]]
@@ -239,7 +239,7 @@ class Part:
             stops = sorted((j - a).dot(way) / way.dot(way) for j in joints if (j - a).cross(way).length < 0.01 * way.length)
             stops += [(s + t) / 2 for s, t in zip(stops, stops[1:])]
             points += [a + way * t for t in sorted(stops) if 0.02 < t < 0.98] + [b]
-        self.tube(points, radius, mat, sides, caps=False)
+        self.tube(points, radius, mat, sides, caps=False, seam=seam)
         near = [1 + min((p - j).length for j in joints) for p in points]
         for n in range(len(points) - 1):
             for face in self.uvs[len(self.uvs) - (len(points) - 1 - n) * sides:][:sides]:

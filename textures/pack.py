@@ -200,6 +200,13 @@ def crackle():
     return color, -1.6 * crack + 1.2 * cloud(8, 1, 8), 0.5 + 0.3 * dirt + 0.3 * crack
 
 
+def craze():
+    """The glaze of cups and bowls: a net of fine, pale hairlines."""
+    wide, thin = cells(4, 70), cells(9, 420)
+    crack = np.maximum(0.9 * step(0.0065, 0.0015, wide), 0.35 * step(0.0028, 0.0008, thin))
+    return (1.0 + 0.06 * (cloud(7, 2, 12) - 0.5))[..., None] * (1 - crack[..., None] * np.array([0.5, 0.62, 0.74])), -0.5 * crack, 0.6 + 0.1 * crack
+
+
 def canvas():
     """Heavy cloth that has hung in the rain for years: creases, a coarse weave, and grime with darker rims."""
     ridge = lambda seed, a, b: 1 - np.abs(cloud(seed, a, b, 1.9) * 2 - 1)
@@ -269,7 +276,7 @@ def pack_dial():
     return f"dial: {kb} kB, made here"
 
 
-MADE = {"crackle": crackle, "canvas": canvas}
+MADE = {"crackle": crackle, "craze": craze, "canvas": canvas}
 
 
 def pack_made(name, make):
