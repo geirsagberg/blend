@@ -514,7 +514,8 @@ function layOut() {
       const ring = new Matrix4().lookAt(b, a, new Vector3(0, 1, 0)).multiply(new Matrix4().makeRotationY(Math.PI));
       const middle = a.clone().lerp(b, 0.5);
       // Air comes down where the hill is high, some 90 m apart. Between lamps there are niches, and here and there the brick had to be braced.
-      const airy = i % 30 === 17 && groundAt(middle.x, middle.z) > middle.y + 13;
+      // Not where another stretch of the line runs over this one, as the shaft would come up through its floor.
+      const airy = i % 30 === 17 && groundAt(middle.x, middle.z) > middle.y + 13 && !branchBy(middle.x, middle.z).some(({ at }) => at.y > middle.y + 5 && Math.hypot(at.x - middle.x, at.z - middle.z) < 6);
       const kind = airy ? "tunnel-shaft" : i % 12 === 5 ? "tunnel-niche" : i > 4 && i < count - 5 && [21, 22, 23].includes(i % 48) ? "tunnel-patched" : "tunnel-ring";
       if (airy) {
         put("tunnel-vent", { x: middle.x, y: groundAt(middle.x, middle.z), z: middle.z, turn: 0 });

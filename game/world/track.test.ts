@@ -84,3 +84,14 @@ test("both rails run without a break all the way round the line", () => {
 test("both rails run without a break all the way along the branch", () => {
   expect(breaks(branch.length, (along, out) => branch.at(along, out))).toEqual([]);
 });
+
+test("no air shaft comes up through another stretch of the line", () => {
+  const spot = new Vector3();
+  for (const shaft of city.spots.get("tunnel-shaft")!) {
+    const at = new Vector3().setFromMatrixPosition(shaft);
+    for (let along = 0; along < branch.length; along += 1) {
+      branch.at(along, spot);
+      expect(spot.y > at.y + 5 && spot.y < at.y + 25 && Math.hypot(spot.x - at.x, spot.z - at.z) < 6).toBe(false);
+    }
+  }
+});
