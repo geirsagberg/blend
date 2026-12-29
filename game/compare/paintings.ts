@@ -37,6 +37,7 @@ export const scenes: Scene[] = [
     ["Orchard line study", "studies/orchard"],
     ["Salt road study", "studies/salt-road"],
     ["Seam", "studies/seam"],
+    ["Spillway study", "studies/spillway"],
     ["Harbor from the line", "places/harbor/from-the-line"],
     ["Harbor landing", "places/harbor/landing"],
     ["Harbor quay", "places/harbor/quay"],
