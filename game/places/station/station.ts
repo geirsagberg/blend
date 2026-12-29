@@ -156,8 +156,13 @@ const shapes: Record<string, Shape[]> = {
   "station-fan": [solid("steel", -0.8, 0.8, 0, 8.6, -0.8, 0.8), ...panes],
 };
 
-/** Where the sails stand: x, y and n in the frame of the station, and their size. */
-const FANS = [[-12.6, 19.4, 47, 0.95], [18.4, 20.2, 40, 0.95], [22.5, 26, 47, 0.5], [2.4, 18.9, 46.5, 0.55]];
+/** Where the sails stand: x, y and n in the frame of the station, and their size. No two may meet, so the second stays under the one on the tower. */
+const FANS = [[-12.6, 19.4, 47, 0.95], [18, 20.2, 39, 0.7], [22.5, 26, 47, 0.5], [2.4, 18.9, 46.5, 0.55]];
+/** How far it is from a spot up to the glass of the lowest sail over it. */
+const headroom = (x: number, y: number, n: number) => Math.min(...FANS.map(([east, foot, north, scale]) => {
+  const r = Math.hypot(x - east, n - north) / scale;
+  return r > 11 ? Infinity : foot + bowl(r) * scale - y;
+}));
 
 export const station: Place = {
   surfaces,
@@ -186,15 +191,18 @@ export const station: Place = {
       solids.push({ center: at(4.2, CAR_HALF.y, 10 - car * (CAR_LENGTH + 0.2)), half: CAR_HALF, turn: boxAt(0, 0, 0, 1, 1, 1).turn.clone().setFromRotationMatrix(matrixAt(here)), surface: "train" });
     }
 
-    // The gardens: bushes along the parapets, trees behind them, and some that hang over the edge.
+    // The gardens: bushes along the parapets, trees behind them, and some that hang over the edge. Nothing is planted where it would grow through a sail.
+    const plant = (name: string, x: number, y: number, n: number, turn: number, scale: number) => {
+      if (headroom(x, y, n) > 1.5) put(name, spot(x, y, n, turn, scale));
+    };
     for (const [x0, x1, n0, n1, y] of [[-25, -9.6, 41.6, 57.4, 19.4], [15.1, 27.4, 36.6, 50.4, 20.2], [18.4, 26.6, 43, 50, 26], [-8.6, 14, 44.4, 44.6, 19], [-8.6, 14, 48.4, 48.6, 19]]) {
       const edge = n1 - n0 < 1 ? [[x0, n0, x1, n0]] : [[x0, n0, x1, n0], [x1, n0, x1, n1], [x0, n1, x1, n1], [x0, n0, x0, n1]];
       for (const [ax, an, bx, bn] of edge) {
         const long = Math.hypot(bx - ax, bn - an);
         for (let along = 0.6; along < long; along += 1.2 + roll() * roll() * 4) {
           const [x, n] = [ax + ((bx - ax) * along) / long, an + ((bn - an) * along) / long];
-          put(roll() < 0.2 ? "baths-bloom" : "baths-shrub", spot(x, y + 0.5, n, roll() * 6, 0.9 + roll() * 0.7));
-          if (roll() < 0.25 && n === n0) put("baths-trail", spot(x, y + 0.9, n - 0.7, Math.PI, 0.9 + roll() * 0.9));
+          plant(roll() < 0.2 ? "baths-bloom" : "baths-shrub", x, y + 0.5, n, roll() * 6, 0.9 + roll() * 0.7);
+          if (roll() < 0.25 && n === n0) plant("baths-trail", x, y + 0.9, n - 0.7, Math.PI, 0.9 + roll() * 0.9);
         }
       }
     }

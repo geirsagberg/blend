@@ -12,7 +12,7 @@ from railway import SPRING as CROWN
 PALETTE |= {
     "station_shell": "#56625f", "station_rib": "#66706a", "station_brick": "#4a3b36", "station_iron": "#39464a", "station_floor": "#5b6265",
     "station_edge": "#8b8778", "station_line": "#a88124", "station_stone": "#a89f8d", "station_ballast": "#3d3c3b", "station_seam": "#22292a",
-    "station_amber": "#b8790c", "glazed": "#8d877c", "collar": "#c48a38", "iron": "#303437", "lantern": "#ffb84c", "amber_dim": "#b8741e", "flagged": "#585c60",
+    "station_amber": "#b8790c", "station_sail": "#b8790c", "glazed": "#8d877c", "collar": "#c48a38", "iron": "#303437", "lantern": "#ffb84c", "amber_dim": "#b8741e", "flagged": "#585c60",
     "station_line_worn": "#8d7638", "station_leather": "#5e3d25", "station_canvas": "#5c6250",
 }
 
@@ -535,8 +535,8 @@ def footbridge():
     railing(p, [(-2.4, 13.6, DECK), (6.7, 13.6, DECK)], gap=1.05)
     flight(p, (7.45, 18.6, FLOOR), (7.45, 13.6, DECK), 1.5, 25)
     # Columns, each with curved arms.
-    for x, reach in ((-4.9, 1), (2.1, 1), (7.6, -1)):
-        foot, head = (FLOOR if x != 2.1 else -.3), (LANDING - .2 if x < -4 else DECK - .3)
+    for x, reach in ((-4.9, -1), (2.1, 1), (7.6, -1)):
+        foot, head = (FLOOR if x != 2.1 else -.3), (LANDING - .12 if x < -4 else DECK - .3)
         for y in (12.1, 13.5):
             p.box((x, y, (foot + head) / 2), (.22, .22, head - foot), "station_iron")
         p.box((x, 12.8, foot + .2), (.7, 2, .4), "station_rib", .85)
@@ -569,12 +569,21 @@ def gantry():
         # An arm crosses to the wall, with an arch under it and a lattice between.
         to = RIGHT - .7 if i < 5 else 9.4
         p.box(((x + to) / 2, y, high - .05), (to - x, .16, .22), "station_iron")
-        curve = [(x + (to - x) * k / 12, y, high - .2 - 1.75 * (abs(k / 6 - 1)) ** 2.4) for k in range(13)]
+        if i < 5:
+            # The arm ends in the iron hoop of the vault. The arch springs from a shoe below the cap of the pier and rises to bear the girder.
+            foot, head = (to - .18, 5.45), (x + .1, low - .02)
+            curve = [(head[0] + (foot[0] - head[0]) * k / 12, y, head[1] - (head[1] - foot[1]) * (k / 12) ** 2.4) for k in range(13)]
+            lattice = [(k, k - 2) for k in (5, 7, 9, 11)]
+            p.box((foot[0] + .04, y, foot[1] - .09), (.14, .44, .46), "station_iron")
+            rivets(p, [(foot[0] - .035, y + s * .16, foot[1] + up) for s in (-1, 1) for up in (-.25, .07)], "station_iron", .035)
+        else:
+            # The last arm bears on a post at each end.
+            curve = [(x + (to - x) * k / 12, y, high - .2 - 1.75 * (abs(k / 6 - 1)) ** 2.4) for k in range(13)]
+            lattice = [(k, k + (1 if k < 6 else -1)) for k in (1, 2, 3, 9, 10, 11)]
         p.tube(curve, .075, "station_iron", 6)
-        for k in (1, 2, 3, 9, 10, 11):
-            a, b = curve[k], curve[k + (1 if k < 6 else -1)]
-            p.beam(a, (b[0], y, high - .1), .06, "station_iron")
-            p.beam(a, (a[0], y, high - .1), .06, "station_iron")
+        for k, to_k in lattice:
+            p.beam(curve[k], (curve[to_k][0], y, high - .1), .06, "station_iron")
+            p.beam(curve[k], (curve[k][0], y, high - .1), .06, "station_iron")
         # Rods tie it to the vault.
         if i < 5:
             p.tube([(x, y, high), (x, y, 12)], .03, "station_iron", 5)
@@ -664,11 +673,13 @@ def fan():
     rings = [.9, 3.6, 6.4, 8.8, reach]
     for i in range(spokes):
         a, b = tau * i / spokes, tau * (i + 1) / spokes
+        # The lattice of `amberGlass` has 45 columns. Two of them fit between two spokes.
+        u0, u1 = (2 * i + .5) / 45, (2 * i + 2.5) / 45
         for r0, r1 in zip(rings, rings[1:]):
             k = .012
             corners = [(r0, a + k), (r1, a + k * .5), (r1, b - k * .5), (r0, b - k)]
             verts = [(r * cos(t), r * sin(t), bowl(r) + .05) for r, t in corners]
-            p.add(verts, [(0, 1, 2, 3)], "station_amber", uvs=[(0, 0), (0, 1), (1, 1), (1, 0)])
+            p.add(verts, [(0, 1, 2, 3)], "station_sail", uvs=[(u0, r0 / reach), (u0, r1 / reach), (u1, r1 / reach), (u1, r0 / reach)])
         p.tube([(r * cos(a), r * sin(a), bowl(r)) for r in rings], [.09, .075, .065, .055, .05], "orchards_steel", 5, caps=False)
         # Struts leave the trunk like branches.
         if i % 2 == 0:

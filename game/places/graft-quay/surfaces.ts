@@ -19,7 +19,7 @@ export const NURSERY_SURFACES: Record<string, Surface> = {
   quay_red: { ...painted, tile: 0.4, color: "#8c3324", rust: 0.5, metal: 0.1 },
   quay_enamel: { ...painted, color: "#5f7357", rust: 0.4, metal: 0.1 },
   quay_plate: { map: "tread", tile: 0.9, color: "#7f7a6f", rough: 0.55, metal: 0.4, stain: 0.3 },
-  quay_amber: { color: "#cc8a1a", rough: 0.32, kind: "amberGlass", glow: 0.34 },
+  quay_amber: { color: "#cc8a1a", rough: 0.32, kind: "amberGlass", sail: true, glow: 0.34 },
   quay_tub: { map: "wood", tile: 1.3, color: "#8f6c46", rough: 0.78, stain: 0.5 },
   /** Staves that have stood in the rain for years, and ones that were put in last spring. */
   quay_tub_old: { map: "wood", tile: 1.1, color: "#75695b", rough: 0.88, stain: 0.7 },

@@ -17,6 +17,7 @@
 //   bun run capture --queue                  what holds the capture lock, what waits for it, and the free memory
 //   Add --gray to any of these for the bare model, without colors, textures or steam: bun run capture --gray --place harbor --out folder
 //   Add --weather to any of these to keep one from look/weather.ts. Without it the weather changes along the route.
+//   Add --gloss with a name from look/glass.ts to try another shine on the solar sails.
 // Captures take turns on the graphics card by themselves, as queue.ts says. --speed, --slowest, --profile and a timed --place run alone.
 import { appendFile, mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -33,7 +34,7 @@ import { queue, take } from "./queue";
 import { TOURS } from "./tours";
 
 const text = { type: "string" } as const;
-const { values } = parseArgs({ options: { from: text, to: text, out: text, still: text, speed: text, slowest: text, compare: text, weather: text, yaw: text, pitch: text, stand: text, size: text, place: text, tour: text, map: text, around: text, missing: text, views: text, gray: { type: "boolean" }, profile: { type: "boolean" }, untimed: { type: "boolean" }, queue: { type: "boolean" } } });
+const { values } = parseArgs({ options: { from: text, to: text, out: text, still: text, speed: text, slowest: text, compare: text, weather: text, yaw: text, pitch: text, stand: text, size: text, place: text, tour: text, map: text, around: text, missing: text, views: text, gloss: text, gray: { type: "boolean" }, profile: { type: "boolean" }, untimed: { type: "boolean" }, queue: { type: "boolean" } } });
 if (values.queue) {
   const entries = await queue();
   if (!entries.length) console.log("Nothing holds the lock.");
@@ -52,7 +53,7 @@ setTimeout(() => {
   process.exit(1);
 }, 30 * 60_000).unref();
 const [width, height] = (values.size ?? (values.still || values.speed || values.slowest || values.compare || values.place || values.around || values.views || values.profile ? "1600x900" : "1920x1080")).split("x").map(Number);
-const address = () => `${server.url}capture?${new URLSearchParams({ ...(values.weather && { weather: values.weather }), ...(values.tour && { tour: values.tour }), ...(values.gray && { gray: "" }) })}`;
+const address = () => `${server.url}capture?${new URLSearchParams({ ...(values.weather && { weather: values.weather }), ...(values.tour && { tour: values.tour }), ...(values.gray && { gray: "" }), ...(values.gloss && { gloss: values.gloss }) })}`;
 /** Moments on the route that show what a weather has to handle. */
 const VIEWS: Record<string, number> = { lane: 0.6, leap: 16.4, street: 19, train: 23.4 };
 const scratch = await mkdtemp(join(tmpdir(), "blend-"));

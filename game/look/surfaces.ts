@@ -76,7 +76,7 @@ export const COMMON: Record<string, Surface> = {
   hall: { color: "#ffb566", rough: 0.12, kind: "hall", glow: 1 },
   lamp: { color: "#ffb868", glow: 3.2 },
   glass: { color: "#1c2529", rough: 0.08, metal: 0.2 },
-  solar: { color: "#bd9a68", rough: 0.2, kind: "petal" },
+  solar: { color: "#bd9a68", rough: 0.2, kind: "petal", sail: true },
   // the railway. What is laid repeats every 3 m, like the rings of a tunnel.
   tunnel_brick: { map: "brick", tile: 1.5, color: "#80604f", rough: 0.84, bump: 1.3, stain: 0.55, laid: true },
   tunnel_stone: { map: "ashlar", tile: 3, color: "#857b6a", rough: 0.86, bump: 1.4, stain: 0.7, laid: true },
