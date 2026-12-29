@@ -123,7 +123,7 @@ export async function buildWorld(load: Loading) {
   const position = new THREE.Vector3();
   const ahead = new THREE.Vector3();
   const sway = new THREE.Matrix4();
-  const all = [...city.lamps, ...trains.lamps];
+  const all = [...city.lamps, ...trains.lamps, ...places.flatMap((place) => place.lamps ?? [])];
 
   return {
     world,
