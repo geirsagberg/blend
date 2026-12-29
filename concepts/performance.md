@@ -52,6 +52,7 @@ At `63f1520`, 42 views timed live at 1600 × 900 took from 1.9 ms less to 9.4 ms
 | Drawing things that share a shader one after another | 0.5–1 ms less script, at most 0.2 ms per frame |
 | Simpler models from closer by (`LEVELS` in `detail.ts`) | kept: weir 0.5 ms frozen, 0.2 live. It was 1.0 while trunks and other thin things lost half their triangles, but that left holes |
 | Leaving out a mesh once all its pieces are less than three pixels long (`GONE` in `detail.ts`) | kept: 0.6 ms on the ten slowest views, nothing clear in the views of the places. It gained less at two pixels |
+| Uniforms instead of nine feature switches in `paint()` | 69 fewer programs in storm, but no faster; dropped ([below](#fewer-program-switches-and-one-world-pass)) |
 
 ## Fewer program switches and one world pass
 
