@@ -47,6 +47,7 @@ Only Geir fills in his columns and sets or removes the `prioritized` and `closed
 Smaller flaws, by row. Take them up when the row's worst flaw is done.
 
 - **Where things meet (9):** about 24 garden and roadside trees may stand 0.3–3 m above the ground. Nobody has checked each one.
+- **Light in the undercity (11) and every sunlit place:** Pim casts no visible shadow on the ground. Faint shadow stripes remain right under benches, seen without textures.
 - **Steam mains and pipes (6):** Pim can walk through the pier walk's branch and its valve, which aren't solid.
 - **Train (12):**
   - the paintings of Hillside Homes show it red, with lit windows;
