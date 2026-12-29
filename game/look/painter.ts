@@ -348,7 +348,8 @@ export class Painter {
     this.sun.shadow.mapSize.set(2048, 2048);
     this.sun.shadow.camera.far = 420;
     this.sun.shadow.camera.near = 1;
-    this.sun.shadow.normalBias = 0.12;
+    // The near shadow map has texels of about 16 cm. With a smaller offset, flat ground shades itself in stripes.
+    this.sun.shadow.normalBias = 0.35;
     this.sun.shadow.bias = -0.0002;
     this.sun.shadow.radius = 2.2;
     this.sun.layers.enableAll();
