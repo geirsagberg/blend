@@ -38,7 +38,7 @@ Every thread builds and captures on one Mac mini with 16 GB of memory, which the
 | GPT 6.2 Sol, high | The same, when it suits or limits are tight. Thorough, and measures every step. |
 | Gemini Helium, high | The same. Quick and honest about gaps, but it has no Leonardo or Blender, so give it the painting. |
 | Sonnet 5.6 | Narrow, mechanical changes. Not looks work: in a blind test on 29 December 2026 it skipped part of the brief and repeated one flange down every main, at medium and at high. |
-| Neon | Reviews and performance advice. It doesn’t build. |
+| Neon | Reviews, performance advice, and code for frame and load time. It doesn’t build models, places or shaders that change the picture. |
 
 On the same test, Opus 5.6 at medium ranked just behind high, for two thirds of the usage. Give it a firm stopping point.
 
