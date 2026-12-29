@@ -41,6 +41,32 @@ Only Geir fills in his columns and sets or removes the `prioritized` and `closed
 | 29 | Paving, kerbs and drains | | | Pavement slabs are too crisp up close | Worn edges and a softer face on the slabs | closed |
 | 30 | Plants, bushes and hillsides up close | | | Right by the feet, short turf is a blurry green carpet with scattered blades, and bare earth is smooth | Matted roots and old blades in the ground, and crumbs and pebbles in the earth | closed |
 | 31 | Birds | 4 | | Gray, faceted lumps when one passes close | Feathers and a real wing shape | closed |
+| 32 | Ways on: catches and steps | | | 24 villa and cottage doors in the hills stand 2–2.5 m above the slope, with no steps down (report 2026-12-28-15-17-05) | Steps from each door. Then a ring on the funnel of the harbor ship (report 2026-12-28-15-21-58) | |
+
+## Also known, for later
+
+Smaller flaws, by row. Take them up when the row's worst flaw is done.
+
+- **Where things meet (9):** about 24 garden and roadside trees may stand 0.3–3 m above the ground. Nobody has checked each one.
+- **Train (12):** the paintings of Hillside Homes show it red, with lit windows.
+- **Hillside homes (17):** where the game differs from its paintings:
+  - the right stair wall steps up to a concrete pier that carries the handrail;
+  - the greenhouse has clear glass, a gable roof and warm light inside;
+  - the right washing-line post stands on the landing, bolted down and apart from the door lamp, and the thin pole under the lamp goes;
+  - the mast on the roof has guy wires;
+  - walls by the stair are pale concrete, not pink or red, and the loggias have olive shutters;
+  - umbrella pines and cypresses stand on the ridge.
+- **First Deck (18):**
+  - the mirrors stand still, set for the afternoon sun;
+  - the slot in the stage floor is shut, because it lies across the way to the leap;
+  - the lane's ground has little contrast;
+  - the wall under the light well is dark, and the concrete collar in the well is bare;
+  - the roof ladder and the rail of the sliding door have no brackets;
+  - swung from the top ring beam in the light well, Pom's rope passes through the hall slab above.
+- **Fan works (22):**
+  - the cliff needs more olive scrub down the left shoulder and a rock spur at the waterline, and its rock looks like a grid up close;
+  - a sharp line runs between turquoise and dark water by the bank;
+  - after a landing by the fan, Pim's view ends close to a steel wall.
 
 ## Sound, for later
 
