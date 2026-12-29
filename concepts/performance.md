@@ -1,6 +1,21 @@
 # Performance work
 
-[Frame costs](../README.md#frame-costs) explains the profile and its numbers. This is how to tell a real gain from noise, and what has been tried.
+How to read a profile, how to tell a real gain from noise, and what has been tried.
+
+## Reading a profile
+
+`bun run capture --profile` measures a spot, every view of a place, or a list from `--views`, and `--slowest` finds the spots worth measuring.
+
+- `saves` is how much faster a frame gets without a pass. The passes overlap on the graphics card, so together they save more than a whole frame. Without `world` there are no shadows either.
+- `live` runs the game at the spot, including movement, animation and uploads. The other timings redraw a frozen frame.
+- `tiny` reduces each screen dimension by 20. Geometry and shadows still cost time.
+- At that size, `one triangle` caps each draw at one triangle. `shared material` also replaces the world materials with one plain material. `single pass` then draws the world once, including foliage once. These comparisons include changes in sorting and shader work.
+- `plain materials` draws that single world pass at full size with all its geometry. The processor and graphics card work in parallel, so the differences do not add up.
+- `script` is the time of the processor. `game` is movement, animation and everything else before the drawing starts.
+- Shadows are made in every other frame, and their numbers are averages.
+- Below the passes stand the models with the most triangles in view. Those named `all` are merged by surface.
+
+F shows the passes while playing, and how many pictures came late. What the graphics card needs is only in a profile, since it slows its clock when it has time to spare.
 
 ## When to time and bake
 
@@ -31,6 +46,8 @@ Before building something large, measure the most it could save, with its own co
 - Subtracting world positions in script and in a shader rounds differently.
 
 ## The MacBook and the Mac mini
+
+The 16 ms target applies to Geir's M3 Max MacBook, where the slowest of 2,556 views took 17.4 ms at `63f1520`.
 
 At `63f1520`, 42 views timed live at 1600 × 900 took from 1.9 ms less to 9.4 ms more on the M4 Mac mini than on the M3 Max MacBook, 3.4 ms more on average. No offset or ratio predicts one from the other within 3 ms. Orchards eye went from 12.5 to 21.9 ms and Wash Steps hall from 12.2 to 21.4, while four of the MacBook's slowest views were faster on the mini. The mini was timed once, while other agents shared it. The same day, an alternating run there gave Hillside Homes wide 13.2 ms, against 19.4 in this run.
 

@@ -10,8 +10,6 @@ A first-person parkour game about Pim, a puppeteer, and Pom, the grappling hook 
 
 To play locally, run `bun install`, then `bun run play` and open the address it prints.
 
-Run `bun run spike` for the separate [WebGPU landing](spikes/landing/README.md). Click to fly, look with the mouse and move with WASD. Q and E move down and up. Hold Shift for speed. Esc releases the mouse.
-
 | | |
 | --- | --- |
 | Mouse | Look. − and + set how far it turns. I switches raw input, which skips the system's mouse speed and acceleration. |
@@ -23,7 +21,7 @@ Run `bun run spike` for the separate [WebGPU landing](spikes/landing/README.md).
 | P | Pause. The mouse draws on the picture, C clears the drawing, S saves a screenshot and R [reports to an agent](#reports). |
 | L | Set how sharp the picture is: at most 720, 900, 1080 or 1440 lines. More lines take longer to draw. |
 | H | Show or hide the help on screen |
-| F | Show or hide [what a frame costs](#frame-costs) |
+| F | Show or hide [what a frame costs](concepts/performance.md#reading-a-profile) |
 
 Face a ladder and jump towards it to grab it. Space jumps off, or hold S and press Space to drop.
 
@@ -32,48 +30,12 @@ The route starts on the First Deck, high above the steam. Run down the lane and 
 - [`game/movement`](game/movement) holds the movement. `FEEL` in [`player.ts`](game/movement/player.ts) has every number that shapes it, and a bot plays the route for tests and captures. Check it with `bun test`.
 - [`game/world`](game/world) holds the route and the city, [`game/body`](game/body) Pim and Pom, [`game/look`](game/look) the picture and [`game/sound`](game/sound) the sound.
 - [`models`](models) holds the models as `.glb` files. They are built in Blender by [`build.py`](models/build.py), so edit the scripts rather than the files. Rebuild all with `bun run models`, or name the ones you want.
-- `models/visibility.bin` lists the scenery that is hidden from each spot Pim can stand on, so the game can skip it. When any building, prop, plant or hill differs from what the lists were made from, the game warns in the console and draws everything until the next bake. That bake looks again only from where a change can be seen. Don't bake as part of other work; [When to time and bake](concepts/performance.md#when-to-time-and-bake) says who does it and when.
+- `models/visibility.bin` lists the scenery hidden from each spot Pim can stand on. [When to time and bake](concepts/performance.md#when-to-time-and-bake) says who bakes it again, and when.
 - `bun run capture` films the bot. [`capture.ts`](game/capture/capture.ts) lists the options. It needs `ffmpeg` and Playwright's Chromium (`bunx playwright-core install chromium`).
 
 ### Reports
 
-T slows the game to a half and then a quarter, to catch what is over in a blink. Pause with P, circle what is wrong, press R and type a line. Enter sends the report. Shift+Enter puts it in a batch, which goes out with the next report that is sent, or with B. `bun run play` keeps the report in the main checkout's `reports/`, also when it runs from a worktree, and prints its folder. If the main checkout's `.env.local` sets `REPORT_WEBHOOK`, it also posts the folder's name there, to wake an agent. The game says “Sent” once an agent has been told, and “Saved” otherwise. Agents move the reports they pick up to `reports/seen/`, and only the first report to wait is posted. The address is a secret. The public page downloads the same files instead.
-
-- `picture.png` is the picture with the drawing on it.
-- `report.json` says where Pim is, and which material, solid box and models are behind each stroke. `again` is the command that takes the picture again. `code` names the branch and commit the game ran, so a report from a worktree is replayed on its own code.
-- `pace` in `report.json` lists the slowest pictures of the last thirty seconds, with where Pim stood, and `cost` is a [profile](#frame-costs) of the paused picture on the player’s own machine.
-- `replay.json` holds the last thirty seconds of input. `bun run replay reports/<report>` plays them again step for step, and `replay` in [`replay.ts`](game/replay.ts) does the same in a test.
-
-Read a report in layers, and stop when you know enough. The lead puts the first layer in the brief.
-
-1. `picture.png`, and the core of the report: `jq -c '{note,place,again,weather,at:.ahead.point,models:[.ahead.models[].model]}' report.json`
-2. `drawn`, when it is unclear what the player circled.
-3. `player`, for faults in movement and collision.
-4. `pace` and `cost`, when something is slow.
-5. The replay, when the fault depends on what the player did just before. Play it with `bun run replay` instead of reading the file.
-
-### Frame costs
-
-`bun run capture --profile` measures a spot, every view of a place, or a list from `--views`, and `--slowest` finds the spots worth measuring.
-
-- `saves` is how much faster a frame gets without a pass. The passes overlap on the graphics card, so together they save more than a whole frame. Without `world` there are no shadows either.
-- `live` runs the game at the spot, including movement, animation and uploads. The other timings redraw a frozen frame.
-- `tiny` reduces each screen dimension by 20. Geometry and shadows still cost time.
-- At that size, `one triangle` caps each draw at one triangle. `shared material` also replaces the world materials with one plain material. `single pass` then draws the world once, including foliage once. These comparisons include changes in sorting and shader work.
-- `plain materials` draws that single world pass at full size with all its geometry. The processor and graphics card work in parallel, so the differences do not add up.
-- `script` is the time of the processor. `game` is movement, animation and everything else before the drawing starts.
-- Shadows are made in every other frame, and their numbers are averages.
-- Below the passes stand the models with the most triangles in view. Those named `all` are merged by surface.
-
-F shows the passes while playing, and how many pictures came late. What the graphics card needs is only in a profile, since it slows its clock when it has time to spare.
-
-#### M3 Max MacBook
-
-At `9d7bc7d`, Chromium with Metal averaged **8.1 ms per frame** at 1600×900 across three runs of the route. Each run sampled 11 points. The slowest 20-frame sample averaged 11.1 ms. A separate scan of 1,884 stationary views found a high of 9.9 ms using the best of three 24-frame averages for each finalist. Both tests can miss individual stutters.
-
-One run at 800×450 averaged 7.5 ms, within the 7.4–8.6 ms range at 1600×900. Cutting the pixel count by 75% gave no clear win. Profile draw calls before lowering resolution.
-
-The 16 ms target applies to this MacBook. At `63f1520` the slowest of 2,556 views took 17.4 ms. The Mac mini's times don't follow from the MacBook's, as [the performance guide](concepts/performance.md#the-macbook-and-the-mac-mini) shows.
+T slows the game to a half, then a quarter. Pause with P, circle what is wrong, press R and type a line. Enter sends the report, and Shift+Enter adds it to a batch that goes with the next one, or with B. `bun run play` saves it in the main checkout's `reports/`. If `.env.local` there sets `REPORT_WEBHOOK`, a secret address, it also tells the lead, and the game says “Sent” instead of “Saved”. The public page downloads the report instead. [How agents work](concepts/agent-work.md#reading-a-report) says what a report holds.
 
 ## Look and sound
 
@@ -108,6 +70,6 @@ The materials and skies come from [Poly Haven](https://polyhaven.com) under CC0.
 
 ## Direction
 
-The [art bible](concepts/art-bible.md) says how Blend should look and which paintings to follow. Read it before making art, models or shaders. The [map](https://geirsagberg.github.io/blend/map/) shows the city from above, and each place opens its paintings.
+The [art bible](concepts/art-bible.md) says what Blend should feel like and what each kind of picture is for. The [map](https://geirsagberg.github.io/blend/map/) shows the city from above, and each place opens its paintings.
 
 [The ideas behind Blend](concepts/ideas.md) tells about the swing, Saltcourt and the first paintings.
