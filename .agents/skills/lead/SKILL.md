@@ -11,7 +11,7 @@ Keep going while Geir is present. Choose and decide on your own, and log each ch
 
 ## 1. Take the reports
 
-Bind the "Report from Blend" scheduled task to this thread with `schedule_task` (`bindToCurrentThread`), so the game's reports wake the lead. Its prompt says how to take a report. Rebinding needs full access in T3 Code: if it is refused, ask Geir to switch this thread to full access. Reports wait in `reports/` of the main checkout, `/Users/sander/Projects/blend`.
+Bind the "Report from Blend" scheduled task to this thread with `schedule_task` (`bindToCurrentThread`), so the game's reports wake the lead. [report-task.md](report-task.md) holds its prompt and trigger: if the stored task differs, save it from that file. Rebinding needs full access in T3 Code: if it is refused, ask Geir to switch this thread to full access. Reports wait in `reports/` of the main checkout.
 
 Reports come before everything else, at every step below.
 
@@ -31,7 +31,7 @@ Changes to movement, picture or sound get one review before they go out. Hand th
 
 ## 5. Merge and publish
 
-Check `git worktree list`. Main is usually checked out in `/Users/sander/Projects/blend`, and the lead often runs there. If it runs elsewhere, merge on a detached `origin/main` and push `HEAD:main`.
+Check `git worktree list`. Main is usually checked out in the first folder it lists, the main checkout, and the lead often runs there. If it runs elsewhere, merge on a detached `origin/main` and push `HEAD:main`.
 
 1. `git fetch`, then `git merge --no-ff <branch>` onto `origin/main`.
 2. `bun run check`. A failure stops here.
