@@ -15,6 +15,7 @@ Prioritized:
 1. **Pom's line takes in slack and bends around edges, as the game's rope** (Geir, 30 December 2026, after playing the prototype: "Both the snug line and the wrapping work really well. Make them default"). The builder of `t3/look-into-poms-rope-wrapping-and-the` removes the switches and retunes the four tours that fail. Once that is in main, a second builder evens out the rough edges (Geir, 30 December 2026): each stretch between bends sags and thrums like a single line, a released line flies free instead of whipping back along its bends, bends slide along their edges, and the hand and arms follow the line they hold. Swings must feel as Geir played them. Hills and moving things that don't bend the line get only a sketch.
 2. **Wash Steps' washing area doesn't match the geometry of its painting at all** (Geir, 29 December 2026). Block it out and repaint it properly. Windows on a single wall that doesn't enclose the building are see-through, perhaps with a nice glass effect. Plan with Geir before anyone builds.
 3. **The arches that hold up the new mains are too many, and block a lot of the city** (Geir, 29 December 2026). Fewer of them. Plan with Geir before anyone builds.
+4. **Paint a second reference for the Lift Court, from inside it** (Geir, 30 December 2026). The view captured there had Pim's arms in it, so capture it again without them.
 
 Not prioritized:
 
@@ -45,16 +46,8 @@ Merged changes that may cost frame time or changed the scenery, for the thread t
 
 Choices the lead made without Geir: one line each, with the reason and the commit. Geir removes a line when he has looked at it.
 
-- Only floating trees are seated. Seating every tree within 30 cm of the ground as well would have moved 3,650 more, mostly in the woods, for a flaw nobody reported (`f8c38bf` on `t3/make-the-pier-valve-solid-and-ground-the`, dropped).
-- The faster startup draws the close hill trees, the hillside ground cover and the far named people just after the first picture, since none is near the start (`aae78c6`). Starting with `?place=` close to a hill may show them appear.
 - The air shaft that rose from the lower tunnel through the station tunnel's floor is gone, with its tower, grille and Pom's hold, because the line passes over itself there (4341936).
-- One long, dark bed crack crosses the fan works' cliff below the lamp. Astra found it too strong up close and would break it in one or two places. It went out as it is, since every finding of the review was fixed.
-- The recorded sea falls silent on Market Street, about 45–50 dB below its level at the water, as Astra advised. Nothing else of the sea plays there, since the low noise called `sea` is gone at Geir's word.
 - The decks at (52, −26) and (−40, −118) each keep one bay open, so the trusses' swings and the railway pass through. Building the arches removed the house at (72, 34) and the chimney rings near (−49, −175) and (44, −13) (dbb21c1).
-
-- The lift lanterns went out without a visible filler cap. Astra rated it low, and the place notes say who refills them (306c5c9).
-- The Lift Court has a reference from the `lifts` view only. The second view captured from inside the court had Pim's arms in it, so the builder works from one painting (47495e6).
-- To give every hill home steps that reach walkable ground, 24 homes stand up to 4.5 m to the side of where they were, and 16 up to 0.47 m higher (500068a).
 
 ## Good to know
 
