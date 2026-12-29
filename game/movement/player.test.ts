@@ -153,6 +153,30 @@ test("the line turns a fall into forward speed and never stretches", () => {
   expect(longest).toBeLessThan(0.05);
 });
 
+test("holding C lets out line at the rate that Space reels it in, and widens the swing", () => {
+  const swing = (keys: Partial<Input>) => {
+    const p = airborne(0, 30, -109, new Vector3(0, -14, -10));
+    play(p, 0.8, press({ hook: true, move: forward }));
+    const from = p.rope!.length;
+    play(p, 1.5, press({ hook: true, move: forward, ...keys }));
+    return { longer: p.rope!.length - from, far: -109 - p.position.z };
+  };
+  const [plain, out, both] = [swing({}), swing({ crouch: true }), swing({ crouch: true, jump: true })];
+  expect(out.longer).toBeCloseTo(FEEL.reelIn * 1.5, 1);
+  expect(out.far).toBeGreaterThan(plain.far + 5);
+  // Both at once do nothing.
+  expect(both).toEqual(plain);
+  // Nor does C on the orchard line, from the catch on.
+  const [without, along] = [false, true].map((crouch) => {
+    const at = orchardLine.ride.at(30, new Vector3());
+    const p = airborne(at.x, at.y - 9, at.z);
+    play(p, 2, (p) => press({ hook: true, crouch: crouch && !!p.rope }));
+    expect(p.rope!.run).not.toBeNull();
+    return p.position;
+  });
+  expect(along).toEqual(without);
+});
+
 test("a fast throw at a beam ahead goes taut without a jerk, on a line that stays straight", () => {
   const p = airborne(24.8, -2.5, -221, new Vector3(-1, 5.5, -18));
   let [before, lost, taut, bends] = [p.velocity.length(), 0, 0, 0];

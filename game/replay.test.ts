@@ -22,7 +22,7 @@ test("the last seconds play again exactly as they were, also on the line and the
   }
 });
 
-test("a swing plays again exactly from a moment when the line bends around an edge", () => {
+test("a swing plays again exactly from a moment when the line bends around an edge, also while Pim lets out line", () => {
   const player = createPlayer(new Vector3(-37, 0, -119));
   player.grounded = false;
   const recorder = createRecorder();
@@ -30,8 +30,9 @@ test("a swing plays again exactly from a moment when the line bends around an ed
   let bends = 0;
   for (let i = 0; i < 2.5 / STEP; i++) {
     if (player.rope?.bends.length) bends ||= player.rope.bends.length;
-    if (bends) recorder.note(player, input);
-    step(player, input);
+    const keys = { ...input, crouch: i > 1.5 / STEP };
+    if (bends) recorder.note(player, keys);
+    step(player, keys);
   }
   const recording = JSON.parse(JSON.stringify(recorder.recording()));
   expect(recording.start.rope.bends.length).toBeGreaterThan(0);
