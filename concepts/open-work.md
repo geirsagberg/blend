@@ -6,12 +6,13 @@ What is in progress and what comes next. Check Git and the running threads befor
 
 - **Raise the game towards its paintings**, the widest gap first, with Geir's sign-off on each place. Choose it from a sheet of every view beside its concept painting. When a view needs a concrete target, [paint a reference](art-generation.md#painting-a-reference-from-the-game) from its gray capture. `bun run capture --place all` makes the pictures, and `--gray` the gray model. The First Deck's theater is done. The next widest gaps are Wash Steps' hall, the weir from the pier, and the drop below the leap, where the main and the steam hide the lower city.
 
+- **Arches under the other decks**, as under [the First Deck](places/first-deck/README.md), Wash Steps and the orchards: the terraces `carry` holds up in `game/world/city.ts`. The old deck at (−40, 33, −34) keeps its straight stilts, braced and patched, as [the story](story.md) says. A builder works on it.
+
 ## Next
 
 Geir's reports from the game always come first.
 
-1. **Arches under the other decks**, as under [the First Deck](places/first-deck/README.md), Wash Steps and the orchards. One older deck keeps its straight stilts, such as the one near (−40, 33, −34), with a reason in [the story](story.md).
-2. **No rough grain in any painting.** Repaint each concept painting that still has GPT Image's even grain, as [the art generation guide](art-generation.md#concept-paintings-and-references) says.
+1. **No rough grain in any painting.** Repaint each concept painting that still has GPT Image's even grain, as [the art generation guide](art-generation.md#concept-paintings-and-references) says.
 
 Then the worst flaw in [the quality table](quality.md), everywhere it occurs.
 
