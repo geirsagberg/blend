@@ -53,6 +53,10 @@ At `63f1520`, 42 views timed live at 1600 × 900 took from 1.9 ms less to 9.4 ms
 | Simpler models from closer by (`LEVELS` in `detail.ts`) | kept: weir 0.5 ms frozen, 0.2 live. It was 1.0 while trunks and other thin things lost half their triangles, but that left holes |
 | Leaving out a mesh once all its pieces are less than three pixels long (`GONE` in `detail.ts`) | kept: 0.6 ms on the ten slowest views, nothing clear in the views of the places. It gained less at two pixels |
 | Uniforms instead of nine feature switches in `paint()` | 69 fewer programs in storm, but no faster; dropped ([below](#fewer-program-switches-and-one-world-pass)) |
+| Shared uniforms in a uniform buffer, or the lamps flattened once | 1.3–1.5 ms less script, but no faster: the slowest views wait on the graphics card |
+| Bloom at half size | 0.2 ms; the cost is its 13 passes, not their size |
+| Shadow map at 1024 instead of 2048 | 0.1–0.2 ms |
+| 5 instead of 9 taps when the steam and shade are scaled up | 0.2 ms, with more bleeding at edges |
 | Larger merge cells with the Graft Quay trees and weir strips batched | Dropped. On the M4 Mac mini at 1600 × 900, 150 m / 10,000 triangles cut storm draws from 1,906 to 1,626. The slowest ten in each scan went from a median 15.50 to 15.35 ms. Replaying the same ten from `5099c86` in three alternating pairs saved 0.13 ms despite main’s stale bake. The wooded hillside took 0.62 ms longer. Larger groups changed 30 of 32 pictures. At 200 m / 20,000 and 260 m / 30,000, storm drew more triangles again. |
 
 ## Fewer program switches and one world pass
