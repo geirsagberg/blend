@@ -98,7 +98,7 @@ A bake of the whole city takes about four and a half minutes in one browser. Pac
 
 `models/visibility.bin` begins with a hash of the scenery it was made from. The game works out the same number, and skips nothing when they differ. `fingerprint` in [`visibility.ts`](../game/world/visibility.ts) makes it from what each thing was built from: the hash of its model file or the numbers of its box, its place, turn and size, and three of its corners. In Bun on the M4 Mac mini that takes 17 ms.
 
-`models/visibility/scenery.json.gz` holds the fingerprints piece by piece, with a box around each. Only the next bake reads it.
+`models/visibility/scenery.json.gz` holds the fingerprints piece by piece, with a box around each, in 1.7 MB. Only the next bake reads it.
 
 The next bake compares the pieces, in [`changes.ts`](../models/visibility/changes.ts). A list still holds when every changed piece is hidden from its cell, both where it was and where it is now, because what is hidden hides nothing itself. The bake looks from every cell for the boxes of the changed pieces, behind everything that has not changed. It bakes the cells that see one, however far away, and copies the other lists, whatever numbers their meshes have now.
 

@@ -6,6 +6,8 @@ What is in progress and what comes next. Check Git and the running threads befor
 
 - **Raise the game towards its paintings**, the widest gap first, with Geir's sign-off on each place. Choose it from a sheet of every view beside its concept painting. When a view needs a concrete target, [paint a reference](art-generation.md#painting-a-reference-from-the-game) from its gray capture. `bun run capture --place all` makes the pictures, and `--gray` the gray model. The First Deck's theater is done. The next widest gaps are Wash Steps' hall, the weir from the pier, and the drop below the leap, where the main and the steam hide the lower city.
 
+- **Fewer draws in the slowest views.** The changes timed on 29 December 2026 made the ten slowest views in the game about 0.6 ms slower on the M4 Mac mini, at 16.5–17.8 ms against 16.0–17.2 at `1ed6f47`. The cost is in submitting draws, not pixels. One storm view on the hillside, `--stand=-30,-6.7,210 --yaw=0 --pitch=-0.1`, draws 56 more meshes, most of them small and far away: about 30 from the Lift Court (planters, olives, posts, kerbs, bench, rake, lamp and lift parts), 10 from the sun mirror and its rope, and 4 solar fans. A builder works on it.
+
 ## Next
 
 Geir's reports from the game always come first.
@@ -21,15 +23,7 @@ Then the worst flaw in [the quality table](quality.md), everywhere it occurs.
 
 Merged changes that may cost frame time or changed the scenery, for the thread that catches up ([when to time and bake](performance.md#when-to-time-and-bake)).
 
-The next bake is a full one, because there is no record of a bake yet (a07582a). Commit `models/visibility.bin` with its record, `models/visibility/scenery.json.gz`. Later bakes renew only the cells that see a change.
-
-- The arches under four more decks and the braced old deck (dbb21c1): new scenery, houses moved, many more pieces under the decks.
-- The Lift Court (d636745): new scenery, a 39,000-triangle winding house, eight planters with olives, seven lamps, a wider stone shader on the flags and a roof vent's steam. Most at risk: `lifts`, `start` looking inland, and the views up at the headframes from the lift yard.
-- The station's arches and the solar sails' glass (6b59abe): a new shader on every sail, with more body color in rain, and the gantry's post gone.
-- The railway's walks, cut to the bends (8527d16): the game builds the walk decks, troughs, handrails, tunnel walk and Market Street girders itself, three steps at each mouth of the weir, and the air shaft below the station tunnel gone.
-- The sun mirror over Market Street (a097c85): a new glass shader on its panes, a beam that follows it, and four winches in the yards and streets below.
-- The fog and the hillside's rock (merge of `t3/reports-fog-banding-and-rock-pattern`): the steam march goes from 20 to 24 steps, and the rock shader gains a noise lookup per pixel and a second set of joints at corners. Time the weir and the fan works' cliff.
-- The rebuilt solar sails of the terraces: six copies with more triangles, and two trees fewer. Alternating timings of four views on the MacBook showed no clear change.
+Nothing waits. The bake and timings at the last item's commit are under [Good to know](#good-to-know).
 
 ## Choices to look at
 
@@ -51,6 +45,6 @@ Choices the lead made without Geir: one line each, with the reason and the commi
 
 - The route in the README is a showcase. Its bot test must keep passing, but the work above comes first.
 - [WebGPU landing](../spikes/landing/README.md) and [concrete comparison](performance.md#concrete-at-hillside-homes).
-- Slowest views: the ten from `bun run capture --slowest 10`, 16.4–17.3 ms live on the MacBook at `63f1520`.
+- Slowest views: the ten from `bun run capture --slowest 10`, 16.5–17.8 ms live on the M4 Mac mini with the bake of 29 December 2026, most in storm. Every `--place` view takes at most 14.6 ms there. The mini doesn't predict the MacBook, where the ten took 16.4–17.3 ms at `63f1520`.
 - Reports from the game wait in `reports/` in the main folder and move to `reports/seen/` when picked up. `reports/batch/` belongs to the player. The "Report from Blend" scheduled task wakes the lead for them.
 - After a pull that adds a file `serve.ts` imports, the play server can stay on the old code. Restart it if the game doesn’t load.
