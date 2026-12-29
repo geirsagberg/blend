@@ -11,7 +11,7 @@ import { SHADOW_LAYER } from "../world/models";
 import { AIR, LAMPS, direction } from "./air";
 import { createCosts } from "./costs";
 import { RAIN_LAYER, THICK_LAYER, view } from "./drift";
-import { FOLIAGE_LAYER, LATE_LAYER, shared, texture } from "./paint";
+import { FOLIAGE_LAYER, LATE_LAYER, gray, shared, texture } from "./paint";
 import { createRain } from "./rain";
 import { ROOFS, mapHeights } from "./roofs";
 import { type Mood, WEATHERS, type Weather, type WeatherName, between, skyTurn } from "./weather";
@@ -249,12 +249,12 @@ void main() {
 
 /** From light to picture: exposure, a film-like curve, the grade, darker corners and a little grain. */
 const DEVELOP = /* glsl */ `
-precision highp float; in vec2 vUv; out vec4 c; uniform sampler2D uColor;
+precision highp float; in vec2 vUv; out vec4 c; uniform sampler2D uColor; uniform float uVivid;
 #include <tonemapping_pars_fragment>
 void main() {
   vec3 col = clamp(AgXToneMapping(min(texture(uColor, vUv).rgb, vec3(60.))), 0., 1.);
   col = mix(col * 12.92, 1.055 * pow(col, vec3(1. / 2.4)) - .055, step(.0031308, col));
-  col = mix(vec3(dot(col, vec3(.2126, .7152, .0722))), col, 1.12);
+  col = mix(vec3(dot(col, vec3(.2126, .7152, .0722))), col, uVivid);
   col = mix(col, smoothstep(0., 1., col), .26);
   vec2 off = vUv - .5;
   col *= 1. - dot(off, off) * .42;
@@ -357,7 +357,7 @@ export class Painter {
       steam: pass(STEAM_AND_SHADE, u),
       compose: pass(COMPOSE, { ...u, uColor: value(this.world.textures[0]), uSteamed: value(this.half.textures[0]), uShade: value(this.half.textures[1]) }),
       motion: pass(MOTION, { ...u, uColor: value(first.texture) }),
-      develop: pass(DEVELOP, { ...u, uColor: value(second.texture) }),
+      develop: pass(DEVELOP, { ...u, uColor: value(second.texture), uVivid: value(gray.on ? 0 : 1.12) }),
       smooth: new THREE.ShaderMaterial({ ...FXAAShader, uniforms: { tDiffuse: value(this.developed.texture), resolution: u.uPixel }, depthTest: false, depthWrite: false, toneMapped: false }),
     };
     this.passes.develop.toneMapped = false;

@@ -999,6 +999,11 @@ function depthPaint(kind: number, side: THREE.Side, options: Options) {
   return depthPaints.get(key)!;
 }
 
+/** Draws every surface in the same matte gray, so that only form, light and shadow show. Set it before the world is built. */
+export const gray = { on: false };
+const GRAY = /* glsl */ `
+diffuseColor.rgb = vec3(.2); bumpN = flatN; roughHere = .9; metalHere = glowing = wetHere = 0.;`;
+
 type Options = { crown?: boolean; sprout?: boolean; cover?: number; held?: boolean; line?: boolean; grain?: number; flaps?: boolean; catch?: boolean; rides?: boolean; own?: boolean; merged?: boolean; dug?: boolean; warm?: boolean; bones?: THREE.DataTexture };
 export function paint(name: string, options: Options = {}) {
   const surface = SURFACES[(options.held && HELD_NAMES[name]) || name];
@@ -1067,7 +1072,7 @@ export function paint(name: string, options: Options = {}) {
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", `#include <common>\nuniform vec3 uSunColor;\n${FRAGMENT_HEAD}`)
       .replace("#include <envmap_physical_pars_fragment>", TWO_SKIES)
-      .replace("#include <map_fragment>", COLOR)
+      .replace("#include <map_fragment>", gray.on ? COLOR + GRAY : COLOR)
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor = clamp(roughHere, .04, 1.);")
       .replace("#include <metalnessmap_fragment>", "float metalnessFactor = metalHere;")
       // The bump is worked out in the space of the texture and added to the smooth normal.

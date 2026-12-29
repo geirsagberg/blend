@@ -36,3 +36,14 @@ Seedream 5.5 combines the [original concept](../seedream-5.5.webp) with the orch
 | --- | --- | --- |
 | ![Gate before the crossing](ramp-game.webp) | ![West view over the railway](dusk-game.webp) | ![Up from the workshops](pier-game.webp) |
 | `-94.5, 40, -17.5` | `-126, 51, -42` | `-109, -12, -86` |
+
+The nursery stands closer to the dusk spot than the painting shows, so the game looks at it from further back.
+
+## The gray model
+
+What the game has at each painting's spot, without colors or textures. The spots are the `views` in [graft-quay.ts](../../../game/places/graft-quay/graft-quay.ts), as stand, yaw, pitch and vertical field of view. Capture them with `lockf -k /tmp/blend-capture.lock bun run capture --gray --place graft-quay --size 2720x1530 --out folder`.
+
+| Orchard gate | West side | Lower roofs |
+| --- | --- | --- |
+| ![Gray model from the orchard gate](gray/ramp.webp) | ![Gray model from the west](gray/dusk.webp) | ![Gray model from the lower roofs](gray/pier.webp) |
+| `-94.5, 40, -17.5`, −0.24, 0.12, 70° | `-137, 45, -29`, −1.48, −0.24, 66° | `-109, -12, -86`, 3.633, 0.72, 80° |
