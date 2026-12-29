@@ -63,13 +63,6 @@ const FEW = 4000;
 export const SHADOW_LAYER = 3;
 
 export type Paint = { crown: boolean; flaps: boolean; catch: boolean; rides: boolean; own: boolean; warm: boolean };
-const paints = new Map<string, THREE.Material>();
-/** Meshes with the same paint share it, which saves the graphics card from setting it up again for each. */
-function shade(surface: string, options: Partial<Paint> & { merged?: boolean }) {
-  const key = `${surface} ${JSON.stringify(options)}`;
-  if (!paints.has(key)) paints.set(key, paint(surface, options));
-  return paints.get(key)!;
-}
 
 export async function readModel(bytes: ArrayBuffer) {
   const [{ scene }, detail] = await Promise.all([loader.parseAsync(bytes, "./models/"), readModelDetail(bytes)]);
@@ -158,7 +151,15 @@ export const stillSpots = (spots: Map<string, THREE.Matrix4[]>, plants: Map<stri
   new Map([...spots, ...plants].filter(([name]) => !name.startsWith("train-")));
 
 /** The asset build walks the same models, in the same order, to bake their index lists. */
-const liveModels = { partsOf, shade, indices: bakedIndices };
+const liveModels: {
+  partsOf: typeof partsOf;
+  shade: (surface: string, options: Partial<Paint> & { merged?: boolean }) => THREE.Material;
+  indices: typeof bakedIndices;
+} = {
+  partsOf,
+  shade: paint,
+  indices: bakedIndices,
+};
 export async function stand(spots: Map<string, THREE.Matrix4[]>, load: Loading, modelsFrom = liveModels) {
   const group = new THREE.Group();
   const fittings: { mesh: THREE.InstancedMesh; places: THREE.Matrix4[]; near: Near }[] = [];

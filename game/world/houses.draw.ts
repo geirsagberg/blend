@@ -15,7 +15,7 @@ const SIZES = { entry: { wide: 28, reach: 22 }, small: { wide: 70, reach: 37 }, 
 type Size = keyof typeof SIZES;
 
 /** Houses are closed, so the backs of their walls are never drawn. */
-const outside = (surface: string) => Object.assign(paint(surface, { catch: lures(surface) }), { side: THREE.FrontSide, shadowSide: THREE.DoubleSide });
+const outside = (surface: string) => paint(surface, { catch: lures(surface), frontSide: true });
 
 /** Splits a flat outline into triangles that share its first corner. */
 const fan = (count: number) => Array.from({ length: count - 2 }, (_, i) => [0, i + 1, i + 2]).flat();
@@ -66,12 +66,10 @@ async function drawParts() {
     });
   }
   for (const box of dressing) add(box.surface, "small", box.center.x, box.center.z, box.worn === undefined ? boxGeometry(box) : stoneGeometry(box, box.worn), boxPrint(box));
-  const materials = new Map<string, THREE.Material>();
   return [...parts].map(([key, all]) => {
     const [surface, size] = key.split("/");
-    if (!materials.has(surface)) materials.set(surface, outside(surface));
     const prints = all.map(({ geometry, print }) => [geometry.getAttribute("position").count, print]);
-    const made = new THREE.Mesh(madeFrom(mergeGeometries(all.map(({ geometry }) => geometry)), (add) => { for (const [corners, print] of prints) add(corners, print); }), materials.get(surface));
+    const made = new THREE.Mesh(madeFrom(mergeGeometries(all.map(({ geometry }) => geometry)), (add) => { for (const [corners, print] of prints) add(corners, print); }), outside(surface));
     made.geometry.computeBoundingBox();
     made.receiveShadow = true;
     const near: Near = { within: SIZES[size as Size].reach, around: [made.geometry.boundingBox!] };

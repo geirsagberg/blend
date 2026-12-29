@@ -1,5 +1,5 @@
 // The freight airship on its round.
-import { DoubleSide, FrontSide, Group, type Material, Matrix4, Mesh, Quaternion, Vector3 } from "three";
+import { Group, type Material, Matrix4, Mesh, Quaternion, Vector3 } from "three";
 import { paint } from "../../look/paint";
 import { load, scatter } from "../../world/models";
 import type { Drawing } from "../place";
@@ -25,15 +25,12 @@ export async function drawShip(): Promise<Drawing> {
     if (!(node instanceof Mesh)) return;
     node.name = "graft-quay-ship";
     const surface = node.material.name;
-    node.material = paint(surface, { own: true });
+    const frontSide = surface === "ship_deck" || (surface === "ship_red" && node.parent?.name === "gondola");
+    node.material = paint(surface, { own: true, frontSide });
     node.receiveShadow = true;
     node.castShadow = ["ship_deck", "ship_ivory", "ship_tape", "orchards_pine"].includes(surface);
     // Draw the floor first and shade its planks only from above.
-    if (surface === "ship_deck" || (surface === "ship_red" && node.parent?.name === "gondola")) {
-      node.material.side = FrontSide;
-      node.material.shadowSide = DoubleSide;
-      node.renderOrder = -1;
-    }
+    if (frontSide) node.renderOrder = -1;
   });
   const other = rotor.clone();
   other.position.z *= -1;
