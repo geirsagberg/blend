@@ -6,8 +6,6 @@ What is in progress and what comes next. Check Git and the running threads befor
 
 - **Raise the game towards its paintings**, the widest gap first, with Geir's sign-off on each place. Choose it from a sheet of every view beside its concept painting. When a view needs a concrete target, [paint a reference](art-generation.md#painting-a-reference-from-the-game) from its gray capture. `bun run capture --place all` makes the pictures, and `--gray` the gray model. The First Deck's theater is done. The next widest gaps are Wash Steps' hall, the weir from the pier, and the drop below the leap, where the main and the steam hide the lower city.
 
-- **The Lift Court at full quality**, right behind the start: built from [its reference](places/first-deck/reference/lifts.webp), with the brick winding house, attendants' booths, goods for the theater and a cart way between raised kerbs. A builder works on it, led from the lifts thread.
-
 - **Bake visibility only where the scenery changed.** A builder is paused with uncommitted work in its worktree, on `t3/bake-visibility-only-where-the-scenery`. What it found:
   - Each cell's list names scenery by mesh index, so adding or removing a mesh can renumber every list.
   - The game spots a stale file by `layoutOf` in `game/world/visibility.ts`, which hashes the mesh count and each mesh's bounds, corners and copies. Moving a piece inside a large merged mesh may change none of these, so the game could trust a wrong list and hide what Pim can see. Not reproduced yet.
@@ -35,6 +33,7 @@ Then the worst flaw in [the quality table](quality.md), everywhere it occurs.
 Merged changes that may cost frame time or changed the scenery, for the thread that catches up ([when to time and bake](performance.md#when-to-time-and-bake)).
 
 - The arches under four more decks and the braced old deck (dbb21c1): new scenery, houses moved, many more pieces under the decks.
+- The Lift Court (d636745): new scenery, a 39,000-triangle winding house, eight planters with olives, seven lamps, a wider stone shader on the flags and a roof vent's steam. Most at risk: `lifts`, `start` looking inland, and the views up at the headframes from the lift yard.
 
 ## Choices to look at
 
