@@ -41,7 +41,6 @@ Only Geir fills in his columns and sets or removes the `prioritized` and `closed
 | 29 | Paving, kerbs and drains | | | Pavement slabs are too crisp up close | Worn edges and a softer face on the slabs | closed |
 | 30 | Plants, bushes and hillsides up close | | | Right by the feet, short turf is a blurry green carpet with scattered blades, and bare earth is smooth | Matted roots and old blades in the ground, and crumbs and pebbles in the earth | closed |
 | 31 | Birds | 4 | | Gray, faceted lumps when one passes close | Feathers and a real wing shape | closed |
-| 32 | Ways on: catches and steps | | | The funnel of the harbor ship has no ring to catch (report 2026-12-28-15-21-58) | A ring on the funnel | |
 
 ## Also known, for later
 
