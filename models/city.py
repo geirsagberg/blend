@@ -19,40 +19,6 @@ def shrub(part, x, y, z, size, mat="pine", seed=0):
         part.blob((x + rng.uniform(-1, 1) * size * 0.6, y + rng.uniform(-1, 1) * size * 0.4, z + s * 0.5), (s, s * 0.85, s * 0.7), mat, 0.5, 2.2, seed + i, 6, 9, smooth=False)
 
 
-def solar_fan():
-    """A translucent fan of petals on a forked mast, about 26 m tall."""
-    part = Part("solar_fan")
-    petals, rows, cols = 9, 10, 4
-    spread = math.radians(196)
-    for p in range(petals):
-        a0 = math.pi / 2 - spread / 2 + spread * p / petals
-        a1 = a0 + spread / petals
-        verts, uvs, faces = [], [], []
-        for r in range(rows + 1):
-            t = r / rows
-            for c in range(cols + 1):
-                s = c / cols
-                a = a0 + (a1 - a0) * s
-                scallop = 1 + 0.07 * math.sin(math.pi * s) * t
-                rad = (1.2 + 16.5 * t) * scallop
-                dish = 4.6 * t**1.7 - 0.5 * math.sin(math.pi * s) * t
-                verts.append((rad * math.cos(a), -dish, 14 + rad * math.sin(a) * 0.86))
-                uvs.append(((p + s) / petals, t))
-        for r in range(rows):
-            for c in range(cols):
-                a = r * (cols + 1) + c
-                faces.append((a, a + 1, a + cols + 2, a + cols + 1))
-        part.add(verts, faces, "solar", True, uvs)
-        rib = [verts[r * (cols + 1)] for r in range(rows + 1)]
-        part.tube([Vector(v) + Vector((0, 0.12, 0)) for v in rib], [0.22 - 0.13 * i / rows for i in range(rows + 1)], "steel", 6)
-        if p == petals - 1:
-            part.tube([Vector(verts[r * (cols + 1) + cols]) + Vector((0, 0.12, 0)) for r in range(rows + 1)], 0.12, "steel", 6)
-    part.tube(bezier((0, 1.5, 0), (0, 2.0, 6), (0, 1.2, 10), (0, 0, 14.5), 12), [0.95 - 0.045 * i for i in range(13)], "steel", 10)
-    for s in (-1, 1):
-        part.tube(bezier((0, 1.3, 7), (s * 1.5, 1.0, 10), (s * 5, -0.4, 14), (s * 8, -1.3, 18), 10), [0.5 - 0.035 * i for i in range(11)], "steel", 8)
-    return part.build()
-
-
 def market_stall(seed, awning):
     """A carpenter-built market stall with a sagging patched awning, framed back doorway and trade wares. Customers stand on -Y."""
     import stalls

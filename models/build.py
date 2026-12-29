@@ -22,6 +22,7 @@ import doors  # noqa: E402
 import houses  # noqa: E402
 import pim  # noqa: E402
 import railway  # noqa: E402
+import sail  # noqa: E402
 import train  # noqa: E402
 import yards  # noqa: E402
 
@@ -29,7 +30,7 @@ MODELS = {
     "pim-right-with-pom": pim.build_right,
     "pim-left": pim.build_left,
     "pim-body": pim.build_body,
-    "solar-fan": city.solar_fan,
+    "solar-fan": sail.solar_fan,
     "tree": city.tree,
     "far-tree": city.far_tree,
     "bush": city.bush,

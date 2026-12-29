@@ -34,6 +34,7 @@ Merged changes that may cost frame time or changed the scenery, for the thread t
 
 - The arches under four more decks and the braced old deck (dbb21c1): new scenery, houses moved, many more pieces under the decks.
 - The Lift Court (d636745): new scenery, a 39,000-triangle winding house, eight planters with olives, seven lamps, a wider stone shader on the flags and a roof vent's steam. Most at risk: `lifts`, `start` looking inland, and the views up at the headframes from the lift yard.
+- The rebuilt solar sails of the terraces: six copies with more triangles, and two trees fewer. Alternating timings of four views on the MacBook showed no clear change.
 
 ## Choices to look at
 

@@ -1,11 +1,12 @@
 import { expect, test } from "bun:test";
-import { Vector3 } from "three";
+import { type Matrix4, Vector3 } from "three";
 import { overlap } from "../movement/overlap";
 import { type Input, STEP, createPlayer, step } from "../movement/player";
 import { raycast } from "../movement/solid";
 import { city } from "./city";
 import { DECKS, THICK } from "./decks";
 import { type Box, mainBays } from "./level";
+import { plantings } from "./plantings";
 import { FIRST_CAR, solids } from "./solids";
 
 const arched = DECKS.filter(({ workshops }) => workshops);
@@ -88,4 +89,11 @@ test("trains and whoever stands on their roofs pass under the decks without touc
 test("nothing stands in the open bays where the trusses come in", () => {
   // Across the bay beside the pier, at the height where Pim hangs from the truss.
   for (const [x, z, wide] of [[52, -31.7, 24], [-40, -107.7, 22]]) for (const y of [9, 12, 15, 18]) expect(raycast(new Vector3(x - wide / 2 - 2, y, z), new Vector3(1, 0, 0), wide + 4)).toBeGreaterThan(wide + 3.9);
+});
+
+test("every tree that stops Pim in the gardens under the sails can be seen", () => {
+  const onDecks = (places: Matrix4[]) => places.filter(({ elements: [, , , , , , , , , , , , x, y, z] }) => DECKS.some((deck) => Math.abs(x - deck.x) < deck.wide / 2 && Math.abs(z - deck.z) < deck.deep / 2 && y === deck.top));
+  const laid = onDecks(city.spots.get("tree")!);
+  expect(laid.length).toBeGreaterThan(30);
+  expect(laid.filter((tree) => !plantings.get("tree")!.includes(tree))).toEqual([]);
 });

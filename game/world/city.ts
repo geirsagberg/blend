@@ -315,12 +315,16 @@ function layOut() {
     if (deck.workshops) carryOnArches(tools, deck);
     else carry(slab);
     if (deck.braced) mend(tools, deck);
-    put("solar-fan", { x: x * 1.04, y: top, z: z + deep * 0.22, turn: Math.atan2(-x, 120) * 0.6, scale: fan });
+    const sail = { x: x * 1.04, y: top, z: z + deep * 0.22, turn: Math.atan2(-x, 120) * 0.6, scale: fan };
+    put("solar-fan", sail);
+    const mast = new Vector2(sail.x, sail.z).sub(new Vector2(Math.sin(sail.turn), Math.cos(sail.turn)).multiplyScalar(1.5 * fan));
     // Trees that grow close together share one bed. Keep the trunks exactly where they stand.
     const beds: Box2[] = [];
     for (let i = 0; i < 9; i++) {
       const tx = x + (roll() - .5) * (wide - 5), tz = z + (roll() - .5) * (deep - 5);
-      put("tree", { x: tx, y: top, z: tz, turn: roll() * 6, scale: .8 + roll() * .5 });
+      const tree = { x: tx, y: top, z: tz, turn: roll() * 6, scale: .8 + roll() * .5 };
+      if (mast.distanceTo(new Vector2(tx, tz)) < 3) continue;
+      put("tree", tree);
       const bed = new Box2().expandByPoint(new Vector2(tx, tz)).expandByScalar(1.16);
       for (let j = beds.length - 1; j >= 0; j--) {
         if (!bed.intersectsBox(beds[j])) continue;
