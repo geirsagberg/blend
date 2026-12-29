@@ -46,6 +46,11 @@ if (values.queue) {
   process.exit();
 }
 const release = await take(values.speed || values.slowest || values.profile || (values.place && !values.untimed) ? "timing" : "pictures");
+// A capture that hangs would hold the graphics card from everyone. Its lock goes with its process, and the queue skips a ticket whose process is gone.
+setTimeout(() => {
+  console.error("The capture has run for 30 minutes, so it gives up its turn.");
+  process.exit(1);
+}, 30 * 60_000).unref();
 const [width, height] = (values.size ?? (values.still || values.speed || values.slowest || values.compare || values.place || values.around || values.views || values.profile ? "1600x900" : "1920x1080")).split("x").map(Number);
 const address = () => `${server.url}capture?${new URLSearchParams({ ...(values.weather && { weather: values.weather }), ...(values.tour && { tour: values.tour }), ...(values.gray && { gray: "" }) })}`;
 /** Moments on the route that show what a weather has to handle. */
@@ -182,3 +187,5 @@ await rm(scratch, { recursive: true });
 await browser.close();
 server.stop(true);
 await release();
+// Nothing may keep the process, and so its place in the queue, once the work is done.
+process.exit();
