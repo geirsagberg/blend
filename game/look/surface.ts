@@ -24,7 +24,7 @@ export type Surface = {
   /** How wet it stays when the weather is dry. Above 1, water stands on more of it. */
   soaked?: number;
   /** A surface with a pattern of its own, drawn in `paint.ts`. */
-  kind?: "room" | "facade" | "petal" | "mirror" | "harlequin" | "leaf" | "pool" | "hall" | "net" | "sea" | "mark" | "stucco" | "slope" | "canopy" | "blocks" | "parlor" | "sand" | "house" | "slates" | "lamplit" | "paved" | "formed" | "swell" | "wet" | "citrusLeaf" | "amberGlass" | "wires" | "baked" | "coach" | "cells" | "canvas" | "stones" | "rill" | "earth" | "felt" | "deck" | "stage" | "thicket" | "leads" | "rooflight" | "roofGlass" | "blade" | "grass";
+  kind?: "room" | "facade" | "petal" | "mirror" | "harlequin" | "leaf" | "pool" | "hall" | "net" | "sea" | "mark" | "stucco" | "slope" | "canopy" | "blocks" | "parlor" | "sand" | "house" | "slates" | "lamplit" | "paved" | "formed" | "swell" | "wet" | "citrusLeaf" | "amberGlass" | "wires" | "baked" | "coach" | "cells" | "canvas" | "stones" | "rill" | "earth" | "felt" | "deck" | "stage" | "thicket" | "leads" | "rooflight" | "roofGlass" | "blade" | "grass" | "panes";
 };
 
 export const concrete = { map: "concrete", tile: 2.6, rough: 0.86, stain: 0.7 };

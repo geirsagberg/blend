@@ -1,5 +1,5 @@
 // Silvered glass. It mirrors the sky as everything else does, and works out the rest: the deck, the light well, the steam beyond, and the other mirrors.
-// The numbers of the well, the deck and the mirrors are those of `WELL`, `DECK` and `mirrors.ts` on the First Deck, where all the mirrors are.
+// The numbers of the well, the deck and the mirrors are those of `WELL`, `DECK` and `mirrors.ts` on the First Deck. The mirror over Market Street has `panes` instead.
 export const MIRROR = /* glsl */ `#elif KIND == 4
   {
     // Old glass is never quite flat, so straight things waver in it.
@@ -39,5 +39,13 @@ export const MIRROR = /* glsl */ `#elif KIND == 4
     }
     // Eighty years have fogged the silver a little.
     radiance *= .86 + .14 * noise(vWorld * 2.3);
+  }
+#elif KIND == 47
+  {
+    // Clouds stand in it, and break where one pane leans away from the next. Whoever looks up the beam sees the sun.
+    vec3 ray47 = reflect(normalize(vWorld - cameraPosition), worldFlat);
+    float cloud47 = .65 * noise(ray47 * vec3(8., 13., 8.)) + .35 * noise(ray47 * vec3(25., 37., 25.));
+    radiance *= mix(.3, 2.1, smoothstep(.4, .62, cloud47));
+    radiance += uSunColor * 6. * pow(max(0., dot(ray47, uSun)), 90.);
   }
 `;

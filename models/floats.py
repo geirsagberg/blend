@@ -1,12 +1,15 @@
-"""What floats over the city: lids that dance on chimney steam, lamps along the channel, and combs that catch fog.
+"""What floats over the city: lids that dance on chimney steam, lamps along the channel, combs that catch fog, and the mirror
+over Market Street.
 Each stands around the middle of what Pom holds on to. The sizes have to match `game/world/floats.ts`."""
 
 import math
 import random
 
+from mathutils import Vector
+
 from kit import PALETTE, Part, bezier
 
-PALETTE.update(lid_hollow="#6a564a", tar="#231f1d", tar_red="#4a231c", tar_pale="#3d3731", rope="#7a6448", sailcloth="#cfc3a5", sail_patch="#b08a4e", verdigris="#4d6661", copper_worn="#8a4f33", comb_wire="#2f3a36", canvas_wine="#451f2c", timber="#262322", lantern="#ffb84c")
+PALETTE.update(sun_glass="#cfe6e0", lid_hollow="#6a564a", tar="#231f1d", tar_red="#4a231c", tar_pale="#3d3731", rope="#7a6448", sailcloth="#cfc3a5", sail_patch="#b08a4e", verdigris="#4d6661", copper_worn="#8a4f33", comb_wire="#2f3a36", canvas_wine="#451f2c", timber="#262322", lantern="#ffb84c")
 TAU = math.tau
 
 
@@ -291,6 +294,98 @@ def comb():
     return part.build()
 
 
+def cut(shape, rim):
+    """The part of a flat shape that lies inside a rim of points, which runs counterclockwise."""
+    for (ax, ay), (bx, by) in zip(rim, rim[1:] + rim[:1]):
+        inside = lambda p: (bx - ax) * (p[1] - ay) - (by - ay) * (p[0] - ax)
+        kept = []
+        for p, q in zip(shape, shape[1:] + shape[:1]):
+            i, j = inside(p), inside(q)
+            if i >= 0:
+                kept.append(p)
+            if i * j < 0:
+                kept.append((p[0] + (q[0] - p[0]) * i / (i - j), p[1] + (q[1] - p[1]) * i / (i - j)))
+        shape = kept
+    return shape
+
+
+def mirror():
+    """A round mirror 6.4 m across that sends the sun down the well, under a dark balloon that the sun warms. Pom holds the bar
+    under it, along X at z = 0. The glass faces -Y and 19 degrees down, halfway between the storm's sun and the foot of its beam."""
+    part = Part("float_mirror")
+    radius, high = 3.2, 4.2
+    sin, cos = math.sin(math.radians(19)), math.cos(math.radians(19))
+    out, up, middle = Vector((0, -cos, -sin)), Vector((0, -sin, cos)), Vector((0, 0, high))
+    on = lambda a, r, off=0: middle + Vector((math.cos(a) * r, 0, 0)) + up * (math.sin(a) * r) + out * off
+    # Flat square panes on a hollow iron plate that shows between them. Each lies a little off the next, so that they glint in turn.
+    hollow = lambda x, y: -0.24 * (1 - (x * x + y * y) / radius ** 2)
+    spot = lambda x, y, off: middle + Vector((x, 0, 0)) + up * y + out * off
+    rng = random.Random(5)
+    rim = [(math.cos(TAU * i / 48) * 3.06, math.sin(TAU * i / 48) * 3.06) for i in range(48)]
+    wide, half = 1.14, 0.55
+    for row in range(-3, 4):
+        for column in range(-3, 4):
+            x, y = column * wide, row * wide
+            corners = cut([(x - half, y - half), (x + half, y - half), (x + half, y + half), (x - half, y + half)], rim)
+            if len(corners) < 3:
+                continue
+            tip, lean = 0.48 * x / radius ** 2 + rng.uniform(-0.055, 0.055), 0.48 * y / radius ** 2 + rng.uniform(-0.055, 0.055)
+            part.add([spot(u, v, hollow(x, y) + (u - x) * tip + (v - y) * lean) for u, v in corners], [tuple(range(len(corners)))], "sun_glass")
+    ring = lambda r, off: [on(TAU * i / 48, r, off) for i in range(49)]
+    for j in range(48):
+        a, b = TAU * j / 48, TAU * (j + 1) / 48
+        part.add([on(0, 0, -0.32), on(a, radius * 0.5, -0.26), on(b, radius * 0.5, -0.26), on(a, radius, -0.08), on(b, radius, -0.08)], [(0, 1, 2), (1, 3, 4, 2)], "iron")
+    for j in range(48):
+        a, b = TAU * j / 48, TAU * (j + 1) / 48
+        part.add([on(0, 0, -0.55), on(b, radius, -0.14), on(a, radius, -0.14)], [(0, 1, 2)], "riveted")
+    part.tube(ring(radius, -0.02), 0.17, "iron", 10, caps=False)
+    # The yoke: a pivot at each side, and from it an arm down to the bar.
+    for side in (-1, 1):
+        pivot = Vector((side * 3.55, 0, high))
+        part.tube([(side * 3.2, 0, high), pivot], 0.11, "iron", 8)
+        part.tube([(side * 3.42, 0, high), (side * 3.68, 0, high)], 0.24, "brass", 12, smooth=False)
+        part.tube([pivot, (side * 3.3, 0, 0)], 0.09, "girder", 8)
+        part.tube([pivot - Vector((side * 0.06, 0, 1.3)), (side * 2.3, 0, 0)], 0.055, "girder", 6)
+        part.box((side * 3.3, 0, 0), (0.26, 0.26, 0.26), "iron")
+    part.tube([(-3.4, 0, 0), (3.4, 0, 0)], 0.09, "rail", 10)
+    # The balloon, sewn from twelve gores, with a band of rope round its waist.
+    centre, girth, deep = 15.0, 5.5, 3.1
+    rng = random.Random(3)
+    gores = [rng.choice(["tar", "tar", "tar_pale"]) for _ in range(12)]
+    turned(part, [(girth * math.sin(math.pi * i / 16) + 0.01, centre - deep * math.cos(math.pi * i / 16)) for i in range(17)], 48,
+           lambda i, j: gores[j // 4],
+           lambda a, i, r, z: (r * (1 + 0.025 * abs(math.sin(a * 6))), z))
+    part.tube(around(girth * 1.025 + 0.03, centre), 0.07, "rope", 6, caps=False)
+    part.tube([(0, 0, centre - deep - 0.35), (0, 0, centre - deep + 0.05)], [0.3, 0.55], "brass", 14)
+    for s in range(12):
+        a = TAU * s / 12
+        part.tube([(math.cos(a) * (girth * math.sin(math.pi * i / 16) + 0.05), math.sin(a) * (girth * math.sin(math.pi * i / 16) + 0.05), centre - deep * math.cos(math.pi * i / 16)) for i in range(1, 9)], 0.025, "rope", 4, caps=False)
+    # It carries the yoke by its two pivots.
+    for side in (-1, 1):
+        pivot = (side * 3.55, 0, high)
+        for y in (-1, 0, 1):
+            a = math.atan2(y * 0.75, side)
+            part.tube([pivot, (math.cos(a) * girth * 1.025, math.sin(a) * girth * 1.025, centre)], 0.035, "rope", 5)
+    return part.build()
+
+
+def winch():
+    """A hand winch on a block at z = 0, for one of the mirror's ropes, which leaves the drum 1.4 m up."""
+    part = Part("float_winch")
+    part.box((0, 0, 0.3), (1.7, 1.3, 0.6), "concrete")
+    for side in (-1, 1):
+        for y in (-0.4, 0.4):
+            part.tube([(side * 0.6, y, 0.6), (side * 0.6, 0, 1.2)], 0.06, "iron", 6)
+        part.tube([(side * 0.55, 0, 1.2), (side * 0.66, 0, 1.2)], 0.16, "iron", 10, smooth=False)
+    part.tube([(-0.55, 0, 1.2), (0.55, 0, 1.2)], 0.2, "rope", 14)
+    part.tube([(-0.55, 0, 1.2), (0.95, 0, 1.2)], 0.05, "iron", 6)
+    part.tube([(0.9, math.cos(TAU * i / 20) * 0.45, 1.2 + math.sin(TAU * i / 20) * 0.45) for i in range(21)], 0.035, "brass", 6, caps=False)
+    for i in range(4):
+        a = TAU * i / 4
+        part.tube([(0.9, 0, 1.2), (0.9, math.cos(a) * 0.45, 1.2 + math.sin(a) * 0.45)], 0.022, "brass", 5)
+    return part.build()
+
+
 MODELS = {
     "float-lid": lid,
     "float-chain": chain,
@@ -302,4 +397,7 @@ MODELS = {
     "float-comb": comb,
     "float-drain": drain,
     "float-comb-hose": cord("float-comb-hose", 28, 5, [(0.1, "sailcloth", 1, 0)]),
+    "float-mirror": mirror,
+    "float-winch": winch,
+    "float-mirror-rope": cord("float-mirror-rope", 44, 1.5, [(0.055, "rope", 1, 0)]),
 }

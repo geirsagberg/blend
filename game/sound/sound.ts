@@ -141,7 +141,7 @@ export function createSound<C extends Context>(context: C) {
   };
   const cloth = (at: number, gain: number, seconds: number) => synth.burst({ at, type: "bandpass", from: 700, to: 1700, q: 0.7, length: seconds, attack: seconds * 0.35, gain, out: near });
 
-  /** What floats sounds hollow when the hook bites: a lid like a cracked bell, a lamp like a drum, a comb like a gutter. */
+  /** What floats sounds hollow when the hook bites: a lid like a cracked bell, a lamp like a drum, a comb like a gutter, a mirror like glass. */
   function answer(kind: FloatKind, at: number, pan: number) {
     if (kind === "lid") {
       synth.strike({ at, note: 38, ratio: 2.76, edge: 2.2, length: 1.5, gain: 0.3, pan, out: near });
@@ -150,6 +150,10 @@ export function createSound<C extends Context>(context: C) {
     if (kind === "lamp") {
       synth.tone({ at, from: 130, to: 62, bend: 0.1, length: 0.35, gain: 0.4, pan, out: near });
       synth.burst({ at, type: "lowpass", from: 700, to: 200, length: 0.2, gain: 0.3, pan, out: near });
+    }
+    if (kind === "mirror") {
+      synth.strike({ at, note: 62, ratio: 2.41, edge: 2.4, length: 0.5, gain: 0.22, pan, out: near });
+      synth.strike({ at: at + 0.04, note: 86, ratio: 2, edge: 0.4, length: 1.6, gain: 0.07, pan, out: near });
     }
     if (kind === "comb") {
       synth.strike({ at, note: 57, ratio: 1.41, edge: 1.6, length: 0.8, gain: 0.2, pan, out: near });
@@ -169,11 +173,11 @@ export function createSound<C extends Context>(context: C) {
         late += 0.03 + synth.random() * 0.07;
       }
     } else {
-      // Rope and canvas, or wet copper, take the load in a few creaks.
+      // Rope and canvas, a yoke, or wet copper take the load in a few creaks.
       const [from, q] = kind === "lamp" ? [420, 4] : [760, 4];
       for (let i = 0; i < 4; i++) synth.burst({ at: at + 0.05 + i * (0.09 + synth.random() * 0.07), type: "bandpass", from: from * (1 + i * 0.12), to: from * (1.25 + i * 0.12), q, length: 0.1, attack: 0.03, gain: 0.75 - i * 0.12, pan, out: near });
       if (kind === "lamp") synth.burst({ at: at + 0.1, type: "highpass", from: 2200, to: 3600, length: 0.6, attack: 0.08, gain: 0.2, pan, out: near });
-      else
+      if (kind === "comb")
         for (let i = 0; i < 12; i++) {
           const drop = 700 + synth.random() * 1100;
           synth.tone({ at: at + 0.25 + synth.random() * 1.2, from: drop, to: drop * 1.6, length: 0.04, attack: 0.006, gain: 0.1, pan, out: near });

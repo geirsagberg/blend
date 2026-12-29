@@ -1,6 +1,6 @@
 # Floating things
 
-Things to swing from where nothing is overhead. Each has an owner with a reason to fly it, a plain bar, ring or rail to hook onto from below, and its own answer when Pim hangs from it. The dancing lids, the channel lamps and the fog combs are in the game, in `game/world/floats.ts`. The rest are proposals.
+Things to swing from where nothing is overhead. Each has an owner with a reason to fly it, a plain bar, ring or rail to hook onto from below, and its own answer when Pim hangs from it. The dancing lids, the channel lamps, the fog combs and one sun mirror are in the game, in `game/world/floats.ts`. The rest are proposals.
 
 ![All eight as silhouettes against storm, dusk and blue sky](silhouettes.webp)
 
@@ -19,7 +19,7 @@ All eight are drawn to one scale, with Pim on the line in the top row. At full s
 
 | | What it is | When Pim hangs from it | Where |
 | --- | --- | --- | --- |
-| [Sun mirrors](sun-mirrors.webp) | Mirrors under dark balloons that the sun warms. They send daylight down to the streets below. Pom catches the bar under the mirror. | The mirror tips, and its beam sweeps across the houses. | Above the wells over market street |
+| [Sun mirrors](sun-mirrors.webp) | Mirrors under dark balloons that the sun warms. They send daylight down to the streets below. Pom catches the bar under the mirror. | The mirror tips, and its beam sweeps across the houses. | Above the well over market street |
 | [Fog combs](fog-combs.webp) | Long floats with rows of wires that comb water out of the mist for the orchards. Pom catches the copper gutter. | The hooked end dips and the water pours out of it. | The valley west of the orchards |
 | [Frost fans](frost-fans.webp) | Tethered rotors that push warm air down over the citrus on cold nights. Pom catches the crossbar. | The rotor dips, spins up and climbs back. | From the orchard deck to the next terrace |
 | [Wind kites](wind-kites.webp) | Stacks of red sails that pull cable off winches and make electricity. Pom catches the spar. | The sails lean over, the winch pays out, and the wind lifts Pim. | Along the crest of the weir |
