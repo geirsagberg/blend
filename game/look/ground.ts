@@ -1,3 +1,10 @@
+export const HILLSIDE_HEAD = /* glsl */ `
+/** Cuts a line into pieces of uneven length, one on average for each unit: the number of the piece around \`x\`, and where it begins and ends. */
+vec3 between(float x, float seed) {
+  float n = floor(x), cut = n + .1 + .8 * hash(vec3(n, seed, 1.)), way = x < cut ? -1. : 1.;
+  float other = n + way + .1 + .8 * hash(vec3(n + way, seed, 1.));
+  return x < cut ? vec3(n - 1., other, cut) : vec3(n, cut, other);
+}`;
 export const HILLSIDE = /* glsl */ `#elif KIND == 20 // a hillside. vCloth.x says how open the spot is to the sky, and vCloth.y is half the woods on it, 1 on a far shore, or -1 on bare rock.
   #ifdef BANK // boxes know nothing of the land around them
     vec2 land20 = vec2(.72, .22);
@@ -18,10 +25,27 @@ export const HILLSIDE = /* glsl */ `#elif KIND == 20 // a hillside. vCloth.x say
     float mantle20 = smoothstep(.18, .52, flatN.y + (broad20 - .5) * .34 + (1. - land20.x) * .24) * (1. - smoothstep(.52, .84, soot20));
     rock20 = clamp(mix(rock20, 0., mantle20 * .9) + smoothstep(.48, .84, soot20) * (1. - mantle20 * .6), 0., 1.);
   #endif
-  vec3 stone20 = diffuseColor.rgb, green20 = vec3(0.);
+  vec3 stone20 = diffuseColor.rgb, green20 = vec3(0.), ledge20 = vec3(0.);
   if (rock20 > .01) {
     stone20 *= mix(vec3(1.), vec3(1.12, .98, .80), smoothstep(.5, .75, broad20)) * (.7 + .6 * noise(vSpot * vec3(.16, .5, .16)));
-    stone20 *= 1. - .7 * smoothstep(.08, .0, abs(noise(vSpot * vec3(.21, .07, .21) + 3.) - .5)) - .35 * smoothstep(.06, .0, abs(noise(vSpot * vec3(.5, .9, .5) + 8.) - .5));
+    // The stone lies in beds, thick and thin, that dip as they do at the fan works. Joints across a bed break it into blocks, and stop at its borders.
+    const float BED = 3.4; // meters, on average
+    float stir20 = noise(vSpot * .13 + 2.), jag20 = noise(vSpot * .9);
+    float height20 = (vSpot.y + .47 * vSpot.x + .21 * vSpot.z + 4. * broad20 + 1.4 * stir20 + .5 * jag20) / BED;
+    vec3 bed20 = between(height20, 5.);
+    float own20 = hash(vec3(bed20.x, 5., 9.)), long20 = 4. + 8. * own20;
+    float along20 = ((abs(flatN.x) > abs(flatN.z) ? vSpot.z - .21 * vSpot.y : vSpot.x - .47 * vSpot.y) + 1.2 * stir20 + .6 * jag20) / long20 + own20 * 40.;
+    vec3 part20 = between(along20, bed20.x * 3. + 7.);
+    float block20 = hash(vec3(part20.x, bed20.x, 9.));
+    float foot20 = (height20 - bed20.y) * BED, top20 = (bed20.z - height20) * BED, left20 = along20 - part20.y, right20 = part20.z - along20;
+    // Some joints run deep, and others hardly show.
+    float deep20 = smoothstep(.3, .9, hash(vec3((left20 < right20 ? part20.y : part20.z) * 7., bed20.x, 3.)));
+    // Cracks gape in some stretches and close in others. Far away they would only flicker, so there the blocks keep nothing but their tones.
+    float gape20 = smoothstep(.4, .66, noise(vSpot * .14 + 5.) * .75 + jag20 * .25), thin20 = .05 + .0009 * away_, sharp20 = smoothstep(320., 120., away_);
+    float seam20 = smoothstep(thin20 * (1.5 + 2.5 * gape20), 0., min(foot20, top20)) * (.12 + .68 * gape20), split20 = smoothstep(thin20 * 2.4, 0., min(left20, right20) * long20) * .6 * deep20;
+    stone20 *= mix(1., (.8 + .4 * own20) * (.88 + .24 * block20), smoothstep(700., 300., away_)) * (1. - sharp20 * max(seam20, split20));
+    // The top of a bed juts out into the light and its foot draws back into shade. Every block sits a little askew.
+    ledge20 = sharp20 * (.5 * vec3(block20, fract(block20 * 13.), fract(block20 * 7.)) - .25 + vec3(0., (.7 * smoothstep(.7, 0., top20) - .6 * smoothstep(.8, 0., foot20)) * (.3 + .7 * gape20), 0.));
     stone20 *= mix(1., .38, smoothstep(-25.2, -26.4, vSpot.y) * step(vSpot.z, -470.)); // the tide keeps it dark
   }
   if (far20 > .5) green20 = vec3(.045, .055, .028) * (.6 + 1.5 * smoothstep(.42, .6, fbm(vSpot * .02))); // on a far shore, woods are only a change of tone
@@ -58,7 +82,7 @@ export const HILLSIDE = /* glsl */ `#elif KIND == 20 // a hillside. vCloth.x say
     roughHere = mix(roughHere, mix(.91, .52, max(spray20 * .8, smoothstep(.78, 1., soot20) * .45)), edge20);
     bumpN = normalize(mix(bumpN, hardN20 + (bumpN - flatN) * .55, rock20 * edge20));
   #endif
-  bumpN = normalize(mix(flatN + (vec3(tuft20, 0., broad20) - .5) * .7 * (1. - far20), bumpN, rock20));
+  bumpN = normalize(mix(flatN + (vec3(tuft20, 0., broad20) - .5) * .7 * (1. - far20), bumpN + ledge20, rock20));
   float close20 = 1. - smoothstep(9., 32., length(vViewPosition));
   if (close20 > 0.) {
     float grit = noise(vSpot * 94.), bed = noise(vSpot * 12.);

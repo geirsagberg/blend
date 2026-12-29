@@ -12,7 +12,7 @@ import { BAKED, HARLEQUIN, NETS_AND_MARKS, COACH_DECK_AND_CELLS } from "./surfac
 import { WINDOWS, HALL, LAMPLIT, PARLOR } from "./rooms";
 import { LEAVES, ORCHARD, SPRIGS, CANOPY } from "./foliage";
 import { STUCCO, PAVING_AND_CONCRETE, WET_CONCRETE, BLOCKS } from "./stone";
-import { HILLSIDE, SAND_STONES_AND_EARTH } from "./ground";
+import { HILLSIDE, HILLSIDE_HEAD, SAND_STONES_AND_EARTH } from "./ground";
 import { SURFACES } from "./surfaces";
 import { TUNNEL_ENDS, WATER } from "../world/level";
 
@@ -288,6 +288,9 @@ vec3 throughPool(vec3 p, vec3 n, float wet) {
 }
 #if KIND == 25
 ${HOUSE_HEAD}
+#endif
+#if KIND == 20
+${HILLSIDE_HEAD}
 #endif
 `;
 
