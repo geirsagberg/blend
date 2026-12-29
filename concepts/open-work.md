@@ -6,8 +6,6 @@ What is in progress and what comes next. Check Git and the running threads befor
 
 - **Raise the game towards its paintings**, the widest gap first, with Geir's sign-off on each place. Choose it from a sheet of every view beside its concept painting. When a view needs a concrete target, [paint a reference](art-generation.md#painting-a-reference-from-the-game) from its gray capture. `bun run capture --place all` makes the pictures, and `--gray` the gray model. The First Deck's theater is done. The next widest gaps are Wash Steps' hall, the weir from the pier, and the drop below the leap, where the main and the steam hide the lower city.
 
-- **Arches under the other decks**, as under [the First Deck](places/first-deck/README.md), Wash Steps and the orchards: the terraces `carry` holds up in `game/world/city.ts`. The old deck at (−40, 33, −34) keeps its straight stilts, braced and patched, as [the story](story.md) says. A builder works on it.
-
 - **The Lift Court at full quality**, right behind the start: built from [its reference](places/first-deck/reference/lifts.webp), with the brick winding house, attendants' booths, goods for the theater and a cart way between raised kerbs. A builder works on it, led from the lifts thread.
 
 - **Captures share the graphics card.** Pictures share the capture lock, at most two at once for memory, and frame times take it alone. The capture tool shows the queue. A builder works on it, led from the lifts thread.
@@ -18,7 +16,7 @@ What is in progress and what comes next. Check Git and the running threads befor
   - A change affects every cell that sees the changed piece where it was or where it is now, however far away, and the cells where a mesh stops being close or changes draw distance.
 
   Its bake (`run.ts`, `bake.ts`) works out those cells against a record of the last bake, `models/visibility/scenery.json.gz`, and bakes everything when the record is missing or doesn't match. `run.ts` refuses without `--settled`, but says so only after waiting for the capture lock. Left to do:
-  1. Reproduce the `layoutOf` hole and close it. It matters before deferring bakes over many merges.
+  1. Close the `layoutOf` hole with the record: the bake keeps a fingerprint of every piece of scenery (its model, position, turn and size), and both the game's stale check and the partial bake compare the scenery with it. Any change then shows up, and names the pieces whose cells need baking again. Reproduce the hole first, so a test shows it closed.
   2. A test without the graphics card.
   3. One full bake as a baseline. It should match the committed file.
   4. Move one house, bake it partially and in full, and compare the lists.
@@ -36,9 +34,13 @@ Then the worst flaw in [the quality table](quality.md), everywhere it occurs.
 
 Merged changes that may cost frame time or changed the scenery, for the thread that catches up ([when to time and bake](performance.md#when-to-time-and-bake)).
 
+- The arches under four more decks and the braced old deck (dbb21c1): new scenery, houses moved, many more pieces under the decks.
+
 ## Choices to look at
 
 Choices the lead made without Geir: one line each, with the reason and the commit. Geir removes a line when he has looked at it.
+
+- The decks at (52, −26) and (−40, −118) each keep one bay open, so the trusses' swings and the railway pass through. Building the arches removed the house at (72, 34) and the chimney rings near (−49, −175) and (44, −13) (dbb21c1).
 
 - The lift lanterns went out without a visible filler cap. Astra rated it low, and the place notes say who refills them (306c5c9).
 - The Lift Court has a reference from the `lifts` view only. The second view captured from inside the court had Pim's arms in it, so the builder works from one painting (47495e6).
