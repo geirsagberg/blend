@@ -144,6 +144,17 @@ def dial(part, at, r, out=(0, -1, 0), hand=2, back=0.05):
     turned(glass, "dial", [cell(k, t) for _, k in glass for t in turns])
 
 
+def stop(part, y, z):
+    """The body of a stop valve on a pipe along Y, with its handwheel above."""
+    part.tube([(0, y - 0.14, z), (0, y, z), (0, y + 0.17, z)], [0.14, 0.23, 0.14], "brass", 12)
+    part.tube([(0, y, z), (0, y, z + 0.45)], 0.047, "steel", 8)
+    part.tube([(0, y, z + 0.16), (0, y, z + 0.28)], [0.16, 0.09], "brass", 10)
+    part.tube([(0.27 * math.cos(i * math.tau / 16), y + 0.27 * math.sin(i * math.tau / 16), z + 0.42) for i in range(17)], 0.032, "livery", 5, caps=False)
+    for i in range(3):
+        a = math.pi * i / 3
+        part.beam(*[(s * 0.27 * math.cos(a), y + s * 0.27 * math.sin(a), z + 0.42) for s in (-1, 1)], 0.035, "livery")
+
+
 def valve(part, radius, wall):
     """An isolating valve on a takeoff, with a dial on the supply side."""
     z = radius + 0.43
@@ -152,13 +163,7 @@ def valve(part, radius, wall):
     for y in (0.35, 0.86, wall - 0.12):
         part.tube([(0, y, z), (0, y + 0.08, z)], 0.19, "brass", 12, smooth=False)
     part.box((0, wall, z), (0.62, 0.09, 0.62), "steel")
-    part.tube([(0, 0.46, z), (0, 0.6, z), (0, 0.77, z)], [0.14, 0.23, 0.14], "brass", 12)
-    part.tube([(0, 0.6, z), (0, 0.6, z + 0.45)], 0.047, "steel", 8)
-    part.tube([(0, 0.6, z + 0.16), (0, 0.6, z + 0.28)], [0.16, 0.09], "brass", 10)
-    part.tube([(0.27 * math.cos(i * math.tau / 16), 0.6 + 0.27 * math.sin(i * math.tau / 16), z + 0.42) for i in range(17)], 0.032, "livery", 5, caps=False)
-    for i in range(3):
-        a = math.pi * i / 3
-        part.beam(*[(s * 0.27 * math.cos(a), 0.6 + s * 0.27 * math.sin(a), z + 0.42) for s in (-1, 1)], 0.035, "livery")
+    stop(part, 0.6, z)
     part.tube([(-0.38, 0, radius - 0.05), (-0.38, 0, z)], 0.034, "brass", 8)
     part.tube([(-0.38, 0.045, z), (-0.38, 0.04, z)], 0.16, "brass", 24)
     dial(part, (-0.38, -0.06, z), 0.175, hand=3, back=0.1)
