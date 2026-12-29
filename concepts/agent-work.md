@@ -20,6 +20,7 @@ These come from 28 and 29 December 2026, when a third of a day’s tokens went t
 - Before a speed-up or a tool is built, have the builder estimate the gain with the cheapest count it can make, and build only if it pays. The partial visibility bake on 29 December 2026 saved a quarter of a bake, which a count of the cells one house affects would have shown first.
 - What only Geir can judge, such as sound, reaches him as a short sample before a builder works it into the game. The harbor's waves on 29 December 2026 were built and reviewed before he heard them, and then thrown away.
 - Geir plays on a MacBook with an M3 Max, and the Mac mini only serves the files. Playing doesn’t disturb captures or timings, and frame times in his reports are on the machine the 16 ms target is set for.
+- To show Geir a spot, give him a link that starts him there, such as `http://geirs-mac-mini:3000/?place=199.6,-5.8,-455.7`. If nothing answers, start `bun run play` in the background. A thread on the MacBook opens the link itself, on `localhost`.
 
 ## The Mac mini
 
