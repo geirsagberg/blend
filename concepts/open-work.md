@@ -6,7 +6,16 @@ What is in progress and what comes next. Check Git and the running threads befor
 
 - **Raise the game towards its paintings**, the widest gap first, with Geir's sign-off on each place. Choose it from a sheet of every view beside its concept painting. When a view needs a concrete target, [paint a reference](art-generation.md#painting-a-reference-from-the-game) from its gray capture. `bun run capture --place all` makes the pictures, and `--gray` the gray model. The First Deck's theater is done. The next widest gaps are Wash Steps' hall, the weir from the pier, and the drop below the leap, where the main and the steam hide the lower city.
 
-- **Fewer draws in the slowest views.** The changes timed on 29 December 2026 made the ten slowest views in the game about 0.6 ms slower on the M4 Mac mini, at 16.5–17.8 ms against 16.0–17.2 at `1ed6f47`. The cost is in submitting draws, not pixels. One storm view on the hillside, `--stand=-30,-6.7,210 --yaw=0 --pitch=-0.1`, draws 56 more meshes, most of them small and far away: about 30 from the Lift Court (planters, olives, posts, kerbs, bench, rake, lamp and lift parts), 10 from the sun mirror and its rope, and 4 solar fans. A builder works on it. Neon looks for where the rest of a slow frame's CPU time goes, and ranks what would save most.
+- **Fewer draws in the slowest views.** The changes timed on 29 December 2026 made the ten slowest views in the game about 0.6 ms slower on the M4 Mac mini, at 16.5–17.8 ms against 16.0–17.2 at `1ed6f47`. The cost is in submitting draws, not pixels. One storm view on the hillside, `--stand=-30,-6.7,210 --yaw=0 --pitch=-0.1`, draws 56 more meshes, most of them small and far away: about 30 from the Lift Court (planters, olives, posts, kerbs, bench, rake, lamp and lift parts), 10 from the sun mirror and its rope, and 4 solar fans. A builder works on it.
+
+- **Fewer programs, materials and passes.** Neon measured where a slow frame's CPU time goes, on the M4 Mac mini in the storm view above and on the wooded hillside. It found 2,082 world draws, 860 materials for 647 distinct ones, 216 programs, 812 program switches and four walks of the whole scene. Its ranks, by the most each saved in storm:
+  1. Fewer shader variants in `paint()`, by turning `#define`s such as `MERGED`, `WARM`, `RUSTS` and `MASONRY` into uniforms, and one material for every plain surface that shares a texture: up to 2.5 ms.
+  2. Larger merge cells, by raising `CELL` and `SMALL_SURFACE` in `game/world/models.ts`, and batching the graft quay's trees and the weir's kerbs: 1.1–1.3 ms. Larger cells make the visibility lists coarser, so time the station and the baths, and bake again.
+  3. Cache `paint()` materials and sort draws by program: 0.65 ms.
+  4. Freeze the still scenery's matrices and draw the world in one call: 0.5 ms.
+  5. Shared uniforms such as the lamps in one uniform buffer: 0.3 ms.
+
+  A builder works on 3 and 4. Rank 2 waits for the far-props builder, and rank 1 comes after both.
 
 ## Next
 
