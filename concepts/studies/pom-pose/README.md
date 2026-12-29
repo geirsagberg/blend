@@ -1,9 +1,13 @@
-# Pom on the glove
+# Pom on the cuff and glove
+
+For both paintings, use **Larger Pom**. The head and hood are 15% larger on the strapless cuff swivel. Pim keeps the wrist straight and the fingers loosely curled. The more open elbow turns Pom towards Pim.
 
 Use **Frame** for the paint-over of [Train](../../train.webp) or [Encore](../encore.webp). **Side** looks across the thumb at the same pose, with the mannequin hidden. Check the gap between the free fingers and the rim.
 
 | Painting | Mount | Open hand | Fist |
 | --- | --- | --- | --- |
+| Train | **Larger Pom** | [Frame](train-large-cuff-relaxed.png) · [Side](train-large-cuff-relaxed-side.png) | — |
+| Encore | **Larger Pom** | [Frame](encore-large-cuff-relaxed.png) · [Side](encore-large-cuff-relaxed-side.png) | — |
 | Train | Cuff | [Frame](train-thin-cuff-open.png) · [Side](train-thin-cuff-open-side.png) | [Frame](train-thin-cuff-fist.png) · [Side](train-thin-cuff-fist-side.png) |
 | Train | Current | [Frame](train-current-hand-open.png) · [Side](train-current-hand-open-side.png) | [Frame](train-current-hand-fist.png) · [Side](train-current-hand-fist-side.png) |
 | Train | Shallow dome | [Frame](train-thin-hand-open.png) · [Side](train-thin-hand-open-side.png) | [Frame](train-thin-hand-fist.png) · [Side](train-thin-hand-fist-side.png) |

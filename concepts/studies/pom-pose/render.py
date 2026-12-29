@@ -64,15 +64,28 @@ def right_arm(shoulder, chest, lift, plane, outward, bend, twist, flex, radial):
     return bones, wrist, hand, lower
 
 
-def fingers(bones, closed):
-    for finger, spread in zip(pim.FINGERS, (-10, -4, 2, 9)):
-        for i, angle in enumerate((75, 90, 52) if closed else (20, 25, 10), 1):
-            gather = rz(spread) if i == 1 and closed else Matrix.Identity(3)
-            bones[f"{finger}_{i}"].rotation_quaternion = (gather @ rx(-angle)).to_quaternion()
-    for i, angle in enumerate((32, 26, 35) if closed else (0, 0, 0), 1):
+def fingers(bones, pose):
+    if pose == "relaxed":
+        # Bring the fingers together and let the little finger curl a bit more.
+        spread = (-13, -4, 2, 15)
+        curl = ((14, 21, 8), (16, 24, 10), (19, 27, 11), (22, 30, 13))
+        thumb, flex = (9, 8, 7), -17
+    elif pose == "fist":
+        spread = (-10, -4, 2, 9)
+        curl = [(75, 90, 52)] * 4
+        thumb, flex = (32, 26, 35), -31
+    else:
+        spread = (0, 0, 0, 0)
+        curl = [(20, 25, 10)] * 4
+        thumb, flex = (0, 0, 0), -12
+    for finger, angle, joints in zip(pim.FINGERS, spread, curl):
+        for i, bend in enumerate(joints, 1):
+            gather = rz(angle) if i == 1 else Matrix.Identity(3)
+            bones[f"{finger}_{i}"].rotation_quaternion = (gather @ rx(-bend)).to_quaternion()
+    for i, angle in enumerate(thumb, 1):
         turn = rz(-angle)
         if i == 1:
-            turn = turn @ rx(-31 if closed else -12)
+            turn = turn @ rx(flex)
         bones[f"thumb_{i}"].rotation_quaternion = turn.to_quaternion()
 
 
@@ -214,6 +227,10 @@ def mount(train, variant, chest):
         pim.MOUNT = ORIGINAL
         angles = (60, 61, 25, 126, 87, 28, 1) if train else (74, 113, -44, 86, 5, 18, 0)
         tilt, swivel, bank = (23, 87, 0) if train else (28, 33, 25)
+    elif variant == "large-cuff":
+        pim.MOUNT = Matrix.Translation((0, -.018, .066))
+        angles = (72, 4, 85, 114, 89, 0, 0) if train else (84, 114, -27, 79, 21, 0, 0)
+        tilt, swivel, bank = (-4 if train else 0, 22, 0)
     elif variant == "thin-cuff":
         pim.MOUNT = Matrix.Translation((0, -.018, .061))
         angles = (69, 4, 81, 121, 90, 22, -3) if train else (80, 115, -30, 85, 18, 17, 3)
@@ -227,7 +244,7 @@ def mount(train, variant, chest):
     bones, wrist, hand, lower = right_arm(chest @ (.16 * X), chest, *angles)
     rotation = rx(tilt) @ ry(-swivel) @ rz(bank)
     neck = bones["pom_neck"]
-    if variant == "thin-cuff":
+    if variant.endswith("-cuff"):
         cuff_seat()
         # Cancel the wrist bend so the swivel stays on the forearm.
         relative = hand.transposed() @ lower
@@ -236,6 +253,8 @@ def mount(train, variant, chest):
     neck.rotation_quaternion = (pim.MOUNT.to_3x3().transposed() @ rotation).to_quaternion()
     pim.MOUNT = ORIGINAL
 
+    if variant == "large-cuff":
+        bpy.data.objects["pom"].scale *= 1.15
     if variant != "current-hand":
         bpy.data.objects["pom_face"].scale.z = 2 / 3
         hood = bpy.data.objects["pom_hood"]
@@ -282,12 +301,13 @@ def study(name, variant):
     scene = studio()
     focus = wrist + hand @ Vector((0, .046, .025))
     view = hand @ Vector((1, .18, -.32)).normalized()
-    for closed in (False, True):
-        fingers(bones, closed)
+    poses = ("relaxed",) if variant == "large-cuff" else ("open", "fist")
+    for pose in poses:
+        fingers(bones, pose)
         bpy.context.view_layer.update()
-        label = f"{name}-{variant}-{'fist' if closed else 'open'}"
+        label = f"{name}-{variant}-{pose}"
         print(label)
-        check_mount(variant == "thin-cuff")
+        check_mount(variant.endswith("-cuff"))
         for obj in mannequin_parts:
             obj.hide_render = False
         objects["sleeve_right"].hide_render = False
@@ -301,7 +321,7 @@ def study(name, variant):
         render(scene, label + "-side", focus - view * .67, view, hand @ Z, 58)
 
 
-for variant in ("thin-cuff", "current-hand", "thin-hand", "dish-hand"):
+for variant in ("large-cuff", "thin-cuff", "current-hand", "thin-hand", "dish-hand"):
     for painting in ("encore", "train"):
         study(painting, variant)
 os._exit(0)  # bpy can crash while unloading
