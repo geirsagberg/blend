@@ -16,7 +16,7 @@ Until the bake, the game draws everything where the scenery changed. That costs 
 
 1. **Know the noise.** Time the same code three or four times in every view you will judge by. Most views stay within 0.1 ms. Hillside Homes jumps between about 12.0 and 12.4 ms on its own.
 2. **Change one thing.**
-3. **Alternate.** Run old, new, old, new, each under its own capture lock, and compare the pairs. Use the same clock, 40 frames to settle and an even number of timed frames, since shadows are made in every other frame. Read one pixel back before and after, so that the graphics card is done when the clock stops.
+3. **Alternate.** Run old, new, old, new, each with the card to itself, and compare the pairs. `bun run capture` does that for its own timings; run other timing tools through `lockf -k /tmp/blend-capture.lock`. Use the same clock, 40 frames to settle and an even number of timed frames, since shadows are made in every other frame. Read one pixel back before and after, so that the graphics card is done when the clock stops.
 4. **Check every view**, so that a gain in one doesn't cost another: the wooded hillside (`--stand=139.6,-6.6,-328.3 --yaw=2.85 --pitch=-0.08 --weather clear`), the orchards, Market Street, the baths, the station, the harbor, the fan works and Hillside Homes.
 5. **Compare the pictures pixel by pixel**, in storm, dusk and ebb too when lamps, rain or steam are involved. Compare frames of a quick turn when something is left out by where Pim looks.
 
