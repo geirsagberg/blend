@@ -3,6 +3,7 @@
 /**
  * `mirrors` is the share of light the glass mirrors head-on. `dry` and `rain` say how rough it is in those weathers,
  * `body` how much of its own color shows on the side the sun is on, and `lean` how far each pane sits from flat.
+ * Gray clouds would turn the glass gray, so in rain more of its own color shows and it tints what it mirrors.
  */
 export const GLOSSES = {
   satin: { mirrors: 0.12, dry: 0.2, rain: 0.4, body: 0.5, lean: 0.03 },
@@ -27,15 +28,16 @@ export const SAIL_PANES = /* glsl */ `
   roughHere = mix(mix(${number(dry)}, ${number(rain)}, uRain), .6, leading);
   wetHere = 0.;
   // With the sun behind it the glass glows. On the side of the sun it mirrors the sky instead.
-  float body_ = mix(1., ${number(body)}, smoothstep(-.2, .2, dot(worldFlat, uSun))) * (1. - .6 * leading);
+  float body_ = mix(1., mix(${number(body)}, .55, uRain), smoothstep(-.2, .2, dot(worldFlat, uSun))) * (1. - .6 * leading);
   diffuseColor.rgb *= body_; glowing *= body_;
 }
 #endif
 `;
 
-/** Makes the panes mirror more than plain glass does, without tinting what they mirror. */
+/** Makes the panes mirror more than plain glass does. */
 export const SAIL_MIRRORS = /* glsl */ `
 #ifdef SAIL
-  material.specularColorBlended = mix(vec3(${number(mirrors)}), material.specularColorBlended, leading);
+  vec3 amber_ = diffuseColor.rgb / max(.001, max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)));
+  material.specularColorBlended = mix(${number(mirrors)} * mix(vec3(1.), .9 * amber_, uRain), material.specularColorBlended, leading);
 #endif
 `;
