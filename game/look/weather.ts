@@ -77,9 +77,9 @@ export const WEATHERS = {
     haze: 0.5, steam: 0.5, sea: 0.45, tide: 0.5, rain: 0, wet: 0.12, lamps: 0.8, exposure: 0.8,
   },
   dusk: {
-    sky: "dusk", skyColor: [1.05, 0.9, 1.0], skyPower: 0.55, drama: 1.1,
+    sky: "dusk", skyColor: [1.05, 0.9, 1.0], skyPower: 0.55, drama: 0.5,
     sun: { around: 28, up: 9, color: [1.0, 0.5, 0.25], power: 3.3 },
-    haze: 0.65, steam: 0.6, sea: 1, tide: 1, rain: 0, wet: 0.2, lamps: 1.1, exposure: 1.0,
+    haze: 0.65, steam: 0.6, sea: 1, tide: 1, rain: 0, wet: 0.2, lamps: 1.1, exposure: 1.0, disc: 0.3,
   },
   /** Early afternoon after a shower, with the sun high behind the towers to the south. */
   clear: {
