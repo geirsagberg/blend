@@ -156,8 +156,8 @@ const shapes: Record<string, Shape[]> = {
   "station-fan": [solid("steel", -0.8, 0.8, 0, 8.6, -0.8, 0.8), ...panes],
 };
 
-/** Where the sails stand: x, y and n in the frame of the station, and their size. */
-const FANS = [[-12.6, 19.4, 47, 0.95], [18.4, 20.2, 40, 0.95], [22.5, 26, 47, 0.5], [2.4, 18.9, 46.5, 0.55]];
+/** Where the sails stand: x, y and n in the frame of the station, and their size. No two may meet, so the second stays under the one on the tower. */
+const FANS = [[-12.6, 19.4, 47, 0.95], [18, 20.2, 39, 0.7], [22.5, 26, 47, 0.5], [2.4, 18.9, 46.5, 0.55]];
 
 export const station: Place = {
   surfaces,
