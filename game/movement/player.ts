@@ -9,6 +9,7 @@ import { movers, onMover } from "../world/movers";
 import type { Chimney } from "../world/rings";
 import { HILL, moveSolids, near, pushesAside, solids, velocityOn } from "../world/solids";
 import { overlap } from "./overlap";
+import { type Bend, TRY, bend, heldBy } from "./wrap";
 import { STAIRS, raycast } from "./solid";
 
 export const STEP = 1 / 120;
@@ -93,7 +94,7 @@ export type Event =
 /** On a climb the hands take the edge at `grip`, `entry` is how fast Pim came, forward and up, `along` is the way the ledge runs, and `back` is how far something solid holds the body off its way. */
 type Vault = { grip: number; along: Vector3; back: Vector3; entry: { ahead: number; up: number }; time: number; length: number; from: Vector3; direction: Vector3; distance: number; edge: number; rise: number; over: boolean; speed: number; car: number };
 /** `arrives` is when the hook, thrown at age 0, bites the beam. */
-type Rope = { point: Vector3; beam: number; length: number; target: number; taut: boolean; age: number; arrives: number; run: Run | null; float: Hung | null; mover: Carried | null; chimney: Chimney | null };
+type Rope = { point: Vector3; beam: number; length: number; target: number; taut: boolean; age: number; arrives: number; run: Run | null; float: Hung | null; mover: Carried | null; chimney: Chimney | null; bends: Bend[]; laid: number; hand: Vector3; held: Set<number> };
 /** Running along the orchard line: how far along it the hook is, which way it goes, and how fast. */
 type Run = { along: number; way: number; speed: number };
 /** Hanging from something that floats: which one, where on it, how fast that spot moves, and how hard Pim pulls, in times their weight. */
@@ -219,6 +220,7 @@ export function step(p: Player, input: Input) {
         if (i === steps && p.rope?.run) runLine(p, p.rope, p.rope.run, input.move.y);
         else if (i === steps && p.rope) holdRope(p, p.rope);
         collide(p, STEP / steps);
+        if (TRY.wrap && i === steps && p.rope && !p.rope.run) bend(p.rope, came.copy(p.position).addScaledVector(UP, EYE));
       }
       // On the ground a vault takes the jump key. In the air Pim grabs what they reach.
       if (!p.rope && (input.jump || p.sinceGround > FEEL.coyote)) startVault(p);
@@ -452,7 +454,7 @@ function floatOn(p: Player) {
 function catchBeam(p: Player, target: Target) {
   const hand = scratch.copy(p.position).addScaledVector(UP, EYE);
   const length = hand.distanceTo(target.point);
-  p.rope = { point: target.point.clone(), beam: target.beam, length, target: lineFor(target, length), taut: false, age: 0, arrives: castTime(length), run: null, float: null, mover: null, chimney: target.chimney ?? null };
+  p.rope = { point: target.point.clone(), beam: target.beam, length, target: lineFor(target, length), taut: false, age: 0, arrives: castTime(length), run: null, float: null, mover: null, chimney: target.chimney ?? null, bends: [], laid: 0, hand: hand.clone(), held: heldBy(target.point) };
   if (target.float !== undefined) p.rope.float = { index: target.float, grip: target.grip!, drift: new Vector3(), pull: new Vector3() };
   if (target.mover !== undefined) p.rope.mover = { index: target.mover, grip: target.grip!, drift: new Vector3() };
   if (target.along !== undefined) {
@@ -538,6 +540,7 @@ function swing(p: Player, reel: boolean) {
   if (rope.age < rope.arrives) rope.length = scratch.copy(p.position).addScaledVector(UP, EYE).distanceTo(rope.point);
   else if (rope.length > rope.target) rope.length = Math.max(rope.target, rope.length - FEEL.takeUp * STEP);
   if (reel && rope.age > rope.arrives) rope.length = Math.max(FEEL.ropeMin, rope.length - FEEL.reelIn * STEP);
+  if (rope.laid) rope.length = Math.min(from, Math.max(rope.length, rope.laid + 2));
   if (rope.taut && rope.length < from) p.velocity.multiplyScalar(Math.min(1.01, 1 + (from / rope.length - 1) * 0.25));
 }
 
@@ -546,13 +549,15 @@ const SNAG = 0.5;
 /** A line only pulls. It never pushes, and it removes only the speed that would stretch it. */
 function holdRope(p: Player, rope: Rope) {
   if (rope.age < rope.arrives) return;
-  const out = normal.copy(p.position).addScaledVector(UP, EYE).sub(rope.point);
+  const out = normal.copy(p.position).addScaledVector(UP, EYE).sub(rope.bends.at(-1)?.point ?? rope.point);
+  // What is free to swing, from the last bend to the hand.
+  const free = rope.length - rope.laid;
   const distance = out.length();
   rope.float?.pull.set(0, 0, 0);
-  if (distance < rope.length) {
+  if (distance < free) {
     // Something that travels can come closer. Pom takes in the line as it does, so that it never hangs slack and then snaps tight.
-    if (rope.mover) rope.length = Math.max(FEEL.ropeMin, distance);
-    if (rope.taut && distance < rope.length - 0.6) rope.taut = false;
+    if (rope.mover || (TRY.snug && !rope.taut)) rope.length = Math.max(FEEL.ropeMin, rope.laid + distance);
+    if (rope.taut && distance < rope.length - rope.laid - 0.6) rope.taut = false;
     return;
   }
   out.divideScalar(distance);
@@ -562,13 +567,13 @@ function holdRope(p: Player, rope: Rope) {
   }
   const { float, mover } = rope;
   // Something solid holds Pim back while the hook travels on.
-  if (mover && distance > rope.length + SNAG) return letGo(p);
+  if (mover && distance > free + SNAG) return letGo(p);
   // Under something that travels, the swing is the same as under a beam, as seen from there.
   if (mover) p.velocity.sub(mover.drift);
   const outward = p.velocity.dot(out) - (float ? float.drift.dot(out) : 0);
   if (float) {
     // The weight along the line, and what it takes to bend the path into an arc.
-    const load = FEEL.swingGravity * Math.max(0, -out.y) + (p.velocity.lengthSq() - p.velocity.dot(out) ** 2) / rope.length;
+    const load = FEEL.swingGravity * Math.max(0, -out.y) + (p.velocity.lengthSq() - p.velocity.dot(out) ** 2) / free;
     float.pull.copy(out).multiplyScalar(load / FEEL.swingGravity);
     if (outward > 1) jolt(float.index, p.buoys[float.index], spot.copy(out).multiplyScalar(outward));
   }
@@ -580,7 +585,7 @@ function holdRope(p: Player, rope: Rope) {
     if (kept > 1) p.velocity.setLength(kept + Math.max(0, speed - kept) * 0.4);
   }
   if (mover) p.velocity.add(mover.drift);
-  p.position.addScaledVector(out, rope.length - distance);
+  p.position.addScaledVector(out, free - distance);
 }
 
 function letGo(p: Player) {
