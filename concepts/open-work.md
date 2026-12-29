@@ -12,7 +12,7 @@ What Geir notices while playing, from his reports and his words. Nothing here is
 
 Prioritized:
 
-1. **Pom's line takes in slack and bends around edges, as the game's rope** (Geir, 30 December 2026, after playing the prototype: "Both the snug line and the wrapping work really well. Make them default"). The builder of `t3/look-into-poms-rope-wrapping-and-the` removes the switches and retunes the four tours that fail.
+1. **Pom's line takes in slack and bends around edges, as the game's rope** (Geir, 30 December 2026, after playing the prototype: "Both the snug line and the wrapping work really well. Make them default"). The builder of `t3/look-into-poms-rope-wrapping-and-the` removes the switches and retunes the four tours that fail. Once that is in main, a second builder evens out the rough edges (Geir, 30 December 2026): each stretch between bends sags and thrums like a single line, a released line flies free instead of whipping back along its bends, bends slide along their edges, and the hand and arms follow the line they hold. Swings must feel as Geir played them. Hills and moving things that don't bend the line get only a sketch.
 2. **Wash Steps' washing area doesn't match the geometry of its painting at all** (Geir, 29 December 2026). Block it out and repaint it properly. Windows on a single wall that doesn't enclose the building are see-through, perhaps with a nice glass effect. Plan with Geir before anyone builds.
 3. **The arches that hold up the new mains are too many, and block a lot of the city** (Geir, 29 December 2026). Fewer of them. Plan with Geir before anyone builds.
 
