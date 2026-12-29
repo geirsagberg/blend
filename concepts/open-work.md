@@ -39,7 +39,7 @@ Choices the lead made without Geir: one line each, with the reason and the commi
 - The weir's bridge sits 29 cm lower so that it meets the tunnel mouths, with three steps up to each tunnel walk. The other three mouths may end their tunnel walks in the same kind of drop, which nobody has looked at (8527d16).
 - The sun mirror has four winches, two ropes on each pivot, so the pulls balance. The east one stands in a 10 m roadway with room to pass on both sides. Up close its square panes look a little like a window (a097c85).
 - One long, dark bed crack crosses the fan works' cliff below the lamp. Astra found it too strong up close and would break it in one or two places. It went out as it is, since every finding of the review was fixed.
-- The recorded sea falls silent on Market Street, about 45–50 dB below its level at the water. Astra advised keeping it so. Only `sea` in `sound.ts` plays there: low-passed noise that doesn't follow the water and is loudest just above the steam (merge of `t3/port-the-recorded-sea-to-the-harbor`).
+- The recorded sea falls silent on Market Street, about 45–50 dB below its level at the water, as Astra advised. Nothing else of the sea plays there, since the low noise called `sea` is gone at Geir's word.
 - The decks at (52, −26) and (−40, −118) each keep one bay open, so the trusses' swings and the railway pass through. Building the arches removed the house at (72, 34) and the chimney rings near (−49, −175) and (44, −13) (dbb21c1).
 
 - The lift lanterns went out without a visible filler cap. Astra rated it low, and the place notes say who refills them (306c5c9).

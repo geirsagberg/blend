@@ -62,7 +62,6 @@ export function createSound<C extends Context>(context: C, recording: AudioBuffe
 
   const wind = synth.stream("bandpass", 400, 0.5, master);
   const rush = synth.stream("bandpass", 1600, 1.4, master);
-  const sea = synth.stream("lowpass", 420, 0.4, master);
   const shore = playShore(context, recording, synth.random(), master);
   // Falling water: the weight of it, and the froth where it lands.
   const roar = synth.stream("lowpass", 200, 0.5, master);
@@ -291,7 +290,6 @@ export function createSound<C extends Context>(context: C, recording: AudioBuffe
     ease(wind.frequency, (260 + breeze * 21) * (1 - 0.35 * bore));
     ease(rush.level, smoothstep(breeze, 16, 40) * 0.07 * gust * open);
     ease(rush.frequency, 1100 + breeze * 42);
-    ease(sea.level, 0.02 * depth + (0.05 + 0.1 * smoothstep(eye - STEAM, 30, 0)) * (1 - depth), 0.3);
     // The shore leans only a little towards the nearest water. More would fold its two sides together.
     const [lap, lapped] = nearestOf(laps, p.position, 20);
     ease(shore.level, shoreLevel(lapped, swell), 0.3);
