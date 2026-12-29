@@ -180,9 +180,9 @@ export const graftQuay: Place = {
   area: [-104, -76, -66, -30],
   weather: "harvest",
   views: {
-    ramp: { stand: [-94.5, 40, -17.5], yaw: -0.24, pitch: 0.12, weather: "harvest", at: 5 },
-    dusk: { stand: [-137, 45, -29], yaw: -1.48, pitch: -0.24, weather: "sunset", at: 17, fov: 66 },
-    pier: { stand: [-109, -12, -86], yaw: 3.633, pitch: 0.72, weather: "ebb", at: 11, fov: 80 },
+    ramp: { stand: [-94.5, 40, -17.5], yaw: -0.24, pitch: 0.12, weather: "harvest", at: 5, painting: "graft-quay/site/ramp.webp" },
+    dusk: { stand: [-137, 45, -29], yaw: -1.48, pitch: -0.24, weather: "sunset", at: 17, fov: 66, painting: "graft-quay/site/dusk.webp" },
+    pier: { stand: [-109, -12, -86], yaw: 3.633, pitch: 0.72, weather: "ebb", at: 11, fov: 80, painting: "graft-quay/site/pier.webp" },
   },
   movers: [ship, ...blades],
   surfaces: { ...SHIP_SURFACES, ...NURSERY_SURFACES },

@@ -95,12 +95,12 @@ if (values.map) {
   await mkdir(out, { recursive: true });
   await page.goto(address());
   for (const place of PLACES.filter(({ name }) => values.place === "all" || values.place === name)) {
-    for (const name of Object.keys(place.views)) {
+    for (const [name, view] of Object.entries(place.views)) {
       const picture = join(out, values.place === "all" ? `${place.name}-${name}` : name);
       still = `${picture}.png`;
       const each = await page.evaluate(async ([place, view, w, h]) => (await window.ready).view(place, view, w, h), [place.name, name, width, height] as const);
       console.log(`${still}  ${each.toFixed(1)} ms`);
-      const painting = join(import.meta.dir, `../../concepts/places/${place.name}/${name}.webp`);
+      const painting = join(import.meta.dir, "../../concepts", view.painting ?? `places/${place.name}/${name}.webp`);
       if (!(await Bun.file(painting).exists())) continue;
       const fill = "scale=960:540:force_original_aspect_ratio=increase,crop=960:540";
       await $`ffmpeg -y -loglevel error -i ${still} -i ${painting} -filter_complex ${`[0]${fill}[a];[1]${fill}[b];[a][b]hstack`} -frames:v 1 ${`${picture}-beside.jpg`}`;

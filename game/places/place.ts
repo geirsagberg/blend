@@ -7,8 +7,9 @@ import type { Box } from "../world/level";
 import type { Shape } from "../world/shapes";
 
 /** A spot to look from. `stand` is where the feet are, and the angles are in radians.
- * `at` is the moment of its picture in seconds, which decides where the trains are. */
-export type View = { stand: [number, number, number]; yaw: number; pitch: number; weather: WeatherName; at?: number; fov?: number };
+ * `at` is the moment of its picture in seconds, which decides where the trains are.
+ * `painting` is its concept painting in `concepts/`, when that is not `places/<place>/<view>.webp`. */
+export type View = { stand: [number, number, number]; yaw: number; pitch: number; weather: WeatherName; at?: number; fov?: number; painting?: string };
 /** Something large that travels over the city on a course of its own. */
 export type Mover = {
   /** Where it is at a moment, and which way it is turned. */
