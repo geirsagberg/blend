@@ -15,6 +15,10 @@ The reference sets the fidelity the game is built towards. The game only decides
 
 Paint with Leonardo. If it is unavailable, wait for it rather than use another image generator.
 
+- Pass references as raw GitHub URLs of pushed files, or as the Leonardo URL of an earlier result.
+- Set `prompt_enhance` to `OFF` whenever there are references.
+- Send at most three requests at once. A fourth is often refused for the rate limit, so wait and send it again.
+
 1. **Capture the gray model** from the view, without colors or textures. A game picture as a reference brings its simple trees and surfaces along.
 2. **Paint with Nano Banana 3** (`google/gemini-nano-banana-3`, complexity HIGH, 2720 × 1530, 64 credits). Image 1 is the gray model, for layout only. Image 2 is the concept painting, for detail, light and style. Say that plants and surfaces in image 1 are placeholders. Name real species and materials.
 3. **Paint the next view of the place** with the finished view as a third reference, so that the two agree.

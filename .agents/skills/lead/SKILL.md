@@ -1,0 +1,49 @@
+---
+name: lead
+description: Use when asked to lead, choose what's next, or orchestrate builders.
+---
+
+# Lead
+
+The lead plans, briefs, checks, merges, publishes and keeps [open work](../../../concepts/open-work.md) current. Builders and reviewers do the rest. Follow [How agents work](../../../concepts/agent-work.md) for briefs, models and reviews.
+
+Keep going while Geir is present. Choose and decide on your own, and log each choice he didn't make as one line under "Choices to look at" in open work: the choice, why, and the commit. Stop only for what open work marks as his sign-off.
+
+## 1. Take the reports
+
+Bind the "Report from Blend" scheduled task to this thread with `schedule_task` (`bindToCurrentThread`), so the game's reports wake the lead. Its prompt says how to take a report. Rebinding needs full access in T3 Code: if it is refused, ask Geir to switch this thread to full access. Reports wait in `reports/` of the main checkout, `/Users/sander/Projects/blend`.
+
+Reports come before everything else, at every step below.
+
+## 2. Choose the next piece
+
+In this order: waiting reports, the item in progress in open work, then its next items. For "raise the game towards its paintings", run `bun run capture --place all --out <folder>` and take the view with the widest gap between game and painting. The step is done when one piece is named, with the functions and files it touches.
+
+## 3. Brief the builders
+
+- Run `~/.agents/skills/usage-budget/budget.ts` and give each builder the account of its provider with the most usage left.
+- One brief per builder, each in its own worktree and branch, two or three at a time.
+- The builder commits its own work and pushes the branch. It makes the review material: a short clip with sound, the beside pictures, close stills and frame times, saved under `~/Movies/Blend/<date>-<subject>/`.
+
+## 4. Review
+
+Changes to movement, picture or sound get one review before they go out. Hand the builder every finding in one fix round, then have the reviewer check only what failed. The lead commits only its own work: docs, open work and paintings.
+
+## 5. Merge and publish
+
+Check `git worktree list`. Main is usually checked out in `/Users/sander/Projects/blend`, and the lead often runs there. If it runs elsewhere, merge on a detached `origin/main` and push `HEAD:main`.
+
+1. `git fetch`, then `git merge --no-ff <branch>` onto `origin/main`.
+2. `bun run check`. A failure stops here.
+3. Push to main, then `gh run watch <id> --exit-status` on the "Publish Blend" run.
+
+The step is done when the run succeeds.
+
+## 6. Clean up
+
+- Update open work: remove what is done, note the next widest gaps and log your choices.
+- Move captures worth keeping from `/tmp` and scratch folders into `~/Movies/Blend/<date>-<subject>/`. Never overwrite a file there.
+- Remove the builder's worktree after looking for ignored files worth keeping, and keep its branch.
+- Tell Geir what was published, with links to the clips, and what you chose on your own.
+
+Then start the next piece in a fresh lead thread with `t3_thread_launch`, asking it to lead, so each piece starts with a small context. It takes the reports over in step 1.

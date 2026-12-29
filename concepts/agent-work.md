@@ -11,9 +11,8 @@ These come from 28 December 2026, when a third of the day’s tokens went to pol
 
 ## Lead
 
-- One thread leads: it plans, writes briefs, checks, publishes and keeps [open work](open-work.md) current. Start a new one when a piece is published.
+- One thread leads, following the [`lead` skill](../.agents/skills/lead/SKILL.md).
 - Split the work by the code it touches, and name the functions to change. A brief about looks names its paintings, and the builder says which ones it opened. Geir’s comment on a quality row goes in word for word.
-- When a piece is published, clear its captures and scratch folders and remove its worktree. Look for ignored files first, and keep the branch.
 - Geir plays on a MacBook with an M3 Max, and the Mac mini only serves the files. Playing doesn’t disturb captures or timings, but frame times in his reports aren’t the mini’s.
 
 ## Who does what
@@ -24,6 +23,8 @@ These come from 28 December 2026, when a third of the day’s tokens went to pol
 | GPT 6.2 Sol, high | The same, when it suits or limits are tight. Thorough, and measures every step. |
 | Gemini Helium, high | The same. Quick and honest about gaps, but it has no Leonardo or Blender, so give it the painting. |
 | Neon | Reviews and performance advice. It doesn’t build. |
+
+Each provider has two accounts in T3 Code: `claudeAgent` and `claude_2` for Claude, `codex` and `codexBekk` for GPT. `~/.agents/skills/usage-budget/budget.ts` shows how much each has used (`claude` is `claudeAgent`). Use the one with the most left. Neon's quota can't be read yet, so give it a fixed number of tasks.
 
 Whoever builds doesn’t review. Set the reasoning level each time, since Astra runs at low without one: high for open-ended work, low for narrow reviews and clearly specified changes.
 
