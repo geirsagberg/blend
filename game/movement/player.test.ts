@@ -5,7 +5,7 @@ import { props } from "../world/houses";
 import { FIRST_CAR, HILL, near, solids } from "../world/solids";
 import { createBot } from "./bot";
 import { Head } from "./camera";
-import { type Event, FEEL, type Input, type Player, STEP, createPlayer, step } from "./player";
+import { EYE, type Event, FEEL, type Input, type Player, STEP, createPlayer, step } from "./player";
 import { overlap } from "./overlap";
 import { raycast } from "./solid";
 
@@ -175,6 +175,25 @@ test("holding C lets out line at the rate that Space reels it in, and widens the
     return p.position;
   });
   expect(along).toEqual(without);
+});
+
+test("Pim never moves outward faster than the line pays out while they hold C, and swings on faster instead", () => {
+  const p = airborne(0, 30, -109, new Vector3(0, -14, -10));
+  play(p, 0.8, press({ hook: true, move: forward }));
+  expect(p.rope!.taut).toBe(true);
+  const out = () => p.position.clone().setY(p.position.y + EYE).sub(p.rope!.point).normalize();
+  // Straight out at 20 m/s, and 5 m/s along the swing.
+  const { y, z } = out();
+  p.velocity.copy(out()).multiplyScalar(20).add(new Vector3(0, z, -y).setLength(5));
+  play(p, STEP, press({ hook: true, crouch: true }));
+  let fastest = p.velocity.dot(out());
+  const along = Math.sqrt(p.velocity.lengthSq() - fastest ** 2);
+  play(p, 0.5, press({ hook: true, crouch: true }), () => {
+    fastest = Math.max(fastest, p.velocity.dot(out()));
+    return false;
+  });
+  expect(fastest).toBeLessThan(FEEL.reelIn + 0.01);
+  expect(along).toBeGreaterThan(7);
 });
 
 test("a fast throw at a beam ahead goes taut without a jerk, on a line that stays straight", () => {

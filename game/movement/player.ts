@@ -599,9 +599,10 @@ function holdRope(p: Player, rope: Rope, pays: number) {
   } else if (outward > pays) {
     // The catch turns a fall into a swing: some of the lost speed comes back along the arc.
     const speed = p.velocity.length();
-    p.velocity.addScaledVector(out, pays - outward);
+    p.velocity.addScaledVector(out, -outward);
     const kept = p.velocity.length();
-    if (kept > 1) p.velocity.setLength(kept + Math.max(0, speed - kept) * 0.4);
+    if (kept > 1) p.velocity.setLength(kept + Math.max(0, speed - Math.hypot(kept, pays)) * 0.4);
+    p.velocity.addScaledVector(out, pays);
   }
   if (mover) p.velocity.add(mover.drift);
   p.position.addScaledVector(out, free - distance);
