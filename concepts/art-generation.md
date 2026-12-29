@@ -6,8 +6,10 @@ How to choose Leonardo.Ai image and video models when making concept art, textur
 
 A place has two kinds of picture.
 
-- **Concept paintings** set the look and feeling of a place: the thing you remember, its light and its mood. They need not match the game's layout. Keep them, and judge them on style.
+- **Concept paintings** set the look and feeling of a place: the thing you remember, its light and its mood. They need not match the game's layout, and are judged on style. Repaint one when the city has moved on from it or a better model can raise its quality, and keep its light and mood.
 - **References** are painted over the game from one of its views. They match the layout and show the materials, wear and objects to build. Paint one only when a view needs a concrete target, and paint it again when the geometry changes. Keep them in a `reference/` folder of the place, next to the concept paintings.
+
+No painting keeps the rough grain that GPT Image lays evenly over everything. Repaint one that has it, as in [Repainting a scene whose layout is right](#repainting-a-scene-whose-layout-is-right). Wear belongs only where rain, feet and hands leave it.
 
 ## Painting a reference from the game
 
@@ -32,7 +34,7 @@ On Hillside Homes, Seedream 5.5 with the same two references kept the old painti
 Use this when the place does not exist yet, or when you are rebuilding it. It keeps the scale right without letting the game's look lead.
 
 1. **Block it out in Blender.** [The First Deck's block-out](places/first-deck/blockout/) rebuilds the city in low poly from the game's own data and adds the new design on top. `render.sh` dumps the city and renders the views. Give each option its own function, and render it from the views the game will use.
-2. **Paint with Nano Banana 3** with three references, passed as raw GitHub URLs of pushed files. Image 1 is the block-out, for layout, scale and camera. Image 2 is a painting that shows the content, such as an earlier study of the same idea. Image 3 is a finished painting of another place, for style only, such as Hillside Homes' `reference/wide.webp`. Say which image gives what, that gray boxes are placeholders, and name real materials, trades and objects.
+2. **Paint with Nano Banana 3** with three references, passed as raw GitHub URLs of pushed files. Image 1 is the block-out, for layout, scale and camera. Image 2 is a painting that shows the content, such as an earlier study of the same idea. Image 3 is a finished painting of another place, for style only, such as Hillside Homes' `wide.webp`. Say which image gives what, that gray boxes are placeholders, and name real materials, trades and objects.
 3. **Paint the other views** with the first finished one as image 2, so that they agree.
 4. **Check the painting against the block-out.** Wrong objects are often in the block-out too, so fix the geometry there and paint again, rather than describing the fix in the prompt.
 

@@ -11,6 +11,7 @@ What is in progress and what comes next. Check Git and the running threads befor
 Geir's reports from the game always come first.
 
 1. **Arches under the other decks**, as under [the First Deck](places/first-deck/README.md), Wash Steps and the orchards. One older deck keeps its straight stilts, such as the one near (−40, 33, −34), with a reason in [the story](story.md).
+2. **No rough grain in any painting.** Repaint each concept painting that still has GPT Image's even grain, as [the art generation guide](art-generation.md#concept-paintings-and-references) says.
 
 Then the worst flaw in [the quality table](quality.md), everywhere it occurs.
 
