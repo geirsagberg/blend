@@ -8,6 +8,8 @@ What is in progress and what comes next. Check Git and the running threads befor
 
 - **Arches under the other decks**, as under [the First Deck](places/first-deck/README.md), Wash Steps and the orchards: the terraces `carry` holds up in `game/world/city.ts`. The old deck at (−40, 33, −34) keeps its straight stilts, braced and patched, as [the story](story.md) says. A builder works on it.
 
+- **Steps from the hill doors**, row 32 of [the quality table](quality.md): every villa and cottage door in the hills gets a way down to the slope. `models/hills.py` and `game/world/hills.ts`. Led from Geir's MacBook, which reviews and merges it.
+
 ## Next
 
 Geir's reports from the game always come first.
