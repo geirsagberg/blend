@@ -116,20 +116,31 @@ const bridgeEnd = (side: number): Shape[] => [
 ];
 
 const middle = Array.from({ length: length + 1 }, (_, d) => path(d));
+const midX = Float64Array.from(middle, (p) => p.x);
+const midY = Float64Array.from(middle, (p) => p.y);
+const midZ = Float64Array.from(middle, (p) => p.z);
+const midLen = middle.length;
+const portalA = bridge(-70, 0);
+const portalB = bridge(70, 0);
 /** The nearest spot on the path: how far along it is, and how far away on the side of the hill. Negative is on the side of the water. */
 function fromPath(x: number, z: number) {
-  let [d, best] = [0, Infinity];
-  middle.forEach((p, i) => {
-    const away = (p.x - x) ** 2 + (p.z - z) ** 2;
-    if (away < best) [d, best] = [i, away];
-  });
-  const [a, b] = [middle[Math.max(0, d - 1)], middle[Math.min(length, d + 1)]];
-  return { d, side: Math.sign((x - middle[d].x) * (a.z - b.z) + (z - middle[d].z) * (b.x - a.x)) * Math.sqrt(best) };
+  let d = 0, best = Infinity;
+  for (let i = 0; i < midLen; i++) {
+    const dx = midX[i] - x, dz = midZ[i] - z;
+    const away = dx * dx + dz * dz;
+    if (away < best) { d = i; best = away; }
+  }
+  const a = d > 0 ? d - 1 : 0, b = d < length ? d + 1 : length;
+  return { d, side: Math.sign((x - midX[d]) * (midZ[a] - midZ[b]) + (z - midZ[d]) * (midX[b] - midX[a])) * Math.sqrt(best) };
 }
 /** Straight lines between points, given as x and y. */
 const profile = (points: number[][], x: number) => {
-  const i = clamp(points.findIndex(([at]) => at > x), 1, points.length - 1);
-  const [[ax, ay], [bx, by]] = [points[i - 1], points[i]];
+  let i = -1;
+  for (let k = 0; k < points.length; k++) {
+    if (points[k][0] > x) { i = k; break; }
+  }
+  if (i < 1) i = 1;
+  const ax = points[i - 1][0], ay = points[i - 1][1], bx = points[i][0], by = points[i][1];
   return lerp(ay, by, clamp((x - ax) / (bx - ax), 0, 1));
 };
 /** The top of the headland that holds the far end of the weir. */
@@ -141,7 +152,7 @@ const rugged = (x: number, y: number, z: number) => 5 * (Math.abs(noise((x + z *
 /** How high the land lies. The path is cut into the foot of the hill, with a wall of rock behind it. */
 export function ground(x: number, z: number) {
   const { d, side } = fromPath(x, z);
-  const level = middle[d].y - 0.35;
+  const level = midY[d] - 0.35;
   const back = side - 4.3;
   const beside = d < length || x > 88;
   let y = SEABED;
@@ -151,10 +162,9 @@ export function ground(x: number, z: number) {
       y = level + (1.4 + 3.2 * hill * noise(d / 9, 3)) * smoothstep(back, 0, 2.4) + Math.max(0, back - 2) * (0.66 * hill - 0.4 * (1 - hill));
       y += rugged(x, y, z) * smoothstep(back, 0.6, 5);
       // The two ends of the railway run into the hill.
-      for (const s of [-1, 1]) {
-        const portal = bridge(s * 70, 0);
-        y = Math.max(y, lerp(level, 14.5 - 1.35 * Math.hypot(x - portal.x, z - portal.z), smoothstep(back, 0, 9)));
-      }
+      const sb = smoothstep(back, 0, 9);
+      y = Math.max(y, lerp(level, 14.5 - 1.35 * Math.hypot(x - portalA.x, z - portalA.z), sb));
+      y = Math.max(y, lerp(level, 14.5 - 1.35 * Math.hypot(x - portalB.x, z - portalB.z), sb));
     } else if (back > -7) y = level;
   }
   const flank = Math.max(0, z + 619) * 1.15 + Math.max(0, -632 - z) * 0.85;

@@ -4,8 +4,9 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { paint } from "../look/paint";
 import { lures } from "../look/surfaces";
-import { type Piece, detailOf, detailsAt, merge } from "./detail";
+import { type Piece, detailOf, detailsAt, merge, mergePieces } from "./detail";
 import type { Loading } from "../loading";
+import { fetchAsset, packedModel } from "../preload";
 import type { Box } from "./level";
 import { bakedIndices, modelDetail, readModelDetail, type ModelDetail } from "./model-detail";
 import { hillPlant, gardenPlant } from "./plantings";
@@ -13,10 +14,14 @@ import { PLACES } from "../places";
 import { type Near, boxPrint, madeFrom, placePrint, printOf } from "./visibility";
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-export const loadModel = (name: string) => loader.loadAsync(`./models/${name}.glb`);
+export async function loadModel(name: string) {
+  const bytes = await packedModel(name);
+  if (bytes) return loader.parseAsync(bytes, "./models/");
+  return loader.loadAsync(`./models/${name}.glb`);
+}
 /** A hash of each model file, from `bakeModels`. */
 let hashes: Promise<Record<string, number>> | undefined;
-const hashOf = async (name: string) => (await (hashes ??= fetch("./models/hashes.json").then((file) => file.json())))[name];
+const hashOf = async (name: string) => (await (hashes ??= fetchAsset("./models/hashes.json").then((file) => file.json())))[name];
 /** Says which file the shapes of a model are from. */
 function fromFile(scene: THREE.Object3D, hash: number) {
   let part = 0;
@@ -43,10 +48,134 @@ export const boxGeometry = ({ center, half, turn, cut }: Box) => {
   return box;
 };
 
+const UNIT_BOX = new THREE.BoxGeometry(1, 1, 1);
+const UNIT_BOX_POS = UNIT_BOX.getAttribute("position").array as Float32Array;
+const UNIT_BOX_NORM = UNIT_BOX.getAttribute("normal").array as Float32Array;
+const UNIT_BOX_UV = UNIT_BOX.getAttribute("uv").array as Float32Array;
+const UNIT_BOX_IDX = UNIT_BOX.index!.array as Uint16Array;
+
+export function writeBox(
+  box: Box,
+  posOut: Float32Array,
+  normOut: Float32Array,
+  uvOut: Float32Array,
+  idxOut: Uint32Array,
+  vertOff: number,
+  idxOff: number,
+) {
+  if (box.cut) {
+    const g = boxGeometry(box);
+    posOut.set(g.getAttribute("position").array as Float32Array, vertOff * 3);
+    normOut.set(g.getAttribute("normal").array as Float32Array, vertOff * 3);
+    uvOut.set(g.getAttribute("uv").array as Float32Array, vertOff * 2);
+    const idx = g.index!.array;
+    for (let i = 0; i < 36; i++) idxOut[idxOff + i] = idx[i] + vertOff;
+    return;
+  }
+  const { center, half, turn } = box;
+  const cx = center.x, cy = center.y, cz = center.z;
+  const sx = half.x * 2, sy = half.y * 2, sz = half.z * 2;
+  const qx = turn.x, qy = turn.y, qz = turn.z, qw = turn.w;
+  const pOff = vertOff * 3;
+  if (qx === 0 && qy === 0 && qz === 0) {
+    for (let i = 0; i < 72; i += 3) {
+      posOut[pOff + i] = UNIT_BOX_POS[i] * sx + cx;
+      posOut[pOff + i + 1] = UNIT_BOX_POS[i + 1] * sy + cy;
+      posOut[pOff + i + 2] = UNIT_BOX_POS[i + 2] * sz + cz;
+    }
+    normOut.set(UNIT_BOX_NORM, pOff);
+  } else {
+    const x2 = qx + qx, y2 = qy + qy, z2 = qz + qz;
+    const xx = qx * x2, xy = qx * y2, xz = qx * z2;
+    const yy = qy * y2, yz = qy * z2, zz = qz * z2;
+    const wx = qw * x2, wy = qw * y2, wz = qw * z2;
+    const m00 = 1 - (yy + zz), m01 = xy - wz, m02 = xz + wy;
+    const m10 = xy + wz, m11 = 1 - (xx + zz), m12 = yz - wx;
+    const m20 = xz - wy, m21 = yz + wx, m22 = 1 - (xx + yy);
+    for (let i = 0; i < 72; i += 3) {
+      const vx = UNIT_BOX_POS[i] * sx, vy = UNIT_BOX_POS[i + 1] * sy, vz = UNIT_BOX_POS[i + 2] * sz;
+      posOut[pOff + i] = m00 * vx + m01 * vy + m02 * vz + cx;
+      posOut[pOff + i + 1] = m10 * vx + m11 * vy + m12 * vz + cy;
+      posOut[pOff + i + 2] = m20 * vx + m21 * vy + m22 * vz + cz;
+      const nx = UNIT_BOX_NORM[i], ny = UNIT_BOX_NORM[i + 1], nz = UNIT_BOX_NORM[i + 2];
+      normOut[pOff + i] = m00 * nx + m01 * ny + m02 * nz;
+      normOut[pOff + i + 1] = m10 * nx + m11 * ny + m12 * nz;
+      normOut[pOff + i + 2] = m20 * nx + m21 * ny + m22 * nz;
+    }
+  }
+  uvOut.set(UNIT_BOX_UV, vertOff * 2);
+  for (let i = 0; i < 36; i++) idxOut[idxOff + i] = UNIT_BOX_IDX[i] + vertOff;
+}
+
 export function boxesGeometry(boxes: Box[]) {
-  const shapes = boxes.map(boxGeometry);
-  const corners = shapes[0].getAttribute("position").count;
-  return madeFrom(mergeGeometries(shapes), (add) => { for (const box of boxes) add(corners, boxPrint(box)); });
+  const n = boxes.length;
+  const pos = new Float32Array(n * 72);
+  const norm = new Float32Array(n * 72);
+  const uv = new Float32Array(n * 48);
+  const idx = new Uint32Array(n * 36);
+  for (let i = 0; i < n; i++) writeBox(boxes[i], pos, norm, uv, idx, i * 24, i * 36);
+  const geometry = new THREE.BufferGeometry()
+    .setAttribute("position", new THREE.BufferAttribute(pos, 3))
+    .setAttribute("normal", new THREE.BufferAttribute(norm, 3))
+    .setAttribute("uv", new THREE.BufferAttribute(uv, 2))
+    .setIndex(new THREE.BufferAttribute(idx, 1));
+  return madeFrom(geometry, (add) => { for (const box of boxes) add(24, boxPrint(box)); });
+}
+
+/** Merged box geometry with positions and normals (skipping UVs) for the shadow map pass. */
+export function boxesShadowGeometry(boxes: Box[]) {
+  const n = boxes.length;
+  const pos = new Float32Array(n * 72);
+  const norm = new Float32Array(n * 72);
+  const idx = new Uint32Array(n * 36);
+  for (let b = 0; b < n; b++) {
+    const box = boxes[b];
+    const vertOff = b * 24, idxOff = b * 36;
+    if (box.cut) {
+      const g = boxGeometry(box);
+      pos.set(g.getAttribute("position").array as Float32Array, vertOff * 3);
+      norm.set(g.getAttribute("normal").array as Float32Array, vertOff * 3);
+      const gi = g.index!.array;
+      for (let i = 0; i < 36; i++) idx[idxOff + i] = gi[i] + vertOff;
+      continue;
+    }
+    const { center, half, turn } = box;
+    const cx = center.x, cy = center.y, cz = center.z;
+    const sx = half.x * 2, sy = half.y * 2, sz = half.z * 2;
+    const qx = turn.x, qy = turn.y, qz = turn.z, qw = turn.w;
+    const pOff = vertOff * 3;
+    if (qx === 0 && qy === 0 && qz === 0) {
+      for (let i = 0; i < 72; i += 3) {
+        pos[pOff + i] = UNIT_BOX_POS[i] * sx + cx;
+        pos[pOff + i + 1] = UNIT_BOX_POS[i + 1] * sy + cy;
+        pos[pOff + i + 2] = UNIT_BOX_POS[i + 2] * sz + cz;
+      }
+      norm.set(UNIT_BOX_NORM, pOff);
+    } else {
+      const x2 = qx + qx, y2 = qy + qy, z2 = qz + qz;
+      const xx = qx * x2, xy = qx * y2, xz = qx * z2;
+      const yy = qy * y2, yz = qy * z2, zz = qz * z2;
+      const wx = qw * x2, wy = qw * y2, wz = qw * z2;
+      const m00 = 1 - (yy + zz), m01 = xy - wz, m02 = xz + wy;
+      const m10 = xy + wz, m11 = 1 - (xx + zz), m12 = yz - wx;
+      const m20 = xz - wy, m21 = yz + wx, m22 = 1 - (xx + yy);
+      for (let i = 0; i < 72; i += 3) {
+        const vx = UNIT_BOX_POS[i] * sx, vy = UNIT_BOX_POS[i + 1] * sy, vz = UNIT_BOX_POS[i + 2] * sz;
+        pos[pOff + i] = m00 * vx + m01 * vy + m02 * vz + cx;
+        pos[pOff + i + 1] = m10 * vx + m11 * vy + m12 * vz + cy;
+        pos[pOff + i + 2] = m20 * vx + m21 * vy + m22 * vz + cz;
+        const nx = UNIT_BOX_NORM[i], ny = UNIT_BOX_NORM[i + 1], nz = UNIT_BOX_NORM[i + 2];
+        norm[pOff + i] = m00 * nx + m01 * ny + m02 * nz;
+        norm[pOff + i + 1] = m10 * nx + m11 * ny + m12 * nz;
+        norm[pOff + i + 2] = m20 * nx + m21 * ny + m22 * nz;
+      }
+    }
+    for (let i = 0; i < 36; i++) idx[idxOff + i] = UNIT_BOX_IDX[i] + vertOff;
+  }
+  return new THREE.BufferGeometry()
+    .setAttribute("position", new THREE.BufferAttribute(pos, 3))
+    .setAttribute("normal", new THREE.BufferAttribute(norm, 3))
+    .setIndex(new THREE.BufferAttribute(idx, 1));
 }
 
 const CLOTH = new Set(["linen", "sheet_red", "awning", "awning_gold", "indigo", "coral", "teal_cloth", "purple", "cream"]);
@@ -81,11 +210,12 @@ const loaded = new Map<string, Promise<Awaited<ReturnType<typeof readModel>>>>()
 export async function partsOf(variant: string, moves = false) {
   const [name] = variant.split("/");
   // Keep the bundled detail request apart from base-only GLBs that browsers may have cached.
-  if (!loaded.has(name)) loaded.set(name, files.loadAsync(`./models/${name}.glb?detail`).then(async (bytes) => {
-    const model = await readModel(bytes as ArrayBuffer);
+  if (!loaded.has(name)) loaded.set(name, (async () => {
+    const bytes = (await packedModel(name)) ?? (await files.loadAsync(`./models/${name}.glb?detail`) as ArrayBuffer);
+    const model = await readModel(bytes);
     fromFile(model.scene, await hashOf(name));
     return model;
-  }));
+  })());
   return modelParts(variant, await loaded.get(name)!, moves);
 }
 
@@ -133,7 +263,44 @@ export function moved(geometry: THREE.BufferGeometry, matrix: THREE.Matrix4, kee
 
 /** A model's parts joined in local space to cast one shadow. */
 export function shadowShape(parts: ReturnType<typeof modelParts>["parts"], detail: ModelDetail, key: string) {
-  return modelDetail(mergeGeometries(parts.map(({ geometry, local }) => moved(geometry, local, ["position"]))), detail, key);
+  let totalVerts = 0, totalIndices = 0;
+  for (let i = 0; i < parts.length; i++) {
+    const g = parts[i].geometry;
+    const count = g.getAttribute("position").count;
+    totalVerts += count;
+    totalIndices += g.index ? g.index.count : count;
+  }
+  const pos = new Float32Array(totalVerts * 3);
+  const idx = new Uint32Array(totalIndices);
+  let vOff = 0, iOff = 0;
+  for (let i = 0; i < parts.length; i++) {
+    const { geometry, local } = parts[i];
+    const srcPos = geometry.getAttribute("position");
+    const count = srcPos.count;
+    const e = local.elements;
+    const e0 = e[0], e1 = e[1], e2 = e[2], e4 = e[4], e5 = e[5], e6 = e[6], e8 = e[8], e9 = e[9], e10 = e[10], e12 = e[12], e13 = e[13], e14 = e[14];
+    const pArr = srcPos instanceof THREE.BufferAttribute && !srcPos.normalized ? srcPos.array : null;
+    for (let k = 0; k < count; k++) {
+      const vx = pArr ? pArr[k * 3] : srcPos.getX(k);
+      const vy = pArr ? pArr[k * 3 + 1] : srcPos.getY(k);
+      const vz = pArr ? pArr[k * 3 + 2] : srcPos.getZ(k);
+      const dst = (vOff + k) * 3;
+      pos[dst] = e0 * vx + e4 * vy + e8 * vz + e12;
+      pos[dst + 1] = e1 * vx + e5 * vy + e9 * vz + e13;
+      pos[dst + 2] = e2 * vx + e6 * vy + e10 * vz + e14;
+    }
+    if (geometry.index) {
+      const si = geometry.index.array;
+      for (let k = 0; k < si.length; k++) idx[iOff++] = si[k] + vOff;
+    } else {
+      for (let k = 0; k < count; k++) idx[iOff++] = vOff + k;
+    }
+    vOff += count;
+  }
+  const merged = new THREE.BufferGeometry()
+    .setAttribute("position", new THREE.BufferAttribute(pos, 3))
+    .setIndex(new THREE.BufferAttribute(idx, 1));
+  return modelDetail(merged, detail, key);
 }
 
 /** Thin things throw a shadow from both sides. */
@@ -226,17 +393,17 @@ export async function stand(spots: Map<string, THREE.Matrix4[]>, load: Loading, 
         if (options.warm) bucket.warm = true;
         for (const place of here) {
           const matrix = place.clone().multiply(local);
-          const piece = moved(geometry, matrix, ["position", "normal", "uv", "aWarm"]);
-          const [x, y, z] = matrix.elements.slice(12);
-          const one = x * 0.317 + y * 0.731 + z * 0.173;
-          piece.setAttribute("aOne", new THREE.Float32BufferAttribute(new Float32Array(piece.getAttribute("position").count).fill(one - Math.floor(one)), 1));
-          bucket.pieces.push({ source: geometry, matrix, moved: piece });
+          bucket.pieces.push({ source: geometry, matrix });
         }
         bucket.triangles += count;
       }
       if (!whole || shadowless || !(ofPlace || (!name.startsWith("hill-") && cell.startsWith("0,")))) continue;
       if (triangles(whole) * (here.length - 1) > FEW) group.add(shadowOf(instances(whole, unseen, here, new THREE.Matrix4())));
-      else shadows.set(cell, [...(shadows.get(cell) ?? []), ...here.map((place) => ({ source: whole, matrix: place, moved: whole.clone().applyMatrix4(place) }))]);
+      else {
+        let list = shadows.get(cell);
+        if (!list) shadows.set(cell, (list = []));
+        for (const place of here) list.push({ source: whole, matrix: place });
+      }
     }
   }
   const bySurface = Map.groupBy([...merged.values()], ({ surface, crown }) => `${surface} ${crown}`);
@@ -246,14 +413,13 @@ export async function stand(spots: Map<string, THREE.Matrix4[]>, load: Loading, 
       ? [{ surface: buckets[0].surface, crown: buckets[0].crown, catch: buckets.some((b) => b.catch), warm: buckets.some((b) => b.warm), pieces: buckets.flatMap((b) => b.pieces) }]
       : buckets;
     for (const { surface, crown, catch: lures, warm, pieces } of lots) {
-      if (!warm) for (const { moved: m } of pieces) m.deleteAttribute("aWarm");
-      const shape = madeFrom(merge(pieces), (add) => { for (const { source, matrix, moved } of pieces) add(moved.getAttribute("position").count, placePrint(printOf(source), matrix.elements)); });
+      const shape = madeFrom(mergePieces(pieces, warm, false), (add) => { for (const { source, matrix } of pieces) add(source.getAttribute("position").count, placePrint(printOf(source), matrix.elements)); });
       const mesh = new THREE.Mesh(shape, shade(surface, { crown, catch: lures, warm, merged: true }));
       mesh.receiveShadow = true;
       group.add(mesh);
     }
   }
-  for (const pieces of shadows.values()) group.add(shadowOf(new THREE.Mesh(merge(pieces))));
+  for (const pieces of shadows.values()) group.add(shadowOf(new THREE.Mesh(mergePieces(pieces, false, true))));
   await load.step("detail");
   const detailed = load.batch("detail", group.children.length);
   const details = [];

@@ -24,12 +24,68 @@ export function spanStreets({ solid, holds, hold, lineUp }: Tools) {
       // The outside is to the right of the way from `a` to `b`, seen from above.
       return { flat, at: flat ? a.z : a.x, out: flat ? Math.sign(b.x - a.x) : Math.sign(a.z - b.z), piers, top: c.y };
     });
-  const taken = solid.map(around).filter(({ max }) => max.y > LOW - 2);
-  const clear = (min: Vector3, max: Vector3) => !taken.some((b) => b.min.x < max.x && b.max.x > min.x && b.min.y < max.y && b.max.y > min.y && b.min.z < max.z && b.max.z > min.z);
-  for (const slant of SLANTS) for (const near of walls) for (const far of walls) {
+  const CELL = 32;
+  const gkey = (ix: number, iz: number) => ix + 4096 * iz;
+  const takenGrid = new Map<number, { min: Vector3; max: Vector3 }[]>();
+  for (let i = 0; i < solid.length; i++) {
+    const b = around(solid[i]);
+    if (b.max.y <= LOW - 2) continue;
+    const x0 = Math.floor(b.min.x / CELL), x1 = Math.floor(b.max.x / CELL);
+    const z0 = Math.floor(b.min.z / CELL), z1 = Math.floor(b.max.z / CELL);
+    for (let iz = z0; iz <= z1; iz++) for (let ix = x0; ix <= x1; ix++) {
+      const k = gkey(ix, iz);
+      let list = takenGrid.get(k);
+      if (!list) takenGrid.set(k, (list = []));
+      list.push(b);
+    }
+  }
+  const clear = (min: Vector3, max: Vector3) => {
+    const x0 = Math.floor(min.x / CELL), x1 = Math.floor(max.x / CELL);
+    const z0 = Math.floor(min.z / CELL), z1 = Math.floor(max.z / CELL);
+    for (let iz = z0; iz <= z1; iz++) for (let ix = x0; ix <= x1; ix++) {
+      const list = takenGrid.get(gkey(ix, iz));
+      if (!list) continue;
+      for (let j = 0; j < list.length; j++) {
+        const b = list[j];
+        if (b.min.x < max.x && b.max.x > min.x && b.min.y < max.y && b.max.y > min.y && b.min.z < max.z && b.max.z > min.z) return false;
+      }
+    }
+    return true;
+  };
+  const holdGrid = new Map<number, Vector3[]>();
+  const indexHold = (p: Vector3) => {
+    if (p.y <= GROUND + 6) return;
+    const k = gkey(Math.floor(p.x / CELL), Math.floor(p.z / CELL));
+    let list = holdGrid.get(k);
+    if (!list) holdGrid.set(k, (list = []));
+    list.push(p);
+  };
+  for (let i = 0; i < holds.length; i++) indexHold(holds[i].point);
+  const nearHold = (mx: number, mz: number, y: number, reach: number, slant: number, flat: boolean, midStreet: number, halfGap: number) => {
+    const r2 = reach * reach;
+    const x0 = Math.floor((mx - reach) / CELL), x1 = Math.floor((mx + reach) / CELL);
+    const z0 = Math.floor((mz - reach) / CELL), z1 = Math.floor((mz + reach) / CELL);
+    for (let iz = z0; iz <= z1; iz++) for (let ix = x0; ix <= x1; ix++) {
+      const list = holdGrid.get(gkey(ix, iz));
+      if (!list) continue;
+      for (let j = 0; j < list.length; j++) {
+        const p = list[j];
+        if (p.y >= y + 14) continue;
+        const dx = p.x - mx, dz = p.z - mz;
+        if (dx * dx + dz * dz < r2 && (!slant || Math.abs((flat ? p.z : p.x) - midStreet) < halfGap)) return true;
+      }
+    }
+    return false;
+  };
+  const farFlat = walls.filter((w) => w.flat && w.out === -1);
+  const farAcross = walls.filter((w) => !w.flat && w.out === -1);
+  for (const slant of SLANTS) for (const near of walls) {
+    if (near.out !== 1) continue;
+    const farWalls = near.flat ? farFlat : farAcross;
+    for (const far of farWalls) {
     const gap = far.at - near.at;
-    if (near.flat !== far.flat || near.out !== 1 || far.out !== -1 || gap < 4 || gap > 19) continue;
-    const overStreet = ({ x, z }: Vector3) => Math.abs((near.flat ? z : x) - (near.at + far.at) / 2) < gap / 2;
+    if (gap < 4 || gap > 19) continue;
+    const midStreet = (near.at + far.at) / 2, halfGap = gap / 2;
     for (const pier of near.piers) {
       const across = far.piers.reduce((best, other) => (Math.abs(other - pier) < Math.abs(best - pier) ? other : best));
       const off = Math.abs(across - pier);
@@ -41,16 +97,20 @@ export function spanStreets({ solid, holds, hold, lineUp }: Tools) {
       const y = top - (main ? 3.4 : truss ? 2.1 : 0.4);
       const [a, b] = [[near.at, pier], [far.at, off < 0.6 ? pier : across]].map(([at, s]) => (near.flat ? new Vector3(s, y, at) : new Vector3(at, y, s)));
       const middle = a.clone().lerp(b, 0.5);
-      if (holds.some(({ point }) => point.y > GROUND + 6 && point.y < y + 14 && Math.hypot(point.x - middle.x, point.z - middle.z) < (slant ? 2 * APART : APART) && (!slant || overStreet(point)))) continue;
+      if (nearHold(middle.x, middle.z, y, slant ? 2 * APART : APART, slant, near.flat, midStreet, halfGap)) continue;
       const side = near.flat ? new Vector3(0.9, 0, -0.3) : new Vector3(-0.3, 0, 0.9);
       if (!clear(a.clone().min(b).sub(side).setY(y - 2.6), a.clone().max(b).add(side).setY(top - 0.1))) continue;
-      if (track.some((at) => Math.hypot(at.x - middle.x, at.z - middle.z) < gap / 2 + 4) || fromBranch(middle.x, middle.z) < gap / 2 + 4) continue;
+      const trackReach = gap / 2 + 4;
+      const trackReach2 = trackReach * trackReach;
+      if (track.some((at) => (at.x - middle.x) ** 2 + (at.z - middle.z) ** 2 < trackReach2) || fromBranch(middle.x, middle.z) < trackReach) continue;
       lineUp(truss ? "beam-bay" : "girder-bay", a, b);
       // The main rests on the truss as it does over the valley.
       if (main) lineUp("truss-main", a, b);
       const grip = y - (truss ? 0 : 1);
       const step = 1.4 / gap;
+      const beforeHolds = holds.length;
       hold(a.clone().lerp(b, step).setY(grip), a.clone().lerp(b, 1 - step).setY(grip));
+      for (let hi = beforeHolds; hi < holds.length; hi++) indexHold(holds[hi].point);
       // Each end lies on a stone, and the main goes in through a collar.
       for (const [end, way] of [[a, 1], [b, -1]] as const) {
         const out = way * 0.17;
@@ -59,6 +119,7 @@ export function spanStreets({ solid, holds, hold, lineUp }: Tools) {
         pad("stone_house", grip - 0.05, truss ? 1.7 : 0.9, 0.36, 0.34);
         if (main) pad("iron", y + 3.25, 1.6, 1.6, 0.16);
       }
+    }
     }
   }
 }

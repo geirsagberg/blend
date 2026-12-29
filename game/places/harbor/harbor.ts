@@ -33,24 +33,46 @@ const CREEKS = ([
 ] as [number, number][][]).flatMap((line) => line.slice(1).map(([bx, bz], i) => ({ i: i + 1, ax: line[i][0], az: line[i][1], dx: bx - line[i][0], dz: bz - line[i][1] })));
 /** How wide a creek is at most, on each side. */
 const CREEK = 4.5;
+const CREEK_FAR = CREEK + 0.5;
+const CREEK_SEGS = CREEKS.map(({ i, ax, az, dx, dz }) => ({
+  i, ax, az, dx, dz,
+  invLen2: 1 / (dx * dx + dz * dz),
+  minX: Math.min(ax, ax + dx) - CREEK_FAR,
+  maxX: Math.max(ax, ax + dx) + CREEK_FAR,
+  minZ: Math.min(az, az + dz) - CREEK_FAR,
+  maxZ: Math.max(az, az + dz) + CREEK_FAR,
+}));
+const CREEK_MIN_X = Math.min(...CREEK_SEGS.map((s) => s.minX));
+const CREEK_MAX_X = Math.max(...CREEK_SEGS.map((s) => s.maxX));
+const CREEK_MIN_Z = Math.min(...CREEK_SEGS.map((s) => s.minZ));
+const CREEK_MAX_Z = Math.max(...CREEK_SEGS.map((s) => s.maxZ));
 /** How far it is to the nearest creek. Beyond `CREEK` it only says that there is none. */
 const nearCreek = (x: number, z: number) => {
+  if (x < CREEK_MIN_X || x > CREEK_MAX_X || z < CREEK_MIN_Z || z > CREEK_MAX_Z) return CREEK;
   let best = CREEK;
-  for (const { i, ax, az, dx, dz } of CREEKS) {
-    const [px, pz] = [x - ax, z - az];
-    const far = CREEK + 0.5;
-    if (px < Math.min(0, dx) - far || px > Math.max(0, dx) + far || pz < Math.min(0, dz) - far || pz > Math.max(0, dz) + far) continue;
-    const t = MathUtils.clamp((px * dx + pz * dz) / (dx * dx + dz * dz), 0, 1);
-    best = Math.min(best, Math.hypot(px - dx * t, pz - dz * t) - 0.5 * Math.sin(t * 9 + i));
+  for (let k = 0; k < CREEK_SEGS.length; k++) {
+    const s = CREEK_SEGS[k];
+    if (x < s.minX || x > s.maxX || z < s.minZ || z > s.maxZ) continue;
+    const px = x - s.ax, pz = z - s.az;
+    let t = (px * s.dx + pz * s.dz) * s.invLen2;
+    if (t < 0) t = 0; else if (t > 1) t = 1;
+    const d = Math.hypot(px - s.dx * t, pz - s.dz * t) - 0.5 * Math.sin(t * 9 + s.i);
+    if (d < best) best = d;
   }
   return best;
 };
+const SHIP_COS = Math.cos(SHIP.turn);
+const SHIP_SIN = Math.sin(SHIP.turn);
 /** How far a spot lies outside the paved hard under the ship and the bridge. */
 const offHard = (x: number, z: number) => {
-  const [dx, dz] = [x - SHIP.x, z - SHIP.z];
-  const [along, across] = [dx * Math.cos(SHIP.turn) - dz * Math.sin(SHIP.turn), dx * Math.sin(SHIP.turn) + dz * Math.cos(SHIP.turn)];
-  const outside = (a: number, b: number) => Math.hypot(Math.max(0, a), Math.max(0, b));
-  return Math.min(outside(Math.abs(along + 2.5) - 30, Math.abs(across - 0.3) - 9.3), outside(Math.abs(x + 9.7) - 9.1, Math.abs(z + 456) - 10)) + 0.35 * swell(x * 6, z * 6);
+  const dx = x - SHIP.x, dz = z - SHIP.z;
+  const along = dx * SHIP_COS - dz * SHIP_SIN;
+  const across = dx * SHIP_SIN + dz * SHIP_COS;
+  const a1 = Math.max(0, Math.abs(along + 2.5) - 30), b1 = Math.max(0, Math.abs(across - 0.3) - 9.3);
+  const a2 = Math.max(0, Math.abs(x + 9.7) - 9.1), b2 = Math.max(0, Math.abs(z + 456) - 10);
+  const d1 = a1 === 0 ? b1 : b1 === 0 ? a1 : Math.hypot(a1, b1);
+  const d2 = a2 === 0 ? b2 : b2 === 0 ? a2 : Math.hypot(a2, b2);
+  return (d1 < d2 ? d1 : d2) + 0.35 * swell(x * 6, z * 6);
 };
 /** How high the sand lies. It slopes down from the hard and dips under the water in the creeks and beyond the ship. There it is shallow at first, and then falls away. In front of the fan works the swell has washed it out. */
 export function sandAt(x: number, z: number) {
@@ -61,9 +83,15 @@ export function sandAt(x: number, z: number) {
   // The tide leaves no bank smooth: it eats into the edges and piles up small ones beside them.
   const bank = swell(x, z) + 1.5 * (noise(x * 0.19, z * 0.15) - 0.5) + 0.7 * (noise(x * 0.55, z * 0.45) - 0.5);
   let y = -26.36 + 0.24 * bank - 0.045 * out - pool * (0.75 - 0.35 * bank) - 0.5 * smoothstep(-x, 86, 100) * smoothstep(-z, 451, 465);
-  y = MathUtils.lerp(HARD - 0.2, y, smoothstep(offHard(x, z), 0.2, 11));
-  const creek = (1 - smoothstep(nearCreek(x, z), 0.2, CREEK)) * (1 - smoothstep(-z, 545, 585)) * smoothstep(offHard(x, z), 0.5, 3);
-  y = MathUtils.lerp(y, Math.min(y, WATER - 0.35), creek);
+  const hard = offHard(x, z);
+  y = MathUtils.lerp(HARD - 0.2, y, smoothstep(hard, 0.2, 11));
+  if (-z < 585 && hard > 0.5) {
+    const nc = nearCreek(x, z);
+    if (nc < CREEK) {
+      const creek = (1 - smoothstep(nc, 0.2, CREEK)) * (1 - smoothstep(-z, 545, 585)) * smoothstep(hard, 0.5, 3);
+      y = MathUtils.lerp(y, Math.min(y, WATER - 0.35), creek);
+    }
+  }
   return Math.max(y, WATER - 1.2) - 0.012 * Math.max(0, out - 22) ** 2 - 3 * smoothstep(x, 64, 75) * smoothstep(-z, 458, 470) - 6 * smoothstep(0.6 * Math.max(0, -z - 500) - x, 70, 80) * smoothstep(-z, 480, 490);
 }
 
