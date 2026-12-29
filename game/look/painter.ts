@@ -68,7 +68,8 @@ void main() {
   float dist = held ? .4 : open_ ? 2600. : metres(vUv) / cosine;
   vec3 p = uEye + dir * dist;
   // Every square of 3 by 3 pixels holds nine different offsets, so the average that is taken of it later leaves no pattern.
-  ivec2 cell = ivec2(gl_FragCoord.xy); float jitter = (float(3 * ((cell.x + cell.y) % 3) + (cell.x + 2 * cell.y) % 3) + .5) / 9.;
+  // The three in each row lie an even third of a step apart, and so do those in a column, or far steam would show stripes.
+  ivec2 cell = ivec2(gl_FragCoord.xy); float jitter = (float(3 * ((cell.x + 2 * cell.y) % 3) + cell.y % 3) + .5) / 9.;
 
   // Corners and undersides get less light.
   float shade = 1.;
@@ -99,7 +100,7 @@ void main() {
   if (t1 > t0) {
     vec3 haze = hazeColor(dir), above = sky(vec3(0., 1., 0.), 7.);
     float phase = .5 + .7 * pow(max(0., dot(dir, uSun)), 4.);
-    const int STEPS = 20;
+    const int STEPS = 24;
     float before = t0;
     for (int i = 0; i < STEPS; i++) {
       // Steps grow with distance.
