@@ -71,7 +71,7 @@ export type Place = {
   cliff?(x: number, z: number): boolean;
   /** Where the sea comes in past the line of the quay: x from and to, then z from and to. */
   tide?: [number, number, number, number];
-  /** What its shore sounds like: spots on the map where waves lap against stone, the old wood there that creaks, and spots along falling water. */
+  /** What its shore sounds like: spots on the map where waves reach the shore, the old wood there that creaks, and spots along falling water. */
   shore?: { laps?: [x: number, z: number][]; creaks?: Vector3; falls?: Vector3[] };
   /** What its washing sounds like: tubs with water running into them, and spots where sheets snap in the wind. */
   washing?: { tubs: Vector3[]; sheets: Vector3[] };

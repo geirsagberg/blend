@@ -4,7 +4,8 @@ import type { Input } from "./movement/player";
 import { costTable } from "./look/costs";
 import { createInk, download } from "./pause";
 import { createRecorder, createReport } from "./report";
-import { WEATHERS, type WeatherName, rainIn, weatherFrom } from "./look/weather";
+import { WEATHERS, type WeatherName, rainIn, seaIn, weatherFrom } from "./look/weather";
+import { loadShore } from "./sound/shore";
 import { createSound } from "./sound/sound";
 import { shortcut, startAt } from "./shortcuts";
 
@@ -12,7 +13,7 @@ const canvas = document.querySelector<HTMLCanvasElement>("#picture")!;
 const cover = document.querySelector("button")!;
 const bar = document.querySelector("progress")!;
 const ink = createInk(canvas, document.querySelector<HTMLCanvasElement>("#ink")!);
-const game = await createGame(canvas, weatherFrom(location.search), undefined, startup(loading(bar)));
+const [game, shore] = await Promise.all([createGame(canvas, weatherFrom(location.search), undefined, startup(loading(bar))), loadShore()]);
 
 const input: Input = { move: { x: 0, y: 0 }, yaw: 0, pitch: 0, jump: false, hook: false };
 const held = new Set<string>();
@@ -89,7 +90,7 @@ const enter = (next: typeof mode) => {
   else sound?.context.suspend();
 };
 cover.addEventListener("click", () => {
-  sound ??= createSound(new AudioContext());
+  sound ??= createSound(new AudioContext(), shore);
   lock();
 });
 document.addEventListener("pointerlockchange", () => {
@@ -258,6 +259,6 @@ const frame = (now: number) => {
     cover.focus();
   }
   if (mode === "playing") recorder.picture(between, performance.now() - begin, game.player);
-  if (sound && mode === "playing") sound.update(game.player, events, sound.context.currentTime, rainIn(game.weather));
+  if (sound && mode === "playing") sound.update(game.player, events, sound.context.currentTime, rainIn(game.weather), seaIn(game.weather));
 };
 requestAnimationFrame(frame);

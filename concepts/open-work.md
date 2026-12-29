@@ -10,11 +10,7 @@ What is in progress and what comes next. Check Git and the running threads befor
 
 Geir's reports from the game always come first.
 
-- **The harbor's waves** sound periodic and unreal (report `2026-12-29-09-57-11`). Geir approved a recording to replace them: `~/.t3/projects/wave-sound/assets/shore.webm`, a 60.5 s stereo loop of "Waves On The Beach" by ralph.whitehead (CC0, https://freesound.org/s/470647/). He has heard it only on its own. A builder ports it to `game/sound/waves.ts` from the unmerged `t3/reports-the-harbors-wave-sound`, following the project's README:
-  - One looping `AudioBufferSourceNode` in stereo replaces `breakWave` and `createSwell`, with `loopEnd` at 60.5 s. The seed picks only the start offset.
-  - Volume follows the distance to the shore and `weather.sea`, from −9 dB calm to +5 dB strong. The pan leans only lightly towards the shore, less than the old 0.6.
-  - Captures decode the file before `OfflineAudioContext` renders.
-  - Check that Safari decodes WebM with Opus, and let Geir judge the level and lean in the harbor.
+- **The harbor's waves** (report `2026-12-29-09-57-11`) play from the recording Geir approved, in [`shore.ts`](../game/sound/shore.ts). Geir still has to judge its level against the city and how far it leans to the side, in the harbor.
 
 1. **No rough grain in any painting.** Every painting [the places](places/README.md) follow has been repainted with Seedream 5.5, and [the comparison](https://geirsagberg.github.io/blend/compare/) shows each one beside its original. Geir goes through the other studies one at a time, and only those he points out are repainted. Train and Encore wait for a Blender study of how Pom sits on the back of the glove, in `concepts/studies/pom-pose/`.
 2. **A thinner Pom.** In `models/pim.py`, Pom's face stands about 15 cm proud of the glove: the hood runs 5.2 cm deep behind the face, `MOUNT` lifts the head 6.9 cm, and the face's relief adds 3 cm. In [Crosswind](studies/crosswind.webp), Pom sits close to the glove like a large watch face. Cut the hood to about 2.5 cm and the mount to about 3 cm, and flatten the relief to about 2 cm. Keep the face's size and the 40° swivel, so that Pom's gaze still reads.

@@ -4,7 +4,7 @@ import { baths } from "../../places/baths/tour";
 import { fanTour } from "../../places/fan-works/tour";
 import { firstDeckTour, liftCourtTour, theaterTour } from "../../places/first-deck/tour";
 import { graftQuay, underGraftQuay } from "../../places/graft-quay/tour";
-import { harborTour } from "../../places/harbor/tour";
+import { harborTour, shoreTour } from "../../places/harbor/tour";
 import { hillsideHomes } from "../../places/hillside-homes/tour";
 import { marketStreet } from "../../places/market-street/tour";
 import { orchards } from "../../places/orchards/tour";
@@ -28,6 +28,7 @@ export const TOURS: Record<string, Tour> = {
   "lift-court": liftCourtTour,
   theater: theaterTour,
   harbor: harborTour,
+  "harbor-shore": shoreTour,
   "wash-steps": washSteps,
   "under-wash-steps": underWashSteps,
   "graft-quay": graftQuay,

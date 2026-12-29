@@ -9,6 +9,7 @@ import { PLACES } from "../places";
 import { movers, poses } from "../world/movers";
 import { FIRST_CAR, velocityOn, near as around, solids } from "../world/solids";
 import { createMusic } from "./music";
+import { loadShore, playShore, shoreLevel } from "./shore";
 import { type Context, Synth, wav } from "./synth";
 
 const { clamp, smoothstep } = MathUtils;
@@ -35,7 +36,7 @@ const sheets = PLACES.flatMap(({ washing }) => washing?.sheets ?? []);
 const mouths = floats.flatMap(({ kind, at }) => (kind === "lid" ? [at.clone().setY(at.y - GAP)] : []));
 const market = solids.filter((s) => s.surface === "stall").map((s) => s.center);
 
-export function createSound<C extends Context>(context: C) {
+export function createSound<C extends Context>(context: C, recording: AudioBuffer) {
   const synth = new Synth(context);
   const limiter = context.createDynamicsCompressor();
   limiter.threshold.value = -9;
@@ -62,6 +63,7 @@ export function createSound<C extends Context>(context: C) {
   const wind = synth.stream("bandpass", 400, 0.5, master);
   const rush = synth.stream("bandpass", 1600, 1.4, master);
   const sea = synth.stream("lowpass", 420, 0.4, master);
+  const shore = playShore(context, recording, synth.random(), master);
   // Falling water: the weight of it, and the froth where it lands.
   const roar = synth.stream("lowpass", 200, 0.5, master);
   const froth = synth.stream("bandpass", 1400, 0.6, master);
@@ -104,7 +106,6 @@ export function createSound<C extends Context>(context: C) {
   let nextDrop = 0;
   let nextRing = 0;
   let nextHiss = 1.5;
-  let nextLap = 0;
   let nextCreak = 1.5;
   /** How each gear stood when its last tooth clicked. */
   const teeth = geared.map((i) => poses[i].turn.clone());
@@ -240,8 +241,8 @@ export function createSound<C extends Context>(context: C) {
     }
   }
 
-  /** `rain` goes from 0, dry, to 1, a downpour. */
-  function update(p: Player, events: Event[], at: number, rain: number) {
+  /** `rain` goes from 0, dry, to 1, a downpour, and `swell` from 0, a mirror, to 1, a heavy sea. */
+  function update(p: Player, events: Event[], at: number, rain: number, swell: number) {
     for (const event of events) hear(p, event, at);
     // The steady sounds only need to follow the movement about as fast as the ear does.
     if (at - last < 0.025) return;
@@ -290,10 +291,11 @@ export function createSound<C extends Context>(context: C) {
     ease(wind.frequency, (260 + breeze * 21) * (1 - 0.35 * bore));
     ease(rush.level, smoothstep(breeze, 16, 40) * 0.07 * gust * open);
     ease(rush.frequency, 1100 + breeze * 42);
-    // By the shore the swell breathes in and out.
+    ease(sea.level, 0.02 * depth + (0.05 + 0.1 * smoothstep(eye - STEAM, 30, 0)) * (1 - depth), 0.3);
+    // The shore leans only a little towards the nearest water. More would fold its two sides together.
     const [lap, lapped] = nearestOf(laps, p.position, 20);
-    const breath = 0.5 + 0.5 * Math.sin(at * 0.8 + Math.sin(at * 0.31));
-    ease(sea.level, 0.02 * depth + (0.05 + 0.1 * smoothstep(eye - STEAM, 30, 0)) * (1 - depth) + 0.75 * lapped * (0.3 + 0.7 * breath * breath), 0.3);
+    ease(shore.level, shoreLevel(lapped, swell), 0.3);
+    ease(shore.pan, pan(p, lap) * 0.25, 0.3);
     // Falling water roars up close. From afar only the low part of it carries.
     const [fall, falling] = nearestOf(falls, p.position, 24);
     ease(roar.level, 0.5 * falling * (0.92 + 0.08 * Math.sin(at * 1.3) * Math.sin(at * 0.47)), 0.2);
@@ -395,20 +397,6 @@ export function createSound<C extends Context>(context: C) {
       }
     } else length = reeled = 0;
 
-    // Waves lap against the stone, and old wood ticks under its load.
-    if (lapped > 0.05 && at > nextLap) {
-      nextLap = at + 1.1 + synth.random() * 2.2;
-      const side = pan(p, lap) * 0.7 + synth.random() * 0.4 - 0.2;
-      const loud = lapped * (0.4 + 0.6 * synth.random());
-      const long = 0.8 + synth.random() * 0.9;
-      // The wave slaps the stone, runs back over it and leaves a few drops.
-      synth.burst({ at, type: "lowpass", from: 260, to: 900, length: 0.45, attack: 0.16, gain: 0.9 * loud, pan: side, out: near });
-      synth.burst({ at: at + 0.15, type: "bandpass", from: 1500, to: 480, q: 0.8, length: long, attack: long * 0.3, gain: 0.42 * loud, pan: side, out: near });
-      for (let i = Math.floor(synth.random() * 5); i > 0; i--) {
-        const drop = 420 + synth.random() * 700;
-        synth.tone({ at: at + 0.2 + synth.random() * long, from: drop, to: drop * 1.7, length: 0.05, attack: 0.008, gain: 0.05 * loud, pan: side, out: near });
-      }
-    }
     geared.forEach((gear, i) => {
       if (teeth[i].angleTo(poses[gear].turn) < 0.07) return;
       teeth[i].copy(poses[gear].turn);
@@ -418,6 +406,7 @@ export function createSound<C extends Context>(context: C) {
       synth.burst({ at, type: "bandpass", from: 1500, to: 900, q: 6, length: 0.06, attack: 0.002, gain: 2.4 * close, pan: side, out: near });
       synth.burst({ at: at + 0.02, type: "bandpass", from: 3800, q: 3, length: 0.12, attack: 0.01, gain: 0.7 * close, pan: side, out: near });
     });
+    // Old wood ticks under its load.
     const [wood, creaky] = nearestOf(creaks, p.position, 24);
     if (creaky > 0.05 && at > nextCreak) {
       nextCreak = at + 2.5 + synth.random() * 5;
@@ -465,7 +454,7 @@ export function createSound<C extends Context>(context: C) {
 /** The nearest of some points, and how loud it is from 0 to 1. It is half as loud from `half` meters away. */
 /** Too far away to be heard, for when no place has any. */
 const NOWHERE = new Vector3(0, 1e6, 0);
-function nearestOf(points: Vector3[], from: Vector3, half: number): [Vector3, number] {
+export function nearestOf(points: Vector3[], from: Vector3, half: number): [Vector3, number] {
   const point = points.reduce((a, b) => (a.distanceToSquared(from) < b.distanceToSquared(from) ? a : b), NOWHERE);
   return [point, 1 / (1 + (point.distanceTo(from) / half) ** 2)];
 }
@@ -479,7 +468,7 @@ function pan(p: Player, point: { x: number; z: number }) {
 /** Records the sound of a game from one moment to another. `play` moves the game on to the given time. */
 export async function soundtrack(from: number, to: number, play: (update: ReturnType<typeof createSound>["update"], until: number) => void) {
   const context = new OfflineAudioContext(2, Math.ceil(to * SAMPLE_RATE), SAMPLE_RATE);
-  const { update } = createSound(context);
+  const { update } = createSound(context, await loadShore());
   // The game plays just ahead of the recording, because thousands of waiting notes would slow it to a crawl.
   play(update, 1);
   for (let t = 0.5; t < to; t += 0.5)

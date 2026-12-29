@@ -2,7 +2,7 @@
 import { createGame } from "../game";
 import { createBot as createRouteBot } from "../movement/bot";
 import { gray } from "../look/paint";
-import { WEATHERS, type WeatherName, createForecast, rainIn, weatherFrom } from "../look/weather";
+import { WEATHERS, type WeatherName, createForecast, rainIn, seaIn, weatherFrom } from "../look/weather";
 import { type Input, type Player, STEP, createPlayer, step } from "../movement/player";
 import { soundtrack } from "../sound/sound";
 import { Vector3 } from "three";
@@ -169,7 +169,7 @@ async function start() {
         while (player.time < until) {
           step(player, bot(player));
           if (!kept) forecast.step(player, STEP);
-          update(player, player.events, player.time, rainIn(forecast.now));
+          update(player, player.events, player.time, rainIn(forecast.now), seaIn(forecast.now));
         }
       });
       await send("/sound", wav);
