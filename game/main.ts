@@ -17,7 +17,7 @@ const game = await createGame(canvas, weatherFrom(location.search), undefined, s
 // Load the shore recording in the background; sound only starts after the player clicks the cover.
 const shoreReady = loadShore();
 
-const input: Input = { move: { x: 0, y: 0 }, yaw: 0, pitch: 0, jump: false, hook: false, snug: false, wrap: false };
+const input: Input = { move: { x: 0, y: 0 }, yaw: 0, pitch: 0, jump: false, hook: false };
 const held = new Set<string>();
 /** Taps shorter than a frame still count for one. */
 const tapped = new Set<string>();
@@ -56,11 +56,6 @@ const setRaw = (on: boolean) => {
   document.querySelector("#raw")!.textContent = raw ? "on" : "off";
 };
 setRaw(localStorage.getItem("raw") !== "false");
-/** Turns a way for the line to behave on or off, and shows it in the help and in the pause. */
-const toggle = (what: "snug" | "wrap") => {
-  input[what] = !input[what];
-  for (const state of document.querySelectorAll(`.${what}`)) state.textContent = input[what] ? "on" : "off";
-};
 let soundReady: Promise<ReturnType<typeof createSound<AudioContext>>> | undefined;
 let sound: ReturnType<typeof createSound<AudioContext>> | undefined;
 
@@ -197,8 +192,6 @@ document.addEventListener("keydown", (event) => {
     return;
   }
   if (event.code === "KeyH") document.body.classList.toggle("quiet");
-  if (event.code === "KeyQ") toggle("snug");
-  if (event.code === "KeyE") toggle("wrap");
   if (event.code === "KeyF") game.costs.on = !(readout.hidden = !readout.hidden);
   const picked = Object.keys(WEATHERS)[Number(event.key) - 1] as WeatherName | undefined;
   const weather = picked || event.key === "0";

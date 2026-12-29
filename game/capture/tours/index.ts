@@ -13,7 +13,6 @@ import { underWashSteps, washSteps } from "../../places/wash-steps/tour";
 import { weirTour } from "../../places/weir/tour";
 import { combs, fanLamps, lamps } from "./floats";
 import { train } from "./train";
-import { rope, ropeBoth } from "../../../spikes/rope/tour";
 
 /** Where a run starts, how long it is in seconds, and who plays it. */
 export type Tour = { start: [number, number, number]; length: number; createBot(): (player: Player) => Input };
@@ -38,6 +37,4 @@ export const TOURS: Record<string, Tour> = {
   lamps,
   "fan-lamps": fanLamps,
   train,
-  rope,
-  "rope-both": ropeBoth,
 };

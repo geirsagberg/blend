@@ -19,7 +19,7 @@ type Leg = {
 const flat = (a: Vector3, b: Vector3) => Math.hypot(a.x - b.x, a.z - b.z);
 
 /** How short Pom reels in the line, and how high Pim is when they let go. */
-const [LINE, HIGH] = [17, -18];
+const [LINE, HIGH] = [18, -17.5];
 /** In over the sea, a swing up to the broken gallery, the leap across it, then up the cliff and back in above. */
 const LEGS: Leg[] = [
   { to: at(-9.5, -22.3, 19), look: at(-6, -8, 4) },

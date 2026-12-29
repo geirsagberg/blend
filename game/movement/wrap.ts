@@ -1,17 +1,7 @@
-// THROWAWAY PROTOTYPE, only on this branch: bends the line around the edges of the boxes it sweeps over.
+// Bends the line around the edges of the boxes that it sweeps over.
 import { Quaternion, Vector3 } from "three";
 import { HILL, near, solids } from "../world/solids";
 
-/** What Geir can switch on while he plays. Every step takes them from its input, so a recording knows them.
- * `snug` takes in the line whenever it hangs loose, as Pom already does under movers. `wrap` bends it around edges. */
-export const TRY = { snug: false, wrap: false };
-const env = (key: string) => typeof process !== "undefined" && !!process.env?.[key];
-/** What a step without a word on the switches does, so that tests and scripts can run with them on. */
-const UNSAID = { snug: env("SNUG"), wrap: env("WRAP") };
-export function switchTo({ snug = UNSAID.snug, wrap = UNSAID.wrap }: { snug?: boolean; wrap?: boolean }) {
-  TRY.snug = snug;
-  TRY.wrap = wrap;
-}
 /** `edge` points along the edge, signed so that a line bent around it turns the positive way. */
 export type Bend = { point: Vector3; edge: Vector3; box: number };
 /** `laid` is how much line lies between the hook and the last bend, `hand` is where the hand was a step ago, and the line may touch the boxes in `held`. */
@@ -21,7 +11,7 @@ export const leadsTo = ({ bends, point }: Pick<Wrapped, "bends" | "point">) => b
 
 const CLEAR = 0.03, MOST = 8;
 const inverse = new Quaternion();
-const a = new Vector3(), b = new Vector3(), c = new Vector3(), ab = new Vector3(), ac = new Vector3(), n = new Vector3(), hit = new Vector3(), v = new Vector3();
+const a = new Vector3(), b = new Vector3(), c = new Vector3(), ab = new Vector3(), ac = new Vector3(), n = new Vector3(), hit = new Vector3(), v = new Vector3(), side = new Vector3();
 const best = { sweep: 2, box: -1, point: new Vector3(), edge: new Vector3() };
 const AXES = ["x", "y", "z"] as const;
 
@@ -57,8 +47,8 @@ function firstEdge(pivot: Vector3, from: Vector3, to: Vector3, held: number[]) {
         if (Math.abs(hit[k]) > half[k]) continue;
         // Where in the triangle: u towards `from`, w towards `to`.
         v.subVectors(hit, a);
-        const u = hit.clone().sub(a).cross(ac).dot(n) / area;
-        const w = ab.clone().cross(v).dot(n) / area;
+        const u = side.copy(v).cross(ac).dot(n) / area;
+        const w = side.copy(ab).cross(v).dot(n) / area;
         if (u < 0 || w < 0 || u + w > 1 || u + w < 1e-4) continue;
         const sweep = w / (u + w);
         if (sweep >= best.sweep) continue;
@@ -92,8 +82,6 @@ const start = new Vector3(), into = new Vector3(), on = new Vector3();
 export function bend(rope: Wrapped, hand: Vector3) {
   const { bends } = rope;
   let loosened = false, bent = false;
-  // Switched off in the middle of a swing, the line is straight again.
-  if (!TRY.wrap && bends.length) loosened = !(bends.length = 0);
   while (bends.length) {
     const last = bends.at(-1)!;
     into.subVectors(last.point, bends.at(-2)?.point ?? rope.point);
@@ -102,7 +90,7 @@ export function bend(rope: Wrapped, hand: Vector3) {
     bends.pop();
     loosened = true;
   }
-  if (TRY.wrap && !loosened) {
+  if (!loosened) {
     start.copy(rope.hand);
     // What moves does not bend the line.
     while (bends.length < MOST && firstEdge(leadsTo(rope), start, hand, rope.held) && best.box < HILL) {

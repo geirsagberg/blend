@@ -11,9 +11,9 @@ const revive = (_: string, value: any) => (typeof value?.x === "number" && typeo
 export function replay({ start, inputs }: Recording, each = (_: Player) => {}) {
   const player: Player = JSON.parse(JSON.stringify(start), revive);
   moveSolids(player.time);
-  for (const [steps, x, y, yaw, pitch, jump, hook, snug, wrap] of inputs)
+  for (const [steps, x, y, yaw, pitch, jump, hook] of inputs)
     for (let i = 0; i < steps; i++) {
-      step(player, { move: { x, y }, yaw, pitch, jump, hook, snug, wrap });
+      step(player, { move: { x, y }, yaw, pitch, jump, hook });
       each(player);
     }
   return player;

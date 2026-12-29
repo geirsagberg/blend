@@ -153,6 +153,22 @@ test("the line turns a fall into forward speed and never stretches", () => {
   expect(longest).toBeLessThan(0.05);
 });
 
+test("a fast throw at a beam ahead goes taut without a jerk, on a line that stays straight", () => {
+  const p = airborne(24.8, -2.5, -221, new Vector3(-1, 5.5, -18));
+  let [before, lost, taut, bends] = [p.velocity.length(), 0, 0, 0];
+  play(p, 2, press({ hook: true, move: forward }), (p) => {
+    if (p.events.some(({ kind }) => kind === "taut")) lost = Math.max(lost, before - p.velocity.length());
+    if (p.rope?.taut) taut++;
+    bends = Math.max(bends, p.rope?.bends.length ?? 0);
+    before = p.velocity.length();
+    return false;
+  });
+  expect(taut).toBeGreaterThan(60);
+  expect(lost).toBeLessThan(1);
+  // Nothing is in the way.
+  expect(bends).toBe(0);
+});
+
 test("holding the hook early waits for the beam that gives a real arc", () => {
   for (const early of [0, 0.4, 0.8]) {
     const p = airborne(10, 18 + early * 3, -200 + early * 24, new Vector3(0, -14 + early * 18, -24));

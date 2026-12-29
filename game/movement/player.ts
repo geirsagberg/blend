@@ -9,7 +9,7 @@ import { movers, onMover } from "../world/movers";
 import type { Chimney } from "../world/rings";
 import { HILL, moveSolids, near, pushesAside, solids, velocityOn } from "../world/solids";
 import { overlap } from "./overlap";
-import { TRY, type Wrapped, bend, heldBy, leadsTo, switchTo } from "./wrap";
+import { type Wrapped, bend, heldBy, leadsTo } from "./wrap";
 import { STAIRS, raycast } from "./solid";
 
 export const STEP = 1 / 120;
@@ -74,7 +74,7 @@ export const FEEL = {
 };
 
 /** `yaw` and `pitch` are where the player looks, in radians. `move` is strafe (x) and forward (y). */
-export type Input = { move: { x: number; y: number }; yaw: number; pitch: number; jump: boolean; hook: boolean; snug?: boolean; wrap?: boolean };
+export type Input = { move: { x: number; y: number }; yaw: number; pitch: number; jump: boolean; hook: boolean };
 export type Event =
   /** The feet went up or down an edge at once. The eyes follow more slowly. */
   | { kind: "curb"; rise: number }
@@ -178,7 +178,6 @@ const scratch = new Vector3();
 const before = { center: new Vector3(), turn: new Quaternion() };
 
 export function step(p: Player, input: Input) {
-  switchTo(input);
   p.events.length = 0;
   p.yaw = input.yaw;
   p.pitch = input.pitch;
@@ -557,8 +556,8 @@ function holdRope(p: Player, rope: Rope) {
   const distance = out.length();
   rope.float?.pull.set(0, 0, 0);
   if (distance < free) {
-    // Something that travels can come closer. Pom takes in the line as it does, so that it never hangs slack and then snaps tight.
-    if (rope.mover || (TRY.snug && !rope.taut)) rope.length = Math.max(FEEL.ropeMin, rope.laid + distance);
+    // Pom takes in a loose line as Pim comes closer, so that it never hangs slack and then snaps tight. What travels can come closer by itself, also on a taut line.
+    if (rope.mover || !rope.taut) rope.length = Math.max(FEEL.ropeMin, rope.laid + distance);
     if (rope.taut && distance < rope.length - rope.laid - 0.6) rope.taut = false;
     return;
   }
