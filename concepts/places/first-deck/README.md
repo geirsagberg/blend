@@ -35,6 +35,7 @@ The First Deck was rebuilt on arches when its first straight piers cracked in th
 - **The top floor**, between the arches and the deck, is the hall of workshops: brick infill with windows. Glazed ceramic mains run down between the piers, as in [Between](../../core/painted/between.webp), which shows this deck's seaward edge.
 - **Under the stage** the piers are 5 m square and carry the fly tower's four legs. The scene dock fills the top floor there, with lit windows toward the lower city. The slot in the stage floor for raising drops is shut, because it lies across the way to the leap.
 - **The lifts** run in open steel guide frames down the outside of two piers on the west edge of the Lift Court. A glazed steam main climbs a pier to the winding house: steam from below drives the lifts above. One cage rises while the other descends, and each counterweight travels in its own guide beside the shaft. The ride takes 20 seconds, with an eight-second wait at each landing.
+- **The cage lanterns** bolt under the roofs, beside the way through. The winding-house crew fills the oil reservoirs and trims the wicks at the court landing. The warm light travels with each cage down into the steam.
 
 Everything on the deck answers the four questions of the [art bible](../../art-bible.md#how-saltcourt-is-built). Put a 2.1 m door, a 1.1 m railing or a person near anything large.
 
