@@ -42,3 +42,23 @@ export const harborTour: Tour = {
     };
   },
 };
+
+/** A walk over the sand from the houses to the water and back, to hear the sea come and go. */
+const SAND = [[-62, -432], [-75, -465]];
+
+export const shoreTour: Tour = {
+  start: [-62, -23, -432],
+  length: 15,
+  createBot() {
+    let [goal, yaw] = [1, 0.37];
+    return ({ position: { x, z } }) => {
+      const to = () => [SAND[goal][0] - x, SAND[goal][1] - z];
+      if (goal && Math.hypot(...to()) < 1) goal = 0;
+      const [dx, dz] = to();
+      const ahead = Math.atan2(-dx, -dz);
+      yaw += Math.atan2(Math.sin(ahead - yaw), Math.cos(ahead - yaw)) * 0.03;
+      const push = 0.55 * Math.min(1, Math.hypot(dx, dz));
+      return { yaw, pitch: -0.05, move: { x: -Math.sin(ahead - yaw) * push, y: Math.cos(ahead - yaw) * push }, jump: false, hook: false };
+    };
+  },
+};

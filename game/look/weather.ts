@@ -140,6 +140,8 @@ export function weatherFrom(query: string): WeatherName | undefined {
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 /** How hard it rains right now, from 0 to 1. */
 export const rainIn = ({ from, to, blend }: Forecast) => mix(WEATHERS[from].rain, WEATHERS[to].rain, blend);
+/** How high the sea runs right now, from 0 to 1. */
+export const seaIn = ({ from, to, blend }: Forecast) => mix(WEATHERS[from].sea, WEATHERS[to].sea, blend);
 const mixed = (a: number[], b: number[], t: number) => a.map((v, i) => mix(v, b[i], t)) as [number, number, number];
 /** A weak sun is one behind clouds, so its disc fades much faster than its light. */
 const discOf = ({ disc, sun }: Weather) => disc ?? Math.min(1, ((sun.power * (sun.color[0] + sun.color[1] + sun.color[2])) / 3) ** 3);
