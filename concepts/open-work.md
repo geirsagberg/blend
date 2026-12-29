@@ -41,7 +41,7 @@ Ideas from agents, for when Geir plans. Nothing here is built until he picks it.
 
 Merged changes that may cost frame time or changed the scenery, for the thread that catches up ([when to time and bake](performance.md#when-to-time-and-bake)).
 
-- The seated trees and the solid pier valve (merge `ecab6bf`): 430 trees moved and nine removed, across the hills.
+- The seated trees and the solid pier valve (merge `ecab6bf`): 430 trees moved and nine removed, across the hills. Baked; still to time.
 
 ## Choices to look at
 
