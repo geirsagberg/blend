@@ -241,6 +241,8 @@ export const COMMON: Record<string, Surface> = {
   /** Thin cloth in the sun, which glows through. */
   sailcloth: { ...cloth, color: "#d8c7a0", stain: 0.25, glow: 0.3 },
   sail_patch: { ...cloth, color: "#b98a46", stain: 0.25, glow: 0.3 },
+  /** The mirror over Market Street. */
+  sun_glass: { color: "#cfe6e0", rough: 0.06, metal: 1, glow: 0.08, kind: "panes" },
   verdigris: { ...painted, tile: 1.6, color: "#47594f", rough: 0.5, metal: 0.3, rust: 0.55, stain: 0.6 },
   copper_worn: { map: "paint", tile: 1.2, color: "#8f5234", rough: 0.3, metal: 0.75, stain: 0.4 },
   comb_wire: { color: "#a9b3ad", rough: 0.35, metal: 0.2, kind: "wires" },

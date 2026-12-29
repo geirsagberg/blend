@@ -159,7 +159,7 @@ export async function buildWorld(load: Loading) {
       hiding.show();
       suit(eye);
       hiding.hide(eye);
-      for (const place of places) place.update?.(time, eye, camera);
+      for (const place of places) place.update?.(time, eye, camera, floating.poses);
       chooseLamps(all, eye);
     },
   };

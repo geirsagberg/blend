@@ -1,6 +1,7 @@
 // Market street: a dark, wet lane between workshops, under a railway bridge and a shaft of pale light.
 // The models come from `models/places/market_street.py`, and the sizes here have to match it.
 import { Matrix4, Quaternion, Vector3 } from "three";
+import { type Pose, SUN_MIRROR, floats, glassOf } from "../../world/floats";
 import { HOUSE_SHAPES, props, roofs } from "../../world/houses";
 import { type Box, GROUND, STREET, alongTrack, mainBays } from "../../world/level";
 import { mitred, reach } from "../../world/turnout";
@@ -14,8 +15,22 @@ import { surfaces } from "./surfaces";
 export const LANE = { x: -5, wide: 9.4, from: -84, to: -394 };
 /** The courses of slate that the lane is laid with. */
 export const SLATE = { wide: 1.02, deep: 0.62 };
-/** Where daylight comes down between the decks, from the gap in the sky to the paving. */
+/** The line that the sun comes down to the paving on while the mirror hangs at rest. `SUN_MIRROR` in `floats.ts` lies on it, and sends the light down from there. */
 export const SHAFT = { top: new Vector3(-20, 34, -122), foot: new Vector3(-4.4, STREET, -125) };
+/** How far up the shaft the mirror stands. */
+export const SHAFT_END = (SUN_MIRROR.y - SHAFT.foot.y) / (SHAFT.top.y - SHAFT.foot.y);
+export const MIRROR = floats.findIndex(({ kind }) => kind === "mirror");
+const [glass, faces] = [new Vector3(), new Vector3()];
+glassOf({ position: floats[MIRROR].at, turn: new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), floats[MIRROR].turn) }, glass, faces);
+/** The way the sunlight travels before the mirror at rest turns it down the shaft. */
+const SUNLIGHT = SHAFT.foot.clone().sub(glass).normalize().reflect(faces);
+/** Points the shaft where the mirror sends the sun in this pose. */
+export function aimShaft(pose: Pose, { top, foot }: typeof SHAFT) {
+  glassOf(pose, glass, faces);
+  foot.copy(SUNLIGHT).reflect(faces);
+  foot.multiplyScalar((STREET - glass.y) / foot.y).add(glass);
+  top.subVectors(glass, foot).divideScalar(SHAFT_END).add(foot);
+}
 /** Every lamp and lit window that the paving mirrors, and the lamps among them. */
 export const LANTERNS: Vector3[] = [];
 export const FLAMES: Vector3[] = [];

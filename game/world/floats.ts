@@ -1,13 +1,13 @@
-// What floats over the city where nothing is overhead: fog combs over the valley, lids that dance on chimney steam, and lamps
-// along the channel. Each is held up softly, so it gives when Pom hangs on, and springs back. No rendering here.
+// What floats over the city where nothing is overhead: fog combs over the valley, lids that dance on chimney steam, lamps
+// along the channel, and the mirror over Market Street. Each is held up softly, so it gives when Pom hangs on, and springs back. No rendering here.
 // The sizes have to match `models/floats.py`.
 import { Quaternion, Vector3 } from "three";
 import type { Tools } from "./city";
-import { GROUND, WATER } from "./level";
+import { GROUND, STREET, WATER } from "./level";
 import { AMBER, matrixAt } from "./place";
 import { type Shape, part } from "./shapes";
 
-export type FloatKind = "lid" | "lamp" | "comb";
+export type FloatKind = "lid" | "lamp" | "comb" | "mirror";
 /** `at` is the middle of what Pom holds on to, when nothing hangs from it. `foot` is what it is tied to. */
 export type Float = { kind: FloatKind; at: Vector3; turn: number; foot: Vector3 };
 
@@ -18,15 +18,33 @@ const GIVE: Record<FloatKind, { sink: number; sway: number; tip: number; beat: n
   lid: { sink: 0.6, sway: 0.3, tip: 0.06, beat: 5.2, calm: 0.24, jolt: 0.2, bob: 0.1, rock: 0.03 },
   lamp: { sink: 0.7, sway: 0.8, tip: 0.05, beat: 3.4, calm: 0.34, jolt: 0.24, bob: 0.16, rock: 0.02 },
   comb: { sink: 0.55, sway: 0.35, tip: 0.009, beat: 3, calm: 0.4, jolt: 0.16, bob: 0.2, rock: 0.012 },
+  mirror: { sink: 0.5, sway: 0.6, tip: 0.04, beat: 3, calm: 0.36, jolt: 0.2, bob: 0.12, rock: 0.008 },
 };
 /** How far down Pim may hang from each, in meters. It keeps them over the roofs, and over the steam under the combs. */
-export const FLOAT_LINE: Record<FloatKind, number> = { lid: 17, lamp: 24, comb: 29 };
+export const FLOAT_LINE: Record<FloatKind, number> = { lid: 17, lamp: 24, comb: 29, mirror: 20 };
 /** The furthest that anything moves or leans, however hard the catch. */
 const FURTHEST = { shift: 2, tip: 0.42 };
 
 const lid = (x: number, y: number, z: number, foot: number): Float => ({ kind: "lid", at: new Vector3(x, y, z), turn: x, foot: new Vector3(x, foot, z) });
 const lamp = (x: number, y: number, z: number, px: number, pz: number): Float => ({ kind: "lamp", at: new Vector3(x, y, z), turn: Math.atan2(z - pz, px - x), foot: new Vector3(px, WATER + 2.4, pz) });
 const comb = (x: number, y: number, z: number, turn: number, foot: [number, number, number]): Float => ({ kind: "comb", at: new Vector3(x, y, z), turn, foot: new Vector3(...foot) });
+/** The middle of the glass that sends the sun down the well to Market Street. The beam ends here. */
+export const SUN_MIRROR = new Vector3(-16.1, 20, -122.75);
+/** The winches that hold the mirror, and which pivot of its yoke each rope runs to: 1 on the right of the glass and -1 on the left.
+ * Each pivot has one rope ahead of the glass and one behind it, so the four pull evenly and hold the aim.
+ * With them the keepers draw the mirror in over the lane and down to the paving, to clean the glass. */
+export const WINCHES = [
+  { foot: new Vector3(-18, STREET, -142), pivot: 1 },
+  { foot: new Vector3(-31, GROUND, -127), pivot: 1 },
+  { foot: new Vector3(15, GROUND, -125), pivot: -1 },
+  { foot: new Vector3(-20, GROUND, -102), pivot: -1 },
+];
+/** The bar hangs this far under the middle of the glass. */
+const BAR = 4.2;
+/** How far the glass tips down, in radians. */
+const TIPPED = (19 * Math.PI) / 180;
+/** Halfway between the storm's sun and the foot of the beam. `models/floats.py` tips the glass down to match. */
+const mirror: Float = { kind: "mirror", at: SUN_MIRROR.clone().setY(SUN_MIRROR.y - BAR), turn: 2.34, foot: WINCHES[0].foot };
 export const floats: Float[] = [
   comb(-62, 53, -48, 0.6, [-69, 40.6, -21]),
   comb(-66, 48, -115, 0.5, [-52, 27.6, -110]),
@@ -48,6 +66,7 @@ export const floats: Float[] = [
   lamp(-59, 5, -546, -55, -548),
   lamp(-86, -2, -562, -82, -560),
   lamp(-24, 8, -554, -21, -550),
+  mirror,
 ];
 
 /** Where Pom can hold on, from the middle of each kind before it is turned. */
@@ -55,6 +74,7 @@ const GRIPS: Record<FloatKind, Vector3[]> = {
   lid: ring(3.3, 14),
   lamp: ring(1.4, 6),
   comb: Array.from({ length: 9 }, (_, i) => new Vector3((i - 4) * 1.95, 0, 0)),
+  mirror: Array.from({ length: 5 }, (_, i) => new Vector3((i - 2) * 1.5, 0, 0)),
 };
 function ring(radius: number, count: number) {
   return Array.from({ length: count }, (_, i) => new Vector3(Math.cos((i / count) * Math.PI * 2) * radius, 0, Math.sin((i / count) * Math.PI * 2) * radius));
@@ -79,6 +99,17 @@ export const FLOAT_SHAPES: Record<string, Shape[]> = {
   "float-lamp": [...round("canvas", 3.1, 5, 1.6), ...round("canvas", 4.7, 7.2, 4), ...round("canvas", 8.7, 4.6, 1.8)],
   "float-comb": [part("copper", 0, 0.5, 0, 16, 0.8, 0.9), part("net", 0, 3.8, 0, 14.6, 5.8, 0.1), part("canvas", 0, 8.1, 0, 14, 2.4, 2.4)],
   "float-chimney": [...round("brick", -1.3, 3.5, 1.3), ...round("brick", -8, 3.9, 6.7)],
+  "float-mirror": [
+    ...round("canvas", 11.9, 10, 6.2),
+    // The glass leans as it does in the model.
+    (place) => {
+      const box = part("iron", 0, BAR, 0, 5.4, 5.4, 0.5)(place);
+      box.turn.multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), TIPPED));
+      return box;
+    },
+    part("rail", 0, 0, 0, 6.8, 0.18, 0.18),
+  ],
+  "float-winch": [part("concrete", 0, 0.3, 0, 1.7, 0.6, 1.3), part("iron", 0, 1.05, 0, 1.4, 0.9, 0.9)],
   "float-shaft": [...round("brick", -1, 4.2, 1)],
   "float-drain": [part("copper", 0, -0.3, 0, 0.4, 0.6, 0.4)],
   "float-pile": [part("wood", 0, -1.5, 0, 0.6, 4.4, 0.6)],
@@ -100,6 +131,7 @@ export function layOutFloats({ put, place, light, holds, nextBeam, solid }: Tool
       place("float-shaft", shaft.scale(new Vector3(1, top - 8 - foot.y, 1)));
     }
     if (kind === "comb") put("float-drain", { x: foot.x, y: foot.y, z: foot.z, turn });
+    if (kind === "mirror") for (const { foot: { x, y, z } } of WINCHES) put("float-winch", { x, y, z, turn: Math.atan2(at.x - x, at.z - z) });
     if (kind === "lamp") {
       put("float-pile", { x: foot.x, y: foot.y, z: foot.z, turn });
       light(at.x, at.y - 0.9, at.z, 16, AMBER, 1.4);
@@ -142,6 +174,7 @@ export function jolt(i: number, buoy: Buoy, speed: Vector3) {
 
 const tilt = new Quaternion();
 const way = new Vector3();
+export type Pose = { position: Vector3; turn: Quaternion };
 /** Where a float is at a moment. It never hangs quite still. */
 export function poseFloat(i: number, buoy: Buoy, time: number, position: Vector3, turn: Quaternion) {
   const { kind, at, turn: facing } = floats[i];
@@ -154,6 +187,12 @@ export function poseFloat(i: number, buoy: Buoy, time: number, position: Vector3
   way.z += rock * Math.cos(t * 0.71);
   const far = way.length();
   turn.setFromAxisAngle(UP, facing).premultiply(tilt.setFromAxisAngle(far ? way.divideScalar(far) : UP, far));
+}
+
+/** The middle of the mirror's glass and the way it faces, for a mirror in this pose. */
+export function glassOf({ position, turn }: Pose, glass: Vector3, out: Vector3) {
+  glass.set(0, BAR, 0).applyQuaternion(turn).add(position);
+  out.set(0, -Math.sin(TIPPED), Math.cos(TIPPED)).applyQuaternion(turn);
 }
 
 const middle = new Vector3();

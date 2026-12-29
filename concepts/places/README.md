@@ -70,3 +70,5 @@ The run starts on the oldest deck: a lane of theater trades, a mirror court with
 ## Market street
 
 The street is narrow enough to feel deep, with a railway bridge across it. A white main with brass collars runs along one wall. The awnings differ, and people work behind the windows. A well far down the street lets the daylight in.
+
+A [sun mirror](../floating/sun-mirrors.webp) under a dark balloon sends the light down the well. It hangs above the steam, set for the storm's sun, and four ropes hold it from winches on the ground, two on each side. With them the keepers draw it in over the lane and down to the paving, to clean the glass. Pom catches the bar under it.

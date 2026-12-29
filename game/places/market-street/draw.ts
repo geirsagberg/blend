@@ -9,7 +9,7 @@ import { STREET } from "../../world/level";
 import { moved, partsOf } from "../../world/models";
 import { random } from "../../world/place";
 import type { Drawing } from "../place";
-import { CABLES, EDGES, FLAMES, HEMS, LANE, LANTERNS, POTS, SHAFT, SHEETS, SLATE, WARES } from "./market-street";
+import { CABLES, EDGES, FLAMES, HEMS, LANE, LANTERNS, MIRROR, POTS, SHAFT, SHAFT_END as END, SHEETS, SLATE, WARES, aimShaft } from "./market-street";
 
 /** How far away small stall wares and cables stay visible. Beyond this they cost zero triangles. */
 const WARE_RANGE = 48;
@@ -18,12 +18,12 @@ const WARE_CHUNK = 56;
 
 /** How many lanterns the slates mirror at once. */
 const NEAR = 30;
-/** How wide the shaft is where it meets the paving, and up between the decks. */
-const [FOOT, HEAD] = [8, 5];
+/** How wide the shaft is where it meets the paving, up between the decks, and where it leaves the mirror. */
+const [FOOT, HEAD, GLASS] = [8, 5, 4.2];
 
 const own = {
-  uTop: { value: SHAFT.top },
-  uFoot: { value: SHAFT.foot },
+  uTop: { value: SHAFT.top.clone() },
+  uFoot: { value: SHAFT.foot.clone() },
   uFlame: { value: Array.from({ length: NEAR }, () => new THREE.Vector4(0, 1e4, 0, 0)) },
   /** How far down in the street the eye is, from 0 above the roofs to 1. */
   uDeep: { value: 0 },
@@ -46,8 +46,11 @@ const see = (vertexShader: string, fragmentShader: string, add = false) =>
 const SHAFT_VERTEX = /* glsl */ `
 uniform vec3 uTop, uFoot, uEye; out vec2 vAt; out float vDeep; out vec3 vSpot;
 void main() {
-  vec3 axis = normalize(uTop - uFoot), middle = mix(uFoot, uTop, position.y), side = normalize(cross(axis, uEye - middle));
-  vAt = vec2(position.x * 2., position.y); vSpot = middle + side * position.x * 2. * mix(${FOOT.toFixed(1)}, ${HEAD.toFixed(1)}, position.y);
+  float up = position.y * ${END.toFixed(3)};
+  vec3 axis = normalize(uTop - uFoot), middle = mix(uFoot, uTop, up), side = normalize(cross(axis, uEye - middle));
+  // It draws in to the width of the glass.
+  float wide = min(mix(${FOOT.toFixed(1)}, ${HEAD.toFixed(1)}, up), ${GLASS.toFixed(1)} + (${END.toFixed(3)} - up) * 9.);
+  vAt = vec2(position.x * 2., up); vSpot = middle + side * position.x * 2. * wide;
   vec4 v = viewMatrix * vec4(vSpot, 1.); vDeep = -v.z; gl_Position = projectionMatrix * v;
 }`;
 const SHAFT_FRAGMENT = /* glsl */ `
@@ -58,6 +61,8 @@ void main() {
   float bands = .75 + .5 * noise(vec3(vAt.x * 3.5, vAt.y * .8 + uTime * .03, 2.));
   float falling = .92 + .16 * noise(vec3(vAt.x * 70., vAt.y * 12. + uTime * 1.6, 5.)) * uRain;
   float high = mix(1., .42, smoothstep(.05, .45, vAt.y)) * smoothstep(1., .55, vAt.y) * smoothstep(-.02, .06, vAt.y);
+  // Brightest again where it leaves the glass.
+  high *= (1. + .9 * smoothstep(${(END - 0.22).toFixed(3)}, ${END.toFixed(3)}, vAt.y)) * smoothstep(${END.toFixed(3)}, ${(END - 0.025).toFixed(3)}, vAt.y);
   float a = (across * .75 + core * .45) * bands * falling * high * smoothstep(-2., 2.5, room) * (.35 + .65 * uDeep);
   c = vec4(vec3(.78, .96, .88) * uAirLight * 4.4 * a, 0.);
 }`;
@@ -372,7 +377,7 @@ export async function drawMarketStreet(): Promise<Drawing> {
   return {
     world,
     air,
-    update(_, eye) {
+    update(_, eye, _camera, poses) {
       const inStreet = eye.x > -60 && eye.x < 80 && eye.z > -430 && eye.z < -40;
       const showWares = inStreet && eye.y < 2;
       for (const { group, box } of chunks) group.visible = showWares && box.distanceToPoint(eye) < WARE_RANGE;
@@ -380,6 +385,7 @@ export async function drawMarketStreet(): Promise<Drawing> {
       own.uDeep.value = 1 - THREE.MathUtils.smoothstep(eye.y, -8, 14);
       air.visible = inStreet;
       if (!air.visible) return;
+      if (poses) aimShaft(poses[MIRROR], { top: own.uTop.value, foot: own.uFoot.value });
       const deep = own.uDeep.value > 0.04;
       const raining = deep && shared.uRain.value > 0;
       const wet = deep && shared.uWet.value > 0;

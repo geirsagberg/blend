@@ -3,6 +3,7 @@ import type { Box3, Camera, Object3D, Quaternion, Vector3, WebGLRenderer } from 
 import type { Surface } from "../look/surface";
 import type { Mood, WeatherName } from "../look/weather";
 import type { Lamp, Tools } from "../world/city";
+import type { Pose } from "../world/floats";
 import type { Box } from "../world/level";
 import type { Shape } from "../world/shapes";
 
@@ -81,5 +82,6 @@ export type Place = {
   layOut(tools: Tools): void;
 };
 
-/** What a place draws itself. `world` is lit and solid to look at. `air` holds steam, spray and other things to see through. `ahead` draws pictures that the world shows, before the world itself. */
-export type Drawing = { world?: Object3D; air?: Object3D; lamps?: Lamp[]; update?(time: number, eye: Vector3, camera?: Camera): void; ahead?(renderer: WebGLRenderer): void };
+/** What a place draws itself. `world` is lit and solid to look at. `air` holds steam, spray and other things to see through. `ahead` draws pictures that the world shows, before the world itself.
+ * `poses` says where each of the `floats` is drawn. */
+export type Drawing = { world?: Object3D; air?: Object3D; lamps?: Lamp[]; update?(time: number, eye: Vector3, camera?: Camera, poses?: Pose[]): void; ahead?(renderer: WebGLRenderer): void };

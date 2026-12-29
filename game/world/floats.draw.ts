@@ -1,16 +1,19 @@
-// Draws what `floats.ts` holds up: the lids on their steam and chains, the lamps and the combs on their hoses.
+// Draws what `floats.ts` holds up: the lids on their steam and chains, the lamps and the combs on their hoses, and the mirror on its ropes.
 import * as THREE from "three";
 import { drifting } from "../look/drift";
 import type { Player } from "../movement/player";
-import { type Buoy, type Float, type FloatKind, GAP, createBuoys, floats, poseFloat } from "./floats";
+import { type Buoy, type Float, type FloatKind, GAP, WINCHES, createBuoys, floats, poseFloat } from "./floats";
 import { scatter } from "./models";
 import { random } from "./place";
 
-const KINDS: FloatKind[] = ["lid", "lamp", "comb"];
+const KINDS: FloatKind[] = ["lid", "lamp", "comb", "mirror"];
 /** Each cord is a model that stands `long` meters tall and hangs out `sag` meters in the middle. `slack` is how much longer it is than the
  * way between its ends at rest. `from` is where it is tied below, measured from the foot, and `to` where it is tied to the float. */
 type Cord = { model: string; long: number; sag: number; slack: number; ends: { float: number; from: THREE.Vector3; to: THREE.Vector3; out?: THREE.Vector3 }[] };
+const UP = new THREE.Vector3(0, 1, 0);
 const CHAINS = 3;
+/** Where a rope leaves the drum of a winch. */
+const DRUM = new THREE.Vector3(0, 1.4, 0);
 const at = (angle: number, radius: number, y: number) => new THREE.Vector3(Math.cos(angle) * radius, y, -Math.sin(angle) * radius);
 const each = <T>(kind: FloatKind, make: (float: Float, index: number) => T[]) => floats.flatMap((float, index) => (float.kind === kind ? make(float, index) : []));
 const CORDS: Cord[] = [
@@ -24,9 +27,13 @@ const CORDS: Cord[] = [
     ),
   },
   { model: "float-lamp-hose", long: 22, sag: 4, slack: 1.8, ends: each("lamp", (_, float) => [{ float, from: new THREE.Vector3(0, 0, 0), to: new THREE.Vector3(0.74, 0.4, 0) }]) },
+  {
+    model: "float-mirror-rope", long: 44, sag: 1.5, slack: 0.3,
+    // From the drum of each winch to a pivot of the yoke.
+    ends: each("mirror", (mirror, float) => WINCHES.map(({ foot, pivot }) => ({ float, from: foot.clone().sub(mirror.foot).applyAxisAngle(UP, -mirror.turn).add(DRUM), to: new THREE.Vector3(pivot * 3.55, 4.2, 0) }))),
+  },
   { model: "float-comb-hose", long: 28, sag: 5, slack: 2.2, ends: each("comb", (_, float) => [{ float, from: new THREE.Vector3(0, 0, 0), to: new THREE.Vector3(5.6, 0.1, 0) }]) },
 ];
-const UP = new THREE.Vector3(0, 1, 0);
 const PUFFS = 22;
 const DROPS = 36;
 /** Steam and drops further off than this are too thin to see. */
@@ -168,6 +175,8 @@ export async function drawFloats() {
   return {
     world,
     air: [steam, drops],
+    /** Where each float is drawn. */
+    poses: now,
     update(time: number, eye: THREE.Vector3, player: Player) {
       place(time, player.buoys, player.time - time);
       blow(time, eye, leans, pressed);
