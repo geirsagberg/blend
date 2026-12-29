@@ -10,7 +10,7 @@ What is in progress and what comes next. Check Git and the running threads befor
 
 Geir's reports from the game always come first.
 
-- **The harbor's waves** (report `2026-12-29-09-57-11`) play from the recording Geir approved, in [`shore.ts`](../game/sound/shore.ts). Geir still has to judge its level against the city and how far it leans to the side, in the harbor.
+- **The harbor's waves** (report `2026-12-29-09-57-11`) play from the recording Geir approved, in [`shore.ts`](../game/sound/shore.ts). Geir still has to judge its level against the city and how far it leans to the side, in the harbor: `LEVEL` in `shore.ts` and the lean of 0.25 in `sound.ts`.
 
 1. **No rough grain in any painting.** Every painting [the places](places/README.md) follow has been repainted with Seedream 5.5, and [the comparison](https://geirsagberg.github.io/blend/compare/) shows each one beside its original. Geir goes through the other studies one at a time, and only those he points out are repainted. Train and Encore wait for a Blender study of how Pom sits on the back of the glove, in `concepts/studies/pom-pose/`.
 2. **A thinner Pom.** In `models/pim.py`, Pom's face stands about 15 cm proud of the glove: the hood runs 5.2 cm deep behind the face, `MOUNT` lifts the head 6.9 cm, and the face's relief adds 3 cm. In [Crosswind](studies/crosswind.webp), Pom sits close to the glove like a large watch face. Cut the hood to about 2.5 cm and the mount to about 3 cm, and flatten the relief to about 2 cm. Keep the face's size and the 40° swivel, so that Pom's gaze still reads.
@@ -39,6 +39,7 @@ Choices the lead made without Geir: one line each, with the reason and the commi
 - The weir's bridge sits 29 cm lower so that it meets the tunnel mouths, with three steps up to each tunnel walk. The other three mouths may end their tunnel walks in the same kind of drop, which nobody has looked at (8527d16).
 - The sun mirror has four winches, two ropes on each pivot, so the pulls balance. The east one stands in a 10 m roadway with room to pass on both sides. Up close its square panes look a little like a window (a097c85).
 - One long, dark bed crack crosses the fan works' cliff below the lamp. Astra found it too strong up close and would break it in one or two places. It went out as it is, since every finding of the review was fixed.
+- The recorded sea falls silent on Market Street, about 45–50 dB below its level at the water. Astra advised keeping it so, since the low sea hum that plays everywhere carries the waterfront (merge of `t3/port-the-recorded-sea-to-the-harbor`).
 - The decks at (52, −26) and (−40, −118) each keep one bay open, so the trusses' swings and the railway pass through. Building the arches removed the house at (72, 34) and the chimney rings near (−49, −175) and (44, −13) (dbb21c1).
 
 - The lift lanterns went out without a visible filler cap. Astra rated it low, and the place notes say who refills them (306c5c9).
