@@ -50,6 +50,22 @@ export const firstDeckTour: Tour = {
   ], 0, 0),
 };
 
+/** From the start inland into the Lift Court, past both landings and the open door of the winding house, and back among the goods. */
+export const liftCourtTour: Tour = {
+  start: [0, DECK, 30], length: 18,
+  createBot: () => follow([
+    ...run([[-1.4, DECK, 34.9], [-9.2, DECK, 40.2], [-14, DECK, 40.7], [-24.6, DECK, 45.6]]),
+    { look: [-28.5, 53, 46], run: false, until: (_, since) => since > 1.4 },
+    ...run([[-21.4, DECK, 46], [-16.4, DECK, 50.2]]),
+    { look: [-16.4, DECK + 1.7, 60], until: (p) => p.position.z > 51.6 },
+    { look: [-23, DECK + 1.5, 54.25], run: false, until: (_, since) => since > 1.6 },
+    ...run([[-16.4, DECK, 59.4], [-19.5, DECK, 62], [-24.8, DECK, 62.6]]),
+    { look: [-28, 52, 64], run: false, until: (_, since) => since > 1.4 },
+    ...run([[-21.4, DECK, 66.8], [-12.4, DECK, 67.4], [-10.6, DECK, 63], [-10.4, DECK, 54], [-9.8, DECK, 46], [-8.9, DECK, 40.8]]),
+    { look: [-4.4, DECK + 0.4, 40.4], run: false, until: () => false },
+  ], Math.PI, 0),
+};
+
 /** The batten that hangs over the middle of the stage. */
 const BATTEN: Spot = [0, BATTENS[1].y, BATTENS[1].z];
 /** Down the seating and up onto the stage, a swing from a batten out over the edge, and one more from the main down into the steam. */

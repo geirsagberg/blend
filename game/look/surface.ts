@@ -17,8 +17,8 @@ export type Surface = {
   stain?: number;
   /** Light of its own. */
   glow?: number;
-  /** People walk on it: it takes silt, polish, puddles and spills from the map in `wear.ts`. */
-  trodden?: boolean;
+  /** People walk on it: it takes silt, polish, puddles and spills from the map in `wear.ts`. Feet polish dark stone, and dirty stone that is "pale". */
+  trodden?: boolean | "pale";
   /** Flowers instead of leaves on the cards of a plant. */
   bloom?: boolean;
   /** How wet it stays when the weather is dry. Above 1, water stands on more of it. */
