@@ -27,7 +27,7 @@ Run `bun run spike` for the separate [WebGPU landing](spikes/landing/README.md).
 
 Face a ladder and jump towards it to grab it. Space jumps off, or hold S and press Space to drop.
 
-The route starts on a terrace above the steam. Leap off, swing down through it, land on the train below and ride back up. The orchard line, on green pylons to the left of the pitch, is the fast way to the quay and home again. West of the orchards, fog combs and dancing lids lead down to the harbor through open air, and lamps on steam bags lead on along the channel to the weir. They all give under Pim and spring back.
+The route starts on the First Deck, high above the steam. Run down the lane and through the mirror court to the stage. Leap off, swing down through it, land on the train below and ride back up. The orchard line, on green pylons to the left of the stage, is the fast way to the quay and home again. West of the orchards, fog combs and dancing lids lead down to the harbor through open air, and lamps on steam bags lead on along the channel to the weir. They all give under Pim and spring back.
 
 - [`game/movement`](game/movement) holds the movement. `FEEL` in [`player.ts`](game/movement/player.ts) has every number that shapes it, and a bot plays the route for tests and captures. Check it with `bun test`.
 - [`game/world`](game/world) holds the route and the city, [`game/body`](game/body) Pim and Pom, [`game/look`](game/look) the picture and [`game/sound`](game/sound) the sound.
@@ -93,12 +93,12 @@ One sky, one light and one set of materials cover the whole city. Sun and garden
 
 ![Broken galleries hang between the blades of a giant fan, above a rough sea](concepts/prototype-fan-works.webp)
 
-**The weather follows the route.** It is afternoon on the terraces, a storm rolls in for the leap, and the train climbs out of the steam into dusk. Some places have a light of their own. Add `?place=harbor` to the address to start in one; `market-street`, `baths`, `hillside-homes`, `weir`, `station`, `fan-works`, `orchards` and `wash-steps` work too. The next lap comes back up to an afternoon.
+**The weather follows the route.** It is afternoon on the First Deck, a storm rolls in for the leap, and the train climbs out of the steam into dusk. Some places have a light of their own. Add `?place=harbor` to the address to start in one; `market-street`, `baths`, `hillside-homes`, `weir`, `station`, `fan-works`, `orchards`, `wash-steps` and `first-deck` work too. The next lap comes back up to an afternoon.
 
 All of them share the same city and materials. Each weather sets its own sky, light and air as plain values in [`weather.ts`](game/look/weather.ts), and [`surfaces.ts`](game/look/surfaces.ts) says what everything is made of. Materials that belong to one place are in its folder under [`game/places`](game/places/README.md).
 
 - Keys 1–9 keep one weather, also in a pause, and 0 lets it change again. `?weather=dusk` in the address keeps one from the start.
-- `bun run capture --compare terrace,leap,street,train --out folder` renders every weather from the same spots.
+- `bun run capture --compare lane,leap,street,train --out folder` renders every weather from the same spots.
 
 ![The same swing in all nine weathers](concepts/prototype-weathers.webp)
 

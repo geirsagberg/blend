@@ -16,10 +16,20 @@ What is in progress, what comes next and what is waiting. Check Git and the runn
 
 - **WebGPU.** [Culling](performance.md#webgpu-culling) clears Geir’s 1 ms bar in some views. The parallax comparison on brick and setts is still open.
 - **`harbor-and-piers`:** worn harbor blocks and railway piers. It takes the weir from 15.8 to 16.2–16.4 ms, spread over many materials, so the weir needs 0.3–0.5 ms to spare first. It conflicts with the piers in `city.ts`.
+- **The middle of [the First Deck](places/first-deck/README.md)** is built on the branch `t3/start-terrace-redesign`: the lane and the mirror court. It waits for review and for the merge.
 - **The first new place** starts as a gray model. Show Geir the model and its painting side by side before the build, and ask whether to keep the method.
 
 ## Small things left
 
+- The First Deck:
+  - The signs over the puppet makers' shops are blank.
+  - The mirrors stand still, set for the afternoon sun.
+  - The lift cages don't move.
+  - The slot in the stage floor is shut, because it lies across the way to the leap.
+  - The lane's ground has little contrast.
+  - The wall under the light well is dark.
+  - The concrete collar in the light well is bare.
+  - The roof ladder and the rail of the sliding door have no brackets.
 - Hillside Homes differs from its paintings in these ways:
   - The right stair wall needs to step up to a concrete pier that carries the handrail.
   - The greenhouse needs clear glass, a gable roof and warm light inside.

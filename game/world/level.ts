@@ -2,7 +2,7 @@
 import { CatmullRomCurve3, MathUtils, Matrix4, Quaternion, Vector3 } from "three";
 
 /** What a box is made of, which decides how it is drawn and how it sounds. */
-export type Surface = "terrace" | "wall" | "pitch" | "street" | "stall" | "tower" | "planter" | "stop" | "stair" | "fence" | "bridge";
+export type Surface = "street" | "stall" | "tower" | "stop" | "stair" | "bridge";
 export type Box = { center: Vector3; half: Vector3; turn: Quaternion; surface: string };
 /** `bridge` marks those that people walk over. The others carry a steam main. */
 export type Beam = { a: Vector3; b: Vector3; bridge: boolean };
@@ -27,24 +27,6 @@ export const oldStreet: Box[] = [];
 function block(surface: Surface, x: number, top: number, z: number, width: number, height: number, depth: number, list = route) {
   list.push({ center: new Vector3(x, top - height / 2, z), half: new Vector3(width / 2, height / 2, depth / 2), turn: STILL, surface });
 }
-
-// Solar terraces: run, vault, jump, climb, then over the last rail and into the open.
-block("terrace", 0, 40, 4, 18, 3, 60);
-block("terrace", 11, 40, -8, 5, 3, 26);
-block("wall", 0, 41.05, -9, 9, 1.05, 0.5);
-block("terrace", -1, 39, -45, 17, 3, 28);
-block("terrace", -1, 41, -54, 17, 2, 10);
-block("pitch", 0, 38, -84, 26, 3, 36);
-block("wall", 0, 39, -101.4, 26, 1, 0.5);
-// The net keeps the ball in, and leaves the middle open for the leap.
-for (const s of [-1, 1]) {
-  block("fence", s * 12.85, 42, -84, 0.12, 4, 35.4);
-  block("fence", s * 9.6, 42, -101.4, 6.6, 4, 0.12);
-}
-for (const [x, z] of [[-7.4, 4], [-7.4, -16], [7.4, -20], [-8, -38], [6, -38]]) block("planter", x, x < -7.9 || x === 6 ? 39.8 : 40.8, z, 1.8, 0.8, 5);
-
-block("planter", -7.4, 40.8, 11.6, 1.8, .8, 5);
-block("planter", -7.7, 41.8, -52, 1.8, .8, 5);
 
 // The street under the steam, with a station whose roof is level with the train roofs.
 block("street", 6.5, STREET, -267, 57, 4, 254);
@@ -80,7 +62,6 @@ for (let i = 0; i < 10; i++) {
 
 const beam = (z: number, y: number, x0: number, x1: number, skew = 0, bridge = false): Beam => ({ a: new Vector3(x0, y, z - skew), b: new Vector3(x1, y, z + skew), bridge });
 export const beams: Beam[] = [
-  beam(-46, 58, -16, 16, 2),
   beam(-131, 37, -24, 24, 3),
   // Low enough to fly over after the first swing.
   beam(-190, 13, -20, 34, 3),
@@ -303,6 +284,6 @@ export function switchSet(end: number, time: number) {
   return MathUtils.lerp(Number(lap === 3), Number(lap === 2), MathUtils.smoothstep((phase - lap) * step, 3, 33));
 }
 /** Chosen so that a train draws level with a runner who takes the route without stopping. */
-const START = 150;
+const START = 93;
 
-export const START_POSITION = new Vector3(0, 40, 10);
+export const START_POSITION = new Vector3(0, 40, 30);

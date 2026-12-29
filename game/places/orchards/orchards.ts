@@ -91,7 +91,7 @@ export const orchards: Place = {
   shadowless: ["orchards-post", "orchards-rail", "orchards-vine", "orchards-rim", "orchards-hedge"],
   views: {
     eye: { stand: [-71.4, 40, 14.5], yaw: .27, pitch: .04, weather: "harvest", at: 1.45, fov: 57 },
-    wide: { stand: [-51.1, 43.6, 21.6], yaw: .6, pitch: -.24, weather: "harvest", at: 5.4 },
+    wide: { stand: [-51.1, 43.6, 21.6], yaw: .6, pitch: -.24, weather: "harvest", at: 7.7 },
   },
   shapes: {
     "orchards-shed": shed,

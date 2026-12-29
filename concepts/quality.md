@@ -27,7 +27,7 @@ Only Geir fills in his columns and sets or removes the `prioritized` and `closed
 | 15 | Open ground of the lower city | | | Relaid setts form conspicuously straight strips | Ragged edges where old and new setts meet | |
 | 16 | Stairs, railings and ledges | | | Railing posts are still very uniform | Different posts where a stretch has been replaced | |
 | 17 | Hillside homes | | | The yard stairs meet bare grass | A worn path from the foot of the stairs | |
-| 18 | Terraces and football pitch | | | Wear follows the mown stripes too closely | Wear that crosses the stripes | |
+| 18 | First Deck | | | The signs over the shops are blank | Painted names of the trades | |
 | 19 | Weir | | | The courses under the falls read as masonry, not worn rock | Broken, uneven rock under the water | |
 | 20 | Doors and shopfronts | | | The glassblower’s vases look like plastic | Clear glass that lets the lamp through | |
 | 21 | Stalls and clutter | | | Goods stand in tidy groups that nobody has touched | Gaps, a knocked-over piece, an open sack | |

@@ -19,9 +19,9 @@ test("Silt gathers along the gutter and is deepest at the grate", () => {
   expect(at(-94.8, -388).water).toBeGreaterThan(gutter.water);
 });
 
-test("The walk on the starting terrace leaves the street underneath unworn", () => {
-  expect(at(3.6, -4, true).traffic).toBeGreaterThan(100);
-  expect(at(3.6, -4).traffic).toBe(0);
+test("The walk through the lane of the First Deck leaves the street underneath unworn", () => {
+  expect(at(2.6, 20, true).traffic).toBeGreaterThan(100);
+  expect(at(2.6, 20).traffic).toBe(0);
 });
 
 test("Coal spills in front of the bunker and stays off the deck above", () => {

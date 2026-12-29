@@ -26,8 +26,8 @@ const beside = (out: number) => track.clone().lerp(next, 0.5).addScaledVector(ri
 /** On the roof of the bridge, in the frame of the ship. */
 const aboard = (z: number) => new Vector3(-20.7, 0.45, z).applyMatrix4(matrixAt({ x: -31.3, y: 0, z: -479.8, turn: -0.3805 }));
 const rails: [name: string, from: Vector3, rail: Vector3][] = [
-  ["the terrace on the left", new Vector3(-6, 40, 1), new Vector3(-8.8, 40, 1)],
-  ["the terrace on the right", new Vector3(6, 40, 20), new Vector3(8.8, 40, 20)],
+  ["the mirror court on the left", new Vector3(-10, 40, -34), new Vector3(-12.85, 40, -34)],
+  ["the mirror court on the right", new Vector3(10, 40, -26), new Vector3(12.85, 40, -26)],
   ["the railway", beside(0.2), beside(2.15)],
   ["the bridge of the ship", aboard(0), aboard(3.7)],
 ];

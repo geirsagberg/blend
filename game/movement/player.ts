@@ -351,8 +351,7 @@ const whereIs = (p: Player, { float, mover, grip }: Hold) => (float === undefine
 function findTarget(p: Player): Target | null {
   const eye = probe.copy(p.position).addScaledVector(UP, EYE);
   lookDirection(p.yaw, p.pitch, look);
-  let best: Target | null = null;
-  let bestScore = 0.62;
+  const inView: { hold: Hold; score: number }[] = [];
   const to = new Vector3();
   for (const hold of city.holds) {
     const point = hold.grip ? whereIs(p, hold) : hold.point;
@@ -367,15 +366,19 @@ function findTarget(p: Player): Target | null {
     if (!p.grounded && p.velocity.y < 0 && rise > FEEL.steepest && hold.along === undefined) continue;
     const height = rise - p.pitch;
     const score = heading + Math.max(0, Math.abs(height - 0.35) - 0.55) * 0.8 + distance * 0.0016;
-    if (score >= bestScore) continue;
-    if (raycast(eye, to, distance - 1.5) < distance - 1.5) continue;
+    if (score < 0.62) inView.push({ hold, score });
+  }
+  // The best one first, so that the slow look for what is in the way soon ends.
+  for (const { hold } of inView.sort((a, b) => a.score - b.score)) {
+    const point = hold.grip ? whereIs(p, hold) : hold.point;
+    const distance = to.copy(point).sub(eye).length();
+    if (raycast(eye, to.divideScalar(distance), distance - 1.5) < distance - 1.5) continue;
     if (hold.along !== undefined && !clearToHang(p, point)) continue;
     const found = hold.grip ? { ...hold, point: point.clone() } : hold;
     if (hold.chimney && !clearToSwing(p, found, distance)) continue;
-    bestScore = score;
-    best = found;
+    return found;
   }
-  return best;
+  return null;
 }
 
 /** Whether nothing is in the way of Pim's legs from here to where they would hang under the orchard line. */
@@ -826,10 +829,22 @@ function vaultOnto(p: Player, heading: Vector3, ahead: number, height: number, l
   if (high) for (let half = 0.04; half > 0.005; half /= 2) edge += at(edge + half) ? 0 : half;
   let depth = 0;
   while (depth < 1.6 && at(ahead + depth)) depth += 0.1;
-  const over = !high && depth < 1.5;
+  let over = !high && depth < 1.5;
   const pace = Math.max(high ? 4.2 : 6, speed * (high ? 0.8 : 0.98));
   // On top of a thin wall the feet land in its middle.
-  const distance = over ? ahead + depth + RADIUS + 0.25 : edge + Math.min(RADIUS + 0.45, high ? (ahead + depth - edge) / 2 : 9);
+  let distance = over ? ahead + depth + RADIUS + 0.25 : edge + Math.min(RADIUS + 0.45, high ? (ahead + depth - edge) / 2 : 9);
+  if (over) {
+    // A wall right behind an obstacle leaves no way over it, so Pim lands on top if there is room in front of the wall.
+    probe.copy(p.position).addScaledVector(heading, edge).y += height + 0.9;
+    const wall = edge + raycast(probe, heading, distance + RADIUS - edge);
+    if (wall < distance + RADIUS) {
+      over = false;
+      distance = Math.min(edge + RADIUS + 0.45, wall - RADIUS - 0.02);
+      if (distance < edge + 0.1 || !at(distance)) return false;
+      probe.copy(p.position).addScaledVector(heading, distance).y += height + 0.05;
+      if (raycast(probe, UP, BODY[2] + RADIUS) < BODY[2] + RADIUS) return false;
+    }
+  }
   // Where the hill is cut off, a ledge below its top leads into the hill.
   probe.copy(p.position).addScaledVector(heading, distance).y += height + 1.5;
   if (insideHill(probe.x, probe.y, probe.z)) return false;

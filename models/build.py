@@ -70,8 +70,6 @@ MODELS = {
     "line-wheel": city.line_wheel,
     "fruit-carrier": city.fruit_carrier,
     "fruit-crates": city.fruit_crates,
-    "washing": city.washing,
-    "goal": city.goal,
     "stall-red": lambda: city.market_stall(1, "awning"),
     "stall-gold": lambda: city.market_stall(2, "awning_gold"),
     "stall-purple": lambda: city.market_stall(3, "purple"),

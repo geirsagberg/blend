@@ -14,6 +14,8 @@ Pom keeps the partnership visible in first person. Pim can look straight at the 
 
 Saltcourt is the working name for a city built up the sides of an estuary. Look up from a food stall and you can see the underside of a swimming pool. Look down from a football pitch and you can see a tram pass beneath your feet.
 
+[The story behind Saltcourt](story.md) says why there are two cities, what the upper city's structures are for, and who Pim and Pom are.
+
 - **Above**, abundant sunlight powers gardens, homes and public spaces under huge translucent solar fans. Long gaps leave runners exposed.
 - **Below**, efficient steam technology powers a dense city of trams, markets and public baths. Insulated ceramic mains wrap around homes. Heat from the turbines can warm the pools.
 

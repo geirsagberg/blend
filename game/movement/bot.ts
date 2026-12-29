@@ -2,12 +2,14 @@
 import { Vector3 } from "three";
 import { beams } from "../world/level";
 import { FIRST_CAR, solids } from "../world/solids";
-import { EYE, type Input, type Player, STEP } from "./player";
+import { EYE, FEEL, type Input, type Player, STEP } from "./player";
 
 const angle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
-/** Where on the way to the leap the bot holds the jump key. */
-const JUMPS = [[-6.78, -8], [-24.8, -26], [-47.94, -49], [-57.6, -59], [-99.16, -100.5]];
+/** The way from the start to the leap, as x and z: down the lane, around the east side of the light well and up onto the stage. */
+const WAY = [[0, 2], [5, -2], [8.4, -3.2], [10, -6], [10.6, -9], [11.3, -12.5], [9.8, -20], [6, -28], [0, -37], [0, -130]];
+/** Where on it the bot holds the jump key: at the battens, the edge of the stage and the leap. */
+const JUMPS = [[4.6, 3.7], [-77.2, -78.6], [-103.3, -104.5]];
 
 export function createBot() {
   const input: Input = { move: { x: 0, y: 1 }, yaw: 0, pitch: -0.05, jump: false, hook: false };
@@ -27,6 +29,7 @@ export function createBot() {
     input.pitch += pitchSpeed * STEP;
   };
   const goal = new Vector3();
+  let leg = 0;
   let swings = 0;
   let hooking = false;
 
@@ -47,26 +50,28 @@ export function createBot() {
       if (past > 0.55 && p.velocity.y > 0) input.hook = false;
       return input;
     }
-    if (z > -101.5 && !boarded) {
-      lookAt(p, goal.set(0, p.position.y + 1, z - 30));
-      // Vault the walls, and leap the gaps at their edge.
+    if (z > -104.8 && !boarded) {
+      if (Math.hypot(WAY[leg][0] - p.position.x, WAY[leg][1] - z) < 1.2) leg++;
+      lookAt(p, goal.set(WAY[leg][0], p.position.y + 1, WAY[leg][1]));
       input.jump = p.grounded && JUMPS.some(([from, to]) => z < from && z > to);
       return input;
     }
     if (p.car >= 0) {
-      // Ride home, looking down the line, and step off where it passes the first terrace.
-      const home = p.position.y > 39.5 && z > -16;
+      // Ride home, looking down the line, and step off onto the roof of the rope walk.
+      const home = p.position.y > 39.5 && z > -2;
       if (home) lookAt(p, goal.set(8, p.position.y + 1.5, z + 6));
       else lookAt(p, goal.copy(solids[p.car].center).addScaledVector(p.ground, 0.8), 1.5);
-      input.move.y = (boarded > 0.6 && !home) || (home && z < -13) ? 0 : 1;
+      input.move.y = (boarded > 0.6 && !home) || (home && z < 1) ? 0 : 1;
       input.jump = home && p.position.x < 15.8;
       return input;
     }
     if (boarded > 5) {
-      // Home again: in over the terrace, then around to the route in the same turn.
-      const landed = p.grounded && p.position.x < 8;
-      lookAt(p, landed ? goal.set(p.position.x, p.position.y + 2, z - 30) : goal.set(0, 41, 10));
-      input.move.y = landed ? 0 : 1;
+      // Home again: up over the edge of the roof, down into the lane, and around to the route.
+      const landed = p.grounded && p.position.x < 6;
+      lookAt(p, landed ? goal.set(p.position.x, p.position.y + 2, z - 30) : goal.set(2, 41, p.grounded ? 20 : z + 6));
+      input.jump = p.position.x > 11;
+      // The train's speed is too much for the roof, so Pim brakes before the edge.
+      input.move.y = landed || (p.grounded && Math.hypot(p.velocity.x, p.velocity.z) > FEEL.runSpeed) ? 0 : 1;
       return input;
     }
     const next = beams.findIndex(({ a, b }) => (a.z + b.z) / 2 < z - 15);

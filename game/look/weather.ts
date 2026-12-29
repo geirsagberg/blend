@@ -168,14 +168,14 @@ export function between(a: Weather, b: Weather, t: number) {
   };
 }
 
-/** The storm rolls in over the later terraces, so that it is there for the leap. */
-const STORM_LINE = -30;
+/** The storm rolls in as Pim leaves the mirror court for the theater, so that it is there for the leap. */
+const STORM_LINE = -36;
 /** It clears on the way up, by train through the steam, which hides most of the change, or along the orchard line. */
 const CLEARING = STEAM - 16;
 /** Seconds from one weather to the next. */
 const CHANGE = 9;
 
-/** Afternoon on the terraces, storm in the streets, and dusk on the way home. The next lap comes back up to an afternoon.
+/** Afternoon on the First Deck, storm in the streets, and dusk on the way home. The next lap comes back up to an afternoon.
  * A place can have a weather of its own. */
 export function createForecast() {
   let clear: WeatherName = "afternoon";

@@ -75,7 +75,6 @@ PALETTE = {
     "leaf": "#7cc36a",
     "rail": "#ffb066",
     "ring_iron": "#23272b",
-    "pitch": "#46c08a",
     "wood": "#7b4a3c",
     "canopy": "#4b5a2c",
     "canopy_dark": "#33452a",

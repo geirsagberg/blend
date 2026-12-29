@@ -66,7 +66,11 @@ export const HOUSE_SHAPES: Record<string, Shape[]> = {
   "mill-hoist": [part("iron", 0, 4.2, 0.94, 0.19, 0.19, 1.87), part("lead", 0, 3.61, 0.68, 3.24, 0.1, 1.5, 0.15), ...[-1.43, 1.43].map((x) => part("wood", x, 0.38, 0.25, 0.16, 0.76, 0.5))],
   // What people have on the flat roofs.
   "roof-chair": SHAPES["roof-chair"],
-  "roof-bench": SHAPES["sail-repair"],
+  "roof-bench": [
+    part("wood", 0, .445, -.14, 2.1, .89, .8),
+    part("awning", 0, 2.2, 0, 2.79, .04, 1.8, .3),
+    ...[-1, 1].flatMap((s) => [part("wood", s * 1.22, .975, .65, .08, 1.95, .08), part("wood", s * 1.22, 1.175, -.65, .08, 2.35, .08)]),
+  ],
   "roof-pails": [part("zinc", 0, 0.14, 0, 0.72, 0.28, 0.72), part("zinc", 0.56, 0.15, -0.12, 0.29, 0.3, 0.29), part("steel", -0.5, 0.15, -0.2, 0.24, 0.3, 0.24)],
   "roof-loft": [part("wood", 0, 1.04, 0, 2.14, 2.08, 1.3)],
   "roof-wash": [part("cloth", 0, 1.45, 0, 2.7, 1, 0.2), ...[-1.32, 1.32].map((x) => part("wood", x, 1, 0, 0.08, 2, 0.08))],
