@@ -1,5 +1,6 @@
 // Bends the line around the edges of the boxes that it sweeps over.
 import { Quaternion, Vector3 } from "three";
+import type { Box } from "../world/level";
 import { HILL, near, solids } from "../world/solids";
 
 /** `edge` points along the edge, signed so that a line bent around it turns the positive way. */
@@ -77,30 +78,77 @@ export function heldBy(point: Vector3) {
   return held;
 }
 
+/** Whether the straight line between two spots goes through a box. */
+function through(from: Vector3, to: Vector3, { center, half, turn }: Box) {
+  inverse.copy(turn).invert();
+  a.subVectors(from, center).applyQuaternion(inverse);
+  v.subVectors(to, from).applyQuaternion(inverse);
+  let [enter, leave] = [0, 1];
+  for (const k of AXES) {
+    if (Math.abs(v[k]) < 1e-9) {
+      if (Math.abs(a[k]) > half[k]) return false;
+      continue;
+    }
+    const [one, other] = [(-half[k] - a[k]) / v[k], (half[k] - a[k]) / v[k]];
+    enter = Math.max(enter, Math.min(one, other));
+    leave = Math.min(leave, Math.max(one, other));
+  }
+  return enter < leave;
+}
+
+/** How far apart two spots are, seen along an edge. */
+const across = (from: Vector3, to: Vector3, edge: Vector3) => v.subVectors(to, from).addScaledVector(edge, -v.dot(edge)).length();
+/** Whether the line, pulled tight over the bends from `first` on, would cross their edges past where those end. A line that passes the box on its other side is still around it. `out` is where it crosses the last one. */
+function slipsOff({ bends, point }: Wrapped, hand: Vector3, first: number, out: Vector3) {
+  const pivot = bends[first - 1]?.point ?? point, { edge } = bends[first];
+  const over = bends.slice(first);
+  if (over.some((bend) => bend.edge.dot(edge) < 0.99)) return false;
+  const steps = over.map((bend, i) => across(over[i - 1]?.point ?? pivot, bend.point, edge));
+  const all = steps.reduce((sum, step) => sum + step, across(over.at(-1)!.point, hand, edge));
+  const from = pivot.dot(edge), along = hand.dot(edge) - from;
+  let gone = 0;
+  return over.every(({ box, point }, i) => {
+    gone += steps[i];
+    const { center, half, turn } = solids[box];
+    c.copy(edge).applyQuaternion(inverse.copy(turn).invert());
+    const reach = Math.abs(c.x) * half.x + Math.abs(c.y) * half.y + Math.abs(c.z) * half.z;
+    const crosses = from + (along * gone) / all;
+    out.copy(point).addScaledVector(edge, crosses - point.dot(edge));
+    return Math.abs(crosses - center.dot(edge)) > reach && !through(pivot, hand, solids[box]);
+  });
+}
+
 const start = new Vector3(), into = new Vector3(), on = new Vector3();
 /** Call once per step, after collision, with where the hand has come to. Says whether the bends changed. */
 export function bend(rope: Wrapped, hand: Vector3) {
   const { bends } = rope;
-  let loosened = false, bent = false;
+  let held = rope.held, changed = false;
+  start.copy(rope.hand);
   while (bends.length) {
     const last = bends.at(-1)!;
     into.subVectors(last.point, bends.at(-2)?.point ?? rope.point);
     on.subVectors(hand, last.point);
     if (into.cross(on).dot(last.edge) > 0) break;
     bends.pop();
-    loosened = true;
+    start.copy(hand);
+    changed = true;
   }
-  if (!loosened) {
-    start.copy(rope.hand);
-    // What moves does not bend the line.
-    while (bends.length < MOST && firstEdge(leadsTo(rope), start, hand, rope.held) && best.box < HILL) {
+  for (;;) {
+    const first = bends.findIndex((_, i) => slipsOff(rope, hand, i, on));
+    if (first >= 0) {
+      // Past the end, the line goes on to straight from where it crosses, and can meet what lies there.
+      start.copy(on);
+      held = [...held, ...bends.splice(first).map(({ box }) => box)];
+    } else {
+      // What moves does not bend the line.
+      if (bends.length === MOST || !firstEdge(leadsTo(rope), start, hand, held) || best.box >= HILL) break;
       bends.push({ point: best.point.clone(), edge: best.edge.clone(), box: best.box });
       start.lerp(hand, best.sweep);
-      bent = true;
     }
+    changed = true;
   }
   rope.hand.copy(hand);
   rope.laid = 0;
   bends.forEach(({ point }, i) => (rope.laid += point.distanceTo(bends[i - 1]?.point ?? rope.point)));
-  return loosened || bent;
+  return changed;
 }

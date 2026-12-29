@@ -526,6 +526,8 @@ function runLine(p: Player, rope: Rope, run: Run, push: number) {
   if (landing || left < 3 || (rope.age > 1 && rope.length > 7)) letGo(p);
 }
 
+/** Past a bend, enough line stays free to swing clear of the edge. */
+const shortest = ({ laid }: Rope) => Math.max(FEEL.ropeMin, laid && laid + 2);
 function swing(p: Player, reel: boolean) {
   const rope = p.rope!;
   rope.age += STEP;
@@ -540,8 +542,8 @@ function swing(p: Player, reel: boolean) {
   const from = rope.length;
   if (rope.age < rope.arrives) rope.length = scratch.copy(p.position).addScaledVector(UP, EYE).distanceTo(rope.point);
   else if (rope.length > rope.target) rope.length = Math.max(rope.target, rope.length - FEEL.takeUp * STEP);
-  if (reel && rope.age > rope.arrives) rope.length = Math.max(FEEL.ropeMin, rope.length - FEEL.reelIn * STEP);
-  if (rope.laid) rope.length = Math.min(from, Math.max(rope.length, rope.laid + 2));
+  if (reel && rope.age > rope.arrives) rope.length = Math.max(shortest(rope), rope.length - FEEL.reelIn * STEP);
+  if (rope.laid) rope.length = Math.max(rope.length, shortest(rope));
   if (rope.taut && rope.length < from) p.velocity.multiplyScalar(Math.min(1.01, 1 + (from / rope.length - 1) * 0.25));
 }
 
@@ -557,7 +559,7 @@ function holdRope(p: Player, rope: Rope) {
   rope.float?.pull.set(0, 0, 0);
   if (distance < free) {
     // Pom takes in a loose line as Pim comes closer, so that it never hangs slack and then snaps tight. What travels can come closer by itself, also on a taut line.
-    if (rope.mover || !rope.taut) rope.length = Math.max(FEEL.ropeMin, rope.laid + distance);
+    if (rope.mover || !rope.taut) rope.length = Math.max(shortest(rope), rope.laid + distance);
     if (rope.taut && distance < rope.length - rope.laid - 0.6) rope.taut = false;
     return;
   }

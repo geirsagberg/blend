@@ -45,6 +45,16 @@ test("Pom finds a hold under every deck on arches from both long sides and from 
   }
 });
 
+test("from the middle of the lower arches Pom still finds a hold under every deck, though the line can bend around an arch and end the swing sooner", () => {
+  for (const deck of arched) {
+    const reached = [0, 3].map((y) => {
+      const { clear, caught, taut, travel } = swing(new Vector3(deck.x + 3, y, deck.z - 1), 0);
+      return clear && !!caught && under(deck, caught) && taut ? travel : 0;
+    });
+    expect(Math.max(...reached), `${[deck.x, deck.z]}`).toBeGreaterThan(6);
+  }
+});
+
 test("Pim swings through under the old deck and out to sea without losing speed on its braces", () => {
   const { x, z, deep } = DECKS.find(({ braced }) => braced)!;
   for (const dx of [-6, 0, 6]) {
