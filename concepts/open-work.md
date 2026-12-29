@@ -12,6 +12,18 @@ What is in progress and what comes next. Check Git and the running threads befor
 
 - **Captures share the graphics card.** Pictures share the capture lock, at most two at once for memory, and frame times take it alone. The capture tool shows the queue. A builder works on it, led from the lifts thread.
 
+- **Bake visibility only where the scenery changed.** A builder is paused with uncommitted work in its worktree, on `t3/bake-visibility-only-where-the-scenery`. What it found:
+  - Each cell's list names scenery by mesh index, so adding or removing a mesh can renumber every list.
+  - The game spots a stale file by `layoutOf` in `game/world/visibility.ts`, which hashes the mesh count and each mesh's bounds, corners and copies. Moving a piece inside a large merged mesh may change none of these, so the game could trust a wrong list and hide what Pim can see. Not reproduced yet.
+  - A change affects every cell that sees the changed piece where it was or where it is now, however far away, and the cells where a mesh stops being close or changes draw distance.
+
+  Its bake (`run.ts`, `bake.ts`) works out those cells against a record of the last bake, `models/visibility/scenery.json.gz`, and bakes everything when the record is missing or doesn't match. `run.ts` refuses without `--settled`, but says so only after waiting for the capture lock. Left to do:
+  1. Reproduce the `layoutOf` hole and close it. It matters before deferring bakes over many merges.
+  2. A test without the graphics card.
+  3. One full bake as a baseline. It should match the committed file.
+  4. Move one house, bake it partially and in full, and compare the lists.
+  5. Refuse before taking the lock, then the docs, `bun run check`, commit and push.
+
 ## Next
 
 Geir's reports from the game always come first.
