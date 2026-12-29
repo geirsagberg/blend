@@ -11,7 +11,7 @@ Work only on what Geir has prioritized under "Noticed in the game" in open work.
 
 ## 1. Take the reports
 
-Bind the "Report from Blend" scheduled task to this thread with `schedule_task` (`bindToCurrentThread`), so the game's reports wake the lead. [report-task.md](report-task.md) holds its prompt and trigger: if the stored task differs, save it from that file. Rebinding needs full access in T3 Code: if it is refused, ask Geir to switch this thread to full access. Reports wait in `reports/` of the main checkout.
+Bind the "Report from Blend" scheduled task to this thread with `schedule_task` (`bindToCurrentThread`), so the game's reports wake the lead. [report-task.md](report-task.md) holds its prompt and trigger: if the stored task differs, save it from that file. Rebinding needs full access in T3 Code: if it is refused, ask Geir to switch this thread to full access. Reports wait in `reports/` of the checkout that served the game, on the machine Geir played on.
 
 A report starts no work. Record it under "Noticed in the game" with its folder and one line on what its picture shows, and move the folder to `reports/seen/`. Look up facts if they help, such as a replay, but build nothing.
 
