@@ -6,14 +6,12 @@ What is in progress and what comes next. Check Git and the running threads befor
 
 - **Raise the game towards its paintings**, the widest gap first, with Geir's sign-off on each place. Choose it from a sheet of every view beside its concept painting. When a view needs a concrete target, [paint a reference](art-generation.md#painting-a-reference-from-the-game) from its gray capture. `bun run capture --place all` makes the pictures, and `--gray` the gray model. The First Deck's theater is done. Wash Steps' hall is built on `t3/wash-steps-hall-towards-its-painting`, with the arched tower, lit washrooms, the stair in the wide arch and the sheet line. Astra says go; it waits for Geir's sign-off, then a bake. Then the weir from the pier, and the drop below the leap, where the main and the steam hide the lower city.
 
-- **Fewer draws in the slowest views.** The changes timed on 29 December 2026 made the ten slowest views in the game about 0.6 ms slower on the M4 Mac mini, at 16.5–17.8 ms against 16.0–17.2 at `1ed6f47`. The cost is in submitting draws, not pixels. One storm view on the hillside, `--stand=-30,-6.7,210 --yaw=0 --pitch=-0.1`, draws 56 more meshes, most of them small and far away: about 30 from the Lift Court (planters, olives, posts, kerbs, bench, rake, lamp and lift parts), 10 from the sun mirror and its rope, and 4 solar fans. A builder works on it.
-
 - **Fewer programs, materials and passes.** Neon measured where a slow frame's CPU time goes, on the M4 Mac mini in the storm view above and on the wooded hillside. It found 2,082 world draws, 860 materials for 647 distinct ones, 216 programs, 812 program switches and four walks of the whole scene. Its ranks, by the most each saved in storm:
   1. Fewer shader variants in `paint()`, by turning `#define`s such as `MERGED`, `WARM`, `RUSTS` and `MASONRY` into uniforms, and one material for every plain surface that shares a texture: up to 2.5 ms.
   2. Larger merge cells, by raising `CELL` and `SMALL_SURFACE` in `game/world/models.ts`, and batching the graft quay's trees and the weir's kerbs: 1.1–1.3 ms. Larger cells make the visibility lists coarser, so time the station and the baths, and bake again.
   3. Shared uniforms such as the lamps in one uniform buffer: 0.3 ms.
 
-  Shared `paint()` materials, draws sorted by program, still matrices and one world pass are in (merge of `t3/fewer-program-switches-and-one-world`). A builder works on rank 1. Rank 2 waits for the far-props builder.
+  Shared `paint()` materials, draws sorted by program, still matrices and one world pass are in (merge of `t3/fewer-program-switches-and-one-world`). Still scenery under three pixels long is left out (merge of `t3/fewer-draws-in-the-slowest-views`), which brought the ten slowest views to 15.4–16.7 ms on the mini. A builder works on rank 1, paused until its Codex account resets. Rank 2 comes after it.
 
 ## Next
 
@@ -31,7 +29,7 @@ Then the worst flaw in [the quality table](quality.md), everywhere it occurs.
 
 Merged changes that may cost frame time or changed the scenery, for the thread that catches up ([when to time and bake](performance.md#when-to-time-and-bake)).
 
-Nothing waits. The bake and timings at the last item's commit are under [Good to know](#good-to-know).
+- Leaving out what is under three pixels (merge of `t3/fewer-draws-in-the-slowest-views`): draw distances changed, so the next bake redoes many cells.
 
 ## Choices to look at
 
