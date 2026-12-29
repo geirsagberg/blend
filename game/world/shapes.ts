@@ -133,7 +133,11 @@ export const SHAPES: Record<string, Shape[]> = {
   "hung-main": [part("ceramic", 0, 2.4, 0, 4, 1.3, 1.15)],
   "jib-crane": [part("steel", 3.75, 0.25, 0, 7.5, 0.5, 0.3), part("steel", 0.18, 1.4, 0, 0.36, 4.4, 0.4)],
   "pier-walk": [part("steel", 0, -0.08, 0.5, 3.4, 0.16, 1), part("steel", 0, 0.55, 0.97, 3.4, 1.1, 0.06)],
-  "service-bay": [part("steel", -0.68, -0.12, 0.62, 4.85, 0.24, 1.24), part("steel", -0.68, 0.55, 1.2, 4.85, 1.1, 0.06), part("steel", 1.75, 0.55, 0.6, 0.06, 1.1, 1.2)],
+  "service-bay": [
+    part("steel", -0.68, -0.12, 0.62, 4.85, 0.24, 1.24), part("steel", -0.68, 0.55, 1.2, 4.85, 1.1, 0.06), part("steel", 1.75, 0.55, 0.6, 0.06, 1.1, 1.2),
+    // The branch comes out of the main and turns up the pier. The red wheel of its valve stands out from it.
+    part("ceramic", -1.38, 1.15, 0.35, 1.06, 0.3, 0.3), part("ceramic", -1, 3.3, 0.35, 0.3, 4.6, 0.3), part("steel", -1.42, 1.15, 0.65, 0.53, 0.53, 0.32),
+  ],
   "line-pylon": [part("steel", 0, 0.45, 0, 4.4, 0.4, 0.4)],
   "line-wheel": [part("steel", 0, 0.45, 0, 4.4, 0.6, 0.6)],
   "terrace-lunch": [part("wood", 0, .39, 0, 1.54, .78, .87)],
