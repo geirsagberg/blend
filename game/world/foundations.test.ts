@@ -5,7 +5,7 @@ import { LAND, ground, isOurs } from "../places/weir/weir";
 import { city } from "./city";
 import { groundAt, HILL_SHAPES } from "./hills";
 import { fronts } from "./houses";
-import { type Box, GROUND } from "./level";
+import { type Box, GROUND, branchBays, mainBays } from "./level";
 import { solids } from "./solids";
 
 test("The lower walls meet paving or rock all along the street", () => {
@@ -98,15 +98,14 @@ test("Every corner of every tunnel wing reaches the ground", async () => {
 });
 
 test("Every railway pier and its solid shaft face along the track", () => {
-  // The walk runs on where a turnout lays the bed.
-  const bays = [...city.spots.get("rail-bay")!, ...city.spots.get("rail-walk")!];
+  const bays = [mainBays, ...branchBays].flat();
   const feet = city.spots.get("rail-foot")!;
   expect(feet.length).toBeGreaterThan(0);
   for (const foot of feet) {
     const base = new Vector3().setFromMatrixPosition(foot);
     const here = (p: Vector3) => Math.hypot(p.x - base.x, p.z - base.z) < 0.03;
-    const bay = bays.find((m) => here(new Vector3(0, 0, 3).applyMatrix4(m)))!;
-    const across = new Vector3().setFromMatrixColumn(bay, 0);
+    const { at, next } = bays.find(({ at }) => here(at))!;
+    const across = new Vector3(at.z - next.z, 0, next.x - at.x).normalize();
     expect(new Vector3().setFromMatrixColumn(foot, 0).dot(across)).toBeCloseTo(1, 6);
     const shaft = solids.find(({ center, surface, half }) => here(center) && surface === "boards" && Math.abs(half.x - 1) < 0.01)!;
     expect(new Vector3(1, 0, 0).applyQuaternion(shaft.turn).dot(across)).toBeCloseTo(1, 6);

@@ -1,6 +1,6 @@
 // Where the branch parts from the line and joins it again: one bed under both, their four rails, and the two blades that move. No rendering here.
-import { Matrix4, Vector3 } from "three";
-import { SWITCHES, TURNOUT, alongTrack, branch, branchBays, mainBays } from "./level";
+import { Matrix4, Quaternion, Vector3 } from "three";
+import { type Box, SWITCHES, TURNOUT, alongTrack, branch, branchBays, mainBays } from "./level";
 
 const HALF_GAUGE = 0.75;
 /** How far the open blade stands from its rail at the tip, and how long a blade is. */
@@ -16,6 +16,38 @@ function middle(end: number, branched: number, s: number, out = new Vector3()) {
 export function reach(a: Vector3, b: Vector3, long = 1) {
   const centre = a.clone().add(b).multiplyScalar(0.5);
   return new Matrix4().lookAt(a, b, UP).scale(new Vector3(1, 1, a.distanceTo(b) / long)).setPosition(centre);
+}
+
+type Stretch = { at: Vector3; next: Vector3 };
+
+/** Cuts what runs beside a stretch of line to meet what runs beside the stretches `before` and `after`, where there are any.
+ * On a bend the ends are cut along the bisector, so that one length meets the next without a gap or an overlap. */
+export function mitred(before: Stretch | undefined, bay: Stretch, after: Stretch | undefined) {
+  const way = ({ at, next }: Stretch) => next.clone().sub(at).setY(0).normalize();
+  const right = (stretch: Stretch) => new Vector3(-way(stretch).z, 0, way(stretch).x);
+  /** How far the corner lies from a joint for each meter out from the line. */
+  const corner = (a: Stretch, b: Stretch) => {
+    const [r, s] = [right(a), right(b)];
+    const spread = 1 + r.dot(s);
+    return r.add(s).divideScalar(spread);
+  };
+  const [first, last] = [corner(before ?? bay, bay), corner(bay, after ?? bay)];
+  /** Where a line `x` meters to the right starts and ends. */
+  const ends = (x: number) => [bay.at.clone().addScaledVector(first, x), bay.next.clone().addScaledVector(last, x)] as const;
+  /** A box along the stretch, its middle `x` meters to the right and `y` above the rail head. */
+  const box = (surface: string, x: number, y: number, wide: number, high: number): Box => {
+    const [a, b] = ends(x);
+    a.y += y;
+    b.y += y;
+    return {
+      surface,
+      center: a.clone().add(b).multiplyScalar(0.5),
+      half: new Vector3(wide / 2, high / 2, a.distanceTo(b) / 2),
+      turn: new Quaternion().setFromRotationMatrix(new Matrix4().lookAt(a, b, UP)),
+      cut: [{ middle: a, across: first }, { middle: b, across: last }],
+    };
+  };
+  return { ends, box };
 }
 
 const ends = SWITCHES.map(({ along, way }) => {

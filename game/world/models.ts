@@ -15,7 +15,19 @@ const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 export const loadModel = (name: string) => loader.loadAsync(`./models/${name}.glb`);
 export const load = async (name: string) => (await loadModel(name)).scene;
 
-export const boxGeometry = ({ center, half, turn }: Box) => new THREE.BoxGeometry(half.x * 2, half.y * 2, half.z * 2).applyQuaternion(turn).translate(center.x, center.y, center.z);
+export const boxGeometry = ({ center, half, turn, cut }: Box) => {
+  const box = new THREE.BoxGeometry(half.x * 2, half.y * 2, half.z * 2);
+  if (!cut) return box.applyQuaternion(turn).translate(center.x, center.y, center.z);
+  const position = box.getAttribute("position");
+  const corner = new THREE.Vector3();
+  for (let i = 0; i < position.count; i++) {
+    const { middle, across } = cut[position.getZ(i) > 0 ? 0 : 1];
+    corner.copy(middle).addScaledVector(across, position.getX(i));
+    position.setXYZ(i, corner.x, corner.y + position.getY(i), corner.z);
+  }
+  box.computeVertexNormals();
+  return box;
+};
 
 const CLOTH = new Set(["linen", "sheet_red", "awning", "awning_gold", "indigo", "coral", "teal_cloth", "purple", "cream"]);
 /** Small trim, glass and hardware surfaces that sit inside or flush against solid walls and add no visible shadow. */

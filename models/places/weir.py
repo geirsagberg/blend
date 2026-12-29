@@ -2,14 +2,31 @@
 
 import math
 import random
+from functools import partial
 
 from city import leaves
 from hills import crown
 from kit import PALETTE, Part, bezier
 from mathutils import Vector, noise
-from railway import open_track
+from railway import ballast, bed, open_track, track
 
 PALETTE.update(weir_lime="#b6aca0", weir_rail="#2b2c2e", weir_flower="#cfcdbd", weir_rock="#85888c", weir_soffit="#a89070", weir_leaf="#8f9438", weir_leaf_dark="#5c6f2f")
+
+
+# The top of the rails, which is the height of the line in `game/world/level.ts`, and the length of deck past the outer arches to the mouths of the tunnels.
+HEAD, END = 5.05, 3.25
+
+
+def edges(part, x0, x1, posts, sides=(-1, 1), railed=None):
+    """What runs along the sides of the deck: a walk, the kerb that holds the ballast, and the railing, which runs as far as `railed`."""
+    x, long = (x0 + x1) / 2, x1 - x0
+    for s in sides:
+        part.box((x, s * 3.255, 4.73), (long, 0.49, 0.06), "slab")
+        part.box((x, s * 2.85, 4.79), (long, 0.32, 0.2), "concrete_dark")
+        for z in (5.2, 5.78):
+            part.tube([(x0, s * 3.36, z), (x1 if railed is None else railed, s * 3.36, z)], 0.046, "steel", 6)
+        for at in posts:
+            part.box((at, s * 3.36, 5.24), (0.07, 0.07, 1.1), "steel")
 
 
 def arch():
@@ -32,27 +49,44 @@ def arch():
             e, f = rim(i, 0.88)
             g, h = rim(i + 1, 0.88)
             part.add([(a, y * 1.01, b), (e, y * 1.01, f), (g, y * 1.01, h), (c, y * 1.01, d)], [(0, 1, 2, 3)], "concrete_dark")
-    part.box((0, 0, 4.62), (42, 7, 0.76), "slab")
-    # Ballast up to the sleepers, from one kerb to the other.
-    part.box((0, 0, 5.0), (42, 5.38, 0.03), "ballast")
+    part.box((0, 0, 4.32), (42, 7, 0.76), "slab")
+    # Ballast from one kerb to the other, as in the tunnels. It lies a hair over that of the mouths, which reaches out onto the outer arches.
+    part.at(0, 0, HEAD + 0.002, rz=math.pi / 2)
+    ballast(part, (-21, bed(2.69)), (21, bed(2.69)))
     for x in range(-18, 19, 6):
-        part.at(x, 0, 5.2, rz=math.pi / 2)
+        part.at(x, 0, HEAD, rz=math.pi / 2)
         open_track(part)
     part.at()
+    edges(part, -21, 21, range(-20, 21, 2))
     for s in (-1, 1):
         part.box((s * 19.5, 0, -1.8), (3, 6.4, 12.4), "weir_lime")
-        part.box((0, s * 2.85, 5.09), (42, 0.32, 0.18), "concrete_dark")
-        part.box((0, s * 3.46, 4.38), (42, 0.14, 0.18), "concrete_dark")
-        for z in (5.5, 6.08):
-            part.tube([(-21, s * 3.36, z), (21, s * 3.36, z)], 0.046, "steel", 6)
-        for i in range(21):
-            part.box((-20 + 2 * i, s * 3.36, 5.54), (0.07, 0.07, 1.1), "steel")
+        part.box((0, s * 3.46, 4.08), (42, 0.14, 0.18), "concrete_dark")
         part.tube([(x, s * 3, z - 0.09) for x, z in (rim(i) for i in range(5, 44))], 0.1, "rail", 8)
     # A narrow shadow line under the coping and the line where the form changes.
     for y in (-3.21, 3.21):
         for x in (-16, -12, -8, -4, 0, 4, 8, 12, 16):
             z = -8 + 10.78 * math.sqrt(1 - (x / 18.78) ** 2)
             part.box((x, y, (z + 4.3) / 2), (0.03, 0.04, 4.3 - z), "concrete_dark")
+    return part.build()
+
+
+def end(s):
+    """The deck from an outer arch to the mouth of a tunnel. It runs along +X from the arch, over the ballast of the mouth.
+    On side `s` three steps lead up to the walk through the tunnel, 0.84 m above the bridge's, and the railing climbs with them."""
+    part = Part("weir_end")
+    part.at(END / 2, 0, HEAD, rz=math.pi / 2)
+    track(part, END, 4, "close_steel")
+    part.at()
+    edges(part, 0, END, (1, 3), (-s,))
+    # The railing turns upward one tread before the first step.
+    bend = END - 1.2
+    edges(part, 0, END, (1, bend), (s,), bend)
+    for k, up in enumerate((-0.08, 0.13, 0.34)):
+        part.box((END - 0.75 + 0.3 * k, s * 2.84, HEAD + (up - 0.36) / 2), (0.3, 1.3, up + 0.36), "slab")
+    for z in (5.2, 5.78):
+        part.tube([(bend, s * 3.36, z), (END, s * 3.36, z + 0.84)], 0.046, "steel", 6)
+    # The last post stands on the top tread.
+    part.box((END - 0.1, s * 3.36, 5.91), (0.07, 0.07, 1.26), "steel")
     return part.build()
 
 
@@ -128,6 +162,8 @@ def socket():
 
 MODELS = {
     "weir-arch": arch,
+    "weir-end": partial(end, -1),
+    "weir-end-back": partial(end, 1),
     "weir-post": post,
     "weir-oak": oak,
     "weir-shrub": shrub,

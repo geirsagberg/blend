@@ -1,7 +1,7 @@
 import { CatmullRomCurve3, MathUtils, Quaternion, Vector3 } from "three";
 import type { Tools } from "../../world/city";
 import { GRATE, boxAt, matrixAt, noise, random } from "../../world/place";
-import { part } from "../../world/shapes";
+import { type Shape, part } from "../../world/shapes";
 import { fromBranch, shapedLand, tunnelUnder } from "../../world/level";
 import type { Place } from "../place";
 import { surfaces } from "./surfaces";
@@ -82,8 +82,8 @@ function viaduct({ put, solid, hold, build }: Tools) {
   for (const center of [-42, 0, 42]) {
     const place = { ...bridge(center, 0), turn: bridgeTurn };
     put("weir-arch", place);
-    for (const s of [-1, 1]) solid.push(part("steel", 0, 5.54, s * 3.36, 42, 1.1, 0.1)(matrixAt(place)));
-    solid.push(part("slab", 0, 4.6, 0, 42, 0.8, 7)(matrixAt(place)));
+    for (const s of [-1, 1]) solid.push(part("steel", 0, 5.24, s * 3.36, 42, 1.1, 0.1)(matrixAt(place)));
+    solid.push(part("slab", 0, 4.31, 0, 42, 0.8, 7)(matrixAt(place)));
     for (let x = -17.5; x < 18; x++) {
       const foot = -8 + 10 * Math.sqrt(1 - (x / 18) ** 2);
       solid.push(part("concrete", x, (foot + 4.4) / 2, 0, 1, 4.4 - foot, 6.4)(matrixAt(place)));
@@ -93,14 +93,27 @@ function viaduct({ put, solid, hold, build }: Tools) {
       return bridge(center + 18 * Math.cos(a), -8.19 + 10 * Math.sin(a), s * 3);
     }));
   }
+  // The outer arches stop short of the two tunnels.
+  put("weir-end", { ...bridge(63, 0), turn: bridgeTurn });
+  put("weir-end-back", { ...bridge(-63, 0), turn: bridgeTurn + Math.PI });
   for (const x of [-63, -21, 21, 63]) {
     const base = matrixAt({ ...bridge(x, 0), turn: bridgeTurn });
-    if (Math.abs(x) === 21) put("weir-socket", { ...bridge(x, 3.06, 3.36), turn: bridgeTurn });
+    if (Math.abs(x) === 21) put("weir-socket", { ...bridge(x, 2.76, 3.36), turn: bridgeTurn });
     build("weir_lime", part("weir_lime", 0, -18, 0, 6, 20.1, 6.4)(base));
     build("concrete_dark", part("concrete_dark", 0, -11, 0, 6.15, 1.2, 6.55)(base));
-    solid.push(part("boards", 0, -1.5, 0, 6, 13, 6.4)(base));
+    solid.push(part("boards", 0, -1.645, 0, 6, 12.71, 6.4)(base));
   }
 }
+
+/** The end of the bridge at a tunnel mouth: deck, railings, and the three steps up to the walk through the tunnel on the side where `z` has the sign `side`. */
+const bridgeEnd = (side: number): Shape[] => [
+  part("slab", 1.625, 4.31, 0, 3.25, 0.8, 7),
+  part("steel", 1.625, 5.24, -side * 3.36, 3.25, 1.1, 0.1),
+  // With the steps the railing climbs.
+  part("steel", 1.175, 5.24, side * 3.36, 2.35, 1.1, 0.1),
+  part("steel", 2.8, 5.95, side * 3.36, 0.9, 1.3, 0.1),
+  ...[4.97, 5.18, 5.39].map((top, k) => part("slab", 2.5 + 0.3 * k, (top + 4.69) / 2, side * 2.84, 0.3, top - 4.69, 1.3)),
+];
 
 const middle = Array.from({ length: length + 1 }, (_, d) => path(d));
 /** The nearest spot on the path: how far along it is, and how far away on the side of the hill. Negative is on the side of the water. */
@@ -267,6 +280,8 @@ export const weir: Place = {
   shapes: {
     // The trunk leans to one side, and its foot stands in the ground. Like the other trees, it is too high to climb.
     "weir-oak": [part("wood", 0.12, 0.4, 0, 0.6, 2, 0.6), part("wood", 0.62, 5, 0, 0.5, 8, 0.5)],
+    "weir-end": bridgeEnd(1),
+    "weir-end-back": bridgeEnd(-1),
   },
   area: [80, 204, -640, -480],
   ground,

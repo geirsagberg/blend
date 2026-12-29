@@ -3,7 +3,7 @@
 import { Matrix4, Quaternion, Vector3 } from "three";
 import { HOUSE_SHAPES, props, roofs } from "../../world/houses";
 import { type Box, GROUND, STREET, alongTrack, mainBays } from "../../world/level";
-import { reach } from "../../world/turnout";
+import { mitred, reach } from "../../world/turnout";
 import { AMBER, RUNOFF, RUST, SALTS, type Spot, boxAt, matrixAt, random } from "../../world/place";
 import { type Shape, leaning, part, railing } from "../../world/shapes";
 import type { Place } from "../place";
@@ -672,40 +672,17 @@ export const marketStreet: Place = {
     // ---------------------------------------------------------------- the railway bridge
     const facing = (from: Vector3, to: Vector3) => new Matrix4().lookAt(to, from, new Vector3(0, 1, 0)).multiply(new Matrix4().makeRotationY(Math.PI));
     const bridgeBay = ({ at, next }: typeof mainBays[number]) => next.z >= -165 && at.z <= -124 && at.x >= -24 && at.x < 19;
-    for (const [i, { at: a, next: b }] of mainBays.entries()) {
-      if (!bridgeBay(mainBays[i])) continue;
+    for (const [i, bay] of mainBays.entries()) {
+      if (!bridgeBay(bay)) continue;
+      const [before, after] = [mainBays.at(i - 1)!, mainBays[(i + 1) % mainBays.length]].map((other) => (bridgeBay(other) ? other : undefined));
+      const { at: a, next: b } = bay;
       place("market-street-girder", reach(a, b, 6));
+      // The plate girders and the parapet are cut to the curve, so that one length meets the next.
+      const { box } = mitred(before, bay, after);
+      const plates = [-1, 1].flatMap((s) => [box("night", s * 1.62, -1, 0.05, 1.75), box("steel", s * 1.62, -0.1, 0.4, 0.09), box("steel", s * 1.62, -1.9, 0.44, 0.09), box("steel", s * 1.68, -0.2, 0.14, 0.16), box("steel", s * 1.68, -1.78, 0.14, 0.16)]);
+      for (const length of [...plates, box("iron", -1.72, 0.55, 0.056, 0.056), box("iron", -1.72, 1, 0.056, 0.056)]) trim(length.surface, length);
       const aside = new Vector3(a.z - b.z, 0, b.x - a.x).normalize().multiplyScalar(1.7);
       for (const up of [0, 1]) EDGES.push([a.clone().sub(aside).setY(a.y + up), b.clone().sub(aside).setY(b.y + up), 0.2]);
-    }
-    for (const [i, bay] of mainBays.entries()) {
-      const next = mainBays[(i + 1) % mainBays.length];
-      const onBridge = bridgeBay(bay), continues = bridgeBay(next);
-      const joinsBridge = onBridge || continues;
-      // Carry the walk and its guard through the next joint past the bridge.
-      if (!joinsBridge && !bridgeBay(mainBays.at(i - 1)!)) continue;
-      const before = reach(bay.at, bay.next, 6), after = reach(next.at, next.next, 6);
-      const forward = bay.next.clone().sub(bay.at).normalize();
-      // The outside edges of two straight bays open up on the curve. Plates and sleeves span the joints.
-      const bridgeJoint = (x: number, y: number) => {
-        const a = new Vector3(x, y, -3).applyMatrix4(before), b = new Vector3(x, y, 3).applyMatrix4(after);
-        if (b.clone().sub(a).dot(forward) < 0.04) return;
-        return reach(a.addScaledVector(forward, -0.035), b.addScaledVector(forward, 0.035));
-      };
-      const splice = (surface: string, x: number, y: number, wide: number, high: number) => {
-        const m = bridgeJoint(x, y);
-        if (m) build(surface, part(surface, 0, 0, 0, wide, high, 1)(m));
-      };
-      splice("tunnel_walk", 1.76, -0.222, 0.81, 0.09);
-      for (const y of [0.41, 0.95]) splice("steel", 2.15, y, 0.08, 0.08);
-      if (!joinsBridge) continue;
-      if (onBridge && continues) for (const y of [0.55, 1]) splice("steel", -1.72, y, 0.07, 0.07);
-      for (const side of [-1, 1]) {
-        const rail = bridgeJoint(side * 0.75, 0);
-        if (rail) place("rail-length", rail);
-        splice("steel", side * 1.1, -0.59, 0.24, 0.14);
-        splice("steel", side * 1.1, -1.72, 0.22, 0.16);
-      }
     }
     for (const along of [178, 181.7]) {
       const [a, b] = [alongTrack(along * 6, new Vector3()), alongTrack(along * 6 + 1, new Vector3())];

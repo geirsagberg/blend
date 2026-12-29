@@ -6,7 +6,7 @@ from city import rivets
 from kit import PALETTE, Part, rounded_path, swell
 from skin import Skin
 from train import text_on
-from railway import BORE
+from railway import BORE, track as lay
 from railway import SPRING as CROWN
 
 PALETTE |= {
@@ -315,21 +315,13 @@ def floor():
 def track():
     p = Part("station_track")
     rng = Random(9)
-    end = 20.25
-    for x in (0, 4.2):
-        verts = [(x + dx, y, z) for y in (BACK - 3.9 if not x else BACK, 24 if x else end) for dx, z in ((-2.1, -.34), (-1.35, -.2), (1.35, -.2), (2.1, -.34))]
+    for x, first, last in ((0, BACK - 3.9, 20.5), (4.2, BACK, 24)):
+        verts = [(x + dx, y, z) for y in (first, last) for dx, z in ((-2.1, -.34), (-1.35, -.2), (1.35, -.2), (2.1, -.34))]
         p.add(verts, [(i, i + 1, i + 5, i + 4) for i in range(3)], "station_ballast")
-        last = end if not x else 23
-        y = BACK - 3.6 if not x else BACK + .5
-        while y < last:
-            p.box((x + rng.uniform(-.03, .03), y, -.17), (2.5, .25, .12), "harbor_timber")
-            for s in (-1, 1):
-                p.box((x + s * .75, y, -.1), (.34, .17, .05), "station_iron")
-            y += .66
-        for s in (-1, 1):
-            long, middle = (last - BACK + 3.9 * (not x)), (last + BACK - 3.9 * (not x)) / 2
-            p.box((x + s * .75, middle, -.03), (.075, long, .06), "orchards_track")
-            p.box((x + s * .75, middle, -.08), (.03, long, .1), "station_iron")
+    # The line's own track bends a little on the way in, so `station.ts` lays it. The siding beside it is straight.
+    p.at(4.2, (BACK + 23) / 2, 0)
+    lay(p, 23 - BACK, round((23 - BACK) / .66))
+    p.at()
     # Loose stone heaped along the sleeper ends.
     for x in (0, 4.2):
         for s in (-1, 1):

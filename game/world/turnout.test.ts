@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
 import { Quaternion, Vector3 } from "three";
 import { city } from "./city";
-import { CARS, SWITCHES, TRACK_LENGTH, TRAINS, TRAIN_SPEED, TURNOUT, mainBays, placeCar, switchSet } from "./level";
-import { TURNOUTS, beside, blades, fixedRails, reach } from "./turnout";
+import { CARS, SWITCHES, TRACK_LENGTH, TRAINS, TRAIN_SPEED, TURNOUT, placeCar, switchSet } from "./level";
+import { TURNOUTS, beside, blades, fixedRails } from "./turnout";
 
 test("Both turnouts meet the adjoining rail bays and leave only the frog gaps", () => {
   const adjoining = city.spots.get("rail-bay")!.flatMap((matrix) =>
@@ -29,20 +29,6 @@ test("Both turnouts meet the adjoining rail bays and leave only the frog gaps", 
       for (const side of [0, 1]) expect(rail[side].at(-1)![1].distanceTo(running[side + 2][0][0])).toBeLessThan(0.001);
     }
     for (const side of [0, 1]) expect(main[side][0][0].distanceTo(branch[side][0][0])).toBeCloseTo(0.14);
-  }
-});
-
-test("Both guard bars and the walkway join over the Market Street pier and at the next bay", () => {
-  const frames = [mainBays.at(-1)!, ...mainBays.slice(0, 2)].map(({ at, next }) => reach(at, next, 6));
-  for (let i = 0; i + 1 < frames.length; i++) {
-    for (const [surface, x, y] of [["tunnel_walk", 1.76, -0.222], ["steel", 2.15, 0.41], ["steel", 2.15, 0.95]] as const) {
-      const a = new Vector3(x, y, -3).applyMatrix4(frames[i]);
-      const b = new Vector3(x, y, 3).applyMatrix4(frames[i + 1]);
-      const joint = a.clone().lerp(b, 0.5);
-      const splices = city.built.get(surface)!.filter(({ center, half }) =>
-        center.distanceTo(joint) < 0.01 && half.z > a.distanceTo(b) / 2);
-      expect(splices).toHaveLength(1);
-    }
   }
 });
 

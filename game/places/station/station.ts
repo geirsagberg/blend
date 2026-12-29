@@ -1,8 +1,9 @@
 // The station: a vaulted hall half inside the hill, where the trains stop on their way from the sea to the upper city. Beyond it two bastions carry gardens under sails of amber glass.
 import { MathUtils, Matrix4, Vector3 } from "three";
-import { CAR_HALF, CAR_LENGTH, fromBranch } from "../../world/level";
+import { CAR_HALF, CAR_LENGTH, branchBays, fromBranch } from "../../world/level";
 import { AMBER, PALE, boxAt, matrixAt, random } from "../../world/place";
 import { type Shape, leaning, part, railing, solid } from "../../world/shapes";
+import { reach } from "../../world/turnout";
 import type { Place } from "../place";
 import { surfaces } from "./surfaces";
 
@@ -176,7 +177,7 @@ export const station: Place = {
     platform: { stand: at(-5.25, FLOOR, -16).toArray(), yaw: ORIGIN.turn - 0.15, pitch: 0.165, weather: "clear", at: 2.4, fov: 47 },
   },
   shapes,
-  layOut({ put, solid: solids, hold, light, vents, gather, meet, stroll, tread }) {
+  layOut({ put, place, solid: solids, hold, light, vents, gather, meet, stroll, tread }) {
     const roll = random(29);
     for (const name of ["hall", "roof", "floor", "track", "base", "main", "kiosk", "footbridge", "gantry", "gardens", "far-platform"]) put(`station-${name}`, ORIGIN);
     const spot = (x: number, y: number, n: number, turn = 0, scale = 1) => {
@@ -184,6 +185,8 @@ export const station: Place = {
       return { x: east, y: up, z, turn: ORIGIN.turn + turn, scale };
     };
     for (const [x, y, n, scale] of FANS) put("station-fan", spot(x, y, n, x, scale));
+    // The same stretches of the line as the city leaves to the station, so that the rails meet on both ends.
+    for (const { at: from, next } of branchBays.at(-1)!) if (station.laysRails!(from)) place("rail-track", reach(from, next, 6));
     // A train that is out of service stands on the siding.
     for (let car = 0; car < 3; car++) {
       const here = spot(4.2, 0, 10 - car * (CAR_LENGTH + 0.2), car === 2 ? Math.PI : 0);

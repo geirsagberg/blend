@@ -3,7 +3,8 @@ import { CatmullRomCurve3, MathUtils, Matrix4, Quaternion, Vector3 } from "three
 
 /** What a box is made of, which decides how it is drawn and how it sounds. */
 export type Surface = "street" | "stall" | "tower" | "stop" | "stair" | "bridge";
-export type Box = { center: Vector3; half: Vector3; turn: Quaternion; surface: string };
+/** `cut` gives the faces at +z and -z their own places, for what is cut to a bend: the middle of each, and the way across it for each meter of width. */
+export type Box = { center: Vector3; half: Vector3; turn: Quaternion; surface: string; cut?: { middle: Vector3; across: Vector3 }[] };
 /** `bridge` marks those that people walk over. The others carry a steam main. */
 export type Beam = { a: Vector3; b: Vector3; bridge: boolean };
 

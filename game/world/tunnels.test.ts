@@ -30,3 +30,17 @@ test("Pim can stand on any car of a train all the way through every tunnel", () 
     }
   }
 });
+
+test("Pim walks up the steps from the weir's bridge onto the walk through each tunnel", () => {
+  // The mouths on either side of the weir, and the way along the branch from the bridge into each.
+  for (const [mouth, way] of [[TUNNELS[1][1], -1], [TUNNELS[2][0], 1]]) {
+    const inward = branch.at(mouth + way, new Vector3()).sub(branch.at(mouth, new Vector3())).setY(0).normalize();
+    // The walk is on the right of the way the trains go.
+    const aside = new Vector3(-inward.z, 0, inward.x).multiplyScalar(2.85 * way);
+    const pim = createPlayer(branch.at(mouth - way * 5, new Vector3()).add(aside));
+    const yaw = Math.atan2(-inward.x, -inward.z);
+    for (let i = 0; i < 130; i++) step(pim, { move: { x: 0, y: 1 }, yaw, pitch: 0, jump: false, hook: false });
+    const rail = branch.at(mouth, new Vector3()).y;
+    expect(pim.position.y - rail).toBeCloseTo(0.55, 1);
+  }
+});
