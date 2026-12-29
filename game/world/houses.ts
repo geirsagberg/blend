@@ -186,7 +186,7 @@ export function buildHouses(tools: Tools, blocks: Box[], bricks?: string, ground
     const { center, half } = block;
     // A house follows from where it stands, so that a new place does not change the others.
     const roll = random(Math.round(center.x * 7919 + center.z * 104729));
-    house(tools, block, roll, standing.filter(({ min, max }) => max.y > center.y + half.y + 0.05 && min.x < center.x + half.x + 1 && max.x > center.x - half.x - 1 && min.z < center.z + half.z + 1 && max.z > center.z - half.z - 1), ground, bricks);
+    house(tools, block, roll, standing.filter(({ min, max }) => max.y > center.y + half.y + 0.05 && min.x < center.x + half.x + 2 && max.x > center.x - half.x - 2 && min.z < center.z + half.z + 2 && max.z > center.z - half.z - 2), ground, bricks);
   }
 }
 
@@ -308,7 +308,13 @@ function house(tools: Tools, block: Box, roll: () => number, standing: { min: Ve
   /** The side that looks to the middle of the valley, where the streets are. */
   const street = center.x > 0 ? 3 : 1;
   if (!own && (kind === "warehouse" || kind === "workshop") && deep >= 10 && seed < .52) {
-    against("mill-gallery", street, 0, Math.min(top - 6, ground + BAYS[FRONTS[kind]].ground + .12));
+    // Its ladder moves along the wall when something stands in front of it.
+    const out = center.x + (street === 1 ? 1 : -1) * (half.x + 1);
+    const free = (s: number) => {
+      const z = center.z + (street === 1 ? -s : s), y = ground + 1.5;
+      return !standing.some(({ min, max }) => min.x < out + 1 && max.x > out - 1 && min.z < z + 4.2 && max.z > z - 4.2 && min.y < y && max.y > y);
+    };
+    against("mill-gallery", street, [0, 2, -2].find(free) ?? 0, Math.min(top - 6, ground + BAYS[FRONTS[kind]].ground + .12));
   }
   // Steam comes up the wall from the mains under the street.
   if (kind !== "homes" && roll() < 0.75) {

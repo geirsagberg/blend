@@ -2,6 +2,7 @@
 // below. The hills on both sides are in `hills.ts`. Everything stands on something: `floorAt` finds what is under a pier. What is laid out here is both
 // drawn and solid, so nothing can look firm and give way. No rendering here.
 import { Box2, Box3, MathUtils, Matrix4, Quaternion, Vector2, Vector3 } from "three";
+import { DECKS, THICK, besidePiers, carryOnArches, mend } from "./decks";
 import { FLOAT_SHAPES, layOutFloats } from "./floats";
 import { HILL_SHAPES, groundAt, layOutHills } from "./hills";
 import { landAt } from "./land";
@@ -156,6 +157,14 @@ function createTools() {
     return foot;
   };
   /** What holds a floor up: rows of piers with a girder across each, and shallow brick vaults from girder to girder. */
+  /** A lamp on a bracket that lights the street beside a pier. `x` is the face it hangs on, and `out` the way that faces. */
+  const pierLamp = (x: number, foot: number, z: number, out: number) => {
+    const y = foot + 4.35;
+    trim("steel", boxAt(x + out * 0.25, y + 0.08, z, 0.72, 0.08, 0.08), boxAt(x + out * 0.58, y, z, 0.44, 0.12, 0.44));
+    trim("lamp", boxAt(x + out * 0.58, y - 0.1, z, 0.28, 0.1, 0.28));
+    light(x + out * 0.65, y - 0.25, z, 18, AMBER, 1.2);
+    pool(x + out * 1.3, foot + 1.4, z, 7.5, AMBER, 0.75);
+  };
   const carry = ({ center, half }: Box, under = center.y - half.y) => {
     const count = Math.max(2, Math.ceil((half.z * 2 - 5) / 13) + 1);
     const rows = Array.from({ length: count }, (_, i) => center.z + (half.z - 2.5) * ((i / (count - 1)) * 2 - 1));
@@ -172,11 +181,7 @@ function createTools() {
         const mount = foot <= STREET + 2 && under - foot > 12 && (endRow || idx % 2 === 0) && (s === 0 || s === (idx % 2 ? 1 : -1) || endRow);
         if (mount) {
           const inward = s === 0 ? 1 : -s;
-          const ly = foot + 4.35;
-          trim("steel", boxAt(px + inward * 1.15, ly + 0.16, z, 0.72, 0.08, 0.08), boxAt(px + inward * 1.48, ly, z, 0.44, 0.12, 0.44));
-          trim("lamp", boxAt(px + inward * 1.48, ly - 0.1, z, 0.28, 0.1, 0.28));
-          light(px + inward * 1.55, ly - 0.25, z, 18, AMBER, 1.2);
-          pool(px + inward * 2.2, foot + 1.4, z, 7.5, AMBER, 0.75);
+          pierLamp(px + inward * 0.9, foot, z, inward);
         }
       }
     });
@@ -210,7 +215,7 @@ function createTools() {
       build("concrete_dark", boxAt(x, foot + 0.4, z, 2, 0.6, 2));
     }
   };
-  return { lamps, pools, vents, crowds, gather, known, meet, rounds, stroll, treads, tread, light, pool, solid, spots, place, put, built, trim, build, marks, mark, holds, nextBeam, hold, lineUp, blocks, floorAt, pier, carry, main };
+  return { lamps, pools, vents, crowds, gather, known, meet, rounds, stroll, treads, tread, light, pool, solid, spots, place, put, built, trim, build, marks, mark, holds, nextBeam, hold, lineUp, blocks, floorAt, pier, pierLamp, carry, main };
 }
 export type Tools = ReturnType<typeof createTools>;
 
@@ -284,16 +289,19 @@ function layOut() {
     if (Math.abs(x) + wide / 2 > FOOT - 4 || z - deep / 2 < QUAY + 8 || !clearOfTrack(x, z, 9 + Math.max(wide, deep) * 0.6) || !free(x, z, wide, deep)) continue;
     const house = boxAt(x, GROUND + FLOOR * (3 + Math.floor(roll() * (Math.abs(x) < 50 ? 4 : 8))) + 0.8, z, wide, 60, deep);
     taken.push(house);
-    if (!placeAt(x, z, wide / 2, deep / 2) && fromBranch(x, z) > 5 + Math.max(wide, deep) * 0.6 && !PLACES.some(({ houses: [x0, x1, z0, z1] = [0, 0, 0, 0] }) => x > x0 && x < x1 && z > z0 && z < z1)) blocks.push(house);
+    if (!placeAt(x, z, wide / 2, deep / 2) && fromBranch(x, z) > 5 + Math.max(wide, deep) * 0.6 && !PLACES.some(({ houses: [x0, x1, z0, z1] = [0, 0, 0, 0] }) => x > x0 && x < x1 && z > z0 && z < z1)) {
+      const room = besidePiers(house);
+      if (room) blocks.push(room);
+    }
   }
 
   // Where Pom can hold on is listed in the order of `beams` first, so an index means the same in both.
   for (const { a, b } of beams) hold(a, b);
   // ---------------------------------------------------------------- terraces
   // More of the upper city, each deck with a garden and a fan.
-  for (const [x, top, z, wide, deep, fan] of [[-40, 33, -34, 24, 30, 1.1], [52, 27, -26, 24, 26, 1], [-40, 27, -118, 22, 34, 1.05], [40, 25, -128, 20, 26, 0.95], [-58, 24, -200, 24, 40, 1.2], [58, 31, 40, 26, 34, 1.1], [-58, 38, 60, 0, 0, 0]]) {
-    if (!wide) continue;
-    const slab = boxAt(x, top, z, wide, 2.6, deep);
+  for (const deck of DECKS) {
+    const { x, top, z, wide, deep, fan } = deck;
+    const slab = boxAt(x, top, z, wide, THICK, deep);
     build("terrace", slab);
     for (const s of [-1, 1]) {
       trim("limestone", boxAt(x + s * (wide / 2 - 0.2), top + 1.15, z, 0.52, 0.12, deep + 0.12), boxAt(x, top + 1.15, z + s * (deep / 2 - 0.2), wide - 0.92, 0.12, 0.52));
@@ -301,7 +309,9 @@ function layOut() {
       for (let along = 2 - deep / 2; along < deep / 2; along += 3 + wear() * 5) mark(RUNOFF, x + (s * wide) / 2, top - 0.6, z + along, 1.6 + wear(), 2.6, (s * Math.PI) / 2);
       for (let along = 2 - wide / 2; along < wide / 2; along += 3 + wear() * 5) mark(RUNOFF, x + along, top - 0.6, z + (s * deep) / 2, 1.6 + wear(), 2.6, s < 0 ? Math.PI : 0);
     }
-    carry(slab);
+    if (deck.workshops) carryOnArches(tools, deck);
+    else carry(slab);
+    if (deck.braced) mend(tools, deck);
     put("solar-fan", { x: x * 1.04, y: top, z: z + deep * 0.22, turn: Math.atan2(-x, 120) * 0.6, scale: fan });
     // Trees that grow close together share one bed. Keep the trunks exactly where they stand.
     const beds: Box2[] = [];
@@ -365,14 +375,19 @@ function layOut() {
   main("hung-main", slung[0], slung[1], 0);
   hold(...slung.map((end) => end.clone().setY(19.25)));
   // Trusses take the power from the fans across to the next deck, from pier to pier.
-  for (const [ax, az, y, bx, bz] of [[-30.6, -34, 27, -12.6, -33.8], [12.6, -20.2, 21.4, 42.6, -26], [-31.6, -103.5, 21.4, -11.6, -102], [11.6, -102, 19.4, 32.6, -117.5]]) {
+  for (const [ax, az, y, bx, bz] of [[-30.6, -34, 27, -12.6, -33.8], [12.6, -20.2, 21.4, 40.5, -26], [-29.5, -102.8, 21.4, -11.6, -102], [11.6, -102, 19.4, 32.6, -117.5]]) {
     const [a, b] = [new Vector3(ax, y, az), new Vector3(bx, y, bz)];
     lineUp("beam-bay", a, b);
     lineUp("tray-bay", a.clone().setY(y + 1.8), b.clone().setY(y + 1.8));
     hold(a.clone().lerp(b, 0.05), a.clone().lerp(b, 0.95));
   }
+  // At the decks on arches a truss rests on brackets, and the tray climbs the face of the pier.
+  for (const [x, z, out] of [[40.2, -26, -1], [-29.2, -102.8, 1]]) {
+    trim("steel", boxAt(x + out * 0.1, 24.4, z, 0.24, 1.5, 0.5), boxAt(x + out * 0.08, 22.1, z, 0.16, 2.2, 1.7));
+    for (const side of [-0.55, 0.55]) build("steel", boxAt(x + out * 0.45, 21.7, z + side, 0.9, 0.35, 0.28), boxAt(x + out * 0.25, 21.35, z + side, 0.5, 0.5, 0.28));
+  }
   // The mains are looked after from walks on the piers.
-  for (const [x, y, z] of [[-24, 24, -133.15], [24, 27, -127.15], [32.6, 13, -116.6], [-31.6, 15, -102.6]]) {
+  for (const [x, y, z] of [[-24, 24, -133.15], [24, 27, -127.15], [32.6, 13, -116.6], [-30.8, 15, -101.2]]) {
     put("pier-walk", { x, y, z });
     light(x + 0.75, y + 2.3, z + 0.8, 9, AMBER, 0.7);
     mark(DANGER, x - 0.72, y + 1.5, z, 0.3, 0.27);
