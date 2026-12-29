@@ -21,7 +21,7 @@ Take the first prioritized item in open work that nobody works on. If it says to
 
 ## 3. Brief the builders
 
-- Run `~/.agents/skills/usage-budget/budget.ts` and give each builder the account of its provider with the most usage left.
+- Run `~/.agents/skills/usage-budget/budget.ts` and give each builder the account of its provider with the most usage left. Its `claude` is `claudeAgent`.
 - One brief per builder, each in its own worktree and branch, two or three at a time.
 - The builder commits its own work and pushes the branch. It makes the review material: a short clip with sound, the beside pictures and close stills, saved under `~/Movies/Blend/<date>-<subject>/`.
 
