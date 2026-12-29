@@ -17,7 +17,7 @@ Reports come before everything else, at every step below.
 
 ## 2. Choose the next piece
 
-In this order: waiting reports, the item in progress in open work, then its next items. For "raise the game towards its paintings", run `bun run capture --place all --out <folder>` and take the view with the widest gap between game and painting. The step is done when one piece is named, with the functions and files it touches.
+In this order: waiting reports, the item in progress in open work, then its next items. The step is done when one piece is named, with the functions and files it touches.
 
 ## 3. Brief the builders
 
@@ -42,7 +42,7 @@ The step is done when the run succeeds, or when the push started none.
 ## 6. Clean up
 
 - List each merged change that may cost frame time or changed the scenery under "Waiting for timing and a bake" in open work. Nobody times or bakes before [it is time](../../../concepts/performance.md#when-to-time-and-bake).
-- Update open work: remove what is done, note the next widest gaps and log your choices.
+- Update open work: remove what is done and log your choices.
 - Move captures worth keeping from `/tmp` and scratch folders into `~/Movies/Blend/<date>-<subject>/`. Never overwrite a file there.
 - Remove the builder's worktree after looking for ignored files worth keeping, and keep its branch.
 - Tell Geir what was published, with links to the clips, and what you chose on your own.

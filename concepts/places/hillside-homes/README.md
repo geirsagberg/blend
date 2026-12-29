@@ -1,7 +1,7 @@
 # Hillside homes
 
 The homes stand in the hill from x 111, between z −18 and −172, with the stair and the washing line around (154, 17, −38).
-The hill keeps the slope of the ordinary one. Its ridge dips behind the homes, so the woods show over the roofs as in the painting.
+The hill keeps the slope of the ordinary one. Its ridge dips behind the homes, so the woods show over the roofs.
 A gully runs up between the homes at z −61: a court with a pool, terraces with a channel of water and a stair beside it, and a lookout on the ridge at (196, 35.5, −61).
 The homes by the stair are built one by one. Those further along are put together from nine fronts, each with its own width, turn, roof and garden.
 
@@ -16,8 +16,6 @@ The homes by the stair are built one by one. Those further along are put togethe
 
 - [Across the roofs](wide.webp) from (140.4, 16.8, −28.6), yaw −0.39, pitch −0.12.
 - [Top landing](eye.webp) from (153.6, 17.4, −35.8), yaw −0.32, pitch −0.14.
-
-The paintings match the game's layout from these spots.
 
 ## Build in metres
 

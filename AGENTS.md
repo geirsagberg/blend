@@ -2,7 +2,7 @@
 
 [README.md](README.md) holds the game's direction. Read it before changing movement, art or sound.
 
-[The art bible](concepts/art-bible.md) decides how Blend looks. Before making art, models or shaders, open the paintings of [the place you work on](concepts/places/README.md) as images. Afterwards, compare the game with the painting from the same spot.
+[The art bible](concepts/art-bible.md) says what Blend should feel like and what each kind of picture is for. Before making art, models or shaders, open the pictures of [the place you work on](concepts/places/README.md).
 
 [The art generation guide](concepts/art-generation.md) says which Leonardo.Ai model to use and how to prompt it. Read it before generating concept art.
 
@@ -27,7 +27,7 @@ Use Leonardo MCP for image generation when available. Otherwise, use the built-i
 
 Prioritize gameplay mechanics and visuals over audio.
 
-- **Logic and detail come before matching a painting.** Everything Pim can reach should feel detailed, authentic and thought through. Ask what each thing is for, who uses it and what holds it up. The paintings decide the style.
+- **Logic and detail.** Everything Pim can reach should feel detailed, authentic and thought through. Ask what each thing is for, who uses it and what holds it up.
 - **Raise the floor.** When improving how the game looks, take Geir’s reports from the game first, then the rows he has prioritized in [the quality table](concepts/quality.md), then the worst flaw you can find, everywhere it occurs. Leave closed rows alone. Update the row afterwards.
 - **It stays quick.** Every view draws in under 16 ms. [When to time and bake](concepts/performance.md#when-to-time-and-bake) says who checks it and when.
 - **Movement comes first.** Carry momentum between running, swinging and landing. Player input always wins over an animation, and the camera never turns on its own.

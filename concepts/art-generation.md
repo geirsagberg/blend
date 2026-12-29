@@ -2,12 +2,9 @@
 
 How to choose Leonardo.Ai image and video models when making concept art, textures, turnarounds, or animation and modeling references for Blend. Read [the art bible](art-bible.md) first for what the paintings must look like.
 
-## Concept paintings and references
+## Concept art and references
 
-A place has two kinds of picture.
-
-- **Concept paintings** set the look and feeling of a place: the thing you remember, its light and its mood. They need not match the game's layout, and are judged on style. Repaint one when the city has moved on from it or a better model can raise its quality, and keep its light and mood.
-- **References** are painted over the game from one of its views. They match the layout and show the materials, wear and objects to build. Paint one only when a view needs a concrete target, and paint it again when the geometry changes. Keep them in a `reference/` folder of the place, next to the concept paintings.
+[The art bible](art-bible.md#pictures) says what each kind of picture is for. Repaint concept art when the city has moved on from it or a better model can raise its quality, and keep its light and mood. Paint a reference again when the geometry changes, and keep it in a `reference/` folder of the place.
 
 No painting keeps the rough grain that GPT Image lays evenly over everything. Repaint one that has it, as in [Repainting a scene whose layout is right](#repainting-a-scene-whose-layout-is-right). Wear belongs only where rain, feet and hands leave it.
 

@@ -4,9 +4,7 @@ What is in progress and what comes next. Check Git and the running threads befor
 
 ## In progress
 
-- **Raise the game towards its paintings**, the widest gap first, with Geir's sign-off on each place. Choose it from a sheet of every view beside its concept painting. When a view needs a concrete target, [paint a reference](art-generation.md#painting-a-reference-from-the-game) from its gray capture. `bun run capture --place all` makes the pictures, and `--gray` the gray model. The First Deck's theater and Wash Steps' hall are done. From the drop below the leap, only the wing curtain and the sandbag on the stage are in. Geir didn't like the thinned steam, so the rest of `t3/the-drop-below-the-leap-towards-its` stays unmerged: the steam, the light below the stage, the houses' new ends and roofs, and the turned view.
-
-  Geir wants to talk about which paintings to follow literally before more of this work. The weir from the pier was turned down as well: its builder added a mooring pier with bollards that nobody asked for, because the painting shows one, and its white foam doesn't look good. The branch `t3/the-weir-from-the-pier-towards-its` stays unmerged.
+- **Raise the game towards its concept art**, one view at a time. Geir chooses the view. [Paint a reference](art-generation.md#painting-a-reference-from-the-game) over its gray capture, and Geir approves or adjusts it before a builder builds towards it. The First Deck's theater and Wash Steps' hall are done. Turned down: the weir from the pier, whose builder added a pier with bollards and white foam (`t3/the-weir-from-the-pier-towards-its`), and the thinned steam below the leap (`t3/the-drop-below-the-leap-towards-its`, of which only the wing curtain and the sandbag are in).
 
 - **Halve the load time** (Geir, 29 December 2026). Neon works on it on its own branch, without a noticeable loss of quality.
 
@@ -26,7 +24,7 @@ Geir's reports from the game always come first.
 
 - **The harbor's waves** (report `2026-12-29-09-57-11`) play from the recording Geir approved, in [`shore.ts`](../game/sound/shore.ts). Geir still has to judge its level against the city and how far it leans to the side, in the harbor: `LEVEL` in `shore.ts` and the lean of 0.25 in `sound.ts`.
 
-1. **Wash Steps' washing area doesn't match the geometry of its painting at all** (Geir, 29 December 2026). A fix of its own, after the talk about following paintings literally.
+1. **Wash Steps' washing area doesn't match the geometry of its painting at all** (Geir, 29 December 2026). Geir decides how before anyone builds.
 2. **No rough grain in any painting.** Every painting [the places](places/README.md) follow has been repainted with Seedream 5.5, and [the comparison](https://geirsagberg.github.io/blend/compare/) shows each one beside its original. Geir goes through the other studies one at a time, and only those he points out are repainted.
 
 Then the worst flaw in [the quality table](quality.md), everywhere it occurs.
@@ -53,7 +51,6 @@ Choices the lead made without Geir: one line each, with the reason and the commi
 - The lift lanterns went out without a visible filler cap. Astra rated it low, and the place notes say who refills them (306c5c9).
 - The Lift Court has a reference from the `lifts` view only. The second view captured from inside the court had Pim's arms in it, so the builder works from one painting (47495e6).
 - To give every hill home steps that reach walkable ground, 24 homes stand up to 4.5 m to the side of where they were, and 16 up to 0.47 m higher (500068a).
-- The theater's `stage` view keeps its camera on the first rows, so its planters don't show as in the painting. Moving it would only change the picture, not the play (f4b5d34).
 
 ## Good to know
 

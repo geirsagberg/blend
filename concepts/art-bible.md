@@ -1,7 +1,5 @@
 # Art bible
 
-This page says how Blend should look. It decides when a painting, a model or a shader disagrees with it. The paintings that [Places](places/README.md) lists for each place are the visual authority there, and no single painting stands for the whole city. For what belongs to no single place, follow the [core paintings](core/README.md) and [What the paintings settle](#what-the-paintings-settle). Everything else in `concepts` is exploration.
-
 **In one line:** a real city, built by engineers and worn by weather, seen in the light of a very good painting.
 
 ## Light
@@ -48,34 +46,19 @@ Places come first. People are silhouettes in windows, a few figures going about 
 
 Hands are what Geir notices first. Check every finger before showing a picture, the ring and little finger above all. Build a hand from the [CC0 Human Base Meshes](https://download.blender.org/demo/asset-bundles/human-base-meshes/), not from shapes in a script.
 
-## The picture
+## Pictures
 
-The game looks realistic. Don’t lay a painted or drawn filter over it, and don’t invent a style: match an approved painting. Leave out ghibli-like faces, repeated expressions and structures that couldn’t stand.
+Walking through a place should feel like being inside its concept art: its mood, its light and the one thing you remember. A painting is one chosen frame. The game is seen from everywhere, so it keeps that promise in its own geometry and play, not by copying the frame.
 
-## Core scenes
+- **References** are painted over the game from one of its views, in its own layout. A reference Geir has approved is the target for building that view.
+- **Concept art** gives a place its mood, style and feeling. What stands where in it, and what it shows, is not a plan to copy. [Places](places/README.md) lists each place's concept art, and [the core paintings](core/README.md) are concept art for the city as a whole.
+- **Studies** are exploration. Take from one only what this table names.
 
-Four scenes define the look. Each has a fixed place, time and view, so different ways of making it can be compared.
-
-| Scene | What it shows |
+| Study | Take from it |
 | --- | --- |
-| **[Solar](core/painted/solar.webp)** | Late afternoon on a rooftop terrace, at eye height. Worn concrete paving, a low wall to vault and planters of citrus. A solar fan stands on its mast to the left. A viaduct crosses ahead with a red train. Stepped housing climbs the estuary side on the right. The far shore is hazy. |
-| **[Between](core/painted/between.webp)** | Dusk, from a few meters out from the terrace edge. A garden above on piers, bathhouses in the vaults beneath, ceramic mains running down between them. A viaduct springs from the terrace on the right. Steam from two vents catches the last sun. |
-| **[Steam](core/painted/steam.webp)** | A street in the lower city at night, in the rain, from a walkway 6 m up. Brick and steel buildings with lit windows on both sides and a main running along one of them. Covered stalls below, the viaduct overhead and wet paving. A well far down the street lets in a shaft of pale light. |
-| **[Swing](core/painted/swing.webp)** | First person, in the storm of [Crosswind](studies/crosswind.webp). Pom holds the line, low on the right, and leaves the landing in clear view. The red train passes on the left, close enough to see silhouettes in the windows. The line meets a girder that belongs to a crane or a bridge. |
+| [Crosswind](studies/crosswind.webp) | Pom’s design and glance, the near miss, the storm light |
+| [Rainbow estate](rainbow-estate.webp) | Concrete, planting, wear, city light |
+| [Pressure](studies/pressure.webp) | Scale, darkness, one color of light |
+| [Dawn](dawn.webp) | Restraint and distance |
 
-The [core paintings](core/README.md) show these four and six more scenes with structures that hold up. Where one of them repeats a study, build from the core painting. [Pressure](studies/pressure.webp) is the exception: the fan works keep its grand scale.
-
-## Places
-
-[Places](places/README.md) maps the city: where each place lies, what makes it itself and which paintings to open before working on it.
-
-## What the paintings settle
-
-| Painting | Take from it | Leave |
-| --- | --- | --- |
-| [Crosswind](studies/crosswind.webp) | Pom’s design and glance, the near miss, the storm light | The glove’s height in frame. Keep it lower in play to clear the landing. |
-| [Rainbow estate](rainbow-estate.webp) | Concrete, planting, wear, city light | The rainbow and the crowd |
-| [Pressure](studies/pressure.webp) | Scale, darkness, one color of light | A catwalk fixed to a turning blade |
-| [Dawn](dawn.webp) | Restraint and distance | The flat sun disc |
-
-The other studies are set aside.
+The game looks realistic, with no painted or drawn filter over it. Leave out ghibli-like faces, repeated expressions and structures that couldn’t stand.

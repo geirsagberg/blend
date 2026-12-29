@@ -78,7 +78,7 @@ Three options were blocked out and painted: a backstage quarter, a lido and a mi
 
 ## Views
 
-The views in the game's `firstDeck` place, in the afternoon. The first four and `lifts` are close to where their paintings are made from:
+The views in the game's `firstDeck` place, in the afternoon:
 
 | View | Stand | Looking |
 | --- | --- | --- |
