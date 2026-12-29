@@ -4,8 +4,9 @@ import { type Leg, follow } from "../../capture/tours/legs";
 import type { Player } from "../../movement/player";
 import { GROUND } from "../../world/level";
 import { GIRDER, TOWER, WALKWAY } from "./court";
-import { DECK } from "./kit";
+import { CROWN, DECK } from "./kit";
 import { RING, RINGS, WELL } from "./middle";
+import { BATTENS, EDGE } from "./theater";
 
 type Spot = [number, number, number];
 const past = ({ position }: Player, [x, , z]: Spot, near: number) => Math.hypot(position.x - x, position.z - z) < near;
@@ -47,4 +48,23 @@ export const firstDeckTour: Tour = {
     ...run([[6, DECK, -2.2], [8.8, DECK, -3.6], [10.2, DECK, -6.6], [10.8, DECK, -9.5], [11.2, DECK, -14], [9.8, DECK, -20], [4, DECK, -25], [-4, DECK, -24.2]]),
     ...upTheTower, ...downTheWell,
   ], 0, 0),
+};
+
+/** The batten that hangs over the middle of the stage. */
+const BATTEN: Spot = [0, BATTENS[1].y, BATTENS[1].z];
+/** Down the seating and up onto the stage, a swing from a batten out over the edge, and one more from the main down into the steam. */
+export const theaterTour: Tour = {
+  start: [0, CROWN, -46], length: 9,
+  createBot: () => follow([
+    { look: [0, 38, -80], until: (p) => p.position.z < -77.4 },
+    { look: [0, 40, -90], jump: true, until: (p) => p.position.z < -78.6 },
+    { look: [0, 41, -95], until: (p) => p.grounded && p.position.z < -83 },
+    { look: BATTEN, jump: true, until: (_, since) => since > 0.25 },
+    { look: BATTEN, hook: true, until: (p) => !!p.rope },
+    { look: [0, 41, -140], hook: true, until: (p) => p.position.z < BATTEN[2] - 3 && p.velocity.y > 0 },
+    { look: [0, 37, -131], until: (p) => p.position.z < EDGE - 4 && p.target?.point.z === -131 && p.velocity.y < -12 },
+    { look: [0, 37, -131], hook: true, until: (p) => !!p.rope },
+    { look: [0, 20, -190], hook: true, until: (p) => p.position.z < -140 && p.velocity.y > 0 },
+    { look: [0, 13, -190], until: () => false },
+  ], 0, -0.2),
 };

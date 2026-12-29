@@ -16,7 +16,7 @@ const SAMPLE_RATE = 48000;
 /** What rings when rain hits it, and how far off that is heard. */
 const METAL = new Set(["train", "steel", "steel_stair", "zinc", "grating", "corrugated", "deck_steel", "girder", "iron"]);
 const RINGS = 9;
-const WOOD = new Set(["plank", "pine_board", "harbor_timber", "wood", "stall_wood", "deck_green"]);
+const WOOD = new Set(["plank", "pine_board", "harbor_timber", "wood", "stall_wood", "deck_green", "stage_boards"]);
 const UP = new Vector3(0, 1, 0);
 const ear = new Vector3();
 const aside = new Vector3();

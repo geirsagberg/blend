@@ -1,50 +1,29 @@
-// The First Deck, where the run starts. Here are the Lift Court inland, the theater at the seaward end and what holds them up. `lane.ts` and `court.ts` hold what lies between, on the piers in `middle.ts`.
-import { Matrix4, type Vector3 } from "three";
+// The First Deck, where the run starts. Here is the Lift Court inland and what holds it up. `lane.ts` and `court.ts` hold what lies seaward of it, on the piers in `middle.ts`, and `theater.ts` the end of the deck.
+import { Matrix4 } from "three";
 import type { Tools } from "../../world/city";
 import { type Box, GROUND } from "../../world/level";
-import { ladders } from "../../world/ladders";
-import { AMBER, DANGER, PALE, RUNOFF, SEVEN, boxAt } from "../../world/place";
+import { boxAt } from "../../world/place";
 import { surfaces } from "./surfaces";
-import { part } from "../../world/shapes";
+import { part, railing, solid } from "../../world/shapes";
 import type { Place } from "../place";
 import { layCourt } from "./court";
-import { CROWN, DECK, ROOMS, at, bar, createKit, slab } from "./kit";
+import { CROWN, DECK, ROOMS, at, createKit, slab } from "./kit";
 import { layLane } from "./lane";
 import { layMiddle, route as middle } from "./middle";
+import { STAGE, layTheater, route as theater } from "./theater";
 
-const STAGE = 38, ORCHESTRA = 35;
-const ROWS = 14, RISE = (CROWN - ORCHESTRA) / ROWS;
-/** The seaward edge of the crown, where the first row begins. */
-const SEATS = -59;
-const [FRONT, EDGE] = [-80, -104.5];
-/** The gap in the rail at the edge of the stage. */
-const OPENING = 4;
-const GRIDIRON = 58;
-/** The legs of the fly tower: x to both sides, and z. */
-const LEG = { x: 11, z: [-84, -102], wide: 1.5 };
 /** The lifts, by z. The first cage is on its way up and the other waits in the yard. */
 const LIFTS = [{ z: 46, floor: 39.2 }, { z: 62, floor: GROUND + 0.35 }];
 /** The frame that both the cage and its counterweight run in, outside the edge of the court. */
 const SHAFT = { x0: -31.7, x1: -28.3, half: 1.8, head: 54 };
 /** The court keeps clear of the railway, which curves past its inland corner. */
 const COURT = [[-28, -6.5, 36, 72], [-6.5, 0, 36, 64]];
-/** The two stair aisles through the seating, and the steps from the orchestra to the stage. */
-const AISLES = [-4.5, 4.5];
-const STEPS = { x: 9, wide: 1.8, count: 16, run: 0.3 };
 
 /** Everything Pim runs on here. */
 const route: Box[] = [
   ...middle,
   ...COURT.map(([x0, x1, z0, z1]) => slab(x0, x1, z0, z1, DECK, 1)),
-  ...Array.from({ length: ROWS }, (_, i) => slab(-13, 13, SEATS - i - 1, SEATS - i, CROWN - i * RISE, 1.2)),
-  // Half a step between the rows makes a stair of each aisle.
-  ...Array.from({ length: ROWS }, (_, i) => AISLES.map((x) => slab(x - 0.7, x + 0.7, SEATS - i - 1.5, SEATS - i - 1, CROWN - (i + 0.5) * RISE, RISE / 2, "concrete_dark"))).flat(),
-  slab(-10, 10, FRONT, SEATS - ROWS, ORCHESTRA, 1.6),
-  slab(-12, 12, EDGE, FRONT, STAGE, 1.6),
-  ...Array.from({ length: STEPS.count }, (_, i) => [-1, 1].map((s) => {
-    const rise = ((STAGE - ORCHESTRA) * (i + 1)) / STEPS.count, z = FRONT + (STEPS.count - i) * STEPS.run;
-    return slab(s * STEPS.x - STEPS.wide / 2, s * STEPS.x + STEPS.wide / 2, z - STEPS.run, z, ORCHESTRA + rise, rise);
-  })).flat(),
+  ...theater,
 ];
 
 /** Houses of the lower city that stand clear of the piers: x, z, width, depth and storeys. */
@@ -52,9 +31,9 @@ const TOWN = [[-1.1, -58.1, 12, 18, 6], [-29.6, -31.8, 24, 12, 6], [-19.3, 16.5,
   .map(([x, z, wide, deep, storeys]) => boxAt(x, GROUND + 3.2 * storeys + 0.8, z, wide, 60, deep));
 
 function layOut(tools: Tools) {
-  const { build, trim, solid, blocks, gather, hold } = tools;
+  const { build, trim, blocks, gather, hold } = tools;
   const kit = createKit(tools);
-  const { steel, rope, rail, pier, arches, rooms, lattice } = kit;
+  const { steel, rope, rail, pier, arches, rooms } = kit;
   for (const box of route) trim(box.surface, box);
   blocks.push(...TOWN);
   layMiddle(tools, kit);
@@ -165,137 +144,11 @@ function layOut(tools: Tools) {
   rail(at(-38, yard, 40), at(-38, yard, 64.2));
   for (const [x, z, size] of [[-34.6, 54, 1.2], [-34.4, 55.4, 1], [-35.7, 54.4, 0.9], [-34.5, 42.3, 1.2]]) build("concrete", boxAt(x, yard + size, z, size, size, size));
 
-  // ---------------------------------------------------------------- the seating and the orchestra
-  /** The underside of the steps at a spot along them, where the raking beams touch every one. */
-  const soffit = (z: number) => CROWN - 1.2 - (SEATS - z) * RISE;
-  /** The piers on both sides, from the crown to the edge of the stage: z, width and the deck over them. Those of the fly tower are the last two. */
-  const LANDWARD = -61, FOOT = SEATS - ROWS, HALL = STAGE - 1.6, PIT = ORCHESTRA - 1.6;
-  const SIDE = 9.5, TOWER = 5;
-  const LINE = [[LANDWARD, 4, soffit(LANDWARD - 2)], [FOOT, 4, PIT], [LEG.z[0], TOWER, HALL], [LEG.z[1], TOWER, HALL]];
-  LINE.forEach(([z, wide, top], i) => {
-    const inner = SIDE - wide / 2;
-    // The arches go up into the slab they carry, so that no gap shows under the steps. The first is thin because the steps slope over it, and those under the tower leave room for the mains.
-    const thick = [1.6, 4, 1.6, 3.6][i];
-    const [under, head] = i ? [top, i === 1 ? PIT + 0.8 : HALL] : [soffit(z - 0.8), soffit(z - 0.8) + 0.9];
-    for (const s of [-1, 1]) pier(s * SIDE, z, wide, top);
-    arches({ axis: "x", line: z, thick }, -inner, inner, under, () => head);
-    if (!i) return;
-    build("concrete", slab(-inner, inner, z - 0.7, z + 0.7, ROOMS - 0.9, 1.4));
-    const [before, wider, over] = LINE[i - 1];
-    for (const s of [-1, 1]) {
-      const under = i === 1 ? soffit(z + wide / 2) : Math.min(over, top);
-      arches({ axis: "z", line: s * SIDE, thick: 4 }, z + wide / 2, before - wider / 2, under, i === 1 ? (along) => soffit(along) + 0.9 : undefined);
-    }
-  });
-  // The steps rest on the piers they pass over, and on raking beams from one wall to the next.
-  for (const i of [0, 1, 2, 3, 12, 13]) {
-    const foot = i < 4 ? soffit(LANDWARD - 2) : PIT, z = SEATS - i;
-    for (const s of [-1, 1]) build("boards", slab(s * SIDE - 2, s * SIDE + 2, z - 1, z, CROWN - i * RISE - 1.1, CROWN - i * RISE - 1.1 - foot));
-  }
-  for (const x of [-5, 0, 5]) {
-    const [a, b] = [LANDWARD, FOOT].map((z) => at(x, soffit(z) - 0.65, z));
-    build("concrete", bar("concrete", a, b, 0.9, 1.3 * Math.cos(Math.atan(RISE))));
-  }
-  for (const x of [-3.2, 3.2]) build("concrete", slab(x - 0.4, x + 0.4, LEG.z[0], FOOT, PIT, 1.4));
-  // The rooms start under the orchestra. Under the seating the arches are open, so that the steps show from the street.
-  const ends = (z: number) => [-5, -1.7, 1.7, 5].map((x): [number, number] => [x, z]);
-  rooms(-9.2, 9.2, LEG.z[0], FOOT - 1.2, PIT, [...[-9.2, 9.2].map((x): [number, number] => [x, -78.2]), ...ends(FOOT - 1.2)]);
-
-  for (const s of [-1, 1]) {
-    rail(at(s * 12.9, CROWN, SEATS), at(s * 12.9, ORCHESTRA + RISE, SEATS - ROWS));
-    rail(at(s < 0 ? -12.9 : 7.5, CROWN, SEATS - 0.1), at(s < 0 ? -9.5 : 12.9, CROWN, SEATS - 0.1));
-    rail(at(s * 12.9, ORCHESTRA + RISE, SEATS - ROWS + 0.1), at(s * 10, ORCHESTRA + RISE, SEATS - ROWS + 0.1));
-    rail(at(s * 9.95, ORCHESTRA, SEATS - ROWS), at(s * 9.95, ORCHESTRA, FRONT + STEPS.count * STEPS.run));
-    // The rail along the steps goes on across the front corner of the stage.
-    rail(at(s * 9.95, ORCHESTRA, FRONT + STEPS.count * STEPS.run), at(s * 9.95, STAGE, FRONT));
-    rail(at(s * 9.95, STAGE, FRONT - 0.05), at(s * 11.95, STAGE, FRONT - 0.05));
-  }
-  for (const x of AISLES) for (const i of [1, 6, 11]) rail(at(x - 0.75, CROWN - i * RISE, SEATS - i - 0.5), at(x - 0.75, CROWN - (i + 2) * RISE, SEATS - i - 2.5));
-
-  // ---------------------------------------------------------------- the stage
-  build("concrete", slab(-12, 12, FRONT - 0.5, FRONT, STAGE - 1.6, 3));
-  // The slot for raising drops stays shut while nobody uses it: it lies across the way to the leap.
-  trim("steel", slab(-7, 7, -95.35, -94.85, STAGE + 0.01, 0.05));
-  trim("steel", slab(-OPENING / 2, OPENING / 2, EDGE - 0.06, EDGE + 0.2, STAGE + 0.02, 0.2));
-  for (const s of [-1, 1]) {
-    rail(at((s * OPENING) / 2, STAGE, EDGE + 0.1), at(s * 11.95, STAGE, EDGE + 0.1));
-    rail(at(s * 11.95, STAGE, EDGE + 0.1), at(s * 11.95, STAGE, FRONT));
-  }
-
-  // The scene dock fills the arcade under the stage.
-  const DOCK = EDGE + 2.2;
-  rooms(-9.2, 9.2, DOCK, LEG.z[0], HALL, [...[-9.2, 9.2].flatMap((x) => [-97.4, -94.4, -91.4, -88.4].map((z): [number, number] => [x, z])), ...ends(DOCK)]);
-
-  // A main runs from pier to pier under the dock. Whoever looks after it stands on a walk where it comes down.
-  const MAIN = [at(6.38, 19.85, -97.4), at(6.38, 19.85, -87.8)];
-  tools.main("hung-main", MAIN[0], MAIN[1], Math.PI);
-  hold(...MAIN.map((end) => end.clone().setY(21.35)));
-  const [bay, walk, face] = [8.77, 17.6, LEG.z[1] + TOWER / 2];
-  tools.put("service-bay", { x: bay, y: walk, z: face });
-  tools.light(bay + 1.35, walk + 2.7, face + 1.1, 15, AMBER, 1.9);
-  tools.light(bay - 1.5, 21.9, face + 2.4, 11, PALE, 0.9);
-  tools.mark(SEVEN, bay + 1.1, walk - 2.7, face, 1.2, 1.1);
-  tools.mark(RUNOFF, bay - 0.9, walk - 1.8, face, 1.5, 3);
-  tools.mark(DANGER, bay - 0.62, walk + 1.25, face, 0.26, 0.24);
-
-  // ---------------------------------------------------------------- the fly tower
-  const [NEAR, FAR] = LEG.z, half = LEG.wide / 2 - 0.12, DEPTH = 1.8;
-  for (const x of [-LEG.x, LEG.x]) for (const z of LEG.z) {
-    solid.push(boxAt(x, GRIDIRON, z, LEG.wide, GRIDIRON - STAGE, LEG.wide, "steel"));
-    const posts = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sz]) => [at(x + sx * half, STAGE, z + sz * half), at(x + sx * half, GRIDIRON, z + sz * half)]);
-    posts.forEach((post, i) => {
-      trim("steel", bar("steel", post[0], post[1], 0.24));
-      lattice(post, posts[(i + 1) % 4], 9, 0.1);
-    });
-    trim("steel", boxAt(x, STAGE + 0.5, z, LEG.wide + 0.1, 0.5, LEG.wide + 0.1));
-  }
-  /** A truss as deep as `DEPTH` under the level of the gridiron. */
-  const truss = (a: Vector3, b: Vector3, bays: number) => {
-    const low = [a, b].map((p) => p.clone().setY(p.y - DEPTH));
-    steel(a, b, 0.24);
-    steel(low[0], low[1], 0.24);
-    lattice(low, [a, b], bays, 0.12);
-  };
-  const LEVEL = GRIDIRON - 0.12;
-  for (const z of LEG.z) for (const s of [-1, 1]) truss(at(-LEG.x, LEVEL, z + s * half), at(LEG.x, LEVEL, z + s * half), 12);
-  for (const x of [-LEG.x, LEG.x]) for (const s of [-1, 1]) truss(at(x + s * half, LEVEL, FAR), at(x + s * half, LEVEL, NEAR), 10);
-  for (let i = 1; i < 6; i++) steel(at(-LEG.x, LEVEL, NEAR - i * 3), at(LEG.x, LEVEL, NEAR - i * 3), 0.2, 0.3);
-  // The slats that the ropes run between, with a catwalk over them.
-  for (let i = 0; i < 9; i++) steel(at(-8 + i * 2, LEVEL + 0.2, FAR), at(-8 + i * 2, LEVEL + 0.2, NEAR), 0.12);
-  const over = GRIDIRON + 0.17, end = LEG.x + 0.55, top = NEAR + LEG.wide / 2;
-  build("grating", slab(-end, end, -93.6, -92.4, over, 0.12), slab(-end, -end + 1.1, -92.4, top, over, 0.12));
-  rail(at(-end, over, -93.55), at(end, over, -93.55));
-  rail(at(end, over, -93.55), at(end, over, -92.45));
-  rail(at(end, over, -92.45), at(-end + 1.1, over, -92.45));
-  rail(at(-end + 1.1, over, -92.45), at(-end + 1.1, over, top));
-  rail(at(-end, over, -93.55), at(-end, over, top));
-  // A ladder on the inland leg takes the crew up there from the stage.
-  const spacing = 0.3, rungCount = Math.floor((over - STAGE) / spacing), foot = at(-LEG.x, STAGE + 0.3, top + 0.16);
-  for (const s of [-1, 1]) {
-    trim("deck_steel", bar("deck_steel", at(foot.x + s * 0.27, STAGE, foot.z), at(foot.x + s * 0.27, over + 1, foot.z), 0.06));
-    for (let y = STAGE + 1.5; y < GRIDIRON; y += 3) trim("deck_steel", boxAt(foot.x + s * 0.27, y, foot.z - 0.1, 0.05, 0.05, 0.2));
-  }
-  for (let i = 0; i < rungCount; i++) trim("deck_steel", boxAt(foot.x, foot.y + i * spacing + 0.02, foot.z, 0.54, 0.035, 0.035));
-  ladders.push({ foot, out: at(0, 0, 1), lean: 0, spacing, rungCount, land: at(foot.x, over, top - 0.5), crest: over + 0.1 });
-  for (const z of LEG.z) hold(at(-9.5, GRIDIRON - DEPTH - 0.2, z), at(9.5, GRIDIRON - DEPTH - 0.2, z));
-  for (const x of [-LEG.x, LEG.x]) hold(at(x, GRIDIRON - DEPTH - 0.2, FAR + 1.5), at(x, GRIDIRON - DEPTH - 0.2, NEAR - 1.5));
-
-  // Battens hang from the gridiron on ropes, some with a painted drop furled along them. A sandbag at the side balances each.
-  for (const [z, y, furled] of [[-87, 52.5, 0], [-90, 50, 1], [-96, 51.5, 1], [-99, 49.5, 0]]) {
-    steel(at(-8.5, y, z), at(8.5, y, z), 0.1);
-    hold(at(-8, y, z), at(8, y, z));
-    if (furled) build("concrete", bar("concrete", at(-7.5, y - 0.35, z), at(7.5, y - 0.35, z), 0.55));
-    for (const x of [-8, -4, 0, 4, 8]) rope(at(x, y, z), at(x, GRIDIRON, z));
-    const bag = STAGE + 3 + (56 - y);
-    rope(at(9.2, bag, z), at(9.2, GRIDIRON, z));
-    build("concrete", boxAt(9.2, bag, z, 0.45, 0.75, 0.45));
-  }
+  layTheater(tools, kit);
 
   // People, to tell how large it all is.
   gather(-14, DECK, 45);
   gather(-35, yard, 48);
-  gather(-4.5, ORCHESTRA, -76.5);
-  gather(6.5, STAGE, -90);
 }
 
 export const firstDeck: Place = {
@@ -318,6 +171,9 @@ export const firstDeck: Place = {
   shapes: {
     "rope-coil": [part("rope", 0, 0.26, 0, 1.3, 0.52, 1.3)],
     "rope-coil-low": [part("rope", 0, 0.16, 0, 1, 0.32, 1)],
+    "first-deck-sandbag": [solid("linen", -0.22, 0.22, 0, 0.6, -0.2, 0.2)],
+    "first-deck-curtain": [solid("linen", 0, 1.45, 0, 2.4, -0.25, 0.25), solid("linen", 0, 1, 2.4, 5, -0.25, 0.25)],
+    "first-deck-handrail": [railing("steel", [0, 0, 0], [0, -6 / 7, 2], 0.92)],
     "rope-spool": [part("wood", 0, 0.39, 0, 0.9, 0.78, 0.9)],
   },
   layOut,
