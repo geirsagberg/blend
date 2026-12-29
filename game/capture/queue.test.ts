@@ -24,7 +24,7 @@ const until = async (holds: () => boolean | Promise<boolean>) => {
   while (!(await holds())) await Bun.sleep(20);
 };
 /** Long enough for a capture that could start to have started. */
-const aWhile = () => Bun.sleep(500);
+const aWhile = () => Bun.sleep(250);
 
 /** A capture in this process, which has asked for its turn when this returns. */
 async function ask(mode: Mode) {

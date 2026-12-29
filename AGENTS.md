@@ -16,7 +16,7 @@ Use Leonardo MCP for image generation when available. Otherwise, use the built-i
 
 - Commit to `main` and push. Every push publishes the game to GitHub Pages, and agents may do that.
 - End commit messages with the model and reasoning level that made the change: `Model: Opus 5.6, high`. So that the label is right, whoever makes a change commits it. A builder commits its own work, and the lead only merges it.
-- Run `bun run check` before a push: types and all tests. A failure there stops the publishing.
+- Run `bun run check` before a push: types and all tests except the sweeps. A failure there stops the publishing. The sweeps, in `*.sweep.test.ts`, walk the whole city. Run `bun run sweeps` as well when a change touches what Pim can stand on, climb or touch, or how Pim moves.
 - Astra 6.3 reviews changes to movement, picture and sound before that push. If Astra is unavailable, a fresh Neon (Gemini 4) does the review instead. Give the reviewer a captured clip with audio, not only stills. Other changes go straight out.
 - Consult Neon (Gemini 4) freely on performance work. It is good at finding where a frame spends its time.
 - Build a new place on its own branch and merge it with `--no-ff`, so one revert takes it out again.
