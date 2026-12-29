@@ -37,10 +37,10 @@ The route starts on the First Deck, high above the steam. Run down the lane and 
 
 ### Reports
 
-T slows the game to a half and then a quarter, to catch what is over in a blink. Pause with P, circle what is wrong, press R and type a line. Enter sends the report. Shift+Enter puts it in a batch, which goes out with the next report that is sent, or with B. `bun run play` keeps the report in `reports/` and prints its folder. If `.env.local` sets `REPORT_WEBHOOK`, it also posts the folder's name there, to wake an agent. The game says “Sent” once an agent has been told, and “Saved” otherwise. Agents move the reports they pick up to `reports/seen/`, and only the first report to wait is posted. The address is a secret. The public page downloads the same files instead.
+T slows the game to a half and then a quarter, to catch what is over in a blink. Pause with P, circle what is wrong, press R and type a line. Enter sends the report. Shift+Enter puts it in a batch, which goes out with the next report that is sent, or with B. `bun run play` keeps the report in the main checkout's `reports/`, also when it runs from a worktree, and prints its folder. If the main checkout's `.env.local` sets `REPORT_WEBHOOK`, it also posts the folder's name there, to wake an agent. The game says “Sent” once an agent has been told, and “Saved” otherwise. Agents move the reports they pick up to `reports/seen/`, and only the first report to wait is posted. The address is a secret. The public page downloads the same files instead.
 
 - `picture.png` is the picture with the drawing on it.
-- `report.json` says where Pim is, and which material, solid box and models are behind each stroke. `again` is the command that takes the picture again.
+- `report.json` says where Pim is, and which material, solid box and models are behind each stroke. `again` is the command that takes the picture again. `code` names the branch and commit the game ran, so a report from a worktree is replayed on its own code.
 - `pace` in `report.json` lists the slowest pictures of the last thirty seconds, with where Pim stood, and `cost` is a [profile](#frame-costs) of the paused picture on the player’s own machine.
 - `replay.json` holds the last thirty seconds of input. `bun run replay reports/<report>` plays them again step for step, and `replay` in [`replay.ts`](game/replay.ts) does the same in a test.
 

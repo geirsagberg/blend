@@ -1,10 +1,17 @@
 // Keeps the reports that players send from a pause, for agents on this machine to read.
 import { mkdir, readdir, rename } from "node:fs/promises";
-import { join, relative } from "node:path";
+import { dirname, join, relative } from "node:path";
 import type { Server } from "bun";
 
+const git = (...args: string[]) => Bun.spawnSync(["git", ...args], { cwd: import.meta.dir }).stdout.toString().trim();
+/** The main checkout, where the agents look, also when the game runs from a worktree. */
+const MAIN = dirname(git("rev-parse", "--path-format=absolute", "--git-common-dir"));
+/** The code the game runs, so that an agent replays a report on the same code. */
+const CODE = { branch: git("branch", "--show-current"), commit: git("rev-parse", "--short", "HEAD") };
+/** The main checkout's `.env.local` holds the address, since a worktree has none. */
+const WEBHOOK = (await Bun.file(join(MAIN, ".env.local")).text().catch(() => "")).match(/^REPORT_WEBHOOK=(.*)$/m)?.[1].trim();
 /** What lies here waits for an agent, who moves it to `seen` on picking it up. */
-const FOLDER = join(import.meta.dir, "../reports");
+const FOLDER = join(MAIN, "reports");
 /** What lies here waits for the player to send it. */
 const BATCH = join(FOLDER, "batch");
 /** Whether an agent has been told of what waits. One message covers every report until the agent picks them up. */
@@ -27,17 +34,19 @@ export async function keepReport(request: Request, server: Server<unknown>) {
   const waiting = await reportsIn(FOLDER);
   const name = new Date().toISOString().slice(0, 19).replace(/[T:]/g, "-");
   await mkdir(BATCH, { recursive: true });
-  for (const file of ["picture.png", "report.json", "replay.json"]) {
+  for (const file of ["picture.png", "replay.json"]) {
     const part = form.get(file);
     if (part instanceof Blob) await Bun.write(join(BATCH, name, file), part);
   }
+  const report = form.get("report.json");
+  if (report instanceof Blob) await Bun.write(join(BATCH, name, "report.json"), JSON.stringify({ ...(await report.json()), code: CODE }, null, 1));
   const batch = await reportsIn(BATCH);
   if (form.has("batch")) return Response.json({ batch: batch.length, told });
   for (const report of batch) {
     await rename(join(BATCH, report), join(FOLDER, report));
     console.log(`Report: ${relative(process.cwd(), join(FOLDER, report))}`);
   }
-  if (batch.length && process.env.REPORT_WEBHOOK && !(told && waiting.length)) told = await tell(process.env.REPORT_WEBHOOK, batch[0]);
+  if (batch.length && WEBHOOK && !(told && waiting.length)) told = await tell(WEBHOOK, batch[0]);
   return Response.json({ batch: 0, told });
 }
 
