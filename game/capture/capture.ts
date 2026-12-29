@@ -184,8 +184,8 @@ if (values.map) {
   console.log(out);
 }
 await rm(scratch, { recursive: true });
-await browser.close();
-server.stop(true);
+// The work is done, so the turn goes back first. Closing the browser has hung after Chrome was already gone, so it gets ten seconds.
 await release();
-// Nothing may keep the process, and so its place in the queue, once the work is done.
+await Promise.race([browser.close(), Bun.sleep(10_000)]);
+server.stop(true);
 process.exit();
