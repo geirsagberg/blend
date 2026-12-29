@@ -1,6 +1,6 @@
 # Blend
 
-A first-person parkour game about Pim, a puppeteer, and Pom, the grappling hook with a face on the back of Pim’s glove.
+A first-person parkour game about Pim, a puppeteer, and Pom, the grappling hook with a face on the cuff of Pim’s glove.
 
 ![Pim and Pom trade grins on the outside of a commuter train](concepts/train.webp)
 

@@ -21,12 +21,12 @@ const v3 = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 const SHOULDERS = v3(0, -0.245, 0.09);
 const RIGHT = {
   low: pose([0.225, -0.72, -0.07], [0.02, -0.92, -0.4], [0.85, 0.2, -0.45], 0.26),
-  air: pose([0.27, -0.2, -0.4], [0.06, 0.42, -0.9], [0.35, 0.75, 0.6], 0.3),
-  ready: pose([0.17, -0.135, -0.43], [-0.16, 0.6, -0.8], [0.22, 0.5, 0.85], 0.4),
-  brace: pose([0.23, -0.27, -0.4], [-0.1, -0.05, -1], [0.1, 0.95, 0.3], 0.15),
+  air: pose([0.28, -0.18, -0.38], [0.2, 0.38, -0.9], [-0.1, 0.85, 0.5], 0.1, 1),
+  ready: pose([0.22, -0.16, -0.41], [0.08, 0.38, -0.9], [-0.1, 0.85, 0.5], 0.1, 1),
+  brace: pose([0.24, -0.2, -0.39], [0, 0.25, -0.95], [-0.1, 0.85, 0.5], 0.1, 1),
   /** Out to the side for balance, clear of the feet that Pim looks at. */
   balance: pose([0.44, -0.5, -0.12], [0.5, -0.5, -0.7], [0.5, 0.85, 0.1], 0.3),
-  show: pose([0.12, -0.15, -0.36], [-0.3, 0.92, -0.3], [0.08, 0.2, 1], 0.75),
+  show: pose([0.15, -0.17, -0.38], [-0.35, 0.6, -0.7], [-0.05, 0.7, 0.7], 0.2, 1),
 };
 const LEFT = {
   low: pose([-0.225, -0.72, -0.07], [-0.02, -0.92, -0.4], [-0.85, 0.2, -0.45], 0.26),
@@ -38,8 +38,8 @@ const LEFT = {
 };
 
 /** How the arm holds a taut line, and how it throws one. Both turn with the line. */
-const HANG = aim(v3(0, 0.42, -0.8), v3(0.1, 0.8, 0.6));
-const CAST = aim(v3(0, 0.5, -0.85), v3(0.25, 0.85, 0.5));
+const HANG = aim(v3(0, 0.42, -0.8), v3(-0.1, 0.8, 0.6));
+const CAST = aim(v3(0, 0.5, -0.85), v3(-0.1, 0.85, 0.5));
 
 /** A running fist in the middle of its swing. It pitches with the swing, and never rolls. */
 const FIST = { right: aim(v3(-0.12, 0.62, -0.7), v3(0.62, 0.3, 0.7)), left: aim(v3(0.12, 0.62, -0.7), v3(-0.85, 0.25, 0.45)) };
@@ -53,6 +53,7 @@ function pump(side: 1 | -1, drive: number, effort: number, down: number): Pose {
     wrist: v3(side * (0.22 + 0.04 * down - 0.07 * front), -0.38 - 0.15 * down + (s > 0 ? 0.2 : 0.17) * s * effort + 0.04 * down * back, -0.2 + 0.03 * down - (s > 0 ? 0.24 : 0.27) * s * effort),
     turn: pointAt(side > 0 ? FIST.right : FIST.left, v3(side * (-0.12 - 0.2 * front), 0.62 * (1 - back) + 0.25 * s, -0.7)),
     curl: 0.86 + 0.06 * front,
+    straight: 0,
   };
 }
 
@@ -117,7 +118,7 @@ export async function createBody() {
     const trailing = new THREE.Quaternion().setFromEuler(new THREE.Euler(-lag.pitch, -lag.yaw, 0)).multiply(chest);
     // Soft knees lower the shoulders, but not the hands that Pim sees when looking ahead.
     const middle = shoulders.right.clone().lerp(shoulders.left, 0.5).addScaledVector(v3(0, 1, 0).applyQuaternion(chest), shoulders.drop * (1 - down));
-    const posed = (q: Pose): Pose => ({ wrist: q.wrist.clone().sub(SHOULDERS).applyQuaternion(trailing).add(middle), turn: chest.clone().multiply(q.turn), curl: q.curl });
+    const posed = (q: Pose): Pose => ({ wrist: q.wrist.clone().sub(SHOULDERS).applyQuaternion(trailing).add(middle), turn: chest.clone().multiply(q.turn), curl: q.curl, straight: q.straight });
 
     // Looking down, arms and body share one lens, so the sleeves meet the jacket.
     armsEye.fov = THREE.MathUtils.lerp(58, eye.fov, Math.max(down, stance));
@@ -150,7 +151,7 @@ export async function createBody() {
         const rest = shoulder.clone().add(v3(side * 0.13, -0.41, 0.04).applyQuaternion(chest));
         const holding = stance * (1 - smoothstep(shoulder.distanceTo(wrist), REACH - 0.06, REACH + 0.01));
         const loose = side > 0 ? RIGHT.low : LEFT.low;
-        return mix({ wrist: rest, turn: chest.clone().multiply(loose.turn), curl: loose.curl }, { wrist, turn, curl: 0.65 - 0.49 * open }, holding);
+        return mix({ wrist: rest, turn: chest.clone().multiply(loose.turn), curl: loose.curl, straight: 0 }, { wrist, turn, curl: 0.65 - 0.49 * open, straight: 0 }, holding);
       };
       r = grip(1, shoulders.right);
       l = grip(-1, shoulders.left);
@@ -172,7 +173,7 @@ export async function createBody() {
         // The heel of the palm is thicker than the fingertips.
         const wrist = toArms(edge.clone().addScaledVector(across, side * 0.2).addScaledVector(v.direction, -0.09 * upright)).addScaledVector(viewUp, 0.035).addScaledVector(point, -0.075);
         const flat = aim(point.addScaledVector(viewUp, -0.11), viewUp);
-        return { wrist, turn: flat.multiply(new THREE.Quaternion().setFromAxisAngle(v3(1, 0, 0), 1.3 * upright)), curl: 0 };
+        return { wrist, turn: flat.multiply(new THREE.Quaternion().setFromAxisAngle(v3(1, 0, 0), 1.3 * upright)), curl: 0, straight: 0 };
       };
       const upright = high ? 1 - smoothstep((v.time - v.grip) / (v.length - v.grip), -0.1, 0.3) : 0;
       l = plant(-1, upright);
@@ -205,15 +206,17 @@ export async function createBody() {
         wrist: shoulder.clone().addScaledVector(to.clone().add(v3(0.12, -0.045, -0.4)).normalize(), 0.52),
         turn: pointAt(chest.clone().multiply(CAST), to),
         curl: 0.09,
+        straight: 1,
       };
       // Pom takes the load, so the hand stays in line with the arm. The elbow gives as the anchor passes overhead.
-      const grip = v3(0.085, 0.114, -0.46).addScaledVector(pull, 0.064);
+      const grip = v3(0.045, 0.114, -0.46).addScaledVector(pull, 0.064);
       if (line.taut > 0) grip.addScaledVector(pull, 0.05 * Math.exp(-line.taut * 13));
       if (p.rope.run) grip.addScaledVector(v3(0.35, -1, 0.7), 0.05 * Math.exp(-knock * 7) * Math.sin(Math.min(knock, 0.6) * 24));
       const hang: Pose = {
         wrist: grip.applyQuaternion(chest).add(shoulder),
         turn: chest.clone().multiply(pointAt(HANG, v3(0, 0.3, -0.75).addScaledVector(pull, 0.22))),
         curl: 0.14 - 0.06 * smoothstep(speed, 14, 40),
+        straight: 1,
       };
       r = mix(hang, cast, casting);
       r.wrist.lerp(shoulder.clone().add(v3(0.37, 0.19, 0.32)), smoothstep(down, 0.32, 1));
