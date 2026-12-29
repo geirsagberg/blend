@@ -47,7 +47,10 @@ Only Geir fills in his columns and sets or removes the `prioritized` and `closed
 Smaller flaws, by row. Take them up when the row's worst flaw is done.
 
 - **Where things meet (9):** about 24 garden and roadside trees may stand 0.3–3 m above the ground. Nobody has checked each one.
-- **Train (12):** the paintings of Hillside Homes show it red, with lit windows.
+- **Steam mains and pipes (6):** Pim can walk through the pier walk's branch and its valve, which aren't solid.
+- **Train (12):**
+  - the paintings of Hillside Homes show it red, with lit windows;
+  - the dials on the driver's desk are blank lit discs.
 - **Hillside homes (17):** where the game differs from its paintings:
   - the right stair wall steps up to a concrete pier that carries the handrail;
   - the greenhouse has clear glass, a gable roof and warm light inside;
