@@ -150,3 +150,13 @@ These are median times in seconds from three cold Chromium loads per version at 
 Three alternating pairs also measured from the first model request to the last model response, including the time between requests. That span fell from 5.71 s to 3.63 s as later models started sooner. The texture request span fell from 5.68 s to 3.44 s. Model requests carried 1.47 MB more on a cold load. The median first frame in those pairs was 10.14 s before and 7.48 s with baked detail and reused bounds.
 
 Local startup spends more time building and warming the complete scene than waiting for files at the end. Measure on a slower connection before changing how the city arrives during play.
+
+## How fast the tests run
+
+On the M4 Mac mini, `bun run check` takes about 14 s and `bun run sweeps` about 18 s. Tried for the check:
+
+| Idea | Result |
+| --- | --- |
+| The sweeps out of the check, in `*.sweep.test.ts` | kept: 33 s to 14 s, and 120 s to 34 s in the publish run |
+| 4, 6 or 10 workers | kept 4, the fastest |
+| `near()` sorting a typed array instead of a list | reverted: it broke the First Deck tour, through the collision bug fixed in `10e326a`. Not measured since that fix |
