@@ -1,13 +1,16 @@
 // Pom's face. Pom watches what matters, so the player reads the next move from a glance.
 import * as THREE from "three";
 import { Spring } from "../movement/camera";
-import { aim, type Rig } from "./arms";
+import type { Rig } from "./arms";
 
 const { clamp, degToRad, lerp, smoothstep } = THREE.MathUtils;
 
 /** 0 is calm and 1 is full: brows up, brows down, grin, smirk and whoa. */
 export type Mood = { raise: number; angry: number; grin: number; smirk: number; whoa: number };
 export const CALM: Mood = { raise: 0.15, angry: 0, grin: 0.25, smirk: 0.35, whoa: 0 };
+
+/** How far the hood turns on its seat, in radians. */
+const LEAN = 0.6;
 
 export class Pom {
   private head: THREE.Object3D;
@@ -20,7 +23,7 @@ export class Pom {
 
   constructor(private rig: Rig) {
     this.head = rig.find("pom_face");
-    this.rest = rig.find("pom_neck").quaternion.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), degToRad(-40)));
+    this.rest = rig.find("pom_neck").quaternion.clone();
   }
 
   reset() {
@@ -31,24 +34,21 @@ export class Pom {
     this.rig.find("guide").quaternion.identity();
   }
 
-  /** The hood leans into the pull. The brass socket can swivel the rest of the way. */
+  /** The hood turns on its seat until the crown leans into the pull. The brass socket swivels the rest of the way. */
   guide(target: THREE.Vector3 | null, dt: number) {
     const neck = this.rig.find("pom_neck");
     const guide = this.rig.find("guide");
+    const k = 1 - Math.exp(-dt * 18);
     if (!target) {
-      neck.quaternion.slerp(this.rest, 1 - Math.exp(-dt * 18));
-      guide.quaternion.slerp(new THREE.Quaternion(), 1 - Math.exp(-dt * 18));
+      neck.quaternion.slerp(this.rest, k);
+      guide.quaternion.slerp(new THREE.Quaternion(), k);
       return;
     }
-    const at = neck.getWorldPosition(new THREE.Vector3());
-    const viewer = at.clone().normalize().negate();
-    const pull = target.clone().sub(at).normalize();
-    const crown = new THREE.Vector3(-0.45, 1, 0).projectOnPlane(viewer).normalize();
-    crown.addScaledVector(pull, Math.max(0.28, 0.45 - crown.dot(pull)));
-    const turn = aim(crown, viewer);
     // In the bone frame +Y runs up the hood, +Z out of the mask.
-    turn.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2));
-    neck.quaternion.slerp(neck.parent!.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(turn), 1 - Math.exp(-dt * 18));
+    const seat = neck.parent!.getWorldQuaternion(new THREE.Quaternion()).multiply(this.rest);
+    const pull = target.clone().sub(neck.getWorldPosition(new THREE.Vector3())).normalize().applyQuaternion(seat.invert());
+    const lean = clamp(Math.atan2(-pull.x, Math.max(0, pull.y) + 0.45), -LEAN, LEAN);
+    neck.quaternion.slerp(this.rest.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), lean)), k);
     const local = guide.parent!.worldToLocal(target.clone()).sub(guide.position).normalize();
     guide.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), local);
   }

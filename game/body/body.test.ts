@@ -189,6 +189,73 @@ async function playerModel() {
   }
 }
 
+/** How far the hand and wrist reach into Pom's hood and face, in meters. Below zero they are clear. */
+function insidePom(arms: THREE.Object3D) {
+  arms.updateMatrixWorld(true);
+  const pom = arms.getObjectByName("pom")!;
+  const toPom = pom.matrixWorld.clone().invert();
+  const at = v3(0, 0, 0);
+  let deepest = -Infinity;
+  for (const name of ["glove_right", "skin_right"]) {
+    arms.getObjectByName(name)!.traverse((mesh) => {
+      if (!(mesh instanceof THREE.SkinnedMesh)) return;
+      for (let i = 0; i < mesh.geometry.attributes.position.count; i += 3) {
+        mesh.getVertexPosition(i, at).applyMatrix4(mesh.matrixWorld).applyMatrix4(toPom);
+        // The face looks along +y and the crown points along -z. The hood is a dome behind it.
+        const across = Math.hypot(at.x / 0.056, at.z / (at.z < 0 ? 0.062 : 0.077));
+        if (across < 1 && at.y < 0.03) deepest = Math.max(deepest, at.y - 0.002 + 0.022 * Math.sqrt(1 - across ** 2));
+      }
+    });
+  }
+  return deepest * pom.getWorldScale(v3(0, 0, 0)).x;
+}
+
+test("Pom stays clear of the hand, the fingers and the eyes all along the route", async () => {
+  const model = await playerModel();
+  const [eye, armsEye, head] = [new THREE.PerspectiveCamera(), new THREE.PerspectiveCamera(), new Head()];
+  const play = createBot();
+  const p = createPlayer();
+  const pom = model.arms.getObjectByName("pom")!;
+  for (let i = 0; p.time < 46; i++) {
+    step(p, play(p));
+    head.step(p, STEP);
+    eye.position.copy(head.position);
+    eye.rotation.set(p.pitch, p.yaw, head.roll, "YXZ");
+    eye.fov = head.fov;
+    eye.updateMatrixWorld();
+    model.update(p, head, p.events, eye, armsEye, STEP, null);
+    if (i % 6) continue;
+    expect(insidePom(model.arms)).toBeLessThan(0);
+    expect(pom.getWorldPosition(v3(0, 0, 0)).length()).toBeGreaterThan(0.2);
+  }
+});
+
+test("Pom faces Pim in the air, in a swing and after a landing, on a straight wrist", async () => {
+  const model = await playerModel();
+  const [eye, armsEye, head] = [new THREE.PerspectiveCamera(), new THREE.PerspectiveCamera(), new Head()];
+  const play = createBot();
+  const p = createPlayer();
+  const bone = (name: string) => model.arms.getObjectByName(name)!;
+  const at = (name: string) => bone(name).getWorldPosition(v3(0, 0, 0));
+  const moments = [15.3, 16.5, 17.5, 20.4, 22.5, 25.5];
+  for (const moment of moments) {
+    while (p.time < moment) {
+      step(p, play(p));
+      head.step(p, STEP);
+      eye.position.copy(head.position);
+      eye.rotation.set(p.pitch, p.yaw, head.roll, "YXZ");
+      eye.fov = head.fov;
+      eye.updateMatrixWorld();
+      model.update(p, head, p.events, eye, armsEye, STEP, null);
+    }
+    model.arms.updateMatrixWorld(true);
+    const face = v3(0, 0, 1).transformDirection(bone("pom_neck").matrixWorld);
+    expect(THREE.MathUtils.radToDeg(face.angleTo(at("pom_face").negate()))).toBeLessThan(60);
+    const fingers = v3(0, 1, 0).transformDirection(bone("hand").matrixWorld);
+    expect(THREE.MathUtils.radToDeg(fingers.angleTo(at("hand").sub(at("forearm"))))).toBeLessThan(8);
+  }
+});
+
 test.each(["swing", "orchard line"])("the line leaves Pom’s guide clear of the face and within arm’s reach on the %s", async (route) => {
   const model = await playerModel();
   const cable = model.line[0] as THREE.InstancedMesh;
@@ -344,6 +411,7 @@ test.each(ladderCases)("Pim’s hands hold real rungs on the %s while climbing, 
     model.update(p, head, p.events, eye, armsEye, STEP, null);
     expect(p.climb).not.toBeNull();
     if (i < 32) continue;
+    if (i % 3 === 0) expect(insidePom(model.arms)).toBeLessThan(0);
     const current = hands.map((bones) => bones.map((bone) => bone.getWorldPosition(v3(0, 0, 0))));
     const planted = current.flatMap(([shoulder, elbow, wrist, knuckle], j) => {
       expect(wrist.distanceTo(shoulder)).toBeLessThan(0.55);

@@ -1,4 +1,4 @@
-"""Pim's two arms, and Pom, who rides on the right glove.
+"""Pim's two arms, and Pom, who rides on the cuff of the right glove.
 
 Each arm has the wrist at the origin, fingers along +Y and the back of the hand facing +Z.
 """
@@ -102,10 +102,10 @@ def armature(name, chains, with_pom):
     bpy.context.view_layer.objects.active = rig
     bpy.ops.object.mode_set(mode="EDIT")
 
-    def bone(label, head, tail, parent=None):
+    def bone(label, head, tail, parent=None, up=Vector((0, 0, 1))):
         b = data.edit_bones.new(label)
         b.head, b.tail = head, tail
-        b.align_roll(Vector((0, 0, 1)))
+        b.align_roll(up)
         b.parent = data.edit_bones[parent] if parent else None
 
     bone("upper", (0, -FOREARM - UPPER, 0), (0, -FOREARM, 0))
@@ -117,7 +117,7 @@ def armature(name, chains, with_pom):
             parent = f"{finger}_{i}" if i else "hand"
             bone(f"{finger}_{i + 1}", points[i], points[i + 1], parent)
     if with_pom:
-        bone("pom_neck", MOUNT.translation, MOUNT @ Vector((0, 0.03, 0)), "hand")
+        bone("pom_neck", MOUNT.translation, MOUNT @ Vector((0, 0.03, 0)), "forearm", MOUNT.to_3x3() @ Vector((0, 0, 1)))
     bpy.ops.object.mode_set(mode="OBJECT")
     return rig
 
@@ -223,6 +223,8 @@ def cuff(part, y, radius, width, mat, thickness=0.004):
 # ---------------------------------------------------------------- Pom
 
 MASK_W, MASK_TOP, MASK_CHIN = 0.041, 0.047, 0.060
+# The shapes below are drawn 52 mm deep behind the face and 30 mm in front of it. These flatten them to a 25 mm hood and 20 mm of relief.
+HOOD_DEPTH, RELIEF = 25 / 52, 20 / 30
 
 
 def mask_outline(a):
@@ -505,16 +507,19 @@ def pom():
     rim = [(*(mask_outline(2 * math.pi * j / 64) * 1.07), 0.0025) for j in range(65)]
     hood.tube(rim, 0.0062, "glove_light", sides=10, caps=False)
     for side in (-1, 1):
-        hood.at(side * 0.047, 0.002, -0.004, ry=side * 1.13)
+        hood.at(side * 0.044, 0.002, -0.004, ry=side * 1.13)
         for r, h, mat in ((0.0125, 0.006, "glove_light"), (0.0085, 0.0095, "brass"), (0.0035, 0.0115, "ink")):
             hood.tube([(0, 0, 0), (0, 0, h)], r, mat, sides=20, smooth=False)
     hood.at()
     face = bpy.data.objects.new("pom_face", None)
     bpy.context.scene.collection.objects.link(face)
     face.parent = root
+    face.scale.z = RELIEF
     for piece in pieces:
         piece.parent = face
-    hood.build().parent = root
+    shell = hood.build()
+    shell.parent = root
+    shell.scale.z = HOOD_DEPTH
 
     # The flared lip swivels on its seat. The mouth is the attachment point for the line.
     guide = Part("guide")
@@ -531,7 +536,9 @@ def pom():
     return root
 
 
-MOUNT = Matrix.Translation((0, 0.036, 0.069)) @ Matrix.Rotation(math.radians(37), 4, "X")
+# Pom's swivel sits on the outside of the cuff, like a watch, 3 mm from the wrist joint. The face turns a little towards the thumb, and so towards Pim.
+MOUNT = Matrix.Translation((0, -0.003, 0.064)) @ Matrix.Rotation(math.radians(-4), 4, "X") @ Matrix.Rotation(math.radians(-22), 4, "Y")
+POM_SIZE = 1.15
 
 
 def build_right():
@@ -540,33 +547,21 @@ def build_right():
     cuff(wrist, -0.031, 0.033, 0.061, "glove")
     for y in (-0.055, -0.009):
         cuff(wrist, y, 0.035, 0.008, "glove_light", 0.0025)
-    straps = Part("straps")
-    profile = [(-0.007, 0), (-0.006, 0.002), (0.006, 0.002), (0.007, 0), (0.006, -0.002), (-0.006, -0.002)]
     for side in (-1, 1):
         wrist.at(side * 0.036, -0.043, 0.009, ry=side * 1.3)
         wrist.tube([(0, 0, -0.005), (0, 0, 0.004)], 0.009, "glove_light", sides=20)
         wrist.tube([(0, 0, 0.004), (0, 0, 0.006)], 0.005, "brass", sides=20)
-        # From the bolt over the rim of the cuff to the seat under the hood, which swivels free of the straps.
-        path = [(-0.043, 0.036, 0.009, 1.3), (-0.026, 0.0365, 0.010, 1.3), (-0.004, 0.0355, 0.011, 1.25), (0.006, 0.031, 0.012, 1.0), (0.020, 0.020, 0.0145, 0.5), (0.05, 0, 0.015, 0)]
-        rows = []
-        for i in range(33):
-            y = -0.043 + 0.093 * i / 32
-            x, z, turn = sample(path, y)
-            across, out = Vector((math.cos(turn), 0, -math.sin(turn))), Vector((math.sin(turn), 0, math.cos(turn)))
-            ring = [Vector((x, y, z)) + across * u + out * v for u, v in profile]
-            rows.append([Vector((side * p.x, p.y, p.z)) for p in ring])
-        loft(straps, [row[::side] for row in rows], "glove", 6)
-        for edge in (0.14, 0.86):
-            straps.tube([row[1].lerp(row[2], edge) for row in rows], 0.00055, "glove_light", sides=5)
+    # The seat stands on the leather, and the hood turns on it.
+    wrist.at()
+    wrist.tube([(0, -0.014, 0.027), (0, -0.014, 0.036), (0, MOUNT.translation.y, 0.044)], [0.021, 0.020, 0.014], "glove_light", sides=48)
     bind(wrist.build(), rig, "forearm")
-    skin_to(straps.build(), rig, lambda p: {"forearm": 1 - smoothstep(p.y, -0.004, 0.024), "hand": smoothstep(p.y, -0.004, 0.024)})
     dress(rig, "right", 2)
     head = pom()
     head.parent = rig
     head.parent_type = "BONE"
     head.parent_bone = "pom_neck"
     bpy.context.view_layer.update()
-    head.matrix_world = MOUNT
+    head.matrix_world = MOUNT @ Matrix.Scale(POM_SIZE, 4)
     return rig
 
 
