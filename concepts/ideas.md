@@ -54,3 +54,19 @@ Each study tries a different scene.
 ![Four character studies, from left to right, Ama Rask, Brother Halibut, Pim and Pom, and Oma Quill](characters.webp)
 
 The lineup pairs each trade with a way to climb. Ama Rask listens for leaks and carries a plumber’s hook. Brother Halibut clears canals with a mechanical eel. Pim handles Pom with a puppeteer’s touch. Oma Quill repairs chandeliers with a crystal plumb line. Ama stands by the water main in the station, Halibut on the harbor quay, and Oma in the court of the baths. Pim and Pom are the pair to keep exploring.
+
+## The game on 25 and 26 December 2026
+
+Captures from the game's first two days.
+
+![Pim leaps from the gardens above the steam towards the lit streets below](prototype-between.webp)
+
+![A wet market lane between brick workshops, with a train crossing overhead](prototype-below.webp)
+
+![The orchard line carries Pim over the roof of the fruit house to the harbor, with the weir behind](prototype-line.webp)
+
+![Fruit crates on a cable outside the packing house, under solar fans](prototype-orchards.webp)
+
+![Broken galleries hang between the blades of a giant fan, above a rough sea](prototype-fan-works.webp)
+
+![The same swing in all nine weathers](prototype-weathers.webp)

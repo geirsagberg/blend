@@ -41,24 +41,12 @@ T slows the game to a half, then a quarter. Pause with P, circle what is wrong, 
 
 One sky, one light and one set of materials cover the whole city. Sun and gardens above, brick, rain and lit windows below. The steam between them is weather: it drifts in banks, dims the light on the way down and thins where Pim is about to fall.
 
-![Pim leaps from the gardens above the steam towards the lit streets below](concepts/prototype-between.webp)
-
-![A wet market lane between brick workshops, with a train crossing overhead](concepts/prototype-below.webp)
-
-![The orchard line carries Pim over the roof of the fruit house to the harbor, with the weir behind](concepts/prototype-line.webp)
-
-![Fruit crates on a cable outside the packing house, under solar fans](concepts/prototype-orchards.webp)
-
-![Broken galleries hang between the blades of a giant fan, above a rough sea](concepts/prototype-fan-works.webp)
-
 **The weather follows the route.** It is afternoon on the First Deck, a storm rolls in for the leap, and the train climbs out of the steam into dusk. Some places have a light of their own. Add `?place=harbor` to the address to start in one; `market-street`, `baths`, `hillside-homes`, `weir`, `station`, `fan-works`, `orchards`, `wash-steps` and `first-deck` work too. The next lap comes back up to an afternoon.
 
 All of them share the same city and materials. Each weather sets its own sky, light and air as plain values in [`weather.ts`](game/look/weather.ts), and [`surfaces.ts`](game/look/surfaces.ts) says what everything is made of. Materials that belong to one place are in its folder under [`game/places`](game/places/README.md).
 
-- Keys 1–9 keep one weather, also in a pause, and 0 lets it change again. `?weather=dusk` in the address keeps one from the start.
+- `?weather=dusk` in the address keeps one weather from the start.
 - `bun run capture --compare lane,leap,street,train --out folder` renders every weather from the same spots.
-
-![The same swing in all nine weathers](concepts/prototype-weathers.webp)
 
 **Movement plays the music.** Every step, catch and landing is a note. An eighth note lasts one stride at a sprint, so the feet fall on the beat. In flight a voice rises and falls with Pim. One song plays through both cities. On the way down its bells turn into warm keys, and the same notes land on a darker bass. M turns the music off, and leaves plain footsteps and the sounds of the city.
 
