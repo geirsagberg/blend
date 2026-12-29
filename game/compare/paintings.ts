@@ -27,6 +27,8 @@ export const scenes: Scene[] = [
     ["Spillway", "core/painted/spillway"],
     ["Rainbow estate", "rainbow-estate"],
     ["First swing", "first-swing"],
+    ["Neon rain", "neon-rain"],
+    ["Pim and Pom", "pim-and-pom"],
     ["Harbor from the line", "places/harbor/from-the-line"],
     ["Harbor landing", "places/harbor/landing"],
     ["Harbor quay", "places/harbor/quay"],
