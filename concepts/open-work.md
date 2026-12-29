@@ -10,7 +10,11 @@ What is in progress and what comes next. Check Git and the running threads befor
 
 Geir's reports from the game always come first.
 
-- **The harbor's waves** sound periodic and unreal (report `2026-12-29-09-57-11`). Generating them in code failed: Geir found the result horrible. A separate research project in `~/.t3/projects/wave-sound` works out how, and a builder ports its result here. The attempt stays unmerged on `t3/reports-the-harbors-wave-sound`.
+- **The harbor's waves** sound periodic and unreal (report `2026-12-29-09-57-11`). Geir approved a recording to replace them: `~/.t3/projects/wave-sound/assets/shore.webm`, a 60.5 s stereo loop of "Waves On The Beach" by ralph.whitehead (CC0, https://freesound.org/s/470647/). He has heard it only on its own. A builder ports it to `game/sound/waves.ts` from the unmerged `t3/reports-the-harbors-wave-sound`, following the project's README:
+  - One looping `AudioBufferSourceNode` in stereo replaces `breakWave` and `createSwell`, with `loopEnd` at 60.5 s. The seed picks only the start offset.
+  - Volume follows the distance to the shore and `weather.sea`, from −9 dB calm to +5 dB strong. The pan leans only lightly towards the shore, less than the old 0.6.
+  - Captures decode the file before `OfflineAudioContext` renders.
+  - Check that Safari decodes WebM with Opus, and let Geir judge the level and lean in the harbor.
 
 1. **No rough grain in any painting.** Every painting [the places](places/README.md) follow has been repainted with Seedream 5.5, and [the comparison](https://geirsagberg.github.io/blend/compare/) shows each one beside its original. The studies no place follows still have GPT Image's even grain: the art studies in `concepts/`, `studies/`, `floating/`, `core/built/`, and the fan works' `hillside` and `pressure`.
 
