@@ -26,14 +26,14 @@ test("a model is drawn in full up close and with fewer triangles further away", 
 test("loose leaves do not vanish from afar", () => {
   const leaves = merge(Array.from({ length: 40 }, (_, i) => {
     const source = new THREE.PlaneGeometry(0.1, 0.1);
-    return { source, scale: 1, moved: source.clone().translate(i * 0.2, 0, 0) };
+    return { source, matrix: new THREE.Matrix4(), moved: source.clone().translate(i * 0.2, 0, 0) };
   }));
   expect(seen(leaves, 500)).toBe(80);
 });
 
 test("a merged mesh is as simple from afar as its pieces are", () => {
   const source = ball();
-  const pair = merge([0, 5].map((x) => ({ source, scale: 1, moved: source.clone().translate(x, 0, 0) })));
+  const pair = merge([0, 5].map((x) => ({ source, matrix: new THREE.Matrix4(), moved: source.clone().translate(x, 0, 0) })));
   expect(seen(pair, 300)).toBe(seen(source, 300) * 2);
 });
 

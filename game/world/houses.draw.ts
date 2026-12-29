@@ -6,6 +6,7 @@ import { lures } from "../look/surfaces";
 import { type Front, dressing, fronts, leads, props, slopes } from "./houses";
 import { boxGeometry, load } from "./models";
 import { stoneGeometry } from "./stones";
+import { type Near, boxPrint, madeFrom, placePrint, printOf } from "./visibility";
 
 /** What shapes the skyline. The rest is too small to see from afar, or to cast a shadow that anyone notices. */
 const BIG = new Set(["house-tank", "house-stack", "house-chimney", "house-chimney-row", "house-hut", "yard-arch"]);
@@ -44,13 +45,13 @@ function mesh(outlines: THREE.Vector3[][], surface: string, extra?: (geometry: T
 async function drawParts() {
   const names = [...new Set(props.map(({ name }) => name.split("/")[0]))];
   const models = new Map(await Promise.all(names.map(async (name) => [name, await load(name)] as const)));
-  const parts = new Map<string, THREE.BufferGeometry[]>();
-  const add = (surface: string, size: Size, x: number, z: number, geometry: THREE.BufferGeometry) => {
+  const parts = new Map<string, { geometry: THREE.BufferGeometry; print: number }[]>();
+  const add = (surface: string, size: Size, x: number, z: number, geometry: THREE.BufferGeometry, print: number) => {
     const { wide } = SIZES[size];
     const key = [surface, size, Math.round(x / wide), Math.round(z / wide)].join("/");
     const known = parts.get(key);
-    if (known) known.push(geometry);
-    else parts.set(key, [geometry]);
+    if (known) known.push({ geometry, print });
+    else parts.set(key, [{ geometry, print }]);
   };
   for (const { name, place } of props) {
     const [kind, bricks] = name.split("/");
@@ -59,19 +60,23 @@ async function drawParts() {
     model.traverse((node) => {
       if (!(node instanceof THREE.Mesh)) return;
       const made = (node.material as THREE.Material).name;
-      const geometry = (node.geometry as THREE.BufferGeometry).clone().applyMatrix4(place.clone().multiply(node.matrixWorld));
-      add(bricks && (made === "brick" || made.startsWith("door_")) ? bricks : made, kind.startsWith("entry-") ? "entry" : BIG.has(kind) ? "big" : kind.startsWith("yard-") ? "yard" : "small", place.elements[12], place.elements[14], geometry);
+      const matrix = place.clone().multiply(node.matrixWorld);
+      const geometry = (node.geometry as THREE.BufferGeometry).clone().applyMatrix4(matrix);
+      add(bricks && (made === "brick" || made.startsWith("door_")) ? bricks : made, kind.startsWith("entry-") ? "entry" : BIG.has(kind) ? "big" : kind.startsWith("yard-") ? "yard" : "small", place.elements[12], place.elements[14], geometry, placePrint(printOf(node.geometry), matrix.elements));
     });
   }
-  for (const box of dressing) add(box.surface, "small", box.center.x, box.center.z, box.worn === undefined ? boxGeometry(box) : stoneGeometry(box, box.worn));
+  for (const box of dressing) add(box.surface, "small", box.center.x, box.center.z, box.worn === undefined ? boxGeometry(box) : stoneGeometry(box, box.worn), boxPrint(box));
   const materials = new Map<string, THREE.Material>();
-  return [...parts].map(([key, geometries]) => {
+  return [...parts].map(([key, all]) => {
     const [surface, size] = key.split("/");
     if (!materials.has(surface)) materials.set(surface, outside(surface));
-    const made = new THREE.Mesh(mergeGeometries(geometries), materials.get(surface));
+    const prints = all.map(({ geometry, print }) => [geometry.getAttribute("position").count, print]);
+    const made = new THREE.Mesh(madeFrom(mergeGeometries(all.map(({ geometry }) => geometry)), (add) => { for (const [corners, print] of prints) add(corners, print); }), materials.get(surface));
     made.geometry.computeBoundingBox();
     made.receiveShadow = true;
-    return { part: made, size: size as Size };
+    const near: Near = { within: SIZES[size as Size].reach, around: [made.geometry.boundingBox!] };
+    made.userData.near = near;
+    return { part: made, size: size as Size, near };
   });
 }
 
@@ -83,13 +88,12 @@ export async function drawHouses() {
     geometry.setAttribute("aHouse", each(({ front, seed, brick, awake }) => [front, seed, brick, awake]));
   });
   const parts = await drawParts();
-  const squares = parts.map(({ part, size }) => ({ part, size, bounds: part.geometry.boundingBox! }));
   return {
     world: [walls, mesh(slopes, "slates"), mesh(leads.map(({ corners }) => corners), "leads", (geometry) => geometry.setAttribute("uv", new THREE.Float32BufferAttribute(leads.flatMap(({ at }) => at.flat()), 2))), ...parts.map(({ part }) => part)],
     update(eye: THREE.Vector3) {
-      for (const { part, size, bounds } of squares) {
+      for (const { part, size, near: { within, around: [bounds] } } of parts) {
         const gap = bounds.distanceToPoint(eye);
-        part.visible = gap < SIZES[size].reach;
+        part.visible = gap < within;
         part.castShadow = size === "big" && gap < 80;
       }
     },

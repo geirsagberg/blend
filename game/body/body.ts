@@ -6,7 +6,7 @@ import { type Player, lookDirection } from "../movement/player";
 import { obstacleAhead } from "../movement/solid";
 import { paint, repaint, shared } from "../look/paint";
 import { ladders, rungAt } from "../world/ladders";
-import { load } from "../world/models";
+import { loadModel } from "../world/models";
 import { Arm, type Pose, REACH, Rig, aim, mix, pointAt, pose } from "./arms";
 import { Body } from "./legs";
 import { CALM, type Mood, Pom } from "./pom";
@@ -59,7 +59,7 @@ function pump(side: 1 | -1, drive: number, effort: number, down: number): Pose {
 export async function createBody() {
   const arms = new THREE.Scene();
   const body = new THREE.Scene();
-  const [rightModel, leftModel, bodyModel] = await Promise.all(["pim-right-with-pom", "pim-left", "pim-body"].map(load));
+  const [rightModel, leftModel, bodyModel, hookModel] = await Promise.all(["pim-right-with-pom", "pim-left", "pim-body", "grapple"].map(async (name) => (await loadModel(name)).scene));
   for (const model of [rightModel, leftModel]) arms.add(repaint(model, { held: true, grain: 34 }));
   body.add(repaint(bodyModel, { held: true, grain: 14 }));
   let right = new Arm(new Rig(rightModel), 1, RIGHT.low);
@@ -69,7 +69,7 @@ export async function createBody() {
   const pom = new Pom(right.rig);
 
   const cable = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 6), paint("cable", { line: true }), PIECES);
-  const hook = repaint(await load("grapple"), { line: true });
+  const hook = repaint(hookModel, { line: true });
   cable.frustumCulled = false;
   for (const part of [cable, hook]) part.traverse((node) => node.layers.set(1));
 
