@@ -1,13 +1,17 @@
 # Pom on the cuff and glove
 
-For both paintings, use **Larger Pom**. The head and hood are 15% larger on the strapless cuff swivel. Pim keeps the wrist straight and the fingers loosely curled. The more open elbow turns Pom towards Pim.
+For Train, compare **Palm out** and **Palm in**. Both put the swivel 3 mm from the wrist joint. With the palm facing Pim, the swivel sits on the inside of the cuff to keep Pom facing Pim.
 
-Use **Frame** for the paint-over of [Train](../../train.webp) or [Encore](../encore.webp). **Side** looks across the thumb at the same pose, with the mannequin hidden. Check the gap between the free fingers and the rim.
+For Encore, use **Larger Pom**. It shares the 15% larger head and hood, straight wrist and loosely curled fingers of the two Train poses.
+
+Use **Frame** for the paint-over of [Train](../../train.webp) or [Encore](../encore.webp). **Side** shows the mount and finger clearance in the same pose, with the mannequin hidden.
 
 | Painting | Mount | Open hand | Fist |
 | --- | --- | --- | --- |
-| Train | **Larger Pom** | [Frame](train-large-cuff-relaxed.png) · [Side](train-large-cuff-relaxed-side.png) | — |
+| Train | **Palm out** | [Frame](train-palm-out.png) · [Side](train-palm-out-side.png) | — |
+| Train | **Palm in** | [Frame](train-palm-in.png) · [Side](train-palm-in-side.png) | — |
 | Encore | **Larger Pom** | [Frame](encore-large-cuff-relaxed.png) · [Side](encore-large-cuff-relaxed-side.png) | — |
+| Train | Larger Pom | [Frame](train-large-cuff-relaxed.png) · [Side](train-large-cuff-relaxed-side.png) | — |
 | Train | Cuff | [Frame](train-thin-cuff-open.png) · [Side](train-thin-cuff-open-side.png) | [Frame](train-thin-cuff-fist.png) · [Side](train-thin-cuff-fist-side.png) |
 | Train | Current | [Frame](train-current-hand-open.png) · [Side](train-current-hand-open-side.png) | [Frame](train-current-hand-fist.png) · [Side](train-current-hand-fist-side.png) |
 | Train | Shallow dome | [Frame](train-thin-hand-open.png) · [Side](train-thin-hand-open-side.png) | [Frame](train-thin-hand-fist.png) · [Side](train-thin-hand-fist-side.png) |

@@ -216,14 +216,24 @@ def cuff_seat():
     # The wrist version pivots directly on the cuff. Leave the hand free to flex.
     bpy.data.objects["straps"].hide_render = True
     seat = Part("Swivel")
-    seat.tube([(0, -.018, .027), (0, -.018, .036), (0, -.018, .044)],
+    at = pim.MOUNT.translation
+    if at.z < 0:
+        seat.at(ry=radians(180))
+    # Keep the foot on the leather as the pivot approaches the edge of the cuff.
+    foot = min(at.y, -.014)
+    seat.tube([(0, foot, .027), (0, foot, .036), (0, at.y, .044)],
               [.021, .020, .014], "glove_light", sides=48)
     pim.bind(seat.build(), bpy.data.objects["pim_right"], "forearm")
 
 
-def mount(train, variant, chest):
+def mount(train, variant, chest, palm):
     # Arm angles are lift, plane, outward rotation, bend, twist, flexion and radial deviation.
-    if variant == "current-hand":
+    if palm:
+        inward = palm == "in"
+        pim.MOUNT = Matrix.Translation((0, -.003, -.060 if inward else .064))
+        angles = (72, 4, 85, 114, -78 if inward else 89, 0, 0)
+        tilt, swivel, bank = (-4, 9 if inward else 22, 0)
+    elif variant == "current-hand":
         pim.MOUNT = ORIGINAL
         angles = (60, 61, 25, 126, 87, 28, 1) if train else (74, 113, -44, 86, 5, 18, 0)
         tilt, swivel, bank = (23, 87, 0) if train else (28, 33, 25)
@@ -243,6 +253,9 @@ def mount(train, variant, chest):
 
     bones, wrist, hand, lower = right_arm(chest @ (.16 * X), chest, *angles)
     rotation = rx(tilt) @ ry(-swivel) @ rz(bank)
+    if palm == "in":
+        # Wear the swivel on the palm side, like a watch turned inside the wrist.
+        rotation = ry(180) @ rotation
     neck = bones["pom_neck"]
     if variant.endswith("-cuff"):
         cuff_seat()
@@ -277,13 +290,16 @@ def check_mount(cuff):
         return BVHTree.FromPolygons(points, [p.vertices[:] for p in obj.data.polygons])
 
     hood = surface("pom_hood")
-    assert hood.overlap(surface("Swivel" if cuff else "straps")), "Hood detached"
+    support = surface("Swivel" if cuff else "straps")
+    assert hood.overlap(support), "Hood detached"
+    if cuff:
+        assert support.overlap(surface("wrist_right")), "Swivel detached"
     for name in ("glove_right", "wrist_right", "Head"):
         target = surface(name)
         assert not hood.overlap(target), f"Hood intersects {name}"
 
 
-def study(name, variant):
+def study(name, variant, palm=None):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     train = name == "train"
     chest = ry(6) @ rz(-20) if train else ry(178) @ rz(60) @ rx(-4)
@@ -292,20 +308,21 @@ def study(name, variant):
     mannequin(chest, head, look, .007 if train else -.007)
     left_arm(chest @ (-.16 * X), train)
     mannequin_parts = list(bpy.context.scene.objects)
-    bones, wrist, hand = mount(train, variant, chest)
+    bones, wrist, hand = mount(train, variant, chest, palm)
     objects = bpy.data.objects
     objects["pom_mouth"].data.shape_keys.key_blocks["grin"].value = 1
     for letter in "lr":
         objects["pom_lid_" + letter].rotation_euler.x = radians(-30)
         objects["pom_eye_" + letter].rotation_euler = (radians(-7 if train else 5), radians(14 if train else -13), 0)
     scene = studio()
-    focus = wrist + hand @ Vector((0, .046, .025))
-    view = hand @ Vector((1, .18, -.32)).normalized()
+    side = hand @ ry(180) if palm == "in" else hand
+    focus = wrist + side @ Vector((0, .046, .025))
+    view = side @ Vector((1, .18, -.32)).normalized()
     poses = ("relaxed",) if variant == "large-cuff" else ("open", "fist")
     for pose in poses:
         fingers(bones, pose)
         bpy.context.view_layer.update()
-        label = f"{name}-{variant}-{pose}"
+        label = f"{name}-palm-{palm}" if palm else f"{name}-{variant}-{pose}"
         print(label)
         check_mount(variant.endswith("-cuff"))
         for obj in mannequin_parts:
@@ -318,9 +335,11 @@ def study(name, variant):
         for obj in mannequin_parts:
             obj.hide_render = True
         objects["sleeve_right"].hide_render = train
-        render(scene, label + "-side", focus - view * .67, view, hand @ Z, 58)
+        render(scene, label + "-side", focus - view * .67, view, side @ Z, 58)
 
 
+for palm in ("out", "in"):
+    study("train", "large-cuff", palm)
 for variant in ("large-cuff", "thin-cuff", "current-hand", "thin-hand", "dish-hand"):
     for painting in ("encore", "train"):
         study(painting, variant)
