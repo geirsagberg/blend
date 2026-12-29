@@ -1,8 +1,8 @@
 // The lane of the theater's trades: puppet makers and a scenery workshop on the west side, and a rope walk along the railway.
-import { Matrix4, Vector3 } from "three";
+import type { Vector3 } from "three";
 import type { Tools } from "../../world/city";
 import { ladders } from "../../world/ladders";
-import { AMBER, ESTUARY, MOSS, PALE, boxAt } from "../../world/place";
+import { AMBER, MOSS, PALE, boxAt } from "../../world/place";
 import { DECK, type Hole, type Kit, type Plane, at, bar, inPlane, round, slab } from "./kit";
 import { KERB, LANE } from "./middle";
 
@@ -15,8 +15,8 @@ export const WALK = { x0: 7.1, x1: 10.9, z0: 1, z1: 31, front: 43.7, back: 43.35
 /** The hoist beam over the big door. */
 const HOIST = { y: 49.6, z: 8.7 };
 
-export function layLane(tools: Tools, { steel, rail, wall, glazing, sloping, stairs }: Kit) {
-  const { build, trim, solid, hold, light, put, gather, stroll, mark, marks } = tools;
+export function layLane(tools: Tools, { steel, rail, wall, glazing, sloping, stairs, crate, flat }: Kit) {
+  const { build, trim, solid, hold, light, put, gather, stroll, mark } = tools;
   const block = (surface: string, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number) => build(surface, slab(x0, x1, z0, z1, y1, y1 - y0));
   const dress = (surface: string, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number) => trim(surface, slab(x0, x1, z0, z1, y1, y1 - y0));
   const timber = (a: Vector3, b: Vector3, thick: number, deep = thick) => build("harbor_timber", bar("harbor_timber", a, b, thick, deep));
@@ -245,23 +245,6 @@ export function layLane(tools: Tools, { steel, rail, wall, glazing, sloping, sta
   // Painted flats lean on the workshop to dry: a sea for the last act, and a sky.
   flat(at(-3.3, DECK, 16.4), at(x1 + 0.36, 44.4, 16.4), 2.7, "sailcloth", true);
   flat(at(-3.2, DECK, -0.9), at(x1 + 0.36, 43.6, -0.9), 1.2, "teal_cloth");
-  /** A painted flat on its frame, from its foot on the floor to its head on the wall. It is painted on the side that faces up. */
-  function flat(foot: Vector3, head: Vector3, wide: number, surface: string, painted = false) {
-    build(surface, sloping(surface, foot, head, wide, 0.05));
-    const lift = bar("", foot, head, 1).turn, out = at(0, 1, 0).applyQuaternion(lift), across = at(1, 0, 0).applyQuaternion(lift);
-    const move = (p: Vector3, up: number, side: number) => p.clone().addScaledVector(out, up).addScaledVector(across, side);
-    for (const s of [-1, 1]) trim("stall_pale", bar("stall_pale", move(foot, -0.02, (s * wide) / 2), move(head, -0.02, (s * wide) / 2), 0.1, 0.12, out));
-    for (const p of [foot.clone().lerp(head, 0.015), head]) trim("stall_pale", bar("stall_pale", move(p, -0.02, -wide / 2), move(p, -0.02, wide / 2), 0.1, 0.12, out));
-    if (!painted) return;
-    const up = head.clone().sub(foot).normalize(), size = [wide - 0.1, foot.distanceTo(head) - 0.1];
-    marks.push({ cell: ESTUARY, place: new Matrix4().makeBasis(up.clone().cross(out).multiplyScalar(size[0]), up.clone().multiplyScalar(size[1]), out).setPosition(move(foot.clone().lerp(head, 0.5), 0.012, 0)) });
-  }
-  function crate(x: number, y: number, z: number, wide: number, tall: number, deep: number) {
-    build("stall_wood", boxAt(x, y + tall, z, wide, tall, deep));
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) trim("stall_pale", boxAt(x + (sx * wide) / 2, y + tall + 0.02, z + (sz * deep) / 2, 0.09, tall + 0.02, 0.09));
-    for (const up of [0.1, tall]) for (const s of [-1, 1]) trim("stall_pale", boxAt(x + (s * wide) / 2, y + up + 0.01, z, 0.06, 0.1, deep), boxAt(x, y + up + 0.01, z + (s * deep) / 2, wide, 0.1, 0.06));
-  }
-
   rail(at(0.05, DECK, 33.9), at(12.85, DECK, 33.9));
   rail(at(12.85, DECK, 33.9), at(12.85, DECK, LANE));
   rail(at(-12.85, DECK, 35.95), at(-12.85, DECK, z1 + 0.1));

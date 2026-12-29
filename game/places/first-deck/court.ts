@@ -19,7 +19,7 @@ const WIDE = 0.55;
 export const GAP = [-12.9, -11.1];
 export const TOWER = { x: -10.1, z: -28, half: 1.7 };
 
-export function layCourt(tools: Tools, { steel, rail, lattice, stairs, wall }: Kit) {
+export function layCourt(tools: Tools, { steel, rail, balustrade, lattice, stairs, wall }: Kit) {
   const { build, trim, solid, hold, put, gather, stroll, light, mark } = tools;
   const iron = (a: Vector3, b: Vector3, thick: number, deep = thick, up?: Vector3) => trim("deck_steel", bar("deck_steel", a, b, thick, deep, up));
 
@@ -242,7 +242,7 @@ export function layCourt(tools: Tools, { steel, rail, lattice, stairs, wall }: K
 
   rail(at(12.85, DECK, LANE), at(12.85, DECK, STEPS));
   rail(at(-12.85, DECK, SHOP.z0 - 0.1), at(-12.85, DECK, STEPS));
-  for (const s of [-1, 1]) rail(at(s * 12.85, DECK, STEPS), at(s * 12.85, CROWN, STEPS - 3)), rail(at(s * 12.85, CROWN, STEPS - 3), at(s * 12.85, CROWN, -59));
+  for (const s of [-1, 1]) rail(at(s * 12.85, DECK, STEPS), at(s * 12.85, CROWN, STEPS - 3)), balustrade(at(s * 12.85, CROWN, STEPS - 3), at(s * 12.85, CROWN, -59));
   gather(9.6 - 8, DECK, -27.5);
   gather(5.6, DECK, -31.5);
   gather(6, CROWN, -53);

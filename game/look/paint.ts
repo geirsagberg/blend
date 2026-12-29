@@ -596,6 +596,10 @@ ${COACH_DECK_AND_CELLS}
     #if KIND == 13
       standing *= .5 * (1. - joint13) * (1. - .5 * rim13);
     #endif
+    #if KIND == 46
+      // Rain falls through the gaps between the boards.
+      standing *= .15;
+    #endif
     #if KIND == 39
       // A deck is cambered and drains, so only a film stays, and longer on the planks that have worn hollow.
       standing *= .08 + .34 * hash(vec3(floor(vSpot.z / .15), 3., 3.));
@@ -866,7 +870,7 @@ export function texture(name: string, colors: boolean) {
 }
 export const texturesLoaded = () => Promise.all(loading);
 
-const KINDS = { room: 1, facade: 2, petal: 3, mirror: 4, harlequin: 6, leaf: 7, pool: 8, hall: 9, net: 10, mark: 11, stucco: 12, blocks: 13, parlor: 14, sand: 15, lamplit: 16, swell: 17, wet: 18, citrusLeaf: 19, amberGlass: 19, slope: 20, canopy: 21, house: 25, slates: 26, paved: 27, formed: 28, wires: 29, sea: 30, baked: 31, coach: 32, cells: 33, canvas: 34, stones: 35, earth: 36, rill: 37, felt: 38, deck: 39, thicket: 40, leads: 41, rooflight: 42, blade: 43, grass: 44, roofGlass: 45 };
+const KINDS = { room: 1, facade: 2, petal: 3, mirror: 4, harlequin: 6, leaf: 7, pool: 8, hall: 9, net: 10, mark: 11, stucco: 12, blocks: 13, parlor: 14, sand: 15, lamplit: 16, swell: 17, wet: 18, citrusLeaf: 19, amberGlass: 19, slope: 20, canopy: 21, house: 25, slates: 26, paved: 27, formed: 28, wires: 29, sea: 30, baked: 31, coach: 32, cells: 33, canvas: 34, stones: 35, earth: 36, rill: 37, felt: 38, deck: 39, thicket: 40, leads: 41, rooflight: 42, blade: 43, grass: 44, roofGlass: 45, stage: 46 };
 /** The kinds that read the texture coordinates of the model. */
 const LAID_OUT = new Set<string>(["baked", "harlequin", "petal", "leaf", "hall", "mark", "lamplit", "slope", "parlor", "wet", "swell", "citrusLeaf", "amberGlass", "leads", "felt", "rooflight", "roofGlass", "blade", "grass"]);
 /** Kinds that are drawn after the rest: those with holes, and the hillsides, which the city and the woods hide most of. */
@@ -1035,6 +1039,7 @@ export function paint(name: string, options: Options = {}) {
     ...(options.catch && { CATCH: "" }),
     ...(surface.bloom && { BLOOM: "" }),
     ...(name === "trunk" && { BARK: "" }),
+    ...(name === "stage_lip" && { CROSSED: "" }),
     ...(name === "glazed" && { LAGGING: "" }),
     ...(name.startsWith("door_") && { HANDLED: "" }),
     ...(name === "hillside" && { BANK: "" }),

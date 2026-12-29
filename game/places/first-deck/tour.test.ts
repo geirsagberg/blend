@@ -4,11 +4,12 @@ import { type Leg, follow } from "../../capture/tours/legs";
 import { type Event, STEP, type Player, createPlayer, step } from "../../movement/player";
 import { GROUND } from "../../world/level";
 import { GIRDER, WALKWAY } from "./court";
-import { DECK } from "./kit";
+import { CROWN, DECK } from "./kit";
 import { GALLERY } from "./lane";
 import { RINGS, WELL } from "./middle";
 import { CHANDELIER } from "./mirrors";
-import { firstDeckTour, upTheTower } from "./tour";
+import { BATTENS, EDGE, GRIDIRON, ORCHESTRA, STAGE } from "./theater";
+import { firstDeckTour, theaterTour, upTheTower } from "./tour";
 
 type Spot = [number, number, number];
 function play(player: Player, bot: ReturnType<typeof follow>, seconds: number) {
@@ -78,4 +79,56 @@ test("Pim runs up the outside stair of the workshop to its gallery", () => {
   const p = createPlayer(new Vector3(-10.2, DECK, -8.6));
   const { path } = play(p, follow([{ look: [-10.2, 46, -2.6], until: ({ position }) => position.z > -2.6 }, { look: [-8, 46, -2.6], run: false, until: () => false }], Math.PI, 0), 2);
   expect(path.some(({ at, grounded }) => grounded && Math.abs(at.y - GALLERY) < 0.05)).toBe(true);
+});
+
+/** The beams over the stage hang close together, so each one is told by its height and depth. `row` is a row of the seating, counted from the crown. */
+const row = (n: number): Spot => [0, CROWN - (n * (CROWN - ORCHESTRA)) / 14, -59.5 - n];
+const over: [name: string, from: Spot, yaw: number, pitch: number, y: number, z: number][] = [
+  ["the truss of the house curtain from the seating", row(8), 0, 0.5, 52.7, -83.43],
+  ["the inland end of the gridiron from the seating, looking up steeply", row(8), 0, 1.1, GRIDIRON - 0.12, -83.2],
+  ["the seaward end of the gridiron from the stage", [0, STAGE, -100], 0, 0.6, GRIDIRON - 2, -102],
+  ["the inland batten from the stage, looking back", [0, STAGE, -88], Math.PI, 0.9, BATTENS[0].y, BATTENS[0].z],
+  ["the pipe under the first drop from the stage", [0, STAGE, -83], 0, 0.6, BATTENS[1].y, BATTENS[1].z],
+  ["the pipe under the second drop from the stage", [0, STAGE, -90], 0, 0.8, BATTENS[2].y, BATTENS[2].z],
+  ["the seaward batten from the stage", [0, STAGE, -93], 0, 0.6, BATTENS[3].y, BATTENS[3].z],
+];
+for (const [name, from, yaw, pitch, y, z] of over) {
+  test(`Pom catches ${name}`, () => {
+    const p = createPlayer(new Vector3(...from)), input = { move: { x: 0, y: 0 }, yaw, pitch, jump: false, hook: false };
+    for (let t = 0; t < 0.1; t += STEP) step(p, input);
+    expect(p.grounded).toBe(true);
+    for (let t = 0; t < 0.3 && !p.rope; t += STEP) step(p, { ...input, hook: true });
+    expect(p.rope?.point.y).toBeCloseTo(y, 1);
+    expect(p.rope?.point.z).toBeCloseTo(z, 1);
+  });
+}
+
+test("Pom catches the side of the gridiron from the stage", () => {
+  const p = createPlayer(new Vector3(2, STAGE, -93)), input = { move: { x: 0, y: 0 }, yaw: -Math.PI / 2, pitch: 1, jump: false, hook: false };
+  for (let t = 0; t < 0.1; t += STEP) step(p, input);
+  for (let t = 0; t < 0.3 && !p.rope; t += STEP) step(p, { ...input, hook: true });
+  expect(p.rope?.point.x).toBeCloseTo(11, 1);
+  expect(p.rope?.point.y).toBeCloseTo(GRIDIRON - 2, 1);
+});
+
+test("Pim runs down the seating and up onto the stage, swings from a batten out over the edge, and swings on from the main", () => {
+  const p = createPlayer(new Vector3(...theaterTour.start));
+  const { events, path, respawned } = play(p, theaterTour.createBot(), theaterTour.length);
+  expect(respawned).toBe(false);
+  expect(path.some(({ at, grounded }) => grounded && Math.abs(at.y - STAGE) < 0.05)).toBe(true);
+  expect(events.flatMap((e) => (e.kind === "hook" ? [Math.round(e.point.z)] : []))).toEqual([BATTENS[1].z, -131]);
+  expect(path.find(({ at }) => at.z < EDGE)!.at.y).toBeGreaterThan(STAGE);
+});
+
+test("Pim climbs the ladder on the leg of the fly tower and stands on the catwalk over the gridiron", () => {
+  const p = createPlayer(new Vector3(-11, STAGE, -81.6));
+  const input = { move: { x: 0, y: 1 }, yaw: 0, pitch: 0.3, jump: false, hook: false };
+  let t = 0;
+  for (; t < 14 && !(p.grounded && p.position.y > GRIDIRON); t += STEP) step(p, { ...input, jump: t > 0.1 && t < 0.3 });
+  for (let still = 0; still < 1; still += STEP) step(p, { ...input, move: { x: 0, y: 0 } });
+  expect(p.grounded).toBe(true);
+  expect(p.position.y).toBeCloseTo(GRIDIRON + 0.17, 1);
+  expect(p.position.x).toBeCloseTo(-11, 0);
+  expect(p.position.z).toBeLessThan(-83.25);
+  expect(p.position.z).toBeGreaterThan(-93.6);
 });

@@ -2,7 +2,7 @@
 import { Matrix4, Quaternion, Vector3 } from "three";
 import type { Tools } from "../../world/city";
 import { type Box, GROUND } from "../../world/level";
-import { boxAt } from "../../world/place";
+import { ESTUARY, boxAt } from "../../world/place";
 import { railing } from "../../world/shapes";
 
 export const DECK = 40, CROWN = 41;
@@ -37,7 +37,7 @@ export type Hole = [from: number, to: number, foot: number, head: number];
 export const inPlane = ({ axis, line, thick }: Plane, from: number, to: number, foot: number, head: number, surface = ""): Box =>
   axis === "x" ? boxAt((from + to) / 2, head, line, to - from, head - foot, thick, surface) : boxAt(line, head, (from + to) / 2, thick, head - foot, to - from, surface);
 
-export function createKit({ build, trim, solid }: Tools) {
+export function createKit({ build, trim, solid, marks }: Tools) {
   const steel = (a: Vector3, b: Vector3, thick: number, deep?: number) => build("steel", bar("steel", a, b, thick, deep));
   const rope = (a: Vector3, b: Vector3) => trim("steel", bar("steel", a, b, 0.05));
 
@@ -86,11 +86,24 @@ export function createKit({ build, trim, solid }: Tools) {
     }
   };
 
-  /** A lattice between two corner lines, each given by its lower and upper end. */
-  const lattice = (a: Vector3[], b: Vector3[], bays: number, thick: number) => {
+  /** A railing of 1.1 m with upright bars, between a flat rail and a curb. */
+  const balustrade = (a: Vector3, b: Vector3) => {
+    solid.push(railing("steel", [a.x, a.y, -a.z], [b.x, b.y, -b.z], 1.1)(new Matrix4()));
+    const up = (p: Vector3, y: number) => p.clone().setY(p.y + y), long = a.distanceTo(b);
+    trim("deck_steel", bar("deck_steel", up(a, 1.08), up(b, 1.08), 0.09, 0.05), bar("deck_steel", up(a, 0.1), up(b, 0.1), 0.05, 0.07));
+    const posts = Math.max(1, Math.round(long / 2)), bars = posts * Math.max(1, Math.round(long / posts / 0.17));
+    for (let i = 0; i <= bars; i++) {
+      const foot = a.clone().lerp(b, i / bars), post = i % (bars / posts) === 0;
+      trim("deck_steel", bar("deck_steel", up(foot, post ? 0 : 0.1), up(foot, 1.06), post ? 0.07 : 0.024));
+    }
+  };
+
+  /** A lattice between two corner lines, each given by its lower and upper end. With `crossed`, two bars cross in every bay. */
+  const lattice = (a: Vector3[], b: Vector3[], bays: number, thick: number, surface = "steel", crossed = false) => {
     for (let i = 0; i < bays; i++) {
       const [p, q] = [a, b].map(([from, to]) => from.clone().lerp(to, i / bays)), [r, s] = [a, b].map(([from, to]) => from.clone().lerp(to, (i + 1) / bays));
-      trim("steel", bar("steel", i % 2 ? q : p, i % 2 ? r : s, thick), bar("steel", r, s, thick));
+      trim(surface, bar(surface, i % 2 ? q : p, i % 2 ? r : s, thick), bar(surface, r, s, thick));
+      if (crossed) trim(surface, bar(surface, i % 2 ? p : q, i % 2 ? s : r, thick * 0.9));
     }
   };
   /** A wall with holes in it, which must not overlap. */
@@ -137,6 +150,23 @@ export function createKit({ build, trim, solid }: Tools) {
       if (rails.includes(s)) rail(p, q);
     }
   };
-  return { steel, rope, rail, pier, arch, arches, rooms, lattice, wall, glazing, sloping, stairs };
+  /** A painted flat on its frame, from its foot on the floor to its head on the wall. It is painted on the side that faces up. */
+  const flat = (foot: Vector3, head: Vector3, wide: number, surface: string, painted = false) => {
+    build(surface, sloping(surface, foot, head, wide, 0.05));
+    const lift = bar("", foot, head, 1).turn, out = at(0, 1, 0).applyQuaternion(lift), across = at(1, 0, 0).applyQuaternion(lift);
+    const move = (p: Vector3, up: number, side: number) => p.clone().addScaledVector(out, up).addScaledVector(across, side);
+    for (const s of [-1, 1]) trim("stall_pale", bar("stall_pale", move(foot, -0.02, (s * wide) / 2), move(head, -0.02, (s * wide) / 2), 0.1, 0.12, out));
+    for (const p of [foot.clone().lerp(head, 0.015), head]) trim("stall_pale", bar("stall_pale", move(p, -0.02, -wide / 2), move(p, -0.02, wide / 2), 0.1, 0.12, out));
+    if (!painted) return;
+    const up = head.clone().sub(foot).normalize(), size = [wide - 0.1, foot.distanceTo(head) - 0.1];
+    marks.push({ cell: ESTUARY, place: new Matrix4().makeBasis(up.clone().cross(out).multiplyScalar(size[0]), up.clone().multiplyScalar(size[1]), out).setPosition(move(foot.clone().lerp(head, 0.5), 0.012, 0)) });
+  };
+  /** A crate with battens along its edges. */
+  const crate = (x: number, y: number, z: number, wide: number, tall: number, deep: number) => {
+    build("stall_wood", boxAt(x, y + tall, z, wide, tall, deep));
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) trim("stall_pale", boxAt(x + (sx * wide) / 2, y + tall + 0.02, z + (sz * deep) / 2, 0.09, tall + 0.02, 0.09));
+    for (const up of [0.1, tall]) for (const s of [-1, 1]) trim("stall_pale", boxAt(x + (s * wide) / 2, y + up + 0.01, z, 0.06, 0.1, deep), boxAt(x, y + up + 0.01, z + (s * deep) / 2, wide, 0.1, 0.06));
+  };
+  return { steel, rope, rail, balustrade, crate, flat, pier, arch, arches, rooms, lattice, wall, glazing, sloping, stairs };
 }
 export type Kit = ReturnType<typeof createKit>;

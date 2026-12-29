@@ -184,7 +184,10 @@ export function buildWear({ solid, marks, spots, vents, rounds, treads }: Tools)
 
   for (const { from, to, wide } of rounds) stroke(FEET, from, to, wide + .45, 166);
   // Dust gathers beside a line that feet keep clear.
-  for (const { from, to, wide } of treads) stroke(FEET, from, to, wide, 255), stroke(SILT, from, to, wide * 2.2, 255);
+  for (const { from, to, wide, swept } of treads) {
+    stroke(FEET, from, to, wide, 255);
+    if (!swept) stroke(SILT, from, to, wide * 2.2, 255);
+  }
   for (const { at, size } of vents) if (at.y < STREET + 5) stroke(WORK, at, at, Math.min(2, size), 204);
   for (const { center, half, surface } of dressing) {
     if (surface === "lead" && half.y > 1 && center.y - half.y < STREET + .5)

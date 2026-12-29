@@ -24,7 +24,7 @@ export type Surface = {
   /** How wet it stays when the weather is dry. Above 1, water stands on more of it. */
   soaked?: number;
   /** A surface with a pattern of its own, drawn in `paint.ts`. */
-  kind?: "room" | "facade" | "petal" | "mirror" | "harlequin" | "leaf" | "pool" | "hall" | "net" | "sea" | "mark" | "stucco" | "slope" | "canopy" | "blocks" | "parlor" | "sand" | "house" | "slates" | "lamplit" | "paved" | "formed" | "swell" | "wet" | "citrusLeaf" | "amberGlass" | "wires" | "baked" | "coach" | "cells" | "canvas" | "stones" | "rill" | "earth" | "felt" | "deck" | "thicket" | "leads" | "rooflight" | "roofGlass" | "blade" | "grass";
+  kind?: "room" | "facade" | "petal" | "mirror" | "harlequin" | "leaf" | "pool" | "hall" | "net" | "sea" | "mark" | "stucco" | "slope" | "canopy" | "blocks" | "parlor" | "sand" | "house" | "slates" | "lamplit" | "paved" | "formed" | "swell" | "wet" | "citrusLeaf" | "amberGlass" | "wires" | "baked" | "coach" | "cells" | "canvas" | "stones" | "rill" | "earth" | "felt" | "deck" | "stage" | "thicket" | "leads" | "rooflight" | "roofGlass" | "blade" | "grass";
 };
 
 export const concrete = { map: "concrete", tile: 2.6, rough: 0.86, stain: 0.7 };
@@ -107,6 +107,52 @@ export const COACH_DECK_AND_CELLS = /* glsl */ `#elif KIND == 32 // the skin of 
     wood39 = mix(wood39, vec3(.016, .015, .015), pitch39); roughHere = mix(roughHere, .38, pitch39);
     diffuseColor.rgb = wood39;
     bumpN = normalize(flatN + (bumpN - flatN) * .5 + near39 * vec3(0., 0., 1.) * ((own39 - .5) * .05 + .5 * smoothstep(.018, .006, seam39) * sign(in39 - .075)));
+  }
+#elif KIND == 46 // the floor of a stage: long boards nailed to joists, unlike each other, and pale where feet go
+  {
+    // Boards run along z, or along x where they close the ends of the others. On their sides they run level.
+    #ifdef CROSSED
+    vec2 at46 = flatN.y > .7 ? vSpot.zx : vec2(vSpot.y, along);
+    #else
+    vec2 at46 = flatN.y > .7 ? vSpot.xz : vec2(vSpot.y, along);
+    #endif
+    const float WIDE46 = .19, JOIST46 = .61;
+    vec2 soft46 = fwidth(at46); float blur46 = max(soft46.x, soft46.y), near46 = smoothstep(.035, .006, blur46);
+    float row46 = floor(at46.x / WIDE46), in46 = (fract(at46.x / WIDE46) - .5) * WIDE46;
+    float long46 = JOIST46 * 7., run46 = at46.y + JOIST46 * floor(7. * hash(vec3(row46, 3., 8.)));
+    vec3 id46 = vec3(row46, floor(run46 / long46), 5.); float own46 = hash(id46), end46 = fract(run46 / long46) * long46; end46 = min(end46, long46 - end46);
+    float grain46 = mix(.5, noise(vec3(at46.y * 1.7 + own46 * 60., own46 * 31., at46.x * 64.)) * .6 + noise(vec3(at46.y * 6., own46 * 17., at46.x * 190.)) * .4, smoothstep(.03, .008, blur46));
+    float patch46 = fbm(vec3(at46 * vec2(1.1, .5), 12.)), trod46 = flatN.y > .7 ? smoothstep(.15, .75, wear.g + .3 * (patch46 - .5)) : 0.;
+    vec3 wood46 = mix(vec3(.112, .066, .038), vec3(.235, .160, .102), own46);
+    // The sun has grayed most of the boards. Where feet go the bare wood shows, and dirt stays in the grain beside it.
+    wood46 = mix(wood46, vec3(.205, .182, .152) * (.8 + .4 * own46), .7 * smoothstep(.34, .62, patch46 + .3 * (fract(own46 * 7.) - .5)));
+    wood46 = mix(wood46, vec3(.330, .245, .165) * (.82 + .3 * own46), .62 * trod46);
+    wood46 *= .52 + .96 * grain46;
+    wood46 *= mix(1., .55, smoothstep(.60, .74, noise(vec3(at46 * vec2(2.6, .8), 40.))) * (1. - .6 * trod46));
+    // Cracks follow the grain from the ends of a board.
+    float crack46 = smoothstep(.70, .76, noise(vec3(at46.x * 38., at46.y * .8, own46 * 50.))) * near46;
+    wood46 *= 1. - .6 * crack46;
+    roughHere = mix(.86, .62, trod46);
+    // Two nails hold every board to every joist, each in a ring of rust.
+    vec2 nail46 = vec2(abs(in46) - .062, mod(run46 + JOIST46 * .5, JOIST46) - JOIST46 * .5); if (end46 < .1) nail46.y = end46 - .035;
+    float head46 = length(nail46);
+    wood46 *= 1. - .45 * smoothstep(.03, .004, head46) * near46;
+    wood46 = mix(wood46, vec3(.05, .043, .038), smoothstep(.0065 + blur46, .0065 - blur46, head46) * near46);
+    // The gaps are dark, and thin out in the distance instead of flickering.
+    float gap46 = .0032 + .0045 * hash(vec3(row46, 11., 2.)), seam46 = min(WIDE46 * .5 - abs(in46), end46 + .002);
+    float open46 = smoothstep(gap46 + blur46, gap46 - blur46 * .4, seam46) * min(1., 2.2 * gap46 / max(blur46, .0001));
+    wood46 *= 1. - .88 * open46;
+    diffuseColor.rgb = wood46;
+    if (flatN.y > .7) {
+      // No board lies quite level, and all have curled up a little at the edges.
+      vec2 tilt46 = smoothstep(.09, .02, blur46) * vec2((own46 - .5) * .07 + in46 * -.5 + .6 * sign(in46) * smoothstep(.014, .003, seam46), (fract(own46 * 13.) - .5) * .02);
+      tilt46.x += (grain46 - .5) * .35 * near46;
+      #ifdef CROSSED
+      bumpN = normalize(flatN + vec3(tilt46.y, 0., tilt46.x));
+      #else
+      bumpN = normalize(flatN + vec3(tilt46.x, 0., tilt46.y));
+      #endif
+    }
   }
 #elif KIND == 33 // cells under glass, with the leads between them
   vec2 at33 = vec2(vSpot.z, vSpot.x) / .152, cell33 = abs(fract(at33) - .5); float soft33 = fwidth(at33.x) + fwidth(at33.y);

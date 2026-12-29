@@ -75,8 +75,9 @@ function createTools() {
   const rounds: Round[] = [];
   const stroll = (from: Vector3, to: Vector3, wide = 1) => rounds.push({ from, to, wide });
   /** Where many feet have passed, so that the paving is polished there. */
-  const treads: Round[] = [];
-  const tread = (from: Vector3, to: Vector3, wide = 0.8) => treads.push({ from, to, wide });
+  const treads: (Round & { swept: boolean })[] = [];
+  /** Dust gathers on both sides, unless somebody sweeps there. */
+  const tread = (from: Vector3, to: Vector3, wide = 0.8, swept = false) => treads.push({ from, to, wide, swept });
   const light = (x: number, y: number, z: number, reach: number, color: number[], power = 1) =>
     lamps.push({ at: new Vector3(x, y, z), reach, color: new Vector3(...color).multiplyScalar(power) });
   const pool = (x: number, y: number, z: number, radius: number, color: number[], power = 1) =>
