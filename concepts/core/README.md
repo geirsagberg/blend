@@ -38,9 +38,9 @@ A pair of steel cables carries fruit between the two packing sheds. How much roo
 
 The curve of the weir and the handrail lead the eye under the train. Can Pim beat it to the arch?
 
-### Pressure
+### Fan bridge
 
-![A narrow bridge crosses in front of a backlit ventilation fan.](painted/pressure.webp)
+![A narrow bridge crosses in front of a backlit ventilation fan.](painted/fan-bridge.webp)
 
 The duct carries the fan and the walls carry the footbridge. How much of the crossing goes dark as a blade passes?
 

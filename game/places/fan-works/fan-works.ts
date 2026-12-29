@@ -139,7 +139,7 @@ export const fanWorks: Place = {
   views: {
     mouth: { stand: at(-14, -23.5, 77).toArray(), yaw: bearing - 0.52, pitch: 0.15, weather: "dusk", at: 4.3 },
     catwalk: { stand: at(27.8, -7, 16.4).toArray(), yaw: bearing + 0.35, pitch: -0.1, weather: "dusk", at: 15.3 },
-    pressure: { stand: at(-3, -22.3, 18.6).toArray(), yaw: bearing - 0.4, pitch: 0.14, weather: "dusk", at: 12.3 },
+    pressure: { stand: at(-3, -22.3, 18.6).toArray(), yaw: bearing - 0.4, pitch: 0.14, weather: "dusk", at: 12.3, painting: "studies/pressure.webp" },
   },
   layOut(tools: Tools) {
     const { solid, build, hold, light, put } = tools;
