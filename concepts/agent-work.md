@@ -56,6 +56,23 @@ Whoever builds doesn’t review. Set the reasoning level each time, since Astra 
 - A fix round captures only the views it changed, after the fix. The reviewed round's pictures are its "before".
 - After fixes, check only what failed. Speed work and refactors get a picture comparison and a timing instead.
 
+## Reading a report
+
+A report from the game is a folder:
+
+- `picture.png` is the picture with the drawing on it.
+- `report.json` says where Pim is, and which material, solid box and models are behind each stroke. `again` is the command that takes the picture again. `code` names the branch and commit the game ran, so a report from a worktree is replayed on its own code.
+- `pace` in `report.json` lists the slowest pictures of the last thirty seconds, with where Pim stood, and `cost` is a [profile](performance.md#reading-a-profile) of the paused picture on the player’s own machine.
+- `replay.json` holds the last thirty seconds of input. `bun run replay reports/<report>` plays them again step for step, and `replay` in [`replay.ts`](../game/replay.ts) does the same in a test.
+
+Read a report in layers, and stop when you know enough. The lead puts the first layer in the brief.
+
+1. `picture.png`, and the core of the report: `jq -c '{note,place,again,weather,at:.ahead.point,models:[.ahead.models[].model]}' report.json`
+2. `drawn`, when it is unclear what the player circled.
+3. `player`, for faults in movement and collision.
+4. `pace` and `cost`, when something is slow.
+5. The replay, when the fault depends on what the player did just before. Play it with `bun run replay` instead of reading the file.
+
 ## Clips
 
 Copy finished clips to `~/Movies/Blend` on the Mac mini at full quality, named with the date and the subject. Never overwrite one that is published.
