@@ -21,18 +21,27 @@ const FRONT = -117.5, BACK = -140;
 const PIERS = [31.6, 37.4, 46.2];
 const SIDE = [-126.5, -133.3, BACK];
 const PIER = 1.6;
-/** The corner towards the leap is cut off, and one wide arch goes from the first pier of the side to the one by the stair.
+/** The corner towards the leap is cut off, from the first pier of the side to the one by the stair.
  * `out` points away from the building. */
 const FROM = new Vector3(PIERS[0], 0, SIDE[0]), TO = new Vector3(PIERS[2], 0, FRONT);
 const ACROSS = TO.clone().sub(FROM);
 const OUT = new Vector3(ACROSS.z, 0, -ACROSS.x).normalize().negate();
 const DIAGONAL = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.atan2(-ACROSS.z, ACROSS.x));
+/** A pier divides the corner into a narrow arch and a wide one, given in meters along it. A third arch stands in front of the stair. Pim swings through the wide one. */
+const MID = 4.1;
+const ARCHES = [[0.96, 3.5], [4.7, 16.19]];
+/** Where the arches of both floors spring, and how high the wide and the narrow ones rise. */
+const SPRINGS = [[CEILING, 16.4], [UNDER, 5.9]], RISE = { wide: 5, narrow: 1.9 };
+/** The floors of two small washrooms between the stair and the outer corner. */
+const ALCOVES = [0.65, 6.3];
 /** How far the floor of the washrooms reaches out in front of the arch. */
 const GALLERY = 5.5;
 /** Where the truss runs into the crown of the arch. */
 const TRUSS_END = new Vector3(38.45, 19.4, -122.25);
 /** The middle of the hot water in each tub. */
 export const TUBS = [-138.4, -136.2, -134, -131.8].map((z) => new Vector3(34.2, FLOOR + 0.72, z));
+/** Three more tubs stand along the rail by the stair. */
+export const RAIL_TUBS = [-127.5, -130.3, -133.1].map((z) => new Vector3(46.02, FLOOR + 0.72, z));
 /** The beam under the washroom floor. Pom catches the end by the open side, so that the swing goes out through the middle arch. */
 export const BEAM = { z: -130.5, x0: 32, x1: 36.2, y: UNDER - 0.9 };
 /** The arm that hoists the sheets out over the edge of the garden, from its mast to its tip. */
@@ -110,8 +119,8 @@ function layOut(tools: Tools) {
   guard(49.53, -126.88, 2.02, .08, top);
   put("solar-fan", { x: 41.6, y: top, z: -122.28, turn: Math.atan2(-40, 120) * 0.6, scale: 0.95 });
   const roll = random(341);
-  for (const [x, z, scale] of [[31.7, -131, 1.1], [31.9, -136.5, 1.2], [48.4, -118, .9], [36, -139.1, .85]]) put("tree", { x, y: top + .34, z, turn: x * z, scale });
-  for (const [x, z, w, d] of [[31.65, -133, 2.15, 9.8], [35.6, -139.28, 5.7, 2.16], [48.44, -118, 2.9, 4.14], [47.03, -130.9, .56, 6]]) {
+  for (const [x, z, scale] of [[31.7, -131, 1.1], [31.9, -136.5, 1.2], [48.4, -118, .9], [36, -139.1, .85], [44.1, -139.3, 1.75]]) put("tree", { x, y: top + .34, z, turn: x * z, scale });
+  for (const [x, z, w, d] of [[31.65, -133, 2.15, 9.8], [35.6, -139.28, 5.7, 2.16], [44.1, -139.28, 3.7, 2.16], [48.44, -118, 2.9, 4.14], [47.03, -130.9, .56, 6]]) {
     block("soil", boxAt(x, top + .42, z, w, .42, d));
     for (let t = .5; t < Math.max(w, d); t += .63 + roll()*.46) {
       put(roll() < .3 ? "baths-bloom" : "bush", { x: x + (w > d ? t - w/2 : 0), y: top + .32, z: z + (w < d ? t - d/2 : 0), scale: .52 + roll()*.36, turn: roll()*6 });
@@ -130,13 +139,18 @@ function layOut(tools: Tools) {
       }
     }
   }
+  // The oldest creepers hang over the edge on both sides of the wide arch.
+  for (const [d, scale] of [[.7, 1.15], [3.2, .95], [4.6, 1.3], [12.6, .9], [15.3, 1.35], [16.7, 1.1]]) {
+    const { x, z } = FROM.clone().addScaledVector(ACROSS, d / ACROSS.length()).addScaledVector(OUT, .97);
+    put("baths-trail", { x, z, y: top + .15, scale, turn: -.55 });
+  }
+  for (const [x, scale] of [[47.6, .9], [50.3, 1.2]]) put("baths-trail", { x, z: -114.95, y: top + .15, scale });
   for (const z of [-128.1, -129.4, -132.76, -133.7]) put("baths-trail", { x: O.x1, y: top, z, turn: -Math.PI / 2, scale: .7 + roll()*.49 });
-  for (const x of [31.4, 45.05]) {
-    block("glazed", boxAt(x, 26.86, -139.45, 1.12, 1.86, 1.12));
-    tools.vents.push({ at: new Vector3(x, 26.61, -139.45), size: 2.1, rise: 5 });
+  for (const [x, z, high] of [[31.4, -139.45, 1.86], [51.02, -119.7, 2.76], [51.02, -123.6, 2.76]]) {
+    block("glazed", boxAt(x, top + high, z, 1.12, high, 1.12));
+    tools.vents.push({ at: new Vector3(x, top + high - .25, z), size: x > 50 ? 2.9 : 2.1, rise: x > 50 ? 9 : 5 });
   }
   put("bench", { x: 40.74, y: top, z: -140.45 });
-  put("baths-pot", { x: 42.31, y: top, z: -140.35 });
 
   // Piers from the ground up to the garden, with arches between them on two floors.
   const piers = [[PIERS[2], FRONT], ...PIERS.map((x) => [x, BACK]), ...SIDE.slice(0, 2).map((z) => [PIERS[0], z])];
@@ -153,16 +167,21 @@ function layOut(tools: Tools) {
     arcade(tools, "z", PIERS[0], a, b, CEILING - 4.2, 3.4, CEILING, 1);
     arcade(tools, "z", PIERS[0], a, b, UNDER - 4.6, 3.6, UNDER, 1);
   }
-  // The wide arch towards the leap, on both floors.
-  for (const [y, rise] of [[CEILING, 3.6], [UNDER, 5]]) {
-    const clear = 1 - (PIER * 1.2) / ACROSS.length();
-    for (let i = 0; i < 16; i++) {
-      const t = (i + 0.5) / 16, low = y - rise - 1.2 + crown(t, ACROSS.length(), rise);
-      const { x, z } = FROM.clone().addScaledVector(ACROSS, 0.5 + (t - 0.5) * clear);
-      block("concrete", { ...boxAt(x, y, z, (ACROSS.length() * clear) / 16, y - low, 1.2), turn: DIAGONAL });
+  // The arches towards the leap, on both floors.
+  const along = (d: number, out = 0) => FROM.clone().addScaledVector(ACROSS, d / ACROSS.length()).addScaledVector(OUT, out);
+  for (const [y, spring] of SPRINGS) for (const [a, b] of ARCHES) {
+    const steps = b - a > 5 ? 16 : 6, rise = b - a > 5 ? RISE.wide : RISE.narrow;
+    for (let i = 0; i < steps; i++) {
+      const t = (i + 0.5) / steps, low = spring + crown(t, b - a, rise);
+      const { x, z } = along(a + t * (b - a));
+      block("concrete", { ...boxAt(x, y, z, (b - a) / steps, y - low, 1.2), turn: DIAGONAL });
     }
   }
-  for (const pier of [FROM, TO]) {
+  arcade(tools, "x", -115.5, 47, 50.36, 16.4, RISE.narrow, CEILING, .84);
+  const middle = along(MID);
+  block("boards", { ...boxAt(middle.x, CEILING, middle.z, 1.2, CEILING - WORKS.top, 1.5), turn: DIAGONAL }, { ...boxAt(middle.x, WORKS.top + .5, middle.z, 1.9, .5, 2.2), turn: DIAGONAL },
+    boxAt(51.16, CEILING, -115.36, 1.62, CEILING - GROUND, 1.32), boxAt(51.08, GROUND + 1.2, -115.33, 1.84, 1.2, 1.66));
+  for (const pier of [FROM, middle, TO]) {
     for (const [out, y, high] of [[1.45, 9.6, 1.4], [2.25, 10.4, .8], [3.45, 11.2, .8], [5.4, 12.1, 1]]) {
       const { x, z } = pier.clone().addScaledVector(OUT, out / 2);
       block("boards", { ...boxAt(x, y, z, 1.22, high, out), turn: DIAGONAL });
@@ -183,6 +202,24 @@ function layOut(tools: Tools) {
   // The back of the washrooms.
   block("brick", boxAt(34.5, CEILING, BACK, 4.2, CEILING - FLOOR, 1.3), boxAt(31.6, CEILING, -136.65, 1.3, CEILING - FLOOR, 5.1));
 
+  // The brick screen in the wide bay, around the door.
+  block("brick", ...[39.3, 44.3].map((x) => boxAt(x < 42 ? (38.2 + x) / 2 : (x + 45.4) / 2, CEILING, -139.83, 1.1, CEILING - FLOOR, .56)));
+  arcade(tools, "x", -139.83, 39.3, 44.3, 15.9, 1.6, CEILING, .56);
+
+  // The two small washrooms beside the stair, each with a balcony and a door in the wall.
+  put("wash-steps-alcoves", { x: 0, y: 0, z: 0 });
+  for (const y of ALCOVES) {
+    block("terrace", boxAt(48.7, y, -117.55, 3.5, .3, 4.9));
+    block("boards", boxAt(48.68, y + 4.28, -119, 3.5, .2, 2.1));
+    block("brick", boxAt(47.06, y + 4.1, -119.15, .24, 4.1, 1.5), boxAt(48.68, y + 4.1, -119.96, 3.44, 4.1, .24), ...[47.2, 50.17].map((x) => boxAt(x, y + 4.1, -118.2, .47, 4.1, .4)));
+    arcade(tools, "x", -118.2, 47.43, 49.93, y + 1.9, 1.25, y + 4.1, .4);
+    block("glaze", boxAt(48.35, y + .9, -119.28, 1.9, .9, 1));
+    block("wood", boxAt(47.5, y + .5, -116.98, .75, .5, .58));
+    guard(48.67, -115.2, 3.34, .08, y);
+    guard(47, -115.93, .08, 1.46, y);
+    light(48.7, y + 2.5, -117.9, 8, AMBER, 2.2);
+  }
+
   // The washroom floor, and the gallery in front of it.
   const inner = LANES[0] - STAIR.wide / 2;
   const tiles = (a: number, b: number, c: number, d: number) => block("terrace", boxAt((a + b) / 2, FLOOR, (c + d) / 2, b - a, FLOOR - UNDER, d - c));
@@ -199,7 +236,7 @@ function layOut(tools: Tools) {
   guard(47.55, -115.14, 5.7, .08);
   guard(38.77, -140.8, 1.14, .08);
   guard(44.85, -140.8, 1.3, .08);
-  for (const x of [39.19, 44.35]) guard(x, -140.08, .3, 1.45);
+  for (const x of [39.39, 44.15]) guard(x, -140.08, .1, 1.45);
   diagonalGuard(1.25, 5.38, 2.5, .08);
   diagonalGuard((8 + ACROSS.length()) / 2, 5.38, ACROSS.length() - 8, .08);
   for (const along of [2.33, 8.17]) diagonalGuard(along, 4.64, .34, 1.5);
@@ -209,6 +246,7 @@ function layOut(tools: Tools) {
   // Tubs stand along the edges, and the middle stays open to the sky.
   put("wash-steps-laundry", { x: 0, y: 0, z: 0 });
   for (const { x, z } of TUBS) block("glaze", boxAt(x, FLOOR + .9, z, 1.9, .9, 1));
+  for (const { x, z } of RAIL_TUBS) block("glaze", boxAt(x, FLOOR + .9, z, 1, .9, 1.9));
   block("wood", boxAt(46.28, 13.9, -123.4, .8, .9, 2.78));
   block("girder", boxAt(33, 14.3, -128.4, .74, 1.3, 1.48), { ...boxAt(42.1, 14.3, -115.64, 1.48, 1.3, .74), turn: DIAGONAL });
   for (const [x, y, z, h] of [[32.2, 13, -130, .5], [43.52, 13, -116.7, .45], [36.3, 13, -138.5, .5], [50, .65, -140.58, .7], [50, -11.7, -115.39, .5], [46.33, GROUND, -138.65, .5]]) block("wood", boxAt(x, y + h, z, .75, h, .58));
@@ -218,6 +256,8 @@ function layOut(tools: Tools) {
   put("baths-hamper", { x: 44, y: FLOOR, z: -119.2, turn: -.83 });
   put("baths-hamper", { x: 36.7, y: FLOOR, z: -130.1, turn: .43 });
   mark(CITRUS, 45.26, 14.54, FRONT, .42, .51, -Math.PI / 2);
+  tools.meet("bather", new Vector3(45, FLOOR, -127.1), new Vector3(43, FLOOR, -120));
+  tools.meet("docker", new Vector3(44.95, FLOOR, -132.4), new Vector3(46, FLOOR, -130.3));
   tools.stroll(new Vector3(36.5, FLOOR, -136.7), new Vector3(41.6, FLOOR, -123), .32);
 
 
@@ -258,6 +298,9 @@ function layOut(tools: Tools) {
     boxAt(20.75, roof, -131.4, 0.5, roof - GROUND, 0.7),
     boxAt(22.53, 5.85, -126.68, 1.98, 13.35, 1.98), boxAt(22.53, roof + .64, -126.68, 2.73, .64, 2.73));
   block("steel", boxAt(25.4, GROUND + .96, -132.5, 2.92, .96, 1.32));
+  // The wide main from the boilers, with its bend, and the one at the outer corner.
+  block("glazed", boxAt(31.25, 1.6, -123.95, 1.2, 1.6 - roof, 1.2), boxAt(29.72, 24.3, -125.5, 1.2, 21.2, 1.2), boxAt(51.1, 15.1, -113.85, .96, 15.1 - GROUND, .96),
+    { ...boxAt(30.48, 3.3, -124.72, 2.4, 1.9, 1.2), turn: new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.PI / 4) });
   block("glazed", boxAt(29.6, GARDEN.top - 1, -133.3, .82, GARDEN.top - 1 - GROUND, .82), boxAt(30.6, GARDEN.top - 1, -133.3, 1.6, .82, .82));
   tools.vents.push({ at: new Vector3(22.53, 5.85, -126.68), size: 2.2, rise: 7 });
   // Its ring, which `works` in the model draws. It runs into the corner pier, where there is nothing to hold.
@@ -272,10 +315,16 @@ function layOut(tools: Tools) {
   put("entry-home-1", { x: 45.39, y: FLOOR, z: FRONT, turn: -Math.PI / 2, scale: .94 });
   for (const [x, y, z] of [[44.84, 15.74, FRONT], [37.4, 16.15, -138.64], [32.96, 15.94, -133.3], [31.6, 16.32, -125.14], [44.84, 16.2, BACK], [44.84, 7.24, FRONT], [32.96, 7.12, -133.3], [37.4, 7.1, -138.64], [44.84, -20.6, BACK]]) light(x, y, z, 10, AMBER, x < 38 ? 1.25 : 2.3);
   tools.pool(34.7, 16, -137.8, 8, AMBER, 2);
-  // The hanging lamps inside the wide arch.
-  for (const along of [3.4, 8.6, 13.8]) {
-    const { x, z } = FROM.clone().addScaledVector(ACROSS, along / ACROSS.length()).addScaledVector(OUT, -1.5);
-    light(x, 18.8, z, 13, AMBER, 2.2);
+  // The hanging lamps inside the arches.
+  for (const d of [2.3, 7.4, 13.6]) {
+    const { x, z } = along(d, -1.5);
+    light(x, 18.3, z, 13, AMBER, 2.4);
+  }
+  light(48.7, 17.9, -117.2, 9, AMBER, 2.2);
+  // The lanterns on the front of the piers.
+  for (const [d, y] of [[0, 15.7], [MID, 15.7], [MID, 3.6], [ACROSS.length(), 3.6]]) {
+    const { x, z } = along(d, 1.5);
+    light(x, y, z, 10, AMBER, 1.8);
   }
   light(40, 9.5, -122, 16, AMBER, 1.2);
   light(40, 9.5, -136, 16, AMBER, 1.2);
@@ -293,7 +342,7 @@ export const washSteps: Place = {
     lane: { stand: [42.6, GROUND, -145.5], yaw: 2.65, pitch: 0.5, weather: "harvest", painting: "wash-steps/lane.webp" },
   },
   weather: "harvest",
-  washing: { tubs: TUBS, sheets: [new Vector3(29, 18, -122), new Vector3(27.4, 21.5, -126)] },
+  washing: { tubs: [...TUBS, ...RAIL_TUBS], sheets: [new Vector3(29, 18, -122), new Vector3(29.4, 24, -125.2)] },
   clears: new Box3(new Vector3(GARDEN.x0 - 0.1, GROUND - 4, GARDEN.z0 - 0.1), new Vector3(GARDEN.x1 + 0.1, 45, GARDEN.z1 + 0.1)),
   floors: [boxAt((WORKS.x0 + WORKS.x1) / 2, WORKS.top, (WORKS.z0 + WORKS.z1) / 2, WORKS.x1 - WORKS.x0, 16, WORKS.z1 - WORKS.z0)],
   layOut,

@@ -4,24 +4,24 @@ import { AIR } from "../../look/air";
 import { view } from "../../look/drift";
 import { paint, shared } from "../../look/paint";
 import type { Drawing } from "../place";
-import { OPENING, TUBS } from "./wash-steps";
+import { OPENING, RAIL_TUBS, TUBS } from "./wash-steps";
 
 type Line = { from: THREE.Vector3; to: THREE.Vector3; sag: number; first: number; apart: number; sheets: [wide: number, long: number][] };
-/** The ropes that hoist() in wash_steps.py draws: down from the hoist to the gallery, from the corner of the garden
+/** The ropes that hoist() in wash_steps.py draws: down from the hoist to the gallery, from the rail of the garden
  * to the pier of the main, and over the lane.
  * `first` and `apart` are where the sheets hang, from 0 to 1 along the rope. */
 const LINES: Line[] = [
   { from: new THREE.Vector3(30.86, 14.96, -124.84), to: new THREE.Vector3(23.78, 29.77, -111), sag: 0.8, first: 0.05, apart: 0.099, sheets: [[1.05, 1.9], [0.8, 1.35], [1.15, 1.95], [0.7, 1.2], [1.1, 1.7], [0.95, 1.95], [0.7, 1.3], [1.05, 1.8]] },
-  { from: new THREE.Vector3(30.3, 21.6, -125.35), to: new THREE.Vector3(24.35, 22.35, -126.75), sag: 0.28, first: 0.07, apart: 0.18, sheets: [[0.95, 1.75], [0.72, 1.2], [0.98, 1.8], [0.9, 1.6], [0.66, 1.1]] },
+  { from: new THREE.Vector3(34.4, 26.1, -123.55), to: new THREE.Vector3(24.4, 24.3, -126.75), sag: 0.4, first: 0.06, apart: 0.152, sheets: [[1.25, 2.1], [1.3, 2.2], [1.2, 1.9], [1.3, 2.2], [1.25, 2.05], [1.2, 2.1]] },
   { from: new THREE.Vector3(38.9, -10, -131.9), to: new THREE.Vector3(45.6, -10.3, -138.95), sag: 0.45, first: 0.08, apart: 0.145, sheets: [[1.1, 1.8], [0.8, 1.3], [1.15, 1.9], [1.05, 1.7], [0.7, 1.2], [1.1, 1.85]] },
 ];
 const COLUMNS = 16;
 /** How far down the cloth each row of corners lies. */
 const ROWS = [0, 0.1, 0.24, 0.38, 0.52, 0.65, 0.75, 0.81, 0.873, 0.9, 0.918, 1];
 
-/** What hangs on the lines, over and over: sheets with two stripes, tea towels in one color, and sheets with one broad stripe. */
-const STRIPES = [[7, 9], [], [7, 8, 9], [7, 9], []];
-const TEAL = 1;
+/** What hangs on the lines, over and over: tea towels in one color, and sheets with one broad stripe, two thin ones or none. */
+const STRIPES = [[], [7, 8, 9], [7, 9], [7, 8, 9], [], [7, 8, 9], [7, 9]];
+const TEAL = 0;
 
 function sheets() {
   const count = LINES.reduce((sum, line) => sum + line.sheets.length, 0);
@@ -181,8 +181,8 @@ export async function drawWashSteps(): Promise<Drawing> {
   }
   air.add(water);
   const card = new THREE.PlaneGeometry(1.9, 2.5).translate(0, 1.25, 0);
-  const vapor = new THREE.InstancedMesh(card, new THREE.ShaderMaterial({ ...material, vertexShader: VAPOR_VERTEX, fragmentShader: VAPOR, side: THREE.DoubleSide }), TUBS.length);
-  TUBS.forEach((at, i) => vapor.setMatrixAt(i, new THREE.Matrix4().setPosition(at)));
+  const vapor = new THREE.InstancedMesh(card, new THREE.ShaderMaterial({ ...material, vertexShader: VAPOR_VERTEX, fragmentShader: VAPOR, side: THREE.DoubleSide }), TUBS.length + RAIL_TUBS.length);
+  [...TUBS, ...RAIL_TUBS].forEach((at, i) => vapor.setMatrixAt(i, new THREE.Matrix4().setPosition(at)));
   air.add(vapor);
   return { world, air, update(time, eye) {
     air.visible = eye.distanceToSquared(clothCenter) < 100 ** 2;

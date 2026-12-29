@@ -30,7 +30,14 @@ Use the brick mill at the head of the lane for the laundry entrance. Widen the c
 
 The [garden](../../game/world/city.ts) is 20 × 26 m, centered at x 40, z −128. Its paving is at y 25. The service walk at x 32.6, z −116.6 sits at y 13, a metre inside the steam. The [lane](../../game/world/streets.ts) at x 42 is 6 m wide. Keep it clear down to the paving at y −24. The paintings compress that 49 m drop. Allow more flights below the landing.
 
-It is a second way down from the pitch. Pim catches the power truss on the right and releases toward the landing, or swings through the wide arch from the beam under the washroom floor. One arch spans the whole corner that faces the leap, so both ways in are visible from the air. The stair runs against the side wall, clear of the swing.
+It is a second way down from the pitch. Pim catches the power truss on the right and releases toward the landing, or swings through the wide arch from the beam under the washroom floor. The stair runs against the side wall, clear of the swing.
+
+Three arches face the leap: a narrow one, a wide one and one in front of the stair. The wide arch takes both ways in, so keep it open on both floors and visible from the air. The pier beside it stands on the boiler house, to the left of every swing.
+
+- **Back bay:** brick and a fan of amber glass close it around the door. Without them the evening sun shines straight through and hides the washrooms from the leap.
+- **Small washrooms:** two of them hang between the stair and the outer corner, one above the other. A door in the wall leads to each balcony.
+- **White mains:** the wide one climbs from the boilers past the corner, with a bend that takes up the stretch when the steam comes on. The one at the outer corner heats the drying rooms.
+- **Long sheet line:** it runs from the garden rail to the pier of the main over the street. Whoever hangs the sheets stands in the garden and reels them out, clear of both ways in.
 
 ## The spot before it was built
 
