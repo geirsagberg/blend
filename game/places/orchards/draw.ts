@@ -1,4 +1,4 @@
-import { BoxGeometry, type BufferGeometry, CanvasTexture, CatmullRomCurve3, Group, type InstancedMesh, type Material, Matrix4, Mesh, PlaneGeometry, Sphere, TubeGeometry, Vector3 } from "three";
+import { BoxGeometry, BufferAttribute, type BufferGeometry, CanvasTexture, CatmullRomCurve3, Group, type InstancedMesh, type Material, Matrix4, Mesh, PlaneGeometry, Sphere, TubeGeometry, Vector3 } from "three";
 import { direction } from "../../look/air";
 import { WEATHERS } from "../../look/weather";
 import { paint } from "../../look/paint";
@@ -27,22 +27,37 @@ async function shadows(groves: Grove[]) {
   };
   const { around, up } = WEATHERS.harvest.sun;
   const sun = direction(around, up);
-  const corners = [new Vector3(), new Vector3(), new Vector3()];
+  const sxSun = -sun.x / sun.y, szSun = -sun.z / sun.y;
   /** Lets every triangle throw its shadow on the paving, `floor` above the ground of the model. */
   const cast = (pen: CanvasRenderingContext2D, geometry: BufferGeometry, place: Matrix4, floor: number, x: number, z: number) => {
-    const positions = geometry.getAttribute("position");
-    const index = geometry.index!;
+    const pos = geometry.getAttribute("position");
+    const pArr = pos instanceof BufferAttribute && !pos.normalized ? pos.array : null;
+    const idx = geometry.index!.array;
+    const e = place.elements;
+    const e0 = e[0], e1 = e[1], e2 = e[2], e4 = e[4], e5 = e[5], e6 = e[6], e8 = e[8], e9 = e[9], e10 = e[10], e12 = e[12], e13 = e[13], e14 = e[14];
     pen.beginPath();
-    for (let i = 0; i < index.count; i += 3) {
-      const [a, b, c] = corners.map((corner, k) => {
-        corner.fromBufferAttribute(positions, index.getX(i + k)).applyMatrix4(place);
-        return corner.addScaledVector(sun, -Math.max(0, corner.y - floor) / sun.y);
-      });
-      // Overlapping shadows add up only when they all turn the same way.
-      const [d, e] = (b.x - a.x) * (c.z - a.z) > (b.z - a.z) * (c.x - a.x) ? [b, c] : [c, b];
-      pen.moveTo((a.x - x) * scale, (a.z - z) * scale);
-      pen.lineTo((d.x - x) * scale, (d.z - z) * scale);
-      pen.lineTo((e.x - x) * scale, (e.z - z) * scale);
+    for (let i = 0; i < idx.length; i += 3) {
+      const i0 = idx[i], i1 = idx[i + 1], i2 = idx[i + 2];
+      const v0x = pArr ? pArr[i0 * 3] : pos.getX(i0), v0y = pArr ? pArr[i0 * 3 + 1] : pos.getY(i0), v0z = pArr ? pArr[i0 * 3 + 2] : pos.getZ(i0);
+      const v1x = pArr ? pArr[i1 * 3] : pos.getX(i1), v1y = pArr ? pArr[i1 * 3 + 1] : pos.getY(i1), v1z = pArr ? pArr[i1 * 3 + 2] : pos.getZ(i1);
+      const v2x = pArr ? pArr[i2 * 3] : pos.getX(i2), v2y = pArr ? pArr[i2 * 3 + 1] : pos.getY(i2), v2z = pArr ? pArr[i2 * 3 + 2] : pos.getZ(i2);
+      const ay = e1 * v0x + e5 * v0y + e9 * v0z + e13, ah = ay > floor ? ay - floor : 0;
+      const ax = e0 * v0x + e4 * v0y + e8 * v0z + e12 + sxSun * ah;
+      const az = e2 * v0x + e6 * v0y + e10 * v0z + e14 + szSun * ah;
+      const by = e1 * v1x + e5 * v1y + e9 * v1z + e13, bh = by > floor ? by - floor : 0;
+      const bx = e0 * v1x + e4 * v1y + e8 * v1z + e12 + sxSun * bh;
+      const bz = e2 * v1x + e6 * v1y + e10 * v1z + e14 + szSun * bh;
+      const cy = e1 * v2x + e5 * v2y + e9 * v2z + e13, ch = cy > floor ? cy - floor : 0;
+      const cx = e0 * v2x + e4 * v2y + e8 * v2z + e12 + sxSun * ch;
+      const cz = e2 * v2x + e6 * v2y + e10 * v2z + e14 + szSun * ch;
+      pen.moveTo((ax - x) * scale, (az - z) * scale);
+      if ((bx - ax) * (cz - az) > (bz - az) * (cx - ax)) {
+        pen.lineTo((bx - x) * scale, (bz - z) * scale);
+        pen.lineTo((cx - x) * scale, (cz - z) * scale);
+      } else {
+        pen.lineTo((cx - x) * scale, (cz - z) * scale);
+        pen.lineTo((bx - x) * scale, (bz - z) * scale);
+      }
     }
     pen.fill();
   };
@@ -69,7 +84,7 @@ async function shadows(groves: Grove[]) {
   const roll = random(12);
   const slant = Math.atan2(sun.z, sun.x);
   for (let i = 0; i < 16000; i++) {
-    const [x, z] = [-77 + 9 * roll(), 4 + 16 * roll()];
+    const x = -77 + 9 * roll(), z = 4 + 16 * roll();
     // Flecks gather in drifts, as leaves do.
     if (Math.sin(x * 2.3 + 2 * Math.sin(z * 1.9)) + Math.sin(z * 3.1 - x * 1.7) < roll() * 2.2 - .75) continue;
     const size = .015 + .05 * roll() ** 2;

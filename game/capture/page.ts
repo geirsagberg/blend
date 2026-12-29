@@ -29,6 +29,7 @@ async function start() {
   // Every weather keeps the direction of its sun. Its steam, clouds and dim light would hide the form.
   if (gray.on) for (const weather of Object.values(WEATHERS)) Object.assign(weather, { steam: 0, mist: 0, rain: 0, wet: 0, lamps: 0, drama: 0, open: 0, fill: 1, skyPower: 0.45, exposure: 2, sun: { ...weather.sun, power: 4 } });
   const game = await createGame(canvas, weatherFrom(location.search), from);
+  await game.settled;
   const gl = canvas.getContext("webgl2")!;
   const send = async (path: string, body: Blob | Uint8Array<ArrayBuffer>) => void (await fetch(path, { method: "POST", body }));
   const one = new Uint8Array(4);

@@ -13,7 +13,9 @@ const canvas = document.querySelector<HTMLCanvasElement>("#picture")!;
 const cover = document.querySelector("button")!;
 const bar = document.querySelector("progress")!;
 const ink = createInk(canvas, document.querySelector<HTMLCanvasElement>("#ink")!);
-const [game, shore] = await Promise.all([createGame(canvas, weatherFrom(location.search), undefined, startup(loading(bar))), loadShore()]);
+const game = await createGame(canvas, weatherFrom(location.search), undefined, startup(loading(bar)));
+// Load the shore recording in the background; sound only starts after the player clicks the cover.
+const shoreReady = loadShore();
 
 const input: Input = { move: { x: 0, y: 0 }, yaw: 0, pitch: 0, jump: false, hook: false, snug: false, wrap: false };
 const held = new Set<string>();
@@ -59,6 +61,7 @@ const toggle = (what: "snug" | "wrap") => {
   input[what] = !input[what];
   for (const state of document.querySelectorAll(`.${what}`)) state.textContent = input[what] ? "on" : "off";
 };
+let soundReady: Promise<ReturnType<typeof createSound<AudioContext>>> | undefined;
 let sound: ReturnType<typeof createSound<AudioContext>> | undefined;
 
 /** How many lines the picture is drawn with at most. It is scaled to the screen. */
@@ -95,7 +98,15 @@ const enter = (next: typeof mode) => {
   else sound?.context.suspend();
 };
 cover.addEventListener("click", () => {
-  sound ??= createSound(new AudioContext(), shore);
+  if (!soundReady) {
+    const context = new AudioContext();
+    soundReady = shoreReady.then((shore) => {
+      sound = createSound(context, shore);
+      if (mode === "playing") sound.context.resume();
+      else sound.context.suspend();
+      return sound;
+    });
+  }
   lock();
 });
 document.addEventListener("pointerlockchange", () => {

@@ -102,7 +102,9 @@ function createTools() {
   const built = new Map<string, Box[]>();
   /** Draws boxes that Pim passes through or that only dress a solid one. */
   const trim = (surface: string, ...boxes: Box[]) => {
-    built.set(surface, [...(built.get(surface) ?? []), ...boxes]);
+    const list = built.get(surface);
+    if (list) list.push(...boxes);
+    else built.set(surface, [...boxes]);
   };
   /** Draws boxes and makes them solid. */
   const build = (surface: string, ...boxes: Box[]) => {

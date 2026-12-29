@@ -141,15 +141,44 @@ async function castOf(name: string, most: number, common: Moves) {
   return cast;
 }
 
+/** Named people stationed > 280 m from the start (beyond `REACH.far = 110 m`), streamed in right after frame 1. */
+const FAR_PEOPLE = new Set(["oma", "ama", "halibut"]);
+
 /** Those nearby who stand still turn to watch Pim go by, and some hop when it was close. */
 export async function drawPeople() {
   const moves = readMoves(await model("person-moves"));
-  const casts = new Map(await Promise.all(PEOPLE.map(async (who) => [who, await castOf(who, people.filter((p) => p.who === who).length, moves)] as const)));
-  const crews = [...casts.values()].flatMap(({ near, mid, far, shadow }) => [...near, ...mid, ...far, ...shadow]);
-  const everyone = people.map((person) => ({ ...person, clip: casts.get(person.who)!.clips.get(person.move)!, now: person.turn, cheer: 0 }));
+  const initial = PEOPLE.filter((who) => !FAR_PEOPLE.has(who));
+  const later = PEOPLE.filter((who) => FAR_PEOPLE.has(who));
+  const casts = new Map(await Promise.all(initial.map(async (who) => [who, await castOf(who, people.filter((p) => p.who === who).length, moves)] as const)));
+  const group = new THREE.Group();
+  const crews: Crew[] = [];
+  const everyone: (typeof people[number] & { clip: Clip; now: number; cheer: number })[] = [];
+  const register = (whoList: string[]) => {
+    for (const who of whoList) {
+      const cast = casts.get(who)!;
+      const added = [...cast.near, ...cast.mid, ...cast.far, ...cast.shadow];
+      for (const c of added) {
+        crews.push(c);
+        group.add(c.mesh);
+      }
+      for (const person of people) {
+        if (person.who !== who) continue;
+        everyone.push({ ...person, clip: cast.clips.get(person.move)!, now: person.turn, cheer: 0 });
+      }
+    }
+  };
+  register(initial);
+  let moreLoaded: Promise<void> | undefined;
+  const loadMore = () => (moreLoaded ??= (async () => {
+    if (!later.length) return;
+    const loaded = await Promise.all(later.map(async (who) => [who, await castOf(who, people.filter((p) => p.who === who).length, moves)] as const));
+    for (const [who, cast] of loaded) casts.set(who, cast);
+    register(later);
+  })());
   let last = 0;
   return {
-    group: new THREE.Group().add(...crews.map(({ mesh }) => mesh)),
+    group,
+    loadMore,
     update(time: number, eye: THREE.Vector3, speed: number) {
       const passed = THREE.MathUtils.clamp(time - last, 0, 0.1);
       last = time;

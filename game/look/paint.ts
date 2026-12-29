@@ -15,6 +15,7 @@ import { LEAVES, ORCHARD, SPRIGS, CANOPY } from "./foliage";
 import { STUCCO, PAVING_AND_CONCRETE, WET_CONCRETE, BLOCKS } from "./stone";
 import { HILLSIDE, HILLSIDE_HEAD, SAND_STONES_AND_EARTH } from "./ground";
 import { SURFACES } from "./surfaces";
+import { packedTexture } from "../preload";
 import { TUNNEL_ENDS, WATER } from "../world/level";
 
 const POSED_HEAD = /* glsl */ `
@@ -898,13 +899,21 @@ export function texture(name: string, colors: boolean) {
   let done = () => {};
   loading.push(new Promise<void>((ready) => (done = ready)));
   const made = new THREE.Texture();
-  loader.load(`./textures/${name}.avif`, (picture) => {
-    made.image = picture;
-    made.needsUpdate = true;
-    done();
-  }, undefined, () => {
-    console.error(`Texture ${name} is missing`);
-    done();
+  packedTexture(name).then((packed) => {
+    if (packed) {
+      made.image = packed;
+      made.needsUpdate = true;
+      done();
+      return;
+    }
+    loader.load(`./textures/${name}.avif`, (picture) => {
+      made.image = picture;
+      made.needsUpdate = true;
+      done();
+    }, undefined, () => {
+      console.error(`Texture ${name} is missing`);
+      done();
+    });
   });
   // The graphics card has its own copy.
   made.onUpdate = () => (made.image as ImageBitmap).close();

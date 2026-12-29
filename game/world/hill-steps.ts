@@ -71,26 +71,61 @@ const ROUTES = WAYS.flatMap(([a, b]) => Array.from({ length: LONGEST - 1 }, (_, 
   b ? Array.from({ length: LONGEST - 2 }, (_, m) => [[a, n], [b, m + 3]]) : [[[a, n]]])).map(trace).sort((a, b) => a.cost - b.cost);
 
 const at = new Vector3();
+const spotTmp = new Vector3();
 /** Whether a spot lies in a solid box. */
-const isIn = ({ center, half, turn }: Box, spot: Vector3) => {
-  const { x, y, z } = at.copy(spot).sub(center).applyQuaternion(turn.clone().invert());
-  return Math.abs(x) < half.x && Math.abs(y) < half.y && Math.abs(z) < half.z;
+const isIn = (center: Vector3, half: Vector3, invTurn: { x: number; y: number; z: number; w: number }, spot: Vector3) => {
+  at.copy(spot).sub(center);
+  const qx = invTurn.x, qy = invTurn.y, qz = invTurn.z, qw = invTurn.w;
+  if (qx !== 0 || qy !== 0 || qz !== 0) {
+    const vx = at.x, vy = at.y, vz = at.z;
+    const tx = 2 * (qy * vz - qz * vy), ty = 2 * (qz * vx - qx * vz), tz = 2 * (qx * vy - qy * vx);
+    at.x = vx + qw * tx + (qy * tz - qz * ty);
+    at.y = vy + qw * ty + (qz * tx - qx * tz);
+    at.z = vz + qw * tz + (qx * ty - qy * tx);
+  }
+  return Math.abs(at.x) < half.x && Math.abs(at.y) < half.y && Math.abs(at.z) < half.z;
 };
 /** How high the land is around a home, seen from its terrace. */
-const groundBy = (base: Matrix4, landAt: LandAt) => ([along, out]: Way) => {
-  const spot = new Vector3(along, 0, out).applyMatrix4(base);
-  return landAt(spot.x, spot.z) - spot.y;
+const groundBy = (base: Matrix4, landAt: LandAt) => {
+  const e = base.elements;
+  return ([along, out]: Way) => {
+    const x = e[0] * along + e[8] * out + e[12];
+    const y = e[1] * along + e[9] * out + e[13];
+    const z = e[2] * along + e[10] * out + e[14];
+    return landAt(x, z) - y;
+  };
 };
 
 /** The easiest way down from the gate to ground that Pim can walk on, if there is one. */
 export function planSteps(home: Terrace, landAt: LandAt, solid: Box[]): Steps | undefined {
   const base = matrixAt(home).multiply(new Matrix4().makeTranslation(home.door, 0, home.wall));
   const ground = groundBy(base, landAt);
-  const close = solid.filter(({ center, half }) => Math.hypot(center.x - home.x, center.z - home.z) < Math.hypot(half.x, half.z) + 14);
-  const isBlocked = ([along, out]: Way, top: number) => [0.3, 1, 1.7].some((up) => {
-    const spot = new Vector3(along, top + up, out).applyMatrix4(base);
-    return close.some((box) => isIn(box, spot));
-  });
+  const close: { center: Vector3; half: Vector3; inv: { x: number; y: number; z: number; w: number } }[] = [];
+  for (let i = 0; i < solid.length; i++) {
+    const box = solid[i];
+    const dx = box.center.x - home.x, dz = box.center.z - home.z;
+    const lim = Math.hypot(box.half.x, box.half.z) + 14;
+    if (dx * dx + dz * dz < lim * lim) {
+      close.push({ center: box.center, half: box.half, inv: { x: -box.turn.x, y: -box.turn.y, z: -box.turn.z, w: box.turn.w } });
+    }
+  }
+  const e = base.elements;
+  const isBlocked = ([along, out]: Way, top: number) => {
+    if (!close.length) return false;
+    for (let u = 0; u < 3; u++) {
+      const y = top + (u === 0 ? 0.3 : u === 1 ? 1 : 1.7);
+      spotTmp.set(
+        e[0] * along + e[4] * y + e[8] * out + e[12],
+        e[1] * along + e[5] * y + e[9] * out + e[13],
+        e[2] * along + e[6] * y + e[10] * out + e[14],
+      );
+      for (let j = 0; j < close.length; j++) {
+        const c = close[j];
+        if (isIn(c.center, c.half, c.inv, spotTmp)) return true;
+      }
+    }
+    return false;
+  };
   let [best, least]: [Steps | undefined, number] = [undefined, Number.POSITIVE_INFINITY];
   for (const { stretches, count, cost: work } of ROUTES) {
     if (work >= least) break;

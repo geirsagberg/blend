@@ -13,18 +13,34 @@ const { Vector3 } = THREE;
 
 /** Rows across a surface. UVs are distances along the two axes of the grid, from 0 to 1. */
 function grid(n: number, m: number, point: (i: number, j: number) => THREE.Vector3) {
-  const positions = [], uv = [], indices = [];
-  for (let i = 0; i <= n; i++) for (let j = 0; j <= m; j++) {
-    positions.push(...point(i, j).toArray());
-    uv.push(i / n, j / m);
-    if (!i || !j) continue;
-    const a = i * (m + 1) + j;
-    indices.push(a - m - 2, a - 1, a, a, a - m - 1, a - m - 2);
+  const verts = (n + 1) * (m + 1);
+  const positions = new Float32Array(verts * 3);
+  const uv = new Float32Array(verts * 2);
+  const indices = new Uint32Array(n * m * 6);
+  let pOff = 0, uOff = 0, iOff = 0;
+  for (let i = 0; i <= n; i++) {
+    const u = i / n;
+    for (let j = 0; j <= m; j++) {
+      const p = point(i, j);
+      positions[pOff++] = p.x;
+      positions[pOff++] = p.y;
+      positions[pOff++] = p.z;
+      uv[uOff++] = u;
+      uv[uOff++] = j / m;
+      if (!i || !j) continue;
+      const a = i * (m + 1) + j;
+      indices[iOff++] = a - m - 2;
+      indices[iOff++] = a - 1;
+      indices[iOff++] = a;
+      indices[iOff++] = a;
+      indices[iOff++] = a - m - 1;
+      indices[iOff++] = a - m - 2;
+    }
   }
   const g = new THREE.BufferGeometry();
-  g.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
-  g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
-  g.setIndex(indices);
+  g.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+  g.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+  g.setIndex(new THREE.BufferAttribute(indices, 1));
   g.computeVertexNormals();
   return g;
 }
@@ -245,18 +261,49 @@ export async function drawWeir(): Promise<Drawing> {
   walk(world);
   water(world);
   const [wide, deep] = [LAND.x[1] - LAND.x[0], LAND.z[1] - LAND.z[0]];
-  // Three meters more than the place itself, so that no gap shows where the hills go on.
-  const hill = grid(deep, wide, (i, j) => {
-    const [x, z] = [LAND.x[0] + j, LAND.z[0] + i];
-    return new Vector3(x, isOurs(x, z) ? ground(x, z) : -60, z);
-  });
-  const at = hill.getAttribute("position"), uv = hill.getAttribute("uv");
-  for (let i = 0; i < at.count; i++) {
-    const [x, y, z] = [at.getX(i), at.getY(i), at.getZ(i)];
-    // Gullies are closed in and spurs are open to the sky, as on the hills.
-    const around = [[-3, 0], [3, 0], [0, -3], [0, 3]].reduce((sum, [dx, dz]) => sum + ground(x + dx, z + dz) - y, 0) / 12;
-    uv.setXY(i, THREE.MathUtils.clamp(0.78 - around * 1.4, 0.2, 1), woodsAt(x, z) / 2);
+  // Precompute ground(x, z) once on a 3-meter padded grid so both vertex heights and the 4-neighbor `around` slope reuse it.
+  const pad = 3, pWide = wide + 1 + pad * 2, pDeep = deep + 1 + pad * 2;
+  const gGrid = new Float32Array(pWide * pDeep);
+  for (let i = 0; i < pDeep; i++) {
+    const z = LAND.z[0] + i - pad;
+    const row = i * pWide;
+    for (let j = 0; j < pWide; j++) gGrid[row + j] = ground(LAND.x[0] + j - pad, z);
   }
+  const verts = (deep + 1) * (wide + 1);
+  const positions = new Float32Array(verts * 3);
+  const uv = new Float32Array(verts * 2);
+  const indices = new Uint32Array(deep * wide * 6);
+  let pOff = 0, uOff = 0, iOff = 0;
+  for (let i = 0; i <= deep; i++) {
+    const z = LAND.z[0] + i;
+    const pRow = (i + pad) * pWide;
+    for (let j = 0; j <= wide; j++) {
+      const x = LAND.x[0] + j;
+      const gIdx = pRow + j + pad;
+      const ours = isOurs(x, z);
+      const y = ours ? gGrid[gIdx] : -60;
+      positions[pOff++] = x;
+      positions[pOff++] = y;
+      positions[pOff++] = z;
+      const around = (gGrid[gIdx - 3] + gGrid[gIdx + 3] + gGrid[gIdx - 3 * pWide] + gGrid[gIdx + 3 * pWide] - 4 * y) / 12;
+      uv[uOff++] = THREE.MathUtils.clamp(0.78 - around * 1.4, 0.2, 1);
+      uv[uOff++] = woodsAt(x, z) / 2;
+      if (i && j) {
+        const a = i * (wide + 1) + j;
+        indices[iOff++] = a - wide - 2;
+        indices[iOff++] = a - 1;
+        indices[iOff++] = a;
+        indices[iOff++] = a;
+        indices[iOff++] = a - wide - 1;
+        indices[iOff++] = a - wide - 2;
+      }
+    }
+  }
+  const hill = new THREE.BufferGeometry()
+    .setAttribute("position", new THREE.BufferAttribute(positions, 3))
+    .setAttribute("uv", new THREE.BufferAttribute(uv, 2))
+    .setIndex(new THREE.BufferAttribute(indices, 1));
+  hill.computeVertexNormals();
   const rock = new THREE.Mesh(hill, dig(hill));
   rock.receiveShadow = true;
   world.add(rock);

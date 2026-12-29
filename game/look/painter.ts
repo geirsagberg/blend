@@ -305,11 +305,14 @@ export class Painter {
   private passes: { steam: THREE.ShaderMaterial; compose: THREE.ShaderMaterial; motion: THREE.ShaderMaterial; develop: THREE.ShaderMaterial; smooth: THREE.ShaderMaterial };
   private uniforms: Record<string, THREE.IUniform>;
   private environments = new Map<WeatherName, THREE.Texture>();
+  private pmrem: THREE.PMREMGenerator | null = null;
+  private skyDome: THREE.Scene | null = null;
   private exposure = 1;
   private previous: THREE.Matrix4 | null = null;
   private adapted = -1;
   private fresh = true;
   private shaded = false;
+  private warming = false;
   private aways = new Map<THREE.Mesh, number>();
   private splitPlain = false;
   private readonly moving: THREE.Object3D[];
@@ -396,37 +399,97 @@ export class Painter {
   }
 
   /** Starts on the shaders. The browser works on many of them at once, while the rest loads. */
-  compile(eye: THREE.Camera) {
+  async compile(eye: THREE.Camera) {
+    this.foliage ??= this.gatherFoliage(this.scene);
     this.renderer.setRenderTarget(this.world);
-    return Promise.all([this.scene, this.air].map((scene) => this.renderer.compileAsync(scene, eye)));
+    const { mask } = eye.layers;
+    eye.layers.enable(FOLIAGE_LAYER);
+    eye.layers.enable(LATE_LAYER);
+    try {
+      await Promise.all([this.scene, this.air, this.foliageDepth].map((scene) => this.renderer.compileAsync(scene, eye)));
+    } finally {
+      eye.layers.mask = mask;
+    }
   }
 
-  /** Draws every version of the world once with nothing left out, so that no frame has to wait for something to reach the graphics card. */
+  /** Registers alpha-cutout foliage from a subtree streamed in after startup. */
+  addFoliage(root: THREE.Object3D) {
+    const added = this.gatherFoliage(root);
+    if (this.foliage) this.foliage.push(...added);
+    else this.foliage = added;
+    if (root.matrixWorldAutoUpdate && !this.moving.includes(root)) this.moving.push(root);
+  }
+
+  /** Draws the world once with nothing left out so shaders, textures and vertex buffers reach the graphics card before play. */
   async warmUp(eye: THREE.PerspectiveCamera, armsEye: THREE.PerspectiveCamera, versions: Iterable<void>, load: Loading) {
     const all: THREE.Object3D[] = [];
     for (const scene of [this.scene, this.air]) scene.traverse((node) => void all.push(node));
     const before = all.map(({ visible, frustumCulled }) => ({ visible, frustumCulled }));
     for (const node of all) Object.assign(node, { visible: true, frustumCulled: false });
-    let done = 0;
+    // One 1x1 pass uploads every buffer, texture and Metal PSO; skip the throwaway shadow map and mirrors since frame 1 renders them immediately after.
+    this.warming = true;
     for (const _ of versions) {
-      await load.step("warmup", done++ / REACHES.length);
-      this.shaded = false;
+      await load.step("warmup", 0);
+      this.shaded = true;
       this.render(eye, armsEye, new THREE.Vector3(), 1);
+      break;
     }
+    this.warming = false;
     all.forEach((node, i) => Object.assign(node, before[i]));
     this.shaded = false;
     this.previous = null;
     this.settle();
   }
 
-  /** Makes the light of every sky ahead of time, so that no frame has to wait for one. */
-  async prepare(load: Loading) {
-    const names = Object.keys(WEATHERS) as WeatherName[];
-    for (const [i, name] of names.entries()) {
-      await load.step("skies", i / names.length);
-      this.setWeather(name, name, 1);
-      this.environments.set(name, this.environment());
+  /** Makes the light of the initial sky ahead of time; other weathers are built lazily when needed. */
+  async prepare(load: Loading, first: WeatherName[] = ["clear"]) {
+    const unique = [...new Set(first)];
+    for (const [i, name] of unique.entries()) {
+      await load.step("skies", i / unique.length);
+      this.ensureEnvironment(name);
     }
+  }
+
+  private ensureEnvironment(name: WeatherName) {
+    let env = this.environments.get(name);
+    if (env) return env;
+    const saved = {
+      sky: this.uniforms.uSky.value,
+      skyShape: (this.uniforms.uSkyShape.value as THREE.Vector2).clone(),
+      skyColor: (this.uniforms.uSkyColor.value as THREE.Vector3).clone(),
+      skyNext: this.uniforms.uSkyNext.value,
+      skyShapeNext: (this.uniforms.uSkyShapeNext.value as THREE.Vector2).clone(),
+      skyColorNext: (this.uniforms.uSkyColorNext.value as THREE.Vector3).clone(),
+      blend: shared.uBlend.value,
+      sun: shared.uSun.value.clone(),
+      sunColor: shared.uSunColor.value.clone(),
+      veil: (this.uniforms.uVeil.value as THREE.Vector4).clone(),
+      veiled: this.uniforms.uVeiled.value,
+    };
+    const weather = between(WEATHERS[name], WEATHERS[name], 1);
+    const raw = WEATHERS[name];
+    shared.uBlend.value = 1;
+    shared.uSun.value.copy(direction(weather.sun.around, weather.sun.up));
+    shared.uSunColor.value.fromArray(weather.sun.color).multiplyScalar(weather.sun.power);
+    this.uniforms.uVeil.value.set(...weather.veil.color, weather.veil.from);
+    this.uniforms.uVeiled.value = weather.veil.much;
+    this.uniforms.uSkyNext.value = texture(`sky-${raw.sky}`, false);
+    this.uniforms.uSkyShapeNext.value.set(skyTurn(raw), raw.drama);
+    this.uniforms.uSkyColorNext.value.fromArray(raw.skyColor).multiplyScalar(raw.skyPower);
+    env = this.environment();
+    this.environments.set(name, env);
+    this.uniforms.uSky.value = saved.sky;
+    this.uniforms.uSkyShape.value.copy(saved.skyShape);
+    this.uniforms.uSkyColor.value.copy(saved.skyColor);
+    this.uniforms.uSkyNext.value = saved.skyNext;
+    this.uniforms.uSkyShapeNext.value.copy(saved.skyShapeNext);
+    this.uniforms.uSkyColorNext.value.copy(saved.skyColorNext);
+    shared.uBlend.value = saved.blend;
+    shared.uSun.value.copy(saved.sun);
+    shared.uSunColor.value.copy(saved.sunColor);
+    this.uniforms.uVeil.value.copy(saved.veil);
+    this.uniforms.uVeiled.value = saved.veiled;
+    return env;
   }
 
   /** Shows the weather on its way from one to another, in the mood of the place around the eye. */
@@ -468,9 +531,9 @@ export class Painter {
     hang(WEATHERS[to], u.uSkyNext, u.uSkyShapeNext, u.uSkyColorNext);
     u.uTint.value.lerpVectors(u.uSkyColor.value, u.uSkyColorNext.value, blend).multiplyScalar(1.5);
     u.uAirLight.value.copy(u.uTint.value).multiplyScalar(0.6);
-    this.scene.environment = this.environments.get(from) ?? null;
+    this.scene.environment = this.ensureEnvironment(from);
     this.scene.environmentIntensity = mood?.bounce ?? 1;
-    shared.uNextLight.value = this.environments.get(to) ?? null;
+    shared.uNextLight.value = this.ensureEnvironment(to);
     shared.uLight.value = this.scene.environment;
   }
 
@@ -482,19 +545,20 @@ export class Painter {
 
   /** The light of the sky as the materials read it. */
   private environment() {
-    const dome = new THREE.Mesh(
-      new THREE.SphereGeometry(10, 64, 32),
-      new THREE.ShaderMaterial({
-        glslVersion: THREE.GLSL3, side: THREE.BackSide, depthWrite: false, uniforms: this.uniforms,
-        vertexShader: "out vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
-        // Ground below the horizon gives back a little of the light.
-        fragmentShader: `precision highp float; in vec3 vDir; out vec4 c; ${SKY} void main() { vec3 d = normalize(vDir); vec3 up = sky(vec3(d.x, abs(d.y), d.z), 3.); c = vec4(mix(up * .22, up, smoothstep(-.12, .04, d.y)), 1.); }`,
-      }),
-    );
-    const generator = new THREE.PMREMGenerator(this.renderer);
-    const made = generator.fromScene(new THREE.Scene().add(dome), 0.01, 0.1, 100).texture;
-    generator.dispose();
-    return made;
+    if (!this.skyDome) {
+      const dome = new THREE.Mesh(
+        new THREE.SphereGeometry(10, 64, 32),
+        new THREE.ShaderMaterial({
+          glslVersion: THREE.GLSL3, side: THREE.BackSide, depthWrite: false, uniforms: this.uniforms,
+          vertexShader: "out vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
+          // Ground below the horizon gives back a little of the light.
+          fragmentShader: `precision highp float; in vec3 vDir; out vec4 c; ${SKY} void main() { vec3 d = normalize(vDir); vec3 up = sky(vec3(d.x, abs(d.y), d.z), 3.); c = vec4(mix(up * .22, up, smoothstep(-.12, .04, d.y)), 1.); }`,
+        }),
+      );
+      this.skyDome = new THREE.Scene().add(dome);
+    }
+    this.pmrem ??= new THREE.PMREMGenerator(this.renderer);
+    return this.pmrem.fromScene(this.skyDome, 0.01, 0.1, 100).texture;
   }
 
   resize(width: number, height: number) {
@@ -520,9 +584,9 @@ export class Painter {
   }
 
   /** Keep the depth draws together, sharing the live geometry and transforms of the leaves. */
-  private gatherFoliage() {
+  private gatherFoliage(root: THREE.Object3D = this.scene) {
     const foliage: Foliage[] = [];
-    this.scene.traverse((node) => {
+    root.traverse((node) => {
       if (!(node instanceof THREE.Mesh) || node.layers.mask !== 1) return;
       const materials = Array.isArray(node.material) ? node.material : [node.material];
       const material = Array.isArray(node.material) ? undefined : node.material.userData.depth as THREE.Material | undefined;
@@ -576,7 +640,7 @@ export class Painter {
     this.fresh = false;
     u.toneMappingExposure.value = this.exposure * (1 + 0.45 * this.adapted * (1 - shared.uOpen.value));
 
-    if (costs.pass("ahead")) this.ahead(renderer);
+    if (!this.warming && costs.pass("ahead")) this.ahead(renderer);
     renderer.setRenderTarget(this.world);
     renderer.setClearColor(0, 0);
     renderer.clear();

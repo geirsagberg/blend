@@ -16,7 +16,7 @@ import { fronts } from "./houses";
 import { orchardLine } from "./level";
 import { REACHES } from "./detail";
 import { drawBirds } from "./birds.draw";
-import { boxGeometry, boxesGeometry, scatter, shadowOf, stand, stillSpots } from "./models";
+import { boxesGeometry, boxesShadowGeometry, scatter, shadowOf, stand, stillSpots } from "./models";
 import { drawPeople } from "./people.draw";
 import { plantings } from "./plantings";
 import { drawPlants } from "./plants.draw";
@@ -27,15 +27,48 @@ import { drawTrains } from "./trains.draw";
 import { drawTurnouts } from "./turnout.draw";
 import { fixed, visibility } from "./visibility";
 
-/** One of the 4 by 4 pictures on the sheet of marks, a finger's breadth off the surface. */
-const markGeometry = ({ cell, place }: Mark) => {
-  const flat = new THREE.PlaneGeometry(1, 1);
-  const uv = flat.getAttribute("uv");
-  // The wall already has a ledge. Take just the water below the painted one.
-  const height = cell === RUNOFF ? 0.84 : 1;
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, ((cell % 4) + uv.getX(i)) / 4, 1 - (Math.floor(cell / 4) + 1 - uv.getY(i) * height) / 4);
-  return flat.applyMatrix4(place);
-};
+const MARK_POS = [-0.5, 0.5, 0, 0.5, 0.5, 0, -0.5, -0.5, 0, 0.5, -0.5, 0];
+const MARK_UV = [0, 1, 1, 1, 0, 0, 1, 0];
+const MARK_IDX = [0, 2, 1, 2, 3, 1];
+/** All 4 by 4 sheet marks in one geometry, built directly into typed arrays. */
+function marksGeometry(marks: Mark[]) {
+  const n = marks.length;
+  const pos = new Float32Array(n * 12);
+  const norm = new Float32Array(n * 12);
+  const uv = new Float32Array(n * 8);
+  const idx = new Uint32Array(n * 6);
+  const normalMat = new THREE.Matrix3();
+  for (let m = 0; m < n; m++) {
+    const { cell, place } = marks[m];
+    const e = place.elements;
+    const e0 = e[0], e1 = e[1], e2 = e[2], e4 = e[4], e5 = e[5], e6 = e[6], e12 = e[12], e13 = e[13], e14 = e[14];
+    normalMat.getNormalMatrix(place);
+    const ne = normalMat.elements;
+    let nx = ne[6], ny = ne[7], nz = ne[8];
+    const len = Math.hypot(nx, ny, nz);
+    if (len > 0) { nx /= len; ny /= len; nz /= len; }
+    const height = cell === RUNOFF ? 0.84 : 1;
+    const col = cell % 4, row = Math.floor(cell / 4);
+    const vOff = m * 4;
+    for (let k = 0; k < 4; k++) {
+      const px = MARK_POS[k * 3], py = MARK_POS[k * 3 + 1];
+      const dst = (vOff + k) * 3;
+      pos[dst] = e0 * px + e4 * py + e12;
+      pos[dst + 1] = e1 * px + e5 * py + e13;
+      pos[dst + 2] = e2 * px + e6 * py + e14;
+      norm[dst] = nx; norm[dst + 1] = ny; norm[dst + 2] = nz;
+      uv[(vOff + k) * 2] = (col + MARK_UV[k * 2]) / 4;
+      uv[(vOff + k) * 2 + 1] = 1 - (row + 1 - MARK_UV[k * 2 + 1] * height) / 4;
+    }
+    const iOff = m * 6;
+    for (let k = 0; k < 6; k++) idx[iOff + k] = MARK_IDX[k] + vOff;
+  }
+  return new THREE.BufferGeometry()
+    .setAttribute("position", new THREE.BufferAttribute(pos, 3))
+    .setAttribute("normal", new THREE.BufferAttribute(norm, 3))
+    .setAttribute("uv", new THREE.BufferAttribute(uv, 2))
+    .setIndex(new THREE.BufferAttribute(idx, 1));
+}
 /** Wide ground and thin nets cast no shadow worth drawing. */
 const SHADOWLESS = new Set(["ground", "net"]);
 
@@ -45,8 +78,8 @@ export async function buildWorld(load: Loading) {
   shared.uCityLight.value = buildCityLight(city.lamps, city.pools, fronts);
   const world = new THREE.Scene();
   const air = new THREE.Scene();
-  await load.step("people");
-  const people = await drawPeople();
+  // Start fetching and posing people in parallel while sea, hills and boxes run on the CPU.
+  const peoplePromise = drawPeople();
 
   const sea = await drawSea(load);
   await load.step("hills");
@@ -61,8 +94,8 @@ export async function buildWorld(load: Loading) {
   });
   world.add(...built);
   const casting = [...city.built].flatMap(([surface, boxes]) => (SHADOWLESS.has(surface) ? [] : boxes));
-  world.add(shadowOf(new THREE.Mesh(mergeGeometries(casting.map(boxGeometry)))));
-  const marks = new THREE.Mesh(mergeGeometries(city.marks.map(markGeometry)), paint("mark"));
+  world.add(shadowOf(new THREE.Mesh(boxesShadowGeometry(casting))));
+  const marks = new THREE.Mesh(marksGeometry(city.marks), paint("mark"));
   marks.receiveShadow = true;
   world.add(marks);
   const isTrain = ([name]: [string, unknown]) => name.startsWith("train-");
@@ -105,6 +138,8 @@ export async function buildWorld(load: Loading) {
   const count = Math.floor(crates.length / 34);
   const carriers = await scatter("fruit-carrier", Array.from({ length: count }, () => new THREE.Matrix4()));
   world.add(cable(ride.at, ride.length, 0.07, "rail"), cable(crates.at, crates.length, 0.045, "ink"), carriers.group);
+  await load.step("people");
+  const people = await peoplePromise;
   world.add(birds.group, people.group);
 
   await load.step("floats");
@@ -119,8 +154,18 @@ export async function buildWorld(load: Loading) {
     if (place.air) air.add(place.air);
   }
 
-  await load.step("plants");
-  const plants = await drawPlants(world);
+  // Close-up hill plants (< 41 m), hillside ground cover (< 17 m), and far named people (> 280 m) are invisible from the start and stream in after the first frame.
+  let updatePlants: ((camera: THREE.Camera) => void) | null = null;
+  let deferredStarted: Promise<void> | null = null;
+  const loadDeferred = (onPlantsReady?: (group: THREE.Group) => void) => {
+    return (deferredStarted ??= Promise.all([
+      drawPlants(world).then(({ group, update }) => {
+        updatePlants = update;
+        onPlantsReady?.(group);
+      }),
+      people.loadMore(),
+    ]).then(() => {}));
+  };
   const roofs = [hills, ...built, still.group, ...houses.world, ...places.flatMap((place) => place.world ?? [])];
 
   /** Suits the fixed scenery to where the eye is. */
@@ -140,6 +185,7 @@ export async function buildWorld(load: Loading) {
     still: roofs,
     scenery,
     suit,
+    loadDeferred,
     /** Shows every version of the city, one after the other. */
     *versions() {
       for (const away of REACHES) yield still.update(away);
@@ -150,7 +196,7 @@ export async function buildWorld(load: Loading) {
     update(time: number, camera: THREE.Camera, player: Player) {
       const eye = camera.position;
       sea.update(eye);
-      plants(camera);
+      updatePlants?.(camera);
       people.update(time, eye, player.velocity.length());
       floating.update(time, eye, player);
       trains.update(time, camera);

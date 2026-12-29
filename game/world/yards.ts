@@ -18,7 +18,24 @@ const SLOT = 1;
 
 export function layYards(tools: Tools, blocks: Box[]) {
   const { build, trim, solid, mark } = tools;
-  const low = [...route, ...solid].map(around).filter(({ min, max }) => min.y < GROUND + 2.5 && max.y > GROUND + 0.3);
+  const CELL = 32;
+  const gkey = (ix: number, iz: number) => ix + 4096 * iz;
+  const lowGrid = new Map<number, { min: Vector3; max: Vector3 }[]>();
+  const addToGrid = <T extends { min: Vector3; max: Vector3 }>(grid: Map<number, T[]>, b: T) => {
+    const x0 = Math.floor(b.min.x / CELL), x1 = Math.floor(b.max.x / CELL);
+    const z0 = Math.floor(b.min.z / CELL), z1 = Math.floor(b.max.z / CELL);
+    for (let iz = z0; iz <= z1; iz++) for (let ix = x0; ix <= x1; ix++) {
+      const k = gkey(ix, iz);
+      let list = grid.get(k);
+      if (!list) grid.set(k, (list = []));
+      list.push(b);
+    }
+  };
+  for (const list of [route, solid]) for (let i = 0; i < list.length; i++) {
+    const b = around(list[i]);
+    if (b.min.y < GROUND + 2.5 && b.max.y > GROUND + 0.3) addToGrid(lowGrid, b);
+  }
+  const seenLow = new Set<{ min: Vector3; max: Vector3 }>();
   const put = (name: string, place: Matrix4) => {
     props.push({ name, place });
     solid.push(...(HOUSE_SHAPES[name.split("/")[0]] ?? []).map((shape) => shape(place)));
@@ -62,7 +79,22 @@ export function layYards(tools: Tools, blocks: Box[]) {
         dressing.push({ ...part(kind < 0.08 ? "house_coping" : kind < 0.2 ? "flags" : "kerb", 0, -0.15, 0, size - 0.012 - stones() * 0.016, 0.3, 0.34)(place), worn: stones() });
       }
     }
-    const near = low.filter(({ min, max }) => min.x < center.x + half.x + 5 && max.x > center.x - half.x - 5 && min.z < center.z + half.z + 5 && max.z > center.z - half.z - 5);
+    const near: { min: Vector3; max: Vector3 }[] = [];
+    seenLow.clear();
+    const qMinX = center.x - half.x - 5, qMaxX = center.x + half.x + 5;
+    const qMinZ = center.z - half.z - 5, qMaxZ = center.z + half.z + 5;
+    for (let iz = Math.floor(qMinZ / CELL); iz <= Math.floor(qMaxZ / CELL); iz++)
+      for (let ix = Math.floor(qMinX / CELL); ix <= Math.floor(qMaxX / CELL); ix++) {
+        const list = lowGrid.get(gkey(ix, iz));
+        if (!list) continue;
+        for (let j = 0; j < list.length; j++) {
+          const b = list[j];
+          if (b.min.x < qMaxX && b.max.x > qMinX && b.min.z < qMaxZ && b.max.z > qMinZ && !seenLow.has(b)) {
+            seenLow.add(b);
+            near.push(b);
+          }
+        }
+      }
     for (let side = 0; side < 4; side++) {
       const turn = (side * Math.PI) / 2;
       const [size, out] = side % 2 ? [deep, half.x] : [wide, half.z];
@@ -234,8 +266,25 @@ function longHouse(tools: Tools, put: (name: string, place: Matrix4) => void) {
 export function groundFloors({ solid, light, lamps }: Tools) {
   const pipes = props.filter(({ name, place }) => name === "house-pipes" && place.elements[13] < STREET + 1)
     .map(({ place }) => part("iron", 0, 1.6, 0.36, 1.18, 3.2, 0.42)(place));
-  const low = [...route, ...solid, ...pipes].map((box) => ({ ...around(box), surface: box.surface }))
-    .filter(({ min, max }) => min.y < STREET + 3 && max.y >= GROUND - 0.01);
+  type LowBox = { min: Vector3; max: Vector3; surface: string };
+  const CELL = 24;
+  const gkey = (ix: number, iz: number) => ix + 4096 * iz;
+  const lowGrid = new Map<number, LowBox[]>();
+  for (const list of [route, solid, pipes]) for (let i = 0; i < list.length; i++) {
+    const box = list[i];
+    const b = around(box);
+    if (b.min.y >= STREET + 3 || b.max.y < GROUND - 0.01) continue;
+    const item: LowBox = { min: b.min, max: b.max, surface: box.surface };
+    const x0 = Math.floor(b.min.x / CELL), x1 = Math.floor(b.max.x / CELL);
+    const z0 = Math.floor(b.min.z / CELL), z1 = Math.floor(b.max.z / CELL);
+    for (let iz = z0; iz <= z1; iz++) for (let ix = x0; ix <= x1; ix++) {
+      const k = gkey(ix, iz);
+      let bucket = lowGrid.get(k);
+      if (!bucket) lowGrid.set(k, (bucket = []));
+      bucket.push(item);
+    }
+  }
+  const seen = new Set<LowBox>();
   const floors = new Set(["pavement", "ground", "street", "setts", "setts_dark", "flagged"]);
   for (const wall of fronts) {
     const { corners: [start, end], size: [wide], front, seed } = wall;
@@ -245,7 +294,21 @@ export function groundFloors({ solid, light, lamps }: Tools) {
     const count = baysIn(front, wide);
     const each = (wide - 2 * CORNER) / count;
     const bounds = around(part("", wide / 2, 1.5, 1, wide, 3, 2)(frame));
-    const near = low.filter(({ min, max }) => min.x < bounds.max.x && max.x > bounds.min.x && min.z < bounds.max.z && max.z > bounds.min.z).sort((a, b) => b.max.y - a.max.y);
+    const near: LowBox[] = [];
+    seen.clear();
+    for (let iz = Math.floor(bounds.min.z / CELL); iz <= Math.floor(bounds.max.z / CELL); iz++)
+      for (let ix = Math.floor(bounds.min.x / CELL); ix <= Math.floor(bounds.max.x / CELL); ix++) {
+        const bucket = lowGrid.get(gkey(ix, iz));
+        if (!bucket) continue;
+        for (let j = 0; j < bucket.length; j++) {
+          const item = bucket[j];
+          if (item.min.x < bounds.max.x && item.max.x > bounds.min.x && item.min.z < bounds.max.z && item.max.z > bounds.min.z && !seen.has(item)) {
+            seen.add(item);
+            near.push(item);
+          }
+        }
+      }
+    near.sort((a, b) => b.max.y - a.max.y);
     const stone = (x: number, y: number, w: number, h: number, depth: number) =>
       dressing.push(part("stone_house", x, y, depth / 2 - 0.01, w, h, depth)(frame));
     let left = 0;

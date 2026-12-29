@@ -5,6 +5,7 @@ import { drifting } from "./look/drift";
 import { FOLIAGE_LAYER, LATE_LAYER, shared, texturesLoaded } from "./look/paint";
 import { Painter } from "./look/painter";
 import { startup } from "./loading";
+import { releasePreload, startDeferredPreload } from "./preload";
 import { type WeatherName, createForecast, moodAt } from "./look/weather";
 import { Head } from "./movement/camera";
 import { raycast } from "./movement/solid";
@@ -34,6 +35,7 @@ function nearestCar(point: THREE.Vector3) {
 /** The weather changes along the route, unless one is named to `keep`. */
 export async function createGame(canvas: HTMLCanvasElement, keep?: WeatherName, start?: THREE.Vector3, load = startup()) {
   const [city, pim] = await Promise.all([buildWorld(load), createBody()]);
+  releasePreload();
   const air = wind();
   city.world.add(...pim.line, pim.arms, pim.body);
   city.air.add(air.mesh);
@@ -67,10 +69,10 @@ export async function createGame(canvas: HTMLCanvasElement, keep?: WeatherName, 
 
   await load.step("textures");
   await texturesLoaded();
-  await painter.prepare(load);
   let forecast = createForecast();
   let kept = keep;
   if (kept) forecast.keep(kept);
+  await painter.prepare(load, [forecast.now.from, forecast.now.to]);
   painter.setWeather(forecast.now.from, forecast.now.to, forecast.now.blend);
   await load.step("heights");
   painter.mapHeights(city.still);
@@ -78,10 +80,23 @@ export async function createGame(canvas: HTMLCanvasElement, keep?: WeatherName, 
   await painter.compile(eye);
   await painter.warmUp(eye, armsEye, city.versions(), load);
 
+  let deferredPromise: Promise<void> | undefined;
+  const startDeferred = () => {
+    return (deferredPromise ??= (async () => {
+      startDeferredPreload();
+      await city.loadDeferred((group) => painter.addFoliage(group));
+      releasePreload();
+    })());
+  };
+
   return {
     player,
     head,
     arms: pim.arms,
+    /** Resolves once deferred close-up plants and ground cover have streamed in. */
+    get settled() {
+      return startDeferred();
+    },
     /** What the sky is doing. */
     get weather() {
       return forecast.now;
@@ -211,6 +226,7 @@ export async function createGame(canvas: HTMLCanvasElement, keep?: WeatherName, 
         part.matrixWorldNeedsUpdate = true;
       }
       painter.render(eye, armsEye, player.velocity, elapsed);
+      if (!deferredPromise) startDeferred();
       return events;
     },
   };

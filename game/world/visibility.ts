@@ -1,5 +1,6 @@
 // Skips scenery that stands behind other scenery. `bun run visibility` works out what can be seen from every spot Pim can stand on.
 import { type Box3, BufferAttribute, type BufferGeometry, InstancedMesh, type Material, Mesh, type Object3D, type Sphere, type Vector3 } from "three";
+import { fetchAsset } from "../preload";
 import type { Stone } from "./stones";
 
 /** The lists hold for cubes this many meters wide. */
@@ -103,7 +104,7 @@ export const layoutOf = (scenery: Mesh[]) => stampOf(scenery.map((mesh) => {
 
 /** The file holds the layout, how many numbers a list takes, and then every cell with its list: one bit for each mesh to leave out. Outside the cells, or when the scenery has changed since, everything is drawn. */
 export async function visibility(scenery: Mesh[]) {
-  const file = await fetch("./models/visibility.bin");
+  const file = await fetchAsset("./models/visibility.bin");
   const data = new Int32Array(await new Response(file.body!.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
   const [layout, words] = data;
   const holds = layout === layoutOf(scenery);
