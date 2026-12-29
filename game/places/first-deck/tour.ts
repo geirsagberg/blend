@@ -36,8 +36,8 @@ export const downTheWell: Leg[] = [
   { look: [20, 40, WELL.z], run: false, until: (p) => p.position.y < WALKWAY - 3 },
   { look: [20, 40, WELL.z], back: true, until: (p) => p.velocity.x < 0.5 },
   { look: ring(1, 1), run: false, until: (p) => p.position.y < CATCH[0] },
-  // The line bends around the lowest ring, and Pim comes up against it. They hold on until that swing is spent.
-  { look: ring(1, 1), run: false, hook: true, until: (p, since) => !!p.rope?.taut && since > 0.92 },
+  // The line bends around the lowest ring. Pim swings around it, and lets go once they come back in and down.
+  { look: ring(1, 1), run: false, hook: true, until: (p) => !!p.rope?.taut && p.velocity.z > 2 && p.velocity.y < 0 && p.position.y < 17 },
   // On the way back in, Pim already looks across at the next ring.
   { look: ring(2, -1), run: false, hook: true, until: (p) => p.position.z > WELL.z - 12 },
   { look: ring(2, -1), run: false, until: (p) => p.position.y < CATCH[1] },

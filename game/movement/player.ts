@@ -544,6 +544,8 @@ function swing(p: Player, reel: boolean) {
   else if (rope.length > rope.target) rope.length = Math.max(rope.target, rope.length - FEEL.takeUp * STEP);
   if (reel && rope.age > rope.arrives) rope.length = Math.max(shortest(rope), rope.length - FEEL.reelIn * STEP);
   if (rope.laid) rope.length = Math.max(rope.length, shortest(rope));
+  // Pim who reels in wants the line short.
+  if (reel) rope.target = Math.min(rope.target, rope.length);
   if (rope.taut && rope.length < from) p.velocity.multiplyScalar(Math.min(1.01, 1 + (from / rope.length - 1) * 0.25));
 }
 
@@ -554,7 +556,7 @@ function holdRope(p: Player, rope: Rope) {
   if (rope.age < rope.arrives) return;
   const out = normal.copy(p.position).addScaledVector(UP, EYE).sub(leadsTo(rope));
   // What is free to swing, from the last bend to the hand.
-  const free = rope.length - rope.laid;
+  let free = rope.length - rope.laid;
   const distance = out.length();
   rope.float?.pull.set(0, 0, 0);
   if (distance < free) {
@@ -580,7 +582,14 @@ function holdRope(p: Player, rope: Rope) {
     float.pull.copy(out).multiplyScalar(load / FEEL.swingGravity);
     if (outward > 1) jolt(float.index, p.buoys[float.index], spot.copy(out).multiplyScalar(outward));
   }
-  if (outward > 0) {
+  const wanted = rope.target - rope.laid;
+  if (rope.laid && free < wanted) {
+    // A bend close to the hand leaves so little line that Pim would whip around into the edge. Pom pays out line along the swing, and it turns Pim without slowing them.
+    const speed = p.velocity.length(), give = speed * (1 - free / wanted);
+    if (outward > give) p.velocity.addScaledVector(out, -outward).setLength(Math.sqrt(speed ** 2 - give ** 2)).addScaledVector(out, give);
+    free = Math.min(distance, wanted, free + give * STEP);
+    rope.length = rope.laid + free;
+  } else if (outward > 0) {
     // The catch turns a fall into a swing: some of the lost speed comes back along the arc.
     const speed = p.velocity.length();
     p.velocity.addScaledVector(out, -outward);

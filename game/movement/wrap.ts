@@ -10,7 +10,8 @@ export type Wrapped = { point: Vector3; bends: Bend[]; laid: number; hand: Vecto
 /** Where the line goes from the hand: to the last bend, or else to the hook. */
 export const leadsTo = ({ bends, point }: Pick<Wrapped, "bends" | "point">) => bends.at(-1)?.point ?? point;
 
-const CLEAR = 0.03, MOST = 8;
+/** `JOINT` is how far past the end of an edge the line still holds, since pieces that meet at an angle leave a gap between them. */
+const CLEAR = 0.03, MOST = 8, JOINT = 0.15;
 const inverse = new Quaternion();
 const a = new Vector3(), b = new Vector3(), c = new Vector3(), ab = new Vector3(), ac = new Vector3(), n = new Vector3(), hit = new Vector3(), v = new Vector3(), side = new Vector3();
 const best = { sweep: 2, box: -1, point: new Vector3(), edge: new Vector3() };
@@ -114,38 +115,57 @@ function slipsOff({ bends, point }: Wrapped, hand: Vector3, first: number, out: 
     const reach = Math.abs(c.x) * half.x + Math.abs(c.y) * half.y + Math.abs(c.z) * half.z;
     const crosses = from + (along * gone) / all;
     out.copy(point).addScaledVector(edge, crosses - point.dot(edge));
-    return Math.abs(crosses - center.dot(edge)) > reach && !through(pivot, hand, solids[box]);
+    return Math.abs(crosses - center.dot(edge)) > reach + JOINT && !through(pivot, hand, solids[box]);
   });
 }
 
 const start = new Vector3(), into = new Vector3(), on = new Vector3();
+/** Bends the line around what it meets while its end goes from `start` to the hand. Says whether it met anything. */
+function sweep(rope: Wrapped, hand: Vector3, held: number[]) {
+  const { bends } = rope, count = bends.length;
+  // What moves does not bend the line.
+  while (bends.length < MOST && firstEdge(leadsTo(rope), start, hand, held) && best.box < HILL) {
+    bends.push({ point: best.point.clone(), edge: best.edge.clone(), box: best.box });
+    start.lerp(hand, best.sweep);
+  }
+  return bends.length > count;
+}
+
+/** Lets the line slip off the ends of edges, onto what lies there or straight. Says whether it did. */
+function slip(rope: Wrapped, hand: Vector3) {
+  const { bends } = rope, lay = [...bends], left: number[] = [];
+  for (;;) {
+    const first = bends.findIndex((_, i) => slipsOff(rope, hand, i, on));
+    if (first < 0) return left.length > 0;
+    // The line goes on to straight from where it crosses, a little outside the corner.
+    start.copy(on);
+    into.subVectors(bends[first - 1]?.point ?? rope.point, on).normalize();
+    start.addScaledVector(into.add(on.subVectors(hand, on).normalize()).normalize(), -JOINT);
+    const off = bends.splice(first).map(({ box }) => box);
+    left.push(...off);
+    sweep(rope, hand, [...rope.held, ...off]);
+    if (!bends.slice(first).some(({ box }) => left.includes(box))) continue;
+    // Back on a box that it just left, it rests in the corner between the two.
+    bends.splice(0, bends.length, ...lay);
+    return false;
+  }
+}
+
 /** Call once per step, after collision, with where the hand has come to. Says whether the bends changed. */
 export function bend(rope: Wrapped, hand: Vector3) {
-  const { bends } = rope;
-  let held = rope.held, changed = false;
-  start.copy(rope.hand);
+  const { bends } = rope, count = bends.length;
   while (bends.length) {
     const last = bends.at(-1)!;
     into.subVectors(last.point, bends.at(-2)?.point ?? rope.point);
     on.subVectors(hand, last.point);
     if (into.cross(on).dot(last.edge) > 0) break;
     bends.pop();
-    start.copy(hand);
-    changed = true;
   }
-  for (;;) {
-    const first = bends.findIndex((_, i) => slipsOff(rope, hand, i, on));
-    if (first >= 0) {
-      // Past the end, the line goes on to straight from where it crosses, and can meet what lies there.
-      start.copy(on);
-      held = [...held, ...bends.splice(first).map(({ box }) => box)];
-    } else {
-      // What moves does not bend the line.
-      if (bends.length === MOST || !firstEdge(leadsTo(rope), start, hand, held) || best.box >= HILL) break;
-      bends.push({ point: best.point.clone(), edge: best.edge.clone(), box: best.box });
-      start.lerp(hand, best.sweep);
-    }
-    changed = true;
+  let changed = bends.length < count;
+  if (slip(rope, hand)) changed = true;
+  else if (!changed) {
+    start.copy(rope.hand);
+    changed = sweep(rope, hand, rope.held);
   }
   rope.hand.copy(hand);
   rope.laid = 0;
