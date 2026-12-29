@@ -21,7 +21,7 @@ Geir's reports from the game always come first.
 
 1. **No rough grain in any painting.** Every painting [the places](places/README.md) follow has been repainted with Seedream 5.5, and [the comparison](https://geirsagberg.github.io/blend/compare/) shows each one beside its original. Geir goes through the other studies one at a time, and only those he points out are repainted.
 
-Then the worst flaw in [the quality table](quality.md), everywhere it occurs.
+Then the worst flaw in [the quality table](quality.md), everywhere it occurs. A builder takes row 6, the bare branch pipe and blank dials, on its own branch.
 
 ## Waiting for timing and a bake
 
