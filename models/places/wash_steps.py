@@ -834,8 +834,17 @@ def mains():
         p.box((30.77,y,z), (.08,.9,.5), "riveted")
     p.tube([(x+.35,132.3,13.22), (x+.35,133,13.22)], .13, "steel", 12)
     p.tube(rounded_path([(x+.35,133,13.22), (x+.35,132.3,13.22), (33.2,132.3,13.22)], .2), .085, "copper", 10)
-    p.at(x,y,-22.6,rz=-pi/2)
-    steam.valve(p,.41,.81)
+    # The branch goes straight across to the pier, just above its foot, where someone on the paving reaches the wheel and reads the dial.
+    p.at(x,y,-22.4,rz=-pi/2)
+    steam.saddle(p, (0,0,0), (0,0,1), (0,1,0), .41, .13)
+    p.tube([(0,.35,0), (0,1.2,0)], .13, "steel", 12)
+    for a in (.55, 1.04):
+        p.tube([(0,a,0), (0,a+.08,0)], .19, "brass", 12, smooth=False)
+    p.box((0,1.17,0), (.62,.09,.62), "steel")
+    steam.stop(p, .82, 0)
+    p.tube(rounded_path([(-.38,0,0), (-.53,0,0), (-.53,0,.18)], .06, 4), .02, "brass", 8)
+    p.tube([(-.39,0,0), (-.44,0,0)], .042, "brass", 6, smooth=False)
+    steam.dial(p, (-.57,0,.33), .175, (-1,0,0), hand=3, back=.1)
     return p.build()
 
 

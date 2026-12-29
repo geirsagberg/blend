@@ -6,6 +6,7 @@ hung or set on the floor in the middle of the room, and on shelves against the b
 import math
 import random
 
+import steam
 from kit import bezier
 
 TAU = 2 * math.pi
@@ -305,13 +306,12 @@ def wheel(part, x, y, z, r, mat, flat=False):
 
 
 def gauge(part, rng, x, y, z, r=0.1):
-    """A pressure gauge on a stub of pipe."""
+    """A pressure gauge on a stub of pipe, at rest."""
     part.tube([(x, y, z), (x, y, z + 0.1)], 0.02, "brass", 7)
     c = z + 0.09 + r
-    part.tube([(x, y + 0.035, c), (x, y - 0.035, c)], r, "brass", 16)
-    part.tube([(x, y - 0.034, c), (x, y - 0.039, c)], r * 0.84, "cream", 16)
-    a = rng.uniform(-0.4, 3.4)
-    part.beam((x, y - 0.044, c), (x + r * 0.7 * math.cos(a), y - 0.044, c + r * 0.7 * math.sin(a)), 0.009, "ink")
+    part.tube([(x, y + 0.035, c), (x, y + 0.03, c)], r * 0.93, "brass", 16)
+    a = rng.uniform(-0.25, 0.25)
+    steam.dial(part, (x, y - 0.025, c), r, (math.sin(a), -math.cos(a), 0), hand=0, back=0.05)
 
 
 def elbow(part, rng, x, y, z):

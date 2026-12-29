@@ -5,6 +5,7 @@ from math import atan as arctan, cos, hypot, pi, sin, sqrt, tau
 
 import bpy
 import kit
+import steam
 from kit import Part, bezier, rounded_path
 from mathutils import Matrix, Vector
 from train import lathe
@@ -182,21 +183,6 @@ def handwheel(p, at, r, axis="y", mat="livery"):
         p.beam(at, end, r * .13, mat)
     way = Vector({"x": (1, 0, 0), "y": (0, 1, 0), "z": (0, 0, 1)}[axis])
     p.tube([Vector(at) - way * r * .16, Vector(at) + way * r * .16], r * .2, "brass", 10)
-
-
-def gauge(p, at, r, out=(0, -1, 0), hand=.6):
-    """A brass gauge with a white face and a hand."""
-    at, out = Vector(at), Vector(out).normalized()
-    side = out.cross(Vector((0, 0, 1))).normalized()
-    lathe(p, at, out, [(-.05, r * .6), (-.05, r), (0, r * 1.06), (.02, r * 1.06), (.024, r * .92), (.012, r * .9)], "brass", 24)
-    p.tube([at + out * .008, at + out * .012], r * .9, "chalk", 24)
-    face = at + out * .015
-    for i in range(9):
-        a = -.6 + i * .54
-        way = side * cos(a) + Vector((0, 0, 1)) * sin(a)
-        p.beam(face + way * r * .68, face + way * r * .84, .006, "ink")
-    way = side * cos(hand * pi) + Vector((0, 0, 1)) * sin(hand * pi)
-    p.beam(face - way * r * .18, face + way * r * .7, .008, "signal_red")
 
 
 def wheel(p, at, r, axis="x", wide=.05, mat="cast_iron", spokes=6):
@@ -412,7 +398,7 @@ def house_steam(p, side):
     lathe(p, (x, y - r + .02, .91), (0, -1, 0), [(0, .15), (.1, .15), (.12, .1), (.26, .07), (.28, .045), (.44, .03)], "brass", 16)
     handwheel(p, (x, y - .7, .91), .24)
     p.tube(rounded_path([(x + r - .02, y, 1.12), (x + r + .14, y, 1.12), (x + r + .14, y, 1.42)], .07, 4), .02, "brass", 8)
-    gauge(p, (x + r + .14, y - .03, 1.54), .13, (.25, -1, 0), .7)
+    steam.dial(p, (x + r + .14, y - .03, 1.54), .138, (.25, -1, 0), 3)
 
 
 def engine(p):
@@ -484,7 +470,7 @@ def engine(p):
             for z in (-.31, .31):
                 u = -wide + wide * 2 * (i + .5) / count
                 p.tube([f(u, z, .02), f(u, z, .045)], .017, "polished", 6, smooth=False)
-    gauge(p, (2.35, -.425, 1.82), .12, (0, -1, 0), .55)
+    steam.dial(p, (2.35, -.425, 1.82), .127)
     p.tube(rounded_path([(2.2, -.42, 1.56), (2.2, -.48, 1.56), (2.2, -.48, .3)], .04, 4), .016, "brass", 8)
     handwheel(p, (2.2, -.53, 1.3), .06, "y", "livery")
     p.box((2.35, .3, FLOOR + .62), (.3, .5, 1.24), ENGINE)
@@ -501,8 +487,8 @@ def engine(p):
     for s in (-1, 1):
         p.tube([(x + s * .42, y + .55, FLOOR), (x + s * .42, y + .55, 2.2)], .028, "brass", 8)
     p.box((x, y + .54, 1.98), (1.0, .05, .44), "coach_panel")
-    for i, hand in enumerate((.35, .62, .8)):
-        gauge(p, (x + (i - 1) * .31, y + .5, 2.0), .125, (0, -1, 0), hand)
+    for i, hand in enumerate((1, 4, 2)):
+        steam.dial(p, (x + (i - 1) * .31, y + .5, 2.0), .132, hand=hand)
     # A rail keeps visitors out of the gear.
     for a, b in (((-1.05, -1.62), (1.95, -1.62)), ((1.95, -1.62), (1.95, -.2))):
         for h, thick in ((.55, .016), (1.05, .022)):
@@ -695,9 +681,7 @@ def booth():
     p.box((0, -.5, .86), (1.38, .36, .035), "oak_worn")
     p.box((-.15, -.5, .89), (.3, .22, .025), "leather_case")
     p.box((-.15, -.5, .905), (.28, .2, .02), "chalk")
-    lathe(p, (.42, .69, 1.52), (0, -1, 0), [(0, .2), (.04, .2), (.05, .18)], "brass", 24)
-    p.tube([(.42, .645, 1.52), (.42, .64, 1.52)], .175, "chalk", 24)
-    p.beam((.42, .635, 1.52), (.5, .635, 1.64), .014, "ink")
+    steam.dial(p, (.42, .66, 1.52), .2, hand=5)
     p.box((-.25, .685, 1.6), (.5, .02, .3), "stall_frame")
     for i in range(8):
         p.box((-.44 + i * .055, .67, 1.62 - .05 * (i % 2)), (.012, .008, .07), "brass")

@@ -720,7 +720,7 @@ def crane(part):
     part.tube([(x - 2, foot, z), (x - 2, foot + 2.9, z)], .59, "harbor_green", 14)
     for h in (.2, 1.9, 2.76):
         part.tube([(x - 2, foot + h, z), (x - 2, foot + h + .12, z)], .63, "buff", 14)
-    part.tube(rounded_path([(x - 2, foot + 2.9, z), (x - 2, foot + 4.75, z), (x, foot + 4.75, z)], .4, 6), .16, "ceramic", 10)
+    part.tube(rounded_path([(x - 2, foot + 2.9, z), (x - 2, foot + 4.75, z), (x, foot + 4.75, z)], .4, 6), .16, "glazed", 10)
     # The jib starts at the slewing head and points along the game's +x, which is a turn of 0.38 in the frame of the ship.
     out = Vector((math.cos(0.3805), 0, math.sin(-0.3805)))
     across = Vector((-out.z, 0, out.x))
@@ -1090,7 +1090,7 @@ def house():
     for x in (-22, -17):
         part.tube([(x, -4.55, z1 + 0.2), (x, -4.55, z1 + 0.42)], 0.34, "harbor_iron", 14, smooth=False)
         part.box((x, -5.2, z1 + 0.3), (0.2, 1.4, 0.08), "harbor_iron")
-    part.tube(rounded_path([(-14.4, -6.3, z1 + 0.62), (-8.4, -6.3, z1 + 0.62), (-8.4, -24, z1 + 0.62)], 0.9, 8), 0.4, "ceramic", 18, caps=False)
+    part.tube(rounded_path([(-14.4, -6.3, z1 + 0.62), (-8.4, -6.3, z1 + 0.62), (-8.4, -24, z1 + 0.62)], 0.9, 8), 0.4, "glazed", 18, caps=False, seam=(0, 0, 1))
     for a, b in (((-13.6, -6.3), (-13.4, -6.3)), ((-10.8, -6.3), (-10.6, -6.3)), ((-8.4, -9.4), (-8.4, -9.6)), ((-8.4, -16), (-8.4, -16.2))):
         part.tube([(*a, z1 + 0.62), (*b, z1 + 0.62)], 0.5, "harbor_iron", 18, smooth=False)
         part.box(((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, z1 + 0.25), (0.2, 0.2, 0.7), "harbor_iron")

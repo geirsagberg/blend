@@ -15,7 +15,7 @@ Only Geir fills in his columns and sets or removes the `prioritized` and `closed
 | 3 | Roofs | | | Seen at a low angle, the rooms under the roof lights look shallow, and what is in them loses its shape | Sides on the large things, so that they stand up from the floor | |
 | 4 | Baths | | | Water light still lies as a net on the street up close, and the harvest crates stand alone in a wide court | Softer light far below the glass, and more people's things in the court | |
 | 5 | Plain houses in the lower city | | | Mended joints still show up a little together | More roof shapes | |
-| 6 | Steam mains and pipes | | | The thin branch to the valve is bare, faceted white pipe, and its dials are blank | Crazed glaze on the branch, and scales and glass on the dials | |
+| 6 | Steam mains and pipes | | | Up close, the rust trails under the flanges of upright mains break into short dark slits | Longer trails with softer edges | |
 | 7 | Harbor | | | Big concrete blocks and retaining walls are clean and boxy up close | Worn corners and tide marks on the blocks | |
 | 8 | Elevated railway and piers | | | Pier shafts are smooth and plain below the rusty steel | Cast joints, repairs and bills on the shafts | |
 | 9 | Where things meet: walls, ground, rocks, undersides | | | Earth meets the hillside in a straight seam | Stones and scrub along the seam | |

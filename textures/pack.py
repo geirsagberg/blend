@@ -17,7 +17,7 @@ from pathlib import Path
 
 import cv2
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 HERE = Path(__file__).parent
 MATERIALS = {
@@ -200,6 +200,13 @@ def crackle():
     return color, -1.6 * crack + 1.2 * cloud(8, 1, 8), 0.5 + 0.3 * dirt + 0.3 * crack
 
 
+def craze():
+    """The glaze of cups and bowls: a net of fine, pale hairlines."""
+    wide, thin = cells(4, 70), cells(9, 420)
+    crack = np.maximum(0.9 * step(0.0065, 0.0015, wide), 0.35 * step(0.0028, 0.0008, thin))
+    return (1.0 + 0.06 * (cloud(7, 2, 12) - 0.5))[..., None] * (1 - crack[..., None] * np.array([0.5, 0.62, 0.74])), -0.5 * crack, 0.6 + 0.1 * crack
+
+
 def canvas():
     """Heavy cloth that has hung in the rain for years: creases, a coarse weave, and grime with darker rims."""
     ridge = lambda seed, a, b: 1 - np.abs(cloud(seed, a, b, 1.9) * 2 - 1)
@@ -213,7 +220,63 @@ def canvas():
     return tone[..., None] * (1 - 0.12 * grime[..., None] * np.array([0, 0.4, 1])), 9 * crease + 3 * cloud(25, 1, 9, 2) + 0.025 * weave, 0.42 + 0.35 * step(0.35, 0.65, cloud(26, 2, 30))
 
 
-MADE = {"crackle": crackle, "canvas": canvas}
+def pack_dial():
+    """Six faces of a gauge, three across: five of pressure, with the hand from rest to near the red, and one that shows where a cage is.
+    `dial` in `models/steam.py` picks one. All of it lies behind glass, so the relief is flat, and only greasy fingers dull the shine."""
+    cell, fine = 384, 4
+    paper, ink, red = (206, 198, 176), (24, 21, 24), (150, 26, 20)
+    sheet = Image.new("RGB", (3 * cell, 2 * cell), paper)
+    for n, share in enumerate((0, 0.3, 0.46, 0.6, 0.72, 0.35)):
+        face = Image.new("RGB", (cell * fine, cell * fine), paper)
+        draw, mid = ImageDraw.Draw(face), cell * fine / 2
+        spot = lambda s, k, off=0: tuple(mid + mid * v for v in (k * np.sin(s) + off * np.cos(s), -k * np.cos(s) + off * np.sin(s)))
+        write = lambda s, k, words, size, color=ink: draw.text(spot(s, k), words, color, ImageFont.load_default(size * fine), anchor="mm")
+        round_ = lambda k, **how: draw.ellipse([mid - mid * k, mid - mid * k, mid + mid * k, mid + mid * k], **how)
+        lift = n == 5
+        first, last = (-np.pi / 2, np.pi / 2) if lift else (-np.pi * 0.75, np.pi * 0.75)
+        at = lambda v: first + (last - first) * v
+        arc = lambda k, a, b, color, wide: draw.arc([mid - mid * k, mid - mid * k, mid + mid * k, mid + mid * k], np.degrees(at(a)) - 90, np.degrees(at(b)) - 90, color, round(wide * mid))
+        if not lift:
+            arc(0.885, 0.8, 1, red, 0.075)
+        arc(0.89, 0, 1, ink, 0.012)
+        steps = 10 if lift else 50
+        for i in range(steps + 1):
+            big = lift or i % 5 == 0
+            draw.line([spot(at(i / steps), 0.885), spot(at(i / steps), 0.76 if big else 0.82)], ink, round((0.024 if big else 0.011) * mid))
+        if lift:
+            write(at(0) - 0.32, 0.66, "YARD", 22)
+            write(at(1) + 0.32, 0.66, "COURT", 22)
+            write(0, 0.42, "CAGE", 24)
+        else:
+            for i in range(0, 11, 2):
+                write(at(i / 10), 0.61, str(i), 38, red if i > 8 else ink)
+            draw.line([spot(at(0.8), 0.93), spot(at(0.8), 0.70)], red, round(0.03 * mid))
+            write(np.pi, 0.46, "BAR", 28)
+            write(np.pi, 0.74, "SALTCOURT", 17)
+        # The hand stands off the paper, so it throws a soft shadow. Its tail balances it around a brass hub.
+        hand = [spot(at(share), k, off) for k, off in ((0.8, 0), (0.1, 0.036), (-0.12, 0.024), (-0.27, 0.05), (-0.27, -0.05), (-0.12, -0.024), (0.1, -0.036))]
+        shade = Image.new("L", face.size, 0)
+        ImageDraw.Draw(shade).polygon([(x + 0.02 * mid, y + 0.035 * mid) for x, y in hand], 150)
+        ImageDraw.Draw(shade).ellipse([mid * 0.91, mid * 0.93, mid * 1.13, mid * 1.15], 150)
+        face.paste((60, 52, 44), mask=shade.filter(ImageFilter.GaussianBlur(0.015 * mid)))
+        draw.polygon(hand, ink)
+        for k, color in ((0.1, (70, 48, 20)), (0.085, (158, 116, 56)), (0.035, (92, 64, 28))):
+            round_(k, fill=color)
+        sheet.paste(face.resize((cell, cell), Image.LANCZOS), (n % 3 * cell, n // 3 * cell))
+    # The rim of the case shades the paper, damp has browned it, and dust sits in the corner under the glass.
+    y, x = np.mgrid[0 : 2 * cell, 0 : 3 * cell]
+    out = np.hypot(x % cell - cell / 2, y % cell - cell / 2) / (cell / 2)
+    foxed = cv2.resize(cloud(41, 3, 60), (3 * cell, 2 * cell))
+    age = (1 - 0.5 * step(0.78, 1.0, out))[..., None] * (1 - (step(0.45, 1, foxed) * 0.16 + step(0.6, 1, out) * 0.12)[..., None] * np.array([0.5, 0.8, 1.3]))
+    kb = save("dial", np.asarray(sheet) * age, 70)
+    smear = cv2.resize(cloud(42, 2, 30), (3 * cell // 2, cell))
+    flat = np.full_like(smear, 127.5)
+    kb += save("dial-relief", np.dstack([flat, flat, 255 * (0.05 + 0.16 * step(0.5, 0.9, smear))]), 60)
+    kb += save("dial-metal", np.zeros((16, 16, 3)), 60)
+    return f"dial: {kb} kB, made here"
+
+
+MADE = {"crackle": crackle, "craze": craze, "canvas": canvas}
 
 
 def pack_made(name, make):
@@ -229,13 +292,15 @@ def pack_made(name, make):
 def pack(name):
     if name == "pores":
         return pack_pores()
+    if name == "dial":
+        return pack_dial()
     if name in MADE:
         return pack_made(name, MADE[name])
     return pack_material(name, MATERIALS[name]) if name in MATERIALS else pack_sky(name, SKIES[name])
 
 
 if __name__ == "__main__":
-    wanted = sys.argv[1:] or [*MATERIALS, *MADE, "pores", *SKIES]
+    wanted = sys.argv[1:] or [*MATERIALS, *MADE, "pores", "dial", *SKIES]
     with ThreadPoolExecutor(6) as pool:
         for line in pool.map(pack, wanted):
             print(line, flush=True)

@@ -317,7 +317,7 @@ def roof_top():
         part.tube([(4, -4, z), (4, -4, z + 0.06)], 1.68, "steel", 24, smooth=False)
     for x, y in ((3.2, 6.2), (5.4, 6.8)):
         part.box((x, y, 0.75), (1.1, 1.1, 1.5), "brick")
-        part.tube([(x, y, 1.5), (x, y, 2.6)], [0.3, 0.26], "ceramic", 14)
+        part.tube([(x, y, 1.5), (x, y, 2.6)], [0.3, 0.26], "glazed", 14)
     return part.build()
 
 
@@ -709,7 +709,7 @@ def fruit_crates():
 
 def service_bay():
     """A walk 5 m wide on the face of a great pier, with a lit door, a valve, gauges and lamps. It faces -Y; the pier's face is at y = 0.
-    The walk reaches past the pier at -X, where a steam main comes down at x = -2.4, y = 1.7."""
+    The walk reaches past the pier at -X, where a steam main 1.2 m wide comes down at x = -2.39, y = 0."""
     part = Part("service_bay")
     left, right = -3.1, 1.75
     middle, wide = (left + right) / 2, right - left
@@ -744,21 +744,25 @@ def service_bay():
     part.tube([(1.35, -0.75, 3.28), (1.35, -0.75, 3.2), (1.35, -0.75, 3.04)], [0.06, 0.12, 0.34], "steel", 16)
     part.tube([(1.35, -0.75, 3.06), (1.35, -0.75, 3.0)], 0.17, "lamp", 14)
     # A branch from the main feeds the gauges, through a valve with a red wheel.
-    part.tube(rounded_path([(-2.4, 1.2, 1.15), (-2.4, -0.35, 1.15), (-1.0, -0.35, 1.15), (-1.0, -0.35, 5.6)], 0.3, 6), 0.13, "ceramic", 14)
-    for a, b in (((-2.4, 0.55, 1.15), (-2.4, 0.43, 1.15)), ((-1.85, -0.35, 1.15), (-1.73, -0.35, 1.15)), ((-1.0, -0.35, 2.2), (-1.0, -0.35, 2.32)), ((-1.0, -0.35, 4.2), (-1.0, -0.35, 4.32))):
-        ring(part, a, b, 0.19)
+    steam.saddle(part, (-2.39, 0, 1.15), (0, 0, 1), (1, 0, 0), 0.6, 0.13, across=-0.35)
+    joints = [((-1.72, -0.35, 1.15), (-1.6, -0.35, 1.15)), ((-1.0, -0.35, 2.2), (-1.0, -0.35, 2.32)), ((-1.0, -0.35, 4.2), (-1.0, -0.35, 4.32))]
+    part.main(rounded_path([(-2.1, -0.35, 1.15), (-1.0, -0.35, 1.15), (-1.0, -0.35, 5.6)], 0.3, 10), 0.13, "glazed", [a for a, _ in joints], 28, seam=(0, 1, 0))
+    for a, b in joints:
+        steam.flange(part, a, b, 0.19)
     for z in (2.26, 4.26):
         part.box((-1.0, -0.12, z), (0.3, 0.24, 0.1), "steel")
-    part.tube([(-1.5, -0.35, 1.15), (-1.5, -0.78, 1.15)], 0.035, "brass", 8)
-    wheel = [(-1.5 + 0.24 * math.cos(TAU * i / 18), -0.78, 1.15 + 0.24 * math.sin(TAU * i / 18)) for i in range(19)]
+    x = -1.42
+    for a, b, r in ((-0.1, 0.1, 0.15), (-0.1, -0.075, 0.17), (0.075, 0.1, 0.17)):
+        part.tube([(x + a, -0.35, 1.15), (x + b, -0.35, 1.15)], r, "collar", 28)
+    steam.gland(part, (x, -0.48, 1.15), (0, -1, 0), 0.035)
+    part.tube([(x, -0.5, 1.15), (x, -0.78, 1.15)], 0.035, "polished", 10)
+    wheel = [(x + 0.24 * math.cos(TAU * i / 18), -0.78, 1.15 + 0.24 * math.sin(TAU * i / 18)) for i in range(19)]
     part.tube(wheel, 0.028, "livery", 6, caps=False)
     for i in range(3):
         c, s = 0.24 * math.cos(math.pi * i / 3), 0.24 * math.sin(math.pi * i / 3)
-        part.beam((-1.5 - c, -0.78, 1.15 - s), (-1.5 + c, -0.78, 1.15 + s), 0.03, "livery")
-    for x, z in ((-0.62, 1.75), (-0.62, 2.1)):
-        part.tube([(x, -0.02, z), (x, -0.12, z)], 0.14, "brass", 16, smooth=False)
-        part.tube([(x, -0.12, z), (x, -0.13, z)], 0.115, "cream", 16, smooth=False)
-        part.beam((x, -0.135, z), (x + 0.06, -0.135, z + 0.07), 0.014, "ink")
+        part.beam((x - c, -0.78, 1.15 - s), (x + c, -0.78, 1.15 + s), 0.03, "livery")
+    for z, hand in ((1.75, 1), (2.1, 3)):
+        steam.dial(part, (-0.62, -0.1, z), 0.14, hand=hand, back=0.1)
     # A second lamp under the walk lights the brackets and the pier below.
     part.tube([(-0.8, -0.6, -0.16), (-0.8, -0.6, -0.36)], [0.06, 0.2], "steel", 14)
     part.tube([(-0.8, -0.6, -0.35), (-0.8, -0.6, -0.4)], 0.13, "lamp", 12)
@@ -827,7 +831,7 @@ def chimneys(part, height):
     for x, y in ((3.2, 6.2), (5.4, 6.8)):
         part.box((x, y, height / 2), (1.1, 1.1, height), "brick")
         part.box((x, y, height), (1.3, 1.3, 0.16), "slab")
-        part.tube([(x, y, height), (x, y, height + 1.1)], [0.3, 0.26], "ceramic", 14)
+        part.tube([(x, y, height), (x, y, height + 1.1)], [0.3, 0.26], "glazed", 14)
 
 
 def sawtooth_roof():
@@ -911,7 +915,7 @@ def works_roof():
     for i in range(20):
         a = TAU * i / 20
         part.box((c[0] + 4.7 * math.cos(a), c[1] + 4.7 * math.sin(a), 5.75), (0.05, 0.05, 1.0), "steel")
-    part.tube(rounded_path([(*c, 6.2), (*c, 7.4), (c[0], 6.5, 7.4), (c[0], 6.5, 0)], 0.9, 8), 0.42, "ceramic", 18, caps=False)
+    part.tube(rounded_path([(*c, 6.2), (*c, 7.4), (c[0], 6.5, 7.4), (c[0], 6.5, 0)], 0.9, 8), 0.42, "glazed", 18, caps=False)
     for a, b in (((c[0], 1.0, 7.4), (c[0], 1.2, 7.4)), ((c[0], 6.5, 3.4), (c[0], 6.5, 3.6)), ((c[0], 6.5, 0), (c[0], 6.5, 0.2))):
         ring(part, a, b, 0.52)
     part.box((-6.4, 7.6, 1.3), (3.0, 3.4, 2.6), "brick")

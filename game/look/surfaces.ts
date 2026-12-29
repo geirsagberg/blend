@@ -63,7 +63,10 @@ export const COMMON: Record<string, Surface> = {
   livery_line: { ...painted, tile: 3, color: "#cbb994", rough: 0.35, rust: 0.1 },
   roof: { ...painted, tile: 2, color: "#5a5d5e", rough: 0.5, rust: 0.2, stain: 0.7 },
   corrugated: { map: "corrugated", tile: 2.7, color: "#5f6160", rough: 0.5, metal: 0.4, rust: 0.35 },
-  ceramic: { map: "render", tile: 2.4, color: "#c3beb2", rough: 0.16, bump: 0.25 },
+  /** White cups, bowls and pots. Hairlines run through the glaze. Pipes are `glazed`. */
+  ceramic: { map: "craze", tile: 0.13, color: "#c3beb2", rough: 0.16, bump: 0.15 },
+  /** The printed faces of gauges, behind glass. `dial` in `models/steam.py` lays them out. */
+  dial: { map: "dial", color: "#ffffff", kind: "baked" },
   glaze: { map: "glaze", tile: 1, color: "#557468", rough: 0.16, stain: 0.3 },
   tread: { map: "tread", tile: 0.9, color: "#a88a55", rough: 0.7, stain: 0.3 },
   rubber: { map: "rubber", tile: 2, color: "#7d4a38", rough: 0.9 },
