@@ -24,7 +24,6 @@ Geir's reports from the game always come first.
 - **The harbor's waves** (report `2026-12-29-09-57-11`) play from the recording Geir approved, in [`shore.ts`](../game/sound/shore.ts). Geir still has to judge its level against the city and how far it leans to the side, in the harbor: `LEVEL` in `shore.ts` and the lean of 0.25 in `sound.ts`.
 
 1. **No rough grain in any painting.** Every painting [the places](places/README.md) follow has been repainted with Seedream 5.5, and [the comparison](https://geirsagberg.github.io/blend/compare/) shows each one beside its original. Geir goes through the other studies one at a time, and only those he points out are repainted.
-2. **A thinner Pom on the cuff.** In `models/pim.py`, Pom's face stands about 15 cm proud of the glove: the hood runs 5.2 cm deep behind the face, `MOUNT` lifts the head 6.9 cm, and the face's relief adds 3 cm. [The Pom pose study](studies/pom-pose/README.md) settles the new build: a 25 mm hood and 20 mm of relief, the head 15% larger, on a swivel fixed to the glove's cuff at the wrist, with no straps over the back of the hand. Pim's wrist stays straight, and the elbow turns Pom towards Pim. [Train](train.webp) and [Encore](studies/encore.webp) show it painted. A builder works on it, on its own branch.
 
 Then the worst flaw in [the quality table](quality.md), everywhere it occurs.
 
@@ -38,6 +37,7 @@ Nothing waits. The bake and timings at the last item's commit are under [Good to
 
 Choices the lead made without Geir: one line each, with the reason and the commit. Geir removes a line when he has looked at it.
 
+- Pom is on the outside of the cuff, the study's Palm out, at Geir's word in the builder's thread. [Train](train.webp) still shows Pom on the palm side and wasn't repainted. To make Pom look less wide beside the hand, the right wrist sits 20 mm further forward in `RIGHT.ready`, `RIGHT.brace` and `RIGHT.air` (ce5d9c6).
 - The air shaft that rose from the lower tunnel through the station tunnel's floor is gone, with its tower, grille and Pom's hold, because the line passes over itself there (8527d16).
 - The weir's bridge sits 29 cm lower so that it meets the tunnel mouths, with three steps up to each tunnel walk. The other three mouths may end their tunnel walks in the same kind of drop, which nobody has looked at (8527d16).
 - The sun mirror has four winches, two ropes on each pivot, so the pulls balance. The east one stands in a 10 m roadway with room to pass on both sides. Up close its square panes look a little like a window (a097c85).
