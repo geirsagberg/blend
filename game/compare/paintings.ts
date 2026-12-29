@@ -3,8 +3,8 @@ const sunburst25 = "GPT Image 2.5 Sunburst";
 const sunburst26 = "GPT Image 2.6 Sunburst";
 const repainted = ["Original", "Seedream 5.5"];
 
-/** `painting` is the concept painting in `concepts/` that Seedream 5.5 repainted. Its original lies in `repaints/`. */
-type Scene = { name: string; painting?: string; models: string[]; x?: number; y?: number };
+/** `painting` is the concept painting in `concepts/`, made by `live`. The other versions lie in `repaints/`. */
+type Scene = { name: string; painting?: string; live?: string; models: string[]; x?: number; y?: number };
 
 export const scenes: Scene[] = [
   { name: "Crosswind", painting: "studies/crosswind", models: studied, x: 0.70, y: 0.60 },
@@ -26,6 +26,7 @@ export const scenes: Scene[] = [
     ["Salt road", "core/painted/salt-road"],
     ["Spillway", "core/painted/spillway"],
     ["Rainbow estate", "rainbow-estate"],
+    ["First swing", "first-swing"],
     ["Harbor from the line", "places/harbor/from-the-line"],
     ["Harbor landing", "places/harbor/landing"],
     ["Harbor quay", "places/harbor/quay"],
@@ -40,6 +41,7 @@ export const scenes: Scene[] = [
     ["Fan works catwalk", "places/fan-works/catwalk"],
     ["Fan works mouth", "places/fan-works/mouth"],
   ].map(([name, painting]) => ({ name, painting, models: repainted })),
+  { name: "Dawn", painting: "dawn", live: "Original", models: repainted },
 ];
 
 export function slug(name: string) {
@@ -48,6 +50,6 @@ export function slug(name: string) {
 
 export function painting(scene: Scene, model: string) {
   if (!scene.painting) return `concepts/graft-quay/${slug(model)}.webp`;
-  if (model === "Seedream 5.5") return `concepts/${scene.painting}.webp`;
+  if (model === (scene.live ?? "Seedream 5.5")) return `concepts/${scene.painting}.webp`;
   return `concepts/repaints/${slug(scene.name)}-${slug(model)}.webp`;
 }
