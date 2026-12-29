@@ -35,6 +35,7 @@ Ideas from agents, for when Geir plans. Nothing here is built until he picks it.
   - Close foliage handing over to canopy at 18–28 m instead of 27–44 m (`plants.draw.ts`, the `smoothstep` in `paint.ts`): 0.2–1.4 ms. Risk: silhouettes soften or pop.
   - Ambient occlusion with 8 taps and a clamped radius, and the lamp halos at half size (`STEAM_AND_SHADE` and `COMPOSE` in `painter.ts`): 0.8–1.1 ms in every view.
   - Bloom in 5 passes, blended in `DEVELOP`, instead of `UnrealBloomPass`'s 13: about 0.4–1.2 ms.
+- The weir's bridge meets its tunnel mouths with three steps up to each tunnel walk. The other three mouths may end their walks in the same kind of drop, which nobody has looked at.
 
 ## Waiting for timing and a bake
 
@@ -48,10 +49,7 @@ Choices the lead made without Geir: one line each, with the reason and the commi
 
 - Only floating trees are seated. Seating every tree within 30 cm of the ground as well would have moved 3,650 more, mostly in the woods, for a flaw nobody reported (`f8c38bf` on `t3/make-the-pier-valve-solid-and-ground-the`, dropped).
 - The faster startup draws the close hill trees, the hillside ground cover and the far named people just after the first picture, since none is near the start (`aae78c6`). Starting with `?place=` close to a hill may show them appear.
-- Pom is on the outside of the cuff, the study's Palm out, at Geir's word in the builder's thread. [Train](train.webp) still shows Pom on the palm side and wasn't repainted. To make Pom look less wide beside the hand, the right wrist sits 20 mm further forward in `RIGHT.ready`, `RIGHT.brace` and `RIGHT.air` (ce5d9c6).
-- The air shaft that rose from the lower tunnel through the station tunnel's floor is gone, with its tower, grille and Pom's hold, because the line passes over itself there (8527d16).
-- The weir's bridge sits 29 cm lower so that it meets the tunnel mouths, with three steps up to each tunnel walk. The other three mouths may end their tunnel walks in the same kind of drop, which nobody has looked at (8527d16).
-- The sun mirror has four winches, two ropes on each pivot, so the pulls balance. The east one stands in a 10 m roadway with room to pass on both sides. Up close its square panes look a little like a window (a097c85).
+- The air shaft that rose from the lower tunnel through the station tunnel's floor is gone, with its tower, grille and Pom's hold, because the line passes over itself there (4341936).
 - One long, dark bed crack crosses the fan works' cliff below the lamp. Astra found it too strong up close and would break it in one or two places. It went out as it is, since every finding of the review was fixed.
 - The recorded sea falls silent on Market Street, about 45–50 dB below its level at the water, as Astra advised. Nothing else of the sea plays there, since the low noise called `sea` is gone at Geir's word.
 - The decks at (52, −26) and (−40, −118) each keep one bay open, so the trusses' swings and the railway pass through. Building the arches removed the house at (72, 34) and the chimney rings near (−49, −175) and (44, −13) (dbb21c1).

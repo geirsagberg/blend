@@ -42,7 +42,7 @@ Trains run on viaducts through both. Beams, cranes and the undersides of bridges
 
 Places come first. People are silhouettes in windows, a few figures going about their day, small enough that the place is the subject. Their bodies are natural. Work on characters is closed: today’s generated people fail up close, so leave them as they are unless Geir asks. For Pim and the grin the two share, see [Partners in crime](train.webp).
 
-[Crosswind](studies/crosswind.webp) defines Pom. A porcelain face with blue brows and cheek marks rides on the outside of Pim’s right cuff, like a watch, in a thin hood on a swivel. The back of the hand stays bare, and the palm faces away from Pim. [The Pom pose study](studies/pom-pose/README.md) has the measurements. The line pulls on the brass fitting above Pom’s forehead, leaving Pim’s fingers free. Pom spots the train first.
+[Crosswind](studies/crosswind.webp) defines Pom. A porcelain face with blue brows and cheek marks rides on the outside of Pim’s right cuff, like a watch, in a thin hood on a swivel. The back of the hand stays bare. Pim turns the palm either way without moving Pom much, so paintings may show it either way. [The Pom pose study](studies/pom-pose/README.md) has the measurements. The line pulls on the brass fitting above Pom’s forehead, leaving Pim’s fingers free. Pom spots the train first.
 
 Hands are what Geir notices first. Check every finger before showing a picture, the ring and little finger above all. Build a hand from the [CC0 Human Base Meshes](https://download.blender.org/demo/asset-bundles/human-base-meshes/), not from shapes in a script.
 
