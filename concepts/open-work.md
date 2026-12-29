@@ -12,9 +12,7 @@ What Geir notices while playing, from his reports and his words. Nothing here is
 
 Prioritized:
 
-1. **Pom's rope passes through what lies between its ends**, because the line is one straight segment (`Rope` in `player.ts`), and it sometimes snaps taut too late. Looked into, nothing built: [the clip](file:///Users/sander/Movies/Blend/2026-12-30-rope/rope-through-and-late-snap.mp4) and a prototype on `t3/look-into-poms-rope-wrapping-and-the`, not for merging. Both changes switch on and off while playing in the branch's worktree: Q for the snug line, E for bending. Geir decides:
-   - **The late snap:** after the hook bites, Pom never takes in slack while Pim swings towards it, so up to 10 m hangs loose and then jerks. Taking it in, as `holdRope` already does for movers, ends the jerk but makes the swing tighter and slower at the end, and two tour tests need retuning. Is the tighter swing a fair price?
-   - **Bending around edges:** it costs about 0.01 ms a frame, and the line meets something in 19 of 114 recorded catches. In 6 of them the swing would leave at less than half of today's speed, because they only work by passing through a building. Hills still have no edges to bend around. Should the line bend and cost speed, or should Pom avoid catches that would hit a building?
+1. **Pom's line takes in slack and bends around edges, as the game's rope** (Geir, 30 December 2026, after playing the prototype: "Both the snug line and the wrapping work really well. Make them default"). The builder of `t3/look-into-poms-rope-wrapping-and-the` removes the switches and retunes the four tours that fail.
 2. **Wash Steps' washing area doesn't match the geometry of its painting at all** (Geir, 29 December 2026). Block it out and repaint it properly. Windows on a single wall that doesn't enclose the building are see-through, perhaps with a nice glass effect. Plan with Geir before anyone builds.
 3. **The arches that hold up the new mains are too many, and block a lot of the city** (Geir, 29 December 2026). Fewer of them. Plan with Geir before anyone builds.
 
