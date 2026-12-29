@@ -23,9 +23,9 @@ Both districts should feel like places people would choose to live. Dark steel, 
 
 ![A steam tram, baths and food stalls below the sunlit solar district](solar-and-steam.webp)
 
-## [Twelve views of Saltcourt](studies/README.md)
+## [Eleven views of Saltcourt](studies/README.md)
 
-Six pairs of paintings explore how a run might feel, from the quiet of a suspended orchard to a close call with a train.
+Eleven paintings, most of them in pairs, explore how a run might feel, from the quiet of a suspended orchard to a close call with a train.
 
 ## Five art studies
 

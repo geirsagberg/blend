@@ -1,4 +1,4 @@
-# Twelve views of Saltcourt
+# Eleven views of Saltcourt
 
 How far can the two halves of Saltcourt pull apart and still feel like one city?
 
@@ -25,12 +25,6 @@ The gamble here is gravity. If everyone can float, a missed catch loses its stin
 ### Spillway
 
 Combine the sweep of the public spaces in *Mass Effect* with the clear sightlines of *Mirror’s Edge*. You can see where the train is going and picture yourself beating it there. The blue stripe almost gives the game away. Try plain tile and see if the curve of the water still leads the eye.
-
-![Pim volleys a stray ball above a rooftop football match as neighbors cheer.](derby.webp)
-
-### Away game
-
-Keep the curved balconies and let people take over. Suddenly the whole block is a stadium. Steal the broken paint and sharp shadows for *Spillway*. Even the fanciest public works should show where a thousand shoes have taken the same corner.
 
 ## How far does the estuary stretch?
 
