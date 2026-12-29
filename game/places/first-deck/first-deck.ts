@@ -9,13 +9,10 @@ import type { Place } from "../place";
 import { layCourt } from "./court";
 import { CROWN, DECK, ROOMS, at, createKit, slab } from "./kit";
 import { layLane } from "./lane";
+import { CAGE, LIFTS, SHAFT, WEIGHT } from "./lifts";
 import { layMiddle, route as middle } from "./middle";
 import { STAGE, layTheater, route as theater } from "./theater";
 
-/** The lifts, by z. The first cage is on its way up and the other waits in the yard. */
-const LIFTS = [{ z: 46, floor: 39.2 }, { z: 62, floor: GROUND + 0.35 }];
-/** The frame that both the cage and its counterweight run in, outside the edge of the court. */
-const SHAFT = { x0: -31.7, x1: -28.3, half: 1.8, head: 54 };
 /** The court keeps clear of the railway, which curves past its inland corner. */
 const COURT = [[-28, -6.5, 36, 72], [-6.5, 0, 36, 64]];
 
@@ -62,8 +59,12 @@ function layOut(tools: Tools) {
     arches(z > 64 ? { axis: "z", line: -6.9, thick: 0.8 } : { axis: "z", line: east(z), thick: 4 }, from, to, UNDER);
   });
   rooms(-24.2, -7.6, 38.5, 69.5, UNDER, [-24.2, -7.6].flatMap((x) => [42, 50.5, 54, 57.5, 66].map((z): [number, number] => [x, z])).concat([38.5, 69.5].flatMap((z) => [-20.5, -16, -11.5].map((x): [number, number] => [x, z]))));
-  const edge = [[-13, 36.1], [-27.9, 36.1], [-27.9, 71.9], [-6.6, 71.9], [-6.6, 63.9], [-0.1, 63.9], [-0.1, 34]];
+  const landingHalf = 0.9;
+  rail(at(-13, DECK, 36.1), at(-27.9, DECK, 36.1));
+  const edge = [[-27.9, 71.9], [-6.6, 71.9], [-6.6, 63.9], [-0.1, 63.9], [-0.1, 34]];
   edge.slice(1).forEach(([x, z], i) => rail(at(edge[i][0], DECK, edge[i][1]), at(x, DECK, z)));
+  const openings = [36.1, ...LIFTS.flatMap(({ z }) => [z - landingHalf, z + landingHalf]), 71.9];
+  for (let i = 0; i < openings.length; i += 2) rail(at(-27.9, DECK, openings[i]), at(-27.9, DECK, openings[i + 1]));
 
   // The winding house, with its ridge from west to east and a door toward the court.
   const HOUSE = { x: -23.25, z: 54.25, wide: 5.5, deep: 8.5, eaves: 4.2, pitch: 0.5 };
@@ -75,14 +76,22 @@ function layOut(tools: Tools) {
   // Steam from below drives the lifts. Its main climbs beside a pier, through the court and into the house.
   build("zinc", boxAt(-23.4, DECK + 1.6, 59.4, 0.8, DECK + 1.6 - GROUND, 0.8), slab(-23.8, -23, 58.4, 59.4, DECK + 1.6, 0.8));
 
-  for (const { z, floor } of LIFTS) {
+  for (const { z } of LIFTS) {
     const { x0, x1, half, head } = SHAFT;
+    // The cage stops below the deck. The treads span the gap to the court.
+    const sill = CAGE.x + CAGE.wide / 2 + 0.035, tread = (-28 - sill) / 3;
+    for (let i = 0; i < 3; i++) {
+      const y = CAGE.court + (i * (DECK - CAGE.court)) / 3;
+      build("steel", slab(sill + i * tread, sill + (i + 1) * tread, z - landingHalf, z + landingHalf, y, 0.32));
+    }
+    for (const side of [-landingHalf, landingHalf]) rail(at(sill, CAGE.court, z + side), at(-27.9, DECK, z + side));
     const levels = [...Array.from({ length: 10 }, (_, i) => GROUND + 6.4 * i), 40.2, 47, head];
     const corners = [[x0, z - half], [x1, z - half], [x1, z + half], [x0, z + half]];
     for (const [x, d] of corners) steel(at(x, GROUND, d), at(x, head, d), 0.3);
     levels.slice(1).forEach((y, i) => {
       corners.forEach(([x, d], k) => {
         const [nx, nd] = corners[(k + 1) % 4];
+        if (k === 1 && y === 40.2) return; // The landing crosses here.
         steel(at(x, y, d), at(nx, y, nd), 0.18);
         // The side toward the court stays open for the cage, and so does the foot.
         if (k !== 1 && i) steel(at(x, levels[i], d), at(nx, y, nd), 0.12);
@@ -106,9 +115,9 @@ function layOut(tools: Tools) {
     steel(at(east, head, z - 2.5), at(east, head, z + 2.5), 0.25);
 
     // The wheel stands in line with the winding house, and its rope comes down over the middle of the cage.
-    const [cx, wide, deep, high] = [-30.35, 2.2, 3, 2.6], radius = 2.4;
+    const cx = CAGE.x, radius = 2.4;
     const way = at(HOUSE.x + 1 - cx, 0, HOUSE.z - z).normalize();
-    const wheel = at(cx, 57, z).addScaledVector(way, radius);
+    const wheel = at(cx, CAGE.ropeTop, z).addScaledVector(way, radius);
     const rim = (a: number) => wheel.clone().addScaledVector(way, Math.cos(a) * radius).setY(wheel.y + Math.sin(a) * radius);
     for (let i = 0; i < 16; i++) steel(rim((i / 16) * Math.PI * 2), rim(((i + 1) / 16) * Math.PI * 2), 0.22, 0.22);
     for (let i = 0; i < 4; i++) steel(rim((i / 4) * Math.PI), rim((i / 4 + 1) * Math.PI), 0.12);
@@ -118,19 +127,16 @@ function layOut(tools: Tools) {
       for (const d of [-1.5, 1.5]) steel(bearing, at(bearing.x, top, z + d), 0.24);
     }
     steel(wheel.clone().sub(axle), wheel.clone().add(axle), 0.3);
-    const drop = rim(Math.PI);
-    rope(drop, at(drop.x, floor + 2.6, drop.z));
     rope(rim(Math.PI / 2), at(HOUSE.x, DECK + HOUSE.eaves + 0.6, HOUSE.z + Math.sign(z - HOUSE.z) * 3.2));
 
-    // The counterweight balances the cage, so one is up when the other is down. Its rope runs over a block on a beam of the headframe.
-    build("steel", boxAt(cx, floor, z, wide, 0.15, deep), boxAt(cx, floor + high, z, wide, 0.12, deep));
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) steel(at(cx + sx * (wide / 2 - 0.06), floor, z + sz * (deep / 2 - 0.06)), at(cx + sx * (wide / 2 - 0.06), floor + high, z + sz * (deep / 2 - 0.06)), 0.12);
-    for (const s of [-1, 1]) rail(at(cx - wide / 2, floor, z + s * (deep / 2 - 0.05)), at(cx + wide / 2, floor, z + s * (deep / 2 - 0.05)));
-    const weight = GROUND + 0.6 + (LIFTS[0].floor - floor);
-    build("concrete", boxAt(-28.8, weight + 2.4, z, 0.45, 2.4, 2.4));
-    rope(at(-28.8, weight + 2.4, z), at(-28.8, head, z));
-    steel(at(-28.8, head - 0.1, z - half), at(-28.8, head - 0.1, z + half), 0.2);
-    build("steel", boxAt(-28.8, head - 0.2, z, 0.3, 0.4, 0.4));
+    // The weight runs between two rails outside the braced frame. Only its pulley spans the guide.
+    const guide = z + WEIGHT.dz;
+    for (const d of [guide - WEIGHT.deep / 2 - 0.13, guide + WEIGHT.deep / 2 + 0.13]) {
+      build("steel", boxAt(WEIGHT.x, head, d, 0.26, head - GROUND, 0.14));
+      build("concrete", boxAt(WEIGHT.x, GROUND + 0.28, d, 0.4, 0.28, 0.22));
+    }
+    steel(at(WEIGHT.x, head, z - half), at(WEIGHT.x, head, guide - 0.6), 0.23);
+    build("steel", boxAt(WEIGHT.x, head + 0.2, guide, 0.3, 0.4, 0.4));
   }
 
   // ---------------------------------------------------------------- the lift yard
@@ -166,6 +172,7 @@ export const firstDeck: Place = {
     under: { stand: [-22, GROUND + 0.14, -64], yaw: -0.95, pitch: 0.8, weather: "afternoon", at: 2, fov: 84 },
   },
   route,
+  movers: LIFTS.flatMap(({ cage, counterweight }) => [cage, counterweight]),
   floors: TOWN,
   surfaces,
   shapes: {

@@ -7,7 +7,7 @@ import { type Box, START_POSITION, WATER, orchardLine, route } from "../world/le
 import { insideHill, landAt } from "../world/land";
 import { movers, onMover } from "../world/movers";
 import type { Chimney } from "../world/rings";
-import { HILL, moveSolids, near, solids, velocityOn } from "../world/solids";
+import { HILL, moveSolids, near, pushesAside, solids, velocityOn } from "../world/solids";
 import { overlap } from "./overlap";
 import { STAIRS, raycast } from "./solid";
 
@@ -218,7 +218,7 @@ export function step(p: Player, input: Input) {
         if (carried) p.position.addScaledVector(p.ground, -STEP / steps);
         if (i === steps && p.rope?.run) runLine(p, p.rope, p.rope.run, input.move.y);
         else if (i === steps && p.rope) holdRope(p, p.rope);
-        collide(p);
+        collide(p, STEP / steps);
       }
       // On the ground a vault takes the jump key. In the air Pim grabs what they reach.
       if (!p.rope && (input.jump || p.sinceGround > FEEL.coyote)) startVault(p);
@@ -625,7 +625,51 @@ function meetBank(p: Player) {
   return false;
 }
 
-function collide(p: Player) {
+/** Make room beneath an approaching lift without giving Pim sideways momentum. */
+function clearDescending(p: Player, dt: number) {
+  const head = p.position.y + BODY[2] + RADIUS;
+  for (const index of pushesAside) {
+    const { center, half } = solids[index];
+    const x = p.position.x - center.x, z = p.position.z - center.z;
+    if (Math.hypot(Math.max(0, Math.abs(x) - half.x), Math.max(0, Math.abs(z) - half.z)) >= RADIUS) continue;
+    const bottom = center.y - half.y;
+    if (p.position.y >= bottom) continue;
+    const down = -velocityOn(index, p.position, scratch).y;
+    if (down <= 0) continue;
+    const closing = down + (p.grounded ? p.ground.y : p.velocity.y);
+    const gap = bottom - head - 0.025;
+    if (gap > Math.max(0, closing) * 0.45) continue;
+
+    const sides: { axis: "x" | "z"; distance: number }[] = [
+      { axis: "x", distance: -half.x - RADIUS - 0.01 - x },
+      { axis: "x", distance: half.x + RADIUS + 0.01 - x },
+      { axis: "z", distance: -half.z - RADIUS - 0.01 - z },
+      { axis: "z", distance: half.z + RADIUS + 0.01 - z },
+    ];
+    const escape = sides.sort((a, b) => Math.abs(a.distance) - Math.abs(b.distance))
+      .find(({ axis, distance }) => clearBeside(p.position, index, axis, distance));
+    // Spread the move over the time left before contact.
+    if (escape) p.position[escape.axis] += escape.distance * (gap <= 0 ? 1 : Math.min(1, closing * dt / gap));
+  }
+}
+
+function clearBeside(feet: Vector3, above: number, axis: "x" | "z", distance: number) {
+  const endX = feet.x + (axis === "x" ? distance : 0), endZ = feet.z + (axis === "z" ? distance : 0);
+  const boxes = near(feet.x, feet.z, endX, endZ, RADIUS);
+  const steps = Math.ceil(Math.abs(distance) / (RADIUS / 2));
+  for (let i = 1; i <= steps; i++) {
+    for (const height of BODY) {
+      probe.copy(feet);
+      probe[axis] += distance * i / steps;
+      probe.y += height;
+      if (boxes.some((index) => index !== above && overlap(solids[index], probe, RADIUS, normal) > 0.01)) return false;
+    }
+  }
+  return true;
+}
+
+function collide(p: Player, dt: number) {
+  clearDescending(p, dt);
   const wasGrounded = p.grounded;
   const falling = p.velocity.y - p.ground.y;
   let floor = -1;
