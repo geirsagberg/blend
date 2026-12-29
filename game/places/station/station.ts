@@ -192,19 +192,17 @@ export const station: Place = {
     }
 
     // The gardens: bushes along the parapets, trees behind them, and some that hang over the edge. Nothing is planted where it would grow through a sail.
+    const plant = (name: string, x: number, y: number, n: number, turn: number, scale: number) => {
+      if (headroom(x, y, n) > 1.5) put(name, spot(x, y, n, turn, scale));
+    };
     for (const [x0, x1, n0, n1, y] of [[-25, -9.6, 41.6, 57.4, 19.4], [15.1, 27.4, 36.6, 50.4, 20.2], [18.4, 26.6, 43, 50, 26], [-8.6, 14, 44.4, 44.6, 19], [-8.6, 14, 48.4, 48.6, 19]]) {
       const edge = n1 - n0 < 1 ? [[x0, n0, x1, n0]] : [[x0, n0, x1, n0], [x1, n0, x1, n1], [x0, n1, x1, n1], [x0, n0, x0, n1]];
       for (const [ax, an, bx, bn] of edge) {
         const long = Math.hypot(bx - ax, bn - an);
         for (let along = 0.6; along < long; along += 1.2 + roll() * roll() * 4) {
           const [x, n] = [ax + ((bx - ax) * along) / long, an + ((bn - an) * along) / long];
-          const shaded = headroom(x, y, n) < 2;
-          const [kind, turn, scale] = [roll() < 0.2 ? "baths-bloom" : "baths-shrub", roll() * 6, 0.9 + roll() * 0.7];
-          if (!shaded) put(kind, spot(x, y + 0.5, n, turn, scale));
-          if (roll() < 0.25 && n === n0) {
-            const scale = 0.9 + roll() * 0.9;
-            if (!shaded) put("baths-trail", spot(x, y + 0.9, n - 0.7, Math.PI, scale));
-          }
+          plant(roll() < 0.2 ? "baths-bloom" : "baths-shrub", x, y + 0.5, n, roll() * 6, 0.9 + roll() * 0.7);
+          if (roll() < 0.25 && n === n0) plant("baths-trail", x, y + 0.9, n - 0.7, Math.PI, 0.9 + roll() * 0.9);
         }
       }
     }
