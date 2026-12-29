@@ -18,7 +18,7 @@ Geir's reports from the game always come first.
 
 1. **No rough grain in any painting.** Every painting [the places](places/README.md) follow has been repainted with Seedream 5.5, and [the comparison](https://geirsagberg.github.io/blend/compare/) shows each one beside its original. Geir goes through the other studies one at a time, and only those he points out are repainted.
 
-Then the worst flaw in [the quality table](quality.md), everywhere it occurs. A builder takes row 6, the bare branch pipe and blank dials, on its own branch.
+Then the worst flaw in [the quality table](quality.md), everywhere it occurs.
 
 ## Waiting for timing and a bake
 
@@ -26,6 +26,7 @@ Merged changes that may cost frame time or changed the scenery, for the thread t
 
 - Leaving out what is under three pixels (merge of `t3/fewer-draws-in-the-slowest-views`): draw distances changed, so the next bake redoes many cells.
 - The bathhouse room walls moved behind the stone jambs (merge of `t3/fewer-shader-variants-and-shared-plain`): the baths' models changed.
+- Glazed branch pipes and dials with scales (merge of `t3/glazed-branch-pipes-and-dials-with`): the gauges' models changed at the pier walk, Market Street, the baths, Wash Steps, the winding house and the stalls.
 
 ## Choices to look at
 
