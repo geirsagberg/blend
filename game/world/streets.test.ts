@@ -33,7 +33,7 @@ test("Pim can get back to market street from every reachable road and yard", () 
     }
   }
   expect([...left.values()].filter(({ surface }) => ["ground", "street", "pavement", "setts_dark"].includes(surface))).toEqual([]);
-}, 30000);
+});
 
 test("every road runs on until it meets a curb, a wall or another road", () => {
   const hit = { box: -1 };

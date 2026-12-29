@@ -145,4 +145,4 @@ test("what looks solid is solid, wherever Pim can touch it", async () => {
   expect(loose).toEqual([]);
   // It would also find nothing if it looked at nothing.
   expect(compared).toBeGreaterThan(100_000);
-}, 30_000);
+});
