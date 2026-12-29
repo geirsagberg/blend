@@ -218,6 +218,15 @@ test("a shuffle into a solid leaves out the move sideways, or Pim lets go", () =
   }
 });
 
+test("Pim who steps up a ledge beside a wall is still stopped by the stairs behind it", () => {
+  // A low ledge up at the hillside homes, with a wall along its right side and the side of a stair 30 cm behind it.
+  const p = createPlayer(new Vector3(167.34, 11.76, -60.47));
+  const events = play(p, 0.25, press({ move: forward, yaw: -0.6 }));
+  expect(events.some((e) => e.kind === "curb")).toBe(true);
+  expect(p.position.y).toBeCloseTo(12.1);
+  expect(p.position.z).toBeCloseTo(-61.01);
+});
+
 test("a climb beside a railing slides along it, or stays on this side of it, whatever the angle", () => {
   // The edge of the roof over the stairs in the orchards, where a railing begins.
   const rail = solids.find(({ surface, center }) => surface === "steel" && center.distanceTo(new Vector3(-51.5, 44.15, 25.8)) < 0.1)!;

@@ -48,7 +48,7 @@ for (let index = 0; index < HILL; index++) {
 const seen = new Uint32Array(solids.length);
 let visit = 0;
 const found: number[] = [];
-/** The boxes that may lie within `reach` of a line on the map from one point to another. The list is reused by the next call. */
+/** The boxes that may lie within `reach` of a line on the map from one point to another. The list is reused by the next call, also from `raycast`, so copy it to keep it longer. */
 export function near(ax: number, az: number, bx: number, bz: number, reach: number) {
   visit++;
   found.length = 0;

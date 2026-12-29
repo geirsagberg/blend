@@ -677,7 +677,8 @@ function collide(p: Player, dt: number) {
   for (let pass = 0; pass < 3; pass++) {
     let touched = false;
     const { x, z } = p.position;
-    for (const index of near(x, z, x, z, RADIUS + 0.5)) {
+    // A copy, because stepping up casts rays, and those reuse the list.
+    for (const index of [...near(x, z, x, z, RADIUS + 0.5)]) {
       for (const height of BODY) {
         probe.copy(p.position);
         probe.y += height;
