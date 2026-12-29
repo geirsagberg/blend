@@ -83,6 +83,29 @@ def sleeve(part, a, b, radius, mat="steel"):
             part.tube([at - Vector((0, 0, 0.06)), at + Vector((0, 0, 0.06))], 0.022, mat, 6)
 
 
+def dial(part, at, r, out=(0, -1, 0), hand=2, back=0.05):
+    """A gauge that looks along `out`: a brass bezel `r` wide around a domed glass. `at` is where the bezel begins to stand out, and the case reaches `back` behind it.
+    `hand` picks a face from `textures/dial.avif`: 0 is at rest, 1 to 4 climb towards the red, and 5 shows where a cage is."""
+    at, out = Vector(at), Vector(out).normalized()
+    up = (Vector((0, 0, 1)) - out * out.z).normalized()
+    side = up.cross(out)
+    sides = 24 if r > 0.11 else 16
+    turns = [math.tau * j / sides for j in range(sides)]
+
+    def turned(profile, mat, uvs=None):
+        verts = [at + out * d * r + (side * math.cos(t) + up * math.sin(t)) * k * r for d, k in profile for t in turns]
+        faces = [(i + j, i + (j + 1) % sides, i + sides + (j + 1) % sides, i + sides + j) for i in range(0, (len(profile) - 1) * sides, sides) for j in range(sides)]
+        part.add(verts, faces, mat, True, uvs)
+
+    # Each edge of the bezel is a strip of its own, so that it stays crisp.
+    bezel = [(-back / r, 0.93), (0, 0.93), (0, 1), (0.13, 1), (0.18, 0.95), (0.18, 0.9), (0.09, 0.86)]
+    for strip in zip(bezel, bezel[1:]):
+        turned(strip, "brass")
+    glass = [(0.09, 0.87), (0.125, 0.6), (0.145, 0.3), (0.15, 0)]
+    cell = lambda k, t: ((hand % 3 + 0.5 + 0.48 * k / 0.87 * math.cos(t)) / 3, (1.5 - hand // 3 + 0.48 * k / 0.87 * math.sin(t)) / 2)
+    turned(glass, "dial", [cell(k, t) for _, k in glass for t in turns])
+
+
 def valve(part, radius, wall):
     """An isolating valve on a takeoff, with a dial on the supply side."""
     z = radius + 0.43
@@ -98,12 +121,8 @@ def valve(part, radius, wall):
         a = math.pi * i / 3
         part.beam(*[(s * 0.27 * math.cos(a), 0.6 + s * 0.27 * math.sin(a), z + 0.42) for s in (-1, 1)], 0.035, "livery")
     part.tube([(-0.38, 0, radius - 0.05), (-0.38, 0, z)], 0.034, "brass", 8)
-    for y, back, r, mat in ((-0.08, 0.045, 0.175, "brass"), (-0.09, 0.035, 0.145, "cream")):
-        part.tube([(-0.38, back, z), (-0.38, y, z)], r, mat, 20)
-    for i in range(11):
-        a = -0.8 + i * 0.47
-        part.beam(*[(-0.38 + k * math.cos(a), -0.094, z + k * math.sin(a)) for k in (0.104, 0.13)], 0.009, "ink")
-    part.beam((-0.4, -0.1, z - 0.03), (-0.32, -0.1, z + 0.09), 0.016, "livery")
+    part.tube([(-0.38, 0.045, z), (-0.38, 0.04, z)], 0.16, "brass", 24)
+    dial(part, (-0.38, -0.06, z), 0.175, hand=3, back=0.1)
 
 
 def bellows(part, r):

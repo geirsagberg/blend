@@ -744,9 +744,9 @@ def service_bay():
     part.tube([(1.35, -0.75, 3.28), (1.35, -0.75, 3.2), (1.35, -0.75, 3.04)], [0.06, 0.12, 0.34], "steel", 16)
     part.tube([(1.35, -0.75, 3.06), (1.35, -0.75, 3.0)], 0.17, "lamp", 14)
     # A branch from the main feeds the gauges, through a valve with a red wheel.
-    part.tube(rounded_path([(-2.4, 1.2, 1.15), (-2.4, -0.35, 1.15), (-1.0, -0.35, 1.15), (-1.0, -0.35, 5.6)], 0.3, 6), 0.13, "ceramic", 14)
+    part.tube(rounded_path([(-2.4, 1.2, 1.15), (-2.4, -0.35, 1.15), (-1.0, -0.35, 1.15), (-1.0, -0.35, 5.6)], 0.3, 10), 0.13, "ceramic", 28)
     for a, b in (((-2.4, 0.55, 1.15), (-2.4, 0.43, 1.15)), ((-1.85, -0.35, 1.15), (-1.73, -0.35, 1.15)), ((-1.0, -0.35, 2.2), (-1.0, -0.35, 2.32)), ((-1.0, -0.35, 4.2), (-1.0, -0.35, 4.32))):
-        ring(part, a, b, 0.19)
+        steam.flange(part, a, b, 0.19, pipe=0.13, front=(0, -1, 0))
     for z in (2.26, 4.26):
         part.box((-1.0, -0.12, z), (0.3, 0.24, 0.1), "steel")
     part.tube([(-1.5, -0.35, 1.15), (-1.5, -0.78, 1.15)], 0.035, "brass", 8)
@@ -755,10 +755,8 @@ def service_bay():
     for i in range(3):
         c, s = 0.24 * math.cos(math.pi * i / 3), 0.24 * math.sin(math.pi * i / 3)
         part.beam((-1.5 - c, -0.78, 1.15 - s), (-1.5 + c, -0.78, 1.15 + s), 0.03, "livery")
-    for x, z in ((-0.62, 1.75), (-0.62, 2.1)):
-        part.tube([(x, -0.02, z), (x, -0.12, z)], 0.14, "brass", 16, smooth=False)
-        part.tube([(x, -0.12, z), (x, -0.13, z)], 0.115, "cream", 16, smooth=False)
-        part.beam((x, -0.135, z), (x + 0.06, -0.135, z + 0.07), 0.014, "ink")
+    for z, hand in ((1.75, 1), (2.1, 3)):
+        steam.dial(part, (-0.62, -0.1, z), 0.14, hand=hand, back=0.1)
     # A second lamp under the walk lights the brackets and the pier below.
     part.tube([(-0.8, -0.6, -0.16), (-0.8, -0.6, -0.36)], [0.06, 0.2], "steel", 14)
     part.tube([(-0.8, -0.6, -0.35), (-0.8, -0.6, -0.4)], 0.13, "lamp", 12)

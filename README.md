@@ -108,7 +108,7 @@ Pim’s hands come from [Blender Studio’s Human Base Meshes 1.4.1](https://dow
 
 The sea at the shore is a recording of [Waves On The Beach](https://freesound.org/s/470647/) at Gylly Beach, Falmouth, by ralph.whitehead under CC0.
 
-The materials and skies come from [Poly Haven](https://polyhaven.com) under CC0. [`pack.py`](textures/pack.py) fetches and packs them, with `bun run textures`, and also draws the crackled glaze and the wet canvas. The posters, numbers and stains on `textures/marks.avif` were painted by Astra.
+The materials and skies come from [Poly Haven](https://polyhaven.com) under CC0. [`pack.py`](textures/pack.py) fetches and packs them, with `bun run textures`, and also draws the crackled glaze, the wet canvas and the faces of the gauges. The posters, numbers and stains on `textures/marks.avif` were painted by Astra.
 
 ## Direction
 

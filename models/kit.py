@@ -48,6 +48,7 @@ PALETTE = {
     "crystal": "#cfe0ea",
     "ceramic": "#f7f0e2",
     "brass": "#b9824a",
+    "dial": "#ffffff",
     "flange": "#b9824a",
     "mark": "#ffffff",
     "solar": "#ffd9a0",
