@@ -14,8 +14,8 @@ What Geir notices while playing, from his reports and his words. Nothing here is
 
 Prioritized:
 
-1. **Pim walks through the pier walk's branch and its valve, and about 24 garden and roadside trees may stand 0.3–3 m above the ground.** Go ahead (Geir, 29 December 2026). One builder starts when the graphics card is free.
-2. **Pom's rope passes through what lies between its ends**, because the line is one straight segment (`Rope` in `player.ts`), and it sometimes snaps taut too late. Go ahead with a look only, nothing built (Geir, 29 December 2026): what bending the line around the edges it touches would take and cost per frame, and why the snap comes late, in one report with a clip.
+1. **Pim walks through the pier walk's branch and its valve, and about 24 garden and roadside trees may stand 0.3–3 m above the ground.** Go ahead (Geir, 29 December 2026). A builder works on it.
+2. **Pom's rope passes through what lies between its ends**, because the line is one straight segment (`Rope` in `player.ts`), and it sometimes snaps taut too late. Go ahead with a look only, nothing built (Geir, 29 December 2026): what bending the line around the edges it touches would take and cost per frame, and why the snap comes late, in one report with a clip. A builder looks into it.
 3. **Wash Steps' washing area doesn't match the geometry of its painting at all** (Geir, 29 December 2026). Block it out and repaint it properly. Windows on a single wall that doesn't enclose the building are see-through, perhaps with a nice glass effect. Plan with Geir before anyone builds.
 4. **The arches that hold up the new mains are too many, and block a lot of the city** (Geir, 29 December 2026). Fewer of them. Plan with Geir before anyone builds.
 
