@@ -4,7 +4,7 @@ What is in progress and what comes next. Check Git and the running threads befor
 
 ## In progress
 
-- **Raise the game towards its paintings**, the widest gap first, with Geir's sign-off on each place. Choose it from a sheet of every view beside its concept painting. When a view needs a concrete target, [paint a reference](art-generation.md#painting-a-reference-from-the-game) from its gray capture. `bun run capture --place all` makes the pictures, and `--gray` the gray model. The First Deck's theater is done. A builder raises Wash Steps' hall, the widest gap: the arched tower with lit washrooms, the stair in the middle arch and the sheet line. Then the weir from the pier, and the drop below the leap, where the main and the steam hide the lower city.
+- **Raise the game towards its paintings**, the widest gap first, with Geir's sign-off on each place. Choose it from a sheet of every view beside its concept painting. When a view needs a concrete target, [paint a reference](art-generation.md#painting-a-reference-from-the-game) from its gray capture. `bun run capture --place all` makes the pictures, and `--gray` the gray model. The First Deck's theater is done. Wash Steps' hall is built on `t3/wash-steps-hall-towards-its-painting`, with the arched tower, lit washrooms, the stair in the wide arch and the sheet line. Astra says go; it waits for Geir's sign-off, then a bake. Then the weir from the pier, and the drop below the leap, where the main and the steam hide the lower city.
 
 - **Fewer draws in the slowest views.** The changes timed on 29 December 2026 made the ten slowest views in the game about 0.6 ms slower on the M4 Mac mini, at 16.5–17.8 ms against 16.0–17.2 at `1ed6f47`. The cost is in submitting draws, not pixels. One storm view on the hillside, `--stand=-30,-6.7,210 --yaw=0 --pitch=-0.1`, draws 56 more meshes, most of them small and far away: about 30 from the Lift Court (planters, olives, posts, kerbs, bench, rake, lamp and lift parts), 10 from the sun mirror and its rope, and 4 solar fans. A builder works on it.
 
@@ -22,6 +22,8 @@ Geir's reports from the game always come first.
 - **The harbor's waves** (report `2026-12-29-09-57-11`) play from the recording Geir approved, in [`shore.ts`](../game/sound/shore.ts). Geir still has to judge its level against the city and how far it leans to the side, in the harbor: `LEVEL` in `shore.ts` and the lean of 0.25 in `sound.ts`.
 
 1. **No rough grain in any painting.** Every painting [the places](places/README.md) follow has been repainted with Seedream 5.5, and [the comparison](https://geirsagberg.github.io/blend/compare/) shows each one beside its original. Geir goes through the other studies one at a time, and only those he points out are repainted.
+
+1. **Less glare at dusk.** Looking into the low sun, as from Wash Steps' `hall` view, the glare washes out the roof garden, the arch crowns and the tower's outline. The painting keeps them clear against the sky. It lives in the dusk weather in `game/look/`, not in the place.
 
 Then the worst flaw in [the quality table](quality.md), everywhere it occurs.
 
