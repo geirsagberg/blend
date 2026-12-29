@@ -16,7 +16,8 @@ Geir's reports from the game always come first.
   - Captures decode the file before `OfflineAudioContext` renders.
   - Check that Safari decodes WebM with Opus, and let Geir judge the level and lean in the harbor.
 
-1. **No rough grain in any painting.** Every painting [the places](places/README.md) follow has been repainted with Seedream 5.5, and [the comparison](https://geirsagberg.github.io/blend/compare/) shows each one beside its original. The studies no place follows still have GPT Image's even grain: the art studies in `concepts/`, `studies/`, `floating/`, `core/built/`, and the fan works' `hillside` and `pressure`.
+1. **No rough grain in any painting.** Every painting [the places](places/README.md) follow has been repainted with Seedream 5.5, and [the comparison](https://geirsagberg.github.io/blend/compare/) shows each one beside its original. Geir goes through the other studies one at a time, and only those he points out are repainted. Train and Encore wait for a Blender study of how Pom sits on the back of the glove, in `concepts/studies/pom-pose/`.
+2. **A thinner Pom.** In `models/pim.py`, Pom's face stands about 15 cm proud of the glove: the hood runs 5.2 cm deep behind the face, `MOUNT` lifts the head 6.9 cm, and the face's relief adds 3 cm. In [Crosswind](studies/crosswind.webp), Pom sits close to the glove like a large watch face. Cut the hood to about 2.5 cm and the mount to about 3 cm, and flatten the relief to about 2 cm. Keep the face's size and the 40° swivel, so that Pom's gaze still reads.
 
 Then the worst flaw in [the quality table](quality.md), everywhere it occurs.
 
