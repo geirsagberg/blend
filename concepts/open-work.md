@@ -8,7 +8,7 @@ What is in progress and what comes next. Check Git and the running threads befor
 
 - **Fewer programs, materials and passes.** Neon measured where a slow frame's CPU time goes, on the M4 Mac mini in the storm view above and on the wooded hillside. It found 2,082 world draws, 860 materials for 647 distinct ones, 216 programs, 812 program switches and four walks of the whole scene. Its first two ranks saved nothing and were dropped: fewer shader variants in `paint()`, and larger merge cells ([tried](performance.md#tried-on-the-m4)). Left is shared uniforms such as the lamps in one uniform buffer, for 0.3 ms.
 
-  Shared `paint()` materials, draws sorted by program, still matrices and one world pass are in (merge of `t3/fewer-program-switches-and-one-world`). Still scenery under three pixels long is left out (merge of `t3/fewer-draws-in-the-slowest-views`), which brought the ten slowest views to 15.4–16.7 ms on the mini. The merge-cells builder found main's bake stale, which costs the baths, the station and the graft quay 1–2.6 ms; the next bake on main wins that back. After it, Neon looks again from the fresh bake.
+  Shared `paint()` materials, draws sorted by program, still matrices and one world pass are in (merge of `t3/fewer-program-switches-and-one-world`). Still scenery under three pixels long is left out (merge of `t3/fewer-draws-in-the-slowest-views`), which brought the ten slowest views to 15.4–16.7 ms on the mini. With the bake of `8cc197d`, the station platform takes 11.6 ms and the baths 11.1–11.8. Neon looks again from that bake.
 
 ## Next
 
@@ -24,9 +24,7 @@ Then the worst flaw in [the quality table](quality.md), everywhere it occurs.
 
 Merged changes that may cost frame time or changed the scenery, for the thread that catches up ([when to time and bake](performance.md#when-to-time-and-bake)).
 
-- Leaving out what is under three pixels (merge of `t3/fewer-draws-in-the-slowest-views`): draw distances changed, so the next bake redoes many cells.
-- The bathhouse room walls moved behind the stone jambs (merge of `t3/fewer-shader-variants-and-shared-plain`): the baths' models changed.
-- Glazed branch pipes and dials with scales (merge of `t3/glazed-branch-pipes-and-dials-with`): the gauges' models changed at the pier walk, Market Street, the baths, Wash Steps, the winding house and the stalls.
+Nothing waits. The bake of `8cc197d` covers every merge before it.
 
 ## Choices to look at
 
@@ -50,6 +48,6 @@ Choices the lead made without Geir: one line each, with the reason and the commi
 
 - The route in the README is a showcase. Its bot test must keep passing, but the work above comes first.
 - [WebGPU landing](../spikes/landing/README.md) and [concrete comparison](performance.md#concrete-at-hillside-homes).
-- Slowest views: the ten from `bun run capture --slowest 10`, 16.5–17.8 ms live on the M4 Mac mini with the bake of 29 December 2026, most in storm. Every `--place` view takes at most 14.6 ms there. The mini doesn't predict the MacBook, where the ten took 16.4–17.3 ms at `63f1520`.
+- Slowest views: the ten from `bun run capture --slowest 10`, 15.3–16.5 ms live on the M4 Mac mini with the bake of `8cc197d`, the slowest in afternoon at the weir (210, 27.3, −630). Every `--place` view takes at most 14.1 ms there. The mini doesn't predict the MacBook, where the ten took 16.4–17.3 ms at `63f1520`.
 - Reports from the game wait in `reports/` in the main folder and move to `reports/seen/` when picked up. `reports/batch/` belongs to the player. The "Report from Blend" scheduled task wakes the lead for them.
 - After a pull that adds a file `serve.ts` imports, the play server can stay on the old code. Restart it if the game doesn’t load.
