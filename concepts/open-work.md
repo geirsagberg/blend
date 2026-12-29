@@ -4,7 +4,9 @@ What is in progress and what comes next. Check Git and the running threads befor
 
 ## In progress
 
-- **Raise the game towards its paintings**, the widest gap first, with Geir's sign-off on each place. Choose it from a sheet of every view beside its concept painting. When a view needs a concrete target, [paint a reference](art-generation.md#painting-a-reference-from-the-game) from its gray capture. `bun run capture --place all` makes the pictures, and `--gray` the gray model. The First Deck's theater is done. Wash Steps' hall is built on `t3/wash-steps-hall-towards-its-painting`, with the arched tower, lit washrooms, the stair in the wide arch and the sheet line. Astra says go; it waits for Geir's sign-off, then a bake. The weir from the pier is built on `t3/the-weir-from-the-pier-towards-its`: one unbroken falling sheet, low white water at its foot, foam lines on the sea, and a granite mooring pier with bollards. Astra says go; it waits for Geir's sign-off, then a bake. The drop below the leap is built on `t3/the-drop-below-the-leap-towards-its`: broken, sunlit steam over a lived-in lower city, a wing curtain and a sandbag on the stage, and a view turned towards the fly tower's leg. Astra says go; it waits for Geir's sign-off, then a bake. The main still crosses the view; a reference painted from the game with the main in place would let Geir choose.
+- **Raise the game towards its paintings**, the widest gap first, with Geir's sign-off on each place. Choose it from a sheet of every view beside its concept painting. When a view needs a concrete target, [paint a reference](art-generation.md#painting-a-reference-from-the-game) from its gray capture. `bun run capture --place all` makes the pictures, and `--gray` the gray model. The First Deck's theater and Wash Steps' hall are done. The drop below the leap is built on `t3/the-drop-below-the-leap-towards-its`: broken, sunlit steam, a wing curtain and a sandbag on the stage, and a view turned towards the fly tower's leg. Astra says go, but beside the painting the lower city still reads as dark blocks behind the main. It waits for Geir: merge it as a step, paint a reference from the game with the main in place, or rethink the view.
+
+  Geir wants to talk about which paintings to follow literally before more of this work. The weir from the pier was turned down: its builder added a mooring pier with bollards that nobody asked for, because the painting shows one, and its white foam doesn't look good. The branch `t3/the-weir-from-the-pier-towards-its` stays unmerged.
 
 - **Fewer programs, materials and passes.** Neon measured where a slow frame's CPU time goes, on the M4 Mac mini in the storm view above and on the wooded hillside. It found 2,082 world draws, 860 materials for 647 distinct ones, 216 programs, 812 program switches and four walks of the whole scene. Its first two ranks saved nothing and were dropped: fewer shader variants in `paint()`, and larger merge cells ([tried](performance.md#tried-on-the-m4)).
 
@@ -22,7 +24,8 @@ Geir's reports from the game always come first.
 
 - **The harbor's waves** (report `2026-12-29-09-57-11`) play from the recording Geir approved, in [`shore.ts`](../game/sound/shore.ts). Geir still has to judge its level against the city and how far it leans to the side, in the harbor: `LEVEL` in `shore.ts` and the lean of 0.25 in `sound.ts`.
 
-1. **No rough grain in any painting.** Every painting [the places](places/README.md) follow has been repainted with Seedream 5.5, and [the comparison](https://geirsagberg.github.io/blend/compare/) shows each one beside its original. Geir goes through the other studies one at a time, and only those he points out are repainted.
+1. **Wash Steps' washing area doesn't match the geometry of its painting at all** (Geir, 29 December 2026). A fix of its own, after the talk about following paintings literally.
+2. **No rough grain in any painting.** Every painting [the places](places/README.md) follow has been repainted with Seedream 5.5, and [the comparison](https://geirsagberg.github.io/blend/compare/) shows each one beside its original. Geir goes through the other studies one at a time, and only those he points out are repainted.
 
 Then the worst flaw in [the quality table](quality.md), everywhere it occurs.
 
@@ -30,13 +33,12 @@ Then the worst flaw in [the quality table](quality.md), everywhere it occurs.
 
 Merged changes that may cost frame time or changed the scenery, for the thread that catches up ([when to time and bake](performance.md#when-to-time-and-bake)).
 
-Nothing waits. The bake of `8cc197d` covers every merge before it.
+- Wash Steps' hall (merge `9d19dc2`): new and changed Wash Steps models.
 
 ## Choices to look at
 
 Choices the lead made without Geir: one line each, with the reason and the commit. Geir removes a line when he has looked at it.
 
-- Less glare at dusk was started without Geir asking, after Astra named it the largest gap at Wash Steps' hall. It changed `drama` from 1.1 to 0.5 and `disc` from 1 to 0.3 in `WEATHERS.dusk`. `git revert -m 1 f986fa8` takes it out.
 - Pom is on the outside of the cuff, the study's Palm out, at Geir's word in the builder's thread. [Train](train.webp) still shows Pom on the palm side and wasn't repainted. To make Pom look less wide beside the hand, the right wrist sits 20 mm further forward in `RIGHT.ready`, `RIGHT.brace` and `RIGHT.air` (ce5d9c6).
 - The air shaft that rose from the lower tunnel through the station tunnel's floor is gone, with its tower, grille and Pom's hold, because the line passes over itself there (8527d16).
 - The weir's bridge sits 29 cm lower so that it meets the tunnel mouths, with three steps up to each tunnel walk. The other three mouths may end their tunnel walks in the same kind of drop, which nobody has looked at (8527d16).
