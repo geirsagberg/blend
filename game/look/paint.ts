@@ -7,6 +7,7 @@ import { MIRROR } from "./mirror";
 import { DRIFT, GROUND_COVER } from "./meadow";
 import { FLOORS, ROOFS } from "./roofs";
 import { SEA, POOL, RILL_BASIN_AND_SEA } from "./sea";
+import { SAIL_MIRRORS, SAIL_PANES } from "./glass";
 import { HOUSE_HEAD, HOUSE_VERTEX, HOUSE_WALL, FELT, LEADS, ROOF_GLASS, ROOFLIGHT, SLATES } from "./houses";
 import { BAKED, HARLEQUIN, NETS_AND_MARKS, COACH_DECK_AND_CELLS } from "./surface";
 import { WINDOWS, HALL, LAMPLIT, PARLOR } from "./rooms";
@@ -320,7 +321,7 @@ vec3 tone = vec3(1.);
 vec3 w3 = sides(flatN), spot = vSpot / uTile;
 #endif
 vec4 relief = vec4(.5, .5, .5, 1.);
-float lift = 0., sunHere = 1., glowing = uGlow, wetHere = 0., standing = 0., pooled = 0.;
+float lift = 0., sunHere = 1., glowing = uGlow, wetHere = 0., standing = 0., pooled = 0., leading = 0.;
 #ifdef LAID
   tone = texture(uMap, vCloth / uTile).rgb * 4.;
 #elif defined(MAPPED)
@@ -671,7 +672,7 @@ ${COACH_DECK_AND_CELLS}
     #endif
   #endif
 #endif
-`;
+${SAIL_PANES}`;
 
 /** The nearest lamps light the scene through the same equations as everything else. */
 const LAMPLIGHT = /* glsl */ `
@@ -808,7 +809,7 @@ ${MIRROR}#endif
 // Under an open sky, wet sand and stone send light back up. Little of it gets into the crowns of trees. The sun's own glints stay as soft as in a haze.
 irradiance = mix(irradiance, (irradiance + dot(irradiance, vec3(.33)) * vec3(1.14, 1.22, .86)) * (KIND == 21 ? .8 : 1.5), uOpen);
 reflectedLight.directSpecular *= mix(vec3(1.), vec3(1., .82, .5), uOpen) / (1. + uOpen * dot(reflectedLight.directSpecular, vec3(.33)) * .9);
-#if !defined(HELD) && KIND != 17 && KIND != 18 && KIND != 30
+#if !defined(HELD) && !defined(SAIL) && KIND != 17 && KIND != 18 && KIND != 30
   // A low sun lays one narrow column of gold on wet ground.
   float below_ = pow(max(0., dot(normalize(vWorld.xz - cameraPosition.xz), normalize(uSun.xz))), 200.);
   reflectedLight.directSpecular *= mix(vec3(1.), vec3(mix(.05, .15, below_)), uOpen * smoothstep(.6, .9, worldFlat.y));
@@ -1045,7 +1046,7 @@ function depthPaint(kind: number, side: THREE.Side, options: Options) {
 /** Draws every surface in the same matte gray, so that only form, light and shadow show. Set it before the world is built. */
 export const gray = { on: false };
 const GRAY = /* glsl */ `
-diffuseColor.rgb = vec3(.2); bumpN = flatN; roughHere = .9; metalHere = glowing = wetHere = 0.;`;
+diffuseColor.rgb = vec3(.2); bumpN = flatN; roughHere = .9; metalHere = glowing = wetHere = 0.; leading = 1.;`;
 
 type Options = { crown?: boolean; sprout?: boolean; cover?: number; held?: boolean; line?: boolean; grain?: number; flaps?: boolean; catch?: boolean; rides?: boolean; own?: boolean; merged?: boolean; dug?: boolean; warm?: boolean; bones?: THREE.DataTexture };
 export function paint(name: string, options: Options = {}) {
@@ -1073,6 +1074,7 @@ export function paint(name: string, options: Options = {}) {
     ...((name === "glazed" || name === "flange" || (kind && LAID_OUT.has(kind)) || laid) && { USE_UV_: "" }),
     ...((options.held || options.rides || options.flaps || options.own || options.bones) && { OWN_SPACE: "" }),
     ...(kind === "amberGlass" && { GLASS: "" }),
+    ...(surface.sail && { SAIL: "" }),
     ...(options.held && { HELD: "" }),
     ...(options.flaps && { FLAPS: "" }),
     ...(options.catch && { CATCH: "" }),
@@ -1123,6 +1125,7 @@ export function paint(name: string, options: Options = {}) {
       // The bump is worked out in the space of the texture and added to the smooth normal.
       .replace("#include <normal_fragment_maps>", BUMP)
       .replace("#include <emissivemap_fragment>", "totalEmissiveRadiance = glowColor * glowing;")
+      .replace("#include <lights_physical_fragment>", `#include <lights_physical_fragment>\n${SAIL_MIRRORS}`)
       .replace("#include <lights_fragment_begin>", `${lights}\n${LAMPLIGHT}`)
       .replace("#include <lights_fragment_maps>", `${SKY_ON_LEAVES}\n${SKY_SHARE}`)
       .replace("#include <dithering_fragment>", "outData = vec4(oct(inverseTransformDirection(normal, viewMatrix)), wetHere, KIND == 30 ? 1.25 : float(THING));");

@@ -12,7 +12,7 @@ from railway import SPRING as CROWN
 PALETTE |= {
     "station_shell": "#56625f", "station_rib": "#66706a", "station_brick": "#4a3b36", "station_iron": "#39464a", "station_floor": "#5b6265",
     "station_edge": "#8b8778", "station_line": "#a88124", "station_stone": "#a89f8d", "station_ballast": "#3d3c3b", "station_seam": "#22292a",
-    "station_amber": "#b8790c", "glazed": "#8d877c", "collar": "#c48a38", "iron": "#303437", "lantern": "#ffb84c", "amber_dim": "#b8741e", "flagged": "#585c60",
+    "station_amber": "#b8790c", "station_sail": "#b8790c", "glazed": "#8d877c", "collar": "#c48a38", "iron": "#303437", "lantern": "#ffb84c", "amber_dim": "#b8741e", "flagged": "#585c60",
     "station_line_worn": "#8d7638", "station_leather": "#5e3d25", "station_canvas": "#5c6250",
 }
 
@@ -677,11 +677,13 @@ def fan():
     rings = [.9, 3.6, 6.4, 8.8, reach]
     for i in range(spokes):
         a, b = tau * i / spokes, tau * (i + 1) / spokes
+        # The lattice of `amberGlass` has 45 columns. Two of them fit between two spokes.
+        u0, u1 = (2 * i + .5) / 45, (2 * i + 2.5) / 45
         for r0, r1 in zip(rings, rings[1:]):
             k = .012
             corners = [(r0, a + k), (r1, a + k * .5), (r1, b - k * .5), (r0, b - k)]
             verts = [(r * cos(t), r * sin(t), bowl(r) + .05) for r, t in corners]
-            p.add(verts, [(0, 1, 2, 3)], "station_amber", uvs=[(0, 0), (0, 1), (1, 1), (1, 0)])
+            p.add(verts, [(0, 1, 2, 3)], "station_sail", uvs=[(u0, r0 / reach), (u0, r1 / reach), (u1, r1 / reach), (u1, r0 / reach)])
         p.tube([(r * cos(a), r * sin(a), bowl(r)) for r in rings], [.09, .075, .065, .055, .05], "orchards_steel", 5, caps=False)
         # Struts leave the trunk like branches.
         if i % 2 == 0:

@@ -33,7 +33,8 @@ export const WINDOWS = /* glsl */ `#elif KIND == 1 // a window, sometimes with a
   float bar = max(smoothstep(.44, .47, g3.x) * smoothstep(.05, .3, vCloth.y), smoothstep(.45, .475, g3.y));
   float pane3 = hash(vec3(floor(vec2(vCloth.x * 45., vCloth.y * 9.)), vOne * 50.));
   diffuseColor.rgb = mix(diffuseColor.rgb * (.30 + .30 * pane3) * mix(.7, 1.15, fbm(vWorld * .4)), vec3(.05), bar);
-  roughHere = mix(.18, .6, bar);`;
+  roughHere = mix(.18, .6, bar);
+  leading = bar;`;
 
 export const HALL = /* glsl */ `#elif KIND == 9 // into a workshop: a row of lamps, columns and flywheels in warm haze
   vec3 to9 = normalize(cameraPosition - vWorld);

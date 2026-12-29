@@ -7,7 +7,7 @@ export const surfaces: Record<string, Surface> = {
   orchards_stone: { map: "render", tile: 0.45, color: "#8a7257", rough: 0.9, trodden: true, kind: "stones" },
   orchards_concrete: { ...concrete, color: "#93826a" },
   orchards_fruit: { color: "#b05c06", rough: 0.58, metal: 0.05, glow: 0.3 },
-  orchards_amber: { color: "#b8790c", rough: 0.35, kind: "amberGlass", glow: 0.3 },
+  orchards_amber: { color: "#b8790c", rough: 0.35, kind: "amberGlass", sail: true, glow: 0.3 },
   orchards_enamel: { ...painted, color: "#66785a", rust: 0.55, metal: 0.1 },
   orchards_door: { ...painted, map: "wood", color: "#b9c4a4", rust: 0, rough: 0.75 },
   orchards_timber: { map: "wood", tile: 2, color: "#97806a", rough: 0.8, stain: 0.7 },

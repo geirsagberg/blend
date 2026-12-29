@@ -16,4 +16,5 @@ export const surfaces: Record<string, Surface> = {
   station_ballast: { map: "concrete", tile: 0.8, color: "#555048", rough: 0.9, kind: "stones" },
   station_seam: { color: "#1b2021", rough: 0.85 },
   station_amber: { color: "#d08a24", rough: 0.3, kind: "amberGlass", glow: 0.55 },
+  station_sail: { color: "#d08a24", kind: "amberGlass", sail: true, glow: 0.55 },
 };

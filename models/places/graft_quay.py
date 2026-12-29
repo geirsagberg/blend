@@ -900,7 +900,8 @@ def blade():
     rims = {s: [v + Vector((s * width(k / rows), .07 * (k / rows), 0)) for k, v in enumerate(spine)] for s in SIDES}
     for s in SIDES:
         verts = [v for a, b in zip(spine, rims[s]) for v in (a, b)]
-        uvs = [(u, k / rows) for k in range(rows + 1) for u in (0, 1)]
+        # One pane of the lattice of `amberGlass`, which has 45 columns and 13 rows, reaches from rib to rim and from bow to bow.
+        uvs = [((u + .5) / 45, (k / 3 - .5) / 13) for k in range(rows + 1) for u in (0, 1)]
         p.add(verts, [(2 * k, 2 * k + 1, 2 * k + 3, 2 * k + 2)[::s] for k in range(2, rows)], "quay_amber", True, uvs)
         p.add([v + Vector((0, .02, 0)) for v in verts], [(2 * k, 2 * k + 1, 2 * k + 3, 2 * k + 2)[::-s] for k in range(2, rows)], "quay_amber", True, uvs)
         p.tube(rims[s], [.045 - .015 * k / rows for k in range(rows + 1)], "quay_steel", 6)
