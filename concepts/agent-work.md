@@ -4,6 +4,7 @@
 - **Every brief has a stopping point:** what must hold, what may stay imperfect, and how many rounds it gets. Give a number when size matters, and say if a test has to pass before it can go in.
 - **Two or three builders at a time on the Mac mini,** counted over every thread, not per lead. Each one has to read the code first, and they share one graphics card and its memory. See [the Mac mini](#the-mac-mini).
 - **Whoever starts a piece finishes it.** A new agent has to learn it again.
+- **Write down what was dropped.** An attempt that didn't pay, or that Geir or a reviewer turned down, gets one line with its measurement or reason where the next agent looks: the performance guide's tried tables for speed, the place's notes for a place, the quality row's "Also known" for a flaw.
 - **Stop when the brief holds.** Once the tests and pictures show it, report. Name a doubt for the reviewer instead of chasing it.
 - **Quality rises through the brief.** To push details further, the lead raises the stopping point: more rounds, more views, a stricter review. A builder doesn't raise it on its own.
 
