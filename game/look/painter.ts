@@ -68,7 +68,7 @@ void main() {
   float dist = held ? .4 : open_ ? 2600. : metres(vUv) / cosine;
   vec3 p = uEye + dir * dist;
   // Every square of 3 by 3 pixels holds nine different offsets, so the average that is taken of it later leaves no pattern.
-  // The three in each row lie an even third of a step apart, and so do those in a column, or far steam would show stripes.
+  // A row or a column alone doesn't average to the same, but has one offset in each third of a step. If it were less spread, far steam would show stripes.
   ivec2 cell = ivec2(gl_FragCoord.xy); float jitter = (float(3 * ((cell.x + 2 * cell.y) % 3) + cell.y % 3) + .5) / 9.;
 
   // Corners and undersides get less light.
