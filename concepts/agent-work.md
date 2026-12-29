@@ -22,7 +22,10 @@ These come from 28 December 2026, when a third of the day’s tokens went to pol
 | Opus 5.6, Astra 6.3 | Models, places, shaders, movement |
 | GPT 6.2 Sol, high | The same, when it suits or limits are tight. Thorough, and measures every step. |
 | Gemini Helium, high | The same. Quick and honest about gaps, but it has no Leonardo or Blender, so give it the painting. |
+| Sonnet 5.6 | Narrow, mechanical changes. Not looks work: in a blind test on 29 December 2026 it skipped part of the brief and repeated one flange down every main, at medium and at high. |
 | Neon | Reviews and performance advice. It doesn’t build. |
+
+On the same test, Opus 5.6 at medium ranked just behind high, for two thirds of the usage. Give it a firm stopping point.
 
 Each provider has two accounts in T3 Code: `claudeAgent` and `claude_2` for Claude, `codex` and `codexBekk` for GPT. `~/.agents/skills/usage-budget/budget.ts` shows how much each has used (`claude` is `claudeAgent`), and Neon's as well. Use the one with the most left.
 
