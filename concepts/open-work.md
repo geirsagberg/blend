@@ -13,7 +13,7 @@ What is in progress and what comes next. Check Git and the running threads befor
   2. Larger merge cells, by raising `CELL` and `SMALL_SURFACE` in `game/world/models.ts`, and batching the graft quay's trees and the weir's kerbs: 1.1–1.3 ms. Larger cells make the visibility lists coarser, so time the station and the baths, and bake again.
   3. Shared uniforms such as the lamps in one uniform buffer: 0.3 ms.
 
-  Shared `paint()` materials, draws sorted by program, still matrices and one world pass are in (merge of `t3/fewer-program-switches-and-one-world`). Rank 2 waits for the far-props builder, and rank 1 comes after it.
+  Shared `paint()` materials, draws sorted by program, still matrices and one world pass are in (merge of `t3/fewer-program-switches-and-one-world`). A builder works on rank 1. Rank 2 waits for the far-props builder.
 
 ## Next
 
