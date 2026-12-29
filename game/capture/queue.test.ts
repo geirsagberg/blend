@@ -4,6 +4,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type Mode, queue, take } from "./queue";
 
+/** `lockf` is a macOS tool, so the tests of older callers run only where it is. */
+const withLockf = test.skipIf(!Bun.which("lockf"));
+
 let folder: string;
 let lock: string;
 let release: (() => unknown)[];
@@ -84,7 +87,7 @@ test("a timing capture waits for pictures, runs alone and is not overtaken by la
   await until(() => later.drawing);
 });
 
-test("a capture wrapped in lockf does not deadlock, and runs alone", async () => {
+withLockf("a capture wrapped in lockf does not deadlock, and runs alone", async () => {
   const wrapped = await askWrapped("pictures");
   await until(() => wrapped.drawing);
   const later = await ask("pictures");
@@ -94,7 +97,7 @@ test("a capture wrapped in lockf does not deadlock, and runs alone", async () =>
   await until(() => later.drawing);
 });
 
-test("a capture wrapped in lockf waits for pictures, and later pictures wait for it", async () => {
+withLockf("a capture wrapped in lockf waits for pictures, and later pictures wait for it", async () => {
   const pictures = await ask("pictures");
   await until(() => pictures.drawing);
   const wrapped = await askWrapped("timing");
