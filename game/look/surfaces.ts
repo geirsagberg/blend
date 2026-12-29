@@ -283,3 +283,6 @@ export const SURFACES: Record<string, Surface> = Object.assign({}, COMMON, ...PL
 
 /** Whether a surface is one that Pom holds, and so catches the light while Pom looks at it. */
 export const lures = (surface: string) => surface === "rail" || surface === "ring_iron";
+
+/** Whether a surface gives light of its own. */
+export const glows = (surface: string) => !!SURFACES[surface]?.glow;
