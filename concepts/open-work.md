@@ -6,18 +6,6 @@ What is in progress and what comes next. Check Git and the running threads befor
 
 - **Raise the game towards its paintings**, the widest gap first, with Geir's sign-off on each place. Choose it from a sheet of every view beside its concept painting. When a view needs a concrete target, [paint a reference](art-generation.md#painting-a-reference-from-the-game) from its gray capture. `bun run capture --place all` makes the pictures, and `--gray` the gray model. The First Deck's theater is done. The next widest gaps are Wash Steps' hall, the weir from the pier, and the drop below the leap, where the main and the steam hide the lower city.
 
-- **Bake visibility only where the scenery changed.** A builder is paused with uncommitted work in its worktree, on `t3/bake-visibility-only-where-the-scenery`. What it found:
-  - Each cell's list names scenery by mesh index, so adding or removing a mesh can renumber every list.
-  - The game spots a stale file by `layoutOf` in `game/world/visibility.ts`, which hashes the mesh count and each mesh's bounds, corners and copies. Moving a piece inside a large merged mesh may change none of these, so the game could trust a wrong list and hide what Pim can see. Not reproduced yet.
-  - A change affects every cell that sees the changed piece where it was or where it is now, however far away, and the cells where a mesh stops being close or changes draw distance.
-
-  Its bake (`run.ts`, `bake.ts`) works out those cells against a record of the last bake, `models/visibility/scenery.json.gz`, and bakes everything when the record is missing or doesn't match. `run.ts` refuses without `--settled`, but says so only after waiting for the capture lock. Left to do:
-  1. Close the `layoutOf` hole with the record: the bake keeps a fingerprint of every piece of scenery (its model, position, turn and size), and both the game's stale check and the partial bake compare the scenery with it. Any change then shows up, and names the pieces whose cells need baking again. Reproduce the hole first, so a test shows it closed.
-  2. A test without the graphics card.
-  3. One full bake as a baseline. It should match the committed file.
-  4. Move one house, bake it partially and in full, and compare the lists.
-  5. Refuse before taking the lock, then the docs, `bun run check`, commit and push.
-
 ## Next
 
 Geir's reports from the game always come first.
@@ -31,6 +19,8 @@ Then the worst flaw in [the quality table](quality.md), everywhere it occurs.
 ## Waiting for timing and a bake
 
 Merged changes that may cost frame time or changed the scenery, for the thread that catches up ([when to time and bake](performance.md#when-to-time-and-bake)).
+
+The next bake is a full one, because there is no record of a bake yet (a07582a). Commit `models/visibility.bin` with its record, `models/visibility/scenery.json.gz`. Later bakes renew only the cells that see a change.
 
 - The arches under four more decks and the braced old deck (dbb21c1): new scenery, houses moved, many more pieces under the decks.
 - The Lift Court (d636745): new scenery, a 39,000-triangle winding house, eight planters with olives, seven lamps, a wider stone shader on the flags and a roof vent's steam. Most at risk: `lifts`, `start` looking inland, and the views up at the headframes from the lift yard.
