@@ -10,7 +10,7 @@ How far can the two halves of Saltcourt pull apart and still feel like one city?
 
 The long views in *Hyperion* and *Endymion* make me want to leave a lot of air between destinations. Give the zip line a job. It carries fruit down to the markets and empty crates back up. A runner can judge its speed by watching a crate go by.
 
-![An upside-down worker holds out a tangerine to Pim while Pom grins.](handover.webp)
+![A worker hanging upside down from a cable by the knees holds out a tangerine to Pim while Pom grins.](handover.webp)
 
 ### One for the road
 
