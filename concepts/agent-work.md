@@ -27,6 +27,8 @@ These come from 28 December 2026, when a third of the day’s tokens went to pol
 
 On the same test, Opus 5.6 at medium ranked just behind high, for two thirds of the usage. Give it a firm stopping point.
 
+Geir's reports from the game go to the lead, and Opus 5.6 at high builds the fixes: a report is a short note, and the builder has to work out what it means and where else it holds. Use medium once the lead has turned a report into a narrow brief with named functions.
+
 Each provider has two accounts in T3 Code: `claudeAgent` and `claude_2` for Claude, `codex` and `codexBekk` for GPT. `~/.agents/skills/usage-budget/budget.ts` shows how much each has used (`claude` is `claudeAgent`), and Neon's as well. Use the one with the most left.
 
 Whoever builds doesn’t review. Set the reasoning level each time, since Astra runs at low without one: high for open-ended work, low for narrow reviews and clearly specified changes.
