@@ -8,8 +8,6 @@ What is in progress and what comes next. Check Git and the running threads befor
 
 - **The Lift Court at full quality**, right behind the start: built from [its reference](places/first-deck/reference/lifts.webp), with the brick winding house, attendants' booths, goods for the theater and a cart way between raised kerbs. A builder works on it, led from the lifts thread.
 
-- **Captures share the graphics card.** Pictures share the capture lock, at most two at once for memory, and frame times take it alone. The capture tool shows the queue. A builder works on it, led from the lifts thread.
-
 - **Bake visibility only where the scenery changed.** A builder is paused with uncommitted work in its worktree, on `t3/bake-visibility-only-where-the-scenery`. What it found:
   - Each cell's list names scenery by mesh index, so adding or removing a mesh can renumber every list.
   - The game spots a stale file by `layoutOf` in `game/world/visibility.ts`, which hashes the mesh count and each mesh's bounds, corners and copies. Moving a piece inside a large merged mesh may change none of these, so the game could trust a wrong list and hide what Pim can see. Not reproduced yet.
