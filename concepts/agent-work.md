@@ -17,11 +17,11 @@ These come from 28 December 2026, when a third of the day’s tokens went to pol
 
 ## The Mac mini
 
-Every thread builds and captures on one Mac mini with 16 GB of memory, which the graphics card shares. Captures wait in turn for `/tmp/blend-capture.lock`.
+Every thread builds and captures on one Mac mini with 16 GB of memory, which the graphics card shares. `bun run capture` takes turns on the card by itself, in the order asked. Two captures of pictures run at once. Timing runs alone: `--speed`, `--slowest`, `--profile` and `--place` without `--untimed`. Run other work that needs the card, such as a Blender render, through `lockf -k /tmp/blend-capture.lock`, which runs it alone. A capture inside `lockf` runs alone too.
 
-- **Look before you start a builder.** `pgrep -lf '^lockf -k /tmp/blend-capture.lock'` lists the captures holding or waiting for the lock. `memory_pressure` gives the free memory and `sysctl vm.swapusage` the swap. Start no builder while captures are already queuing, or while less than a quarter of the memory is free.
-- **One capture holds a lot.** Filming a clip took about 6 GB on 29 December 2026: 3.7 for the browser and 2.3 for `bun`. Two at once take most of the mini's memory.
-- **Take a builder's pictures in one call.** Each call starts a browser and loads the whole game before it draws anything. Put the views in one `--views` list instead of one call per view. Timing comparisons still alternate, as [the performance guide](performance.md) says.
+- **Look before you start a builder.** `bun run capture --queue` lists what holds the lock and what waits for it, and the free memory. `sysctl vm.swapusage` gives the swap. Start no builder while captures are already queuing, or while less than a quarter of the memory is free.
+- **One capture holds a lot.** Filming a clip took about 6 GB on 29 December 2026: 3.7 for the browser and 2.3 for `bun`. Two at once take most of the mini's memory, so no more make pictures together.
+- **Take a builder's pictures in one call.** Each call starts a browser and loads the whole game before it draws anything. Put the views in one `--views` list instead of one call per view. A sheet from `--place` needs `--untimed` to share the card. Timing comparisons still alternate, as [the performance guide](performance.md) says.
 - **Stop browsers that captures leave behind.** A `Google Chrome for Testing` whose parent is `launchd` (parent pid 1) and that has run for more than an hour belongs to no capture. Stop it with its helpers.
 
 ## Who does what

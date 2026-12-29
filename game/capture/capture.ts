@@ -9,12 +9,15 @@
 //   bun run capture --profile --stand 0,40,10 --yaw 0 --pitch 0    what each pass and model costs there. With --place or --views, profile each view.
 //   bun run capture --compare leap,street --out folder   every weather side by side, one sheet per view
 //   bun run capture --place harbor --out folder   every view of a place, beside its painting, with its frame time. `--place all` goes through every place.
+//                                            Add --untimed to leave the frame time out.
 //   bun run capture --around harbor --out folder   sheets of what Pim sees at eye level, all over a place. `city` is what lies between the places.
 //   bun run capture --views list.json --out sheet.jpg   any views on one sheet, three across. The file holds a list of `View`.
 //   bun run capture --tour harbor --out clip.mp4  a run through a place
 //   bun run capture --map city.png               the city from above
+//   bun run capture --queue                  what holds the capture lock, what waits for it, and the free memory
 //   Add --gray to any of these for the bare model, without colors, textures or steam: bun run capture --gray --place harbor --out folder
 //   Add --weather to any of these to keep one from look/weather.ts. Without it the weather changes along the route.
+// Captures take turns on the graphics card by themselves, as queue.ts says. --speed, --slowest, --profile and a timed --place run alone.
 import { appendFile, mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -26,10 +29,23 @@ import type { WeatherName } from "../look/weather";
 import { PLACES } from "../places";
 import type { View } from "../places/place";
 import { serve } from "../serve";
+import { queue, take } from "./queue";
 import { TOURS } from "./tours";
 
 const text = { type: "string" } as const;
-const { values } = parseArgs({ options: { from: text, to: text, out: text, still: text, speed: text, slowest: text, compare: text, weather: text, yaw: text, pitch: text, stand: text, size: text, place: text, tour: text, map: text, around: text, missing: text, views: text, gray: { type: "boolean" }, profile: { type: "boolean" } } });
+const { values } = parseArgs({ options: { from: text, to: text, out: text, still: text, speed: text, slowest: text, compare: text, weather: text, yaw: text, pitch: text, stand: text, size: text, place: text, tour: text, map: text, around: text, missing: text, views: text, gray: { type: "boolean" }, profile: { type: "boolean" }, untimed: { type: "boolean" }, queue: { type: "boolean" } } });
+if (values.queue) {
+  const entries = await queue();
+  if (!entries.length) console.log("Nothing holds the lock.");
+  for (const { pid, mode, asked, started, folder } of entries) {
+    const seconds = Math.round((Date.now() - (started ?? asked)) / 1000);
+    const where = folder ?? (await $`lsof -a -p ${pid} -d cwd -Fn`.nothrow().text()).match(/^n(.*)$/m)?.[1] ?? "?";
+    console.log(`${(mode === "lockf" ? "alone (lockf)" : mode).padEnd(14)} ${(started ? "running" : "waiting").padEnd(8)} ${`${Math.floor(seconds / 60)}m ${seconds % 60}s`.padStart(8)}  ${where}`);
+  }
+  console.log((await $`memory_pressure -Q`.text()).trim().split("\n").at(-1));
+  process.exit();
+}
+const release = await take(values.speed || values.slowest || values.profile || (values.place && !values.untimed) ? "timing" : "pictures");
 const [width, height] = (values.size ?? (values.still || values.speed || values.slowest || values.compare || values.place || values.around || values.views || values.profile ? "1600x900" : "1920x1080")).split("x").map(Number);
 const address = () => `${server.url}capture?${new URLSearchParams({ ...(values.weather && { weather: values.weather }), ...(values.tour && { tour: values.tour }), ...(values.gray && { gray: "" }) })}`;
 /** Moments on the route that show what a weather has to handle. */
@@ -99,7 +115,7 @@ if (values.map) {
       const picture = join(out, values.place === "all" ? `${place.name}-${name}` : name);
       still = `${picture}.png`;
       const each = await page.evaluate(async ([place, view, w, h]) => (await window.ready).view(place, view, w, h), [place.name, name, width, height] as const);
-      console.log(`${still}  ${each.toFixed(1)} ms`);
+      console.log(values.untimed ? still : `${still}  ${each.toFixed(1)} ms`);
       const painting = join(import.meta.dir, "../../concepts", view.painting ?? `places/${place.name}/${name}.webp`);
       if (!(await Bun.file(painting).exists())) continue;
       const fill = "scale=960:540:force_original_aspect_ratio=increase,crop=960:540";
@@ -165,3 +181,4 @@ if (values.map) {
 await rm(scratch, { recursive: true });
 await browser.close();
 server.stop(true);
+await release();

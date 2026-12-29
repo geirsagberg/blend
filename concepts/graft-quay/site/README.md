@@ -41,7 +41,7 @@ The nursery stands closer to the dusk spot than the painting shows, so the game 
 
 ## The gray model
 
-What the game has at each painting's spot, without colors or textures. The spots are the `views` in [graft-quay.ts](../../../game/places/graft-quay/graft-quay.ts), as stand, yaw, pitch and vertical field of view. Capture them with `lockf -k /tmp/blend-capture.lock bun run capture --gray --place graft-quay --size 2720x1530 --out folder`.
+What the game has at each painting's spot, without colors or textures. The spots are the `views` in [graft-quay.ts](../../../game/places/graft-quay/graft-quay.ts), as stand, yaw, pitch and vertical field of view. Capture them with `bun run capture --gray --untimed --place graft-quay --size 2720x1530 --out folder`.
 
 | Orchard gate | West side | Lower roofs |
 | --- | --- | --- |
