@@ -8,8 +8,6 @@ What is in progress and what comes next. Check Git and the running threads befor
 
 - **Arches under the other decks**, as under [the First Deck](places/first-deck/README.md), Wash Steps and the orchards: the terraces `carry` holds up in `game/world/city.ts`. The old deck at (−40, 33, −34) keeps its straight stilts, braced and patched, as [the story](story.md) says. A builder works on it.
 
-- **Steps from the hill doors**, row 32 of [the quality table](quality.md): every villa and cottage door in the hills gets a way down to the slope. `models/hills.py` and `game/world/hills.ts`. Led from Geir's MacBook, which reviews and merges it.
-
 ## Next
 
 Geir's reports from the game always come first.
@@ -23,6 +21,7 @@ Then the worst flaw in [the quality table](quality.md), everywhere it occurs.
 
 Choices the lead made without Geir: one line each, with the reason and the commit. Geir removes a line when he has looked at it.
 
+- To give every hill home steps that reach walkable ground, 24 homes stand up to 4.5 m to the side of where they were, and 16 up to 0.47 m higher (500068a).
 - The theater's `stage` view keeps its camera on the first rows, so its planters don't show as in the painting. Moving it would only change the picture, not the play (f4b5d34).
 
 ## Good to know
