@@ -250,7 +250,7 @@ test("climbs all over the city keep the body out of whatever is taller than the 
     if (index > HILL || turn.x || turn.z || center.y + half.y < ledge + 0.1) return false;
     return [0.34, 0.92, 1.5].some((height) => overlap(solids[index], p.position.clone().setY(p.position.y + height), 0.28, new Vector3()));
   });
-  for (let index = 0; index < HILL; index += 15) {
+  for (let index = 0; index < HILL; index += 12) {
     const { center, half, turn } = solids[index];
     if (half.x < 0.5 || half.y < 0.1 || turn.x || turn.z) continue;
     for (const [across, ahead] of ways) {
