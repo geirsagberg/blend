@@ -52,6 +52,10 @@ At `63f1520`, 42 views timed live at 1600 × 900 took from 1.9 ms less to 9.4 ms
 | Drawing things that share a shader one after another | 0.5–1 ms less script, at most 0.2 ms per frame |
 | Simpler models from closer by (`LEVELS` in `detail.ts`) | kept: weir 0.5 ms frozen, 0.2 live. It was 1.0 while trunks and other thin things lost half their triangles, but that left holes |
 
+## Fewer program switches and one world pass
+
+On 29 December 2026, Neon found the slowest views bound by the CPU submitting draws: 2,082 world draws, 860 materials for 647 distinct ones, 216 programs and four walks of the whole scene in a storm view. `paint()` now returns one material per name, options and side, and the opaque draws are sorted by program before material. Still scenery keeps its world matrices, and the world, the foliage colors and the late layer are drawn in one call, with the foliage depth pass apart. On the M4 Mac mini at 1600 × 900, storm went from 17.3 to 16.3 ms and the wooded hillside from 16.6 to 16.0 ms, and 15 other views were faster or within noise. Every depth buffer stayed the same. Colors changed only where thin ropes and cables tie in depth with what is behind them, at most 2,557 pixels in one view.
+
 ## WebGPU culling
 
 The M4 Mac mini test uses Blend’s geometry at 1600 × 900 in a standalone WebGPU renderer. It freezes the city at each viewpoint, simplifies shading and holes in foliage, and excludes Pim, shadows and post-processing. These numbers measure the geometry pass. They cannot predict the total saving from a WebGL port.

@@ -11,11 +11,9 @@ What is in progress and what comes next. Check Git and the running threads befor
 - **Fewer programs, materials and passes.** Neon measured where a slow frame's CPU time goes, on the M4 Mac mini in the storm view above and on the wooded hillside. It found 2,082 world draws, 860 materials for 647 distinct ones, 216 programs, 812 program switches and four walks of the whole scene. Its ranks, by the most each saved in storm:
   1. Fewer shader variants in `paint()`, by turning `#define`s such as `MERGED`, `WARM`, `RUSTS` and `MASONRY` into uniforms, and one material for every plain surface that shares a texture: up to 2.5 ms.
   2. Larger merge cells, by raising `CELL` and `SMALL_SURFACE` in `game/world/models.ts`, and batching the graft quay's trees and the weir's kerbs: 1.1–1.3 ms. Larger cells make the visibility lists coarser, so time the station and the baths, and bake again.
-  3. Cache `paint()` materials and sort draws by program: 0.65 ms.
-  4. Freeze the still scenery's matrices and draw the world in one call: 0.5 ms.
-  5. Shared uniforms such as the lamps in one uniform buffer: 0.3 ms.
+  3. Shared uniforms such as the lamps in one uniform buffer: 0.3 ms.
 
-  A builder works on 3 and 4. Rank 2 waits for the far-props builder, and rank 1 comes after both.
+  Shared `paint()` materials, draws sorted by program, still matrices and one world pass are in (merge of `t3/fewer-program-switches-and-one-world`). Rank 2 waits for the far-props builder, and rank 1 comes after it.
 
 ## Next
 
