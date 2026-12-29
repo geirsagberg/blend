@@ -1,15 +1,15 @@
 # Pom on the cuff and glove
 
-For Train, compare **Palm out** and **Palm in**. Both put the swivel 3 mm from the wrist joint. With the palm facing Pim, the swivel sits on the inside of the cuff to keep Pom facing Pim.
+Pom's design is the **Larger Pom** on the cuff: a 25 mm hood and 20 mm of relief, with the head 15% larger, on a swivel fixed to the glove's cuff at the wrist. No straps cross the back of the hand. Pim's wrist stays straight, the fingers curl loosely, and the elbow turns Pom towards Pim.
 
-For Encore, use **Larger Pom**. It shares the 15% larger head and hood, straight wrist and loosely curled fingers of the two Train poses.
+[Train](../../train.webp) is painted from **Palm in**. Its swivel sits 3 mm from the wrist joint, on the inside of the cuff, so that Pom faces Pim. [Encore](../encore.webp) is painted from **Larger Pom**.
 
 Use **Frame** for the paint-over of [Train](../../train.webp) or [Encore](../encore.webp). **Side** shows the mount and finger clearance in the same pose, with the mannequin hidden.
 
 | Painting | Mount | Open hand | Fist |
 | --- | --- | --- | --- |
-| Train | **Palm out** | [Frame](train-palm-out.png) · [Side](train-palm-out-side.png) | — |
 | Train | **Palm in** | [Frame](train-palm-in.png) · [Side](train-palm-in-side.png) | — |
+| Train | Palm out | [Frame](train-palm-out.png) · [Side](train-palm-out-side.png) | — |
 | Encore | **Larger Pom** | [Frame](encore-large-cuff-relaxed.png) · [Side](encore-large-cuff-relaxed-side.png) | — |
 | Train | Larger Pom | [Frame](train-large-cuff-relaxed.png) · [Side](train-large-cuff-relaxed-side.png) | — |
 | Train | Cuff | [Frame](train-thin-cuff-open.png) · [Side](train-thin-cuff-open-side.png) | [Frame](train-thin-cuff-fist.png) · [Side](train-thin-cuff-fist-side.png) |
