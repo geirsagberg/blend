@@ -245,6 +245,8 @@ export const COMMON: Record<string, Surface> = {
   flagged: { map: "concrete", tile: 3.1, color: "#585c60", rough: 0.4, bump: 0.8, soaked: 0.55, kind: "blocks", trodden: true },
   /** Steel under many coats of blue-gray paint, worn at the edges. */
   riveted: { ...painted, tile: 1.6, color: "#3e464b", rough: 0.62, metal: 0.05, rust: 0.12, stain: 0.45 },
+  /** Railings, lamps and hinges at the homes on the hills, rusting through their paint. */
+  homes_iron: { ...painted, tile: 0.8, color: "#3d332e", rough: 0.5, metal: 0.3, rust: 0.55 },
   /** Red canvas that has faded in the sun. */
   canvas: { ...cloth, color: "#6e2d2f" },
   copper: { ...painted, tile: 2.2, color: "#4d6661", rough: 0.55, rust: 0, stain: 0.8 },

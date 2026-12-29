@@ -3,9 +3,10 @@
 import { MathUtils, Matrix4, Quaternion, Vector3 } from "three";
 import type { Tools } from "./city";
 import { type Box, GROUND, QUAY, WATER, fromBranch, shapedLand, tunnelUnder } from "./level";
-import { lower, matrixAt, noise, random } from "./place";
+import { type Spot, lower, matrixAt, noise, random } from "./place";
 import { PLACES, placeAt } from "../places";
 import type { Place } from "../places/place";
+import { type Terrace, earthAtDoor, laySteps, planSteps, spotsAlong } from "./hill-steps";
 import { type Shape, part } from "./shapes";
 
 const { lerp, smoothstep } = MathUtils;
@@ -78,16 +79,30 @@ export function woodsAt(x: number, z: number) {
   return smoothstep(rough(z / 44 + 5, x / 44) + 0.26 * smoothstep(y, 30, 65) - 0.1 * bare(x, z), 0.27, 0.41);
 }
 
-/** The solid parts of the homes. The front is at z = 0 and the hill behind it. */
-const home = (wide: number, high: number, deep: number): Shape[] => [part("concrete", 0, high / 2, -deep / 2, wide, high, deep), part("concrete", 0, -4.5, -1, wide + 1.4, 9, 5)];
-export const HILL_SHAPES: Record<string, Shape[]> = {
-  "hill-villa": home(9, 7.4, 7),
-  "hill-cottage": home(7, 4.4, 6),
-  "hill-long": home(13, 7.2, 7),
-  "hill-steps": home(10, 6.4, 7),
-  "hill-tower": home(6.4, 10.6, 6.4),
+/** Half the width of the gate in the wall along the terrace, and how far the terrace reaches out from the front. */
+const GATE = 0.6;
+const TERRACE = 1.5;
+/** The solid parts of the homes. The front is at z = 0 and the hill behind it. Along the terrace runs a low wall, with a gate before the door. */
+const home = (wide: number, high: number, deep: number, door: number): Shape[] => {
+  const end = wide / 2 + 0.7;
+  const wall = (x0: number, x1: number) => part("drystone", (x0 + x1) / 2, 0.51, 1.35, x1 - x0, 1.02, 0.4);
+  return [part("concrete", 0, high / 2, -deep / 2, wide, high, deep), part("concrete", 0, -4.5, -1, wide + 1.4, 9, 5), wall(-end, door - GATE), wall(door + GATE, end)];
 };
-const HOMES = Object.keys(HILL_SHAPES);
+/** The homes by their models: width, height and depth, and where the front door stands. */
+const HOME_KINDS: Record<string, { size: [number, number, number]; door: number }> = {
+  "hill-villa": { size: [9, 7.4, 7], door: 1.05 },
+  "hill-cottage": { size: [7, 4.4, 6], door: 0 },
+  "hill-long": { size: [13, 7.2, 7], door: -0.95 },
+  "hill-steps": { size: [10, 6.4, 7], door: 1.175 },
+  "hill-tower": { size: [6.4, 10.6, 6.4], door: 1.45 },
+};
+const HOMES = Object.keys(HOME_KINDS);
+/** Where the front door stands along each front. */
+export const HILL_DOORS = Object.fromEntries(HOMES.map((name) => [name, HOME_KINDS[name].door]));
+export const HILL_SHAPES: Record<string, Shape[]> = Object.fromEntries(HOMES.map((name) => [name, home(...HOME_KINDS[name].size, HOME_KINDS[name].door)]));
+
+/** Spots around another one, the nearest first. */
+const NEARBY = Array.from({ length: 289 }, (_, i) => [(i % 17) - 8, Math.floor(i / 17) - 8].map((n) => n * 1.5)).filter(([x, z]) => x || z).sort(([a, b], [c, d]) => Math.hypot(a, b) - Math.hypot(c, d));
 
 /** Groups of homes: side, how far along the valley, how far out, and how many. */
 const HAMLETS = [
@@ -117,13 +132,19 @@ export function layOutHills({ build, trim, put, solid }: Tools, landAt: (x: numb
       return point.clone().setX(near.reduce((sum, { x }) => sum + x, 0) / near.length);
     });
   };
+  const homes: { terrace: Terrace; scale: number; shrubs: Spot[] }[] = [];
+  /** Whether a garden wall here would stand before a front door. */
+  const shutsIn = ({ x, y, z }: Vector3) => homes.some(({ terrace }) => {
+    const { x: front, z: ahead } = new Vector3(terrace.door, 0, terrace.wall).applyMatrix4(matrixAt(terrace));
+    return Math.hypot(front - x, ahead - z) < 7 && Math.abs(y - terrace.y) < 4;
+  });
   /** A row of boxes along a line. `over` and `off` move them up and towards the valley. */
   const along = (line: Vector3[], surface: string, wide: number, high: number, over = 0, off = 0, onlyDrawn = false) => {
     line.slice(1).forEach((b, i) => {
       const a = line[i];
       const way = b.clone().sub(a);
       const middle = a.clone().add(b).multiplyScalar(0.5);
-      if (!wild(middle.x, middle.z, 14) || way.length() > 14) return;
+      if (!wild(middle.x, middle.z, 14) || way.length() > 14 || shutsIn(middle)) return;
       const turn = new Quaternion().setFromRotationMatrix(new Matrix4().lookAt(b, a, new Vector3(0, 1, 0)));
       const box: Box = { center: middle.add(new Vector3(-Math.sign(a.x) * off, over - high / 2, 0)), half: new Vector3(wide / 2, high / 2, way.length() / 2 + (onlyDrawn ? 0.22 : 0.25)), turn, surface };
       (onlyDrawn ? trim : build)(surface, box);
@@ -146,13 +167,15 @@ export function layOutHills({ build, trim, put, solid }: Tools, landAt: (x: numb
         along(wall, "soil", 4.84, 0.14, high + 0.055, 0.74, true);
         along(wall, "limestone", 0.5, 0.35, high + 0.3, 3.54, true);
         line(wall, 3.4);
-        for (const { x, y: level, z } of wall) if (wild(x, z, 14)) {
+        for (const point of wall) if (wild(point.x, point.z, 14)) {
+          const { x, y: level, z } = point;
+          const plant = shutsIn(point) ? () => {} : put;
           const top = level + high;
           const foot = x - side * (4.6 + roll());
-          if (roll() < 0.62) put("hill-scrub", { x: x - side * 1.4, y: top - 0.5, z: z + roll() * 2, turn: roll() * 6, scale: 0.42 + roll() * 0.25 });
-          if (roll() < 0.4) put("hill-scrub", { x: x - side * 2.65, y: top - 0.21, z: z + roll() * 3, turn: roll() * 6, scale: 0.26 + roll() * 0.16 });
-          if (roll() < 0.6) put("hill-scrub", { x: foot, y: groundAt(foot, z) - 0.3, z: z + roll() * 3, turn: roll() * 6, scale: 0.35 + roll() * 0.3 });
-          if (roll() < 0.34) put("hill-oak-1", { x: x + side * 0.6, y: top - 0.4, z, turn: roll() * 6, scale: 0.42 + roll() * 0.18 });
+          if (roll() < 0.62) plant("hill-scrub", { x: x - side * 1.4, y: top - 0.5, z: z + roll() * 2, turn: roll() * 6, scale: 0.42 + roll() * 0.25 });
+          if (roll() < 0.4) plant("hill-scrub", { x: x - side * 2.65, y: top - 0.21, z: z + roll() * 3, turn: roll() * 6, scale: 0.26 + roll() * 0.16 });
+          if (roll() < 0.6) plant("hill-scrub", { x: foot, y: groundAt(foot, z) - 0.3, z: z + roll() * 3, turn: roll() * 6, scale: 0.35 + roll() * 0.3 });
+          if (roll() < 0.34) plant("hill-oak-1", { x: x + side * 0.6, y: top - 0.4, z, turn: roll() * 6, scale: 0.42 + roll() * 0.18 });
         }
       }
     }
@@ -174,21 +197,40 @@ export function layOutHills({ build, trim, put, solid }: Tools, landAt: (x: numb
     const way = new Vector3(groundAt(x - 6, z) - groundAt(x + 6, z), 0, groundAt(x, z - 6) - groundAt(x, z + 6)).normalize();
     return way.add(new Vector3(z < HEAD ? -Math.sign(x) * 0.8 : 0, 0, z < HEAD ? 0 : -0.8)).normalize();
   };
+  type Site = ReturnType<typeof siteAt>;
+  const siteAt = (x: number, at: number) => {
+    const way = down(x, at);
+    const [front, back] = [groundAt(x + way.x * 1.5, at + way.z * 1.5), groundAt(x - way.x * 7, at - way.z * 7)];
+    return { x, at, way, front, back };
+  };
+  const levelOf = ({ front, back }: Site) => Math.max(front + 0.8, back - 5.6);
+  const isOpen = ({ x, at, way, front, back }: Site) => isFree(x - way.x * 3, at - way.z * 3, 8) && wild(x, at, 14) && back - front <= 9.5 && front >= -16;
   for (const [side, z, out, count] of HAMLETS) {
     for (let placed = 0, tries = 0; placed < count && tries < 60; tries++) {
       const spread = 9 + tries * 0.55;
       // Of a few spots, the most level one is built on.
-      const [spot] = Array.from({ length: 4 }, () => {
-        const [x, at] = [side * (out + (roll() - 0.5) * 2 * spread), z + (roll() - 0.5) * 2.6 * spread];
-        const way = down(x, at);
-        const [front, back] = [groundAt(x + way.x * 1.5, at + way.z * 1.5), groundAt(x - way.x * 7, at - way.z * 7)];
-        return { x, at, way, front, back };
-      }).sort((a, b) => a.back - a.front - b.back + b.front);
-      const { x, at, way, front, back } = spot;
-      if (!isFree(x - way.x * 3, at - way.z * 3, 8) || !wild(x, at, 14) || back - front > 9.5 || front < -16) continue;
-      const y = Math.max(front + 0.8, back - 5.6);
-      const kind = back - y > 3 ? HOMES.filter((name) => name !== "hill-cottage") : HOMES;
-      put(kind[Math.floor(roll() * kind.length)], { x, y, z: at, turn: Math.atan2(way.x, way.z) + (roll() - 0.5) * 0.3, scale: 0.92 + roll() * 0.2 });
+      const [spot] = Array.from({ length: 4 }, () => siteAt(side * (out + (roll() - 0.5) * 2 * spread), z + (roll() - 0.5) * 2.6 * spread)).sort((a, b) => a.back - a.front - b.back + b.front);
+      if (!isOpen(spot)) continue;
+      const kind = spot.back - levelOf(spot) > 3 ? HOMES.filter((name) => name !== "hill-cottage") : HOMES;
+      const name = kind[Math.floor(roll() * kind.length)];
+      const [skew, scale] = [(roll() - 0.5) * 0.3, 0.92 + roll() * 0.2];
+      const { size: [wide], door } = HOME_KINDS[name];
+      /** The home on its terrace at a site. Where the hill would bury the door, it stands higher. */
+      const terraceAt = (site: Site): Terrace => {
+        const terrace = { x: site.x, y: levelOf(site), z: site.at, turn: Math.atan2(site.way.x, site.way.z) + skew, door: door * scale, wall: TERRACE * scale, end: (wide / 2 + 0.7) * scale };
+        return { ...terrace, y: terrace.y + earthAtDoor(terrace, landAt) };
+      };
+      // Where no steps would reach ground to walk on, the home stands a little to the side.
+      const works = (site: Site) => {
+        const terrace = terraceAt(site);
+        return terrace.y - levelOf(site) < 0.5 && planSteps(terrace, landAt, solid);
+      };
+      const site = works(spot) ? spot : NEARBY.map(([dx, dz]) => siteAt(spot.x + dx, spot.at + dz)).find((site) => isOpen(site) && works(site)) ?? spot;
+      const { x, at, way } = site;
+      const terrace = terraceAt(site);
+      put(name, { ...terrace, scale });
+      const shrubs: Spot[] = [];
+      homes.push({ terrace, scale, shrubs });
       // Nothing tall grows in front of the windows.
       taken.push([x - way.x * 2, at - way.z * 2, 7], [x + way.x * 9, at + way.z * 9, 6]);
       placed++;
@@ -197,7 +239,7 @@ export function layOutHills({ build, trim, put, solid }: Tools, landAt: (x: numb
       // Gardens hide the foot of the wall.
       for (let i = 0; i < 6; i++) {
         const [bx, bz] = near((i / 5 - 0.5) * 17, 2.6 + roll() * 3);
-        put("hill-scrub", { x: bx, y: groundAt(bx, bz) - 0.4, z: bz, turn: roll() * 6, scale: 0.4 + roll() * 0.3 });
+        shrubs.push({ x: bx, y: groundAt(bx, bz) - 0.4, z: bz, turn: roll() * 6, scale: 0.4 + roll() * 0.3 });
       }
       const beside = (roll() < 0.5 ? -1 : 1) * (8 + roll() * 2);
       const luck = roll();
@@ -230,6 +272,15 @@ export function layOutHills({ build, trim, put, solid }: Tools, landAt: (x: numb
   // Old terraces between the groups, where fruit grows.
   for (const [side, z, y, long, rows] of [[-1, 62, 22, 40, 3], [-1, -122, 6, 46, 2], [-1, -215, 30, 38, 3], [-1, -316, 4, 36, 2], [-1, -410, 28, 34, 2], [1, 88, 8, 40, 3], [1, -8, 26, 44, 3], [1, -192, 10, 36, 3], [1, -268, 28, 34, 2], [1, -346, 12, 40, 3]])
     garden(side, z + long / 2, z - long / 2, y, rows);
+
+  // From every front door steps lead down to the slope, between what stands there by now.
+  for (const { terrace, scale, shrubs } of homes) {
+    const steps = planSteps(terrace, landAt, solid);
+    const spots = steps ? spotsAlong(steps) : [];
+    if (steps) laySteps(steps, terrace, { build, trim, put, solid }, landAt);
+    for (const spot of spots) taken.push([spot.x, spot.z, 1.5]);
+    for (const shrub of shrubs) if (spots.every((spot) => Math.hypot(spot.x - shrub.x, spot.z - shrub.z) > 0.8 + 2.6 * shrub.scale!)) put("hill-scrub", shrub);
+  }
 
   // Where the hill meets the city it is held back by a wall, with planting on top.
   for (const side of [-1, 1]) for (let z = 160; z > QUAY + 14; ) {
