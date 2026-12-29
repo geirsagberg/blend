@@ -18,8 +18,17 @@ def edge(d, out):
     return (31.6 + d * cos(TURN) + out * sin(TURN), 126.5 + d * sin(TURN) - out * cos(TURN))
 
 
-# Lamps hang inside the wide arch, so that it glows towards the leap when the sky is dark. wash-steps.ts lights the same spots.
-PENDANTS = [(*edge(d, -1.5), 18.9) for d in (3.4, 8.6, 13.8)]
+# Two arches open the cut corner towards the leap, a narrow one and a wide one, and a third stands in front of the stair.
+# They spring at the same height. wash-steps.ts has the same numbers.
+MID = 4.1
+ARCHES = ((.96, 3.5), (4.7, 16.19))
+SPRINGS = ((22.4, 16.4, 5), (12.1, 5.9, 5))
+# Lamps hang inside the arches, so that they glow towards the leap when the sky is dark. wash-steps.ts lights the same spots.
+PENDANTS = [(*edge(d, -1.5), 18.4) for d in (2.3, 7.4, 13.6)] + [(48.7, 117.2, 18)]
+# Lanterns on the piers light the front from the gallery and from below it: where each hangs and which way it faces.
+OUTSIDE = [(31.6, 125.7, 16.32, 0), (*edge(MID, .75), 15.7, TURN), (*edge(MID, .75), 3.6, TURN), (*edge(SPAN, 1.05), 3.6, TURN), (51.16, 114.7, 16.6, 0)]
+# The two small washrooms beside the stair, by the height of their floors, and the lamp in each.
+ALCOVES = (.65, 6.3)
 
 
 def lit(p):
@@ -31,6 +40,11 @@ def lit(p):
     for d in (2.2, 15):
         x, y = edge(d, -1)
         p.emit((x, y, 7.2), 13, 2.2)
+    for x, y, z, turn in OUTSIDE:
+        p.emit((x + .9*sin(turn), y - .9*cos(turn), z), 9.5, 2.1)
+    for z in ALCOVES:
+        p.emit((48.7, 118.9, z + 2.9), 6.5, 2.4)
+        p.emit((48.7, 116.3, z + 3.2), 5, 1.5)
 
 
 def low_wall(p, a, b, z, high=1.1):
@@ -66,6 +80,15 @@ def arch(p, width, spring, rise, top, depth):
               [(0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)], "capital" if key else "coping")
 
 
+def console(p):
+    """The shoulders of a pier that carry the gallery in front of it."""
+    for wide, side in ((1.1, [(0, 7.9), (.95, 7.9), (5.3, 11.05), (5.3, 11.58), (0, 11.58)]), (1.3, [(0, 11.58), (5.42, 11.58), (5.42, 12.1), (0, 12.1)])):
+        n = len(side)
+        p.add([(x * wide / 2, -out, z) for x in (-1, 1) for out, z in side],
+              [tuple(range(n)), tuple(reversed(range(n, 2*n)))] + [(k, k+n, (k+1)%n+n, (k+1)%n) for k in range(n)], "boards")
+    p.box((0, -.95, 7.82), (1.3, .5, .2), "capital")
+
+
 def hall():
     p = Part("wash_steps_hall")
     for x, y in (FRONT, BACK, (31.6, 133.3), (31.6, 140), (37.4, 140), (46.2, 140)):
@@ -83,24 +106,36 @@ def hall():
         # The slab rests on a pair of shoulders where it projects over the lane.
         if (x, y) in (FRONT, BACK):
             p.at(x, y, rz=TURN)
-            for wide, side in ((1.1, [(0, 7.9), (.95, 7.9), (5.3, 11.05), (5.3, 11.58), (0, 11.58)]), (1.3, [(0, 11.58), (5.42, 11.58), (5.42, 12.1), (0, 12.1)])):
-                n = len(side)
-                p.add([(x * wide / 2, -out, z) for x in (-1, 1) for out, z in side],
-                      [tuple(range(n)), tuple(reversed(range(n, 2*n)))] + [(k, k+n, (k+1)%n+n, (k+1)%n) for k in range(n)], "boards")
-            p.box((0, -.95, 7.82), (1.3, .5, .2), "capital")
+            console(p)
+    # The pier between the two arches of the corner stands on the boiler house, like the one beside it.
+    p.at(*edge(MID, 0), rz=TURN)
+    stone(p, -.95, .95, -1.1, 1.1, -7.5, -7, "ashlar", .085)
+    stone(p, -.74, .74, -.9, .9, -7, -6.26, "capital", .09)
+    stone(p, -.6, .6, -.75, .75, -6.26, 22.4, "boards")
+    for z in (-2.5, 1.6, 9, 12.1, 19.4, 22.3):
+        p.box((0, 0, z), (1.29, 1.6, .075), "capital")
+    console(p)
+    # The outer corner, where the garden wall meets the front.
+    p.at(51.16, 115.36)
+    stone(p, -1, .84, -.86, .8, -24, -22.8, "ashlar", .09)
+    stone(p, -.81, .81, -.66, .66, -22.8, 22.4, "boards")
+    for z in (-17, -11.7, -5.5, .65, 6.3, 12.1, 19.4, 22.3):
+        p.box((0, 0, z), (1.7, 1.4, .09), "capital")
     for z, spring, rise in ((22.4, 18.2, 3.4), (12.1, 7.5, 3.6)):
         for a, b in ((31.6, 37.4), (37.4, 46.2)):
             arch(p.at((a + b) / 2, 140), b - a - 1.6, spring, rise, z, .5)
         for a, b in ((126.5, 133.3), (133.3, 140)):
             arch(p.at(31.6, (a + b) / 2, rz=pi/2), b - a - 1.6, spring, rise, z, .5)
-        high = 3.6 if z > 20 else 5
-        arch(p.at(*edge(SPAN / 2, 0), rz=TURN), SPAN - 1.92, z - high - 1.2, high, z, .6)
+    for top, spring, rise in SPRINGS:
+        for a, b in ARCHES:
+            arch(p.at(*edge((a + b) / 2, 0), rz=TURN), b - a, spring, rise if b - a > 5 else 1.9, top, .6)
         # A collar around each pier is wide enough for its foot.
-        spring = z - high - 1.2
-        for x, y in (FRONT, BACK):
-            p.at(x, y)
-            for w, low, top, mat in ((2.32, -.15, 0, "capital"), (2.08, -.4, -.15, "boards"), (1.84, -.52, -.4, "capital")):
-                p.box((0, 0, spring + (low + top)/2), (w, w, top - low), mat)
+        collars = [(*FRONT, 0, 1.6, 1.6), (*BACK, 0, 1.6, 1.6), (*edge(MID, 0), TURN, 1.2, 1.5)] + [(51.16, 115.36, 0, 1.62, 1.32)] * (top > 20)
+        for x, y, turn, w, d in collars:
+            p.at(x, y, rz=turn)
+            for out, low, high, mat in ((.72, -.15, 0, "capital"), (.48, -.4, -.15, "boards"), (.24, -.52, -.4, "capital")):
+                p.box((0, 0, spring + (low + high)/2), (w + out, d + out, high - low), mat)
+    arch(p.at(48.68, 115.5), 3.36, 16.4, 1.9, 22.4, .42)
     # The power truss sits in a saddle suspended from two straps over the keystone.
     p.at(38.45, 122.25, rz=TURN)
     for x in (-.82, .82):
@@ -231,7 +266,7 @@ def paving():
     # The bay at the back opens the same way, for loads that go by the street.
     low_wall(p, (38.2, 140.8), (39.34, 140.8), 13)
     low_wall(p, (44.2, 140.8), (45.5, 140.8), 13)
-    for x, lean in ((39.34, -.3), (44.2, .3)):
+    for x, lean in ((39.34, .1), (44.2, -.1)):
         low_wall(p, (x, 140.8), (x + lean, 139.35), 13)
     p.box((41.77, 140.83, 13.016), (4.6, .22, .024), "brass")
     lit(p)
@@ -253,14 +288,30 @@ def rooms():
             p.box((0, .76, .51), (w, 1.46, 1), "brick")
             p.box((0, -.04 if sign == 1 else 1.56, 7.35), (w, .14, .19), "brick_red")
     p.at()
+    # Brick closes the bay at the back around its door, and a fan of amber glass fills the arch above. The low sun comes through as a glow.
+    for y, turn, seed in ((139.55, 0, 3), (140.1, pi, 4)):
+        wall(p, 41.8, y, turn, -3.62, 3.62, 13, 18.25, [(0, 5, 13, 15.9, 1.6, "open")], .28, "brick", seed)
+    p.box((41.8, 139.83, 18.33), (7.3, .78, .2), "coping")
+    rim = [(41.8 - 3.62*cos(pi*i/24), 18.4 + 3.24*sin(pi*i/24)) for i in range(25)]
+    for y, way in ((139.8, 1), (139.86, -1)):
+        p.add([(x, y, z) for x, z in rim], [tuple(range(25))[::way]], "amber_dim")
+    for k in (.36, .7, .99):
+        p.tube([(41.8 + (x-41.8)*k, 139.83, 18.4 + (z-18.4)*k) for x, z in rim], .05 if k < .9 else .08, "iron", 6, caps=False)
+    for i in range(1, 12):
+        x, z = 41.8 - 3.62*cos(pi*i/12), 18.4 + 3.24*sin(pi*i/12)
+        near = .36 if i % 2 else 0
+        p.tube([(41.8 + (x-41.8)*near, 139.83, 18.4 + (z-18.4)*near), (x, 139.83, z)], .035, "iron", 6)
+    p.at()
     for x, y, z, turn in ((45.4, 117.5, 15.74, -pi/2), (37.4, 139.2, 16.15, 0), (32.4, 133.3, 15.94, pi/2),
-                          (31.6, 125.7, 16.32, 0), (45.4, 140, 16.2, -pi/2), (45.4, 117.5, 7.24, -pi/2),
+                          (45.4, 140, 16.2, -pi/2), (45.4, 117.5, 7.24, -pi/2),
                           (32.4, 133.3, 7.12, pi/2), (37.4, 139.2, 7.1, 0), (45.4, 140, -20.6, -pi/2)):
         lantern(p, x, y, z, turn)
         p.emit((x + .56*sin(turn), y - .56*cos(turn), z), 3.5, 2)
+    for spot in OUTSIDE:
+        lantern(p, *spot)
     for x, y, z in PENDANTS:
         p.at(x, y, z)
-        p.tube([(0,0,3.5), (0,0,.42)], .02, "iron", 6)
+        p.tube([(0,0,22.4-z), (0,0,.42)], .02, "iron", 6)
         p.tube([(0,0,h) for h in (.44, .36, .22, .04, 0)], [.05, .1, .2, .42, .43], "riveted", 20, caps=False)
         p.tube([(0,0,h) for h in (.16, .02, -.1, -.15)], [.1, .15, .1, .03], "baths_lamp", 14)
     lit(p)
@@ -268,6 +319,69 @@ def rooms():
 
 
 MODELS["wash-steps-rooms"] = rooms
+
+
+def alcoves():
+    """Two small washrooms, one above the other, between the pier by the stair and the outer corner. Each has a balcony towards the leap."""
+    p = Part("wash_steps_alcoves")
+    rng = Random(88)
+    kit.PALETTE.update(dict.fromkeys(["wash_blue", "wash_deep", "wash_green", "wash_mend"], "#456468"), wash_worn="#6d8792", wash_water="#78958b", wash_spout="#dfe9e6", stall_pale="#aa8e61")
+    for k, z in enumerate(ALCOVES):
+        p.at()
+        # The floor runs from pier to wall, on two beams.
+        p.box((48.7, 117.55, z - .15), (3.5, 4.9, .29), "terrace")
+        for y in (115.4, 118.1):
+            p.box((48.7, y, z - .5), (3.5, .34, .42), "boards")
+        # Behind the pier the floor reaches out over the stair, on a brace from the pier and one along the wall.
+        p.box((48.7, 119.86, z - .5), (3.5, .3, .42), "boards")
+        for x in (46.86, 50.28):
+            p.beam((x, 118.2, z - 2.1), (x, 119.86, z - .55), .24, "boards")
+        p.box((48.7, 115.07, z - .06), (3.5, .16, .16), "coping")
+        p.box((48.7, 115.06, z - .22), (3.5, .08, .05), "copper")
+        for i in range(11):
+            for j in range(9):
+                p.box((47.17 + i*.3, 115.33 + j*.3, z + .003), (.285, .285, .012), rng.choice(["wash_blue", "wash_deep", "wash_green", "wash_mend" if (i+j) % 4 else "wash_worn"]))
+        # The brick front, with one arch that lets the light out, and the walls behind it.
+        for y, turn in ((118, 0), (118.4, pi)):
+            wall(p, 48.68, y, turn, -1.72, 1.72, z, z + 4.1, [(0, 2.5, z, z + 1.9, 1.25, "open")], .21, "brick", 5 + k)
+        p.box((47.06, 119.15, z + 2.05), (.24, 1.5, 4.1), "brick")
+        p.box((48.68, 119.96, z + 2.05), (3.44, .24, 4.1), "brick")
+        p.box((48.68, 119, z + 4.18), (3.5, 2.1, .2), "boards")
+        p.box((48.68, 117.99, z + 4.14), (3.5, .3, .26), "coping")
+        p.box((48.7, 119.05, z + .001), (3.1, 1.5, .01), "wash_blue")
+        low_wall(p, (47, 115.2), (50.34, 115.2), z)
+        low_wall(p, (47, 115.2), (47, 116.66), z)
+        # A tub with its taps against the back wall, and folded linen on a shelf above it.
+        tub(p.at(48.35, 119.28, z), rng, 2*k)
+        p.at(48.7, 119.72, z)
+        p.box((0, 0, 1.72), (2.6, .26, .045), "wood")
+        for x in (-1.1, 0, 1.1):
+            p.box((x, .02, 1.6), (.045, .22, .2), "iron")
+        for x, count in ((-.95, 3), (-.25, 2), (.5, 4)):
+            for i in range(count):
+                p.stone((x + rng.uniform(-.02, .02), 0, 1.79 + i*.088), (.27, .12, .044), "linen" if i % 3 else "cream", i, 3, .2)
+                p.box((x + .1, -.122, 1.79 + i*.088), (.022, .007, .07), "livery")
+        # The lamp hangs in the arch, where both the tub and the balcony get its light.
+        p.at(48.7, 118.75, z + 2.75)
+        p.tube([(0, 0, 1.35), (0, 0, .3)], .016, "iron", 6)
+        p.tube([(0, 0, h) for h in (.34, .28, .16, .02, 0)], [.04, .08, .16, .31, .32], "riveted", 18, caps=False)
+        p.tube([(0, 0, h) for h in (.12, .02, -.08, -.13)], [.08, .12, .08, .02], "baths_lamp", 12)
+        # Outside, a rail to dry on and a basket under it.
+        p.at(48.35, 117.78, z)
+        # Both brackets sit on the brick, and the rail reaches out past them.
+        for x in (-1.26, -1):
+            p.tube([(x, .23, 1.5), (x, -.12, 1.5)], .014, "iron", 6)
+            p.box((x, .21, 1.5), (.07, .025, .13), "iron")
+        p.tube([(-1.31, -.12, 1.5), (-.45, -.12, 1.5)], .013, "brass", 7)
+        draped(p, -1.12, -.52, -.12, 1.51, .85, .6, "linen" if k else "teal_cloth", rng)
+        basket(p.at(47.5, 116.98, z + .012, rz=.4 + k), rng, True)
+        p.at(49.9, 115.75, z + .01, rz=.3)
+        bucket(p, .15, .3)
+    lit(p)
+    return p.build()
+
+
+MODELS["wash-steps-alcoves"] = alcoves
 
 
 def tub(p, rng, k):
@@ -483,7 +597,19 @@ def laundry():
     middle(p, Random(77))
     for i, y in enumerate((138.4, 136.2, 134, 131.8)):
         tub(p.at(34.2, y, 13), rng, i)
+    # Three more stand along the rail by the stair, where they show through the wide arch. Their pipes come up through the floor.
+    for i, y in enumerate((127.5, 130.3, 133.1)):
+        tub(p.at(46.02, y, 13, rz=-pi/2), Random(60 + i), 2*i)
+        for s in (-.46, .48):
+            # Inside the slab each pipe steps aside, past the beam and the joists below.
+            p.tube([(s, .53, .02), (s, .53, -.45), (s - .2, .38, -.45), (s - .2, .38, -1.02)], .05, "copper", 8)
+            p.tube([(s - .2, .38, -.97), (s - .2, .38, -.92)], .075, "brass", 10)
     p.at()
+    # Under the floor they meet in one pipe, which crosses to the header of the tubs by the wall.
+    p.tube(rounded_path([(46.4, 126.6, 11.98), (46.4, 134, 11.98), (33.2, 134, 11.98), (33.2, 134, 13.11)], .12), .07, "copper", 10)
+    for x in (36, 39.45, 43):
+        for side in (-.17, .17):
+            p.tube([(x + side - .02, 134, 11.98), (x + side + .02, 134, 11.98)], .1, "brass", 12)
     for z in (13.11, 13.34):
         p.tube([(33.2, 130.9, z), (33.2, 139.4, z)], .072, "copper", 10)
         for y in (130.9, 139.4):
@@ -516,23 +642,30 @@ def flight(p, x, y, low, high, run, rng):
         p.box((0, t, h-.145), (1.58, abs(dy), .28), "slab" if rng.random() > .16 else "capital")
         lip = t - .46*dy
         p.box((0, lip, h-.025), (1.56, .055, .055), "coping")
+    # The steps are cast in one with the slab under them and a low curb on each side.
+    side = [(0, -.42), (0, .1), (run, rise + .1), (run, rise - .42)]
+    p.add([(x, t, z) for x in (-.7, .7) for t, z in ((0, -.36), (run, rise - .36))], [(0, 1, 3, 2)], "boards")
     for s in (-1, 1):
         a = s*.76
-        p.beam((a, 0, -.18), (a, run, rise-.18), .25, "girder")
+        p.add([(a + w, t, z) for w in (-.08, .08) for t, z in side], [(0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)], "slab")
         for h in (.48, 1.06):
             p.tube([(a, 0, h), (a, run, rise+h)], .036 if h > .5 else .02, "iron", 7)
         for i in range(17):
             t, z = run*i/16, rise*i/16
-            p.box((a, t, z+.47), (.063, .063, 1.17), "girder")
-            p.box((a, t, z+.03), (.12, .12, .19), "riveted")
-            p.box((a, t, z+1), (.09, .09, .065), "brass")
+            p.box((a, t, z+.56), (.05, .05, 1), "iron")
+            p.box((a, t, z+.13), (.11, .11, .1), "riveted")
+            p.box((a, t, z+1.04), (.075, .075, .065), "brass")
+    # A bulkhead lamp in the wall lights every other brace.
+    for y0 in (123.54, 132.5):
+        t = y0 - y
+        p.emit((-.9, t, rise*t/run + 1.7), 7, 1.5)
     # The wall carries the stringers on knee braces.
     for y0 in (119.2, 123.54, 128, 132.5, 136.8):
         t = y0-y
         z, back = rise*t/run, 50.26-x
-        p.box(((back-.88)/2, t, z-.42), (back+.88, .22, .25), "girder")
-        p.box((back-.055, t, z-.98), (.12, .34, 1.63), "riveted")
-        p.beam((back, t, z-1.61), (-.59, t, z-.51), .16, "steel")
+        p.box(((back-.88)/2, t, z-.5), (back+.88, .26, .3), "boards")
+        p.box((back-.055, t, z-.98), (.12, .38, 1.5), "slab")
+        p.beam((back, t, z-1.61), (-.59, t, z-.56), .2, "boards")
 
 
 def stair():
@@ -557,7 +690,12 @@ def stair():
             if i == 3:
                 sill = lo + 1.08
             openings.append((128-y, wide, sill, sill + (3.92 if i == 3 else 2.26), wide*.44, "window"))
-        wall(p, 50.4, 128, -pi/2, -13, 13, lo, hi, openings, .25, "brick", 63+i)
+        if i == 2:
+            # The front bay has a door to each of the two small washrooms.
+            del openings[0]
+            for z, top in zip(ALCOVES, (ALCOVES[1], hi)):
+                wall(p, 50.4, 128, -pi/2, 8.8, 13, z, top, [(11.02, 1.35, z, z + 2.15, .6, "door")], .25, "brick", 71 + int(z))
+        wall(p, 50.4, 128, -pi/2, -13, 8.8 if i == 2 else 13, lo, hi, openings, .25, "brick", 63+i)
         # Two free bays on each floor face the hills with the old infill showing.
         outer = [(-mid, w*.82, bottom, spring-.42, rise, kind) for k, (mid, w, bottom, spring, rise, kind) in enumerate(openings) if (k+i)%3 != 0]
         wall(p, 51.96, 128, pi/2, -13, 13, lo, hi, outer, .25, "brick_red", 15+i, True)
@@ -642,24 +780,24 @@ def garden():
             t = i*long/round(long/2.65)
             at = (a[0]+.02*inner[0], a[1]+t) if along else (a[0]+t, a[1]+.02*inner[1])
             p.box((*at, -1.35), (.06,.07,2.3) if along else (.07,.06,2.3), "coping")
-    for bounds in ((30.65,32.66,128.2,137.85), (32.8,38.4,138.28,140.29), (47.06,49.82,116,120), (46.82,47.24,128,133.83)):
+    for bounds in ((30.65,32.66,128.2,137.85), (32.8,38.4,138.28,140.29), (42.3,45.9,138.28,140.29), (47.06,49.82,116,120), (46.82,47.24,128,133.83)):
         bed(p, *bounds)
     p.at(*edge(0, .38), 25, rz=TURN)
     for a, b in ((2.7, 6.7), (8.8, 13.45)):
         bed(p, a, b, 0, .84)
-    # Two louvred extract cowls and ceramic collars where the hot air leaves the roof.
-    for x, y in ((31.4, 139.43), (45.05, 139.45)):
+    # Louvred cowls and ceramic collars where the hot air leaves the roof. Two flues come up through the wall beside the stair.
+    for x, y, high in ((31.4, 139.43, 0), (51.02, 119.7, .9), (51.02, 123.6, .9)):
         p.at(x, y, 25)
         p.box((0, 0, .14), (1.32, 1.32, .28), "slab")
-        p.tube([(0,0,z) for z in (.27,.4,1.17,1.29)], [.61,.48,.48,.6], "glazed", 20)
-        for z in (.37, 1.15):
+        p.tube([(0,0,z) for z in (.27,.4,1.17+high,1.29+high)], [.61,.48,.48,.6], "glazed", 20)
+        for z in (.37, 1.15+high):
             p.tube([(0,0,z), (0,0,z+.075)], .54, "brass", 16)
         for z in (1.3,1.45,1.6):
-            p.tube([(0,0,z), (0,0,z+.11)], [.65,.51], "copper", 20, caps=False)
+            p.tube([(0,0,z+high), (0,0,z+high+.11)], [.65,.51], "copper", 20, caps=False)
         for i in range(6):
             a = i*tau/6
-            p.box((.49*cos(a), .49*sin(a), 1.51), (.048, .048, .53), "iron")
-        p.tube([(0,0,1.76), (0,0,1.92)], [.68,.14], "copper", 20)
+            p.box((.49*cos(a), .49*sin(a), 1.51+high), (.048, .048, .53), "iron")
+        p.tube([(0,0,1.76+high), (0,0,1.92+high)], [.68,.14], "copper", 20)
     p.at(*FRONT, rz=TURN)
     for d in (1.25, 15.95):
         p.box((d, -1.08, 24.63), (.56, .93, .12), "copper")
@@ -671,6 +809,10 @@ def garden():
 
 
 MODELS["wash-steps-garden"] = garden
+
+
+# The rope of the long line, from the garden to the pier. draw.ts hangs the sheets on it.
+SHEETS = (34.4, 123.55, 26.1, 24.4, 126.75, 24.3)
 
 
 def hoist():
@@ -709,18 +851,20 @@ def hoist():
             p.tube([(0,s*.062,0),(0,s*.079,0)], .31, "iron", 20)
         p.tube([(0,-.125,0),(0,.125,0)], .091, "brass", 10)
     p.at()
-    # The level line runs from the corner of the garden to the pier of the main.
-    p.beam((31.1,125.9,21.96), (30.3,125.35,21.96), .12, "girder")
-    p.beam((31.1,125.9,21.4), (30.3,125.35,21.96), .07, "steel")
-    p.beam((24.35,127.25,22.71), (24.35,126.75,22.71), .12, "girder")
-    p.box((24.35,127.21,22.71), (.42,.06,.6), "riveted")
-    for x, y, z in ((30.3,125.35,21.78), (24.35,126.75,22.53)):
-        p.at(x,y,z,rz=atan2(-1.4,5.95))
+    # The long line runs from the rail of the garden to the pier of the main. Whoever hangs the sheets stands by the rail and reels them out.
+    x0, y0, z0, x1, y1, z1 = SHEETS
+    p.beam((34.62, 123.95, 25), (34.62, 123.95, 26.5), .09, "girder")
+    p.beam((34.62, 123.95, 26.42), (x0, y0, 26.42), .08, "girder")
+    p.beam((34.62, 123.95, 25.75), (x0, y0, 26.42), .05, "steel")
+    p.beam((x1, 127.25, z1+.36), (x1, y1, z1+.36), .12, "girder")
+    p.box((x1, 127.21, z1+.36), (.42,.06,.6), "riveted")
+    for x, y, z in ((x0, y0, z0+.18), (x1, y1, z1+.18)):
+        p.at(x,y,z,rz=atan2(y1-y0,x1-x0))
         p.tube([(0,-.045,0),(0,.045,0)], .18, "brass", 18)
         p.tube([(0,-.09,0),(0,.09,0)], .06, "iron", 8)
     p.at()
     for s in (0,1):
-        p.tube([(30.3-5.95*t, 125.35+1.4*t, 21.6+s*.36+.75*t-(.28-.1*s)*sin(t*pi)) for t in [i/20 for i in range(21)]], .016, "rope", 6)
+        p.tube([(x0+(x1-x0)*t, y0+(y1-y0)*t, z0+s*.36+(z1-z0)*t-(.4-.12*s)*sin(t*pi)) for t in [i/24 for i in range(25)]], .018, "rope", 6)
     # A third line crosses the lane, from the corner of the boiler house to the pier.
     p.beam((38.6,131.7,-9.64), (38.9,131.9,-9.64), .1, "girder")
     p.beam((45.85,139.25,-9.94), (45.6,138.95,-9.94), .1, "girder")
@@ -832,10 +976,36 @@ def mains():
         for s in (-1,1):
             p.box((30.3,y+s*.3,z), (1.1,.09,.16), "girder")
         p.box((30.77,y,z), (.08,.9,.5), "riveted")
+    # A wide one climbs from the boilers past the corner pier. Its bend takes up the stretch when the steam comes on.
+    ax, ay = 31.25, 123.95
+    bx, by = 29.72, 125.5
+    path = [(ax,ay,-7.55), (ax,ay,1), (bx,by,3.6), (bx,by,23.7), (31.3,by+1.1,23.7)]
+    p.tube(rounded_path(path, 1.25, 9), .6, "wash_main", 28)
+    stone(p, ax-.85, ax+.85, ay-.85, ay+.85, -7.5, -7.1, "capital", .06)
+    for x_, y_, stops_ in ((ax, ay, (-6.6, -3.2, -.5)), (bx, by, (5.2, 9.2, 13.4, 17.6, 22))):
+        for z in stops_:
+            steam.flange(p, (x_,y_,z-.13), (x_,y_,z+.13), .68, pipe=.6, front=(-.4,-.9,0))
+    for z in (7.2, 11.4, 15.5, 19.8):
+        p.tube([(bx,by,z-.1), (bx,by,z+.1)], .635, "brass", 24)
+        p.beam((bx+.3,by+.3,z), (31,126.1,z), .16, "girder")
+        p.box((30.82,126.1,z), (.08,.5,.6), "riveted")
+    # The one at the outer corner heats the drying rooms behind the stair, and turns in above the last balcony.
+    cx, cy = 51.1, 113.85
+    p.tube(rounded_path([(cx,cy,-24.05), (cx,cy,14.6), (cx,114.75,14.6)], .8, 8), .48, "wash_main", 26)
+    steam.flange(p, (cx,114.5,14.6), (cx,114.68,14.6), .56)
+    stone(p, cx-.7, cx+.7, cy-.7, cy+.7, -24, -23.6, "capital", .05)
+    for z in (-19, -13.4, -7.8, -2.4, 3.4, 8.8, 13):
+        steam.flange(p, (cx,cy,z-.12), (cx,cy,z+.12), .55, pipe=.48, front=(-.7,-.7,0))
+    for z in (-16, -5, 1, 6, 11.2):
+        p.tube([(cx,cy,z-.09), (cx,cy,z+.09)], .51, "brass", 22)
+        for s in (-1,1):
+            p.box((cx+s*.34,114.4,z), (.09,.75,.16), "girder")
+        p.box((cx,114.67,z), (1,.08,.5), "riveted")
     p.tube([(x+.35,132.3,13.22), (x+.35,133,13.22)], .13, "steel", 12)
     p.tube(rounded_path([(x+.35,133,13.22), (x+.35,132.3,13.22), (33.2,132.3,13.22)], .2), .085, "copper", 10)
     p.at(x,y,-22.6,rz=-pi/2)
     steam.valve(p,.41,.81)
+    lit(p)
     return p.build()
 
 
