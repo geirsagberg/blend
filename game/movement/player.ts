@@ -9,7 +9,7 @@ import { movers, onMover } from "../world/movers";
 import type { Chimney } from "../world/rings";
 import { HILL, moveSolids, near, pushesAside, solids, velocityOn } from "../world/solids";
 import { overlap } from "./overlap";
-import { type Bend, TRY, bend, heldBy } from "./wrap";
+import { TRY, type Wrapped, bend, heldBy, leadsTo, switchTo } from "./wrap";
 import { STAIRS, raycast } from "./solid";
 
 export const STEP = 1 / 120;
@@ -74,7 +74,7 @@ export const FEEL = {
 };
 
 /** `yaw` and `pitch` are where the player looks, in radians. `move` is strafe (x) and forward (y). */
-export type Input = { move: { x: number; y: number }; yaw: number; pitch: number; jump: boolean; hook: boolean };
+export type Input = { move: { x: number; y: number }; yaw: number; pitch: number; jump: boolean; hook: boolean; snug?: boolean; wrap?: boolean };
 export type Event =
   /** The feet went up or down an edge at once. The eyes follow more slowly. */
   | { kind: "curb"; rise: number }
@@ -93,8 +93,8 @@ export type Event =
 
 /** On a climb the hands take the edge at `grip`, `entry` is how fast Pim came, forward and up, `along` is the way the ledge runs, and `back` is how far something solid holds the body off its way. */
 type Vault = { grip: number; along: Vector3; back: Vector3; entry: { ahead: number; up: number }; time: number; length: number; from: Vector3; direction: Vector3; distance: number; edge: number; rise: number; over: boolean; speed: number; car: number };
-/** `arrives` is when the hook, thrown at age 0, bites the beam. */
-type Rope = { point: Vector3; beam: number; length: number; target: number; taut: boolean; age: number; arrives: number; run: Run | null; float: Hung | null; mover: Carried | null; chimney: Chimney | null; bends: Bend[]; laid: number; hand: Vector3; held: Set<number> };
+/** `arrives` is when the hook, thrown at age 0, bites the beam. `clear` is the `target` of the line without bends. */
+type Rope = { point: Vector3; beam: number; length: number; target: number; taut: boolean; age: number; arrives: number; run: Run | null; float: Hung | null; mover: Carried | null; chimney: Chimney | null; clear: number } & Wrapped;
 /** Running along the orchard line: how far along it the hook is, which way it goes, and how fast. */
 type Run = { along: number; way: number; speed: number };
 /** Hanging from something that floats: which one, where on it, how fast that spot moves, and how hard Pim pulls, in times their weight. */
@@ -178,6 +178,7 @@ const scratch = new Vector3();
 const before = { center: new Vector3(), turn: new Quaternion() };
 
 export function step(p: Player, input: Input) {
+  switchTo(input);
   p.events.length = 0;
   p.yaw = input.yaw;
   p.pitch = input.pitch;
@@ -220,7 +221,7 @@ export function step(p: Player, input: Input) {
         if (i === steps && p.rope?.run) runLine(p, p.rope, p.rope.run, input.move.y);
         else if (i === steps && p.rope) holdRope(p, p.rope);
         collide(p, STEP / steps);
-        if (TRY.wrap && i === steps && p.rope && !p.rope.run) bend(p.rope, came.copy(p.position).addScaledVector(UP, EYE));
+        if (i === steps && p.rope && !p.rope.run) bendLine(p, p.rope);
       }
       // On the ground a vault takes the jump key. In the air Pim grabs what they reach.
       if (!p.rope && (input.jump || p.sinceGround > FEEL.coyote)) startVault(p);
@@ -454,7 +455,8 @@ function floatOn(p: Player) {
 function catchBeam(p: Player, target: Target) {
   const hand = scratch.copy(p.position).addScaledVector(UP, EYE);
   const length = hand.distanceTo(target.point);
-  p.rope = { point: target.point.clone(), beam: target.beam, length, target: lineFor(target, length), taut: false, age: 0, arrives: castTime(length), run: null, float: null, mover: null, chimney: target.chimney ?? null, bends: [], laid: 0, hand: hand.clone(), held: heldBy(target.point) };
+  const clear = lineFor(target, length);
+  p.rope = { point: target.point.clone(), beam: target.beam, length, target: clear, clear, taut: false, age: 0, arrives: castTime(length), run: null, float: null, mover: null, chimney: target.chimney ?? null, bends: [], laid: 0, hand: hand.clone(), held: heldBy(target.point) };
   if (target.float !== undefined) p.rope.float = { index: target.float, grip: target.grip!, drift: new Vector3(), pull: new Vector3() };
   if (target.mover !== undefined) p.rope.mover = { index: target.mover, grip: target.grip!, drift: new Vector3() };
   if (target.along !== undefined) {
@@ -549,7 +551,7 @@ const SNAG = 0.5;
 /** A line only pulls. It never pushes, and it removes only the speed that would stretch it. */
 function holdRope(p: Player, rope: Rope) {
   if (rope.age < rope.arrives) return;
-  const out = normal.copy(p.position).addScaledVector(UP, EYE).sub(rope.bends.at(-1)?.point ?? rope.point);
+  const out = normal.copy(p.position).addScaledVector(UP, EYE).sub(leadsTo(rope));
   // What is free to swing, from the last bend to the hand.
   const free = rope.length - rope.laid;
   const distance = out.length();
@@ -586,6 +588,12 @@ function holdRope(p: Player, rope: Rope) {
   }
   if (mover) p.velocity.add(mover.drift);
   p.position.addScaledVector(out, free - distance);
+}
+
+/** At a bend, Pom stops reeling, but still takes in what it needs to swing clear of what lies under the bend. Straight again, the line goes on as before. */
+function bendLine(p: Player, rope: Rope) {
+  if (!bend(rope, spot.copy(p.position).addScaledVector(UP, EYE))) return;
+  rope.target = rope.bends.length ? rope.laid + lineFor({ point: leadsTo(rope), beam: rope.beam }, rope.length - rope.laid) : rope.clear;
 }
 
 function letGo(p: Player) {

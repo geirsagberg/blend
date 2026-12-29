@@ -8,10 +8,9 @@ import { raycast } from "../../game/movement/solid";
 import { solids, moveSolids } from "../../game/world/solids";
 import { TOURS } from "../../game/capture/tours";
 import { createBuoys } from "../../game/world/floats";
-import { TRY, stats } from "../../game/movement/wrap";
 import { replay } from "../../game/replay";
 
-type Catch = { run: string; at: number; kind: string; length: number; target: number; closing: number; bite: number; taut: number | null; slack: number; jerk: number; held: number; blocked: number; first: string; again: number[]; bends: number; out: number; };
+type Catch = { run: string; at: number; kind: string; length: number; target: number; closing: number; bite: number; taut: number | null; slack: number; jerk: number; held: number; blocked: number; first: string; again: number[]; bends: number; out: number; pinned: number; };
 export const catches: Catch[] = [];
 /** Milliseconds of whole steps with the line out, from the end of one look to the start of the next. */
 export const whole: number[] = [];
@@ -27,12 +26,13 @@ function watch(run: string) {
     if (p.events.some((e) => e.kind === "hook") && rope) {
       eye.copy(p.position); eye.y += EYE;
       way.copy(rope.point).sub(eye).normalize();
-      now = { run, at: t, kind: rope.run ? "line" : rope.mover ? "mover" : rope.float ? "float" : "beam", length: rope.length, target: rope.target, closing: p.velocity.dot(way), bite: rope.arrives, taut: null, slack: 0, jerk: 0, held: 0, blocked: 0, first: "", again: [], bends: 0, out: 0 };
+      now = { run, at: t, kind: rope.run ? "line" : rope.mover ? "mover" : rope.float ? "float" : "beam", length: rope.length, target: rope.target, closing: p.velocity.dot(way), bite: rope.arrives, taut: null, slack: 0, jerk: 0, held: 0, blocked: 0, first: "", again: [], bends: 0, out: 0, pinned: 0 };
       catches.push(now); was = false; slackFrom = t;
     }
     if (now && !rope && p.events.some((e) => e.kind === "release")) { now.out = p.velocity.length(); now = null; }
     if (rope && now) {
       now.bends = Math.max(now.bends, rope.bends.length);
+      if (rope.bends.length && rope.length - rope.laid < 3) now.pinned += STEP;
       now.held += STEP;
       eye.copy(p.position); eye.y += EYE;
       const far = way.copy(rope.point).sub(eye).length();
@@ -74,11 +74,10 @@ if (import.meta.main) {
     const bot = make(), see = watch(name);
     while (p.time < length) { step(p, bot(p)); see(p); }
   }
-  console.log("wrap", TRY.wrap, "snug", TRY.snug, "hold", TRY.hold, "stats", JSON.stringify(stats), "mean ns", stats.ns / stats.calls);
   const sorted = whole.toSorted((a, b) => a - b);
   console.log("steps on the line", sorted.length, "ms median", sorted[sorted.length >> 1], "mean", whole.reduce((a, b) => a + b, 0) / whole.length, "p99", sorted[Math.floor(sorted.length * 0.99)]);
   const f = (n: number) => n.toFixed(2);
-  for (const c of catches) console.log([c.run, f(c.at), c.kind, `len ${f(c.length)}→${f(c.target)}`, `closing ${f(c.closing)}`, `bite ${f(c.bite)}`, `taut ${c.taut === null ? "never" : f(c.taut)}`, `slack ${f(c.slack)}`, `lost ${f(c.jerk)}`, `held ${f(c.held)}`, `blocked ${f(c.blocked)}`, `bends ${c.bends}`, `out ${f(c.out)}`, c.first, c.again.length ? `again ${c.again}` : ""].join("  "));
+  for (const c of catches) console.log([c.run, f(c.at), c.kind, `len ${f(c.length)}→${f(c.target)}`, `closing ${f(c.closing)}`, `bite ${f(c.bite)}`, `taut ${c.taut === null ? "never" : f(c.taut)}`, `slack ${f(c.slack)}`, `lost ${f(c.jerk)}`, `held ${f(c.held)}`, `blocked ${f(c.blocked)}`, `bends ${c.bends}`, `out ${f(c.out)}`, `pinned ${f(c.pinned)}`, c.first, c.again.length ? `again ${c.again}` : ""].join("  "));
   for (const [label, list] of [["reports", catches.slice(0, reports)], ["tours", catches.slice(reports)]] as const) {
     const fixed = list.filter((c) => c.kind === "beam");
     const late = fixed.filter((c) => (c.taut ?? c.held) - c.bite > 0.1);

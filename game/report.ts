@@ -4,8 +4,8 @@ import type { Input, Player } from "./movement/player";
 import { city } from "./world/city";
 import { placeAt } from "./places";
 
-/** The state at the start, and then every change of input: for how many steps, move x and y, yaw, pitch, jump and hook. */
-export type Recording = { start: Player; inputs: [steps: number, x: number, y: number, yaw: number, pitch: number, jump: boolean, hook: boolean][] };
+/** The state at the start, and then every change of input: for how many steps, move x and y, yaw, pitch, jump and hook. After those, `snug` and `wrap` of the line, when either is on. */
+export type Recording = { start: Player; inputs: [steps: number, x: number, y: number, yaw: number, pitch: number, jump: boolean, hook: boolean, snug?: boolean, wrap?: boolean][] };
 
 /** Seconds that a recorder remembers, and steps between the moments a recording can start at. */
 const [MEMORY, PART] = [30, 120];
@@ -23,13 +23,13 @@ export function createRecorder() {
       pictures = [];
     },
     /** Call it before every step. */
-    note(player: Player, { move, yaw, pitch, jump, hook }: Input) {
+    note(player: Player, { move, yaw, pitch, jump, hook, snug = false, wrap = false }: Input) {
       if (!parts.length || parts.at(-1)!.steps === PART) parts = [...parts, { start: JSON.stringify(player), steps: 0, inputs: [] }].slice(-MEMORY - 1);
       const part = parts.at(-1)!;
       part.steps++;
       const last = part.inputs.at(-1);
-      if (last && last[1] === move.x && last[2] === move.y && last[3] === yaw && last[4] === pitch && last[5] === jump && last[6] === hook) last[0]++;
-      else part.inputs.push([1, move.x, move.y, yaw, pitch, jump, hook]);
+      if (last && last[1] === move.x && last[2] === move.y && last[3] === yaw && last[4] === pitch && last[5] === jump && last[6] === hook && !!last[7] === snug && !!last[8] === wrap) last[0]++;
+      else part.inputs.push(snug || wrap ? [1, move.x, move.y, yaw, pitch, jump, hook, snug, wrap] : [1, move.x, move.y, yaw, pitch, jump, hook]);
     },
     /** Call it after every picture, with the milliseconds since the one before and the milliseconds of script it took. */
     picture(ms: number, script: number, { time, position, yaw, pitch }: Player) {

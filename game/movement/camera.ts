@@ -3,6 +3,7 @@ import { MathUtils, Vector3 } from "three";
 import { ladders } from "../world/ladders";
 import { ladderStance, ladderTuck } from "./ladder";
 import { EYE, type Player } from "./player";
+import { leadsTo } from "./wrap";
 
 /** A damped spring that settles on a target. */
 export class Spring {
@@ -61,8 +62,9 @@ export class Head {
     let lean = clamp((side - this.lastSide) / dt, -30, 30) * 0.0016 + clamp(side, -8, 8) * 0.0022;
     this.lastSide = side;
     if (p.rope?.taut) {
-      const x = (p.rope.point.x - p.position.x) * right.x + (p.rope.point.z - p.position.z) * right.z;
-      lean += clamp(Math.atan2(x, Math.max(4, p.rope.point.y - p.position.y - EYE)), -0.9, 0.9) * 0.34;
+      const to = leadsTo(p.rope);
+      const x = (to.x - p.position.x) * right.x + (to.z - p.position.z) * right.z;
+      lean += clamp(Math.atan2(x, Math.max(4, to.y - p.position.y - EYE)), -0.9, 0.9) * 0.34;
     }
     if (p.vault && !p.vault.over) lean += 0.012;
     if (p.vault?.over) lean += 0.07;

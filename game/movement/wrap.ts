@@ -1,15 +1,23 @@
 // THROWAWAY PROTOTYPE, only on this branch: bends the line around the edges of the boxes it sweeps over.
 import { Quaternion, Vector3 } from "three";
-import { FIRST_CAR, HILL, near, solids } from "../world/solids";
+import { HILL, near, solids } from "../world/solids";
 
-/** `wrap` bends the line. `hold` stops Pom from taking in more line on their own once it has bent. `snug` takes in slack until the line first goes taut, as it already does under movers. */
-export const TRY = { wrap: false, snug: false, hold: false };
+/** What Geir can switch on while he plays. Every step takes them from its input, so a recording knows them.
+ * `snug` takes in the line whenever it hangs loose, as Pom already does under movers. `wrap` bends it around edges. */
+export const TRY = { snug: false, wrap: false };
+const env = (key: string) => typeof process !== "undefined" && !!process.env?.[key];
+/** What a step without a word on the switches does, so that tests and scripts can run with them on. */
+const UNSAID = { snug: env("SNUG"), wrap: env("WRAP") };
+export function switchTo({ snug = UNSAID.snug, wrap = UNSAID.wrap }: { snug?: boolean; wrap?: boolean }) {
+  TRY.snug = snug;
+  TRY.wrap = wrap;
+}
 /** `edge` points along the edge, signed so that a line bent around it turns the positive way. */
 export type Bend = { point: Vector3; edge: Vector3; box: number };
-export const stats = { calls: 0, ns: 0, worst: 0, tested: 0, wraps: 0, unwraps: 0, most: 0, moving: 0, full: 0 };
-
-// Tests and scripts set these from outside. The browser has no process.
-if (typeof process !== "undefined") for (const key of ["wrap", "snug", "hold"] as const) TRY[key] = !!process.env[key.toUpperCase()];
+/** `laid` is how much line lies between the hook and the last bend, `hand` is where the hand was a step ago, and the line may touch the boxes in `held`. */
+export type Wrapped = { point: Vector3; bends: Bend[]; laid: number; hand: Vector3; held: number[] };
+/** Where the line goes from the hand: to the last bend, or else to the hook. */
+export const leadsTo = ({ bends, point }: Pick<Wrapped, "bends" | "point">) => bends.at(-1)?.point ?? point;
 
 const CLEAR = 0.03, MOST = 8;
 const inverse = new Quaternion();
@@ -18,12 +26,12 @@ const best = { sweep: 2, box: -1, point: new Vector3(), edge: new Vector3() };
 const AXES = ["x", "y", "z"] as const;
 
 /** The first edge that a line from `pivot` meets while its other end goes straight from `from` to `to`. */
-function firstEdge(pivot: Vector3, from: Vector3, to: Vector3, held: Set<number>) {
+function firstEdge(pivot: Vector3, from: Vector3, to: Vector3, held: number[]) {
   best.sweep = 2;
   const moved = from.distanceTo(to);
   if (moved < 1e-5) return false;
   for (const index of near(pivot.x, pivot.z, to.x, to.z, moved + 0.1)) {
-    if (index === HILL || held.has(index)) continue;
+    if (index === HILL || held.includes(index)) continue;
     const { center, half, turn } = solids[index];
     // Far from the line, as in raycast.
     v.subVectors(to, pivot);
@@ -34,7 +42,6 @@ function firstEdge(pivot: Vector3, from: Vector3, to: Vector3, held: Set<number>
     b.subVectors(from, center).applyQuaternion(inverse);
     c.subVectors(to, center).applyQuaternion(inverse);
     if (AXES.some((k) => Math.min(a[k], b[k], c[k]) > half[k] || Math.max(a[k], b[k], c[k]) < -half[k])) continue;
-    stats.tested++;
     ab.subVectors(b, a);
     ac.subVectors(c, a);
     n.crossVectors(ab, ac);
@@ -71,47 +78,41 @@ function firstEdge(pivot: Vector3, from: Vector3, to: Vector3, held: Set<number>
 
 /** Boxes that the hook holds or that crowd it. The line may touch them. */
 export function heldBy(point: Vector3) {
-  const held = new Set<number>();
+  const held = [] as number[];
   for (const index of near(point.x, point.z, point.x, point.z, 1.5)) {
     const { center, half, turn } = solids[index];
     a.subVectors(point, center).applyQuaternion(inverse.copy(turn).invert());
-    if (AXES.every((k) => Math.abs(a[k]) < half[k] + 0.6)) held.add(index);
+    if (AXES.every((k) => Math.abs(a[k]) < half[k] + 0.6)) held.push(index);
   }
   return held;
 }
 
-export type Wrapped = { point: Vector3; bends: Bend[]; laid: number; length: number; target: number; hand: Vector3; held: Set<number> };
 const start = new Vector3(), into = new Vector3(), on = new Vector3();
-/** Call once per step, after collision, with where the hand has come to. */
+/** Call once per step, after collision, with where the hand has come to. Says whether the bends changed. */
 export function bend(rope: Wrapped, hand: Vector3) {
-  const began = Bun.nanoseconds();
   const { bends } = rope;
-  let loosened = false;
+  let loosened = false, bent = false;
+  // Switched off in the middle of a swing, the line is straight again.
+  if (!TRY.wrap && bends.length) loosened = !(bends.length = 0);
   while (bends.length) {
     const last = bends.at(-1)!;
     into.subVectors(last.point, bends.at(-2)?.point ?? rope.point);
     on.subVectors(hand, last.point);
     if (into.cross(on).dot(last.edge) > 0) break;
     bends.pop();
-    stats.unwraps++;
     loosened = true;
   }
-  if (!loosened) {
+  if (TRY.wrap && !loosened) {
     start.copy(rope.hand);
-    while (firstEdge(bends.at(-1)?.point ?? rope.point, start, hand, rope.held)) {
-      if (best.box > HILL) { stats.moving++; break; }
-      if (bends.length >= MOST) { stats.full++; break; }
+    // What moves does not bend the line.
+    while (bends.length < MOST && firstEdge(leadsTo(rope), start, hand, rope.held) && best.box < HILL) {
       bends.push({ point: best.point.clone(), edge: best.edge.clone(), box: best.box });
-      stats.wraps++;
-      if (TRY.hold) rope.target = Math.max(rope.target, rope.length);
       start.lerp(hand, best.sweep);
+      bent = true;
     }
   }
   rope.hand.copy(hand);
   rope.laid = 0;
   bends.forEach(({ point }, i) => (rope.laid += point.distanceTo(bends[i - 1]?.point ?? rope.point)));
-  stats.most = Math.max(stats.most, bends.length);
-  const took = Bun.nanoseconds() - began;
-  stats.calls++; stats.ns += took; stats.worst = Math.max(stats.worst, took);
+  return loosened || bent;
 }
-export const MOVES = FIRST_CAR;
