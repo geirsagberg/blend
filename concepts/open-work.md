@@ -16,7 +16,7 @@ What is in progress, what comes next and what is waiting. Check Git and the runn
 
 - **WebGPU.** [Culling](performance.md#webgpu-culling) clears Geir’s 1 ms bar in some views. The parallax comparison on brick and setts is still open.
 - **`harbor-and-piers`:** worn harbor blocks and railway piers. It takes the weir from 15.8 to 16.2–16.4 ms, spread over many materials, so the weir needs 0.3–0.5 ms to spare first. It conflicts with the piers in `city.ts`.
-- **The middle of [the First Deck](places/first-deck/README.md)** is built on the branch `t3/start-terrace-redesign`: the lane and the mirror court. It waits for review and for the merge.
+- **Arches under the other decks.** Geir prefers arches and out-fanning piers, as on [the First Deck](places/first-deck/README.md), Wash Steps and the orchards. Rework the decks that stand on straight columns, but keep one older deck on straight stilts, such as the one near (−40, 33, −34), with a reason in [the story](story.md).
 - **The first new place** starts as a gray model. Show Geir the model and its painting side by side before the build, and ask whether to keep the method.
 
 ## Small things left
@@ -30,6 +30,7 @@ What is in progress, what comes next and what is waiting. Check Git and the runn
   - The wall under the light well is dark.
   - The concrete collar in the light well is bare.
   - The roof ladder and the rail of the sliding door have no brackets.
+  - Swung from the top ring beam in the light well, Pom's rope passes through the hall slab above.
 - Hillside Homes differs from its paintings in these ways:
   - The right stair wall needs to step up to a concrete pier that carries the handrail.
   - The greenhouse needs clear glass, a gable roof and warm light inside.
