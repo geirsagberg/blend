@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
-import { Matrix4, Vector3 } from "three";
-import { TRACK_LENGTH, alongTrack, branch } from "./level";
+import { Vector3 } from "three";
+import { type Box, TRACK_LENGTH, alongTrack, branch } from "./level";
 import { city } from "./city";
-import { modelParts, readModel } from "./models";
+import { boxGeometry, modelParts, readModel } from "./models";
 import { TURNOUTS, beside, blades } from "./turnout";
 
 /** How far apart the line is looked at, how far off it a rail may lie, and how far above or below it, in meters. */
@@ -25,15 +25,6 @@ function add(triangle: Triangle) {
     const key = `${x},${z}`;
     (cells.get(key) ?? cells.set(key, []).get(key)!).push(triangle);
   }
-}
-
-/** The triangles of one surface of a model. */
-async function surfaced(variant: string, name: string) {
-  const model = await readModel(await Bun.file(new URL(`../../models/${variant}.glb`, import.meta.url)).arrayBuffer());
-  return modelParts(variant, model).parts.filter(({ surface }) => surface === name).flatMap(({ geometry, local }) => {
-    const position = geometry.getAttribute("position"), index = geometry.index!;
-    return Array.from({ length: index.count / 3 }, (_, i) => [0, 1, 2].map((k) => new Vector3().fromBufferAttribute(position, index.getX(3 * i + k)).applyMatrix4(local)) as Triangle);
-  });
 }
 
 // The running surface of every rail that the models lay.
@@ -94,42 +85,30 @@ test("both rails run without a break all the way along the branch", () => {
   expect(breaks(branch.length, (along, out) => branch.at(along, out))).toEqual([]);
 });
 
-/** Whether one of the triangles lies under or over a spot, within a hand of its height. */
-function covered(spot: Vector3, triangles: Triangle[]) {
-  return triangles.some(([a, b, c]) => {
-    const det = (b.z - c.z) * (a.x - c.x) + (c.x - b.x) * (a.z - c.z);
-    if (Math.abs(det) < 1e-6) return false;
-    const u = ((b.z - c.z) * (spot.x - c.x) + (c.x - b.x) * (spot.z - c.z)) / det;
-    const v = ((c.z - a.z) * (spot.x - c.x) + (a.x - c.x) * (spot.z - c.z)) / det;
-    return u >= -1e-3 && v >= -1e-3 && u + v <= 1 + 1e-3 && Math.abs(u * a.y + v * b.y + (1 - u - v) * c.y - spot.y) < 0.1;
-  });
+/** The two ends of a length that the game has cut to a bend: the corners of the end it starts with, and of the one it ends with. */
+function faces(box: Box) {
+  const position = boxGeometry(box).getAttribute("position");
+  const [{ middle: from }, { middle: to }] = box.cut!;
+  const corners = Array.from({ length: position.count }, (_, i) => new Vector3().fromBufferAttribute(position, i));
+  const start = corners.filter((corner) => corner.distanceTo(from) < corner.distanceTo(to));
+  return { start, end: corners.filter((corner) => !start.includes(corner)), from, to };
 }
 
-/** Where one piece of a walk ends and the next begins, at `x` out from the line, for pieces `long` meters long. */
-function joints(places: Matrix4[], long: number, x: number) {
-  const ends = places.map((place) => [long / 2, -long / 2].map((z) => new Vector3(x, 0, z).applyMatrix4(place)));
-  return ends.flatMap(([, end], i) => ends.flatMap(([start], j) => (i !== j && start.distanceTo(end) < 1.5 ? [{ i, j, end, start }] : [])));
-}
-
-/** The joints of a walk that show daylight, `out` from the line and `up` from the rail head. */
-async function holes(variants: string[], long: number, out: number[], up: number) {
-  const places = variants.flatMap((variant) => city.spots.get(variant)!.map((place) => ({ variant, place })));
-  const decks = new Map(await Promise.all(variants.map(async (variant) => [variant, await surfaced(variant, "tunnel_walk")] as const)));
-  const laid = places.map(({ variant, place }) => decks.get(variant)!.map((triangle) => triangle.map((corner) => corner.clone().applyMatrix4(place)) as Triangle));
-  return out.flatMap((x) => joints(places.map(({ place }) => place), long, x).flatMap(({ i, j, end, start }) => {
-    const spot = end.clone().lerp(start, 0.5).add(new Vector3(0, up, 0));
-    return covered(spot, [...laid[i], ...laid[j]]) ? [] : [`${x} m out at ${spot.toArray().map((n) => n.toFixed(2)).join(",")}`];
-  }));
-}
-
-test("the handrails of the walk meet on every bend", () => {
-  const apart = joints(city.spots.get("rail-walk")!, 6, 2.15).filter(({ end, start }) => end.distanceTo(start) > JOINT);
-  expect(apart.map(({ end }) => end.toArray().map((n) => n.toFixed(2)).join(","))).toEqual([]);
-});
-
-test("neither walk beside the line has a gap where one length meets the next", async () => {
-  expect(await holes(["rail-walk"], 6, [1.4, 1.75, 2.1], -0.19)).toEqual([]);
-  expect(await holes(["tunnel-ring", "tunnel-niche", "tunnel-patched", "tunnel-shaft"], 3, [2.25, 2.9, 3.4], 0.55)).toEqual([]);
+test("walks, handrails and girders cut to a bend meet end to end, without a gap or an overlap", () => {
+  const lengths = [...city.built.values()].flat().filter(({ cut }) => cut);
+  const alike = Map.groupBy(lengths, ({ surface, half }) => `${surface} ${half.x} ${half.y}`);
+  let joints = 0;
+  const apart: string[] = [];
+  for (const group of alike.values()) {
+    const ends = group.map(faces);
+    for (const a of ends) for (const b of ends) {
+      if (a === b || Math.abs(a.to.y - b.from.y) > 0.1 || a.to.distanceTo(b.from) > 0.5) continue;
+      joints++;
+      if (a.end.some((corner) => b.start.every((other) => other.distanceTo(corner) > 0.005))) apart.push(a.to.toArray().map((n) => n.toFixed(2)).join(","));
+    }
+  }
+  expect(joints).toBeGreaterThan(1700);
+  expect(apart).toEqual([]);
 });
 
 test("no air shaft comes up through another stretch of the line", () => {

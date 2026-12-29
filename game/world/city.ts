@@ -8,7 +8,7 @@ import { landAt } from "./land";
 import { overlap } from "../movement/overlap";
 import { HOUSE_SHAPES, buildHouses, dressing, holdStacks, leadRoof, props } from "./houses";
 import { type Box, GROUND, PYLONS, QUAY, STAIR, STREET, SWITCHES, TUNNELS, TURNOUT, WATER, HOISTS, MOUTHS, beams, besideLine, branch, branchBays, branchBy, fromBranch, mainBays, oldStreet, orchardLine, route } from "./level";
-import { TURNOUTS, apart, beside, fixedRails, reach } from "./turnout";
+import { TURNOUTS, apart, beside, fixedRails, mitred, reach } from "./turnout";
 import { AMBER, CITRUS, COVER, DANGER, ESTUARY, GRATE, MOSS, PALE, PATCH, RUNOFF, RUST, SALTS, SEVEN, SOOT, THREE, TRAIN, TWELVE, type Spot, boxAt, matrixAt, noise, random } from "./place";
 import { movers, onMover } from "./movers";
 import { PLACES, placeAt } from "../places";
@@ -404,17 +404,18 @@ function layOut() {
       if (to.clone().sub(from).dot(way) > 0.03) place("rail-length", reach(from, to));
     }
   };
-  /** The walk beside bay `i`. On a bend it runs from corner to corner out at its handrail, so that the handrails of the lengths meet. */
-  const walk = (track: RailBay[], i: number) => {
+  /** The walk beside bay `i`: its deck, the trough at its edge and its handrails, cut to meet the lengths on either side. */
+  const walk = (track: RailBay[], i: number, laid: (boolean | undefined)[]) => {
     const out = 2.15, bay = track[i];
-    const right = ({ at, next }: RailBay) => new Vector3(at.z - next.z, 0, next.x - at.x).normalize();
-    // The line goes all the way round, so there the first bay follows the last.
-    const [before, after] = [-1, 1].map((step) => track[i + step] ?? track.at(step > 0 ? 0 : -1)!);
-    const corner = (joint: Vector3, other: RailBay, meets: Vector3) => {
-      const [a, b] = [right(bay), right(meets.distanceTo(joint) < 0.1 ? other : bay)];
-      return joint.clone().addScaledVector(a.clone().add(b), out / (1 + a.dot(b)));
-    };
-    place("rail-walk", reach(corner(bay.at, before, before.next), corner(bay.next, after, after.at), 6).multiply(new Matrix4().makeTranslation(-out, 0, 0)));
+    // The line goes all the way round, so there the first bay follows the last. A walk ends where the next bay has none.
+    const [before, after] = [-1, 1].map((step) => {
+      const j = (i + step + track.length) % track.length;
+      return !laid[j] && (step > 0 ? track[j].at.distanceTo(bay.next) : track[j].next.distanceTo(bay.at)) < 0.1 ? track[j] : undefined;
+    });
+    const { ends, box } = mitred(before, bay, after);
+    for (const length of [box("tunnel_walk", 1.76, -0.23, 0.83, 0.09), box("steel", 2.11, -0.105, 0.16, 0.17), box("steel", 2.11, -0.015, 0.19, 0.03), box("steel", out, 0.41, 0.065, 0.065), box("steel", out, 0.95, 0.065, 0.065)]) trim(length.surface, length);
+    // The posts and brackets stand from corner to corner too.
+    place("rail-walk", reach(...ends(out), 6).multiply(new Matrix4().makeTranslation(-out, 0, 0)));
   };
   /** The bed of the railway along a row of spots 6 m apart, and what holds it up. */
   const layRails = (track: RailBay[]) => {
@@ -429,7 +430,7 @@ function layOut() {
       const after = track[i + 1] ?? (track[0].at.distanceTo(next) < 0.1 ? track[0] : undefined);
       if (!turnout && after && !after.turnout && !laid[(i + 1) % track.length]) closeJoint(track[i], after);
       if (!turnout) place("rail-bay", m);
-      walk(track, i);
+      walk(track, i, laid);
       if (placeAt(at.x, at.z)?.carries?.(at)) return;
       if (slot % 15 === 4) place("rail-signal", m);
       if (slot % 5) return;
@@ -521,8 +522,15 @@ function layOut() {
   // Inside the hill the branch runs through rings of brick, 3 m long. Every fourth meets the next under a rib of stone, and every fifth has a lamp.
   for (const [mouth, end] of TUNNELS) {
     const count = Math.ceil((end - mouth) / 3);
+    const rings = Array.from({ length: count }, (_, i) => {
+      const [at, next] = [0, 1].map((k) => branch.at(mouth + ((end - mouth) * (i + k)) / count, new Vector3()));
+      return { at, next };
+    });
     for (let i = 0; i < count; i++) {
-      const [a, b] = [0, 1].map((k) => branch.at(mouth + ((end - mouth) * (i + k)) / count, new Vector3()));
+      const { at: a, next: b } = rings[i];
+      // The walk for the men who look after the line, and its coping.
+      const { box } = mitred(rings[i - 1], rings[i], rings[i + 1]);
+      for (const length of [box("tunnel_walk", 2.85, 0.1, 1.34, 0.9), box("tunnel_block", 2.25, 0.53, 0.24, 0.1)]) trim(length.surface, length);
       const ring = new Matrix4().lookAt(b, a, new Vector3(0, 1, 0)).multiply(new Matrix4().makeRotationY(Math.PI));
       const middle = a.clone().lerp(b, 0.5);
       // Air comes down where the hill is high, some 90 m apart. Between lamps there are niches, and here and there the brick had to be braced.

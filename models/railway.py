@@ -94,12 +94,14 @@ def truss(part, x, s):
         a, b, t = wide / 2, 0.025, 0.05
         shape = [(-a, z0), (a, z0), (a, z0 + t), (b, z0 + t), (b, z1 - t), (a, z1 - t), (a, z1), (-a, z1), (-a, z1 - t), (-b, z1 - t), (-b, z0 + t), (-a, z0 + t)]
         faces = [(i, (i + 1) % 12, 12 + (i + 1) % 12, 12 + i)[::-1] for i in range(12)]
-        part.add([(x + u, y, z) for y in (-3.01, 3.01) for u, z in shape], faces, "steel")
-        # On the outside of a bend the beams part. A slightly smaller end reaches on into the gap, and into the next beam on the straight.
-        a, b, t, z0, z1 = a - 0.004, b - 0.004, t - 0.008, z0 + 0.004, z1 - 0.004
-        shape = [(-a, z0), (a, z0), (a, z0 + t), (b, z0 + t), (b, z1 - t), (a, z1 - t), (a, z1), (-a, z1), (-a, z1 - t), (-b, z1 - t), (-b, z0 + t), (-a, z0 + t)]
-        for end in (-1, 1):
-            part.add([(x + u, end * y, z) for y in (2.9, 3.26)[::end] for u, z in shape], faces, "steel")
+        part.add([(x + u, y, z) for y in (-3.0, 3.0) for u, z in shape], faces, "steel")
+        # On the outside of a bend the beams part. A smaller end reaches on into the gap, and into the next beam on the straight.
+        # The two ends differ in size, so that those of two bays never share a face.
+        for end, inset in ((-1, 0.004), (1, 0.008)):
+            u0, u1, web, thick = a - inset, b - inset, t - 2 * inset, z0 + inset
+            high = z1 - inset
+            small = [(-u0, thick), (u0, thick), (u0, thick + web), (u1, thick + web), (u1, high - web), (u0, high - web), (u0, high), (-u0, high), (-u0, high - web), (-u1, high - web), (-u1, thick + web), (-u0, thick + web)]
+            part.add([(x + u, end * y, z) for y in (2.9, 3.26)[::end] for u, z in small], faces, "steel")
     for y0, z0, y1, z1 in ((-3, -1.6, 0, -0.74), (0, -0.74, 3, -1.6)):
         part.beam((x, y0, z0), (x, y1, z1), 0.15, "steel")
     part.box((x, 0, -1.17), (0.12, 0.12, 0.9), "steel")
@@ -179,20 +181,12 @@ def rail_motor():
 
 
 def rail_walk():
-    """A cantilevered service walk with a covered cable trough at the toe."""
+    """The posts and brackets of the service walk. The game builds its deck, trough and handrails, cut to the curve."""
     part = Part("rail_walk")
-    part.box((1.76, 0, -0.23), (0.83, 6.04, 0.09), "tunnel_walk")
-    # On a bend the deck parts on one side of each joint, and these show there. On the straight they lie inside the next length's deck.
-    for s in (-1, 1):
-        part.box((1.76, s * 3.11, -0.235), (0.81, 0.22, 0.07), "tunnel_walk")
-    part.box((2.11, 0, -0.105), (0.16, 6.04, 0.17), "steel")
-    part.box((2.11, 0, -0.015), (0.19, 5.98, 0.03), "steel")
     for y in (-3, -1, 1):
         part.box((1.65, y, -0.34), (1.14, 0.11, 0.14), "steel")
         part.beam((1.1, y, -1.31), (2.1, y, -0.35), 0.085, "steel")
         part.box((2.15, y, 0.29), (0.065, 0.065, 1.36), "steel")
-    for z in (0.41, 0.95):
-        part.box((2.15, 0, z), (0.065, 6.12, 0.065), "steel")
     return part.build()
 
 
@@ -283,16 +277,10 @@ def laps(part):
 
 
 def floor(part):
-    """Ballast between the feet of the walls, the track, a walk for the men who look after it, and what runs along the walls."""
+    """Ballast between the feet of the walls, the track, and what runs along the walls. The game builds the walk, cut to the curve."""
     track(part, RING, 5)
     half = RING / 2 + 0.02
     ballast(part, (-half * 1.12, bed()), (half * 1.12, bed()))
-    slab(part, (2.85, 0, 0.1), (1.34, RING + 0.02, 0.9), "tunnel_walk", 0.035)
-    slab(part, (2.25, 0, 0.53), (0.24, RING + 0.02, 0.1), "tunnel_block", 0.03)
-    # On a bend the walk parts on the outside, as the rings do.
-    for s in (-1, 1):
-        part.box((2.85, s * (half + 0.07), 0.095), (1.3, 0.34, 0.87), "tunnel_walk")
-        part.box((2.25, s * (half + 0.07), 0.52), (0.21, 0.34, 0.07), "tunnel_block")
 
 
 def along_walls(part, rail=True):
@@ -547,12 +535,13 @@ def mouth():
         for z in (1.6, 4.6, 7.6):
             lathe(part, (s * 4.35, 0.62, z), (0, 0, 1), [(-0.05, 0.07), (-0.05, 0.09), (0.05, 0.09), (0.05, 0.07)], "sleeper_iron", 8, False)
     # The abutment: ballast between two copings on a stone bed, as far out as the land is cut away.
+    # The copings lie level with the walk of the weir's bridge, and outside it.
     # It carries on from where the ballast of the last ring ends, and runs out flat.
     ballast(part, (0.2, bed()), (8.1, bed()), (9.1, [(x, FOOT) for x, _ in bed()]))
     for s in (-1, 1):
         part.add([(s * 3.8, 0.5, -5), (s * 3.8, 9.3, -5), (s * 3.8, 9.3, -0.4), (s * 3.8, 0.5, -0.4)], [(0, 1, 2, 3)[::s]], "tunnel_stone", False, [(0, 0), (8.8, 0), (8.8, 4.6), (0, 4.6)])
         for k in range(5):
-            slab(part, (s * 3.68, 1.4 + 1.76 * k, -0.3), (0.5, 1.74, 0.28), "tunnel_block", 0.035)
+            slab(part, (s * 3.715, 1.4 + 1.76 * k, -0.43), (0.43, 1.74, 0.28), "tunnel_block", 0.035)
     part.add([(-3.8, 9.3, -5), (3.8, 9.3, -5), (3.8, 9.3, -0.4), (-3.8, 9.3, -0.4)], [(0, 1, 2, 3)[::-1]], "tunnel_stone", False, [(0, 0), (7.6, 0), (7.6, 4.6), (0, 4.6)])
     slab(part, (0, 9.2, -0.48), (6.9, 0.4, 0.28), "tunnel_block", 0.035)
     return part.build()

@@ -1285,15 +1285,12 @@ def walk():
 
 
 def girder():
-    """6 m of bridge over `rail-bay`. `rail-walk` guards the service side."""
+    """6 m of bridge over `rail-bay`. `rail-walk` guards the service side.
+    The game builds the plates, flanges and parapet rails itself, cut to the curve."""
     part = Part("market_street_girder")
     for s in (-1, 1):
         x = s * 1.62
-        part.box((x, 0, -1.0), (0.05, 6.1, 1.75), "night")
-        for z, w in ((-0.1, 0.4), (-1.9, 0.44)):
-            part.box((x, 0, z), (w, 6.1, 0.09), "steel")
         for z in (-0.2, -1.78):
-            part.box((x + s * 0.06, 0, z), (0.14, 6.1, 0.16), "steel")
             for i in range(20):
                 part.box((x + s * 0.135, -2.85 + i * 0.3, z), (0.04, 0.055, 0.055), "iron")
         for i in range(4):
@@ -1304,8 +1301,6 @@ def girder():
             for a, b in ((-1.68, -0.28), (-0.28, -1.68)):
                 part.beam((x + s * 0.08, y, a), (x + s * 0.08, y + 0.75, b), 0.07, "steel")
         if s < 0:
-            for z in (0.55, 1.0):
-                part.tube([(x - 0.1, -3.05, z), (x - 0.1, 3.05, z)], 0.028, "iron", 6)
             for i in range(4):
                 part.box((x - 0.1, -2.25 + i * 1.5, 0.45), (0.06, 0.06, 1.12), "iron")
     for y in (-1.5, 1.5):
