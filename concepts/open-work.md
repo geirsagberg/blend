@@ -36,6 +36,7 @@ Merged changes that may cost frame time or changed the scenery, for the thread t
 - The Lift Court (d636745): new scenery, a 39,000-triangle winding house, eight planters with olives, seven lamps, a wider stone shader on the flags and a roof vent's steam. Most at risk: `lifts`, `start` looking inland, and the views up at the headframes from the lift yard.
 - The station's arches and the solar sails' glass (6b59abe): a new shader on every sail, with more body color in rain, and the gantry's post gone.
 - The railway's walks, cut to the bends (8527d16): the game builds the walk decks, troughs, handrails, tunnel walk and Market Street girders itself, three steps at each mouth of the weir, and the air shaft below the station tunnel gone.
+- The sun mirror over Market Street (a097c85): a new glass shader on its panes, a beam that follows it, and four winches in the yards and streets below.
 - The rebuilt solar sails of the terraces: six copies with more triangles, and two trees fewer. Alternating timings of four views on the MacBook showed no clear change.
 
 ## Choices to look at
@@ -44,6 +45,7 @@ Choices the lead made without Geir: one line each, with the reason and the commi
 
 - The air shaft that rose from the lower tunnel through the station tunnel's floor is gone, with its tower, grille and Pom's hold, because the line passes over itself there (8527d16).
 - The weir's bridge sits 29 cm lower so that it meets the tunnel mouths, with three steps up to each tunnel walk. The other three mouths may end their tunnel walks in the same kind of drop, which nobody has looked at (8527d16).
+- The sun mirror has four winches, two ropes on each pivot, so the pulls balance. The east one stands in a 10 m roadway with room to pass on both sides. Up close its square panes look a little like a window (a097c85).
 - The decks at (52, −26) and (−40, −118) each keep one bay open, so the trusses' swings and the railway pass through. Building the arches removed the house at (72, 34) and the chimney rings near (−49, −175) and (44, −13) (dbb21c1).
 
 - The lift lanterns went out without a visible filler cap. Astra rated it low, and the place notes say who refills them (306c5c9).
