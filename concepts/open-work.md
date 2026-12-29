@@ -37,6 +37,7 @@ Merged changes that may cost frame time or changed the scenery, for the thread t
 - The station's arches and the solar sails' glass (6b59abe): a new shader on every sail, with more body color in rain, and the gantry's post gone.
 - The railway's walks, cut to the bends (8527d16): the game builds the walk decks, troughs, handrails, tunnel walk and Market Street girders itself, three steps at each mouth of the weir, and the air shaft below the station tunnel gone.
 - The sun mirror over Market Street (a097c85): a new glass shader on its panes, a beam that follows it, and four winches in the yards and streets below.
+- The fog and the hillside's rock (merge of `t3/reports-fog-banding-and-rock-pattern`): the steam march goes from 20 to 24 steps, and the rock shader gains a noise lookup per pixel and a second set of joints at corners. Time the weir and the fan works' cliff.
 - The rebuilt solar sails of the terraces: six copies with more triangles, and two trees fewer. Alternating timings of four views on the MacBook showed no clear change.
 
 ## Choices to look at
@@ -46,6 +47,7 @@ Choices the lead made without Geir: one line each, with the reason and the commi
 - The air shaft that rose from the lower tunnel through the station tunnel's floor is gone, with its tower, grille and Pom's hold, because the line passes over itself there (8527d16).
 - The weir's bridge sits 29 cm lower so that it meets the tunnel mouths, with three steps up to each tunnel walk. The other three mouths may end their tunnel walks in the same kind of drop, which nobody has looked at (8527d16).
 - The sun mirror has four winches, two ropes on each pivot, so the pulls balance. The east one stands in a 10 m roadway with room to pass on both sides. Up close its square panes look a little like a window (a097c85).
+- One long, dark bed crack crosses the fan works' cliff below the lamp. Astra found it too strong up close and would break it in one or two places. It went out as it is, since every finding of the review was fixed.
 - The decks at (52, −26) and (−40, −118) each keep one bay open, so the trusses' swings and the railway pass through. Building the arches removed the house at (72, 34) and the chimney rings near (−49, −175) and (44, −13) (dbb21c1).
 
 - The lift lanterns went out without a visible filler cap. Astra rated it low, and the place notes say who refills them (306c5c9).
