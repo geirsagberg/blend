@@ -56,18 +56,19 @@ def flange(part, a, b, radius, pipe=None, front=(1, 0, 0), seat=None):
         for end, sign in ((a, 1), (b, -1)):
             at = end + axis * sign * thick / 2 + low * (rim - 0.004)
             grown = [at + (axis * math.cos(t) + side * math.sin(t)) * 0.016 * k for t in (math.tau * j / 5 for j in range(5))]
-            part.add([*grown, at + low * rng.uniform(0.03, 0.1) * k], [(j, (j + 1) % 5, 5) for j in range(5)], "close_flange", True, [(200, 0.5 - seed)] * 6)
+            part.add([*grown, at + low * rng.uniform(0.03, 0.1) * k], [((j + 1) % 5, j, 5) for j in range(5)], "close_flange", True, [(200, 0.5 - seed)] * 6)
     if upright and pipe:
         foot = a if a.z < b.z else b
-        rust_run(part, [foot + out(math.tau * j * (1 if pipe > 0.3 else 2) / 40) * (pipe + 0.004 * k) for j in range(-2, 3)], rng.uniform(0.45, 0.65) * (1 if pipe > 0.3 else 0.8))
+        rust_run(part, [foot + out(math.tau * j * (1 if pipe > 0.3 else 2) / 40) * (pipe + 0.004 * k) for j in range(-2, 3)], rng.uniform(0.45, 0.65) * (1 if pipe > 0.3 else 0.8), low)
 
 
-def rust_run(part, top, long):
-    """Rust that water has carried down from the points along `top`, `long` meters far. It is the run in the second row and column of `KIND` 11 in `game/look/surface.ts`."""
+def rust_run(part, top, long, out):
+    """Rust that water has carried down from the points along `top`, `long` meters far, on a surface that faces `out`. It is the run in the second row and column of `KIND` 11 in `game/look/surface.ts`."""
     n = len(top)
     cell = lambda share: 0.2502 + 0.2496 * share
     uvs = [(cell(j / (n - 1)), 1 - cell(v)) for v in (1, 0) for j in range(n)]
-    part.add([Vector(p) - Vector((0, 0, z)) for z in (0, long) for p in top], [(j, j + 1, j + n + 1, j + n) for j in range(n - 1)], "mark", True, uvs)
+    turn = 1 if (Vector(top[-1]) - Vector(top[0])).cross(Vector((0, 0, 1))).dot(Vector(out)) < 0 else -1
+    part.add([Vector(p) - Vector((0, 0, z)) for z in (0, long) for p in top], [(j, j + 1, j + n + 1, j + n)[::turn] for j in range(n - 1)], "mark", True, uvs)
 
 
 def sleeve(part, a, b, radius, mat="steel"):

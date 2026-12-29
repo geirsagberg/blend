@@ -225,9 +225,11 @@ export async function stand(spots: Map<string, THREE.Matrix4[]>, load: Loading, 
   return { group, update(eye: THREE.Vector3 | number) {
     update(eye);
     for (const { mesh, places } of fittings) {
+      // Some models are far larger than 40 m, and lie far from their own origin.
+      const { center, radius } = mesh.geometry.boundingSphere!;
       mesh.count = 0;
       for (const at of places) {
-        if ((typeof eye === "number" ? eye * eye : point.setFromMatrixPosition(at).distanceToSquared(eye)) < 40 * 40)
+        if ((typeof eye === "number" ? eye : point.copy(center).applyMatrix4(at).distanceTo(eye) - radius * at.getMaxScaleOnAxis()) < 40)
           mesh.setMatrixAt(mesh.count++, at);
       }
       mesh.visible = mesh.count > 0;
