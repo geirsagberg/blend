@@ -2,8 +2,6 @@
 
 How to choose Leonardo.Ai image and video models when making concept art, textures, turnarounds, or animation and modeling references for Blend. Read [the art bible](art-bible.md) first for what the paintings must look like.
 
-Stop generating when fewer than 8,000 Leonardo credits are left. Leonardo's MCP tools don't show the balance, so ask Geir before a batch.
-
 ## Concept paintings and references
 
 A place has two kinds of picture.
