@@ -35,9 +35,9 @@ Check `git worktree list`. Main is usually checked out in the first folder it li
 
 1. `git fetch`, then `git merge --no-ff <branch>` onto `origin/main`.
 2. `bun run check`, and `bun run sweeps` when the branch changes what Pim can touch or how Pim moves. A failure stops here.
-3. Push to main, then `gh run watch <id> --exit-status` on the "Publish Blend" run.
+3. Push to main. If the push changes more than notes, `gh run watch <id> --exit-status` on the "Publish Blend" run. A push of only Markdown or agent files starts no run.
 
-The step is done when the run succeeds.
+The step is done when the run succeeds, or when the push started none.
 
 ## 6. Clean up
 

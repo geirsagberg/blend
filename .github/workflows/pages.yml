@@ -3,6 +3,13 @@ name: Publish Blend
 on:
   push:
     branches: [main]
+    # Notes and agent instructions don't change the game. The map reads the places' page, so that one does.
+    paths:
+      - "**"
+      - "!**.md"
+      - "!.agents/**"
+      - "!.claude/**"
+      - concepts/places/README.md
 
 concurrency: pages
 
