@@ -4,8 +4,10 @@
 - **Every brief has a stopping point:** what must hold, what may stay imperfect, and how many rounds it gets. Give a number when size matters, and say if a test has to pass before it can go in.
 - **Two or three builders at a time on the Mac mini,** counted over every thread, not per lead. Each one has to read the code first, and they share one graphics card and its memory. See [the Mac mini](#the-mac-mini).
 - **Whoever starts a piece finishes it.** A new agent has to learn it again.
+- **Stop when the brief holds.** Once the tests and pictures show it, report. Name a doubt for the reviewer instead of chasing it.
+- **Quality rises through the brief.** To push details further, the lead raises the stopping point: more rounds, more views, a stricter review. A builder doesn't raise it on its own.
 
-These come from 28 December 2026, when a third of the day’s tokens went to polish nobody had asked for, and loose briefs sent builders after rare cases.
+These come from 28 and 29 December 2026, when a third of a day’s tokens went to polish nobody had asked for, loose briefs sent builders after rare cases, and a finished fix round went on recapturing and cropping its views.
 
 [Open work](open-work.md) says what is in progress and what comes next.
 
@@ -13,6 +15,9 @@ These come from 28 December 2026, when a third of the day’s tokens went to pol
 
 - One thread leads, following the [`lead` skill](../.agents/skills/lead/SKILL.md).
 - Split the work by the code it touches, and name the functions to change. A brief about looks names its paintings, and the builder says which ones it opened. Geir’s comment on a quality row goes in word for word.
+- When more pieces are ready than builders may run, start each one as another finishes. Don't run them all and pause some.
+- Before a speed-up or a tool is built, have the builder estimate the gain with the cheapest count it can make, and build only if it pays. The partial visibility bake on 29 December 2026 saved a quarter of a bake, which a count of the cells one house affects would have shown first.
+- What only Geir can judge, such as sound, reaches him as a short sample before a builder works it into the game. The harbor's waves on 29 December 2026 were built and reviewed before he heard them, and then thrown away.
 - Geir plays on a MacBook with an M3 Max, and the Mac mini only serves the files. Playing doesn’t disturb captures or timings, and frame times in his reports are on the machine the 16 ms target is set for.
 
 ## The Mac mini
@@ -47,6 +52,7 @@ Whoever builds doesn’t review. Set the reasoning level each time, since Astra 
 - One review for each batch: collect the improvements, then make one recording. Give a short clip with sound, a few pictures, the measurements and three to five questions.
 - Let the reviewer read the diff but not the whole codebase. Reviews that read code found the real collision faults.
 - Never tell the reviewer an earlier score or the one you hope for.
+- A fix round captures only the views it changed, after the fix. The reviewed round's pictures are its "before".
 - After fixes, check only what failed. Speed work and refactors get a picture comparison and a timing instead.
 
 ## Clips
