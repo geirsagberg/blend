@@ -1,15 +1,20 @@
 name: Publish Blend
 
 on:
+  # Only changes to the game publish it. Anything else, such as the paintings on the map and comparison pages, goes out with
+  # the next one, or on demand with `gh workflow run "Publish Blend"`.
   push:
     branches: [main]
-    # Notes and agent instructions don't change the game. The map reads the places' page, so that one does.
     paths:
-      - "**"
+      - "game/**"
+      - "models/**"
+      - "!models/**.py"
+      - "textures/**"
+      - package.json
+      - bun.lock
+      - tsconfig.json
       - "!**.md"
-      - "!.agents/**"
-      - "!.claude/**"
-      - concepts/places/README.md
+  workflow_dispatch:
 
 concurrency: pages
 
