@@ -34,8 +34,9 @@ Changes to movement, picture or sound get one review before they go out. Hand th
 Check `git worktree list`. Main is usually checked out in the first folder it lists, the main checkout, and the lead often runs there. If it runs elsewhere, merge on a detached `origin/main` and push `HEAD:main`.
 
 1. `git fetch`, then `git merge --no-ff <branch>` onto `origin/main`.
-2. `bun run check`. A failure stops here.
-3. Push to main, then `gh run watch <id> --exit-status` on the "Publish Blend" run.
+2. If the merge changed the scenery, bake `models/visibility.bin` once with `bun run visibility` and commit it. Nobody else bakes; see [the README](../../../README.md).
+3. `bun run check`. A failure stops here.
+4. Push to main, then `gh run watch <id> --exit-status` on the "Publish Blend" run.
 
 The step is done when the run succeeds.
 
