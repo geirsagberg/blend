@@ -29,7 +29,7 @@ Prioritize gameplay mechanics and visuals over audio.
 
 - **Logic and detail come before matching a painting.** Everything Pim can reach should feel detailed, authentic and thought through. Ask what each thing is for, who uses it and what holds it up. The paintings decide the style.
 - **Raise the floor.** When improving how the game looks, take Geir’s reports from the game first, then the rows he has prioritized in [the quality table](concepts/quality.md), then the worst flaw you can find, everywhere it occurs. Leave closed rows alone. Update the row afterwards.
-- **It stays quick.** Every view draws in under 16 ms on the Mac mini.
+- **It stays quick.** Every view draws in under 16 ms on Geir's M3 Max MacBook. Time a change against main on the machine you work on, as [the performance guide](concepts/performance.md) says, and make no view slower beyond the noise.
 - **Movement comes first.** Carry momentum between running, swinging and landing. Player input always wins over an animation, and the camera never turns on its own.
 - **Arms obey anatomy.** Shoulder to wrist never exceeds 55 cm, the elbow bends, and hands touch what they appear to touch. The arms leave the view when nothing needs them.
 - **Solar above, steam below.** Every scene shows which of the two it belongs to.

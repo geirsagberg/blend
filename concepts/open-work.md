@@ -33,6 +33,6 @@ Choices the lead made without Geir: one line each, with the reason and the commi
 
 - The route in the README is a showcase. Its bot test must keep passing, but the work above comes first.
 - [WebGPU landing](../spikes/landing/README.md) and [concrete comparison](performance.md#concrete-at-hillside-homes).
-- Slowest view: the weir, 15.3–16.1 ms live on the M4.
+- Slowest views: the ten from `bun run capture --slowest 10`, 16.4–17.3 ms live on the MacBook at `63f1520`.
 - Reports from the game wait in `reports/` in the main folder and move to `reports/seen/` when picked up. `reports/batch/` belongs to the player. The "Report from Blend" scheduled task wakes the lead for them.
 - After a pull that adds a file `serve.ts` imports, the play server can stay on the old code. Restart it if the game doesn’t load.

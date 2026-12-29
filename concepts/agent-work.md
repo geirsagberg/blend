@@ -13,7 +13,7 @@ These come from 28 December 2026, when a third of the day’s tokens went to pol
 
 - One thread leads, following the [`lead` skill](../.agents/skills/lead/SKILL.md).
 - Split the work by the code it touches, and name the functions to change. A brief about looks names its paintings, and the builder says which ones it opened. Geir’s comment on a quality row goes in word for word.
-- Geir plays on a MacBook with an M3 Max, and the Mac mini only serves the files. Playing doesn’t disturb captures or timings, but frame times in his reports aren’t the mini’s.
+- Geir plays on a MacBook with an M3 Max, and the Mac mini only serves the files. Playing doesn’t disturb captures or timings, and frame times in his reports are on the machine the 16 ms target is set for.
 
 ## The Mac mini
 

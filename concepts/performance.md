@@ -10,7 +10,7 @@
 4. **Check every view**, so that a gain in one doesn't cost another: the wooded hillside (`--stand=139.6,-6.6,-328.3 --yaw=2.85 --pitch=-0.08 --weather clear`), the orchards, Market Street, the baths, the station, the harbor, the fan works and Hillside Homes.
 5. **Compare the pictures pixel by pixel**, in storm, dusk and ebb too when lamps, rain or steam are involved. Compare frames of a quick turn when something is left out by where Pim looks.
 
-Name the machine beside every timing. The goal is set for the M4 Mac mini, and an M3 Max is limited by other things.
+Name the machine beside every timing. The goal is set for the M3 Max MacBook. Compare two versions on one machine, since the Mac mini's times don't follow from the MacBook's.
 
 Before building something large, measure the most it could save, with its own cost left out.
 
@@ -19,6 +19,10 @@ Before building something large, measure the most it could save, with its own co
 - Sharing or sorting materials changes which of two surfaces at the same depth wins.
 - `texture()` inside an `if` picks another level of detail at the edges. Use `textureGrad()`.
 - Subtracting world positions in script and in a shader rounds differently.
+
+## The MacBook and the Mac mini
+
+At `63f1520`, 42 views timed live at 1600 × 900 took from 1.9 ms less to 9.4 ms more on the M4 Mac mini than on the M3 Max MacBook, 3.4 ms more on average. No offset or ratio predicts one from the other within 3 ms. Orchards eye went from 12.5 to 21.9 ms and Wash Steps hall from 12.2 to 21.4, while four of the MacBook's slowest views were faster on the mini. The mini was timed once, while other agents shared it. The same day, an alternating run there gave Hillside Homes wide 13.2 ms, against 19.4 in this run.
 
 ## Tried on the M4
 
