@@ -41,7 +41,7 @@ T slows the game to a half, then a quarter. Pause with P, circle what is wrong, 
 
 One sky, one light and one set of materials cover the whole city. Sun and gardens above, brick, rain and lit windows below. The steam between them is weather: it drifts in banks, dims the light on the way down and thins where Pim is about to fall.
 
-**The weather follows the route.** It is afternoon on the First Deck, a storm rolls in for the leap, and the train climbs out of the steam into dusk. Some places have a light of their own. Add `?place=harbor` to the address to start in one; `market-street`, `baths`, `hillside-homes`, `weir`, `station`, `fan-works`, `orchards`, `wash-steps` and `first-deck` work too. The next lap comes back up to an afternoon.
+**The weather follows the route.** It is afternoon on the First Deck, a storm rolls in for the leap, and the train climbs out of the steam into dusk. Some places have a light of their own. Add `?place=harbor` to the address to start in one; `market-street`, `baths`, `hillside-homes`, `weir`, `station`, `fan-works`, `orchards`, `wash-steps` and `first-deck` work too, and so does a spot as `?place=x,y,z`, with yaw and pitch in radians after it if wanted. The next lap comes back up to an afternoon.
 
 All of them share the same city and materials. Each weather sets its own sky, light and air as plain values in [`weather.ts`](game/look/weather.ts), and [`surfaces.ts`](game/look/surfaces.ts) says what everything is made of. Materials that belong to one place are in its folder under [`game/places`](game/places/README.md).
 

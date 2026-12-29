@@ -17,6 +17,11 @@ test("Pim arrives standing still at the first view with free hands", () => {
   expect(startAt("harbor")).toEqual({ ...createPlayer(new Vector3(-14, 1.2, -428)), yaw: 0, pitch: -0.28 });
 });
 
+test("Pim arrives at a spot given as numbers, looking the way they say", () => {
+  expect(startAt("199.6,-6.3,-455.7,1.5")).toEqual({ ...createPlayer(new Vector3(199.6, -6.3, -455.7)), yaw: 1.5, pitch: 0 });
+  expect(startAt("199.6,-6.3")).toBeUndefined();
+});
+
 test("falling after a jump brings Pim back to the new place", () => {
   const player = startAt("harbor")!;
   const start = player.position.clone();

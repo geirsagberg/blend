@@ -5,7 +5,7 @@ import { surfaces } from "./surfaces";
 import type { Tools } from "../../world/city";
 import { buildHouses } from "../../world/houses";
 import { type Box, GROUND } from "../../world/level";
-import { AMBER, MOSS, RUNOFF, boxAt, random } from "../../world/place";
+import { AMBER, MOSS, RUNOFF, boxAt, random, sunk } from "../../world/place";
 import { type Shape, part } from "../../world/shapes";
 
 const NAME = "hillside-homes";
@@ -23,6 +23,20 @@ const smooth = (from: number, to: number, at: number) => {
 
 /** A gully between the homes, cut into the hill and laid out as terraces. The swing on the goods cable goes up through it. */
 const GULLY = { from: -65, to: -57.5, deep: 4.2, top: 35.5 };
+/** The land lies in strips this deep, from here towards the sea, and each has its own ridge. */
+const [STRIPS, DEEP] = [-17.5, 2.5];
+const stripAt = (z: number) => {
+  const from = STRIPS - DEEP * Math.floor((STRIPS - z) / DEEP);
+  const cut = from <= GULLY.to && from > GULLY.from ? GULLY.deep : 0;
+  return { cut, ridge: ridgeAt(cut ? (GULLY.from + GULLY.to) / 2 : from - DEEP / 2) };
+};
+/** Which way the hill faces, on both sides of the ridge alike. */
+const FACING = new Vector3(SLOPE, 1, 0);
+/** How high a tree stands on the land at a spot, on either side of the ridge. */
+const rooted = (name: string, x: number, z: number, scale: number) => {
+  const { cut, ridge } = stripAt(z);
+  return (x < ridge ? hillAt(x) - cut : hillAt(2 * ridge - x)) - sunk(name, scale, FACING);
+};
 /** Where the slope behind the ridge is level with the top of the gully. */
 const BEHIND = 2 * ridgeAt((GULLY.from + GULLY.to) / 2) - HILL_FOOT - (GULLY.top - hillAt(HILL_FOOT)) / SLOPE;
 
@@ -382,10 +396,8 @@ function layOut(tools: Tools) {
 
   // ---------------------------------------------------------------- the land
   {
-    const DEEP = 2.5;
-    for (let z = -17.5; z > -172; z -= DEEP) {
-      const cut = z <= GULLY.to && z > GULLY.from ? GULLY.deep : 0;
-      const ridge = ridgeAt(cut ? (GULLY.from + GULLY.to) / 2 : z - DEEP / 2);
+    for (let z = STRIPS; z > -172; z -= DEEP) {
+      const { cut, ridge } = stripAt(z);
       const whole = ((ridge - HILL_FOOT) * Math.hypot(1, SLOPE)) / 2;
       // Up from the street, and down again behind the ridge.
       for (const way of [1, -1]) {
@@ -649,7 +661,8 @@ function layOut(tools: Tools) {
       plant(c, -half, half, -0.08, front - 0.18, false);
       if (gap > 5 && z > -169) {
         const tree = c.point(-half - gap * 0.7, 0, -1.4);
-        put("hill-oak-0", { x: tree.x, y: hillAt(tree.x) - 0.35, z: tree.z, turn: roll() * 6, scale: 0.8 + roll() * 0.55 });
+        const [turn, scale] = [roll() * 6, 0.8 + roll() * 0.55];
+        put("hill-oak-0", { x: tree.x, y: rooted("hill-oak-0", tree.x, tree.z, scale), z: tree.z, turn, scale });
         const u = -half - 0.8;
         build("drystone", c.box(u, -0.15, front - 0.7, 1.6, depth, 1.4));
         // Each tread descends 17 cm while the ground rises beneath it.
@@ -664,12 +677,13 @@ function layOut(tools: Tools) {
 
   // ---------------------------------------------------------------- woods between them and over the ridge
   const oak = (x: number, z: number, size: number) => {
-    const spot = { x, y: hillAt(x) - 0.4, z, turn: roll() * 6, scale: size };
+    const name = x * 10 % 2 < 1 ? "hill-oak-0" : "hill-oak-1";
+    const spot = { x, y: rooted(name, x, z, size), z, turn: roll() * 6, scale: size };
     const crowded = solid.some(({ center, half, turn }) => {
       const from = new Vector3(x - center.x, 0, z - center.z).applyQuaternion(turn.clone().invert());
       return center.y + half.y > spot.y + 2 && Math.abs(from.x) < half.x + size * 3 && Math.abs(from.z) < half.z + size * 3;
     });
-    if (!crowded) put(x * 10 % 2 < 1 ? "hill-oak-0" : "hill-oak-1", spot);
+    if (!crowded) put(name, spot);
   };
   for (let i = 0; i < 46; i++) {
     const z = -19 - roll() * 152;
@@ -690,13 +704,15 @@ function layOut(tools: Tools) {
   for (let i = 0; i < 120; i++) {
     const z = -20 - roll() * 150;
     const down = 17 + roll() * 20;
-    put("far-tree", { x: ridgeAt(z) + down, y: hillAt(ridgeAt(z) - down) - 1.2, z, turn: roll() * 6, scale: 1.1 + roll() * 0.7 });
+    const [x, turn, scale] = [ridgeAt(z) + down, roll() * 6, 1.1 + roll() * 0.7];
+    put("far-tree", { x, y: rooted("far-tree", x, z, scale), z, turn, scale });
   }
   // South of the gully the ridge climbs fast. Trees stand on every step of its back.
   for (let i = 0; i < 70; i++) {
     const z = -20 - roll() * 34;
     const back = 9 + roll() * 16;
-    put("far-tree", { x: ridgeAt(z) + back, y: hillAt(ridgeAt(z) - back) - 1.5, z, turn: roll() * 6, scale: 0.9 + roll() * 0.8 });
+    const [x, turn, scale] = [ridgeAt(z) + back, roll() * 6, 0.9 + roll() * 0.8];
+    put("far-tree", { x, y: rooted("far-tree", x, z, scale), z, turn, scale });
   }
   // Shrubs hang where one step of the ridge meets the next.
   for (let i = 0; i < 90; i++) {
@@ -717,7 +733,9 @@ function layOut(tools: Tools) {
   for (let i = 0; i < 70; i++) {
     const [z, back] = [-50 - roll() * 24, 5 + roll() * 16];
     const wayOut = z > GULLY.from + 1 && z < GULLY.to - 1;
-    if (!wayOut) put(i % 4 ? "bush" : "far-tree", { x: ridgeAt(z) + back, y: hillAt(ridgeAt(z) - back) - 1, z, turn: roll() * 6, scale: 1.2 + roll() });
+    if (wayOut) continue;
+    const [name, x, turn, scale] = [i % 4 ? "bush" : "far-tree", ridgeAt(z) + back, roll() * 6, 1.2 + roll()];
+    put(name, { x, y: name === "bush" ? hillAt(ridgeAt(z) - back) - 1 : rooted(name, x, z, scale), z, turn, scale });
   }
   for (let i = 0; i < 22; i++) {
     const [x, z] = [125 + roll() * 58, -62 - roll() * 106];
