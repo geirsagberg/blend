@@ -404,6 +404,18 @@ function layOut() {
       if (to.clone().sub(from).dot(way) > 0.03) place("rail-length", reach(from, to));
     }
   };
+  /** The walk beside bay `i`. On a bend it runs from corner to corner out at its handrail, so that the handrails of the lengths meet. */
+  const walk = (track: RailBay[], i: number) => {
+    const out = 2.15, bay = track[i];
+    const right = ({ at, next }: RailBay) => new Vector3(at.z - next.z, 0, next.x - at.x).normalize();
+    // The line goes all the way round, so there the first bay follows the last.
+    const [before, after] = [-1, 1].map((step) => track[i + step] ?? track.at(step > 0 ? 0 : -1)!);
+    const corner = (joint: Vector3, other: RailBay, meets: Vector3) => {
+      const [a, b] = [right(bay), right(meets.distanceTo(joint) < 0.1 ? other : bay)];
+      return joint.clone().addScaledVector(a.clone().add(b), out / (1 + a.dot(b)));
+    };
+    place("rail-walk", reach(corner(bay.at, before, before.next), corner(bay.next, after, after.at), 6).multiply(new Matrix4().makeTranslation(-out, 0, 0)));
+  };
   /** The bed of the railway along a row of spots 6 m apart, and what holds it up. */
   const layRails = (track: RailBay[]) => {
     const arched = new Set<number>();
@@ -417,7 +429,7 @@ function layOut() {
       const after = track[i + 1] ?? (track[0].at.distanceTo(next) < 0.1 ? track[0] : undefined);
       if (!turnout && after && !after.turnout && !laid[(i + 1) % track.length]) closeJoint(track[i], after);
       if (!turnout) place("rail-bay", m);
-      place("rail-walk", m);
+      walk(track, i);
       if (placeAt(at.x, at.z)?.carries?.(at)) return;
       if (slot % 15 === 4) place("rail-signal", m);
       if (slot % 5) return;

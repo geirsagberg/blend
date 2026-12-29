@@ -680,31 +680,21 @@ export const marketStreet: Place = {
     }
     for (const [i, bay] of mainBays.entries()) {
       const next = mainBays[(i + 1) % mainBays.length];
-      const onBridge = bridgeBay(bay), continues = bridgeBay(next);
-      const joinsBridge = onBridge || continues;
-      // Carry the walk and its guard through the next joint past the bridge.
-      if (!joinsBridge && !bridgeBay(mainBays.at(i - 1)!)) continue;
+      if (!bridgeBay(bay) || !bridgeBay(next)) continue;
       const before = reach(bay.at, bay.next, 6), after = reach(next.at, next.next, 6);
       const forward = bay.next.clone().sub(bay.at).normalize();
-      // The outside edges of two straight bays open up on the curve. Plates and sleeves span the joints.
-      const bridgeJoint = (x: number, y: number) => {
+      // The girders of two straight bays open up on the outside of a curve. Plates and sleeves span the joints.
+      const splice = (surface: string, x: number, y: number, wide: number, high: number) => {
         const a = new Vector3(x, y, -3).applyMatrix4(before), b = new Vector3(x, y, 3).applyMatrix4(after);
         if (b.clone().sub(a).dot(forward) < 0.04) return;
-        return reach(a.addScaledVector(forward, -0.035), b.addScaledVector(forward, 0.035));
+        build(surface, part(surface, 0, 0, 0, wide, high, 1)(reach(a.addScaledVector(forward, -0.035), b.addScaledVector(forward, 0.035))));
       };
-      const splice = (surface: string, x: number, y: number, wide: number, high: number) => {
-        const m = bridgeJoint(x, y);
-        if (m) build(surface, part(surface, 0, 0, 0, wide, high, 1)(m));
-      };
-      splice("tunnel_walk", 1.76, -0.222, 0.81, 0.09);
-      for (const y of [0.41, 0.95]) splice("steel", 2.15, y, 0.08, 0.08);
-      if (!joinsBridge) continue;
-      if (onBridge && continues) for (const y of [0.55, 1]) splice("steel", -1.72, y, 0.07, 0.07);
+      for (const y of [0.55, 1]) splice("steel", -1.72, y, 0.07, 0.07);
       for (const side of [-1, 1]) {
-        const rail = bridgeJoint(side * 0.75, 0);
-        if (rail) place("rail-length", rail);
-        splice("steel", side * 1.1, -0.59, 0.24, 0.14);
-        splice("steel", side * 1.1, -1.72, 0.22, 0.16);
+        splice("night", side * 1.62, -1, 0.05, 1.75);
+        splice("steel", side * 1.62, -0.1, 0.4, 0.09);
+        splice("steel", side * 1.62, -1.9, 0.44, 0.09);
+        for (const y of [-0.2, -1.78]) splice("steel", side * 1.68, y, 0.14, 0.16);
       }
     }
     for (const along of [178, 181.7]) {

@@ -93,7 +93,13 @@ def truss(part, x, s):
         # A rolled beam: two flanges and the web between them.
         a, b, t = wide / 2, 0.025, 0.05
         shape = [(-a, z0), (a, z0), (a, z0 + t), (b, z0 + t), (b, z1 - t), (a, z1 - t), (a, z1), (-a, z1), (-a, z1 - t), (-b, z1 - t), (-b, z0 + t), (-a, z0 + t)]
-        part.add([(x + u, y, z) for y in (-3.01, 3.01) for u, z in shape], [(i, (i + 1) % 12, 12 + (i + 1) % 12, 12 + i)[::-1] for i in range(12)], "steel")
+        faces = [(i, (i + 1) % 12, 12 + (i + 1) % 12, 12 + i)[::-1] for i in range(12)]
+        part.add([(x + u, y, z) for y in (-3.01, 3.01) for u, z in shape], faces, "steel")
+        # On the outside of a bend the beams part. A slightly smaller end reaches on into the gap, and into the next beam on the straight.
+        a, b, t, z0, z1 = a - 0.004, b - 0.004, t - 0.008, z0 + 0.004, z1 - 0.004
+        shape = [(-a, z0), (a, z0), (a, z0 + t), (b, z0 + t), (b, z1 - t), (a, z1 - t), (a, z1), (-a, z1), (-a, z1 - t), (-b, z1 - t), (-b, z0 + t), (-a, z0 + t)]
+        for end in (-1, 1):
+            part.add([(x + u, end * y, z) for y in (2.9, 3.26)[::end] for u, z in shape], faces, "steel")
     for y0, z0, y1, z1 in ((-3, -1.6, 0, -0.74), (0, -0.74, 3, -1.6)):
         part.beam((x, y0, z0), (x, y1, z1), 0.15, "steel")
     part.box((x, 0, -1.17), (0.12, 0.12, 0.9), "steel")
@@ -176,6 +182,9 @@ def rail_walk():
     """A cantilevered service walk with a covered cable trough at the toe."""
     part = Part("rail_walk")
     part.box((1.76, 0, -0.23), (0.83, 6.04, 0.09), "tunnel_walk")
+    # On a bend the deck parts on one side of each joint, and these show there. On the straight they lie inside the next length's deck.
+    for s in (-1, 1):
+        part.box((1.76, s * 3.11, -0.235), (0.81, 0.22, 0.07), "tunnel_walk")
     part.box((2.11, 0, -0.105), (0.16, 6.04, 0.17), "steel")
     part.box((2.11, 0, -0.015), (0.19, 5.98, 0.03), "steel")
     for y in (-3, -1, 1):
@@ -280,6 +289,10 @@ def floor(part):
     ballast(part, (-half * 1.12, bed()), (half * 1.12, bed()))
     slab(part, (2.85, 0, 0.1), (1.34, RING + 0.02, 0.9), "tunnel_walk", 0.035)
     slab(part, (2.25, 0, 0.53), (0.24, RING + 0.02, 0.1), "tunnel_block", 0.03)
+    # On a bend the walk parts on the outside, as the rings do.
+    for s in (-1, 1):
+        part.box((2.85, s * (half + 0.07), 0.095), (1.3, 0.34, 0.87), "tunnel_walk")
+        part.box((2.25, s * (half + 0.07), 0.52), (0.21, 0.34, 0.07), "tunnel_block")
 
 
 def along_walls(part, rail=True):
