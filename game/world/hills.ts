@@ -3,7 +3,7 @@
 import { MathUtils, Matrix4, Quaternion, Vector3 } from "three";
 import type { Tools } from "./city";
 import { type Box, GROUND, QUAY, WATER, fromBranch, shapedLand, tunnelUnder } from "./level";
-import { type Spot, lower, matrixAt, noise, random } from "./place";
+import { type Spot, lower, matrixAt, noise, random, sunk } from "./place";
 import { PLACES, placeAt } from "../places";
 import type { Place } from "../places/place";
 import { type Terrace, earthAtDoor, laySteps, planSteps, spotsAlong } from "./hill-steps";
@@ -112,13 +112,26 @@ const HAMLETS = [
   [-1, 262, 74, 5], [1, 246, 30, 4], [1, 128, 160, 5], [1, 46, 190, 6], [1, -62, 150, 5], [1, -150, 192, 4], [1, -236, 158, 6], [1, -300, 196, 5], [1, -388, 158, 5], [1, -468, 190, 3],
 ];
 
+/** Whether a spot on the map lies over a box that stands upright. */
+const isOver = ({ center, half, turn }: Box, x: number, z: number) => {
+  const from = new Vector3(x - center.x, 0, z - center.z).applyQuaternion(turn.clone().invert());
+  return Math.abs(from.x) < half.x && Math.abs(from.z) < half.z;
+};
+
 /** Lays out what is on the hills, and makes them solid. `landAt` is the land as it is drawn, in triangles, so that every tree meets it. */
-export function layOutHills({ build, trim, put, solid }: Tools, landAt: (x: number, z: number) => number) {
+export function layOutHills({ build, trim, put, solid }: Tools, landAt: (x: number, z: number, facing?: Vector3) => number) {
   const roll = random(1893);
   /** Where something stands already: a spot and the room it needs. */
   const taken: [number, number, number][] = PLACES.flatMap(({ outside }) => outside ?? []);
   const isFree = (x: number, z: number, room: number) => taken.every(([tx, tz, r]) => Math.hypot(tx - x, tz - z) > r + room);
   const wild = (x: number, z: number, room = 4) => !placeAt(x, z, room, room) && fromBranch(x, z) > room + 7;
+
+  const facing = new Vector3(0, 1, 0);
+  /** How high a tree stands on the land at a spot. */
+  const rooted = (name: string, x: number, z: number, scale: number) => {
+    const drawn = landAt(x, z, facing);
+    return Number.isNaN(drawn) ? groundAt(x, z) - 0.5 : drawn - sunk(name, scale, facing);
+  };
 
   /** The line that keeps to one height along a hill, or climbs from `y0` to `y1`, evened out over the gullies. */
   const trace = (side: number, z0: number, z1: number, y0: number, y1 = y0) => {
@@ -142,6 +155,7 @@ export function layOutHills({ build, trim, put, solid }: Tools, landAt: (x: numb
   });
   /** A row of boxes along a line. `over` and `off` move them up and towards the valley. */
   const along = (line: Vector3[], surface: string, wide: number, high: number, over = 0, off = 0, onlyDrawn = false) => {
+    const laid: Box[] = [];
     line.slice(1).forEach((b, i) => {
       const a = line[i];
       const way = b.clone().sub(a);
@@ -150,7 +164,9 @@ export function layOutHills({ build, trim, put, solid }: Tools, landAt: (x: numb
       const turn = new Quaternion().setFromRotationMatrix(new Matrix4().lookAt(b, a, new Vector3(0, 1, 0)));
       const box: Box = { center: middle.add(new Vector3(-Math.sign(a.x) * off, over - high / 2, 0)), half: new Vector3(wide / 2, high / 2, way.length() / 2 + (onlyDrawn ? 0.22 : 0.25)), turn, surface };
       (onlyDrawn ? trim : build)(surface, box);
+      laid.push(box);
     });
+    return laid;
   };
   const line = (points: Vector3[], room: number) => points.forEach(({ x, z }) => taken.push([x, z, room]));
   /** A garden behind a wall, along the hill. */
@@ -165,7 +181,7 @@ export function layOutHills({ build, trim, put, solid }: Tools, landAt: (x: numb
         else runs.push([]);
       }
       for (const wall of runs) if (wall.length > 2) {
-        along(wall, "drystone", 5.4, 8, high, 1);
+        const beds = along(wall, "drystone", 5.4, 8, high, 1);
         along(wall, "soil", 4.84, 0.14, high + 0.055, 0.74, true);
         along(wall, "limestone", 0.5, 0.35, high + 0.3, 3.54, true);
         line(wall, 3.4);
@@ -177,7 +193,12 @@ export function layOutHills({ build, trim, put, solid }: Tools, landAt: (x: numb
           if (roll() < 0.62) plant("hill-scrub", { x: x - side * 1.4, y: top - 0.5, z: z + roll() * 2, turn: roll() * 6, scale: 0.42 + roll() * 0.25 });
           if (roll() < 0.4) plant("hill-scrub", { x: x - side * 2.65, y: top - 0.21, z: z + roll() * 3, turn: roll() * 6, scale: 0.26 + roll() * 0.16 });
           if (roll() < 0.6) plant("hill-scrub", { x: foot, y: groundAt(foot, z) - 0.3, z: z + roll() * 3, turn: roll() * 6, scale: 0.35 + roll() * 0.3 });
-          if (roll() < 0.34) plant("hill-oak-1", { x: x + side * 0.6, y: top - 0.4, z, turn: roll() * 6, scale: 0.42 + roll() * 0.18 });
+          if (roll() < 0.34) {
+            const [at, turn, scale] = [x + side * 0.6, roll() * 6, 0.42 + roll() * 0.18];
+            // Where the wall leaves a gap, or the hill spills over it, the tree stands on the land.
+            const land = rooted("hill-oak-1", at, z, scale);
+            plant("hill-oak-1", { x: at, y: beds.some((bed) => isOver(bed, at, z)) ? Math.max(top, land) : land, z, turn, scale });
+          }
         }
       }
     }
@@ -189,7 +210,11 @@ export function layOutHills({ build, trim, put, solid }: Tools, landAt: (x: numb
     along(road, "drystone", 5.6, 9, 0.5, 0.9);
     along(road, "gravel", 4.6, 0.3, 0.62, 0.8, true);
     along(road, "drystone", 0.45, 1, 1.35, 3.5);
-    for (const { x, z } of road) if (wild(x, z, 14) && roll() < 0.95) put(roll() < 0.45 ? "hill-oak-0" : "hill-scrub", { x: x - side * (4.8 + roll() * 2), y: groundAt(x - side * 5.4, z) - 0.6, z: z + roll() * 4, turn: roll() * 6, scale: 0.5 + roll() * 0.4 });
+    for (const { x, z } of road) if (wild(x, z, 14) && roll() < 0.95) {
+      const name = roll() < 0.45 ? "hill-oak-0" : "hill-scrub";
+      const spot = { x: x - side * (4.8 + roll() * 2), z: z + roll() * 4, turn: roll() * 6, scale: 0.5 + roll() * 0.4 };
+      put(name, { ...spot, y: name === "hill-scrub" ? groundAt(x - side * 5.4, z) - 0.6 : rooted(name, spot.x, spot.z, spot.scale) });
+    }
     line(road, 5);
   }
 
@@ -247,11 +272,13 @@ export function layOutHills({ build, trim, put, solid }: Tools, landAt: (x: numb
       const luck = roll();
       if (luck < 0.42) for (let i = 0; i < 1 + luck * 7; i++) {
         const [tx, tz] = near(beside + i * 1.7, 1 - i * 2.6);
-        put("hill-cypress", { x: tx, y: groundAt(tx, tz) - 0.6, z: tz, turn: roll() * 6, scale: 0.75 + roll() * 0.45 });
+        const [turn, scale] = [roll() * 6, 0.75 + roll() * 0.45];
+        put("hill-cypress", { x: tx, y: rooted("hill-cypress", tx, tz, scale), z: tz, turn, scale });
         taken.push([tx, tz, 2]);
       } else if (luck < 0.54) {
         const [tx, tz] = near(beside, 0);
-        put("hill-blossom", { x: tx, y: groundAt(tx, tz) - 0.5, z: tz, turn: roll() * 6, scale: 0.8 + roll() * 0.3 });
+        const [turn, scale] = [roll() * 6, 0.8 + roll() * 0.3];
+        put("hill-blossom", { x: tx, y: rooted("hill-blossom", tx, tz, scale), z: tz, turn, scale });
         taken.push([tx, tz, 4]);
       }
     }

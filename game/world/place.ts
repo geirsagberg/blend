@@ -41,6 +41,10 @@ export const [ESTUARY, CITRUS, TRAIN, SOOT, THREE, TWELVE, SEVEN, DANGER, RUNOFF
 
 export type Spot = { x: number; y: number; z: number; turn?: number; scale?: number };
 const UP = new Vector3(0, 1, 0);
+/** How far out the roots of a tree meet level ground, in a model at its own size. The trees on the hills have a wide flare, as `roots` in `models/hills.py` draws it. */
+const rootsOf = (name: string) => (name.startsWith("hill-") ? 1.3 : 0.17);
+/** How deep a tree stands in the ground, so that its roots also reach it on the downhill side. `normal` is the way the ground faces. */
+export const sunk = (name: string, scale: number, { x, y, z }: Vector3) => rootsOf(name) * scale * Math.min(1.35, Math.hypot(x, z) / y);
 export const matrixAt = ({ x, y, z, turn = 0, scale = 1 }: Spot) => new Matrix4().compose(new Vector3(x, y, z), new Quaternion().setFromAxisAngle(UP, turn), new Vector3(scale, scale, scale));
 
 /** A box given by its top surface: center x, top y, center z, then width, height and depth. */
