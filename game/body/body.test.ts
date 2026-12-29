@@ -308,6 +308,41 @@ test.each(["swing", "orchard line"])("the line leaves Pom’s guide clear of the
   if (!run) expect(returning).toBeGreaterThan(10);
 });
 
+test("around a bend the drawn line has no gap from Pom to the hook, and both arms stay within reach with bent elbows", async () => {
+  const model = await playerModel();
+  const arms = model.arms.children.map((arm) => ["upper", "forearm", "hand"].map((name) => arm.getObjectByName(name)!));
+  expect(arms.length).toBe(2);
+  const cable = model.line[0] as THREE.InstancedMesh;
+  const [eye, armsEye, head] = [new THREE.PerspectiveCamera(), new THREE.PerspectiveCamera(), new Head()];
+  const p = createPlayer(v3(-37, 0, -119));
+  p.grounded = false;
+  const segment = new THREE.Matrix4();
+  let most = 0;
+  while (p.time < 2.5) {
+    step(p, { move: { x: 0, y: 1 }, yaw: 0, pitch: 0.3, jump: false, hook: true });
+    head.step(p, STEP);
+    eye.position.copy(head.position);
+    eye.rotation.set(p.pitch, p.yaw, head.roll, "YXZ");
+    eye.fov = head.fov;
+    eye.updateMatrixWorld();
+    model.update(p, head, p.events, eye, armsEye, STEP, null);
+    if (!p.rope?.bends.length || p.rope.age < p.rope.arrives) continue;
+    most = Math.max(most, p.rope.bends.length);
+    for (const arm of arms) {
+      const [shoulder, elbow, wrist] = arm.map((bone) => bone.getWorldPosition(v3(0, 0, 0)));
+      expect(wrist.distanceTo(shoulder)).toBeLessThan(0.55);
+      expect(elbow.clone().sub(shoulder).angleTo(wrist.clone().sub(elbow))).toBeGreaterThan(0.1);
+    }
+    const pieces = Array.from({ length: cable.count }, (_, i) => {
+      cable.getMatrixAt(i, segment);
+      return [v3(0, -0.5, 0).applyMatrix4(segment), v3(0, 0.5, 0).applyMatrix4(segment)];
+    });
+    for (let i = 1; i < pieces.length; i++) expect(pieces[i][0].distanceTo(pieces[i - 1][1])).toBeLessThan(0.001);
+    for (const spot of [...p.rope.bends.map(({ point }) => point), p.rope.point]) expect(Math.min(...pieces.map(([, end]) => end.distanceTo(spot)))).toBeLessThan(0.001);
+  }
+  expect(most).toBeGreaterThan(2);
+});
+
 test("Pim climbs with hands in front of the wall, and Pom turns smoothly to the throw", async () => {
   const model = await playerModel();
   const eye = new THREE.PerspectiveCamera();

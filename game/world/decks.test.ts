@@ -35,13 +35,23 @@ function swing(start: Vector3, yaw: number, speed = 0) {
 test("Pom finds a hold under every deck on arches from both long sides and from below, and Pim swings far on it", () => {
   for (const deck of arched) {
     const swings = ([dx, y, dz]: number[]) => {
-      const { clear, caught, taut, travel } = swing(new Vector3(deck.x + dx, y, deck.z + dz), Math.abs(dx) > 9 ? Math.atan2(dx, 0) : 0);
+      const { clear, caught, taut, travel } = swing(new Vector3(deck.x + dx, y, deck.z + dz), Math.abs(dx) > 9 ? Math.atan2(dx, 0) : Math.PI);
       expect(clear, `${[deck.x, deck.z]} starts clear at ${[dx, y, dz]}`).toBe(true);
       return !!caught && under(deck, caught) && taut && travel > 10;
     };
     expect([[-24, 3, 3], [24, 3, 3]].map(swings), `${[deck.x, deck.z]} from the sides`).toEqual([true, true]);
-    // Roofs reach up to different heights under the decks, so Pim comes from under the lower arches or from between the floors.
-    expect([[3, 0, -1], [3, 3, -1]].some(swings), `${[deck.x, deck.z]} from below`).toBe(true);
+    // From under the lower arches, where no brace bends the line.
+    expect(swings([-3, 0, -6]), `${[deck.x, deck.z]} from below`).toBe(true);
+  }
+});
+
+test("from the middle of the lower arches Pom still finds a hold under every deck, though the line can bend around an arch and end the swing sooner", () => {
+  for (const deck of arched) {
+    const reached = [0, 3].map((y) => {
+      const { clear, caught, taut, travel } = swing(new Vector3(deck.x + 3, y, deck.z - 1), 0);
+      return clear && !!caught && under(deck, caught) && taut ? travel : 0;
+    });
+    expect(Math.max(...reached), `${[deck.x, deck.z]}`).toBeGreaterThan(6);
   }
 });
 

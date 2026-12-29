@@ -5,7 +5,7 @@ import { props } from "../world/houses";
 import { FIRST_CAR, HILL, near, solids } from "../world/solids";
 import { createBot } from "./bot";
 import { Head } from "./camera";
-import { type Event, FEEL, type Input, type Player, STEP, createPlayer, step } from "./player";
+import { EYE, type Event, FEEL, type Input, type Player, STEP, createPlayer, step } from "./player";
 import { overlap } from "./overlap";
 import { raycast } from "./solid";
 
@@ -151,6 +151,65 @@ test("the line turns a fall into forward speed and never stretches", () => {
   expect(p.rope).not.toBeNull();
   expect(-p.velocity.z).toBeGreaterThan(20);
   expect(longest).toBeLessThan(0.05);
+});
+
+test("holding C lets out line at the rate that Space reels it in, and widens the swing", () => {
+  const swing = (keys: Partial<Input>) => {
+    const p = airborne(0, 30, -109, new Vector3(0, -14, -10));
+    play(p, 0.8, press({ hook: true, move: forward }));
+    const from = p.rope!.length;
+    play(p, 1.5, press({ hook: true, move: forward, ...keys }));
+    return { longer: p.rope!.length - from, far: -109 - p.position.z };
+  };
+  const [plain, out, both] = [swing({}), swing({ crouch: true }), swing({ crouch: true, jump: true })];
+  expect(out.longer).toBeCloseTo(FEEL.reelIn * 1.5, 1);
+  expect(out.far).toBeGreaterThan(plain.far + 5);
+  // Both at once do nothing.
+  expect(both).toEqual(plain);
+  // Nor does C on the orchard line, from the catch on.
+  const [without, along] = [false, true].map((crouch) => {
+    const at = orchardLine.ride.at(30, new Vector3());
+    const p = airborne(at.x, at.y - 9, at.z);
+    play(p, 2, (p) => press({ hook: true, crouch: crouch && !!p.rope }));
+    expect(p.rope!.run).not.toBeNull();
+    return p.position;
+  });
+  expect(along).toEqual(without);
+});
+
+test("Pim never moves outward faster than the line pays out while they hold C, and swings on faster instead", () => {
+  const p = airborne(0, 30, -109, new Vector3(0, -14, -10));
+  play(p, 0.8, press({ hook: true, move: forward }));
+  expect(p.rope!.taut).toBe(true);
+  const out = () => p.position.clone().setY(p.position.y + EYE).sub(p.rope!.point).normalize();
+  // Straight out at 20 m/s, and 5 m/s along the swing.
+  const { y, z } = out();
+  p.velocity.copy(out()).multiplyScalar(20).add(new Vector3(0, z, -y).setLength(5));
+  play(p, STEP, press({ hook: true, crouch: true }));
+  let fastest = p.velocity.dot(out());
+  const along = Math.sqrt(p.velocity.lengthSq() - fastest ** 2);
+  play(p, 0.5, press({ hook: true, crouch: true }), () => {
+    fastest = Math.max(fastest, p.velocity.dot(out()));
+    return false;
+  });
+  expect(fastest).toBeLessThan(FEEL.reelIn + 0.01);
+  expect(along).toBeGreaterThan(7);
+});
+
+test("a fast throw at a beam ahead goes taut without a jerk, on a line that stays straight", () => {
+  const p = airborne(24.8, -2.5, -221, new Vector3(-1, 5.5, -18));
+  let [before, lost, taut, bends] = [p.velocity.length(), 0, 0, 0];
+  play(p, 2, press({ hook: true, move: forward }), (p) => {
+    if (p.events.some(({ kind }) => kind === "taut")) lost = Math.max(lost, before - p.velocity.length());
+    if (p.rope?.taut) taut++;
+    bends = Math.max(bends, p.rope?.bends.length ?? 0);
+    before = p.velocity.length();
+    return false;
+  });
+  expect(taut).toBeGreaterThan(60);
+  expect(lost).toBeLessThan(1);
+  // Nothing is in the way.
+  expect(bends).toBe(0);
 });
 
 test("holding the hook early waits for the beam that gives a real arc", () => {

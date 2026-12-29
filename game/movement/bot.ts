@@ -12,7 +12,7 @@ const WAY = [[0, 2], [5, -2], [8.4, -3.2], [10, -6], [10.6, -9], [11.3, -12.5], 
 const JUMPS = [[4.6, 3.7], [-77.2, -78.6], [-103.3, -104.5]];
 
 export function createBot() {
-  const input: Input = { move: { x: 0, y: 1 }, yaw: 0, pitch: -0.05, jump: false, hook: false };
+  const input: Input = { move: { x: 0, y: 1 }, yaw: 0, pitch: -0.05, jump: false, hook: false, crouch: false };
   let boarded = 0;
   let yawSpeed = 0;
   let pitchSpeed = 0;

@@ -3,6 +3,7 @@ import * as THREE from "three";
 import type { Head } from "../movement/camera";
 import { HAND_HEIGHT, ladderStance, rungStep } from "../movement/ladder";
 import { type Player, lookDirection } from "../movement/player";
+import { leadsTo } from "../movement/wrap";
 import { obstacleAhead } from "../movement/solid";
 import { paint, repaint, shared } from "../look/paint";
 import { ladders, rungAt } from "../world/ladders";
@@ -74,7 +75,7 @@ export async function createBody() {
   cable.frustumCulled = false;
   for (const part of [cable, hook]) part.traverse((node) => node.layers.set(1));
 
-  let line: { point: THREE.Vector3; arrives: number; age: number; taut: number; gone: number } | null = null;
+  let line: { point: THREE.Vector3; bends: THREE.Vector3[]; arrives: number; age: number; taut: number; gone: number } | null = null;
   let sinceLanding = 9;
   let impact = 0;
   let still = 0;
@@ -89,7 +90,7 @@ export async function createBody() {
     const falling = p.velocity.y;
     for (const event of events) {
       if (event.kind === "land") [sinceLanding, impact] = [0, event.impact];
-      if (event.kind === "hook") line = { point: event.point.clone(), arrives: event.arrives, age: 0, taut: 0, gone: 0 };
+      if (event.kind === "hook") line = { point: event.point.clone(), bends: [], arrives: event.arrives, age: 0, taut: 0, gone: 0 };
       if (event.kind === "pylon") knock = 0;
       if (event.kind === "respawn") line = null;
     }
@@ -198,7 +199,7 @@ export async function createBody() {
       const contact = edge.clone().addScaledVector(across, -0.2);
       shared.uPalm.value.set(contact.x, contact.y, contact.z, hold);
     } else if (p.rope && line) {
-      const to = eye.worldToLocal(p.rope.point.clone()).normalize();
+      const to = eye.worldToLocal(leadsTo(p.rope).clone()).normalize();
       const pull = to.clone().applyQuaternion(chest.clone().invert());
       const casting = 1 - smoothstep(line.age, 0.08, 0.41);
       const shoulder = shoulders.right;
@@ -266,8 +267,11 @@ export async function createBody() {
     left.solve(shoulders.left, chest, shake, dt);
 
     // ---------------------------------------------------------------- Pom
-    if (line && p.rope) line.point.copy(p.rope.point);
-    pom.guide(line ? toArms(line.point) : null, dt);
+    if (line && p.rope) {
+      line.point.copy(p.rope.point);
+      line.bends = p.rope.bends.map(({ point }) => point);
+    }
+    pom.guide(line ? toArms(line.bends.at(-1) ?? line.point) : null, dt);
     arms.updateMatrixWorld(true);
     const at = right.rig.find("pom").getWorldPosition(new THREE.Vector3());
     shared.uPom.value.copy(at);
@@ -324,28 +328,47 @@ export async function createBody() {
     const start = eye.localToWorld(v3(throat.x / lens, throat.y / lens, throat.z));
     const out = smoothstep(line.age, 0, line.arrives) * (1 - smoothstep(line.gone, 0, 0.18));
     const loose = (1 - smoothstep(line.taut, 0, 0.1)) * (p.rope ? 1 : 0.6);
-    const tip = start.clone().lerp(line.point, out);
+    // From the hand past the bends to the hook, and how far along that each of them is.
+    const course = [start, ...line.bends.toReversed(), line.point];
+    const reach = [0];
+    for (let i = 1; i < course.length; i++) reach.push(reach[i - 1] + course[i].distanceTo(course[i - 1]));
+    const bent = line.bends.length > 0;
+    const whole = reach.at(-1)!;
+    const onCourse = (s: number) => {
+      const i = Math.max(1, reach.findIndex((far) => far >= s * whole));
+      return course[i - 1].clone().lerp(course[i], (s * whole - reach[i - 1]) / Math.max(1e-6, reach[i] - reach[i - 1]));
+    };
+    const tip = bent ? onCourse(Math.min(out, 1 - 1e-9)) : start.clone().lerp(line.point, out);
     const along = tip.clone().sub(start);
     const span = along.length();
     // Any side will do, even when the line hangs straight down.
     const across = along.clone().cross(v3(0.13, 1, 0.31)).normalize();
     const lift = across.clone().cross(along).normalize();
     const piece = (s: number) => {
+      if (bent) return onCourse(Math.min(s * out, 1 - 1e-9));
       const wave = Math.sin(s * Math.PI) * smoothstep(span * s, 0.04, 0.45);
       const swell = wave * (1 - s * 0.6) * loose * span * 0.035;
       const thrum = wave * Math.exp(-line!.taut * 7) * (line!.taut > 0 ? 0.12 : 0) * Math.sin(time * 130);
       return start.clone().lerp(tip, s).addScaledVector(across, Math.sin(s * 9 - time * 60) * swell + thrum).addScaledVector(lift, Math.cos(s * 7 - time * 55) * swell);
     };
+    const stops = Array.from({ length: PIECES + 1 }, (_, i) => (i / PIECES) ** 2);
+    // A piece ends at every bend, so that none cuts the corner.
+    const corners = reach.slice(1, -1).map((far) => far / whole / out).filter((s) => s < 1);
+    for (const s of corners) {
+      const free = stops.slice(1, -1).filter((stop) => !corners.includes(stop));
+      stops[stops.indexOf(free.reduce((a, b) => (Math.abs(b - s) < Math.abs(a - s) ? b : a)))] = s;
+    }
+    stops.sort((a, b) => a - b);
     for (let i = 0; i < PIECES; i++) {
       // Shorter pieces near the hand, and never thinner than a drawn line.
-      const [a, b] = [piece((i / PIECES) ** 2), piece(((i + 1) / PIECES) ** 2)];
+      const [a, b] = [piece(stops[i]), piece(stops[i + 1])];
       const width = Math.max(0.0045, a.distanceTo(eye.position) * 0.0013);
       const turn = new THREE.Quaternion().setFromUnitVectors(v3(0, 1, 0), b.clone().sub(a).normalize());
       cable.setMatrixAt(i, new THREE.Matrix4().compose(a.clone().add(b).multiplyScalar(0.5), turn, v3(width, a.distanceTo(b), width)));
     }
     cable.instanceMatrix.needsUpdate = true;
     hook.position.copy(tip);
-    hook.quaternion.setFromUnitVectors(v3(0, 0, -1), line.point.clone().sub(start).normalize());
+    hook.quaternion.setFromUnitVectors(v3(0, 0, -1), line.point.clone().sub(line.bends[0] ?? start).normalize());
     hook.scale.setScalar(clamp(tip.distanceTo(eye.position) * 0.11, 0.7, 3));
   }
 

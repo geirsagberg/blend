@@ -9,6 +9,7 @@ import { movers, onMover } from "../world/movers";
 import type { Chimney } from "../world/rings";
 import { HILL, moveSolids, near, pushesAside, solids, velocityOn } from "../world/solids";
 import { overlap } from "./overlap";
+import { type Wrapped, bend, heldBy, leadsTo } from "./wrap";
 import { STAIRS, raycast } from "./solid";
 
 export const STEP = 1 / 120;
@@ -72,8 +73,8 @@ export const FEEL = {
   lineSettle: 7,
 };
 
-/** `yaw` and `pitch` are where the player looks, in radians. `move` is strafe (x) and forward (y). */
-export type Input = { move: { x: number; y: number }; yaw: number; pitch: number; jump: boolean; hook: boolean };
+/** `yaw` and `pitch` are where the player looks, in radians. `move` is strafe (x) and forward (y). On the line, `jump` reels in and `crouch` lets out. */
+export type Input = { move: { x: number; y: number }; yaw: number; pitch: number; jump: boolean; hook: boolean; crouch?: boolean };
 export type Event =
   /** The feet went up or down an edge at once. The eyes follow more slowly. */
   | { kind: "curb"; rise: number }
@@ -92,8 +93,8 @@ export type Event =
 
 /** On a climb the hands take the edge at `grip`, `entry` is how fast Pim came, forward and up, `along` is the way the ledge runs, and `back` is how far something solid holds the body off its way. */
 type Vault = { grip: number; along: Vector3; back: Vector3; entry: { ahead: number; up: number }; time: number; length: number; from: Vector3; direction: Vector3; distance: number; edge: number; rise: number; over: boolean; speed: number; car: number };
-/** `arrives` is when the hook, thrown at age 0, bites the beam. */
-type Rope = { point: Vector3; beam: number; length: number; target: number; taut: boolean; age: number; arrives: number; run: Run | null; float: Hung | null; mover: Carried | null; chimney: Chimney | null };
+/** `arrives` is when the hook, thrown at age 0, bites the beam. `clear` is the `target` of the line without bends. */
+type Rope = { point: Vector3; beam: number; length: number; target: number; taut: boolean; age: number; arrives: number; run: Run | null; float: Hung | null; mover: Carried | null; chimney: Chimney | null; clear: number } & Wrapped;
 /** Running along the orchard line: how far along it the hook is, which way it goes, and how fast. */
 type Run = { along: number; way: number; speed: number };
 /** Hanging from something that floats: which one, where on it, how fast that spot moves, and how hard Pim pulls, in times their weight. */
@@ -204,7 +205,9 @@ export function step(p: Player, input: Input) {
   else if (p.climb) stepLadder(p, input, jumpPressed);
   else if (!p.rope && takeHold(p, wish)) stepLadder(p, input, false);
   else {
-    if (p.rope) swing(p, input.jump);
+    // The orchard line has no length to change.
+    const crouch = !!input.crouch && !!p.rope && !p.rope.run, pays = crouch && !input.jump && p.rope!.length < FEEL.ropeReach;
+    if (p.rope) swing(p, input.jump && !crouch, pays);
     else if (p.grounded) run(p);
     else fly(p);
     if (!p.grounded && !p.rope?.run) drag(p);
@@ -217,8 +220,9 @@ export function step(p: Player, input: Input) {
         p.position.addScaledVector(p.velocity, STEP / steps);
         if (carried) p.position.addScaledVector(p.ground, -STEP / steps);
         if (i === steps && p.rope?.run) runLine(p, p.rope, p.rope.run, input.move.y);
-        else if (i === steps && p.rope) holdRope(p, p.rope);
+        else if (i === steps && p.rope) holdRope(p, p.rope, pays ? FEEL.reelIn : 0);
         collide(p, STEP / steps);
+        if (i === steps && p.rope && !p.rope.run) bendLine(p, p.rope);
       }
       // On the ground a vault takes the jump key. In the air Pim grabs what they reach.
       if (!p.rope && (input.jump || p.sinceGround > FEEL.coyote)) startVault(p);
@@ -452,7 +456,8 @@ function floatOn(p: Player) {
 function catchBeam(p: Player, target: Target) {
   const hand = scratch.copy(p.position).addScaledVector(UP, EYE);
   const length = hand.distanceTo(target.point);
-  p.rope = { point: target.point.clone(), beam: target.beam, length, target: lineFor(target, length), taut: false, age: 0, arrives: castTime(length), run: null, float: null, mover: null, chimney: target.chimney ?? null };
+  const clear = lineFor(target, length);
+  p.rope = { point: target.point.clone(), beam: target.beam, length, target: clear, clear, taut: false, age: 0, arrives: castTime(length), run: null, float: null, mover: null, chimney: target.chimney ?? null, bends: [], laid: 0, hand: hand.clone(), held: heldBy(target.point) };
   if (target.float !== undefined) p.rope.float = { index: target.float, grip: target.grip!, drift: new Vector3(), pull: new Vector3() };
   if (target.mover !== undefined) p.rope.mover = { index: target.mover, grip: target.grip!, drift: new Vector3() };
   if (target.along !== undefined) {
@@ -523,7 +528,9 @@ function runLine(p: Player, rope: Rope, run: Run, push: number) {
   if (landing || left < 3 || (rope.age > 1 && rope.length > 7)) letGo(p);
 }
 
-function swing(p: Player, reel: boolean) {
+/** Past a bend, enough line stays free to swing clear of the edge. */
+const shortest = ({ laid }: Rope) => Math.max(FEEL.ropeMin, laid && laid + 2);
+function swing(p: Player, reel: boolean, pays: boolean) {
   const rope = p.rope!;
   rope.age += STEP;
   p.sinceGround += STEP;
@@ -536,23 +543,33 @@ function swing(p: Player, reel: boolean) {
   if (chimney && !steers && rope.age > rope.arrives) passBeside(p.velocity, p.position, rope.point, chimney, STEP);
   const from = rope.length;
   if (rope.age < rope.arrives) rope.length = scratch.copy(p.position).addScaledVector(UP, EYE).distanceTo(rope.point);
-  else if (rope.length > rope.target) rope.length = Math.max(rope.target, rope.length - FEEL.takeUp * STEP);
-  if (reel && rope.age > rope.arrives) rope.length = Math.max(FEEL.ropeMin, rope.length - FEEL.reelIn * STEP);
+  else if (pays) {
+    rope.length = Math.min(FEEL.ropeReach, rope.length + FEEL.reelIn * STEP);
+    // Pom doesn't reel in again what Pim let out.
+    rope.target = Math.max(rope.target, rope.length);
+    rope.clear = Math.max(rope.clear, rope.length);
+  } else if (rope.length > rope.target) rope.length = Math.max(rope.target, rope.length - FEEL.takeUp * STEP);
+  if (reel && rope.age > rope.arrives) rope.length = Math.max(shortest(rope), rope.length - FEEL.reelIn * STEP);
+  if (rope.laid) rope.length = Math.max(rope.length, shortest(rope));
+  // Pim who reels in wants the line short.
+  if (reel) rope.target = Math.min(rope.target, rope.length);
   if (rope.taut && rope.length < from) p.velocity.multiplyScalar(Math.min(1.01, 1 + (from / rope.length - 1) * 0.25));
 }
 
 /** How many meters a line to something that travels may stretch before Pom lets go. */
 const SNAG = 0.5;
-/** A line only pulls. It never pushes, and it removes only the speed that would stretch it. */
-function holdRope(p: Player, rope: Rope) {
+/** A line only pulls. It never pushes, and it removes only the speed that would stretch it faster than it `pays` out, in meters per second. */
+function holdRope(p: Player, rope: Rope, pays: number) {
   if (rope.age < rope.arrives) return;
-  const out = normal.copy(p.position).addScaledVector(UP, EYE).sub(rope.point);
+  const out = normal.copy(p.position).addScaledVector(UP, EYE).sub(leadsTo(rope));
+  // What is free to swing, from the last bend to the hand.
+  let free = rope.length - rope.laid;
   const distance = out.length();
   rope.float?.pull.set(0, 0, 0);
-  if (distance < rope.length) {
-    // Something that travels can come closer. Pom takes in the line as it does, so that it never hangs slack and then snaps tight.
-    if (rope.mover) rope.length = Math.max(FEEL.ropeMin, distance);
-    if (rope.taut && distance < rope.length - 0.6) rope.taut = false;
+  if (distance < free) {
+    // Pom takes in a loose line as Pim comes closer, so that it never hangs slack and then snaps tight. What travels can come closer by itself, also on a taut line.
+    if (rope.mover || !rope.taut) rope.length = Math.max(shortest(rope), rope.laid + distance);
+    if (rope.taut && distance < rope.length - rope.laid - 0.6) rope.taut = false;
     return;
   }
   out.divideScalar(distance);
@@ -562,25 +579,39 @@ function holdRope(p: Player, rope: Rope) {
   }
   const { float, mover } = rope;
   // Something solid holds Pim back while the hook travels on.
-  if (mover && distance > rope.length + SNAG) return letGo(p);
+  if (mover && distance > free + SNAG) return letGo(p);
   // Under something that travels, the swing is the same as under a beam, as seen from there.
   if (mover) p.velocity.sub(mover.drift);
   const outward = p.velocity.dot(out) - (float ? float.drift.dot(out) : 0);
   if (float) {
     // The weight along the line, and what it takes to bend the path into an arc.
-    const load = FEEL.swingGravity * Math.max(0, -out.y) + (p.velocity.lengthSq() - p.velocity.dot(out) ** 2) / rope.length;
+    const load = FEEL.swingGravity * Math.max(0, -out.y) + (p.velocity.lengthSq() - p.velocity.dot(out) ** 2) / free;
     float.pull.copy(out).multiplyScalar(load / FEEL.swingGravity);
     if (outward > 1) jolt(float.index, p.buoys[float.index], spot.copy(out).multiplyScalar(outward));
   }
-  if (outward > 0) {
+  const wanted = rope.target - rope.laid;
+  if (rope.laid && free < wanted) {
+    // A bend close to the hand leaves so little line that Pim would whip around into the edge. Pom pays out line along the swing, and it turns Pim without slowing them.
+    const speed = p.velocity.length(), give = Math.max(pays, speed * (1 - free / wanted));
+    if (outward > give) p.velocity.addScaledVector(out, -outward).setLength(Math.sqrt(speed ** 2 - give ** 2)).addScaledVector(out, give);
+    free = Math.min(distance, wanted, free + give * STEP);
+    rope.length = rope.laid + free;
+  } else if (outward > pays) {
     // The catch turns a fall into a swing: some of the lost speed comes back along the arc.
     const speed = p.velocity.length();
     p.velocity.addScaledVector(out, -outward);
     const kept = p.velocity.length();
-    if (kept > 1) p.velocity.setLength(kept + Math.max(0, speed - kept) * 0.4);
+    if (kept > 1) p.velocity.setLength(kept + Math.max(0, speed - Math.hypot(kept, pays)) * 0.4);
+    p.velocity.addScaledVector(out, pays);
   }
   if (mover) p.velocity.add(mover.drift);
-  p.position.addScaledVector(out, rope.length - distance);
+  p.position.addScaledVector(out, free - distance);
+}
+
+/** At a bend, Pom stops reeling, but still takes in what it needs to swing clear of what lies under the bend. Straight again, the line goes on as before. */
+function bendLine(p: Player, rope: Rope) {
+  if (!bend(rope, spot.copy(p.position).addScaledVector(UP, EYE))) return;
+  rope.target = rope.bends.length ? rope.laid + lineFor({ point: leadsTo(rope), beam: rope.beam }, rope.length - rope.laid) : rope.clear;
 }
 
 function letGo(p: Player) {

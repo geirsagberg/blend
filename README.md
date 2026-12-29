@@ -15,7 +15,8 @@ To play locally, run `bun install`, then `bun run play` and open the address it 
 | Mouse | Look. − and + set how far it turns. I switches raw input, which skips the system's mouse speed and acceleration. |
 | W A S D | Run. On a ladder, W climbs up and S climbs down. |
 | Space | Jump, or vault and climb what is in reach. In the air Pim grabs ledges on their own. On the line, it reels in. |
-| Hold a mouse button | Pom catches whatever gives a good arc: beams, girders, pipes, cranes and the railway. A worn golden rail shows where. Let go to fly. On the orchard line Pom runs along the cable, the way you look. Hold W for full speed and S to slow down. |
+| C | Hold to let out line and swing wider. |
+| Hold a mouse button | Pom catches whatever gives a good arc: beams, girders, pipes, cranes and the railway. A worn golden rail shows where. The line stays snug and bends around the edges it meets. Let go to fly. On the orchard line Pom runs along the cable, the way you look. Hold W for full speed and S to slow down. |
 | 1–9 | Keep one weather, in the order of `WEATHERS` in [`weather.ts`](game/look/weather.ts) |
 | 0 | Let the weather change along the route |
 | P | Pause. The mouse draws on the picture, C clears the drawing, S saves a screenshot and R [reports to an agent](#reports). |

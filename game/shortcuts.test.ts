@@ -40,7 +40,7 @@ test("the recorder forgets steps and pictures from before a jump", () => {
   const player = startAt("harbor")!;
   recorder.note(player, idle);
   expect(recorder.recording()?.start.position).toEqual(player.position);
-  expect(recorder.recording()?.inputs).toEqual([[1, 0, 0, 0, -0.28, false, false]]);
+  expect(recorder.recording()?.inputs).toEqual([[1, 0, 0, 0, -0.28, false, false, false]]);
   expect(recorder.pace().pictures).toBe(0);
 });
 

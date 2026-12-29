@@ -17,7 +17,7 @@ const game = await createGame(canvas, weatherFrom(location.search), undefined, s
 // Load the shore recording in the background; sound only starts after the player clicks the cover.
 const shoreReady = loadShore();
 
-const input: Input = { move: { x: 0, y: 0 }, yaw: 0, pitch: 0, jump: false, hook: false };
+const input: Input = { move: { x: 0, y: 0 }, yaw: 0, pitch: 0, jump: false, hook: false, crouch: false };
 const held = new Set<string>();
 /** Taps shorter than a frame still count for one. */
 const tapped = new Set<string>();
@@ -28,7 +28,7 @@ function visit(slug: string) {
   held.clear();
   tapped.clear();
   input.move.x = input.move.y = 0;
-  input.jump = input.hook = false;
+  input.jump = input.hook = input.crouch = false;
   input.yaw = player.yaw;
   input.pitch = player.pitch;
   game.restart(player, input);
@@ -257,6 +257,7 @@ const frame = (now: number) => {
   input.move.x = axis(["KeyA", "ArrowLeft"], ["KeyD", "ArrowRight"]);
   input.move.y = axis(["KeyS", "ArrowDown"], ["KeyW", "ArrowUp"]);
   input.jump = held.has("Space") || tapped.has("Space");
+  input.crouch = held.has("KeyC");
   tapped.clear();
   const events = game.frame(elapsed / 2 ** slowed, (player) => {
     recorder.note(player, input);
