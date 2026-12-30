@@ -1,6 +1,6 @@
 # Open work
 
-What is in progress and what comes next. Check Git and the running threads before you trust it. Replace lines when they change, and remove what is done. Each item keeps its number, so Geir can name it; a new item takes the next number, which is 54.
+What is in progress and what comes next. Check Git and the running threads before you trust it. Replace lines when they change, and remove what is done. Each item keeps its number, so Geir can name it; a new item takes the next number, which is 55.
 
 ## In progress
 
@@ -47,29 +47,13 @@ Ideas from agents, for when Geir plans. Nothing here is built until he picks it.
 - #25 Replays store moving things, beams, floats and ladders as plain list numbers, so a change that adds one earlier in its list breaks old replays the way the turning mirrors did for solids. Astra says it can wait. Report `2026-12-30-13-13-41` starts on a bent line and only replays on its own commit. The mirrors lag the sun by 4.5 s after a weather change, and Pom's line passes through them (merge `1b1b966`).
 - #27 The swimmers turn like walkers, in a flat half circle with the stroke going, and a foot and a hand cross the lane ropes at the turn. Astra suggests a tucked turn with a push off the wall, and a slight wake seen from the deck (merge `5c1177e`).
 - #28 In storm, seen from Market Street, the fan's gold on the water now outshines the fan, since no steam bank lies in front of it. Astra suggests softening it in heavy haze (merge `592c97c`).
+- #54 The view at (−197.7, 47.8, −79.3), yaw 5.24, afternoon, with the wide lens of a fast run, took 17.3 ms live in one of five timings on the MacBook with the bake of `78ea92b`, and 14.3–15.2 ms in the other four. No before and after was timed, so no merge is tied to it.
 
 ## Waiting for timing and a bake
 
 Merged changes that may cost frame time or changed the scenery, for the thread that catches up ([when to time and bake](performance.md#when-to-time-and-bake)).
 
-- #43 The valley's terrace wall at one height with seamless grass (merge `bbb2754`): slightly fewer boxes and no shader change, but the wall's top moved by up to 1.4 m along the whole valley, so it needs a bake.
-- #44 The weir's falls rebuilt (merge `25c6fe0`): the pool's foam is see-through over a wide area with six or seven noise reads per pixel, ripples and lip foam add reads near the walk, and 380 spray puffs instead of 310; the water's shape changed, so it needs a bake. Time the slow afternoon view at (210, 27.3, −630). If it regresses, Astra suggests first trimming the wash beyond its 50 m fade, then going back to 310 puffs.
-- #46 The pool's water seen from above (merge `5c5685b`): the half-size copy now also runs from the deck whenever the pool's box is in view within 85 m, with up to three more texture reads per water pixel that shows the floor. The report view drew in 13 ms before. Time it on main against the merge's parent, alternating: `bun run capture --profile --views media/2026-12-30-pool-from-above/time-views.json`; check the deck and storm especially (Astra). No bake needed.
-- #49 The far trees as impostors (merge `ce66009`): Astra estimates four million card pixels in report `2026-12-30-13-56-25`'s view, about five overlapping cards where trees cover it, three texture reads each before discard, and `gl_FragDepth` limits early depth rejection. Time that view first. 22.7 MB of graphics memory, 8.6 MB more download. The scenery changed, so it needs a bake; until then frames read about 1 ms slower, up to 3.2 ms.
-- #51 The Wash Steps blockout (merge `f701340`): a new fan model, two draws of clear glass, a covered walk, and longer views through the windows and the garden opening; what hides what changed, so it needs a bake.
-- #52 The pull-up with planted hands (merge `356f1f1`): drawn copings, kerbs and bed edges moved across the city, slimmer chimney crowns, a taller station clock and new solids behind the grocer's and the fruit stalls, so it needs a bake. The arm code costs about 0.08 ms during a climb, and starting a climb can cost up to 4 ms once (2 ms before).
-- #30 The seated trees and the solid pier valve (merge `ecab6bf`): 430 trees moved and nine removed, across the hills. Baked; still to time.
-- #31 The wider arches (merge `d684c40`): fewer piers and no lower arches under the First Deck, the Lift Court and the four decks in `decks.ts`, with new models for the hangers, ties and workshop bays. Neither baked nor timed.
-- #32 The fan's glow in fog and on the water (merge `592c97c`): the mist behind the blades gets the city's haze per pixel, and the sea's glow has a little more arithmetic. Shaders only, no bake needed.
-- #33 The sunbeams down First Deck's light well (merge `d1ac698`): beams drawn as volumes in the half-size steam picture, up to 20 samples a pixel, now in every weather with sun, and a light on the square that reaches 31 m. Tracing the mirrors adds about 65 ms to loading. No bake needed.
-- #34 The ghost sign on Market Street (merge `c37cb38`): one plane, a shader variant and a 406 kB texture. Time the report view, and watch it for flicker in motion and from far away. No bake needed.
-- #35 The pool's water seen from below (merge `ac98abb`): one half-size copy of the picture and one break in the world pass, only below the surface within 85 m with the pool's box in view; up to four more texture reads per water pixel. The report view drew in 9.1 ms in one live run with no before. Time both report views and the approach. No bake needed.
-- #36 Turning mirrors on First Deck (merge `1b1b966`): about two more draws in the picture and in each shadow pass, up to three more shaders to compile at load, and the scenery changed, so it needs a bake. If a view goes over 16 ms, Neon does a performance pass (Geir, 30 December 2026).
-- #37 The fan's glow on the water (merge `6af8ae3`): two noise reads per water pixel instead of three, and a little more arithmetic. Time the report view `2026-12-30-13-13-41`. No bake needed.
-- #38 The orchards' cable way (merge `3e2055a`): the A-frame model grew from 178 to 222 kB, so it needs a bake. The line's collision now sweeps the whole move in short steps, but only for moves longer than 0.34 m.
-- #39 One ladder of nine kept on the orchards' piers, with a landing and a drain hopper (merge `dde1cb8`): the scenery changed, so it needs a bake. Less was added than removed.
-- #40 The swimmers in the baths (merge `5c1177e`): three skinned people, up to six extra animated draws of about 16,000 triangles within 14 m, light bending worked out per vertex, and longer pose tables for everyone. Time the report view under the pool and the deck by the boilerman. No bake needed.
-- #41 The shaft foot on Market Street and the damp patches (merge `06ed34e`): the daylight sheet is about 2% longer, and the wall shader turns its damp noise. Shaders only, no bake needed.
+Nothing waits.
 
 ## Choices to look at
 
@@ -79,6 +63,6 @@ Choices the lead made without Geir: one line each, with the reason and the commi
 
 - The route in the README is a showcase. Its bot test must keep passing, but the work above comes first.
 - [WebGPU landing](../spikes/landing/README.md) and [concrete comparison](performance.md#concrete-at-hillside-homes).
-- Slowest views: the ten from `bun run capture --slowest 10`, 15.3–16.5 ms live on the M4 Mac mini with the bake of `8cc197d`, the slowest in afternoon at the weir (210, 27.3, −630). Every `--place` view takes at most 14.1 ms there. The mini doesn't predict the MacBook, where the ten took 16.4–17.3 ms at `63f1520`.
+- Slowest views: the ten from `bun run capture --slowest 10`, 14.9–15.7 ms on the M3 Max MacBook with the bake of `78ea92b`, the slowest in afternoon at (−210, 63.4, −30), yaw 5.24. Timed live once each, every `--place` view took at most 14.7 ms, and the far trees' report view 4.6. One of the ten has read over 16 ms once (#54).
 - Reports from the game wait in `reports/` in the main folder and move to `reports/seen/` when the lead records them above. `reports/batch/` belongs to the player. The "Report from Blend" scheduled task wakes the lead for them.
 - After a pull that adds a file `serve.ts` imports, the play server can stay on the old code. Restart it if the game doesn’t load.
