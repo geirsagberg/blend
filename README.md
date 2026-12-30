@@ -54,11 +54,9 @@ All of them share the same city and materials. Each weather sets its own sky, li
 
 **Movement plays the music.** Every step, catch and landing is a note. An eighth note lasts one stride at a sprint, so the feet fall on the beat. In flight a voice rises and falls with Pim. One song plays through both cities. On the way down its bells turn into warm keys, and the same notes land on a darker bass. M turns the music off, and leaves plain footsteps and the sounds of the city.
 
-Pim’s hands come from [Blender Studio’s Human Base Meshes 1.4.1](https://download.blender.org/demo/asset-bundles/human-base-meshes/) under CC0.
+The materials and skies come from Poly Haven. [`pack.py`](textures/pack.py) fetches and packs them, with `bun run textures`, and also draws the crackled and crazed glazes, the wet canvas and the faces of the gauges. The posters, numbers and stains on `textures/marks.avif` were painted by Astra.
 
-The sea at the shore is a recording of [Waves On The Beach](https://freesound.org/s/470647/) at Gylly Beach, Falmouth, by ralph.whitehead under CC0.
-
-The materials and skies come from [Poly Haven](https://polyhaven.com) under CC0. [`pack.py`](textures/pack.py) fetches and packs them, with `bun run textures`, and also draws the crackled and crazed glazes, the wet canvas and the faces of the gauges. The posters, numbers and stains on `textures/marks.avif` were painted by Astra.
+[Credits](CREDITS.md) lists the work of others that Blend is built with.
 
 ## Direction
 
