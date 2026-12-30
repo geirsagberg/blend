@@ -793,7 +793,7 @@ export class Painter {
     };
   }
 
-  /** Interrupts the drawing of the world. A graphics card that works in tiles puts the world aside for it, so it is only for water that is looked up through. */
+  /** Interrupts the drawing of the world. A graphics card that works in tiles puts the world aside for it, so it is only for water in view that you can see through. */
   private copyBehind() {
     if (this.costs.pass("behind")) this.draw(this.passes.behind, this.behind);
     this.costs.pass("world");
