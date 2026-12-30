@@ -40,7 +40,6 @@ export const scenes: Scene[] = [
     ["Spillway study", "studies/spillway"],
     ["Underwater", "studies/underwater"],
     ["Encore", "studies/encore"],
-    ["Train", "train"],
     ["Harbor from the line", "places/harbor/from-the-line"],
     ["Harbor landing", "places/harbor/landing"],
     ["Harbor quay", "places/harbor/quay"],
@@ -55,6 +54,7 @@ export const scenes: Scene[] = [
     ["Fan works catwalk", "places/fan-works/catwalk"],
     ["Fan works mouth", "places/fan-works/mouth"],
   ].map(([name, painting]) => ({ name, painting, models: repainted })),
+  { name: "Train", painting: "train", models: [...repainted, "Seedream 5.5 level gaze"] },
   { name: "Dawn", painting: "dawn", live: "Original", models: repainted },
 ];
 
