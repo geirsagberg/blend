@@ -71,4 +71,4 @@ Read a report in layers, and stop when you know enough. The lead puts the first 
 
 ## Clips
 
-Copy finished clips to `~/Movies/Blend` on the machine that made them, at full quality, named with the date and the subject. A link to one names its machine. Never overwrite one that is published.
+Copy finished clips at full quality to `media/<date>-<subject>/` in the main checkout of the machine that made them. Git ignores `media/`, and a worktree's copy is lost when the worktree is removed. A link to one names its machine. Never overwrite one that is published.

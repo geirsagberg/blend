@@ -23,7 +23,7 @@ Take the first prioritized item in open work that nobody works on. If it says to
 
 - Run `~/.agents/skills/usage-budget/budget.ts` and give each builder the account of its provider with the most usage left. Its `claude` is `claudeAgent`.
 - One brief per builder, each in its own worktree and branch, two or three at a time.
-- The builder commits its own work and pushes the branch. It makes the review material: a short clip with sound, the beside pictures and close stills, saved under `~/Movies/Blend/<date>-<subject>/`.
+- The builder commits its own work and pushes the branch. It makes the review material: a short clip with sound, the beside pictures and close stills, saved under `media/<date>-<subject>/` in the main checkout.
 
 ## 4. Review
 
@@ -43,7 +43,7 @@ The step is done when the run succeeds, or when the push started none.
 
 - List each merged change that may cost frame time or changed the scenery under "Waiting for timing and a bake" in open work. Nobody times or bakes before [it is time](../../../concepts/performance.md#when-to-time-and-bake).
 - Update open work: remove what is done and log your choices.
-- Move captures worth keeping from `/tmp` and scratch folders into `~/Movies/Blend/<date>-<subject>/`. Never overwrite a file there.
+- Move captures worth keeping from `/tmp` and scratch folders into `media/<date>-<subject>/` in the main checkout. Never overwrite a file there.
 - Remove the builder's worktree after looking for ignored files worth keeping, and keep its branch.
 - Tell Geir what was published, with links to the clips, and what you chose on your own.
 - When Geir changed direction, add an entry to `decisions.md` in the private `blend-interview` repo (`~/Projects/blend-interview` on the Mac mini), as its README says, and push it.

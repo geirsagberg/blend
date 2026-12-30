@@ -1,6 +1,7 @@
 node_modules/
 dist/
 reports/
+media/
 __pycache__/
 .DS_Store
 concepts/*.mp4

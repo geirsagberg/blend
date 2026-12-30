@@ -89,14 +89,14 @@ The frame time is not measured. A Steam process kept the graphics card about hal
 
 ## Pictures
 
-On the MacBook, in `~/Movies/Blend/2026-12-30-far-trees-research/`:
+On the MacBook, in `media/2026-12-30-far-trees-research/`:
 
 - `compare.jpg`: today and three probes, the same part of the view
 - `before/2.00.png`: the report's view
 - `probe-A/`, `probe-B/`, `probe-AB/`, `probe-N/`: the whole view for each probe, with close-ups in `crop-*.png`
 - `probe.py`: the throwaway edits behind the probes, run from the root of a clean checkout. It resets `game/` first.
 
-What was built is in `~/Movies/Blend/2026-12-30-far-trees/`. `views-*.jpg` shows four views in afternoon, dusk and storm, on `main`, with probe N and with impostors. `handover-*.mp4` moves toward a wood from about 50 m to under 20 m.
+What was built is in `media/2026-12-30-far-trees/`. `views-*.jpg` shows four views in afternoon, dusk and storm, on `main`, with probe N and with impostors. `handover-*.mp4` moves toward a wood from about 50 m to under 20 m.
 
 ## Sources and gaps
 
