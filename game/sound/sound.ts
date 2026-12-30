@@ -21,10 +21,8 @@ const UP = new Vector3(0, 1, 0);
 const ear = new Vector3();
 const aside = new Vector3();
 const laps = PLACES.flatMap(({ shore }) => shore?.laps?.map(([x, z]) => new Vector3(x, WATER, z)) ?? []);
-const creaks = PLACES.flatMap(({ shore }) => shore?.creaks ?? []);
 const falls = PLACES.flatMap(({ shore }) => shore?.falls ?? []);
 const tubs = PLACES.flatMap(({ washing }) => washing?.tubs ?? []);
-const sheets = PLACES.flatMap(({ washing }) => washing?.sheets ?? []);
 /** The mouths of the chimneys that hold the lids up. */
 const mouths = floats.flatMap(({ kind, at }) => (kind === "lid" ? [at.clone().setY(at.y - GAP)] : []));
 const market = solids.filter((s) => s.surface === "stall").map((s) => s.center);
@@ -85,8 +83,6 @@ export function createSound<C extends Context>(context: C, recording: AudioBuffe
   let clack = 0;
   let nextDrop = 0;
   let nextRing = 0;
-  let nextCreak = 1.5;
-  let nextSnap = 0.8;
 
   const foot = (surface: string, at: number, weight: number, pan: number) => {
     if (METAL.has(surface)) {
@@ -347,29 +343,6 @@ export function createSound<C extends Context>(context: C, recording: AudioBuffe
     const load = p.rope?.taut ? smoothstep(speed, 6, 34) : 0;
     ease(hum.level, load * (run ? 0.055 : 0.035));
     ease(hum.frequency, run ? 80 + run.speed * 7 : 70 + 900 / Math.max(6, p.rope?.length ?? 20) + speed * 1.6);
-
-    // Old wood ticks under its load.
-    const [wood, creaky] = nearestOf(creaks, p.position, 24);
-    if (creaky > 0.05 && at > nextCreak) {
-      nextCreak = at + 2.5 + synth.random() * 5;
-      const side = pan(p, wood);
-      // It gives way in a few soft ticks, never evenly.
-      let late = 0;
-      for (let i = 2 + Math.floor(synth.random() * 4); i > 0; i--) {
-        synth.burst({ at: at + late, type: "bandpass", from: 500 + synth.random() * 500, q: 5, length: 0.07, attack: 0.008, gain: 0.35 * creaky, pan: side, out: near });
-        late += 0.12 + synth.random() * 0.5;
-      }
-    }
-
-    // Wet cloth fills with wind and snaps.
-    const [sheet, blown] = nearestOf(sheets, p.position, 22);
-    if (blown > 0.12 && at > nextSnap) {
-      nextSnap = at + 0.5 + synth.random() * 1.7;
-      const side = pan(p, sheet) * 0.8;
-      const hard = blown * (0.5 + 0.5 * synth.random());
-      synth.burst({ at, type: "lowpass", from: 240, to: 620, length: 0.2, attack: 0.08, gain: 0.95 * hard, pan: side, out: near });
-      synth.burst({ at: at + 0.12, type: "bandpass", from: 1500, to: 700, q: 0.8, length: 0.07, attack: 0.004, gain: 0.85 * hard, pan: side, out: near });
-    }
   }
 
   return {

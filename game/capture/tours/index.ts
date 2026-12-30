@@ -1,4 +1,4 @@
-// Runs through the places, played by a bot. They are for clips and tests, and the game only plays one that `?tour=` names.
+// Runs through the places, played by a bot, for clips and tests. The game plays one that `?tour=` names or the pause view picks.
 import type { Input, Player } from "../../movement/player";
 import { baths, underSwimmers } from "../../places/baths/tour";
 import { fanTour } from "../../places/fan-works/tour";

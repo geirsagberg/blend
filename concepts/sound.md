@@ -43,3 +43,5 @@ A place says where its sounds come from in `shore` and `washing` of its [`Place`
 | Clicks of the gear that folds the sail at Graft Quay | Sharp and repeated, also after Pim had let go |
 | Engine and creaking ropes of the airship | Geir didn't want them |
 | Noise and bursts for the sea | Periodic and unreal. A recording replaced them |
+| Creaking wood at the harbor | Geir took it out |
+| Sheets snapping in the wind at the wash steps | Geir took it out |

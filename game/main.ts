@@ -6,13 +6,14 @@ import { costTable } from "./look/costs";
 import { createInk, download } from "./pause";
 import { createRecorder, createReport } from "./report";
 import { createRoute } from "./route";
+import { TOURS } from "./capture/tours";
 import { WEATHERS, type WeatherName, rainIn, seaIn, weatherFrom } from "./look/weather";
 import { loadShore } from "./sound/shore";
 import { createSound } from "./sound/sound";
 import { shortcut, startAt } from "./shortcuts";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#picture")!;
-const cover = document.querySelector("button")!;
+const cover = document.querySelector<HTMLButtonElement>("body > button")!;
 const bar = document.querySelector("progress")!;
 const ink = createInk(canvas, document.querySelector<HTMLCanvasElement>("#ink")!);
 const game = await createGame(canvas, weatherFrom(location.search), undefined, startup(loading(bar)));
@@ -41,10 +42,8 @@ function visit(slug: string) {
 const asked = new URLSearchParams(location.search);
 const place = asked.get("place");
 if (place) visit(place);
-/** The tour in the address, which plays by itself until the player presses a key or moves the mouse. */
-const tourName = asked.get("tour");
-const tour = tourName && (await import("./capture/tours")).TOURS[tourName];
-const route = tour ? createRoute(tour) : undefined;
+/** The tour that plays by itself until the player presses a key or moves the mouse. The address or the pause view picks it. */
+let route: ReturnType<typeof createRoute> | undefined;
 const float = (on: boolean) => {
   game.float(on);
   document.body.classList.toggle("floating", on);
@@ -54,10 +53,24 @@ const replayRoute = () => {
   if (game.floating) float(false);
   begin(route.begin());
 };
-if (route) {
+const playTour = (name: string) => {
+  const tour = TOURS[name];
+  if (!tour) return;
+  route = createRoute(tour);
   replayRoute();
   document.body.classList.add("touring");
-  document.querySelector("#tour")!.textContent = tourName;
+  document.querySelector("#tour")!.textContent = name;
+};
+const tourName = asked.get("tour");
+if (tourName) playTour(tourName);
+const picker = document.querySelector("nav")!;
+for (const name of Object.keys(TOURS)) {
+  const button = picker.appendChild(document.createElement("button"));
+  button.textContent = name;
+  button.addEventListener("click", () => {
+    playTour(name);
+    lock();
+  });
 }
 /** Keys that leave a route running, like − and +: they change how it is shown, not where Pim goes. */
 const WATCHING = ["KeyP", "KeyT", "KeyH", "KeyF", "KeyL", "KeyM", "KeyI"];

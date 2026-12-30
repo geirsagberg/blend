@@ -7,7 +7,7 @@
   <style>
     html, body { margin: 0; height: 100%; background: #10201f; overflow: hidden; }
     canvas { display: block; width: 100vw; height: 100vh; }
-    button {
+    body > button {
       position: fixed; inset: 0; border: 0; outline: 0; cursor: pointer; color: #f3e6cf; background: linear-gradient(#0c1a1a33, #0c1a1a99 35% 65%, #0c1a1a33);
       display: grid; place-content: center; justify-items: center; gap: 1.2rem; font: 500 1rem/1.5 ui-rounded, system-ui, sans-serif;
     }
@@ -18,9 +18,9 @@
     ::-webkit-progress-value { background: #f3e6cf; transition: width 0.3s; }
     ::-moz-progress-bar { background: #f3e6cf; }
     progress:indeterminate::-moz-progress-bar { background: none; }
-    button:disabled { cursor: progress; }
-    body:has(button:disabled) #picture { visibility: hidden; }
-    button:disabled p, button:enabled progress { display: none; }
+    body > button:disabled { cursor: progress; }
+    body:has(> button:disabled) #picture { visibility: hidden; }
+    body > button:disabled p, body > button:enabled progress { display: none; }
     #ink { position: fixed; inset: 0; cursor: crosshair; touch-action: none; }
     dl {
       position: fixed; left: 1.5rem; bottom: 1.25rem; margin: 0; display: grid; grid-template-columns: auto auto; gap: 0.15rem 0.9rem; pointer-events: none;
@@ -34,7 +34,14 @@
       box-sizing: border-box; width: 100%; padding: 0.6rem 0.9rem; border: 0; border-radius: 0.5rem; outline: 0;
       color: #f3e6cf; background: #0c1a1acc; font: 500 1rem/1.5 ui-rounded, system-ui, sans-serif;
     }
-    body:is([data-mode="playing"], [data-mode="paused"]) button, body:not([data-mode="playing"]) .playing, body:not([data-mode="paused"]) .paused, body.quiet dl, body:not(.floating) #floating, body:not(.touring) .tour, body:is(:not([data-batch]), [data-batch="0"]) .batch { display: none; }
+    body:is([data-mode="playing"], [data-mode="paused"]) > button, body:not([data-mode="playing"]) .playing, body:not([data-mode="paused"]) .paused, body.quiet :is(dl, nav), body:not(.floating) #floating, body:not(.touring) .tour, body:is(:not([data-batch]), [data-batch="0"]) .batch { display: none; }
+    nav {
+      position: fixed; right: 1.5rem; bottom: 1.25rem; display: grid; grid-template-columns: repeat(3, auto); gap: 0 0.3rem;
+      color: #f3e6cf; font: 500 0.8rem/1.5 ui-rounded, system-ui, sans-serif; text-shadow: 0 0 4px #0c1a1a, 0 0 1px #0c1a1a;
+    }
+    nav p { grid-column: 1 / -1; padding: 0 0.5rem; opacity: 0.6; }
+    nav button { border: 0; border-radius: 0.3rem; padding: 0 0.5rem; text-align: left; cursor: pointer; color: inherit; background: none; font: inherit; opacity: 0.6; }
+    nav button:hover { opacity: 1; background: #0c1a1a66; }
   </style>
   <canvas id="picture"></canvas>
   <canvas id="ink" class="paused"></canvas>
@@ -71,6 +78,7 @@
     <dt>P</dt><dd>Play on</dd>
     <dt>H</dt><dd>Hide help</dd>
   </dl>
+  <nav class="paused"><p>Play a tour</p></nav>
   <form class="paused" hidden><input autocomplete="off" aria-label="Report" /></form>
   <button disabled>
     <h1>Blend</h1>

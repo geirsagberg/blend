@@ -16,7 +16,7 @@
 
 - `?place=harbor` starts in a place, with its own light. `?place=x,y,z` starts at a spot, with yaw and pitch in radians after it if wanted.
 - `?weather=dusk` keeps one weather.
-- `?tour=wash-steps` plays a run from `TOURS` in [`tours`](capture/tours/index.ts). Move to take over.
+- `?tour=wash-steps` plays a run from `TOURS` in [`tours`](capture/tours/index.ts), and the pause view lists them all. Move to take over.
 
 `bun run capture` films the bot. [`capture.ts`](capture/capture.ts) lists the options. It needs `ffmpeg` and Playwright's Chromium (`bunx playwright-core install chromium`).
 
