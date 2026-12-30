@@ -47,7 +47,7 @@ export const route: Box[] = [
 ];
 
 export function layMiddle(tools: Tools, { rail, pier, span, wall, glazing }: Kit) {
-  const { build, trim, solid, hold, light, pool, main, gather, put, mark } = tools;
+  const { build, trim, solid, hold, light, main, gather, put, mark } = tools;
   // ---------------------------------------------------------------- the deck
   build("concrete", slab(-13, 13, LANE, 34, DECK - 0.5, 2.5), slab(-13, 0, 34, 36, DECK - 0.5, 2.5), slab(-13, 13, -59, STEPS, DECK - 0.1, 2.9), slab(-13, 13, -59, STEPS - 3, CROWN - 0.5, 0.6));
   build("concrete", ...COURT.map(([x0, x1, z0, z1]) => slab(x0, x1, z0, z1, DECK - 0.5, 2.5)));
@@ -161,6 +161,4 @@ export function layMiddle(tools: Tools, { rail, pier, span, wall, glazing }: Kit
   }
   gather(-3.4, GROUND + 0.16, -9.6);
   gather(3.8, GROUND + 0.16, -14.6);
-  light(0, GROUND + 7, WELL.z, 13, [1, 0.82, 0.55], 1.6);
-  pool(0, GROUND + 1, WELL.z, 9, [1, 0.82, 0.55], 0.9);
 }
