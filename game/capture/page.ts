@@ -3,6 +3,7 @@ import { createGame } from "../game";
 import { createBot as createRouteBot } from "../movement/bot";
 import { gray } from "../look/paint";
 import { WEATHERS, type WeatherName, rainIn, seaIn, weatherFrom } from "../look/weather";
+import { hover } from "../free-float";
 import { forecast } from "../movement/forecast";
 import { type Input, type Player, STEP, createPlayer, step } from "../movement/player";
 import { soundtrack } from "../sound/sound";
@@ -14,6 +15,7 @@ import { PLACES, placeAt } from "../places";
 import type { View } from "../places/place";
 import { FIRST_CAR, solids } from "../world/solids";
 import { lookouts } from "./reach";
+import { FLIGHTS } from "./flights";
 import { TOURS } from "./tours";
 
 const FPS = 60;
@@ -22,7 +24,9 @@ export type Clip = Size & { from: number; to: number };
 export type Still = Size & { at: number; look?: { yaw: number; pitch: number }; stand?: number[]; float?: boolean };
 
 async function start() {
-  const tour = TOURS[new URLSearchParams(location.search).get("tour") ?? ""];
+  const asked = new URLSearchParams(location.search);
+  const flight = FLIGHTS[asked.get("flight") ?? ""];
+  const tour = flight ?? TOURS[asked.get("tour") ?? ""];
   const from = tour && new Vector3(...tour.start);
   const createBot = tour?.createBot ?? createRouteBot;
   const canvas = document.querySelector("canvas")!;
@@ -55,7 +59,8 @@ async function start() {
   };
   return {
     async film({ from, to, width, height }: Clip) {
-      game.resize(width, height);
+      game.resize(width, height, flight?.fov);
+      if (flight) game.float(true);
       const bot = createBot();
       let sent = Promise.resolve();
       const encoder = new VideoEncoder({
@@ -66,7 +71,7 @@ async function start() {
         },
         error: (e) => console.error(e),
       });
-      encoder.configure({ codec: "avc1.64002a", width, height, framerate: FPS, bitrate: width * height * 22, avc: { format: "annexb" } });
+      encoder.configure({ codec: "avc1.640034", width, height, framerate: FPS, bitrate: width * height * 22, avc: { format: "annexb" } });
       for (let i = 0; i < to * FPS; i++) {
         const t = i / FPS;
         // What comes before the clip is played, but only its last moments are drawn.
@@ -169,11 +174,11 @@ async function start() {
       const bot = createBot();
       const wav = await soundtrack(begin, end, (update, until) => {
         while (player.time < until) {
-          step(player, bot(player));
+          (flight ? hover : step)(player, bot(player));
           const weather = forecast(player.sky);
           update(player, player.events, player.time, rainIn(weather), seaIn(weather));
         }
-      });
+      }, !asked.has("quiet"));
       await send("/sound", wav);
     },
     /** The views that take longest: from spots along the route and the tours and on the roofs between them, all the way around, with the wide lens of a fast run. */

@@ -14,10 +14,12 @@
 //   bun run capture --around harbor --out folder   sheets of what Pim sees at eye level, all over a place. `city` is what lies between the places.
 //   bun run capture --views list.json --out sheet.jpg   any views on one sheet, three across. The file holds a list of `View`.
 //   bun run capture --tour harbor --out clip.mp4  a run through a place
+//   bun run capture --flight arrive --out clip.mp4  a camera that flies along a route in flights.ts, without Pim
 //   bun run capture --map city.png               the city from above
 //   bun run capture --queue                  what holds the capture lock, what waits for it, and the free memory
 //   Add --gray to any of these for the bare model, without colors, textures or steam: bun run capture --gray --place harbor --out folder
 //   Add --weather to any of these to keep one from look/weather.ts. Without it the weather changes along the route.
+//   Add --quiet to a clip to leave the music out, and keep the sounds of the world.
 //   Add --gloss with a name from look/glass.ts to try another shine on the solar sails.
 // Captures take turns on the graphics card by themselves, as queue.ts says. --speed, --slowest, --profile and a timed --place run alone.
 import { appendFile, mkdir, mkdtemp, rm } from "node:fs/promises";
@@ -31,10 +33,11 @@ import { PLACES } from "../places";
 import type { View } from "../places/place";
 import { serve } from "../serve";
 import { card, memory, queue, take } from "./queue";
+import { FLIGHTS } from "./flights";
 import { TOURS } from "./tours";
 
 const text = { type: "string" } as const;
-const { values } = parseArgs({ options: { from: text, to: text, out: text, still: text, speed: text, slowest: text, compare: text, weather: text, yaw: text, pitch: text, stand: text, size: text, place: text, tour: text, map: text, around: text, missing: text, views: text, gloss: text, gray: { type: "boolean" }, profile: { type: "boolean" }, untimed: { type: "boolean" }, float: { type: "boolean" }, queue: { type: "boolean" } } });
+const { values } = parseArgs({ options: { from: text, to: text, out: text, still: text, speed: text, slowest: text, compare: text, weather: text, yaw: text, pitch: text, stand: text, size: text, place: text, tour: text, flight: text, map: text, around: text, missing: text, views: text, gloss: text, gray: { type: "boolean" }, profile: { type: "boolean" }, untimed: { type: "boolean" }, float: { type: "boolean" }, quiet: { type: "boolean" }, queue: { type: "boolean" } } });
 if (values.queue) {
   const entries = await queue();
   if (!entries.length) console.log("Nothing holds the lock.");
@@ -54,7 +57,7 @@ setTimeout(() => {
   process.exit(1);
 }, 30 * 60_000).unref();
 const [width, height] = (values.size ?? (values.still || values.speed || values.slowest || values.compare || values.place || values.around || values.views || values.profile ? "1600x900" : "1920x1080")).split("x").map(Number);
-const address = () => `${server.url}capture?${new URLSearchParams({ ...(values.weather && { weather: values.weather }), ...(values.tour && { tour: values.tour }), ...(values.gray && { gray: "" }), ...(values.gloss && { gloss: values.gloss }) })}`;
+const address = () => `${server.url}capture?${new URLSearchParams({ ...(values.weather && { weather: values.weather }), ...(values.tour && { tour: values.tour }), ...(values.flight && { flight: values.flight }), ...(values.quiet && { quiet: "" }), ...(values.gray && { gray: "" }), ...(values.gloss && { gloss: values.gloss }) })}`;
 /** Moments on the route that show what a weather has to handle. */
 const VIEWS: Record<string, number> = { lane: 0.6, leap: 16.4, street: 19, train: 23.4 };
 /** Under the checkout, which Defender doesn't scan, unlike the system's temp folder. */
@@ -177,7 +180,7 @@ if (values.map) {
     await page.evaluate(async (r) => (await window.ready).still(r), { at, look, stand, float: values.float, width, height });
   }
 } else {
-  const [from, to] = [Number(values.from ?? 0), Number(values.to ?? TOURS[values.tour ?? ""]?.length ?? 45)];
+  const [from, to] = [Number(values.from ?? 0), Number(values.to ?? (FLIGHTS[values.flight ?? ""] ?? TOURS[values.tour ?? ""])?.length ?? 45)];
   const out = values.out ?? join(import.meta.dir, "../../concepts/prototype.mp4");
   await page.goto(address());
   await page.evaluate(async ([a, b]) => (await window.ready).sound(a, b), [from, to] as const);
