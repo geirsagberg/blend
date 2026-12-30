@@ -5,7 +5,7 @@ What is in progress and what comes next. Check Git and the running threads befor
 ## In progress
 
 - **Raise the game towards its concept art**, one view at a time. Geir chooses the view. [Paint a reference](art-generation.md#painting-a-reference-from-the-game) over its gray capture, and Geir approves or adjusts it before a builder builds towards it. The First Deck's theater and Wash Steps' hall are done. Turned down: the weir from the pier, whose builder added a pier with bollards and white foam (`t3/the-weir-from-the-pier-towards-its`), and the thinned steam below the leap (`t3/the-drop-below-the-leap-towards-its`, of which only the wing curtain and the sandbag are in).
-- **The light and shadow reports**, prioritized items 3–7: three builders on their own branches, for the light well's beams, the fan's glow in fog and on the water, and the hard edges of window light and shadow.
+- **The light well's beams**, prioritized item 3: a fix round on `geir/first-deck-light-well-beams`, for the fade between weathers and the beams in low sun.
 
 ## Noticed in the game
 
@@ -16,10 +16,6 @@ Prioritized:
 1. **Wash Steps' washing area doesn't match the geometry of its painting at all** (Geir, 29 December 2026). Block it out and repaint it properly. Windows on a single wall that doesn't enclose the building are see-through, perhaps with a nice glass effect. Plan with Geir before anyone builds.
 2. **Paint a second reference for the Lift Court, from inside it** (Geir, 30 December 2026). The view captured there had Pim's arms in it, so capture it again without them.
 3. **The glare in First Deck's light well looks weird** (report `2026-12-29-23-00-13`, storm). Geir would like light beams coming down instead, in every weather where the sun can shine down the well. On the low-sun weathers, which reach the well only off its mirrors: "add all plausible beams" (Geir, 30 December 2026). The picture looks up the well, with a flat round glow on the dark brick of the house under the arches.
-4. **The fan tunnel's reflection cuts off suddenly at the weir** (report `2026-12-29-23-01-19`, spray). Its glow on the water ends in a hard rectangle.
-5. **The fan's yellow shows too clearly through the fog** (report `2026-12-29-23-21-40`, storm). From a roof on Market Street, its bright blades stand sharp against the haze.
-6. **Blocky shadows on the concrete under First Deck** (report `2026-12-29-23-27-54`, ebb). Square, patchy shadows lie across a pier and the wall above its arch.
-7. **Window light on Market Street has sharp edges** (report `2026-12-30-12-02-04`, storm). The light from the shop windows stops in hard, straight edges on the wet paving.
 
 Not prioritized:
 
@@ -45,6 +41,7 @@ Ideas from agents, for when Geir plans. Nothing here is built until he picks it.
   - Bloom in 5 passes, blended in `DEVELOP`, instead of `UnrealBloomPass`'s 13: about 0.4–1.2 ms.
 - When Pim reels in, Pom's line sometimes grows a little instead, up to about 0.7 m, mostly with no bend in it. It happened in about 2% of random throws, on main as well as on `geir/wider-arches`.
 - The door and railed landing in the Lift Court's west bay can't be reached, since the lift doesn't stop at their level. Astra suggests a ladder from the court, with an opening in the rail (merge `d684c40`).
+- In storm, seen from Market Street, the fan's gold on the water now outshines the fan, since no steam bank lies in front of it. Astra suggests softening it in heavy haze (merge `592c97c`).
 - The weir's bridge meets its tunnel mouths with three steps up to each tunnel walk. The other three mouths may end their walks in the same kind of drop, which nobody has looked at.
 
 ## Waiting for timing and a bake
@@ -53,12 +50,16 @@ Merged changes that may cost frame time or changed the scenery, for the thread t
 
 - The seated trees and the solid pier valve (merge `ecab6bf`): 430 trees moved and nine removed, across the hills. Baked; still to time.
 - The wider arches (merge `d684c40`): fewer piers and no lower arches under the First Deck, the Lift Court and the four decks in `decks.ts`, with new models for the hangers, ties and workshop bays. Neither baked nor timed.
+- The fan's glow in fog and on the water (merge `592c97c`): the mist behind the blades gets the city's haze per pixel, and the sea's glow has a little more arithmetic. Shaders only, no bake needed.
+- The shaft foot on Market Street and the damp patches (merge `06ed34e`): the daylight sheet is about 2% longer, and the wall shader turns its damp noise. Shaders only, no bake needed.
 
 ## Choices to look at
 
 Choices the lead made without Geir: one line each, with the reason and the commit. Geir removes a line when he has looked at it.
 
 - The wider arches' hanger tops are built as pinned plates, not the flared gussets in `hanging-workshops`, which read like a column head (`d35201d`).
+- The fan's glow on the water reaches less far than before, so from the pier most of the glints near the viewer are gone (`1f50df3`).
+- The damp patches turned on every brick, stone and concrete wall in the city, not only the pier, since they share one shader (`0512e01`).
 - The Lift Court has nine anchor plates on its inland face, one per rib, where `lifts-arches` paints six (`11bedd4`).
 
 
