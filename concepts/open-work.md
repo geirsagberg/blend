@@ -6,8 +6,7 @@ What is in progress and what comes next. Check Git and the running threads befor
 
 - **Raise the game towards its concept art**, one view at a time. Geir chooses the view. [Paint a reference](art-generation.md#painting-a-reference-from-the-game) over its gray capture, and Geir approves or adjusts it before a builder builds towards it. The First Deck's theater and Wash Steps' hall are done. Turned down: the weir from the pier, whose builder added a pier with bollards and white foam (`t3/the-weir-from-the-pier-towards-its`), and the thinned steam below the leap (`t3/the-drop-below-the-leap-towards-its`, of which only the wing curtain and the sandbag are in).
 - **Turning mirrors**, prioritized item 3: Geir chose whole mirrors that follow the sun exactly, with the weather moved into the fixed step so their solids turn and replays stay exact. Turning panes in fixed frames were turned down, since their glass nearly disappears from the deck. A Neon performance pass follows if the timing needs it.
-- **The cable way**, prioritized item 4: fix round for `holdRope` pulling Pim through the landing rail.
-- **The fan's glow on the water**, prioritized item 5: one builder, for both the repetition and the reach.
+- **The fan's glow on the water**, prioritized item 4: one builder, for both the repetition and the reach.
 
 ## Noticed in the game
 
@@ -18,8 +17,7 @@ Prioritized:
 1. **Wash Steps' washing area doesn't match the geometry of its painting at all** (Geir, 29 December 2026). Block it out and repaint it properly. Windows on a single wall that doesn't enclose the building are see-through, perhaps with a nice glass effect. Plan with Geir before anyone builds.
 2. **Paint a second reference for the Lift Court, from inside it** (Geir, 30 December 2026). The view captured there had Pim's arms in it, so capture it again without them.
 3. **Turn First Deck's mirrors towards the sun** (Geir, 30 December 2026). Asked about the beams, where the mirrors stand still set for the afternoon: "can we make them turn towards the light?"
-4. **Cables stick out of the orchards' cable way, and the orange crate should take a swing** (report `2026-12-30-12-30-20`, harvest). Geir: "cables stick out. Also, it should be possible to swing on the orange crate". The two cables run past the green A-frame's pulleys into the sky, and a crate of oranges hangs from a carriage on them. Prioritized by Geir, 30 December 2026.
-5. **The fan's glow on the water repeats in a pattern from low angles** (report `2026-12-30-13-13-41`, ebb, harbor). Geir: "Is it feasible to remove the repetitiveness of the reflection from low angles?" Seen from the beach beside the fan, its gold on the water breaks into the same small shapes over and over. Geir also notes the glow reaches too far to the right when seen from the right (30 December 2026). Prioritized by Geir, 30 December 2026.
+4. **The fan's glow on the water repeats in a pattern from low angles** (report `2026-12-30-13-13-41`, ebb, harbor). Geir: "Is it feasible to remove the repetitiveness of the reflection from low angles?" Seen from the beach beside the fan, its gold on the water breaks into the same small shapes over and over. Geir also notes the glow reaches too far to the right when seen from the right (30 December 2026). Prioritized by Geir, 30 December 2026.
 
 Not prioritized:
 
@@ -41,7 +39,7 @@ Not prioritized:
 
 Ideas from agents, for when Geir plans. Nothing here is built until he picks it.
 
-- In a few test throws, Pim still moves several meters in one step on Pom's line, at worst 730 m/s for a step (2,400 before the gliding rope, `013d06d`). Astra suggests looking into it separately, in `holdRope`.
+- On a bent line, Pim's speed can still run up in a single step: one of 4,800 random throws at the city's beams reached 211 m/s near (−72, 5, −322), jumping from 41 to 58 m/s in one step while the line was slack. Jumps through solids are fixed (`4ccd136`); this run-up isn't, and its cause isn't found.
 - Pom's line doesn't bend around things that move, or around hills. For trains, airships and lifts (medium): each bend rides with the box it lies on, and the line needs a rule for letting go so a train can't drag Pim; lifts first, as they move slowly and straight. Hills (large): they have no edges, so the line needs its own way to rest on and slide over ground. The orchard line is better left out.
 - Each `hill-wood-*` model is six trees in one, and only the middle trunk is seated on the ground. On steep slopes the outer ones can still stand too high or too deep.
 - `digOut` in `city.ts` and the filter in `plantings.ts` seem to remove drawn trees but leave their solid trunks behind, which Pim would bump into unseen. Read in the code, not tried in the game.
@@ -66,6 +64,7 @@ Merged changes that may cost frame time or changed the scenery, for the thread t
 - The fan's glow in fog and on the water (merge `592c97c`): the mist behind the blades gets the city's haze per pixel, and the sea's glow has a little more arithmetic. Shaders only, no bake needed.
 - The sunbeams down First Deck's light well (merge `d1ac698`): beams drawn as volumes in the half-size steam picture, up to 20 samples a pixel, now in every weather with sun, and a light on the square that reaches 31 m. Tracing the mirrors adds about 65 ms to loading. No bake needed.
 - The ghost sign on Market Street (merge `c37cb38`): one plane, a shader variant and a 406 kB texture. Time the report view, and watch it for flicker in motion and from far away. No bake needed.
+- The orchards' cable way (merge `3e2055a`): the A-frame model grew from 178 to 222 kB, so it needs a bake. The line's collision now sweeps the whole move in short steps, but only for moves longer than 0.34 m.
 - One ladder of nine kept on the orchards' piers, with a landing and a drain hopper (merge `dde1cb8`): the scenery changed, so it needs a bake. Less was added than removed.
 - The swimmers in the baths (merge `5c1177e`): three skinned people, up to six extra animated draws of about 16,000 triangles within 14 m, light bending worked out per vertex, and longer pose tables for everyone. Time the report view under the pool and the deck by the boilerman. No bake needed.
 - The shaft foot on Market Street and the damp patches (merge `06ed34e`): the daylight sheet is about 2% longer, and the wall shader turns its damp noise. Shaders only, no bake needed.
