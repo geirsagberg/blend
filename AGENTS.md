@@ -10,6 +10,8 @@
 
 [How agents work](concepts/agent-work.md) has the rules for briefs, builders and reviews. Read it before you delegate, and its [machines](concepts/agent-work.md#machines) part before you capture or use the graphics card.
 
+[The decisions](concepts/decisions.md) record how Blend changed direction, and why. When Geir changes direction, add an entry there.
+
 Use Leonardo MCP for image generation when available. Otherwise, use the built-in image generator.
 
 ## Workflow
