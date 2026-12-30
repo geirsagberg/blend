@@ -1,5 +1,5 @@
 // What a place tells the rest of the city about itself.
-import type { Box3, Camera, Object3D, Quaternion, Vector3, WebGLRenderer } from "three";
+import type { Box3, Camera, DataTexture, Material, Object3D, Quaternion, Vector3, WebGLRenderer } from "three";
 import type { Surface } from "../look/surface";
 import type { Mood } from "../look/mood";
 import type { Aim, WeatherName } from "../look/weather";
@@ -87,6 +87,8 @@ export type Place = {
   layOut(tools: Tools): void;
 };
 
+/** How swimmers are drawn in the water of a place: the material for the part of `who` that is under water, posed by a table of bones, and when they are drawn. */
+export type Swimmers = { underwater(who: string, bones: DataTexture): Material; order: number };
 /** What a place draws itself. `world` is lit and solid to look at. `air` holds steam, spray and other things to see through. `ahead` draws pictures that the world shows, before the world itself.
  * `poses` says where each of the `floats` is drawn. */
-export type Drawing = { world?: Object3D; air?: Object3D; lamps?: Lamp[]; update?(time: number, eye: Vector3, camera: Camera, poses: Pose[], aim: Aim): void; ahead?(renderer: WebGLRenderer): void };
+export type Drawing = { world?: Object3D; air?: Object3D; lamps?: Lamp[]; update?(time: number, eye: Vector3, camera: Camera, poses: Pose[], aim: Aim): void; ahead?(renderer: WebGLRenderer): void; swimmers?: Swimmers };

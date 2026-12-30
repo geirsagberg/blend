@@ -168,7 +168,7 @@ export async function buildWorld(load: Loading) {
         updatePlants = update;
         onPlantsReady?.(group);
       }),
-      people.loadMore(),
+      people.loadMore(places.find(({ swimmers }) => swimmers)?.swimmers),
     ]).then(() => {}));
   };
   const roofs = [hills, ...built, still.group, ...houses.world, ...places.flatMap((place) => place.world ?? [])];

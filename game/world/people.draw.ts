@@ -3,7 +3,7 @@ import * as THREE from "three";
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { paint, posedDepth } from "../look/paint";
 import { loadModel, SHADOW_LAYER } from "./models";
-import { AFTER_WATER, underwater } from "../places/draw";
+import type { Swimmers } from "../places/place";
 import { NAMED, PEOPLE, SWIMMERS, along, people } from "./people";
 import { matrixAt } from "./place";
 
@@ -124,17 +124,17 @@ function crew(scene: THREE.Object3D, moves: Moves, most: number) {
 type Crew = ReturnType<ReturnType<typeof crew>["draw"]>;
 
 /** All copies of one person, at three levels of detail and as a light shadow. Those with a name bring their own pose and gear. */
-async function castOf(name: string, most: number, common: Moves) {
+async function castOf(name: string, most: number, common: Moves, swimmers?: Swimmers) {
   const [{ scene }, own] = await Promise.all([model(`person-${name}`), NAMED.includes(name) ? model(`cast-${name}`) : null]);
   const moves = own ? readMoves(own) : common;
   const { skins, table, draw, shade } = crew(scene, moves, most);
   const surface = paint(`person-${name}`, { bones: table });
   const level = (detail: string) => skins.find((skin) => skin.name === detail)!;
   const cast = { clips: moves.clips, near: [draw(level("near"), surface)], mid: [draw(level("mid"), surface)], far: [draw(level("far"), surface)], shadow: [shade(level("far"), surface)] };
-  if (SWIMMERS.includes(name)) {
-    const below = underwater(`person-${name}`, table);
+  if (swimmers && SWIMMERS.includes(name)) {
+    const below = swimmers.underwater(`person-${name}`, table);
     for (const detail of ["near", "mid", "far"] as const) cast[detail].push(draw(level(detail), below));
-    for (const { mesh } of [...cast.near, ...cast.mid, ...cast.far]) mesh.renderOrder = AFTER_WATER;
+    for (const { mesh } of [...cast.near, ...cast.mid, ...cast.far]) mesh.renderOrder = swimmers.order;
     // The water hides their shadows.
     cast.shadow = [];
   }
@@ -177,9 +177,9 @@ export async function drawPeople() {
   };
   register(initial);
   let moreLoaded: Promise<void> | undefined;
-  const loadMore = () => (moreLoaded ??= (async () => {
+  const loadMore = (swimmers?: Swimmers) => (moreLoaded ??= (async () => {
     if (!later.length) return;
-    const loaded = await Promise.all(later.map(async (who) => [who, await castOf(who, people.filter((p) => p.who === who).length, moves)] as const));
+    const loaded = await Promise.all(later.map(async (who) => [who, await castOf(who, people.filter((p) => p.who === who).length, moves, swimmers)] as const));
     for (const [who, cast] of loaded) casts.set(who, cast);
     register(later);
   })());

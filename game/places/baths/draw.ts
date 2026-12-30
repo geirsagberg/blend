@@ -9,7 +9,7 @@ import type { Drawing } from "../place";
 
 /** The water is drawn after everything that shows through it. The swimmers and the ropes come after the water, which shows them itself. */
 const LAST = 30;
-export const AFTER_WATER = LAST + 1;
+const AFTER_WATER = LAST + 1;
 /** One tile of ripples is this wide in meters on the water. */
 const TILE = 11;
 /** The waves on the pool. Each fits a whole number of times in a tile, so that the ripples repeat without a seam. */
@@ -229,7 +229,7 @@ void main() {
   c = vec4(throughWater(col, dir, ray / max(t, 1e-4), t, vFace, leaning(vFace)), 1.); outData = vec4(oct(vFace), vFace.y > .5 ? .5 : 0., 1.);
 }`;
 /** Paints the part of someone that is under water, posed by a table of bones. */
-export const underwater = (who: string, bones: THREE.DataTexture) => new THREE.ShaderMaterial({
+const underwater = (who: string, bones: THREE.DataTexture) => new THREE.ShaderMaterial({
   glslVersion: THREE.GLSL3, uniforms: { ...shared, uBones: { value: bones }, uMap: { value: texture(who, true) } }, vertexShader: SWIMMER_VERTEX, fragmentShader: SWIMMER_FRAGMENT,
 });
 
@@ -311,6 +311,7 @@ export async function drawBaths(): Promise<Drawing> {
   return {
     world: new THREE.Group().add(water, floats()),
     air: mist,
+    swimmers: { underwater, order: AFTER_WATER },
     update(_, eye, camera) {
       const away = Math.hypot(eye.x - (X0 + X1) / 2, eye.z - (Z0 + Z1) / 2);
       // The ripples cost time, so they fade out where they are hard to see: from far away, and from the railway above.
