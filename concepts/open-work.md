@@ -5,6 +5,7 @@ What is in progress and what comes next. Check Git and the running threads befor
 ## In progress
 
 - **Raise the game towards its concept art**, one view at a time. Geir chooses the view. [Paint a reference](art-generation.md#painting-a-reference-from-the-game) over its gray capture, and Geir approves or adjusts it before a builder builds towards it. The First Deck's theater and Wash Steps' hall are done. Turned down: the weir from the pier, whose builder added a pier with bollards and white foam (`t3/the-weir-from-the-pier-towards-its`), and the thinned steam below the leap (`t3/the-drop-below-the-leap-towards-its`, of which only the wing curtain and the sandbag are in).
+- **The light and shadow reports**, prioritized items 3–7: three builders on their own branches, for the light well's beams, the fan's glow in fog and on the water, and the hard edges of window light and shadow.
 
 ## Noticed in the game
 
