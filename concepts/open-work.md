@@ -5,8 +5,7 @@ What is in progress and what comes next. Check Git and the running threads befor
 ## In progress
 
 - **Raise the game towards its concept art**, one view at a time. Geir chooses the view. [Paint a reference](art-generation.md#painting-a-reference-from-the-game) over its gray capture, and Geir approves or adjusts it before a builder builds towards it. The First Deck's theater and Wash Steps' hall are done. Turned down: the weir from the pier, whose builder added a pier with bollards and white foam (`t3/the-weir-from-the-pier-towards-its`), and the thinned steam below the leap (`t3/the-drop-below-the-leap-towards-its`, of which only the wing curtain and the sandbag are in).
-- **Swimmers in the baths**, prioritized item 3: one builder, painting with Leonardo and modeling with Tripo.
-- **Turning mirrors**, prioritized item 4: one builder.
+- **Turning mirrors**, prioritized item 3: whole mirrors can't turn with fixed solids (up to 68° between weathers). Waiting for Geir to choose: turning panes in fixed frames, whole mirrors with the weather in the fixed step, or none.
 
 ## Noticed in the game
 
@@ -16,8 +15,7 @@ Prioritized:
 
 1. **Wash Steps' washing area doesn't match the geometry of its painting at all** (Geir, 29 December 2026). Block it out and repaint it properly. Windows on a single wall that doesn't enclose the building are see-through, perhaps with a nice glass effect. Plan with Geir before anyone builds.
 2. **Paint a second reference for the Lift Court, from inside it** (Geir, 30 December 2026). The view captured there had Pim's arms in it, so capture it again without them.
-3. **Swimmers in the baths** (report `2026-12-29-23-05-08`, dusk). About three swimmers, made with Leonardo and Tripo: "also prioritize work on swimmers using leonardo and tripo" (Geir, 30 December 2026). The baths' README still says to leave out swimmers.
-4. **Turn First Deck's mirrors towards the sun** (Geir, 30 December 2026). Asked about the beams, where the mirrors stand still set for the afternoon: "can we make them turn towards the light?"
+3. **Turn First Deck's mirrors towards the sun** (Geir, 30 December 2026). Asked about the beams, where the mirrors stand still set for the afternoon: "can we make them turn towards the light?"
 
 Not prioritized:
 
@@ -51,6 +49,7 @@ Ideas from agents, for when Geir plans. Nothing here is built until he picks it.
   - Bloom in 5 passes, blended in `DEVELOP`, instead of `UnrealBloomPass`'s 13: about 0.4–1.2 ms.
 - When Pim reels in, Pom's line sometimes grows a little instead, up to about 0.7 m, mostly with no bend in it. It happened in about 2% of random throws, on main as well as on `geir/wider-arches`.
 - The door and railed landing in the Lift Court's west bay can't be reached, since the lift doesn't stop at their level. Astra suggests a ladder from the court, with an opening in the rail (merge `d684c40`).
+- The swimmers turn like walkers, in a flat half circle with the stroke going, and a foot and a hand cross the lane ropes at the turn. Astra suggests a tucked turn with a push off the wall, and a slight wake seen from the deck (merge `5c1177e`).
 - In storm, seen from Market Street, the fan's gold on the water now outshines the fan, since no steam bank lies in front of it. Astra suggests softening it in heavy haze (merge `592c97c`).
 - The weir's bridge meets its tunnel mouths with three steps up to each tunnel walk. The other three mouths may end their walks in the same kind of drop, which nobody has looked at.
 
@@ -62,6 +61,7 @@ Merged changes that may cost frame time or changed the scenery, for the thread t
 - The wider arches (merge `d684c40`): fewer piers and no lower arches under the First Deck, the Lift Court and the four decks in `decks.ts`, with new models for the hangers, ties and workshop bays. Neither baked nor timed.
 - The fan's glow in fog and on the water (merge `592c97c`): the mist behind the blades gets the city's haze per pixel, and the sea's glow has a little more arithmetic. Shaders only, no bake needed.
 - The sunbeams down First Deck's light well (merge `d1ac698`): beams drawn as volumes in the half-size steam picture, up to 20 samples a pixel, now in every weather with sun, and a light on the square that reaches 31 m. Tracing the mirrors adds about 65 ms to loading. No bake needed.
+- The swimmers in the baths (merge `5c1177e`): three skinned people, up to six extra animated draws of about 16,000 triangles within 14 m, light bending worked out per vertex, and longer pose tables for everyone. Time the report view under the pool and the deck by the boilerman. No bake needed.
 - The shaft foot on Market Street and the damp patches (merge `06ed34e`): the daylight sheet is about 2% longer, and the wall shader turns its damp noise. Shaders only, no bake needed.
 
 ## Choices to look at
@@ -71,7 +71,7 @@ Choices the lead made without Geir: one line each, with the reason and the commi
 - The wider arches' hanger tops are built as pinned plates, not the flared gussets in `hanging-workshops`, which read like a column head (`d35201d`).
 - The fan's glow on the water reaches less far than before, so from the pier most of the glints near the viewer are gone (`1f50df3`).
 - The damp patches turned on every brick, stone and concrete wall in the city, not only the pier, since they share one shader (`0512e01`).
-- The swimmers: two swim lengths, one breaststroke and one freestyle, and the third rests at the end holding the edge. They wear the steam side's swimwear, since the baths stand in the lower city. Capped at 150 Leonardo and 350 Tripo credits (brief of 30 December 2026).
+- The swimmers: two swim lengths, one breaststroke and one freestyle, and the third rests at the end holding the edge. They wear the steam side's swimwear, since the baths stand in the lower city. Capped at 150 Leonardo and 350 Tripo credits (brief of 30 December 2026). Tripo's strokes were unusable, so they are posed in `models/swim.py`. The swimmers' paintings are kept in `concepts/places/baths/swimmers/` (`ee8b5f6`).
 - First Deck's beams follow how much of each mirror the sun lights, in every weather, so harvest and clear lose the beams of shaded mirrors. The mirrors stand still in the game, set for the afternoon (`11bdd7c`).
 - The Lift Court has nine anchor plates on its inland face, one per rib, where `lifts-arches` paints six (`11bedd4`).
 
