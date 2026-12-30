@@ -45,13 +45,16 @@ const CAST = aim(v3(0, 0.5, -0.85), v3(-0.1, 0.85, 0.5));
 /** A running fist in the middle of its swing. It pitches with the swing, and never rolls. */
 const FIST = { right: aim(v3(-0.12, 0.62, -0.7), v3(0.62, 0.3, 0.7)), left: aim(v3(0.12, 0.62, -0.7), v3(-0.85, 0.25, 0.45)) };
 
-/** Fists drive back and forth from the shoulder, up in front of the chest and back past the hip. Each comes into view only at the front of its swing. They stay lower when Pim looks down. */
-function pump(side: 1 | -1, drive: number, effort: number, down: number): Pose {
+/** Fists drive back and forth from the shoulder, up in front of the chest and back past the hip. Each comes into view only at the front of its swing.
+ * They stay lower when Pim looks `down`, and at a run seen from above, `close`, they swing past the ribs as short as a real runner's. */
+function pump(side: 1 | -1, drive: number, effort: number, down: number, close: number): Pose {
   const s = side * drive;
   const front = Math.max(0, s);
   const back = Math.max(0, -s) * effort;
+  const wide = v3(side * (0.22 + 0.04 * down - 0.07 * front), -0.38 - 0.15 * down + (s > 0 ? 0.2 : 0.17) * s * effort + 0.04 * down * back, -0.2 + 0.03 * down - (s > 0 ? 0.24 : 0.27) * s * effort);
+  const short = v3(side * (0.25 - 0.06 * front), -0.56 + 0.05 * s * effort, 0.03 - 0.19 * s * effort);
   return {
-    wrist: v3(side * (0.22 + 0.04 * down - 0.07 * front), -0.38 - 0.15 * down + (s > 0 ? 0.2 : 0.17) * s * effort + 0.04 * down * back, -0.2 + 0.03 * down - (s > 0 ? 0.24 : 0.27) * s * effort),
+    wrist: wide.lerp(short, close),
     turn: pointAt(side > 0 ? FIST.right : FIST.left, v3(side * (-0.12 - 0.2 * front), 0.62 * (1 - back) + 0.25 * s, -0.7)),
     curl: 0.86 + 0.06 * front,
     straight: 0,
@@ -252,11 +255,12 @@ export async function createBody() {
       const swing = p.stride * Math.PI;
       const drive = Math.sin(swing) * shoulders.ahead + Math.cos(swing) * 0.55 * shoulders.lateral;
       const effort = smoothstep(pace, 2, 9);
+      const close = smoothstep(-p.pitch, 0.35, 0.9) * effort;
       const braced = smoothstep(impact, 7, 13) * (1 - smoothstep(sinceLanding, 0.1, 0.42));
       // On the train Pom comes up for a grin, goes down again, and later comes back to look at what lies ahead.
       const show = p.car >= 0 ? smoothstep(calm, 0.7, 1.1) * (1 - smoothstep(calm, 3.4, 4)) : 0;
-      r = posed(mix(mix(mix(RIGHT.low, pump(1, drive, effort, down), smoothstep(pace, 1, 4)), RIGHT.show, show), RIGHT.brace, braced));
-      l = posed(mix(mix(LEFT.low, pump(-1, drive, effort, down), smoothstep(pace, 1, 4)), LEFT.brace, braced));
+      r = posed(mix(mix(mix(RIGHT.low, pump(1, drive, effort, down, close), smoothstep(pace, 1, 4)), RIGHT.show, show), RIGHT.brace, braced));
+      l = posed(mix(mix(LEFT.low, pump(-1, drive, effort, down, close), smoothstep(pace, 1, 4)), LEFT.brace, braced));
       haste = braced > 0.1 ? 26 : show > 0 ? 9 : 24;
       // The hands go out before the obstacle arrives.
       const height = pace > 4 ? obstacleAhead(p.position, v3(p.velocity.x, 0, p.velocity.z).normalize(), 0.6 + pace * 0.34) : 0;
