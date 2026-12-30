@@ -73,7 +73,6 @@ Choices the lead made without Geir: one line each, with the reason and the commi
 - The wider arches' hanger tops are built as pinned plates, not the flared gussets in `hanging-workshops`, which read like a column head (`d35201d`).
 - The fan's glow on the water reaches less far than before, so from the pier most of the glints near the viewer are gone (`1f50df3`).
 - The damp patches turned on every brick, stone and concrete wall in the city, not only the pier, since they share one shader (`0512e01`).
-- The blank wall got a faded painted sign for the baths, though Market Street's notes said to leave out signs, since Geir asked for a poster (`88dd5b5`).
 - The swimmers: two swim lengths, one breaststroke and one freestyle, and the third rests at the end holding the edge. They wear the steam side's swimwear, since the baths stand in the lower city. Capped at 150 Leonardo and 350 Tripo credits (brief of 30 December 2026). Tripo's strokes were unusable, so they are posed in `models/swim.py`. The swimmers' paintings are kept in `concepts/places/baths/swimmers/` (`ee8b5f6`).
 - First Deck's beams follow how much of each mirror the sun lights, in every weather, so harvest and clear lose the beams of shaded mirrors. The mirrors stand still in the game, set for the afternoon (`11bdd7c`).
 - The Lift Court has nine anchor plates on its inland face, one per rib, where `lifts-arches` paints six (`11bedd4`).
