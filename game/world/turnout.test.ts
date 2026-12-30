@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
 import { Quaternion, Vector3 } from "three";
 import { city } from "./city";
-import { CARS, SWITCHES, TRACK_LENGTH, TRAINS, TRAIN_SPEED, TURNOUT, placeCar, switchSet } from "./level";
-import { TURNOUTS, beside, blades, fixedRails } from "./turnout";
+import { CARS, SWITCHES, TRACK_LENGTH, TRAINS, TRAIN_SPEED, TURNOUT, branchBays, placeCar, switchSet } from "./level";
+import { TURNOUTS, beside, blades, fixedRails, reach } from "./turnout";
 
 test("Both turnouts meet the adjoining rail bays and leave only the frog gaps", () => {
   const adjoining = city.spots.get("rail-bay")!.flatMap((matrix) =>
@@ -59,4 +59,14 @@ test("Both sets of blades finish moving before the cars pass and line up with th
     expect(passed).toEqual(new Set([0, 1]));
     expect(moving).toEqual(new Set([-1, 1]));
   }
+});
+
+test("Pom can hold both sides of the branch all the way from its last pier to where it joins the line", () => {
+  const last = branchBays.at(-1)!;
+  const pier = last.findLastIndex(({ slot }) => slot % 5 === 0);
+  const sides = [-1, 1].flatMap((side) => [
+    ...last.slice(pier).map(({ at, next }) => new Vector3(side * 1.1, -1.95, 0).applyMatrix4(reach(at, next))),
+    beside(1, 1, 27, side * 1.1, -1.95),
+  ]);
+  for (const spot of sides) expect(Math.min(...city.holds.map(({ point }) => point.distanceTo(spot)))).toBeLessThan(1.3);
 });
