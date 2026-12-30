@@ -145,6 +145,44 @@ test("Pim who reels in while they swing out fast past a bend gets no line back",
   }
 });
 
+/** Pim thrown at a hold while they fly past below it. `side` is where they steer. */
+function thrown(at: number[], yaw: number, side: number, reelsFrom: number) {
+  const p = createPlayer(new Vector3(...at));
+  p.grounded = false;
+  p.velocity.set(-Math.sin(yaw) * 14, -4, -Math.cos(yaw) * 14);
+  return { p, go: () => step(p, { move: { x: side, y: p.time < 1.67 ? 1 : 0 }, yaw, pitch: 0.4, jump: p.time > reelsFrom, hook: p.time > 0.02 }) };
+}
+
+test("Pim who reels in gets no line back for the way around new corners", () => {
+  const { p, go } = thrown([61.983, 10.01, -33.296], 1.6549, 0, 1.254);
+  let corners = 0;
+  while (p.time < 2) {
+    const { length = Infinity, bends = [] } = p.rope ?? {}, count = bends.length, reels = p.time > 1.254;
+    go();
+    if (!reels) continue;
+    if (p.rope!.bends.length > count) corners++;
+    expect(p.rope!.length).toBeLessThanOrEqual(Math.max(length, p.rope!.laid + 2) + 1e-9);
+  }
+  expect(corners).toBeGreaterThan(1);
+});
+
+test("Pom pays out no more line at a bend than it means to, also after the way around a new corner", () => {
+  let corners = 0;
+  for (const [x, y, z] of [[-37, 0, -119], [-37, 3, -119], [61, 3, 39], [61, 0, 39]]) {
+    const p = createPlayer(new Vector3(x, y, z));
+    p.grounded = false;
+    while (p.time < 3) {
+      const last = p.rope?.bends.at(-1);
+      step(p, { move: { x: 0, y: 1 }, yaw: 0, pitch: 0.3, jump: false, hook: true });
+      const { rope } = p;
+      if (!rope?.spare || rope.bends.at(-1) === last) continue;
+      corners++;
+      expect(rope.length + rope.spare).toBeLessThanOrEqual(rope.target + 1e-9);
+    }
+  }
+  expect(corners).toBeGreaterThan(3);
+});
+
 test("a bend right at Pim’s hand leaves their speed and place sound", () => {
   const [ahead, { p, go }] = [bentSwing(0.8), bentSwing(0.8)];
   for (const swing of [ahead.p, p]) {

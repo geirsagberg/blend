@@ -222,7 +222,7 @@ export function step(p: Player, input: Input) {
         if (i === steps && p.rope?.run) runLine(p, p.rope, p.rope.run, input.move.y);
         else if (i === steps && p.rope) holdRope(p, p.rope, pays ? FEEL.reelIn : 0, reels);
         collide(p, STEP / steps);
-        if (i === steps && p.rope && !p.rope.run) bendLine(p, p.rope);
+        if (i === steps && p.rope && !p.rope.run) bendLine(p, p.rope, reels);
       }
       // On the ground a vault takes the jump key. In the air Pim grabs what they reach.
       if (!p.rope && (input.jump || p.sinceGround > FEEL.coyote)) startVault(p);
@@ -631,18 +631,18 @@ function holdRope(p: Player, rope: Rope, pays: number, reels: boolean) {
 }
 
 /** At a bend, Pom stops reeling, but still takes in what it needs to swing clear of what lies under the bend. Straight again, the line goes on as before. Pom takes in what comes loose while a bend glides off its edge. */
-function bendLine(p: Player, rope: Rope) {
+function bendLine(p: Player, rope: Rope, reels: boolean) {
   const { changed, loose } = bend(rope, spot.copy(p.position).addScaledVector(UP, EYE));
   rope.length -= loose;
   rope.target -= loose;
   if (rope.laid) rope.length = Math.max(rope.length, shortest(rope));
   if (!changed) return;
   rope.target = rope.bends.length ? rope.laid + lineFor({ point: leadsTo(rope), beam: rope.beam }, rope.length - rope.laid) : rope.clear;
+  // The way around a new corner is a little longer. Pom lets out what it takes, unless Pim reels in.
+  if (rope.taut && !reels) rope.length = Math.max(rope.length, rope.laid + spot.distanceTo(leadsTo(rope)));
   rope.spare = rope.bends.length ? Math.max(0, rope.target - rope.length) : 0;
   rope.turning = rope.taut;
   rope.gather = 0;
-  // The way around a new corner is a little longer, and Pom lets out what it takes.
-  if (rope.taut) rope.length = Math.max(rope.length, rope.laid + spot.distanceTo(leadsTo(rope)));
 }
 
 function letGo(p: Player) {
