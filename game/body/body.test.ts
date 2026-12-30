@@ -562,6 +562,44 @@ test("Pim’s wrists hardly bend sideways in a swing", async () => {
   expect(swinging).toBeGreaterThan(30);
 });
 
+test("a taut line with nothing to bend around is drawn straight, also while the hand reaches towards the hook", async () => {
+  const model = await playerModel();
+  const cable = model.line[0] as THREE.InstancedMesh;
+  const [eye, armsEye, head] = [new THREE.PerspectiveCamera(), new THREE.PerspectiveCamera(), new Head()];
+  const p = createPlayer(v3(0, 30, -109));
+  p.grounded = false;
+  p.velocity.set(0, -14, -10);
+  const [segment, on] = [new THREE.Matrix4(), v3(0, 0, 0)];
+  let [caught, reached, most, settled] = [Infinity, 0, 0, 0];
+  while (p.time < 1.6) {
+    step(p, { move: { x: 0, y: 1 }, yaw: 0, pitch: 0, jump: false, hook: true });
+    head.step(p, STEP);
+    eye.position.copy(head.position);
+    eye.rotation.set(p.pitch, p.yaw, head.roll, "YXZ");
+    eye.fov = head.fov;
+    eye.updateMatrixWorld();
+    model.update(p, head, p.events, eye, armsEye, STEP, null);
+    if (!p.rope?.taut || p.rope.bends.length) continue;
+    caught = Math.min(caught, p.time);
+    // The line snaps straight in the first tenth of a second.
+    if (p.time - caught < 0.1) continue;
+    const ends = Array.from({ length: cable.count }, (_, i) => {
+      cable.getMatrixAt(i, segment);
+      return v3(0, -0.5, 0).applyMatrix4(segment);
+    });
+    const straight = new THREE.Line3(ends[0], p.rope.point);
+    // The hand is closer to the hook than the eye that the line's length is measured from.
+    if (p.rope.length - ends[0].distanceTo(p.rope.point) > 0.2) reached++;
+    const droop = Math.max(...ends.map((end) => straight.closestPointToPoint(end, true, on).distanceTo(end)));
+    most = Math.max(most, droop);
+    if (p.time - caught > 0.6) settled = Math.max(settled, droop);
+  }
+  expect(reached).toBeGreaterThan(5);
+  expect(most).toBeLessThan(0.08);
+  // Once the thrum has died away, it lies straight.
+  expect(settled).toBeLessThan(0.02);
+});
+
 test("each stretch of a bent line hums by itself, and a released line comes off its bends at once and flies straight from the hand", async () => {
   const model = await playerModel();
   const cable = model.line[0] as THREE.InstancedMesh;

@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import type { Head } from "../movement/camera";
 import { HAND_HEIGHT, ladderStance, rungStep } from "../movement/ladder";
-import { type Player, lookDirection } from "../movement/player";
+import { EYE, type Player, lookDirection } from "../movement/player";
 import { leadsTo } from "../movement/wrap";
 import { obstacleAhead } from "../movement/solid";
 import { paint, repaint, shared } from "../look/paint";
@@ -343,7 +343,8 @@ export async function createBody() {
     const reach = [0];
     for (let i = 1; i < course.length; i++) reach.push(reach[i - 1] + course[i].distanceTo(course[i - 1]));
     if (p.rope) line.way.subVectors(course[1], start).normalize();
-    const slack = p.rope && line.caught ? p.rope.length - reach.at(-1)! : 0;
+    // The line's length runs from the eye, as the swing measures it. A hand reaching towards the hook leaves the line as taut as before.
+    const slack = p.rope && line.caught ? p.rope.length - p.position.clone().setY(p.position.y + EYE).distanceTo(course[1]) - (reach.at(-1)! - reach[1]) : 0;
     line.sag += (clamp(slack, 0, 0.6) - line.sag) * (1 - Math.exp(-dt * 10));
     const { caught, taut, sag, way } = line;
     const out = smoothstep(line.age, 0, line.arrives) * (1 - smoothstep(line.gone, 0, back));
