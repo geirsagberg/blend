@@ -257,28 +257,31 @@ function mendedPost(place: Matrix4, between: boolean) {
   }
 }
 
-function layOut() {
-  const roll = random(5);
-  /** Chance for wear and tear, apart from the one that lays out the city. */
-  const wear = random(77);
-  const tools = createTools();
-  const { trunks, vents, gather, light, pool, place, put, trim, build, mark, holds, nextBeam, hold, lineUp, blocks, pier, carry, main } = tools;
-  const of = (...surfaces: string[]) => route.filter((b) => surfaces.includes(b.surface));
-  const guard = (x: number, y: number, z: number, dx: number, dz: number) => {
-    const spans = Math.ceil(Math.hypot(dx, dz) / 2.2);
-    tools.solid.push(boxAt(x + dx / 2, y + 1.13, z + dz / 2, Math.abs(dx) || 0.08, 1.13, Math.abs(dz) || 0.08, "lead"));
-    for (const up of [0.57, 1.1]) dressing.push(boxAt(x + dx / 2, y + up, z + dz / 2, Math.abs(dx) || 0.065, 0.065, Math.abs(dz) || 0.065, "lead"));
-    for (let i = 0; i <= spans; i++) {
-      const px = x + dx * i / spans, pz = z + dz * i / spans;
-      mendedPost(matrixAt({ x: px, y, z: pz, turn: dx ? Math.PI / 2 : 0 }), i > 0 && i < spans);
-      // Where a rail broke, a sleeve holds the two ends together.
-      if (i < spans && noise(px * 7.7 + 3, pz * 7.7) > 0.74) for (const k of [-1, 1]) {
-        const along = matrixAt({ x: x + dx * (i + 0.5) / spans, y: y + 1.0675, z: z + dz * (i + 0.5) / spans, turn: dx ? Math.PI / 2 : 0 });
-        if (k > 0) dressing.push(part("zinc", 0, 0, 0, 0.088, 0.088, 0.34)(along));
-        dressing.push(part("iron", 0, 0, k * 0.11, 0.115, 0.105, 0.035)(along));
-      }
+/** Picks out the boxes of the route that are made of one of the surfaces. */
+const of = (...surfaces: string[]) => route.filter((b) => surfaces.includes(b.surface));
+
+/** At the end of the orchard line stands the fruit house, by the water. */
+const FRUIT_HOUSE = boxAt(-13, 1, -428, 20, 25, 26);
+
+/** A railing of lead along a drop, `dx` or `dz` long. */
+function guard({ solid }: Tools, x: number, y: number, z: number, dx: number, dz: number) {
+  const spans = Math.ceil(Math.hypot(dx, dz) / 2.2);
+  solid.push(boxAt(x + dx / 2, y + 1.13, z + dz / 2, Math.abs(dx) || 0.08, 1.13, Math.abs(dz) || 0.08, "lead"));
+  for (const up of [0.57, 1.1]) dressing.push(boxAt(x + dx / 2, y + up, z + dz / 2, Math.abs(dx) || 0.065, 0.065, Math.abs(dz) || 0.065, "lead"));
+  for (let i = 0; i <= spans; i++) {
+    const px = x + dx * i / spans, pz = z + dz * i / spans;
+    mendedPost(matrixAt({ x: px, y, z: pz, turn: dx ? Math.PI / 2 : 0 }), i > 0 && i < spans);
+    // Where a rail broke, a sleeve holds the two ends together.
+    if (i < spans && noise(px * 7.7 + 3, pz * 7.7) > 0.74) for (const k of [-1, 1]) {
+      const along = matrixAt({ x: x + dx * (i + 0.5) / spans, y: y + 1.0675, z: z + dz * (i + 0.5) / spans, turn: dx ? Math.PI / 2 : 0 });
+      if (k > 0) dressing.push(part("zinc", 0, 0, 0, 0.088, 0.088, 0.34)(along));
+      dressing.push(part("iron", 0, 0, k * 0.11, 0.115, 0.105, 0.035)(along));
     }
-  };
+  }
+}
+
+/** The street and the bridge, the fronts of the towers, and flagstones along the lane with covers and drains. */
+function layLane({ trim, mark }: Tools, wear: () => number) {
   trim("street", ...of("street"));
   trim("slab", ...of("bridge"));
   of("tower").forEach((tower, i) => trim(facadeOf(WALLS[(i + (i >> 2)) % 4]), tower));
@@ -288,15 +291,15 @@ function layOut() {
     mark(COVER, -5 + 5 * (wear() - 0.5), STREET + 0.02, z, 0.8, 0.8, 0, true);
     mark(GRATE, -0.9, STREET + 0.02, z + 3, 0.55, 0.55, 0, true);
   }
+}
 
-  // ---------------------------------------------------------------- the lower city
+/** The ground under the lower city, and the houses that stand on it. */
+function layLowerCity({ build, blocks }: Tools, roll: () => number) {
   const around = ([x0, x1, z0, z1]: number[], [a, b, c, d]: number[]) =>
     [[x0, x1, Math.max(z0, d), z1], [x0, x1, z0, Math.min(z1, c)], [x0, Math.min(x1, a), Math.max(z0, c), Math.min(z1, d)], [Math.max(x0, b), x1, Math.max(z0, c), Math.min(z1, d)]].filter(([a, b, c, d]) => a < b && c < d);
   const ground = PLACES.flatMap(({ dug }) => (dug ? [dug] : [])).reduce((parts, hole) => parts.flatMap((part) => around(part, hole)), [[-FOOT - 15, FOOT + 15, QUAY, 170]]);
   build("ground", ...ground.map(([x0, x1, z0, z1]) => boxAt((x0 + x1) / 2, GROUND, (z0 + z1) / 2, x1 - x0, 8, z1 - z0)));
-  // At the end of the orchard line stands the fruit house, by the water.
-  const fruitHouse = boxAt(-13, 1, -428, 20, 25, 26);
-  if (!placeAt(-13, -428)) blocks.push(fruitHouse);
+  if (!placeAt(-13, -428)) blocks.push(FRUIT_HOUSE);
   /** Ground that is spoken for. A place takes houses away, and the rest of the city stays as it was. */
   const taken = [...blocks, ...oldStreet.filter((b) => b.surface === "tower"), ...of("street")];
   const free = (x: number, z: number, wide: number, deep: number) => taken.every((b) => Math.abs(b.center.x - x) > b.half.x + wide / 2 + 5 || Math.abs(b.center.z - z) > b.half.z + deep / 2 + 5);
@@ -315,11 +318,11 @@ function layOut() {
       if (room) blocks.push(room);
     }
   }
+}
 
-  // Where Pom can hold on is listed in the order of `beams` first, so an index means the same in both.
-  for (const { a, b } of beams) hold(a, b);
-  // ---------------------------------------------------------------- terraces
-  // More of the upper city, each deck with a garden and a fan.
+/** More of the upper city, each deck with a garden and a fan. */
+function layTerraces(tools: Tools, roll: () => number, wear: () => number) {
+  const { put, trim, build, mark, carry } = tools;
   for (const deck of DECKS) {
     const { x, top, z, wide, deep, fan } = deck;
     const slab = boxAt(x, top, z, wide, THICK, deep);
@@ -364,10 +367,10 @@ function layOut() {
     }
     for (let i = 0; i < deep / 2 - 1; i++) for (const s of [-1, 1]) put("bush", { x: x + s * (wide / 2 - 0.3), y: top + 1, z: z - deep / 2 + 1.5 + i * 2, turn: (s * Math.PI) / 2, scale: 0.9 + roll() * 0.4 });
   }
+}
 
-  layOutHills(tools, landAt);
-
-  // ---------------------------------------------------------------- beams and rails
+/** The beams between the houses and the mains on them, the footbridges, and the walks where the mains are looked after. */
+function layBeams({ gather, light, put, trim, build, mark, hold, lineUp, pier, main }: Tools) {
   beams.forEach(({ a, b, bridge }) => {
     lineUp("beam-bay", a, b);
     const low = a.y < 25;
@@ -423,7 +426,10 @@ function layOut() {
   }
   mark(THREE, -24, 34.6, -133.15, 1.3, 1.2);
   mark(TWELVE, 24, 35.4, -127.15, 1.3, 1.2);
-  // The orchard line.
+}
+
+/** The orchard line: the cable Pom can hold, its pylons and the wheels at its ends. */
+function layOrchardLine({ gather, put, trim, holds, nextBeam, blocks, pier }: Tools) {
   const { ride } = orchardLine;
   const cable = nextBeam();
   for (let along = 4; along < ride.length - 4; along += 3) holds.push({ point: ride.at(along, new Vector3()), beam: cable, along });
@@ -436,7 +442,12 @@ function layOut() {
     for (let y = head.y - 3; y > foot + 1; y -= 6) trim("zinc", boxAt(head.x, y, head.z, 0.75, 0.12, 0.75));
     if (last) for (const [dx, dz] of [[3.4, 4], [3.8, 5.6], [-3.6, 4.6]]) put("fruit-crates", { x: head.x + dx, y: foot, z: head.z + dz, turn: dx * dz });
   });
-  if (blocks.includes(fruitHouse)) gather(-18, 1, -436);
+  if (blocks.includes(FRUIT_HOUSE)) gather(-18, 1, -436);
+}
+
+/** The railway: its bays, the walks beside them, its piers and arches, and the turnouts where the branch leaves. */
+function layRailway(tools: Tools) {
+  const { place, put, trim, build, mark, hold, pier } = tools;
   /** Bays are straight, so on a bend their rails part on the outside of every joint. A short piece of rail closes each notch. */
   const closeJoint = (before: RailBay, after: RailBay) => {
     const [a, b] = [before, after].map(({ at, next }) => reach(at, next, 6));
@@ -566,6 +577,10 @@ function layOut() {
   layRails(track);
   branchBays.forEach(layRails);
   layTurnouts(tools);
+}
+
+/** Inside the hill the branch runs through rings of brick, with hoists under the crown and a mouth at each end. */
+function layTunnels({ light, place, put, trim, hold }: Tools) {
   // Inside the hill the branch runs through rings of brick, 3 m long. Every fourth meets the next under a rib of stone, and every fifth has a lamp.
   for (const [mouth, end] of TUNNELS) {
     const count = Math.ceil((end - mouth) / 3);
@@ -608,8 +623,10 @@ function layOut() {
     hold(...[near, far].map((end) => end.setY(end.y + 7.68)));
   }
   for (const { at, out } of MOUTHS) put("tunnel-mouth", { x: at.x, y: at.y, z: at.z, turn: Math.atan2(-out.x, -out.z) });
+}
 
-  // ---------------------------------------------------------------- the street
+/** The houses along the street, and in the ordinary street its yard, its main and its stalls. */
+function layStreet({ vents, gather, light, place, put, trim, build, hold }: Tools) {
   for (const [i, { center, half }] of of("tower").entries()) {
     const side = Math.sign(center.x - 6);
     const face = center.x - side * half.x;
@@ -692,8 +709,11 @@ function layOut() {
       if (x < 3) gather(x + way * 4.5, STREET, z + chat() * 5);
     }
   }
+}
 
-  // ---------------------------------------------------------------- the station
+/** The station: its hall, the platform and the stair. */
+function layStation(tools: Tools) {
+  const { gather, light, pool, place, put, trim, build, mark, pier } = tools;
   // A brick hall whose roof is level with the roofs of the trains.
   for (const { center, half } of of("stop")) {
     const top = center.y + half.y;
@@ -740,9 +760,9 @@ function layOut() {
     trim("lead", boxAt(9.4, -7.22, z, 1.14, 0.19, 1.14), boxAt(9.4, -4.86, z, 1.12, 0.16, 1.12));
     trim("steel", boxAt(9.4, -4.85, z, 0.65, 0.02, 0.65));
   }
-  guard(11.05, PLATFORM, -323.5, 0, 4);
-  guard(15.05, PLATFORM, -319.65, 2.1, 0);
-  guard(14.65, PLATFORM, -348.35, 2.5, 0);
+  guard(tools, 11.05, PLATFORM, -323.5, 0, 4);
+  guard(tools, 15.05, PLATFORM, -319.65, 2.1, 0);
+  guard(tools, 14.65, PLATFORM, -348.35, 2.5, 0);
   // The stair stands on solid brick, with windows under the higher part.
   for (const { center, half, turn } of of("stair")) {
     const { x, wide, top, head, foot } = STAIR;
@@ -798,6 +818,26 @@ function layOut() {
       for (let y = STREET + 0.3; y + 4 < top - (rise * (down + 1.5)) / Math.abs(run); y += 3.8) put("arch-bay", { x: x - wide / 2 - 0.19, y, z: head - Math.sign(run) * down, turn: -Math.PI / 2 });
     }
   }
+}
+
+function layOut() {
+  const roll = random(5);
+  /** Chance for wear and tear, apart from the one that lays out the city. */
+  const wear = random(77);
+  const tools = createTools();
+  const { trunks, holds, nextBeam, hold, blocks } = tools;
+  layLane(tools, wear);
+  layLowerCity(tools, roll);
+  // Where Pom can hold on is listed in the order of `beams` first, so an index means the same in both.
+  for (const { a, b } of beams) hold(a, b);
+  layTerraces(tools, roll, wear);
+  layOutHills(tools, landAt);
+  layBeams(tools);
+  layOrchardLine(tools);
+  layRailway(tools);
+  layTunnels(tools);
+  layStreet(tools);
+  layStation(tools);
   for (const { clears } of PLACES) if (clears) clearOut(tools, clears);
   for (const place of PLACES) place.layOut(tools);
   digOut(tools);
