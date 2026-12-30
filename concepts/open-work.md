@@ -14,20 +14,20 @@ Prioritized:
 
 1. **Wash Steps' washing area doesn't match the geometry of its painting at all** (Geir, 29 December 2026). Block it out and repaint it properly. Windows on a single wall that doesn't enclose the building are see-through, perhaps with a nice glass effect. Plan with Geir before anyone builds.
 2. **Paint a second reference for the Lift Court, from inside it** (Geir, 30 December 2026). The view captured there had Pim's arms in it, so capture it again without them.
+3. **The glare in First Deck's light well looks weird** (report `2026-12-29-23-00-13`, storm). Geir would like light beams coming down instead, in every weather where the sun can shine down the well. The picture looks up the well, with a flat round glow on the dark brick of the house under the arches.
+4. **The fan tunnel's reflection cuts off suddenly at the weir** (report `2026-12-29-23-01-19`, spray). Its glow on the water ends in a hard rectangle.
+5. **The fan's yellow shows too clearly through the fog** (report `2026-12-29-23-21-40`, storm). From a roof on Market Street, its bright blades stand sharp against the haze.
+6. **Blocky shadows on the concrete under First Deck** (report `2026-12-29-23-27-54`, ebb). Square, patchy shadows lie across a pier and the wall above its arch.
+7. **Window light on Market Street has sharp edges** (report `2026-12-30-12-02-04`, storm). The light from the shop windows stops in hard, straight edges on the wet paving.
 
 Not prioritized:
 
 - **Pim casts no shadow on the ground.** A full body would be nice to have. Meanwhile, a few rough shapes of Pim's body that only cast into the sun's shadow would give a rough shadow that points the right way.
 - **The harbor's waves** (report `2026-12-29-09-57-11`) play from the recording Geir approved, in [`shore.ts`](../game/sound/shore.ts). Geir still has to judge its level against the city and how far it leans to the side, in the harbor: `LEVEL` in `shore.ts` and the lean of 0.25 in `sound.ts`.
 - **No rough grain in any painting.** Every painting [the places](places/README.md) follow has been repainted with Seedream 5.5, and [the comparison](https://geirsagberg.github.io/blend/compare/) shows each one beside its original. Geir goes through the other studies one at a time, and only those he points out are repainted.
-- **The glare in First Deck's light well looks weird** (report `2026-12-29-23-00-13`, storm). Geir would like light beams coming down instead, in every weather where the sun can shine down the well. The picture looks up the well, with a flat round glow on the dark brick of the house under the arches.
-- **The fan tunnel's reflection cuts off suddenly at the weir** (report `2026-12-29-23-01-19`, spray). Its glow on the water ends in a hard rectangle.
 - **The weir's waterfall looks bad** (report `2026-12-29-23-02-05`, dusk). The turned-down branch `t3/the-weir-from-the-pier-towards-its` made it somewhat better, but the weir needs a reference painting first. Geir will choose its view. Up close, the falling water is a wide, smeared ribbon that bends in an S.
 - **Swing from the ladder in the tunnel's vent shaft** (report `2026-12-29-23-03-48`, dusk). Replace the cross bar by letting Pim hook the ladder, at first only its low and high ends: low to swing deeper into the tunnel, high to get onto the ladder and climb. Rather than a target on the top rung, reeling in all the way might turn into a grab, which would work for other holds too. Keep the opening at the top, without its bars, so Pim can climb out. The picture looks up the shaft from the brick vault, at the bar, the ladder and the grating on top.
 - **The baths' water needs to look better, and swimmers** (report `2026-12-29-23-05-08`, dusk). About three swimmers, made with Leonardo and Tripo. The picture looks up through the glass floor of the pool, at bright caustic lines and lane ropes with no one in the water.
-- **The fan's yellow shows too clearly through the fog** (report `2026-12-29-23-21-40`, storm). From a roof on Market Street, its bright blades stand sharp against the haze.
-- **Blocky shadows on the concrete under First Deck** (report `2026-12-29-23-27-54`, ebb). Square, patchy shadows lie across a pier and the wall above its arch.
-- **Window light on Market Street has sharp edges** (report `2026-12-30-12-02-04`, storm). The light from the shop windows stops in hard, straight edges on the wet paving.
 - **Sound:** the roll of a train follows its speed all the way to a stop. Footsteps come through where the city is loud. The song makes more room for wheels and wind in a tunnel. The fans of the fan works drone, and their blades beat the air as Pim passes.
 
 ## Suggestions
