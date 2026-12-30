@@ -566,7 +566,7 @@ test("each stretch of a bent line hums by itself, and a released line comes off 
   const model = await playerModel();
   const cable = model.line[0] as THREE.InstancedMesh;
   const [eye, armsEye, head] = [new THREE.PerspectiveCamera(), new THREE.PerspectiveCamera(), new Head()];
-  const p = createPlayer(v3(-37, 0, -119));
+  const p = createPlayer(v3(-9, 0, 37));
   p.grounded = false;
   const segment = new THREE.Matrix4();
   /** How far the drawn line is from a course of straight stretches, in each of them. */
@@ -612,7 +612,7 @@ test("a bent line that leads behind Pim draws the right hand around the side and
   const model = await playerModel();
   const [shoulder, elbow, hand] = ["upper", "forearm", "hand"].map((name) => model.arms.children[0].getObjectByName(name)!);
   const [eye, armsEye, head] = [new THREE.PerspectiveCamera(), new THREE.PerspectiveCamera(), new Head()];
-  const p = createPlayer(v3(-37, 0, -119));
+  const p = createPlayer(v3(5, 0, 31));
   p.grounded = false;
   let last: THREE.Vector3 | null = null, back = -1;
   while (p.time < 2.8) {

@@ -120,7 +120,7 @@ test("Pim who falls down the well and throws at the beam behind the ring swings 
 
 /** Pim under the arches of a deck, on a line that is bent around one of them. */
 function bentSwing(until: number) {
-  const p = createPlayer(new Vector3(-37, 0, -119));
+  const p = createPlayer(new Vector3(-9, 0, 37));
   p.grounded = false;
   const go = (jump: boolean) => step(p, { move: { x: 0, y: 1 }, yaw: 0, pitch: 0.3, jump, hook: true });
   while (p.time < until) go(false);
@@ -152,7 +152,7 @@ function thrown(at: number[], yaw: number, side: number, reelsFrom: number) {
 }
 
 test("Pim who reels in gets no line back for the way around new corners", () => {
-  const { p, go } = thrown([61.983, 10.01, -33.296], 1.6549, 0, 1.254);
+  const { p, go } = thrown([65.2, 4.2, -11.1], 4.32, 0, 1.254);
   let corners = 0;
   while (p.time < 2) {
     const { length = Infinity, bends = [] } = p.rope ?? {}, count = bends.length, reels = p.time > 1.254;
@@ -166,7 +166,7 @@ test("Pim who reels in gets no line back for the way around new corners", () => 
 
 test("Pom pays out no more line at a bend than it means to, also after the way around a new corner", () => {
   let corners = 0;
-  for (const [x, y, z] of [[-37, 0, -119], [-37, 3, -119], [61, 3, 39], [61, 0, 39]]) {
+  for (const [x, y, z] of [[-9, 0, 37], [-9, 7, 37], [-5, 3, 51], [-10, 0, 18]]) {
     const p = createPlayer(new Vector3(x, y, z));
     p.grounded = false;
     while (p.time < 3) {
@@ -198,7 +198,7 @@ test("a bend right at Pim’s hand leaves their speed and place sound", () => {
 
 test("Pom takes in line after a bend without a jerk in Pim’s path", () => {
   let gathered = 0;
-  for (const [x, y, z] of [[-37, 0, -119], [61, 0, 39]]) {
+  for (const [x, y, z] of [[-9, 0, 37], [-5, 3, 51]]) {
     const p = createPlayer(new Vector3(x, y, z));
     p.grounded = false;
     const [last, way, before] = [new Vector3(), new Vector3(), new Vector3()];
