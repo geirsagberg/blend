@@ -482,7 +482,9 @@ float falling = uRain * (1. - roof), wetness = max(uWet * (1. - .85 * roof), uSo
   if ((KIND == 25 || upright * uStain > 0.) && away_ < 160.) {
     #ifdef MASONRY
     // Damp spreads through the wall in patches. Only the joints and fittings laid out on it leave runs.
-    weathering = noise(vSpot * .38) * .48 + noise(vSpot * 1.2) * .32 + .09;
+    // The noise is turned away from the walls, which would otherwise cut its grid straight and show the patches as squares.
+    vec3 turned = mat3(0., .8, .6, -.8, .36, -.48, -.6, -.48, .64) * vSpot;
+    weathering = noise(turned * .38) * .48 + noise(turned * 1.2) * .32 + .09;
     #else
     weathering = noise(vec3(along * 2.3, vSpot.y * .11, 5.)) * .6 + noise(vec3(along * 7., vSpot.y * .3, 9.)) * .4;
     #endif
