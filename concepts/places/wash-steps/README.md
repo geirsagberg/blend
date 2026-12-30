@@ -1,6 +1,6 @@
 # Wash Steps
 
-A public laundry fills the arches beneath the garden east of [the leap](https://geirsagberg.github.io/blend/map/#the-leap), after [Between](../core/painted/between.webp). Steam heats the tubs. A pulley line takes wet sheets up into the wind under the solar fan.
+A public laundry fills the arches beneath the garden east of [the leap](https://geirsagberg.github.io/blend/map/#the-leap), after [Between](../../core/painted/between.webp). Steam heats the tubs. A pulley line takes wet sheets up into the wind under the solar fan.
 
 ![At dusk, a truss leads to the washrooms. Light falls through the middle arch onto a stair.](hall.webp)
 
@@ -28,7 +28,7 @@ Use the brick mill at the head of the lane for the laundry entrance. Widen the c
 
 ![The roof garden and power truss above, the lane below. The yellow dot marks the same landing on both maps.](plan.webp)
 
-The [garden](../../game/world/city.ts) is 20 × 26 m, centered at x 40, z −128. Its paving is at y 25. The service walk at x 32.6, z −116.6 sits at y 13, a metre inside the steam. The [lane](../../game/world/streets.ts) at x 42 is 6 m wide. Keep it clear down to the paving at y −24. The paintings compress that 49 m drop. Allow more flights below the landing.
+The [garden](../../../game/world/city.ts) is 20 × 26 m, centered at x 40, z −128. Its paving is at y 25. The service walk at x 32.6, z −116.6 sits at y 13, a metre inside the steam. The [lane](../../../game/world/streets.ts) at x 42 is 6 m wide. Keep it clear down to the paving at y −24. The paintings compress that 49 m drop. Allow more flights below the landing.
 
 It is a second way down from the pitch. Pim catches the power truss on the right and releases toward the landing, or swings through the wide arch from the beam under the washroom floor. The stair runs against the side wall, clear of the swing.
 

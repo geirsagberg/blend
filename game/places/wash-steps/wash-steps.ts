@@ -337,9 +337,9 @@ export const washSteps: Place = {
   surfaces,
   area: [20, 51, -142, -111.7],
   views: {
-    walk: { stand: [42, FLOOR, -120], yaw: -0.25, pitch: 0.2, weather: "dusk", painting: "wash-steps/walk.webp" },
-    hall: { stand: [19, 20, -92], yaw: -0.52, pitch: -0.05, weather: "dusk", painting: "wash-steps/hall.webp" },
-    lane: { stand: [42.6, GROUND, -145.5], yaw: 2.65, pitch: 0.5, weather: "harvest", painting: "wash-steps/lane.webp" },
+    walk: { stand: [42, FLOOR, -120], yaw: -0.25, pitch: 0.2, weather: "dusk" },
+    hall: { stand: [19, 20, -92], yaw: -0.52, pitch: -0.05, weather: "dusk" },
+    lane: { stand: [42.6, GROUND, -145.5], yaw: 2.65, pitch: 0.5, weather: "harvest" },
   },
   weather: "harvest",
   washing: { tubs: [...TUBS, ...RAIL_TUBS], sheets: [new Vector3(29, 18, -122), new Vector3(29.4, 24, -125.2)] },

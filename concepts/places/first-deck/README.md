@@ -28,7 +28,7 @@ The railway runs along the east edge at x ≈ 17 and y 36.5, so train roofs pass
 
 ## How it is held up
 
-The First Deck was rebuilt on arches when its first straight piers cracked in the salt air (see [the story](../../story.md#what-the-upper-structures-are-for)). It is built like [Wash Steps](../../wash-steps/hall.webp) and [the orchards](../orchards/wide.webp).
+The First Deck was rebuilt on arches when its first straight piers cracked in the salt air (see [the story](../../story.md#what-the-upper-structures-are-for)). It is built like [Wash Steps](../wash-steps/hall.webp) and [the orchards](../orchards/wide.webp).
 
 - **Piers** of board-marked concrete, 4 m square, stand free from the lower city at y −24 up to the arches. The middle has pairs at z 31, 11.5, −8, −21 and −34, and the theater at −59, −84 and −102. The pairs at −8 and −21 stand on both sides of the light well, under the chandelier's arches. The one at −34 ends the hall and takes a truss.
 - **Wide arches** spring from the piers at y 30 and carry the deck edge. They are round where the bay is narrow, and flatter where it is wide. Narrow boards follow the curve on the underside, a raised band runs along the edge, and a slim band on the pier marks where the arch springs. Transverse arches cross under the deck between each pair, except at −8, where the shaft of the well is.
