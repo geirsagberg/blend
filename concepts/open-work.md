@@ -5,7 +5,9 @@ What is in progress and what comes next. Check Git and the running threads befor
 ## In progress
 
 - **Raise the game towards its concept art**, one view at a time. Geir chooses the view. [Paint a reference](art-generation.md#painting-a-reference-from-the-game) over its gray capture, and Geir approves or adjusts it before a builder builds towards it. The First Deck's theater and Wash Steps' hall are done. Turned down: the weir from the pier, whose builder added a pier with bollards and white foam (`t3/the-weir-from-the-pier-towards-its`), and the thinned steam below the leap (`t3/the-drop-below-the-leap-towards-its`, of which only the wing curtain and the sandbag are in).
-- **The running animation**, prioritized item 2: research done in [first-person-body.md](research/first-person-body.md). Waiting for Geir to choose an option.
+- **The running animation**, prioritized item 2: Geir chose the research's option 2, in two steps ([first-person-body.md](research/first-person-body.md)). Step 1, hips over the feet and arms in, is on `geir/keep-hips-over-feet-running`, in review; step 2, the captured stride, follows after Geir plays step 1.
+- **Wash Steps**, prioritized item 1: gray blockout to `walk.webp` on its own branch. Geir: Pim can walk into the washroom; an opening overhead as in the painting; try the left side open to the city and judge from the blockout; see-through glass by default; move the folder into `concepts/places/`. Repaint the reference over the approved blockout next.
+- **The washery's slosh**, dropped on `geir/drop-washery-slosh`, in review. Geir: "there is a sharp whooshing sound playing in the washery. doesn't sound good. drop it".
 
 ## Noticed in the game
 
