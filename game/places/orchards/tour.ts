@@ -36,7 +36,7 @@ export const orchards: Tour = {
         pitch: .33 + .24 * turn(1.05, 1.4) - .98 * turn(1.6, 2.3) + .36 * turn(3, 4) + .1 * turn(6.8, 7.8) - .12 * turn(8.6, 9.6),
         move: swinging ? { x: 0, y: 1 } : { x: -Math.sin(course), y: Math.cos(course) },
         jump: time > .65 && time < 1.9,
-        hook: (time > .9 && time < 1.97) || (next > 6 && position.x > -66),
+        hook: (time > .9 && time < 2.43) || (next > 6 && position.x > -66),
       };
     };
   },

@@ -4,10 +4,11 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { createBot } from "../movement/bot";
 import { orchardLine } from "../world/level";
 import { createBody } from "./body";
-import { Arm, FOREARM, Rig, UPPER, aim, bendLimb, pointAt, pose } from "./arms";
+import { Arm, FOREARM, REACH, Rig, UPPER, aim, bendLimb, pointAt, pose } from "./arms";
 import { Head } from "../movement/camera";
 import { HAND_HEIGHT, rungStep } from "../movement/ladder";
 import { EYE, STEP, createPlayer, step } from "../movement/player";
+import { leadsTo } from "../movement/wrap";
 import { ladders, rungAt } from "../world/ladders";
 import { Body, gait } from "./legs";
 import { sandAt } from "../places/harbor/harbor";
@@ -559,4 +560,80 @@ test("Pim’s wrists hardly bend sideways in a swing", async () => {
     }
   }
   expect(swinging).toBeGreaterThan(30);
+});
+
+test("each stretch of a bent line hums by itself, and a released line comes off its bends at once and flies straight from the hand", async () => {
+  const model = await playerModel();
+  const cable = model.line[0] as THREE.InstancedMesh;
+  const [eye, armsEye, head] = [new THREE.PerspectiveCamera(), new THREE.PerspectiveCamera(), new Head()];
+  const p = createPlayer(v3(-37, 0, -119));
+  p.grounded = false;
+  const segment = new THREE.Matrix4();
+  /** How far the drawn line is from a course of straight stretches, in each of them. */
+  const away = (course: THREE.Vector3[]) => {
+    const most = course.slice(1).map(() => 0);
+    for (let i = 1; i < cable.count; i++) {
+      cable.getMatrixAt(i, segment);
+      const spot = v3(0, -0.5, 0).applyMatrix4(segment);
+      const far = most.map((_, k) => new THREE.Line3(course[k], course[k + 1]).closestPointToPoint(spot, true, v3(0, 0, 0)).distanceTo(spot));
+      const near = far.indexOf(Math.min(...far));
+      most[near] = Math.max(most[near], far[near]);
+    }
+    return most;
+  };
+  const start = () => {
+    cable.getMatrixAt(0, segment);
+    return v3(0, -0.5, 0).applyMatrix4(segment);
+  };
+  let hums = 0, bends: THREE.Vector3[] = [], way = v3(0, 0, 0), flown = 0;
+  while (p.time < 2.4) {
+    const hook = p.time < 2;
+    step(p, { move: { x: 0, y: 1 }, yaw: 0, pitch: 0.3, jump: false, hook });
+    head.step(p, STEP);
+    eye.position.copy(head.position);
+    eye.rotation.set(p.pitch, p.yaw, head.roll, "YXZ");
+    eye.fov = head.fov;
+    eye.updateMatrixWorld();
+    model.update(p, head, p.events, eye, armsEye, STEP, null);
+    if (p.rope?.bends.length) {
+      bends = p.rope.bends.map(({ point }) => point.clone()).toReversed();
+      const course = [start(), ...bends, p.rope.point];
+      way = course[1].clone().sub(course[0]).normalize();
+      if (away(course).filter((far) => far > 0.005).length > 1) hums++;
+    } else if (!p.rope && cable.visible && ++flown > 0.13 / STEP) {
+      expect(away([start(), start().addScaledVector(way, 60)])[0]).toBeLessThan(0.3);
+    }
+  }
+  expect(hums).toBeGreaterThan(5);
+  expect(flown).toBeGreaterThan(0.25 / STEP);
+});
+
+test("a bent line that leads behind Pim draws the right hand around the side and back, without a jerk and with a bent elbow", async () => {
+  const model = await playerModel();
+  const [shoulder, elbow, hand] = ["upper", "forearm", "hand"].map((name) => model.arms.children[0].getObjectByName(name)!);
+  const [eye, armsEye, head] = [new THREE.PerspectiveCamera(), new THREE.PerspectiveCamera(), new Head()];
+  const p = createPlayer(v3(-37, 0, -119));
+  p.grounded = false;
+  let last: THREE.Vector3 | null = null, back = -1;
+  while (p.time < 2.8) {
+    // Pim looks away from the line.
+    step(p, { move: { x: 0, y: 1 }, yaw: Math.PI * THREE.MathUtils.smoothstep(p.time, 1.2, 2), pitch: 0.1, jump: false, hook: true });
+    head.step(p, STEP);
+    eye.position.copy(head.position);
+    eye.rotation.set(p.pitch, p.yaw, head.roll, "YXZ");
+    eye.fov = head.fov;
+    eye.updateMatrixWorld();
+    model.update(p, head, p.events, eye, armsEye, STEP, null);
+    if (!p.rope?.bends.length) continue;
+    model.arms.updateMatrixWorld(true);
+    const [wrist, bend] = [hand, elbow].map((bone) => bone.getWorldPosition(v3(0, 0, 0)).sub(shoulder.getWorldPosition(v3(0, 0, 0))));
+    if (last) expect(wrist.distanceTo(last)).toBeLessThan(0.035);
+    expect(wrist.length()).toBeGreaterThan(0.3);
+    expect(wrist.length()).toBeLessThanOrEqual(REACH + 1e-6);
+    expect(bend.angleTo(wrist.clone().sub(bend))).toBeGreaterThan(0.1);
+    last = wrist;
+    const behind = eye.worldToLocal(leadsTo(p.rope).clone()).normalize().z;
+    if (behind > 0.7) back = Math.max(back, wrist.z);
+  }
+  expect(back).toBeGreaterThan(0.05);
 });

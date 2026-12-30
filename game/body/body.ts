@@ -75,7 +75,8 @@ export async function createBody() {
   cable.frustumCulled = false;
   for (const part of [cable, hook]) part.traverse((node) => node.layers.set(1));
 
-  let line: { point: THREE.Vector3; bends: THREE.Vector3[]; arrives: number; age: number; taut: number; gone: number } | null = null;
+  /** `caught` is how long ago the line first went taut, and `taut` how long ago it last did. `sag` is how loose it hangs, in meters, `behind` how far it has drawn the hand back, and `way` is where it led from the hand when Pim let go. */
+  let line: { point: THREE.Vector3; bends: THREE.Vector3[]; arrives: number; age: number; caught: number; taut: number; sag: number; behind: number; gone: number; way: THREE.Vector3 } | null = null;
   let sinceLanding = 9;
   let impact = 0;
   let still = 0;
@@ -90,7 +91,8 @@ export async function createBody() {
     const falling = p.velocity.y;
     for (const event of events) {
       if (event.kind === "land") [sinceLanding, impact] = [0, event.impact];
-      if (event.kind === "hook") line = { point: event.point.clone(), bends: [], arrives: event.arrives, age: 0, taut: 0, gone: 0 };
+      if (event.kind === "hook") line = { point: event.point.clone(), bends: [], arrives: event.arrives, age: 0, caught: 0, taut: 0, sag: 0, behind: 0, gone: 0, way: v3(0, 0, 0) };
+      if (event.kind === "taut" && line) line.taut = 0;
       if (event.kind === "pylon") knock = 0;
       if (event.kind === "respawn") line = null;
     }
@@ -213,9 +215,17 @@ export async function createBody() {
       const grip = v3(0.045, 0.114, -0.46).addScaledVector(pull, 0.064);
       if (line.taut > 0) grip.addScaledVector(pull, 0.05 * Math.exp(-line.taut * 13));
       if (p.rope.run) grip.addScaledVector(v3(0.35, -1, 0.7), 0.05 * Math.exp(-knock * 7) * Math.sin(Math.min(knock, 0.6) * 24));
+      // A bent line that leads behind Pim draws the hand around the side and back, as far as an arm goes. One that crosses behind the head draws it up instead.
+      const behind = p.rope.bends.length ? smoothstep(pull.angleTo(v3(0, 0.6, -0.8)), 1.4, 2.4) : 0;
+      const k = (line.behind = THREE.MathUtils.lerp(line.behind, behind, 1 - Math.exp(-dt * 6)));
+      const aside = v3(0.94, 0.33, -0.1);
+      const back = v3(Math.max(pull.x, 0.25), Math.max(pull.y, -pull.x, -0.35), Math.min(pull.z, 0.25)).normalize();
+      const drawn = (from: THREE.Vector3) => from.normalize().lerp(aside, k).lerp(aside.clone().lerp(back, k), k).normalize();
+      const long = grip.length();
+      drawn(grip).multiplyScalar(long);
       const hang: Pose = {
         wrist: grip.applyQuaternion(chest).add(shoulder),
-        turn: chest.clone().multiply(pointAt(HANG, v3(0, 0.3, -0.75).addScaledVector(pull, 0.22))),
+        turn: chest.clone().multiply(pointAt(HANG, drawn(v3(0, 0.3, -0.75).addScaledVector(pull, 0.22)))),
         curl: 0.14 - 0.06 * smoothstep(speed, 14, 40),
         straight: 1,
       };
@@ -312,63 +322,72 @@ export async function createBody() {
     poseLine(p, eye, lens, time, dt);
   }
 
-  /** The line leaves the guide, flies out with a wobble, snaps straight, and whips back when Pim lets go. */
+  /** The line leaves the guide, flies out with a wobble and snaps straight, and each stretch between two bends sags and hums by itself. When Pim lets go, it comes off its bends, flies straight on from the hand and whips back. */
   function poseLine(p: Player, eye: THREE.PerspectiveCamera, lens: number, time: number, dt: number) {
     cable.visible = hook.visible = !!line;
     if (!line) return;
     line.age += dt;
     if (p.rope?.taut) line.taut += dt;
+    if (p.rope && line.taut) line.caught += dt;
     if (!p.rope) line.gone += dt;
-    if (line.gone >= 0.18) {
+    const back = line.bends.length ? 0.3 : 0.18;
+    if (line.gone >= back) {
       line = null;
       cable.visible = hook.visible = false;
       return;
     }
     const throat = right.rig.find("mouth").getWorldPosition(new THREE.Vector3());
     const start = eye.localToWorld(v3(throat.x / lens, throat.y / lens, throat.z));
-    const out = smoothstep(line.age, 0, line.arrives) * (1 - smoothstep(line.gone, 0, 0.18));
-    const loose = (1 - smoothstep(line.taut, 0, 0.1)) * (p.rope ? 1 : 0.6);
     // From the hand past the bends to the hook, and how far along that each of them is.
     const course = [start, ...line.bends.toReversed(), line.point];
     const reach = [0];
     for (let i = 1; i < course.length; i++) reach.push(reach[i - 1] + course[i].distanceTo(course[i - 1]));
-    const bent = line.bends.length > 0;
-    const whole = reach.at(-1)!;
-    const onCourse = (s: number) => {
-      const i = Math.max(1, reach.findIndex((far) => far >= s * whole));
-      return course[i - 1].clone().lerp(course[i], (s * whole - reach[i - 1]) / Math.max(1e-6, reach[i] - reach[i - 1]));
-    };
-    const tip = bent ? onCourse(Math.min(out, 1 - 1e-9)) : start.clone().lerp(line.point, out);
-    const along = tip.clone().sub(start);
-    const span = along.length();
-    // Any side will do, even when the line hangs straight down.
-    const across = along.clone().cross(v3(0.13, 1, 0.31)).normalize();
-    const lift = across.clone().cross(along).normalize();
+    if (p.rope) line.way.subVectors(course[1], start).normalize();
+    const slack = p.rope && line.caught ? p.rope.length - reach.at(-1)! : 0;
+    line.sag += (clamp(slack, 0, 0.6) - line.sag) * (1 - Math.exp(-dt * 10));
+    const { caught, taut, sag, way } = line;
+    const out = smoothstep(line.age, 0, line.arrives) * (1 - smoothstep(line.gone, 0, back));
+    const loose = (1 - smoothstep(caught, 0, 0.1)) * (p.rope ? 1 : 0.6);
+    const free = line.bends.length ? smoothstep(line.gone, 0, 0.12) : 0;
+    const span = reach.at(-1)! * out;
     const piece = (s: number) => {
-      if (bent) return onCourse(Math.min(s * out, 1 - 1e-9));
-      const wave = Math.sin(s * Math.PI) * smoothstep(span * s, 0.04, 0.45);
-      const swell = wave * (1 - s * 0.6) * loose * span * 0.035;
-      const thrum = wave * Math.exp(-line!.taut * 7) * (line!.taut > 0 ? 0.12 : 0) * Math.sin(time * 130);
-      return start.clone().lerp(tip, s).addScaledVector(across, Math.sin(s * 9 - time * 60) * swell + thrum).addScaledVector(lift, Math.cos(s * 7 - time * 55) * swell);
+      const far = s * span;
+      const i = Math.max(1, reach.findIndex((end) => end >= Math.min(far, reach.at(-1)! - 1e-6)));
+      // One stretch, or what has flown out of it.
+      const long = Math.min(reach[i], span) - reach[i - 1], u = (far - reach[i - 1]) / Math.max(1e-6, long);
+      const along = course[i].clone().sub(course[i - 1]).normalize();
+      // Any side will do, even when the line hangs straight down.
+      const across = along.clone().cross(v3(0.13, 1, 0.31)).normalize();
+      const lift = across.clone().cross(along).normalize();
+      const wave = Math.sin(u * Math.PI) * smoothstep(far, 0.04, 0.45);
+      const swell = wave * (1 - s * 0.6) * loose * long * 0.035;
+      const thrum = taut > 0 ? wave * Math.exp(-taut * 7) * Math.min(0.12, long * 0.02) * Math.sin(time * 130) : 0;
+      const at = course[i - 1].clone().addScaledVector(along, far - reach[i - 1]);
+      at.addScaledVector(across, Math.sin(s * 9 - time * 60) * swell + thrum).addScaledVector(lift, Math.cos(s * 7 - time * 55) * swell);
+      // The stretches share the slack by their length, and each hangs by the root of its share.
+      at.y -= wave * long * Math.min(0.06, Math.sqrt((0.375 * sag) / reach.at(-1)!)) * Math.hypot(along.x, along.z);
+      return at.lerp(start.clone().addScaledVector(way, far), free);
     };
     const stops = Array.from({ length: PIECES + 1 }, (_, i) => (i / PIECES) ** 2);
     // A piece ends at every bend, so that none cuts the corner.
-    const corners = reach.slice(1, -1).map((far) => far / whole / out).filter((s) => s < 1);
+    const corners = reach.slice(1, -1).map((far) => far / span).filter((s) => s < 1);
     for (const s of corners) {
-      const free = stops.slice(1, -1).filter((stop) => !corners.includes(stop));
-      stops[stops.indexOf(free.reduce((a, b) => (Math.abs(b - s) < Math.abs(a - s) ? b : a)))] = s;
+      const rest = stops.slice(1, -1).filter((stop) => !corners.includes(stop));
+      stops[stops.indexOf(rest.reduce((a, b) => (Math.abs(b - s) < Math.abs(a - s) ? b : a)))] = s;
     }
     stops.sort((a, b) => a - b);
+    const spots = stops.map(piece);
     for (let i = 0; i < PIECES; i++) {
       // Shorter pieces near the hand, and never thinner than a drawn line.
-      const [a, b] = [piece(stops[i]), piece(stops[i + 1])];
+      const [a, b] = [spots[i], spots[i + 1]];
       const width = Math.max(0.0045, a.distanceTo(eye.position) * 0.0013);
       const turn = new THREE.Quaternion().setFromUnitVectors(v3(0, 1, 0), b.clone().sub(a).normalize());
       cable.setMatrixAt(i, new THREE.Matrix4().compose(a.clone().add(b).multiplyScalar(0.5), turn, v3(width, a.distanceTo(b), width)));
     }
     cable.instanceMatrix.needsUpdate = true;
+    const tip = spots[PIECES];
     hook.position.copy(tip);
-    hook.quaternion.setFromUnitVectors(v3(0, 0, -1), line.point.clone().sub(line.bends[0] ?? start).normalize());
+    hook.quaternion.setFromUnitVectors(v3(0, 0, -1), line.point.clone().sub(line.bends[0] ?? start).normalize().lerp(way, free).normalize());
     hook.scale.setScalar(clamp(tip.distanceTo(eye.position) * 0.11, 0.7, 3));
   }
 
