@@ -11,6 +11,7 @@ import { SHADOW_LAYER } from "../world/models";
 import { AIR, LAMPS, direction } from "./air";
 import { createCosts } from "./costs";
 import { RAIN_LAYER, THICK_LAYER, view } from "./drift";
+import { HAZE, SKY } from "./sky";
 import { FOLIAGE_LAYER, LATE_LAYER, gray, shared, texture } from "./paint";
 import { createRain } from "./rain";
 import { ROOFS, mapHeights } from "./roofs";
@@ -19,33 +20,6 @@ import { type Mood, WEATHERS, type Weather, type WeatherName, between, skyTurn }
 const FULLSCREEN = /* glsl */ `out vec2 vUv; void main() { vUv = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }`;
 const pass = (fragmentShader: string, uniforms: Record<string, THREE.IUniform>) =>
   new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: FULLSCREEN, fragmentShader, uniforms, depthTest: false, depthWrite: false });
-
-const SKY = /* glsl */ `
-uniform sampler2D uSky, uSkyNext; uniform vec3 uSkyColor, uSkyColorNext, uSun, uSunColor; uniform float uBlend;
-/** A color of its own for the haze, how much of it there is, and how far away the haze begins. */
-uniform vec4 uVeil; uniform float uVeiled;
-/** How far each sky is turned, and how hard its clouds stand out. */
-uniform vec2 uSkyShape, uSkyShapeNext;
-vec3 oneSky(sampler2D picture, vec2 shape, vec3 color, vec3 d, float blur) {
-  vec2 at = vec2(fract(atan(d.x, -d.z) / 6.28318 + .5 + shape.x), clamp(asin(clamp(d.y, -1., 1.)) / 1.5708, .015, .995));
-  vec3 s = textureLod(picture, at, blur).rgb;
-  s = s * s * 8.; float l = max(1e-3, dot(s, vec3(.33)));
-  return s * pow(l, shape.y - 1.) * color;
-}
-/** Light from the sky in a direction, on its way from one weather to the next. Below the horizon it stays the color of the haze. */
-vec3 sky(vec3 d, float blur) {
-  vec3 now = uBlend < 1. ? oneSky(uSky, uSkyShape, uSkyColor, d, blur) : vec3(0.);
-  return uBlend > 0. ? mix(now, oneSky(uSkyNext, uSkyShapeNext, uSkyColorNext, d, blur), uBlend) : now;
-}
-/** The color distance fades to, brighter towards the sun but never white. */
-vec3 hazeColor(vec3 d) {
-  float towards = max(0., dot(d, uSun));
-  vec3 c = sky(normalize(vec3(d.x, .10 + max(0., d.y), d.z)), 6.) * .9 + uSunColor * (pow(towards, 5.) * .03 + pow(towards, 40.) * .05);
-  float l = dot(c, vec3(.33)) / .34;
-  c = mix(c, dot(c, vec3(.33)) * uVeil.rgb, uVeiled);
-  return c / sqrt(1. + l * l);
-}
-`;
 
 const VIEW = /* glsl */ `
 uniform highp sampler2D uDepth; uniform sampler2D uData; uniform mat4 uRay, uView; uniform vec3 uEye, uAhead; uniform vec2 uPixel;
@@ -134,7 +108,7 @@ void main() {
 const COMPOSE = /* glsl */ `
 precision highp float; in vec2 vUv; out vec4 c;
 uniform sampler2D uColor, uSteamed, uShade; uniform vec4 uLamp[${LAMPS}]; uniform vec3 uLampColor[${LAMPS}]; uniform float uLampPower, uWet, uDisc, uMist, uIndoors;
-${AIR}${ROOFS}${SKY}${VIEW}
+${AIR}${ROOFS}${SKY}${HAZE}${VIEW}
 bool isSea(float thing) { return thing > 1.1 && thing < 1.4; }
 /** What a wet surface shows: the scene upside down, found by walking along the reflected ray. The sea is too rough to need small steps, or to show itself. */
 vec4 mirrored(vec3 p, vec3 r, float jitter, bool sea) {
@@ -198,11 +172,8 @@ void main() {
         col += uSunColor * vec3(1.3, .66, .16) * path * film * mix(1.8, .7, smoothstep(.05, .15, fresnel)) * min(1., data.z * mix(3., 1., smoothstep(30., 90., dist))) * seen;
       }
     }
-    // Haze is thicker low down.
-    float low = exp(-max(0., min(p.y, uEye.y) - STREET) / 60.);
-    float far = 1. - exp(-pow(max(0., dist - uVeil.w) * uHaze * mix(.0011, .0024, low), 1.15));
-    vec3 haze = hazeColor(dir) * mix(1., skyOpen(mix(p.y, uEye.y, .5)), .75) * (1. - .9 * uIndoors * roofed(p));
-    col = mix(col, haze, far);
+    vec3 haze = hazeAt(dir, p.y, uEye.y) * (1. - .9 * uIndoors * roofed(p));
+    col = mix(col, haze, hazed(dist, p.y, uEye.y));
     if (uMist > 0.) {
       // It thins out over a few meters of height, and ends where the city meets the sea.
       const float THIN = 8.;
@@ -366,9 +337,7 @@ export class Painter {
     view.uData.value = this.world.textures[1];
     const u: Record<string, THREE.IUniform> = {
       ...shared, ...view,
-      uVeil: value(new THREE.Vector4(1, 1, 1, 0)), uVeiled: value(0), uDisc: value(0), uMist: value(0), uIndoors: value(0),
-      uSky: value(null), uSkyShape: value(new THREE.Vector2()), uSkyColor: value(new THREE.Vector3()),
-      uSkyNext: value(null), uSkyShapeNext: value(new THREE.Vector2()), uSkyColorNext: value(new THREE.Vector3()),
+      uDisc: value(0), uMist: value(0),
       uRay: value(new THREE.Matrix4()), uView: value(new THREE.Matrix4()),
       uAhead: value(new THREE.Vector3()),
       uPrevious: value(new THREE.Matrix4()), uCarried: value(this.carried), uShutter: value(0.5),
