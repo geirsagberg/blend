@@ -27,8 +27,6 @@ To play locally, run `bun install`, then `bun run play` and open the address it 
 
 Face a ladder and jump towards it to grab it. Space jumps off, or hold S and press Space to drop.
 
-The route starts on the First Deck, high above the steam. Run down the lane and through the mirror court to the stage. Leap off, swing down through it, land on the train below and ride back up. The orchard line, on green pylons to the left of the stage, is the fast way to the quay and home again. West of the orchards, fog combs and dancing lids lead down to the harbor through open air, and lamps on steam bags lead on along the channel to the weir. They all give under Pim and spring back.
-
 - [`game/movement`](game/movement) holds the movement. `FEEL` in [`player.ts`](game/movement/player.ts) has every number that shapes it, and a bot plays the route for tests and captures. Check it with `bun test`.
 - [`game/world`](game/world) holds the route and the city, [`game/body`](game/body) Pim and Pom, [`game/look`](game/look) the picture and [`game/sound`](game/sound) the sound.
 - [`models`](models) holds the models as `.glb` files. They are built in Blender by [`build.py`](models/build.py), so edit the scripts rather than the files. Rebuild all with `bun run models`, or name the ones you want.
