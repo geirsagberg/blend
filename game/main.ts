@@ -255,7 +255,7 @@ document.addEventListener("keydown", (event) => {
     tellServer();
     document.exitPointerLock();
   } else if (event.code === "KeyM") {
-    sound?.toggleMusic();
+    soundReady?.then(({ toggleMusic }) => toggleMusic());
   } else if (event.key === "-" || event.key === "+" || event.key === "=") {
     setSensitivity(event.key === "-" ? sensitivity / 1.25 : sensitivity * 1.25);
   } else if (event.code === "KeyI") {

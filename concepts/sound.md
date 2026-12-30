@@ -2,7 +2,7 @@
 
 How to decide what is heard, how to make it, and what Geir has turned down.
 
-**Movement plays the music.** Every step, catch and landing is a note. An eighth note lasts one stride at a sprint, so the feet fall on the beat. In flight a voice rises and falls with Pim. One song plays through both cities: below the steam its bells turn into warm keys, and the same notes land on a darker bass.
+**Movement plays the music.** It is off until the player presses M. Every step, catch and landing is a note. An eighth note lasts one stride at a sprint, so the feet fall on the beat. In flight a voice rises and falls with Pim. One song plays through both cities: below the steam its bells turn into warm keys, and the same notes land on a darker bass.
 
 ## Before you add a sound
 
@@ -28,7 +28,7 @@ A place says where its sounds come from in `shore` and `washing` of its [`Place`
 
 ## Listening
 
-- `bun run capture --tour <name> --quiet --from 5 --to 12 --out clip.mp4` films with the sounds of the city and no music. In the game, M turns the music off.
+- `bun run capture --tour <name> --quiet --from 5 --to 12 --out clip.mp4` films with the sounds of the city and no music.
 - Look for sharp sounds: a sudden peak above 1 kHz that stands far over the sound around it. Listen also to what happens when a sound repeats, and when Pim passes its source quickly.
 - Astra can hear a clip that is attached to its thread. A path to the file isn't enough.
 - Start every sound from silence, with an `attack`, or it clicks.

@@ -48,10 +48,10 @@ export function createSound<C extends Context>(context: C, recording: AudioBuffe
   // The walls of a tunnel throw everything back at once.
   const tube = synth.gain(0, synth.room(1.3, 3400, master));
   near.connect(tube);
-  const score = synth.gain(1, synth.gain(1.05, master));
-  const scoreEcho = synth.gain(0.6, echo);
+  const score = synth.gain(0, synth.gain(1.05, master));
+  const scoreEcho = synth.gain(0, echo);
   const music = createMusic(synth, score, scoreEcho);
-  let musical = true;
+  let musical = false;
 
   const wind = synth.stream("bandpass", 400, 0.5, master);
   const rush = synth.stream("bandpass", 1600, 1.4, master);
@@ -375,7 +375,7 @@ export function createSound<C extends Context>(context: C, recording: AudioBuffe
   return {
     context,
     update,
-    /** Without music only the world is heard. The song plays on in silence, so it comes back in time. */
+    /** The game starts without music, with only the world to hear. The song plays on in silence, so it comes back in time. */
     toggleMusic: () => (musical = !musical),
   };
 }
@@ -398,7 +398,7 @@ function pan(p: Player, point: { x: number; z: number }) {
 export async function soundtrack(from: number, to: number, play: (update: ReturnType<typeof createSound>["update"], until: number) => void, music = true) {
   const context = new OfflineAudioContext(2, Math.ceil(to * SAMPLE_RATE), SAMPLE_RATE);
   const { update, toggleMusic } = createSound(context, await loadShore());
-  if (!music) toggleMusic();
+  if (music) toggleMusic();
   // The game plays just ahead of the recording, because thousands of waiting notes would slow it to a crawl.
   play(update, 1);
   for (let t = 0.5; t < to; t += 0.5)
