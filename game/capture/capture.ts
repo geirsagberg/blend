@@ -2,7 +2,8 @@
 //   bun run capture                          the whole route to concepts/prototype.mp4
 //   bun run capture --from 10 --to 20 --out clip.mp4
 //   bun run capture --to 20 --out sound.wav   only the sound
-//   bun run capture --still 1.2,3.5 --out folder [--yaw 0 --pitch -1] [--stand 0,40,10]
+//   bun run capture --still 1.2,3.5 --out folder [--yaw 0 --pitch -1] [--stand 0,40,10] [--float]
+//                                            --float hangs the camera at --stand without a body or collision, as free float in the game does.
 //   bun run capture --speed 2,12,18          frame times
 //   bun run capture --slowest 10             the views in the whole game that take longest
 //   bun run capture --missing 24             solid things that are not drawn, seen from spots this many meters apart, the widest first
@@ -34,7 +35,7 @@ import { card, memory, queue, take } from "./queue";
 import { TOURS } from "./tours";
 
 const text = { type: "string" } as const;
-const { values } = parseArgs({ options: { from: text, to: text, out: text, still: text, speed: text, slowest: text, compare: text, weather: text, yaw: text, pitch: text, stand: text, size: text, place: text, tour: text, map: text, around: text, missing: text, views: text, gloss: text, gray: { type: "boolean" }, profile: { type: "boolean" }, untimed: { type: "boolean" }, queue: { type: "boolean" } } });
+const { values } = parseArgs({ options: { from: text, to: text, out: text, still: text, speed: text, slowest: text, compare: text, weather: text, yaw: text, pitch: text, stand: text, size: text, place: text, tour: text, map: text, around: text, missing: text, views: text, gloss: text, gray: { type: "boolean" }, profile: { type: "boolean" }, untimed: { type: "boolean" }, float: { type: "boolean" }, queue: { type: "boolean" } } });
 if (values.queue) {
   const entries = await queue();
   if (!entries.length) console.log("Nothing holds the lock.");
@@ -171,7 +172,7 @@ if (values.map) {
   for (const at of values.still.split(",").map(Number)) {
     still = join(out, `${at.toFixed(2)}.png`);
     await page.goto(address());
-    await page.evaluate(async (r) => (await window.ready).still(r), { at, look, stand, width, height });
+    await page.evaluate(async (r) => (await window.ready).still(r), { at, look, stand, float: values.float, width, height });
   }
 } else {
   const [from, to] = [Number(values.from ?? 0), Number(values.to ?? TOURS[values.tour ?? ""]?.length ?? 45)];

@@ -53,7 +53,7 @@ const modelsNear = (x: number, y: number, z: number) =>
     .slice(0, 5);
 
 /** `marks` are what the player drew, each as the middle and the end of a stroke, from -1 to 1 across the picture and up it. */
-export function createReport({ player, weather, seen }: Awaited<ReturnType<typeof createGame>>, note: string, marks: { middle: number[]; end: number[] }[]) {
+export function createReport({ player, weather, seen, floating }: Awaited<ReturnType<typeof createGame>>, note: string, marks: { middle: number[]; end: number[] }[]) {
   const look = ([x, y]: number[]) => {
     const { point, ...rest } = seen(x, y);
     return { picture: [x, y], point, ...rest, models: point && modelsNear(point.x, point.y, point.z) };
@@ -64,7 +64,7 @@ export function createReport({ player, weather, seen }: Awaited<ReturnType<typeo
     address: location.href,
     place: placeAt(x, z)?.name ?? null,
     weather,
-    again: `bun run capture --still 2 --stand ${[x, y, z].map((v) => v.toFixed(2))} --yaw=${player.yaw.toFixed(3)} --pitch=${player.pitch.toFixed(3)} --weather ${weather.to} --out <folder>`,
+    again: `bun run capture --still 2 --stand=${[x, y, z].map((v) => v.toFixed(2))} --yaw=${player.yaw.toFixed(3)} --pitch=${player.pitch.toFixed(3)} --weather ${weather.to}${floating ? " --float" : ""} --out <folder>`,
     ahead: look([0, 0]),
     drawn: marks.map(({ middle, end }) => ({ middle: look(middle), end: look(end) })),
     player,

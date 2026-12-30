@@ -28,16 +28,18 @@
     }
     dd { margin: 0; }
     pre { position: fixed; left: 1.5rem; top: 1.25rem; margin: 0; pointer-events: none; color: #f3e6cf; font: 0.75rem/1.5 ui-monospace, monospace; text-shadow: 0 0 4px #0c1a1a, 0 0 1px #0c1a1a; }
+    #floating { position: fixed; right: 1.5rem; top: 1.25rem; pointer-events: none; color: #f3e6cf; opacity: 0.6; font: 500 0.8rem/1.5 ui-rounded, system-ui, sans-serif; text-shadow: 0 0 4px #0c1a1a, 0 0 1px #0c1a1a; }
     form { position: fixed; inset: auto 0 1.25rem; margin: auto; width: 24rem; }
     input {
       box-sizing: border-box; width: 100%; padding: 0.6rem 0.9rem; border: 0; border-radius: 0.5rem; outline: 0;
       color: #f3e6cf; background: #0c1a1acc; font: 500 1rem/1.5 ui-rounded, system-ui, sans-serif;
     }
-    body:is([data-mode="playing"], [data-mode="paused"]) button, body:not([data-mode="playing"]) .playing, body:not([data-mode="paused"]) .paused, body.quiet dl, body:is(:not([data-batch]), [data-batch="0"]) .batch { display: none; }
+    body:is([data-mode="playing"], [data-mode="paused"]) button, body:not([data-mode="playing"]) .playing, body:not([data-mode="paused"]) .paused, body.quiet dl, body:not(.floating) #floating, body:is(:not([data-batch]), [data-batch="0"]) .batch { display: none; }
   </style>
   <canvas id="picture"></canvas>
   <canvas id="ink" class="paused"></canvas>
   <pre hidden></pre>
+  <p id="floating" class="playing">Free float</p>
   <dl class="playing">
     <dt>W A S D</dt><dd>Run</dd>
     <dt>Space</dt><dd>Jump, vault and climb, or reel in on the line</dd>
@@ -48,6 +50,7 @@
     <dt>M</dt><dd>Music on or off</dd>
     <dt>Shift 1–0</dt><dd>Place: <span id="place"></span></dd>
     <dt>T</dt><dd>Speed: <span id="speed">1</span></dd>
+    <dt>N</dt><dd>Free float: Space up, C down, Shift faster</dd>
     <dt>F</dt><dd>Frames per second: <span id="fps"></span></dd>
     <dt>L</dt><dd>Lines: <span id="sharpness">900</span></dd>
     <dt>− +</dt><dd>Mouse: <span id="sensitivity">1.0</span></dd>
