@@ -18,7 +18,7 @@ import { TOURS } from "./tours";
 const FPS = 60;
 type Size = { width: number; height: number };
 export type Clip = Size & { from: number; to: number };
-export type Still = Size & { at: number; look?: { yaw: number; pitch: number }; stand?: number[] };
+export type Still = Size & { at: number; look?: { yaw: number; pitch: number }; stand?: number[]; float?: boolean };
 
 async function start() {
   const tour = TOURS[new URLSearchParams(location.search).get("tour") ?? ""];
@@ -79,7 +79,7 @@ async function start() {
       await encoder.flush();
       await sent;
     },
-    async still({ at, look, stand, width, height }: Still) {
+    async still({ at, look, stand, float, width, height }: Still) {
       game.resize(width, height);
       const bot = createBot();
       const play = (p: Player): Input => {
@@ -88,7 +88,10 @@ async function start() {
         p.velocity.set(0, 0, 0);
         return { move: { x: 0, y: 0 }, yaw: 0, pitch: 0, jump: false, hook: false, ...look };
       };
-      for (let t = 0; t < at; t += 1 / FPS) game.frame(1 / FPS, t > at - 0.4 ? play : bot, t > at - 1.7);
+      for (let t = 0; t < at; t += 1 / FPS) {
+        if (float && !game.floating && t > at - 0.4) game.float(true);
+        game.frame(1 / FPS, t > at - 0.4 ? play : bot, t > at - 1.7);
+      }
       await send("/still", await new Promise<Blob>((done) => canvas.toBlob((blob) => done(blob!))));
     },
     /** What a place looks like from one of its views, and how many milliseconds a frame takes there. */

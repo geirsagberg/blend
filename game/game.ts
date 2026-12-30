@@ -4,6 +4,7 @@ import { createBody } from "./body/body";
 import { drifting } from "./look/drift";
 import { FOLIAGE_LAYER, LATE_LAYER, shared, texturesLoaded } from "./look/paint";
 import { Painter } from "./look/painter";
+import { hover, lift } from "./free-float";
 import { startup } from "./loading";
 import { releasePreload, startDeferredPreload } from "./preload";
 import { type WeatherName, createForecast, moodAt } from "./look/weather";
@@ -56,6 +57,7 @@ export async function createGame(canvas: HTMLCanvasElement, keep?: WeatherName, 
   head.step(player, STEP);
   const before = { position: head.position.clone(), roll: 0, fov: 70 };
   let input: Input = { move: { x: 0, y: 0 }, yaw: 0, pitch: 0, jump: false, hook: false };
+  let floating = false;
   let fixedFov: number | undefined;
   let spare = 0;
   let pierced = 99;
@@ -120,6 +122,16 @@ export async function createGame(canvas: HTMLCanvasElement, keep?: WeatherName, 
       if (kept) forecast.keep(kept);
       painter.settle();
     },
+    get floating() {
+      return floating;
+    },
+    /** Turns free float on, where Pim is hidden and `play` puts them where the eyes should be, or lets them drop from there. */
+    float(on: boolean) {
+      floating = on;
+      lift(player);
+      pim.reset(player);
+      for (const part of [pim.arms, pim.body, ...pim.line]) part.visible = !on;
+    },
     /** Keeps one weather, or lets it change along the route again. */
     keepWeather(name?: WeatherName) {
       kept = name;
@@ -173,7 +185,7 @@ export async function createGame(canvas: HTMLCanvasElement, keep?: WeatherName, 
         before.roll = head.roll;
         before.fov = head.fov;
         input = play(player);
-        step(player, input);
+        (floating ? hover : step)(player, input);
         head.step(player, STEP);
         events.push(...player.events);
         if (player.events.some((e) => e.kind === "respawn")) before.position.copy(head.position);
@@ -200,7 +212,7 @@ export async function createGame(canvas: HTMLCanvasElement, keep?: WeatherName, 
       wasAbove = above;
       pierced += elapsed;
       // On the way down the steam draws aside where Pim will fall through. Behind them it closes.
-      const falls = above ? timeToSteam(player, eye.position.y - STEAM) : 99;
+      const falls = above && !floating ? timeToSteam(player, eye.position.y - STEAM) : 99;
       const ahead = falls < FORESIGHT;
       noticed = ahead ? noticed + elapsed : 0;
       const hole = shared.uRift.value;

@@ -1,3 +1,4 @@
+import { fly } from "./free-float";
 import { createGame } from "./game";
 import { loading, startup } from "./loading";
 import type { Input } from "./movement/player";
@@ -232,6 +233,11 @@ document.addEventListener("keydown", (event) => {
   } else if (event.code === "KeyT") {
     slowed = (slowed + 1) % SPEEDS.length;
     document.querySelector("#speed")!.textContent = SPEEDS[slowed];
+  } else if (event.code === "KeyN") {
+    game.float(!game.floating);
+    document.body.classList.toggle("floating", game.floating);
+    // A replay can't fly, so the next one starts where Pim drops.
+    if (!game.floating) recorder.reset();
   } else {
     held.add(event.code);
     tapped.add(event.code);
@@ -263,7 +269,8 @@ const frame = (now: number) => {
   input.crouch = held.has("KeyC");
   tapped.clear();
   const events = game.frame(elapsed / 2 ** slowed, (player) => {
-    recorder.note(player, input);
+    if (game.floating) fly(player, input, held.has("ShiftLeft") || held.has("ShiftRight"));
+    else recorder.note(player, input);
     return input;
   });
   if (cover.disabled) {

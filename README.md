@@ -20,6 +20,7 @@ To play locally, run `bun install`, then `bun run play` and open the address it 
 | 1–9 | Keep one weather, in the order of `WEATHERS` in [`weather.ts`](game/look/weather.ts) |
 | 0 | Let the weather change along the route |
 | P | Pause. The mouse draws on the picture, C clears the drawing, S saves a screenshot and R [reports to an agent](#reports). |
+| N | Free float, for debugging: fly where you look, through anything. Space rises, C sinks and Shift flies faster. Press N again to drop Pim there. |
 | L | Set how sharp the picture is: at most 720, 900, 1080 or 1440 lines. More lines take longer to draw. |
 | H | Show or hide the help on screen |
 | F | Show or hide [what a frame costs](concepts/performance.md#reading-a-profile) |
