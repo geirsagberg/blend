@@ -26,4 +26,8 @@ Leave a 7 × 10 opening to the sky beyond the bridge, centred on x −5, z −12
 
 Cold light cuts through rain beyond the train. Reflect it between two broken lines of amber.
 Pim can vault the counter, climb from the stall roof to a pipe bracket and swing under the railway.
-Leave out signs, matching stalls, crowds and lamps in the light well.
+Leave out matching stalls, crowds, lamps in the light well, and signs other than the one below.
+
+## The baths' advertisement
+
+The windowless end of the station hall at z −348.5 faces everyone who walks up from the quay, so the baths once paid for it. [The design](baths-sign.webp) is 5.1 × 8.87, and its foot hangs 4.2 above the paving, where the painters' cradle stopped. The diver points towards the baths. `pack_sign` in [`pack.py`](../../../textures/pack.py) wears it down, and `SIGN` in [`surface.ts`](../../../game/look/surface.ts) lays it on the bricks.

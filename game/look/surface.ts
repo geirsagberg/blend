@@ -15,6 +15,8 @@ export type Surface = {
   rust?: number;
   /** Streaks and grime left by rain. */
   stain?: number;
+  /** A picture painted on it long ago, laid out along the model. Its alpha says how much of the paint is left. */
+  sign?: string;
   /** Light of its own. */
   glow?: number;
   /** People walk on it: it takes silt, polish, puddles and spills from the map in `wear.ts`. Feet polish dark stone, and dirty stone that is "pale". */
@@ -30,6 +32,7 @@ export type Surface = {
 };
 
 export const concrete = { map: "concrete", tile: 2.6, rough: 0.86, stain: 0.7 };
+export const brick = { map: "brick", tile: 1.6, color: "#7d5445", rough: 0.82, stain: 0.6 };
 export const painted = { map: "paint", tile: 1.4, rough: 0.42, rust: 0.3, stain: 0.35 };
 export const cloth = { map: "render", tile: 1.1, rough: 0.95, bump: 0.4 };
 export const woven = { map: "cloth", tile: 0.16, rough: 0.92, bump: 0.7 };
@@ -40,6 +43,19 @@ export const BAKED = /* glsl */ `#if KIND == 31 // a model with a skin of its ow
   diffuseColor.rgb *= texture(uMap, uv31).rgb;
   vec3 skin31 = texture(uRelief, uv31).rgb; roughHere = skin31.b; metalHere = texture(uRustMap, uv31).r;
   bumpN = skinned(flatN, uv31 * vec2(1., -1.), skin31.rg * 2. - 1.);`;
+
+/** Old paint on a wall. It keeps to the faces of the bricks, lets go of the joints first, and ages with the wall. */
+export const SIGN = /* glsl */ `
+#ifdef SIGN
+  {
+    vec4 paint_ = texture(uRustMap, vCloth);
+    // The mortar is bluer than the bricks.
+    float joint_ = smoothstep(.62, 1.05, tone.b / max(tone.r, .02)), left_ = paint_.a * (1. - .45 * joint_);
+    vec3 aged_ = diffuseColor.rgb / max(diffuse * tone, vec3(.001));
+    diffuseColor.rgb = mix(diffuseColor.rgb, paint_.rgb * aged_ * mix(1., dot(tone, vec3(.33)), .45), left_);
+    roughHere = mix(roughHere, .78, left_);
+  }
+#endif`;
 
 export const HARLEQUIN = /* glsl */ `#elif KIND == 6 // printed cloth: a harlequin of cream and ink
   vec2 g6 = fract(vCloth) - .5;

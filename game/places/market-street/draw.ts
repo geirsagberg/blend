@@ -298,6 +298,12 @@ export async function drawMarketStreet(): Promise<Drawing> {
     world.add(cables);
   }
 
+  // The baths once paid for the blank end of the station hall, which everyone who walks up from the quay sees. The painters hung from
+  // the coping and stopped well above the reach of the street.
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(5.1, 8.87).rotateY(Math.PI).translate(11.5, -13.35, -348.502), paint("brick_sign"));
+  sign.receiveShadow = true;
+  world.add(sign);
+
   const add = (geometry: THREE.BufferGeometry, material: THREE.ShaderMaterial, order: number) => {
     const mesh = new THREE.Mesh(geometry, material);
     mesh.frustumCulled = false;

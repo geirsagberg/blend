@@ -1,6 +1,6 @@
 // What everything is made of. The names are the material names in the models and the surfaces in the level.
 import { PLACES } from "../places";
-import { type Surface, concrete, painted, cloth, woven, leaf } from "./surface";
+import { type Surface, brick, concrete, painted, cloth, woven, leaf } from "./surface";
 
 /** What the city and more than one place are made of. */
 export const COMMON: Record<string, Surface> = {
@@ -26,7 +26,7 @@ export const COMMON: Record<string, Surface> = {
   cinders: { map: "render", tile: 0.35, color: "#2f2c2a", rough: 0.96, bump: 3 },
   sand_heap: { map: "render", tile: 0.6, color: "#5c4f3e", rough: 0.95, bump: 2 },
   soil: { map: "concrete", tile: 0.9, color: "#3a2c20", rough: 0.95, kind: "earth" },
-  brick: { map: "brick", tile: 1.6, color: "#7d5445", rough: 0.82, stain: 0.6 },
+  brick,
   brick_dark: { map: "brick", tile: 1.6, color: "#40383a", rough: 0.78, stain: 0.6 },
   brick_red: { map: "brick", tile: 1.3, color: "#8f5640", rough: 0.8, stain: 0.2 },
   brick_ochre: { map: "brick", tile: 1.6, color: "#8a6c45", rough: 0.84, stain: 0.7 },

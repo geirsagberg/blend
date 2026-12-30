@@ -1,7 +1,9 @@
-import { type Surface } from "../../look/surface";
+import { type Surface, brick } from "../../look/surface";
 
 export const surfaces: Record<string, Surface> = {
   stone_dark: { map: "ashlar", tile: 2.2, color: "#4f5150", rough: 0.6, stain: 0.8 },
+  /** The brick of the station hall with an old advertisement for the baths on it. Where the paint is gone it is the wall itself. */
+  brick_sign: { ...brick, sign: "market-street-sign" },
   /** Riven slates, laid one by one. */
   slate: { trodden: true, map: "concrete", tile: 1.9, color: "#363d42", rough: 0.42, bump: 1.1 },
   slate_pale: { trodden: true, map: "concrete", tile: 1.9, color: "#4a5155", rough: 0.36, bump: 1.1 },
