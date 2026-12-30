@@ -35,12 +35,25 @@ float opening(vec2 p, vec4 o) {
 vec3 bricks(float t) {
   return t < .5 ? vec3(.040, .026, .022) : t < 1.5 ? vec3(.092, .041, .031) : t < 2.5 ? vec3(.051, .039, .042) : t < 3.5 ? vec3(.045, .047, .050) : t < 4.5 ? vec3(.095, .066, .040) : vec3(.42, .32, .21);
 }
-/** A workshop behind the glass, from its floor up to \`top\`: brick at the back, lamps under the ceiling, a shaft with belts, and machines. Smaller things than \`soft\` blur. */
-float workshopGlow(vec2 at, vec2 slant, float seed, float top, float soft) {
+/** How deep in a room the line of sight meets the wall at one of its ends. */
+float toEnd(float at, float slant, vec2 ends) {
+  return abs(slant) < .001 ? 1e3 : max(0., (at - (slant > 0. ? ends.x : ends.y)) / slant);
+}
+/** Whether the thing at a spot has room between the end walls. One stands in every \`apart\` meters, and reaches \`half_\` to each side. */
+float standing(float x, float apart, float shift, float half_, vec2 ends) {
+  float middle = (floor(x / apart + shift) + .5 - shift) * apart;
+  return step(ends.x + half_, middle) * step(middle, ends.y - half_);
+}
+/** A workshop behind the glass, from its floor up to \`top\`: brick at the back, lamps under the ceiling, a shaft with belts, and machines. \`ends\` says where the walls at the two ends of the house stand. Smaller things than \`soft\` blur. */
+float workshopGlow(vec2 at, vec2 slant, vec2 ends, float seed, float top, float soft) {
   float s = soft + .015, deep = 5.5;
   bool below = at.y - slant.y * deep < 0., above = at.y - slant.y * deep > top;
   if (below) deep = at.y / slant.y;
   if (above) deep = (at.y - top) / slant.y;
+  // From a sharp angle the wall at the end of the house comes before the one at the back.
+  float end = toEnd(at.x, slant.x, ends);
+  bool beside = end < deep;
+  if (beside) { deep = end; below = above = false; }
   vec2 hit = at - slant * deep;
   float bay = fract(hit.x / 3.1 + seed) - .5;
   // Each lamp stands three meters in, so what lies nearer or deeper gets less of it.
@@ -49,22 +62,24 @@ float workshopGlow(vec2 at, vec2 slant, float seed, float top, float soft) {
   if (below) made = .5 * (.8 + .3 * hash(vec3(floor(hit.x / .3), 3., seed))) * (1. - .5 * smoothstep(s, .0, abs(fract(hit.x / .3) - .5) * .3 - .135 + s));
   else if (above) made = mix(.34, .8, smoothstep(.12, .16, abs(fract(deep / .9) - .5)));
   else {
-    // Pilasters between the bays, and shelves with stock on them.
-    float shelf = fract(hit.y / .62), stock = hash(vec3(floor(hit.x / .27), floor(hit.y / .62), seed * 31.));
-    made = .8 + .25 * noise(vec3(hit * vec2(4., 12.), seed));
-    if (abs(bay) < .3 && hit.y < top - 1.7) made *= shelf < .08 + s ? .35 : shelf < .2 + .62 * stock ? .3 + .6 * fract(stock * 9.) : 1.;
-    made *= mix(1., .55, smoothstep(.40, .42, abs(bay)));
+    // Pilasters between the bays, and shelves with stock on them. The end walls have them too, further from the lamps.
+    float run = beside ? deep : hit.x, part_ = fract(run / 3.1 + seed) - .5;
+    float shelf = fract(hit.y / .62), stock = hash(vec3(floor(run / .27), floor(hit.y / .62), seed * 31.));
+    made = .8 + .25 * noise(vec3(vec2(run, hit.y) * vec2(4., 12.), seed));
+    if (abs(part_) < .3 && hit.y < top - 1.7) made *= shelf < .08 + s ? .35 : shelf < .2 + .62 * stock ? .3 + .6 * fract(stock * 9.) : 1.;
+    made *= mix(1., .55, smoothstep(.40, .42, abs(part_)));
+    if (beside) made *= .6;
   }
   float glow = 1.1 * pow(light, 1.5) * made;
   // The lamps themselves: a cord, a tin shade and the bulb under it.
-  vec2 lamp = at - slant * 3.; lamp = vec2((fract(lamp.x / 3.1 + seed) - .5) * 3.1, lamp.y - top + 1.15);
+  vec2 lamp = at - slant * 3.; float hung = standing(lamp.x, 3.1, seed, .3, ends); lamp = vec2((fract(lamp.x / 3.1 + seed) - .5) * 3.1, lamp.y - top + 1.15);
   float shade = smoothstep(s, -s, max(abs(lamp.x) - .04 - .9 * max(0., .22 - lamp.y), abs(lamp.y - .1) - .12)), cord = smoothstep(.012 + s, .012, abs(lamp.x)) * step(.2, lamp.y);
-  glow = mix(glow, .08, max(shade, cord * .7)) + 2.6 * smoothstep(.09 + s, .05, length(lamp + vec2(0., .05))) + .5 * exp(-4.5 * length(lamp + vec2(0., .08)));
+  glow = mix(glow, .08, hung * max(shade, cord * .7)) + hung * (2.6 * smoothstep(.09 + s, .05, length(lamp + vec2(0., .05))) + .5 * exp(-4.5 * length(lamp + vec2(0., .08))));
   // A shaft runs along the room under the ceiling, and a belt goes down from it to every machine.
   vec2 near = at - slant * 1.9; float along = near.x / 2.7 + seed * 40., own = hash(vec3(floor(along), seed * 50., 1.)), x = (fract(along) - .5) * 2.7;
   float shaft = top - .75, wheel = .34 + .3 * own, hub = 1.5 + .5 * own;
-  float dark = smoothstep(.035 + s, .035 - s, abs(near.y - shaft));
-  dark = max(dark, smoothstep(s, -s, max(abs(x) - .09, abs(near.y - shaft) - .24)));
+  float stands = standing(near.x, 2.7, seed * 40., 1.1, ends);
+  float dark = smoothstep(s, -s, max(abs(x) - .09, abs(near.y - shaft) - .24));
   dark = max(dark, .8 * smoothstep(.022 + s, .022, abs(abs(x) - mix(wheel * .92, .2, (near.y - hub) / (shaft - hub)))) * step(hub, near.y) * step(near.y, shaft));
   // The machine: a flywheel with spokes and a cast bed with a head at one end. Light catches their upper edges.
   vec2 round = vec2(x, near.y - hub); float r = length(round);
@@ -72,7 +87,8 @@ float workshopGlow(vec2 at, vec2 slant, float seed, float top, float soft) {
   float body = min(max(abs(x) - 1.05, near.y - hub + .22), max(abs(x - .72) - .2 - .1 * own, near.y - hub - .2 - .3 * own));
   float cast_ = max(max(smoothstep(.05 + s, .05 - s, abs(r - wheel)), smoothstep(.09 + s, .09, r)), max(spokes, smoothstep(s, -s, body)));
   float rim = smoothstep(.05, .0, abs(body)) * .3 + smoothstep(.03, .0, abs(r - wheel - .03)) * .3 * step(0., round.y);
-  return mix(glow, .05 + rim * light, max(dark * .85, cast_));
+  float rod = smoothstep(.035 + s, .035 - s, abs(near.y - shaft)) * step(ends.x, near.x) * step(near.x, ends.y);
+  return mix(glow, .05 + rim * light, max(max(dark * stands, rod) * .85, cast_ * stands));
 }
 `;
 
@@ -229,7 +245,9 @@ export const HOUSE_WALL = /* glsl */ `
   }
   float inside = smoothstep(soft, -soft, hole);
   // Dressed stone around it, bright where rain runs off the sill, and a stain under that.
-  float trim_ = style == 6 ? 0. : smoothstep(.17 + soft, .17 - soft, hole) * (style == 2 || sealed ? .35 : 1.);
+  // On the ground floor solid stones stand on the paint, up to where the arch springs. It stays behind them, or it would shine past their edges.
+  bool framed_ = ground && !sealed && style < 4 && y < o.z;
+  float band_ = framed_ ? .1 : .17, trim_ = style == 6 ? 0. : smoothstep(band_ + soft, band_ - soft, hole) * (style == 2 || sealed ? .35 : 1.);
   if (trim_ > 0. && o.x > .05) {
     // It is built of blocks, one long and one short up the sides, and wedges around an arch.
     float middle_ = o.w > 50. ? 99. : o.z - o.w, up_ = y > middle_ ? atan(y - middle_, abs(x)) * (o.x + .1) / .31 : (y - o.y) / .31, across_ = y > o.z && o.w > 50. ? x / .5 : up_;
@@ -239,7 +257,7 @@ export const HOUSE_WALL = /* glsl */ `
   }
   float sill = 0.;
   if (o.x > .05 && style < 5) {
-    sill = smoothstep(soft, -soft, max(abs(y - o.y + .09) - .08, abs(x) - o.x - .24)) * step(.1, o.y);
+    sill = smoothstep(soft, -soft, max(abs(y - o.y + .08) - .065, abs(x) - o.x - .21)) * step(.1, o.y);
     wall = mix(wall, stone * 2.1, sill); bricked *= 1. - sill;
     // Rain leaves the sill at its two ends and carries the soot down in threads. Between them it only drips.
     float under_ = o.y - .17 - y, ends_ = exp(-9. * abs(abs(x) - o.x - .17)), thread_ = noise(vec3(f.x * 13., y * .5, seed * 40.)) * .6 + noise(vec3(f.x * 37., y * .9, seed * 9.)) * .4;
@@ -251,7 +269,7 @@ export const HOUSE_WALL = /* glsl */ `
   if (lit > .5 && o.x > .05 && !sealed && !planks && hole >= -soft) {
     vec3 warm_ = (works ? vec3(1., .44, .11) : vec3(1., .48, .15)) * power * uLampPower * uWindows;
     float edge_ = exp(-max(0., hole) * 2.8) * (.18 + .26 * smoothstep(o.z, o.y - .35, y));
-    float catch_ = sill * .78 + trim_ * smoothstep(.28, 0., max(0., hole)) * .36 + edge_;
+    float catch_ = sill * .78 + trim_ * smoothstep(.28, 0., max(0., hole)) * .1 + edge_;
     glowColor = wall * warm_;
     glowing = catch_ * (1. - inside);
   }
@@ -279,7 +297,9 @@ export const HOUSE_WALL = /* glsl */ `
     } else {
       behind = mix(style == 6 ? vec3(.030, .036, .040) : vec3(.012, .015, .018), vec3(.030, .032, .033), bar);
       vec3 flame = works ? vec3(1., .40, .085) : mix(vec3(1., .34, .05), vec3(1., .46, .10), fract(h * 57.));
-      float shine = lit < .5 ? 0. : works ? workshopGlow(q + vec2(column * each + storey * 3., 0.), slant, fract(seed * 7. + column * .13), o.z + .55, soft) * 1.25 : dot(room(vec2(q.x, q.y - (o.y + o.z) * .5), slant, fract(h * 57.)), vec3(.5, .5, 0.)) * (.55 + .75 * fract(h * 131.));
+      // The room ends at the corners of the house, inside its walls. Dormers and roof lights have thin ones.
+      float inset_ = style > 5 ? .1 : .3, bays_ = column * each + storey * 3.; vec2 ends = x - f.x + vec2(inset_, wide - inset_);
+      float shine = lit < .5 ? 0. : works ? workshopGlow(q + vec2(bays_, 0.), slant, ends + bays_, fract(seed * 7. + column * .13), o.z + .55, soft) * 1.25 : dot(room(vec2(q.x, q.y - (o.y + o.z) * .5), slant * min(1., toEnd(q.x, slant.x, ends) / .5), fract(h * 57.)), vec3(.5, .5, 0.)) * (.55 + .75 * fract(h * 131.));
       // Behind a long roof light lie several shops. Some are dark, and each has lamps of its own.
       if (style == 6) {
         float shop = hash(vec3(floor((q.x - slant.x * 1.5) / 4.96 + seed * 7.), seed * 43., 2.));
