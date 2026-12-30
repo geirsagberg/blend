@@ -1,5 +1,6 @@
 import { MathUtils } from "three";
 import type { Tour } from "../../capture/tours";
+import { type Leg, follow } from "../../capture/tours/legs";
 
 /** Around the beds: north past the mast, between the shed and the back beds, and out through the gap in the railing. */
 const PATH = [[-85, 11], [-89.4, 7], [-89.4, -3], [-86.6, -6.4], [-75, -6.4], [-70.4, -11.6], [-60, -18], [-29, -44], [-20, -90], [-18, -200]];
@@ -41,3 +42,20 @@ export const orchards: Tour = {
     };
   },
 };
+
+/** Up the pier from the street, over the landing at the head of the drain, and on up to the beds. */
+const CLIMB: Leg[] = [
+  { look: [-72, -22, -14.365], until: (p) => p.position.x < -69.9 },
+  { look: [-72, -21, -14.365], jump: true, until: (p) => !!p.climb },
+  { look: [-130, 20, -14.365], until: (p) => !p.climb && p.grounded },
+  // Turned away from the way in, which has no railing.
+  { look: [-70, 27, -20], run: false, until: (_, since) => since > .4 },
+  { look: [-66, 26, -15.4], run: false, until: (_, since) => since > .5 },
+  { look: [-66, 26, -15.4], until: (p) => p.position.x > -67.9 },
+  { look: [-67.2, 25.6, -18], until: (p) => p.position.z < -16.2 },
+  { look: [-72, 27, -16.6], run: false, until: (_, since) => since > .5 },
+  { look: [-72, 27, -16.6], jump: true, until: (p) => !!p.climb },
+  { look: [-130, 48, -16.6], until: (p) => !p.climb && p.grounded },
+  { look: [-84, 41, -6], until: () => false },
+];
+export const orchardsPier: Tour = { start: [-66.5, -23.9, -14.365], length: 25, createBot: () => follow(CLIMB, Math.PI / 2, 0) };

@@ -5,6 +5,7 @@ Bring a goods lift up through the west pier to the beds.
 Centre the fan at (−94, 40, 3). Put the shed at x −85 to −73, z −4 to 5.
 Curve the trolley rails from the beds into the bay at (−77, 40, 5).
 Run a short feeder from (−71, 46, 4) to (−48, 46, −1), on a landing of its own above the railway.
+Let the gardeners down to the valley by ladder on the pier at (−73, −15): from the gap in the railing to a landing at y 24.4, where they rod the drain, and on to the street. No other pier has a ladder.
 Water the beds from a cistern at (−51.5, 43.6, 24). Its main comes down along the steps to the deck.
 
 ## Views in the `harvest` weather
