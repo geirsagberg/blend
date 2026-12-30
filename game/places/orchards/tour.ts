@@ -59,3 +59,25 @@ const CLIMB: Leg[] = [
   { look: [-84, 41, -6], until: () => false },
 ];
 export const orchardsPier: Tour = { start: [-66.5, -23.9, -14.365], length: 25, createBot: () => follow(CLIMB, Math.PI / 2, 0) };
+
+/** From beside the A-frame, over the railing, and under the crate of the cable way across to the landing. */
+export const crateSwing: Tour = {
+  start: [-72.3, 40, -2.3],
+  length: 7,
+  createBot() {
+    let caught = 0;
+    return ({ time, position, rope, grounded }) => {
+      const turn = (from: number, to: number) => MathUtils.smoothstep(time, from, to);
+      const running = time > 2.6;
+      if (rope && !caught) caught = time;
+      const held = caught ? time - caught : 0;
+      return {
+        yaw: -2.39 + .6 * turn(1.2, 2.4) + .15 * turn(3.4, 4.2),
+        pitch: .24 + .1 * turn(3, 3.6) - .45 * turn(4.8, 5.8),
+        move: { x: 0, y: running && !(caught && grounded && position.x > -48) ? 1 : 0 },
+        jump: !caught && position.x > -69.8,
+        hook: (!caught && position.x > -68) || (caught > 0 && held < 1.6),
+      };
+    };
+  },
+};

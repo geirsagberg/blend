@@ -1,4 +1,4 @@
-import { BoxGeometry, BufferAttribute, type BufferGeometry, CanvasTexture, CatmullRomCurve3, Group, type InstancedMesh, type Material, Matrix4, Mesh, PlaneGeometry, Sphere, TubeGeometry, Vector3 } from "three";
+import { BoxGeometry, BufferAttribute, type BufferGeometry, CanvasTexture, CatmullRomCurve3, Group, type InstancedMesh, type Material, Matrix4, Mesh, PlaneGeometry, Quaternion, Sphere, TubeGeometry, Vector3 } from "three";
 import { direction } from "../../look/air";
 import { WEATHERS } from "../../look/weather";
 import { paint } from "../../look/paint";
@@ -6,7 +6,7 @@ import { city } from "../../world/city";
 import { load, scatter } from "../../world/models";
 import { matrixAt, random } from "../../world/place";
 import type { Drawing } from "../place";
-import { feeder, heading, pots, trees } from "./orchards";
+import { DROP, feeder, onward, pots, sheave, trees, trolley, winchWheel } from "./orchards";
 
 type Grove = { spots: Matrix4[]; shapes: Mesh[] };
 const SHEET = 2048;
@@ -132,6 +132,22 @@ function paving(map: CanvasTexture) {
   return { path, sway };
 }
 
+/** One of the two ropes of the cable way: up from its weight, over the sheave, across, over the wheel on the winch post and down onto the drum. */
+function rope(side: number) {
+  const [near, far] = [sheave(side), winchWheel(side)];
+  const beside = (middle: Vector3, out: number, up: number) => middle.clone().addScaledVector(onward, out).add(new Vector3(0, up, 0));
+  const over = (middle: Vector3, radius: number, from: number, to: number) => Array.from({ length: 9 }, (_, i) => {
+    const a = from + (to - from) * i / 8;
+    return beside(middle, radius * Math.cos(a), radius * Math.sin(a));
+  });
+  return [
+    beside(near, -DROP, -4.1), ...over(near, DROP, Math.PI, 1.45),
+    ...Array.from({ length: 23 }, (_, i) => feeder(.06 + .04 * i, side)),
+    // It leans in between the legs of the post.
+    ...over(far, .455, 1.7, -.2), beside(winchWheel(side * .44), .95, -2.37),
+  ];
+}
+
 /** From this close, trees have all their leaves and sway. */
 const NEAR = 14;
 /** From further away than this, trees have no leaves of their own. */
@@ -140,11 +156,15 @@ const FAR = 170;
 export async function drawOrchards(): Promise<Drawing> {
   const world = new Group();
   const tube = (points: Vector3[], radius: number, surface: string) => {
-    const mesh = new Mesh(new TubeGeometry(new CatmullRomCurve3(points), 64, radius, 6), paint(surface));
+    // A ring at every point, so that a bend gets as many as it needs.
+    const way = new CatmullRomCurve3(points);
+    way.getPointAt = way.getPoint;
+    way.getTangentAt = way.getTangent;
+    const mesh = new Mesh(new TubeGeometry(way, points.length - 1, radius, 6), paint(surface));
     mesh.receiveShadow = true;
     world.add(mesh);
   };
-  for (const side of [-.5, .5]) tube(Array.from({ length: 17 }, (_, i) => feeder(i / 16.5 - .02, side)), .036, "cable");
+  for (const side of [-.5, .5]) tube(rope(side), .036, "cable");
   const rail = new CatmullRomCurve3([[-104, 21], [-84, 21], [-76, 20], [-72.96, 16], [-72.58, 10], [-77, 6], [-77, 1]].map(([x, z]) => new Vector3(x, 40, z)));
   for (const side of [-.3, .3]) {
     const points = rail.getPoints(64).map((point, i) => point.addScaledVector(rail.getTangent(i / 64).cross(new Vector3(0, 1, 0)), side));
@@ -177,6 +197,7 @@ export async function drawOrchards(): Promise<Drawing> {
   path.receiveShadow = true;
   world.add(path);
   const sway = new Matrix4(), bend = new Matrix4();
+  const at = new Vector3(), turn = new Quaternion(), full = new Vector3(1, 1, 1);
   const show = ({ group, meshes }: { group: Group; meshes: InstancedMesh[] }, count: number) => {
     group.visible = count > 0;
     for (const mesh of meshes) mesh.count = count;
@@ -199,7 +220,7 @@ export async function drawOrchards(): Promise<Drawing> {
       rest.forEach((spot, i) => tree.move(i, spot));
       show(tree, rest.length);
     }
-    const t = .5 - .46 * Math.cos(time * .28 + .36);
-    carrier.move(0, sway.makeRotationY(heading).setPosition(feeder(t)));
+    trolley.course(time, at, turn);
+    carrier.move(0, sway.compose(at, turn, full));
   } };
 }

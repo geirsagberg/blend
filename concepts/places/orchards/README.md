@@ -25,10 +25,11 @@ Water the beds from a cistern at (−51.5, 43.6, 24). Its main comes down along 
 - Hang a 3 wide sliding door on a steel track. Scuff the boards at crate height.
 - Set steel trolley rails 0.6 apart flush with the paving. Polish the crowns.
 - Bolt a 6 high green steel A-frame to two plinths 4 apart. Chip the paint at the feet.
-- Set a 4 high steel winch post at the receiving end. Rust the foot bolts.
+- Set a 4 high steel winch post at the receiving end. Rust the foot bolts. Wind both ropes onto its drum.
+- Hang a stack of iron slabs from each rope behind the A-frame. The ropes stay put, and the weights keep them taut wherever the crate is.
 - Seat both wire ropes on 0.7 steel sheaves. Grease the grooves. Sag the span 1.
 - Sling a 1.2 × 0.8 pine bin under the trolley. Bruise the slats at the corners.
 
 A high sun from the right lights the shed, the vaults and the roofs below. Break the shadows with moving leaves.
-Pim can vault a bed, climb the frame plinth and swing from the pulley beam.
+Pim can vault a bed, climb the frame plinth and swing from the pulley beam. Pim can also swing from the trolley on the ropes, from the deck to the landing.
 Leave out a second fan over the shed, loose cables and trees in the loading path.
