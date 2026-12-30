@@ -53,7 +53,7 @@ export async function drawFirstDeck(): Promise<Drawing> {
   const world = new THREE.Group().add(glass(standing), glass(hanging));
   const lifts = await drawLifts(world);
   const middle = new THREE.Vector3(WELL.x, DECK, WELL.z);
-  // From the glass of the chandelier, straight down between the ring beams.
+  // From the glass of the chandelier, straight down through the ring under the shaft.
   const top = hanging[0].middle.y - 1;
   const cone = new THREE.CylinderGeometry(4.6, 5.6, DEEP, 48, 1, true).translate(WELL.x, top - DEEP / 2, WELL.z);
   const beams = new THREE.Mesh(cone, new THREE.ShaderMaterial({

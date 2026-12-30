@@ -9,10 +9,11 @@ import { railing } from "../../world/shapes";
 export { type Hole, type Plane, at, bar, inPlane, slab } from "../../world/arches";
 
 export const DECK = 40, CROWN = 41;
-/** Where the arches spring from their piers on both floors, and the top of the lower ones. */
-const [LOW, HIGH] = [0, 30];
-export const LEDGE = 9.4;
-/** The floor of the rooms between the upper arches. */
+/** The seaward edge of the crown, where the first row of seats begins and a pair of piers stands. */
+export const SEATS = -59;
+/** Where the arches spring from their piers. */
+export const SPRING = 30;
+/** The floor of the rooms between the arches. */
 export const ROOMS = 25.4;
 
 /** Something round and upright, as straight pieces: `wide` is how far it goes out from the radius `r`. */
@@ -24,7 +25,7 @@ export const round = (surface: string, x: number, z: number, r: number, wide: nu
 
 export function createKit(tools: Tools) {
   const { build, trim, solid, marks } = tools;
-  const held = createArches(tools, { low: LOW, high: HIGH, ledge: LEDGE, floor: ROOMS });
+  const held = createArches(tools, { spring: SPRING, floor: ROOMS });
   const { rail } = held;
   const steel = (a: Vector3, b: Vector3, thick: number, deep?: number) => build("steel", bar("steel", a, b, thick, deep));
   const rope = (a: Vector3, b: Vector3) => trim("steel", bar("steel", a, b, 0.05));

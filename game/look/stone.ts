@@ -100,3 +100,52 @@ export const BLOCKS = /* glsl */ `#elif KIND == 13 // dressed stone in courses, 
   vec3 lean13 = abs(flatN.y) > .6 ? vec3(fract(tone13 * 7.) - .5, 0., fract(tone13 * 31.) - .5) * .045 + vec3(noise(vSpot * 3.1) - .5, 0., noise(vSpot * 3.1 + 9.) - .5) * .018 : vec3(0.);
   bumpN = normalize(bumpN + lean13);
   roughHere = mix(roughHere, roughHere * (.8 + .4 * tone13), .7);`;
+
+export const SHUTTERED = /* glsl */ `#elif KIND == 48 // concrete cast against boards, for the piers and arches under the decks. \`arches.draw.ts\` says in vCloth where on it a spot is.
+  bool under48 = vCloth.y < -.5;
+  // Upright boards stand on every wall. Under a curve narrower ones follow it, and across is what changes from one to the next.
+  vec2 at48 = under48 ? vec2(-vCloth.y, vCloth.x) : vec2(along, vWorld.y);
+  float wide48 = under48 ? .118 : .152, blur48 = fwidth(at48.x), near48 = smoothstep(wide48 * .55, wide48 * .12, blur48), face48 = under48 ? 1. : upright;
+  float row48 = floor(at48.x / wide48), in48 = (fract(at48.x / wide48) - .5) * wide48, seam48 = wide48 * .5 - abs(in48);
+  // On a wall the form was lifted and cast again every 4 m. Under a curve the boards were as long as they came.
+  float long48 = under48 ? 2.6 : 4., run48 = under48 ? at48.y + 1.3 * mod(row48, 2.) : at48.y + 2., cast48 = floor(run48 / long48), end48 = (fract(run48 / long48) - .5) * long48; end48 = long48 * .5 - abs(end48);
+  float own48 = hash(vec3(row48, cast48, 9. + floor(vWorld.x * .05 + vWorld.z * .05))), pour48 = hash(vec3(cast48, 4., 2.));
+  float grain48 = noise(vec3(at48.x * 58., at48.y * 1.6, own48 * 40.)) * .6 + noise(vec3(at48.x * 150., at48.y * 5., own48 * 40.)) * .4;
+  diffuseColor.rgb *= mix(1., mix(.80, 1.17, own48), face48 * mix(.35, 1., near48)) * mix(1., .93 + .14 * pour48, under48 ? 0. : face48);
+  diffuseColor.rgb *= 1. + (grain48 - .5) * .34 * near48 * face48;
+  // A fin of grout stands in most seams, with a dark line beside it.
+  float gap48 = .0035 + blur48 * .6, line48 = smoothstep(gap48 + .003, gap48 * .4, seam48) * min(1., .0075 / max(blur48, .0075));
+  diffuseColor.rgb *= 1. - .40 * line48 * face48;
+  float soft48 = fwidth(at48.y), joint48 = smoothstep(.026 + soft48, .008, end48 + (under48 ? 0. : .010 * (noise(vec3(along * 2.3, cast48, 6.)) - .5))) * min(1., .05 / max(soft48, .05));
+  diffuseColor.rgb *= 1. - joint48 * face48 * (under48 ? .34 * near48 : .68);
+  float hole48 = 1.;
+  if (vCloth.y > 1500.) diffuseColor.rgb *= .30; // dirt in the corner along the raised band
+  else if (vCloth.y > 500.) diffuseColor.rgb *= 1.10 * (1. - .4 * smoothstep(.02 + fwidth(vCloth.x), .005, abs(fract(vCloth.x / 2.6 + .5) - .5) * 2.6)); // the band was cast in lengths
+  else if (!under48 && upright > .5) {
+    // Ties held the forms together, in rows. The band along an arch and the caps have none.
+    vec2 tie48 = vec2((fract(vCloth.x / 1.4) - .5) * 1.4, (fract(vWorld.y / 2. + .5) - .5) * 2. + .02), id48 = vec2(floor(vCloth.x / 1.4), floor(vWorld.y / 2. + .5));
+    float has48 = smoothstep(.70, .78, vCloth.y), odd48 = hash(vec3(id48, floor(vWorld.x * .11) + 13. * floor(vWorld.z * .11)));
+    float round48 = length(tie48), big48 = max(blur48, soft48), seen48 = min(1., .075 / max(big48, .075));
+    float rim48 = smoothstep(.078 + big48, .055, round48) * has48 * seen48; hole48 = 1. - smoothstep(.050 + big48 * .7, .036, round48) * has48;
+    diffuseColor.rgb *= 1. + .16 * rim48;
+    diffuseColor.rgb *= mix(1., .16, (1. - hole48) * seen48);
+    // Water draws a thin stain of rust out of most of them.
+    float down48 = -tie48.y, far48 = .35 + 1.1 * fract(odd48 * 7.), wander48 = tie48.x + .03 * (noise(vec3(vWorld.y * 1.9, odd48 * 40., 3.)) - .5);
+    float weep48 = step(0., down48) * smoothstep(far48, .0, down48) * smoothstep(.045 + .03 * down48 + big48, .004, abs(wander48)) * step(.30, odd48) * has48 * min(1., .08 / max(big48, .08));
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.110, .058, .032), weep48 * mix(.45, .85, fract(odd48 * 23.)));
+  }
+  // Rain runs down from the deck in streaks, and salt blooms along the joints and wherever damp dries out of the curve.
+  float thread48 = noise(vec3(along * 3.1, vWorld.y * .07, 21.)) * .55 + noise(vec3(along * 11., vWorld.y * .16, 5.)) * .45;
+  float streak48 = smoothstep(.52, .76, thread48) * upright;
+  diffuseColor.rgb *= mix(vec3(1.), vec3(.58, .55, .50), streak48 * .6);
+  float bloom48 = fbm(vWorld * vec3(.55, .8, .55) + 31.), damp48 = under48 ? .06 : .16 * smoothstep(.75, .0, abs(end48 - .15)) - .02;
+  float salt48 = smoothstep(.60, .76, bloom48 + damp48 + .22 * (thread48 - .5)) * (.55 + .45 * grain48) * step(-22., vWorld.y);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.40, .385, .345), salt48 * .52);
+  roughHere = mix(roughHere, .95, salt48);
+  if (near48 > 0.) {
+    // Each board stood a little higher or lower than the next, and left its grain.
+    float step48 = (hash(vec3(row48 + sign(in48), cast48, 9. + floor(vWorld.x * .05 + vWorld.z * .05))) - own48) * smoothstep(.020, .002, seam48) * sign(in48);
+    vec2 bend48 = vec2(step48 * .55 + (grain48 - .5) * .30, 0.) * near48 * face48;
+    if (under48) bumpN = normalize(bumpN + skinned(flatN, vec2(-vCloth.y, vCloth.x), bend48) - flatN);
+    else bumpN = normalize(bumpN + (abs(flatN.x) > abs(flatN.z) ? vec3(0., 0., bend48.x) : vec3(bend48.x, 0., 0.)));
+  }`;

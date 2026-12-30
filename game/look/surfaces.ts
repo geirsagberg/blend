@@ -13,6 +13,8 @@ export const COMMON: Record<string, Surface> = {
   slab: { trodden: true, ...concrete, color: "#9a9286" },
   /** Concrete cast against rough boards, for whatever carries a load. */
   boards: { map: "boards", tile: 2.4, color: "#7f7a72", rough: 0.88, stain: 0.75 },
+  /** The same concrete in the arches under the decks, where the marks follow the curve. */
+  shuttered: { ...concrete, color: "#948d82", bump: 0.6, stain: 0.35, kind: "shuttered" },
   street: { map: "setts", tile: 2.6, color: "#55544f", rough: 0.62, bump: 1.2, trodden: true },
   /** Smooth flagstones where people walk the most. */
   flags: { map: "slabs", tile: 3.4, color: "#6b6a66", rough: 0.55, stain: 0.3, trodden: true },
@@ -51,6 +53,11 @@ export const COMMON: Record<string, Surface> = {
   // metal
   steel: { map: "paint", tile: 1.1, color: "#34393d", rough: 0.5, metal: 0.35, rust: 0.5, stain: 0.3 },
   girder: { map: "paint", tile: 1.1, color: "#25464a", rough: 0.42, metal: 0.3, rust: 0.5, stain: 0.25 },
+  /** Plates and bars with rows of rivets: painted green on the buildings, and nearly black in the shaft of the light well. */
+  riveted_green: { map: "paint", tile: 1.1, color: "#3f5145", rough: 0.5, metal: 0.15, rust: 0.12, stain: 0.35, kind: "riveted" },
+  riveted_iron: { map: "paint", tile: 1.1, color: "#403b37", rough: 0.52, metal: 0.25, rust: 0.2, stain: 0.3, kind: "riveted" },
+  /** The fittings that hold the hangers under a deck, pale enough to show in its shade. */
+  riveted_pale: { map: "paint", tile: 1.1, color: "#a3ad9c", rough: 0.55, metal: 0.05, rust: 0.12, stain: 0.35, kind: "riveted" },
   zinc: { map: "paint", tile: 1.8, color: "#8b9092", rough: 0.42, metal: 0.7, stain: 0.5 },
   grating: { map: "grate", tile: 0.5, color: "#504b45", rough: 0.6, metal: 0.5, bump: 1.6 },
   frame: { map: "paint", tile: 1.1, color: "#2b2f33", rough: 0.5, metal: 0.3, rust: 0.2 },

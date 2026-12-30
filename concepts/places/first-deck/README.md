@@ -30,11 +30,13 @@ The railway runs along the east edge at x ≈ 17 and y 36.5, so train roofs pass
 
 The First Deck was rebuilt on arches when its first straight piers cracked in the salt air (see [the story](../../story.md#what-the-upper-structures-are-for)). It is built like [Wash Steps](../../wash-steps/hall.webp) and [the orchards](../orchards/wide.webp).
 
-- **Piers** of board-marked concrete, 4 m square, from the lower city at y −24 to the deck. They stand every 13 m along both edges of the middle, and closer or wider where the lifts, the seating and the stage need it. They widen into round arches at the top, which carry the deck edge. Transverse arches cross under the deck between each pair.
-- **A second floor of arches** springs at about y 0, under the steam, so each line of piers reads as a two-floor viaduct.
-- **The top floor**, between the arches and the deck, is the hall of workshops: brick infill with windows. Glazed ceramic mains run down between the piers, as in [Between](../../core/painted/between.webp), which shows this deck's seaward edge.
-- **Under the stage** the piers are 5 m square and carry the fly tower's four legs. The scene dock fills the top floor there, with lit windows toward the lower city. The slot in the stage floor for raising drops is shut, because it lies across the way to the leap.
-- **The lifts** run in open steel guide frames down the outside of two piers on the west edge of the Lift Court. A glazed steam main climbs beside a pier to the winding house: steam from below drives the lifts above. One cage rises while the other descends, and each counterweight travels in its own guide beside the shaft. The ride takes 20 seconds, with an eight-second wait at each landing.
+- **Piers** of board-marked concrete, 4 m square, stand free from the lower city at y −24 up to the arches. The middle has pairs at z 31, 11.5, −8, −21 and −34, and the theater at −59, −84 and −102. The pairs at −8 and −21 stand on both sides of the light well, under the chandelier's arches. The one at −34 ends the hall and takes a truss.
+- **Wide arches** spring from the piers at y 30 and carry the deck edge. They are round where the bay is narrow, and flatter where it is wide. Narrow boards follow the curve on the underside, a raised band runs along the edge, and a slim band on the pier marks where the arch springs. Transverse arches cross under the deck between each pair, except at −8, where the shaft of the well is.
+- **The hall of workshops** lies between the arches and the deck, from z 34 to −35: brick infill with windows. Beams from pier to pier carry its floor, and one more lies halfway across each wide bay on the beams along the edges. Glazed ceramic mains run down between the piers, as in [Between](../../core/painted/between.webp), which shows this deck's seaward edge.
+- **Under the seating** one arch on each side spans 20.5 m from the crown to the stage. It springs at y 22.9, so that it can rise under the lowest rows. A girder at the foot of the seating lies on the crowns of both. Raking beams come down to the girder, and level ones go on under the orchestra to the wall of the scene dock. The bay is open, so the steps show from the street.
+- **Under the stage** the piers are 5 m square and carry the fly tower's four legs. The scene dock fills the space between them under the stage, with lit windows toward the lower city. The slot in the stage floor for raising drops is shut, because it lies across the way to the leap.
+- **Under the Lift Court** stand two pairs of piers, at z 46 and 62, one for each lift. An arch joins them on each side, and half an arch reaches out 8 m from them at both ends. Two flat steel bars on each side tie the free corners back over the piers, so that the two ends balance. A round cast-iron plate holds each end, except in the corner where the slab steps in, where the bars bear against a flat plate. Nine smaller round ones on the inland face end the rods in the ribs. Rooms of brick fill the space between the piers. Their door is on the west side, on a railed landing that runs past the pier to the frame of the lift at z 46. The winding house's steam main climbs through the rooms.
+- **The lifts** run in open steel guide frames down the outside of the two piers on the west edge of the Lift Court. A glazed steam main climbs beside a pier to the winding house: steam from below drives the lifts above. One cage rises while the other descends, and each counterweight travels in its own guide beside the shaft. The ride takes 20 seconds, with an eight-second wait at each landing.
 - **The cage lanterns** bolt under the roofs, beside the way through. The winding-house crew fills the oil reservoirs and trims the wicks at the court landing. The warm light travels with each cage down into the steam.
 
 Everything on the deck answers the four questions of the [art bible](../../art-bible.md#how-saltcourt-is-built). Put a 2.1 m door, a 1.1 m railing or a person near anything large.
@@ -57,12 +59,12 @@ The court is a landing at work. `lift-court.ts` lays it out, and `models/places/
 Three options were blocked out and painted: a backstage quarter, a lido and a mirror court ([block-outs](blockout/), [paintings](options/)). The game has the mirror court, with the backstage quarter's trades along the lane (`d-court` in the block-out).
 
 - **The lane** is the start. The theater's trades work in it: marionettes are carved in the shops, scenery is built and painted in the workshop, and rope for the fly tower is laid in the rope walk. Carts, crates and the rope walk's roof make the first climbs. A hoist beam over the workshop's big door is the first high catch.
-- **The light well** keeps the charter's promise to the street. Mirrors throw the sun down a shaft whose arcaded wall opens onto the workshops in the top arches. Ring beams at y 32, 24 and 16 tie the piers across the shaft, where a pair has no arch.
+- **The light well** keeps the charter's promise to the street. Mirrors throw the sun down a shaft whose arcaded wall opens onto the hall of workshops. One riveted iron ring at y 24 hangs under the shaft, on a strut to a wall plate on each of the four piers around it.
 - **The mirrors on the deck** are built to follow the sun and throw it up. In the game they stand still, set for the afternoon. Eight of them stand in two arcs, east and west, so the stage stays in sight from the start. Each is 3 by 3.6 m of silvered glass, on an iron post with a geared head.
 - **The chandelier** hangs over the well at y 51 and faces down. Its eight fixed mirrors form an octagon 14 m across with an open middle. Each takes the light of one mirror on the deck and sends it straight down, so the light clears the shaft's wall at any hour.
 - **Two steel arches** carry the chandelier. They cross the deck at z −8.7 and −20.4, stand over the piers and reach y 57. Two girders join them at the top.
 - **The keepers** clean the glass. Their tower at (−10, −28) has an outside stair and a gallery at y 56.8. A bridge leads from the gallery to a walkway on the west girder, and a ladder goes down to the chandelier. A gap in the walkway's railing opens over the chandelier's middle.
-- **Pom catches** the arches, the girders' inland ends at (±3.3, 56, −5.6), the ties between the arches at (±9.8, 50), the chandelier's outer frame at y 52 and the ring beams in the shaft.
+- **Pom catches** the arches, the girders' inland ends at (±3.3, 56, −5.6), the ties between the arches at (±9.8, 50), the chandelier's outer frame at y 52 and the ring under the shaft.
 
 ![Section through the light well](well-section.svg)
 
@@ -71,7 +73,7 @@ Three options were blocked out and painted: a backstage quarter, a lido and a mi
 ## Ways in and out
 
 - Start at the inland end of the lane and run seaward through it and the court to the crown walk, then run down the seating, climb the stage and leap.
-- Drop into the light well and swing down its ring beams to the street. From the keepers' walkway, the way in is through the middle of the chandelier.
+- Drop into the light well and swing from the ring under it down to the street. From the keepers' walkway, the way in is through the middle of the chandelier.
 - Swing from the fly tower's gridiron over the stage.
 - Climb the ladder of a lift headframe, or catch the headframe with Pom, and drop to the lift yard, or ride a cage between the yard and the Lift Court. Board from the yard on the west side or from the court down the short steps on the east side. The landings are open, so Pim can drop onto a cage roof from the court. Descending cages and counterweights nudge Pim aside in the yard.
 - Step off the train onto the rope walk's roof.
@@ -96,7 +98,7 @@ The views in the game's `firstDeck` place, in the afternoon:
 
 The directions that led here are in [studies](studies/): the mirror court, the lift heads, the sky stage, both together, and the leap. The options for the middle are in [options](options/), and the gray model's captures in [gray](gray/).
 
-Five of the gray captures show the wider arches from the branch `geir/wider-arches` (`0f15f96`), and are the layouts for the next references:
+Five of the gray captures show the block-out of the wider arches, and each has a painting of the same name in [reference](reference/):
 
 | Capture | Stand | Yaw, pitch | Lens | Shows |
 | --- | --- | --- | --- | --- |

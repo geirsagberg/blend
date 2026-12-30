@@ -4,12 +4,10 @@ import type { Tools } from "../../world/city";
 import { ladders } from "../../world/ladders";
 import type { Box } from "../../world/level";
 import { AMBER, DANGER, GRATE, MOSS, PALE, RUNOFF, SEVEN, boxAt } from "../../world/place";
-import { CROWN, type Kit, ROOMS, at, bar, slab } from "./kit";
+import { CROWN, DECK, type Kit, ROOMS, SEATS, SPRING, at, bar, slab } from "./kit";
 
 export const STAGE = 38, ORCHESTRA = 35;
 const ROWS = 14, RISE = (CROWN - ORCHESTRA) / ROWS;
-/** The seaward edge of the crown, where the first row begins. */
-const SEATS = -59;
 const FRONT = -80;
 export const EDGE = -104.5;
 /** The gap in the rail at the edge of the stage. */
@@ -51,47 +49,42 @@ export function layTheater(tools: Tools, kit: Kit) {
   layFlyTower(tools, kit);
 }
 
-/** The piers and arches, the rooms between them and the scene dock under the stage. */
-function carryTheater(tools: Tools, { pier, arches, rooms }: Kit) {
+/** The piers and arches, and the scene dock under the stage. */
+function carryTheater(tools: Tools, { pier, block, arch, span, rooms }: Kit) {
   const { build, hold } = tools;
   /** The underside of the steps at a spot along them, where the raking beams touch every one. */
   const soffit = (z: number) => CROWN - 1.2 - (SEATS - z) * RISE;
-  /** The piers on both sides, from the crown to the edge of the stage: z, width and the deck over them. Those of the fly tower are the last two. */
-  const LANDWARD = -61, FOOT = SEATS - ROWS, HALL = STAGE - 1.6, PIT = ORCHESTRA - 1.6;
-  const SIDE = 9.5, TOWER = 5;
-  const LINE = [[LANDWARD, 4, soffit(LANDWARD - 2)], [FOOT, 4, PIT], [LEG.z[0], TOWER, HALL], [LEG.z[1], TOWER, HALL]];
-  LINE.forEach(([z, wide, top], i) => {
-    const inner = SIDE - wide / 2;
-    // The arches go up into the slab they carry, so that no gap shows under the steps. The first is thin because the steps slope over it, and those under the tower leave room for the mains.
-    const thick = [1.6, 4, 1.6, 3.6][i];
-    const [under, head] = i ? [top, i === 1 ? PIT + 0.8 : HALL] : [soffit(z - 0.8), soffit(z - 0.8) + 0.9];
-    for (const s of [-1, 1]) pier(s * SIDE, z, wide, top);
-    arches({ axis: "x", line: z, thick }, -inner, inner, under, () => head);
-    if (!i) return;
-    build("concrete", slab(-inner, inner, z - 0.7, z + 0.7, ROOMS - 0.9, 1.4));
-    const [before, wider, over] = LINE[i - 1];
-    for (const s of [-1, 1]) {
-      const under = i === 1 ? soffit(z + wide / 2) : Math.min(over, top);
-      arches({ axis: "z", line: s * SIDE, thick: 4 }, z + wide / 2, before - wider / 2, under, i === 1 ? (along) => soffit(along) + 0.9 : undefined);
-    }
-  });
-  // The steps rest on the piers they pass over, and on raking beams from one wall to the next.
-  for (const i of [0, 1, 2, 3, 12, 13]) {
-    const foot = i < 4 ? soffit(LANDWARD - 2) : PIT, z = SEATS - i;
-    for (const s of [-1, 1]) build("boards", slab(s * SIDE - 2, s * SIDE + 2, z - 1, z, CROWN - i * RISE - 1.1, CROWN - i * RISE - 1.1 - foot));
+  /** A pair of piers stands under the crown's edge, and one under each pair of legs of the fly tower. */
+  const FOOT = SEATS - ROWS, UNDER = DECK - 3, HALL = STAGE - 1.6, PIT = ORCHESTRA - 1.6;
+  const SIDE = 9.5, WIDE = 4, TOWER = 5;
+  // One arch on each side carries the seating and the orchestra. It springs low, so that it can rise under the lowest rows.
+  const LOW = 22.9, HIGH = 8.4;
+  for (const s of [-1, 1]) {
+    pier(s * SIDE, SEATS, WIDE, UNDER, [SPRING, LOW]);
+    for (const z of LEG.z) pier(s * SIDE, z, TOWER, HALL, z === LEG.z[0] ? [SPRING, LOW] : [SPRING]);
+    arch({ axis: "z", line: s * SIDE, thick: 4 }, LEG.z[0] + TOWER / 2, SEATS - WIDE / 2, LOW, HIGH, (z) => (z < FOOT - 2 ? PIT : Math.max(PIT, soffit(z)) + 0.9));
+    span({ axis: "z", line: s * SIDE, thick: 4 }, LEG.z[1] + TOWER / 2, LEG.z[0] - TOWER / 2, HALL);
+    // The first rows rest on the pier they pass over.
+    for (const i of [0, 1]) block(slab(s * SIDE - 2, s * SIDE + 2, SEATS - i - 1, SEATS - i, CROWN - i * RISE - 1.1, CROWN - i * RISE - 1.1 - UNDER));
   }
+  // The arches across go up into the slab they carry, so that no gap shows under the steps. Those under the tower leave room for the mains.
+  span({ axis: "x", line: SEATS - 0.6, thick: 2.4 }, WIDE / 2 - SIDE, SIDE - WIDE / 2, UNDER, UNDER + 2.9);
+  LEG.z.forEach((z, i) => {
+    const inner = SIDE - TOWER / 2;
+    span({ axis: "x", line: z, thick: [1.6, 3.6][i] }, -inner, inner, HALL);
+    build("concrete", slab(-inner, inner, z - 0.7, z + 0.7, ROOMS - 0.9, 1.4));
+  });
+  // A girder at the foot of the seating lies on the crowns of the side arches. Raking beams come down to it from the crown, and level ones go on under the orchestra to the wall of the scene dock.
+  build("concrete", slab(-SIDE, SIDE, FOOT - 1.2, FOOT + 1, PIT + 0.9, 2.9));
   for (const x of [-5, 0, 5]) {
-    const [a, b] = [LANDWARD, FOOT].map((z) => at(x, soffit(z) - 0.65, z));
+    const [a, b] = [SEATS - 0.6, FOOT].map((z) => at(x, soffit(z) - 0.65, z));
     build("concrete", bar("concrete", a, b, 0.9, 1.3 * Math.cos(Math.atan(RISE))));
   }
-  for (const x of [-3.2, 3.2]) build("concrete", slab(x - 0.4, x + 0.4, LEG.z[0], FOOT, PIT, 1.4));
-  // The rooms start under the orchestra. Under the seating the arches are open, so that the steps show from the street.
-  const ends = (z: number) => [-5, -1.7, 1.7, 5].map((x): [number, number] => [x, z]);
-  rooms(-9.2, 9.2, LEG.z[0], FOOT - 1.2, PIT, [...[-9.2, 9.2].map((x): [number, number] => [x, -78.2]), ...ends(FOOT - 1.2)]);
+  for (const x of [-3.2, 3.2]) build("concrete", slab(x - 0.4, x + 0.4, LEG.z[0] - 0.3, FOOT, PIT, 1.4));
 
-  // The scene dock fills the arcade under the stage.
+  // The scene dock fills the arcade under the stage. Under the seating the arches are open, so that the steps show from the street.
   const DOCK = EDGE + 2.2;
-  rooms(-9.2, 9.2, DOCK, LEG.z[0], HALL, [...[-9.2, 9.2].flatMap((x) => [-97.4, -94.4, -91.4, -88.4].map((z): [number, number] => [x, z])), ...ends(DOCK)]);
+  rooms(-9.2, 9.2, DOCK, LEG.z[0], HALL, [...[-9.2, 9.2].flatMap((x) => [-97.4, -94.4, -91.4, -88.4].map((z): [number, number] => [x, z])), ...[-5, -1.7, 1.7, 5].map((x): [number, number] => [x, DOCK])]);
 
   // A main runs from pier to pier under the dock. Whoever looks after it stands on a walk where it comes down.
   const MAIN = [at(6.38, 19.85, -97.4), at(6.38, 19.85, -87.8)];

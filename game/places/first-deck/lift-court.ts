@@ -1,16 +1,18 @@
 // The Lift Court, where people and goods from the lower city come up: its paving, the winding house, the frames of the two lifts, and what lies about for the theater.
-import { Matrix4, Quaternion, Vector2, Vector3 } from "three";
+import { MathUtils, Matrix4, Quaternion, Vector2, Vector3 } from "three";
 import type { Tools } from "../../world/city";
 import { ladders } from "../../world/ladders";
 import { type Box, GROUND } from "../../world/level";
-import { AMBER, boxAt, matrixAt } from "../../world/place";
+import { AMBER, RUST, boxAt, matrixAt } from "../../world/place";
 import { type Shape, leaning, part, railing, solid } from "../../world/shapes";
-import { DECK, type Kit, ROOMS, at, bar, slab } from "./kit";
+import { DECK, type Kit, ROOMS, SPRING, at, bar, slab } from "./kit";
 import { CAGE, LIFTS, SHAFT, WEIGHT } from "./lifts";
 
 /** The court keeps clear of the railway, which curves past its inland corner. */
 const COURT = [[-28, -6.5, 36, 72], [-6.5, 0, 36, 64]];
 const PAVING = 0.12, UNDER = DECK - 3;
+/** The ribs of the wide part, which run along it from arch to arch. */
+const RIBS = 9, ribAt = (i: number) => COURT[0][0] + 0.3 + ((COURT[0][1] - COURT[0][0] - 0.6) * i) / (RIBS - 1);
 /** The walks for people stand a step above the way for carts. */
 const WALK = DECK + 0.14;
 const LANDING = 0.9;
@@ -65,32 +67,75 @@ function paved(outline: Vector2[], surface: string): Box[] {
 const HOUSE = { x: -23.25, z: 54.25, turn: Math.PI / 2, rope: 3.2, hood: 5.05 };
 const MAIN = { x: -23.3, z: 49.2 };
 
-export function layLiftCourt(tools: Tools, { rope, balustrade, pier, arches, rooms }: Kit) {
+/** Flat steel bars along both sides of the slab. They tie the free corner of a half arch back over the piers, so that the two ends balance. A round plate of cast iron holds each end, and one smaller plate ends the rod in every rib. */
+function layTies({ put, lineUp, mark }: Tools) {
+  const Y = DECK - 1.45, IN = 0.8, [[WEST, STEP, SEA, LAND], [, EAST, , CORNER]] = COURT;
+  const plate = (name: string, x: number, z: number, turn: number, r: number) => {
+    put(name, { x, y: Y, z, turn });
+    mark(RUST, x, Y - r - 0.5, z, r * 1.7, 1.3, turn);
+  };
+  // Along the edge that steps in, the bars bear against the corner of the slab.
+  for (const [x, a, b, ends] of [[WEST, SEA + IN, LAND - IN, [SEA + IN, LAND - IN]], [EAST, CORNER - IN, SEA + IN, [CORNER - IN, SEA + IN]], [STEP, LAND - IN, CORNER, [LAND - IN]]] as const) {
+    lineUp("tie-bar", at(x, Y, a), at(x, Y, b), 2);
+    for (const z of ends) plate("anchor-plate", x, z, x === WEST ? -Math.PI / 2 : Math.PI / 2, 0.62);
+  }
+  put("tie-end", { x: STEP, y: Y, z: CORNER });
+  for (let i = 0; i < RIBS; i++) plate("anchor-plate-small", MathUtils.clamp(ribAt(i), WEST + 0.45, STEP - 0.45), LAND, 0, 0.36);
+}
+
+export function layLiftCourt(tools: Tools, { rope, balustrade, pier, arch, span, rooms }: Kit) {
   const { build, trim, solid: firm, hold, put, place, light, meet, stroll, gather, tread, hollow, vents } = tools;
   // ---------------------------------------------------------------- what holds it up
   for (const [x0, x1, z0, z1] of COURT) build("concrete", slab(x0, x1, z0, z1, DECK - PAVING, 1 - PAVING));
   // Ribs run along the slab from arch to arch.
-  for (const [[x0, x1, z0, z1], count] of [[COURT[0], 9], [COURT[1], 3]] as const) {
+  for (const [[x0, x1, z0, z1], count] of [[COURT[0], RIBS], [COURT[1], 3]] as const) {
     for (let i = 0; i < count; i++) {
       const x = x0 + 0.3 + ((x1 - x0 - 0.6) * i) / (count - 1);
       build("concrete", slab(x - 0.3, x + 0.3, z0, z1, DECK - 1, 2));
     }
     for (const z of [z0, z1 - 0.6]) build("concrete", slab(x0, x1, z, z + 0.6, DECK - 1, 2));
   }
-  // The lifts want a pier each, 16 m apart. One more at both ends keeps the slab from hanging out. The inland corner steps in with the court.
-  const WEST = -25.9;
-  const east = (z: number) => (z > 64 ? -8.5 : -5.3);
-  const PIERS = [38, 46, 62, 70];
-  PIERS.forEach((z, i) => {
-    for (const x of [WEST, east(z)]) pier(x, z, 4, UNDER);
-    arches({ axis: "x", line: z, thick: 4 }, WEST + 2, east(z) - 2, UNDER);
-    build("concrete", slab(WEST + 2, east(z) - 2, z - 0.7, z + 0.7, ROOMS - 0.9, 1.4));
-    if (!i) return;
-    const [from, to] = [PIERS[i - 1] + 2, z - 2];
-    arches({ axis: "z", line: WEST, thick: 4 }, from, to, UNDER);
-    arches(z > 64 ? { axis: "z", line: -6.9, thick: 0.8 } : { axis: "z", line: east(z), thick: 4 }, from, to, UNDER);
-  });
-  rooms(-24.2, -7.6, 38.5, 69.5, UNDER, [-24.2, -7.6].flatMap((x) => [42, 50.5, 54, 57.5, 66].map((z): [number, number] => [x, z])).concat([38.5, 69.5].flatMap((z) => [-20.5, -16, -11.5].map((x): [number, number] => [x, z]))));
+  // The lifts want a pier each, 16 m apart, and a pair of piers carries the slab there. At both ends half an arch reaches out under what hangs over.
+  const WEST = -25.9, EAST = -5.3, [SEAWARD, INLAND] = LIFTS.map(({ z }) => z), RISE = UNDER - 0.5 - SPRING;
+  for (const z of [SEAWARD, INLAND]) {
+    for (const x of [WEST, EAST]) pier(x, z, 4, UNDER);
+    span({ axis: "x", line: z, thick: 4 }, WEST + 2, EAST - 2, UNDER);
+    build("concrete", slab(WEST + 2, EAST - 2, z - 0.7, z + 0.7, ROOMS - 0.9, 1.4));
+  }
+  for (const x of [WEST, EAST]) {
+    span({ axis: "z", line: x, thick: 4 }, SEAWARD + 2, INLAND - 2, UNDER);
+    // The inland corner steps in with the court.
+    const inland = x === EAST ? { axis: "z", line: -6.9, thick: 0.8 } as const : { axis: "z", line: x, thick: 4 } as const;
+    arch({ axis: "z", line: x, thick: 4 }, SEAWARD - 2, 2 * COURT[0][2] - (SEAWARD - 2), SPRING, RISE, () => UNDER, true);
+    arch(inland, INLAND + 2, 2 * COURT[0][3] - (INLAND + 2), SPRING, RISE, () => UNDER, true);
+  }
+  // The workshops between the arches have the brick fronts of those under the other decks.
+  const [ROOM0, ROOM1, HIGH] = [-24.2, -7.6, UNDER - ROOMS], BAY = 3.6, PROUD = 0.24;
+  rooms(ROOM0, ROOM1, SEAWARD - 1, INLAND + 1, UNDER, [], "brick");
+  const bay = (x: number, z: number, turn: number, name = "workshop-bay") => place(name, matrixAt({ x, y: ROOMS, z, turn }).scale(at(1, HIGH / 10.7, 1)));
+  for (const [x, s] of [[ROOM0, -1], [ROOM1, 1]]) for (const i of [-1, 0, 1]) bay(x + s * PROUD, (SEAWARD + INLAND) / 2 + i * BAY, (s * Math.PI) / 2, s < 0 && i < 0 ? "workshop-door-bay" : undefined);
+  for (const [z, s] of [[SEAWARD - 1, -1], [INLAND + 1, 1]]) for (const i of [-1.5, -0.5, 0.5, 1.5]) bay((ROOM0 + ROOM1) / 2 + i * BAY, z + s * PROUD, s > 0 ? 0 : Math.PI);
+  // One bay has a door. Its landing runs past the pier to the frame of the lift, where a gate opens to the shaft.
+  {
+    const [SIDE, OUT, FAR] = [SEAWARD + 2, SEAWARD + 3.3, SEAWARD + 5.3], [GATE, TURN, EDGE] = [-30.55, -26.1, ROOM0 - 0.3], low = ROOMS - 0.16;
+    build("grating", slab(GATE, EDGE, SIDE, OUT, ROOMS, 0.06), slab(TURN, EDGE, OUT, FAR, ROOMS, 0.06));
+    const beam = (x0: number, z0: number, x1: number, z1: number) => build("lift_green", bar("lift_green", at(x0, low, z0), at(x1, low, z1), 0.1, 0.2));
+    const SHAFTSIDE = SEAWARD + SHAFT.half;
+    beam(SHAFT.x0, SHAFTSIDE, SHAFT.x1, SHAFTSIDE);
+    for (const x of [GATE + 0.05, SHAFT.x1]) beam(x, SHAFTSIDE, x, OUT - 0.05);
+    beam(GATE, OUT - 0.05, EDGE, OUT - 0.05);
+    beam(TURN + 0.05, OUT, TURN + 0.05, FAR);
+    beam(TURN, FAR - 0.05, EDGE, FAR - 0.05);
+    // Struts lean on the pier and on the edge of the floor.
+    for (const x of [-27.4, -25]) build("lift_green", bar("lift_green", at(x, ROOMS - 1.5, SIDE), at(x, low, OUT - 0.05), 0.1));
+    build("lift_green", bar("lift_green", at(EDGE, ROOMS - 0.8, FAR - 0.05), at(TURN + 0.1, low, FAR - 0.05), 0.1));
+    const guard = [[GATE + 0.05, SIDE], [GATE + 0.05, OUT - 0.05], [TURN + 0.05, OUT - 0.05], [TURN + 0.05, FAR - 0.05], [EDGE, FAR - 0.05]].map(([x, z]) => at(x, ROOMS, z));
+    guard.slice(1).forEach((spot, i) => balustrade(guard[i], spot));
+    const gate = [GATE + 0.05, -29.9, -28.8, -27.95].map((x) => at(x, ROOMS, SIDE));
+    gate.slice(1).forEach((spot, i) => balustrade(gate[i], spot));
+    light(ROOM0 - PROUD - 0.44, ROOMS + 3.4, (SEAWARD + INLAND) / 2 - BAY, 6, AMBER, 0.8);
+  }
+  layTies(tools);
 
   // ---------------------------------------------------------------- the paving
   for (const { curb, rest } of WALKS) {
