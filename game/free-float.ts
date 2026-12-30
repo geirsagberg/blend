@@ -1,5 +1,6 @@
 // Free float, for debugging: the eyes fly anywhere in the city, and Pim comes along without weight or body.
 import { Vector3 } from "three";
+import { stepSky } from "./movement/forecast";
 import { type Input, type Player, STEP, createPlayer, lookDirection } from "./movement/player";
 import { floats, stepBuoy } from "./world/floats";
 import { moveSolids } from "./world/solids";
@@ -11,8 +12,8 @@ const ahead = new Vector3();
 
 /** Takes Pim out of whatever they were doing, at rest in the air. A long fall still returns them to their last firm footing. */
 export const lift = (p: Player) => {
-  const { time, yaw, pitch, held, safe, buoys } = p;
-  Object.assign(p, { ...createPlayer(p.position), time, yaw, pitch, held, safe, buoys, grounded: false, sinceGround: 9 });
+  const { time, yaw, pitch, held, safe, buoys, sky } = p;
+  Object.assign(p, { ...createPlayer(p.position), time, yaw, pitch, held, safe, buoys, sky, grounded: false, sinceGround: 9 });
 };
 
 /** A step in which the world moves on and Pim stays where they are put. */
@@ -20,7 +21,8 @@ export function hover(p: Player, { yaw, pitch, jump, hook }: Input) {
   p.events.length = 0;
   Object.assign(p, { yaw, pitch, held: { jump, hook } });
   p.time += STEP;
-  moveSolids(p.time);
+  stepSky(p, STEP);
+  moveSolids(p.time, p.sky.aim);
   floats.forEach((_, i) => stepBuoy(i, p.buoys[i], STEP));
 }
 

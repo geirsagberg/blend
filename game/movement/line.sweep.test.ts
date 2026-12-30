@@ -21,7 +21,7 @@ function throws(count: number, aim: (time: number, roll: () => number) => Vector
   for (let i = 0; i < count; ) {
     const p = createPlayer();
     p.time = roll() * 22;
-    moveSolids(p.time);
+    moveSolids(p.time, p.sky.aim);
     const target = aim(p.time, roll);
     p.position.copy(target).add(new Vector3(spread(24), -4 - roll() * 8, spread(24)));
     if (buried(p.position)) continue;

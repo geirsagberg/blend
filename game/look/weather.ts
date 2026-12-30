@@ -1,8 +1,5 @@
-// The weathers over Saltcourt, as plain values, and how they follow each other along the route.
-import type { Player } from "../movement/player";
-import { PYLONS, STEAM } from "../world/level";
-import { placeAt } from "../places";
-import { FIRST_CAR } from "../world/solids";
+// The weathers over Saltcourt, as plain values. `movement/forecast.ts` says how they follow each other.
+import { Quaternion, Vector3 } from "three";
 
 /** Where each sky picture in `textures/sky-*.avif` has its bright part, from 0 to 1 left to right. */
 export const SKY_BRIGHT = {
@@ -116,20 +113,33 @@ export const WEATHERS = {
 export type WeatherName = keyof typeof WEATHERS;
 export type Forecast = { from: WeatherName; to: WeatherName; blend: number };
 
-/** What a deep street does to the weather, as factors: how bright the sky is, what color its light takes in the haze and the steam,
- * how much light the walls throw back, how thick the haze is, and how bright the lamps and the picture are.
- * The sky has no color here, since a tint turns the warm clouds of an evening green. */
-export type Mood = { sky: number; air: [number, number, number]; bounce: number; haze: number; lamps: number; exposure: number };
-const OPEN: Mood = { sky: 1, air: [1, 1, 1], bounce: 1, haze: 1, lamps: 1, exposure: 1 };
-/** The mood at a spot. It comes on over the first meters into a place, and below its roofs. */
-export function moodAt({ x, y, z }: { x: number; y: number; z: number }): Mood {
-  const place = placeAt(x, z);
-  if (!place?.mood) return OPEN;
-  const { area: [x0, x1, z0, z1], mood } = place;
-  const ease = (t: number) => Math.max(0, Math.min(1, t)) ** 2 * (3 - 2 * Math.max(0, Math.min(1, t)));
-  const deep = ease(Math.min(x - x0, x1 - x, z - z0, z1 - z) / (place.edge ?? 16)) * ease((STEAM - 2 - y) / 20);
-  const part = (key: "sky" | "bounce" | "haze" | "lamps" | "exposure") => mix(1, mood[key], deep);
-  return { sky: part("sky"), air: mixed(OPEN.air, mood.air, deep), bounce: part("bounce"), haze: part("haze"), lamps: part("lamps"), exposure: part("exposure") };
+/** Seconds from one weather to the next. */
+export const CHANGE = 9;
+/** Which of two weathers the sun belongs to. Halfway from one to the other it is dark, and there it changes place. */
+export const shining = ({ from, to, blend }: Forecast) => (blend < 0.5 ? from : to);
+/** Toward a sun, from its compass angle and height in degrees. */
+export function direction(around: number, up: number) {
+  const a = (around * Math.PI) / 180;
+  const h = (up * Math.PI) / 180;
+  return new Vector3(Math.sin(a) * Math.cos(h), Math.sin(h), -Math.cos(a) * Math.cos(h));
+}
+export const sunOf = (name: WeatherName) => direction(WEATHERS[name].sun.around, WEATHERS[name].sun.up);
+
+/** Where what follows the sun is pointed: on its way from the sun of one weather to that of another, `since` seconds after it set out. */
+export type Aim = { from: WeatherName; to: WeatherName; since: number };
+/** How many seconds that takes. A sun comes out halfway through a change, so what follows it arrives as the change ends. */
+export const TURN = CHANGE / 2;
+export const settledOn = (name: WeatherName): Aim => ({ from: name, to: name, since: TURN });
+/** How far along it is, from 0 to 1, with a soft start and stop. */
+export function along({ since }: Aim) {
+  const t = Math.max(0, Math.min(1, since / TURN));
+  return t * t * (3 - 2 * t);
+}
+const arc = new Quaternion(), part = new Quaternion();
+/** Toward the spot in the sky that it is pointed at. */
+export function aimedAt(aim: Aim) {
+  const [from, to] = [sunOf(aim.from), sunOf(aim.to)], t = along(aim);
+  return t === 1 ? to : from.applyQuaternion(part.identity().slerp(arc.setFromUnitVectors(from, to), t));
 }
 
 /** The weather that ?weather=… asks to keep. Without one it changes along the route. */
@@ -138,21 +148,21 @@ export function weatherFrom(query: string): WeatherName | undefined {
   return asked in WEATHERS ? (asked as WeatherName) : undefined;
 }
 
-const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+export const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 /** How hard it rains right now, from 0 to 1. */
 export const rainIn = ({ from, to, blend }: Forecast) => mix(WEATHERS[from].rain, WEATHERS[to].rain, blend);
 /** How high the sea runs right now, from 0 to 1. */
 export const seaIn = ({ from, to, blend }: Forecast) => mix(WEATHERS[from].sea, WEATHERS[to].sea, blend);
-const mixed = (a: number[], b: number[], t: number) => a.map((v, i) => mix(v, b[i], t)) as [number, number, number];
+export const mixed = (a: number[], b: number[], t: number) => a.map((v, i) => mix(v, b[i], t)) as [number, number, number];
 /** A weak sun is one behind clouds, so its disc fades much faster than its light. */
 const discOf = ({ disc, sun }: Weather) => disc ?? Math.min(1, ((sun.power * (sun.color[0] + sun.color[1] + sun.color[2])) / 3) ** 3);
 /** Everything between two weathers but their skies, which are blended as pictures.
  * A sun that moved this fast would sweep every shadow across the city, so one fades behind the clouds before the other comes out. */
 export function between(a: Weather, b: Weather, t: number) {
-  const shining = t < 0.5 ? a : b;
+  const lit = t < 0.5 ? a : b;
   const clear = (1 - 2 * t) ** 2;
   return {
-    sun: { ...shining.sun, power: shining.sun.power * clear },
+    sun: { ...lit.sun, power: lit.sun.power * clear },
     haze: mix(a.haze, b.haze, t),
     steam: mix(a.steam, b.steam, t),
     rain: mix(a.rain, b.rain, t),
@@ -167,53 +177,6 @@ export function between(a: Weather, b: Weather, t: number) {
     windows: mixed(a.windows ?? [1, 1, 1], b.windows ?? [1, 1, 1], t),
     awake: mix(a.awake ?? 1, b.awake ?? 1, t),
     mist: mix(a.mist ?? 0, b.mist ?? 0, t),
-    disc: discOf(shining) * clear,
-  };
-}
-
-/** The storm rolls in as Pim leaves the mirror court for the theater, so that it is there for the leap. */
-const STORM_LINE = -36;
-/** It clears on the way up, by train through the steam, which hides most of the change, or along the orchard line. */
-const CLEARING = STEAM - 16;
-/** Seconds from one weather to the next. */
-const CHANGE = 9;
-
-/** Afternoon on the First Deck, storm in the streets, and dusk on the way home. The next lap comes back up to an afternoon.
- * A place can have a weather of its own. */
-export function createForecast() {
-  let clear: WeatherName = "afternoon";
-  let since = CHANGE;
-  const now: Forecast = { from: clear, to: clear, blend: 1 };
-  const turnTo = (next: WeatherName) => {
-    now.from = now.to;
-    now.to = next;
-    since = 0;
-  };
-  return {
-    now,
-    /** Holds one weather from here on. */
-    keep(name: WeatherName) {
-      now.from = now.to = name;
-      since = CHANGE;
-      now.blend = 1;
-    },
-    step({ car, position, rope, grounded }: Player, elapsed: number) {
-      const riding = car >= FIRST_CAR || (rope?.run?.way ?? 1) < 0;
-      // Whoever is carried along over the city keeps the weather they caught hold in.
-      if (since >= CHANGE && !rope?.mover) {
-        // A place shows its own weather to those who land there, not to those who only swing through. A jump there does not end it.
-        // The orchard line runs out over the streets, into the weather of the place it leads to.
-        const { x, z } = rope?.run ? PYLONS[PYLONS.length - 1] : position;
-        const here = placeAt(x, z)?.weather;
-        const own = !riding && (grounded || rope?.run || now.to === here) ? here : undefined;
-        if (own) {
-          if (now.to !== own) turnTo(own);
-        } else if (now.to !== "storm" && !riding && (position.z < STORM_LINE || position.y < CLEARING)) turnTo("storm");
-        else if (now.to !== clear && riding && position.y > CLEARING) turnTo((clear = clear === "dusk" ? "afternoon" : "dusk"));
-      }
-      since += elapsed;
-      const t = Math.min(1, since / CHANGE);
-      now.blend = t * t * (3 - 2 * t);
-    },
+    disc: discOf(lit) * clear,
   };
 }

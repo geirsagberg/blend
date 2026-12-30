@@ -1,18 +1,17 @@
 import { expect, test } from "bun:test";
 import { createBot } from "../movement/bot";
-import { STEP, createPlayer, step } from "../movement/player";
-import { WEATHERS, between, createForecast, moodAt } from "./weather";
+import { createPlayer, step } from "../movement/player";
+import { createSky, forecast, press } from "../movement/forecast";
+import { moodAt } from "./mood";
+import { WEATHERS, between } from "./weather";
 
 test("the storm is there for the leap, and it is dusk when the train brings Pim home", () => {
   const player = createPlayer();
   const bot = createBot();
-  const { now, step: pass } = createForecast();
   const at = (seconds: number) => {
-    while (player.time < seconds) {
-      step(player, bot(player));
-      pass(player, STEP);
-    }
-    return { from: now.from, to: now.to, blend: Math.round(now.blend * 10) / 10 };
+    while (player.time < seconds) step(player, bot(player));
+    const now = forecast(player.sky);
+    return { ...now, blend: Math.round(now.blend * 10) / 10 };
   };
   expect(at(3)).toEqual({ from: "afternoon", to: "afternoon", blend: 1 });
   expect(at(14.4)).toEqual({ from: "afternoon", to: "storm", blend: 0.9 });
@@ -31,9 +30,9 @@ test("the mood of a street comes on without a jump on the way down", () => {
 });
 
 test("a kept weather stays", () => {
-  const { now, keep } = createForecast();
-  keep("dusk");
-  expect(now).toEqual({ from: "dusk", to: "dusk", blend: 1 });
+  const sky = createSky();
+  press(sky, "dusk");
+  expect(forecast(sky)).toEqual({ from: "dusk", to: "dusk", blend: 1 });
 });
 
 test("the sun only moves while no light comes from it, so that shadows never race across the ground", () => {

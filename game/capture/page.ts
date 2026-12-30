@@ -2,7 +2,8 @@
 import { createGame } from "../game";
 import { createBot as createRouteBot } from "../movement/bot";
 import { gray } from "../look/paint";
-import { WEATHERS, type WeatherName, createForecast, rainIn, seaIn, weatherFrom } from "../look/weather";
+import { WEATHERS, type WeatherName, rainIn, seaIn, weatherFrom } from "../look/weather";
+import { forecast } from "../movement/forecast";
 import { type Input, type Player, STEP, createPlayer, step } from "../movement/player";
 import { soundtrack } from "../sound/sound";
 import { Vector3 } from "three";
@@ -164,16 +165,13 @@ async function start() {
       await send("/still", await sheet.convertToBlob({ type: "image/png" }));
     },
     async sound(begin: number, end: number) {
-      const player = createPlayer(from);
+      const player = createPlayer(from, weatherFrom(location.search));
       const bot = createBot();
-      const forecast = createForecast();
-      const kept = weatherFrom(location.search);
-      if (kept) forecast.keep(kept);
       const wav = await soundtrack(begin, end, (update, until) => {
         while (player.time < until) {
           step(player, bot(player));
-          if (!kept) forecast.step(player, STEP);
-          update(player, player.events, player.time, rainIn(forecast.now), seaIn(forecast.now));
+          const weather = forecast(player.sky);
+          update(player, player.events, player.time, rainIn(weather), seaIn(weather));
         }
       });
       await send("/sound", wav);

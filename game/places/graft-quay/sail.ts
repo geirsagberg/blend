@@ -31,11 +31,11 @@ const UP = new Vector3(0, 1, 0), ALONG = new Vector3(0, 0, 1);
 const face = new Quaternion().setFromAxisAngle(UP, FACING);
 const lean = new Quaternion();
 /** The blades lie behind each other along the axle. */
-const blade = (i: number): Mover => {
+const blade = (i: number) => {
   const hub = new Vector3(0, MAST.hub, 0.78 - i * 0.19).applyQuaternion(face).add(new Vector3(MAST.x, MAST.y, MAST.z));
   const outer = i === 0 ? -1 : i === OPEN.length - 1 ? 1 : 0;
   return {
-    course(time, position, turn) {
+    course(time: number, position: Vector3, turn: Quaternion) {
       const shut = (i - 2) * 0.035;
       // The wind rocks the blades a little.
       const angle = shut + (OPEN[i] - shut) * openness(time) + 0.006 * Math.sin(time * 0.9 + i * 1.7);
@@ -49,6 +49,6 @@ const blade = (i: number): Mover => {
     line: MAST.hub + EDGE * Math.cos(OPEN[i]) - 3.1,
     // One gear folds them all. The last blade turns the farthest, so it sounds for the rest.
     geared: i === OPEN.length - 1,
-  };
+  } satisfies Mover;
 };
 export const blades = OPEN.map((_, i) => blade(i));

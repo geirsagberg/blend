@@ -10,6 +10,7 @@ import { CROWN, DECK, at, createKit, slab } from "./kit";
 import { layLane } from "./lane";
 import { layLiftCourt, route as liftCourt, shapes as liftShapes } from "./lift-court";
 import { LIFTS } from "./lifts";
+import { mirrors } from "./mirrors";
 import { layMiddle, route as middle } from "./middle";
 import { STAGE, layTheater, route as theater } from "./theater";
 
@@ -67,7 +68,7 @@ export const firstDeck: Place = {
     under: { stand: [-22, GROUND + 0.14, -64], yaw: -0.95, pitch: 0.8, weather: "afternoon", at: 2, fov: 84 },
   },
   route,
-  movers: LIFTS.flatMap(({ cage, counterweight }) => [cage, counterweight]),
+  movers: [...LIFTS.flatMap(({ cage, counterweight }) => [cage, counterweight]), ...mirrors],
   floors: TOWN,
   surfaces,
   shapes: {

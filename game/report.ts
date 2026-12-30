@@ -1,11 +1,15 @@
 // What an agent needs to see what the player saw, and to live through the last seconds of it again.
 import type { createGame } from "./game";
+import type { WeatherKey } from "./movement/forecast";
 import type { Input, Player } from "./movement/player";
+import { type Described, describeSolids } from "./recorded-solids";
 import { city } from "./world/city";
 import { placeAt } from "./places";
 
-/** The state at the start, and then every change of input: for how many steps, move x and y, yaw, pitch, jump, hook and crouch. */
-export type Recording = { start: Player; inputs: [steps: number, x: number, y: number, yaw: number, pitch: number, jump: boolean, hook: boolean, crouch?: boolean][] };
+/** What the player holds: for how many steps, move x and y, yaw, pitch, jump, hook and crouch. */
+type Held = [steps: number, x: number, y: number, yaw: number, pitch: number, jump: boolean, hook: boolean, crouch?: boolean];
+/** The state at the start with the weather in it, the solids it points at, and then every change of input. A weather key stands by its name between the steps it was pressed between. */
+export type Recording = { start: Player; solids?: Described; inputs: (Held | WeatherKey)[] };
 
 /** Seconds that a recorder remembers, and steps between the moments a recording can start at. */
 const [MEMORY, PART] = [30, 120];
@@ -15,7 +19,7 @@ type Moment = { time: number; stand: number[]; yaw: number; pitch: number };
 
 /** Remembers the last seconds of play. */
 export function createRecorder() {
-  let parts: { start: string; steps: number; inputs: Recording["inputs"] }[] = [];
+  let parts: { start: string; solids: Described; steps: number; inputs: Recording["inputs"] }[] = [];
   let pictures: { ms: number; script: number; at: Moment }[] = [];
   return {
     reset() {
@@ -24,19 +28,23 @@ export function createRecorder() {
     },
     /** Call it before every step. */
     note(player: Player, { move, yaw, pitch, jump, hook, crouch = false }: Input) {
-      if (!parts.length || parts.at(-1)!.steps === PART) parts = [...parts, { start: JSON.stringify(player), steps: 0, inputs: [] }].slice(-MEMORY - 1);
+      if (!parts.length || parts.at(-1)!.steps === PART) parts = [...parts, { start: JSON.stringify(player), solids: describeSolids(player), steps: 0, inputs: [] }].slice(-MEMORY - 1);
       const part = parts.at(-1)!;
       part.steps++;
       const last = part.inputs.at(-1);
-      if (last && last[1] === move.x && last[2] === move.y && last[3] === yaw && last[4] === pitch && last[5] === jump && last[6] === hook && last[7] === crouch) last[0]++;
+      if (typeof last === "object" && last[1] === move.x && last[2] === move.y && last[3] === yaw && last[4] === pitch && last[5] === jump && last[6] === hook && last[7] === crouch) last[0]++;
       else part.inputs.push([1, move.x, move.y, yaw, pitch, jump, hook, crouch]);
+    },
+    /** Call it when a weather key is pressed. Before the first step it is part of the start. */
+    press(key: WeatherKey) {
+      parts.at(-1)?.inputs.push(key);
     },
     /** Call it after every picture, with the milliseconds since the one before and the milliseconds of script it took. */
     picture(ms: number, script: number, { time, position, yaw, pitch }: Player) {
       pictures.push({ ms, script, at: { time, stand: position.toArray(), yaw, pitch } });
       if (pictures.length > 120 * MEMORY) pictures.shift();
     },
-    recording: (): Recording | null => (parts.length ? { start: JSON.parse(parts[0].start), inputs: parts.flatMap(({ inputs }) => inputs) } : null),
+    recording: (): Recording | null => (parts.length ? { start: JSON.parse(parts[0].start), solids: parts[0].solids, inputs: parts.flatMap(({ inputs }) => inputs) } : null),
     /** Milliseconds between pictures, and where the slowest ones were. */
     pace() {
       const sorted = pictures.toSorted((a, b) => b.ms - a.ms);

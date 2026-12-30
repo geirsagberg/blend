@@ -1,7 +1,6 @@
 import { expect, test } from "bun:test";
 import { Quaternion, Vector3 } from "three";
-import { direction } from "../../look/air";
-import { WEATHERS } from "../../look/weather";
+import { WEATHERS, direction } from "../../look/weather";
 import { EYE, STEP, createPlayer, step } from "../../movement/player";
 import { raycast } from "../../movement/solid";
 import { FLOAT_SHAPES, SUN_MIRROR, WINCHES, createBuoys, floats, poseFloat } from "../../world/floats";

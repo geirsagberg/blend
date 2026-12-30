@@ -1,5 +1,5 @@
 // The air both halves of the city share: noise, haze, and the steam that drifts between them.
-import { Data3DTexture, LinearFilter, RedFormat, RepeatWrapping, Vector3 } from "three";
+import { Data3DTexture, LinearFilter, RedFormat, RepeatWrapping } from "three";
 import { STEAM, STREET } from "../world/level";
 
 export const LAMPS = 14;
@@ -60,9 +60,3 @@ float sunThrough(vec3 p, vec3 sun) {
 /** Share of the sky that a point can see, which shrinks on the way down into the streets. */
 float skyOpen(float y) { return mix(1., .42, smoothstep(STEAM + 8., STREET + 4., y) * (1. - uOpen)); }
 `;
-
-export const direction = (around: number, up: number) => {
-  const a = (around * Math.PI) / 180;
-  const h = (up * Math.PI) / 180;
-  return new Vector3(Math.sin(a) * Math.cos(h), Math.sin(h), -Math.cos(a) * Math.cos(h));
-};

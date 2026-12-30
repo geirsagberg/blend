@@ -6,7 +6,7 @@ import { MOSS, PALE, RUNOFF, boxAt } from "../../world/place";
 import { CROWN, DECK, type Kit, at, bar, round, slab } from "./kit";
 import { SHOP } from "./lane";
 import { LANE, STEPS, WELL } from "./middle";
-import { CHANDELIER, type Mirror, aroundWell, hanging, onGlass, standing } from "./mirrors";
+import { CHANDELIER, aroundWell, frameOf, hanging, hubs, onGlass, plate } from "./mirrors";
 
 /** The two arches, over the piers at z -8 and -21: half their width and their height, outside and inside. The keepers' walkway passes over them. */
 const ARCH = { z: [-8.7, -20.4], outer: [12.4, 17], inner: [11.6, 15.9], count: 22 };
@@ -36,36 +36,13 @@ export function layCourt(tools: Tools, { steel, rail, balustrade, lattice, stair
   for (const r of [9.7, 10.3]) trim("orchards_track", ...round("orchards_track", WELL.x, WELL.z, r - 0.05, 0.1, DECK + 0.06, 0.08, 48));
 
   // ---------------------------------------------------------------- the mirrors
-  /** The iron around a mirror and behind it, and what Pim bumps into. */
-  const frame = (glass: Mirror, thick: number) => {
-    const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => onGlass(glass, i, j, -0.05));
-    corners.forEach((corner, k) => iron(corner, corners[(k + 1) % 4], thick, 0.14, glass.out));
-    for (const j of [-0.4, 0.4]) iron(onGlass(glass, -1, j, -0.14), onGlass(glass, 1, j, -0.14), 0.12, 0.12, glass.out);
-    for (const s of [-0.66, 0.66]) iron(onGlass(glass, s, -1, -0.15), onGlass(glass, s, 1, -0.15), 0.1, 0.1, glass.out);
-    // The chandelier's mirrors widen outward, so they take a few steps.
-    const parts = glass.low === glass.high ? 1 : 4;
-    for (let k = 0; k < parts; k++) {
-      const [a, b] = [onGlass(glass, 0, (2 * k) / parts - 1, -0.06), onGlass(glass, 0, (2 * (k + 1)) / parts - 1, -0.06)];
-      const back = bar("steel", a, b, 2 * (glass.low + ((glass.high - glass.low) * (k + 0.5)) / parts), 0.1, glass.out);
-      solid.push(back);
-      trim("iron", { ...back, half: back.half.clone().setY(0.03), center: back.center.clone().addScaledVector(glass.out, -0.02) });
-    }
-  };
-  for (const glass of standing) {
-    frame(glass, 0.12);
-    const { middle, out, across } = glass, hub = middle.clone().addScaledVector(out, -0.5), side = (s: number) => hub.clone().addScaledVector(across, s);
-    steel(side(-1.05), side(1.05), 0.2);
-    for (const s of [-1, 1]) for (const j of [-0.4, 0.4]) iron(side(s * 0.95), onGlass(glass, (s * 0.95) / glass.low, j, -0.14), 0.09);
-    // A toothed quadrant turns it, on a post that rides the rails.
-    for (let k = 0; k < 7; k++) {
-      const [a, b] = [k, k + 1].map((n) => hub.clone().addScaledVector(out, -Math.cos((n / 7 - 0.5) * 2.4) * 0.55).addScaledVector(glass.up, Math.sin((n / 7 - 0.5) * 2.4) * 0.55));
-      iron(a, b, 0.1, 0.07);
-    }
-    const foot = at(middle.x, DECK, middle.z), turn = new Quaternion().setFromAxisAngle(at(0, 1, 0), Math.atan2(foot.x - WELL.x, foot.z - WELL.z));
+  // Each turns on a post that rides the rails. What turns is in `mirrors.ts`.
+  for (const hub of hubs) {
+    const foot = at(hub.x, DECK, hub.z), turn = new Quaternion().setFromAxisAngle(at(0, 1, 0), Math.atan2(foot.x - WELL.x, foot.z - WELL.z));
     const block = (surface: string, low: number, high: number, wide: number, deep: number) => build(surface, { center: foot.clone().setY(DECK + (low + high) / 2), half: at(wide / 2, (high - low) / 2, deep / 2), turn, surface });
     block("deck_steel", 0.12, 0.42, 1.5, 1);
     block("deck_steel", 0.42, 0.54, 0.7, 0.7);
-    build("deck_steel", bar("deck_steel", foot.clone().setY(DECK + 0.5), at(middle.x, hub.y - 0.05, middle.z), 0.32), bar("deck_steel", at(middle.x, hub.y - 0.4, middle.z), hub, 0.3));
+    build("deck_steel", bar("deck_steel", foot.clone().setY(DECK + 0.5), hub, 0.32));
     for (const s of [-0.55, 0.55]) for (const r of [-0.3, 0.3]) trim("orchards_track", { center: foot.clone().add(at(s, 0.12, r).applyQuaternion(turn)), half: at(0.12, 0.09, 0.09), turn, surface: "orchards_track" });
   }
 
@@ -122,7 +99,10 @@ export function layCourt(tools: Tools, { steel, rail, balustrade, lattice, stair
   }
   hold(...rimOut.map((p) => p.clone().setY(p.y - 0.15)));
   for (const glass of hanging) {
-    frame(glass, 0.1);
+    const { bars, backs } = frameOf(glass, 0.1);
+    trim("deck_steel", ...bars);
+    solid.push(...backs);
+    trim("iron", ...backs.map((back) => plate(back, glass.out)));
     for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
       const p = onGlass(glass, i, j, -0.08), rim = j > 0 ? rimOut : rimIn;
       iron(p, rim.slice(0, 8).reduce((best, q) => (q.distanceTo(p) < best.distanceTo(p) ? q : best)), 0.06);

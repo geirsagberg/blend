@@ -8,14 +8,15 @@ import { FXAAShader } from "three/addons/shaders/FXAAShader.js";
 import { raycast } from "../movement/solid";
 import { QUAY, STEAM, WATER } from "../world/level";
 import { SHADOW_LAYER } from "../world/models";
-import { AIR, LAMPS, direction } from "./air";
+import { AIR, LAMPS } from "./air";
 import { createCosts } from "./costs";
 import { RAIN_LAYER, THICK_LAYER, view } from "./drift";
 import { HAZE, SKY } from "./sky";
 import { FOLIAGE_LAYER, LATE_LAYER, gray, shared, texture } from "./paint";
 import { createRain } from "./rain";
 import { ROOFS, mapHeights } from "./roofs";
-import { type Mood, WEATHERS, type Weather, type WeatherName, between, skyTurn } from "./weather";
+import type { Mood } from "./mood";
+import { WEATHERS, type Weather, type WeatherName, between, direction, skyTurn } from "./weather";
 
 const FULLSCREEN = /* glsl */ `out vec2 vUv; void main() { vUv = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }`;
 const pass = (fragmentShader: string, uniforms: Record<string, THREE.IUniform>) =>

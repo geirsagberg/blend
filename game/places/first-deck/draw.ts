@@ -1,28 +1,62 @@
 // The glass of the mirror court, and the light it sends down the well.
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { AIR, direction } from "../../look/air";
+import { AIR } from "../../look/air";
 import { THICK_LAYER, view } from "../../look/drift";
 import { paint, shared } from "../../look/paint";
-import { WEATHERS } from "../../look/weather";
+import { type Aim, WEATHERS, TURN, type WeatherName, aimedAt, settledOn, sunOf } from "../../look/weather";
 import { raycast } from "../../movement/solid";
 import type { Lamp } from "../../world/city";
-import { GROUND } from "../../world/level";
+import { type Box, GROUND } from "../../world/level";
 import { boxGeometry, partsOf } from "../../world/models";
+import { moveSolids } from "../../world/solids";
 import { AMBER } from "../../world/place";
-import type { Drawing, Mover } from "../place";
-import { DECK } from "./kit";
+import type { Drawing } from "../place";
+import { DECK, at, bar } from "./kit";
 import { CAGE, LIFTS, SHAFT, WEIGHT, cageBoxes, weightBox } from "./lifts";
 import { RING, WELL } from "./middle";
-import { CHANDELIER, type Mirror, hanging, onGlass, standing } from "./mirrors";
+import { CHANDELIER, type Mirror, ON_DECK, TURNING, frameOf, hanging, hubs, onGlass, plate, standing, turnOf } from "./mirrors";
 
-function glass(mirrors: Mirror[]) {
+function glassOf(mirrors: Mirror[]) {
   const corners = mirrors.flatMap((mirror) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => onGlass(mirror, i, j)));
   const panes = new THREE.BufferGeometry().setFromPoints(corners);
   panes.setAttribute("normal", new THREE.Float32BufferAttribute(mirrors.flatMap(({ out }) => [1, 2, 3, 4].flatMap(() => out.toArray())), 3));
   panes.setAttribute("uv", new THREE.Float32BufferAttribute(mirrors.flatMap(() => [0, 0, 1, 0, 1, 1, 0, 1]), 2));
   panes.setIndex(mirrors.flatMap((_, i) => [0, 1, 2, 0, 2, 3].map((k) => 4 * i + k)));
-  return new THREE.Mesh(panes, paint("silvered"));
+  return panes;
+}
+
+/** The mirrors on the deck, all cast from one: the glass in its frame, and the axle and the toothed quadrant that turn it. */
+function drawMirrors() {
+  const { glass } = TURNING, { bars, backs } = frameOf(glass, 0.12);
+  const iron = (a: THREE.Vector3, b: THREE.Vector3, wide: number, deep = wide) => bar("deck_steel", a, b, wide, deep);
+  const tooth = (n: number) => { const a = (n / 7 - 0.5) * 2.4; return at(0, Math.sin(a) * 0.55, -Math.cos(a) * 0.55); };
+  const head = [
+    iron(at(-1.05, 0, 0), at(1.05, 0, 0), 0.2),
+    ...[-0.95, 0.95].flatMap((x) => [-0.4, 0.4].map((j) => iron(at(x, 0, 0), onGlass(glass, x / glass.low, j, -0.14), 0.09))),
+    ...Array.from({ length: 7 }, (_, k) => iron(tooth(k), tooth(k + 1), 0.1, 0.07)),
+  ];
+  const cast = (boxes: Box[]) => mergeGeometries(boxes.map(boxGeometry));
+  const around = new THREE.Sphere(new THREE.Vector3(WELL.x, ON_DECK.hub, WELL.z), ON_DECK.r + 3);
+  const lots = ([[glassOf([glass]), "silvered"], [cast([...bars, ...head]), "deck_steel"], [cast(backs.map((back) => plate(back, glass.out))), "iron"]] as const).map(([geometry, surface]) => {
+    const lot = new THREE.InstancedMesh(geometry, paint(surface, { own: true }), hubs.length);
+    lot.boundingSphere = around;
+    lot.receiveShadow = true;
+    lot.castShadow = surface !== "silvered";
+    return lot;
+  });
+  const place = new THREE.Matrix4(), turn = new THREE.Quaternion(), full = new THREE.Vector3(1, 1, 1);
+  const shown: Aim = { from: "afternoon", to: "afternoon", since: NaN };
+  return { world: lots, update(aim: Aim) {
+    // They rest most of the time.
+    if (aim.to === shown.to && Math.min(TURN, aim.since) === shown.since) return;
+    Object.assign(shown, aim, { since: Math.min(TURN, aim.since) });
+    hubs.forEach((hub, i) => {
+      place.compose(hub, turnOf(i, aim, turn), full);
+      for (const lot of lots) lot.setMatrixAt(i, place);
+    });
+    for (const lot of lots) lot.instanceMatrix.needsUpdate = true;
+  } };
 }
 
 /** The beams leave the glass of the chandelier and end on the square in the street. */
@@ -32,11 +66,13 @@ const WIDE = CHANDELIER.outer - 0.3;
 /** How much the beams lean away from the sun, as a share of how slanted its own light is, and at most. More would throw them against the shaft and the piers. */
 const LEAN = { share: 0.045, most: 0.07 };
 /** What the sun of each weather gives the mirrors on the deck: the share of each one's glass that it reaches, past the houses, the steel and the other mirrors. */
-const sunlit = () => Object.values(WEATHERS).map(({ sun: { around, up } }) => {
-  const sun = direction(around, up), across = [-0.7, 0, 0.7];
+const sunlit = () => (Object.keys(WEATHERS) as WeatherName[]).map((name) => {
+  const sun = sunOf(name), across = [-0.7, 0, 0.7], aim = settledOn(name);
+  // They shade each other as they stand in that weather. The first step puts them back.
+  moveSolids(0, aim);
   // The rays start clear of the mirror's own frame.
   const open = (glass: Mirror, i: number, j: number) => raycast(onGlass(glass, i, j).addScaledVector(sun, 1.2), sun, 400) === Infinity;
-  const shares = standing.map((glass) => glass.out.dot(sun) <= 0 ? 0 : across.flatMap((i) => across.filter((j) => open(glass, i, j))).length / across.length ** 2);
+  const shares = hubs.map((_, i) => standing(i, aim)).map((glass) => glass.out.dot(sun) <= 0 ? 0 : across.flatMap((i) => across.filter((j) => open(glass, i, j))).length / across.length ** 2);
   return { sun, shares, mean: shares.reduce((sum, share) => sum + share) / shares.length };
 });
 
@@ -113,6 +149,9 @@ void main() {
   c = vec4(beamLight * 90. * beam(p) * smoothstep(.1, .8, normalize(n).y), 0.);
 }`;
 
+/** How far the mirrors may be pointed past the sun, in degrees, before their light begins to miss the chandelier, and when it misses it altogether. */
+const ASTRAY = [1, 9];
+
 /** The light the mirrors send down the well, in the air and on what it meets. */
 function drawBeams() {
   const middle = new THREE.Vector3(WELL.x, DECK, WELL.z);
@@ -133,28 +172,32 @@ function drawBeams() {
   const air = new THREE.Group().add(dust, light(LANDING, THREE.DstColorFactor));
   // What the lit square throws back on the people and the trees around it. It reaches far enough to have no halo, since no lamp hangs there.
   const square: Lamp = { at: new THREE.Vector3(WELL.x, GROUND + 7, WELL.z), reach: 31, color: new THREE.Vector3() };
-  return { air, square, update(eye: THREE.Vector3) {
+  return { air, square, update(eye: THREE.Vector3, aim: Aim) {
     const sun = shared.uSun.value, color = shared.uSunColor.value, power = Math.max(color.x, color.y, color.z);
+    // The beams come back as the mirrors find the new sun.
+    const found = 1 - THREE.MathUtils.smoothstep(THREE.MathUtils.radToDeg(aimedAt(aim).angleTo(sun)), ASTRAY[0], ASTRAY[1]);
     // Between two weathers the sun fades out before it moves, and the beams go with it.
-    air.visible = power > 0 && eye.distanceToSquared(middle) < 120 ** 2;
+    air.visible = power * found > 0 && eye.distanceToSquared(middle) < 120 ** 2;
     if (!air.visible) return void square.color.setScalar(0);
     const { shares, mean } = suns.reduce((best, each) => (each.sun.dot(sun) > best.sun.dot(sun) ? each : best));
     own.shares.value = shares;
     const flat = Math.hypot(sun.x, sun.z), lean = Math.min(LEAN.most, (LEAN.share * flat) / sun.y);
     own.drift.value.set(-sun.x, -sun.z).multiplyScalar(lean / flat);
     // Eyes get used to a strong sun, so a pale one behind the clouds is not as much weaker as it is dimmer.
-    own.beamLight.value.copy(color).multiplyScalar(0.028 / Math.sqrt(power));
+    own.beamLight.value.copy(color).multiplyScalar((0.028 * found) / Math.sqrt(power));
     square.color.copy(own.beamLight.value).multiplyScalar(40 * mean);
   } };
 }
 
 export async function drawFirstDeck(): Promise<Drawing> {
-  const world = new THREE.Group().add(glass(standing), glass(hanging));
+  const mirrors = drawMirrors();
+  const world = new THREE.Group().add(...mirrors.world, new THREE.Mesh(glassOf(hanging), paint("silvered")));
   const lifts = await drawLifts(world);
   const beams = drawBeams();
-  return { world, air: beams.air, lamps: [...lifts.lamps, beams.square], update(time, eye) {
+  return { world, air: beams.air, lamps: [...lifts.lamps, beams.square], update(time, eye, _camera, _poses, aim) {
     lifts.update(time);
-    beams.update(eye);
+    mirrors.update(aim);
+    beams.update(eye, aim);
   } };
 }
 
@@ -180,7 +223,7 @@ async function drawLifts(world: THREE.Group) {
     world.add(mesh);
     return mesh;
   };
-  const hang = ({ course }: Mover, geometry: THREE.BufferGeometry, material: THREE.Material, top: number, high: number) => {
+  const hang = ({ course }: (typeof LIFTS)[number]["cage"], geometry: THREE.BufferGeometry, material: THREE.Material, top: number, high: number) => {
     const body = draw(geometry, material), rope = draw(cable, steel);
     return { body, update(time: number) {
       course(time, body.position, body.quaternion);

@@ -1,5 +1,6 @@
 // Everything Pim can touch at a moment in time: the route, the city around it, and what moves.
 import { Matrix4, Quaternion, Vector3 } from "three";
+import { type Aim, settledOn } from "../look/weather";
 import { city } from "./city";
 import { hill } from "./land";
 import { type Box, CARS, CAR_HALF, TRAINS, placeCar, route } from "./level";
@@ -79,16 +80,18 @@ export function near(ax: number, az: number, bx: number, bz: number, reach: numb
 
 const up = new Vector3();
 let placedAt = Number.NaN;
+let aimed = settledOn("afternoon");
 type Pose = { position: Vector3; turn: Quaternion };
 function onPose({ position, turn }: Pose, own: Box, out: { center: Vector3; turn: Quaternion }) {
   out.center.copy(own.center).applyQuaternion(turn).add(position);
   out.turn.multiplyQuaternions(turn, own.turn);
 }
-/** Puts everything that moves where it is at a moment. */
-export function moveSolids(time: number) {
-  if (time === placedAt) return;
+/** Puts everything that moves where it is at a moment, with what follows the sun pointed at `aim`. */
+export function moveSolids(time: number, aim: Aim) {
+  if (time === placedAt && aim.from === aimed.from && aim.to === aimed.to && aim.since === aimed.since) return;
   placedAt = time;
-  moveMovers(time);
+  aimed = { ...aim };
+  moveMovers(time, aim);
   parts.forEach(({ mover, own, box }) => onPose(poses[mover], own, box));
   cars.forEach((box, i) => {
     placeCar(Math.floor(i / CARS), i % CARS, time, box.center, box.turn);
@@ -106,7 +109,7 @@ export function velocityOn(index: number, point: Vector3, out: Vector3) {
   const moment = 1 / 120;
   if (index < FIRST_CAR) {
     const { mover, own } = parts[index - HILL - 1];
-    movers[mover].course(placedAt - moment, pastPose.position, pastPose.turn);
+    movers[mover].course(placedAt - moment, pastPose.position, pastPose.turn, { ...aimed, since: aimed.since - moment });
     onPose(pastPose, own, { center: past, turn: pastTurn });
   } else {
     placeCar(Math.floor((index - FIRST_CAR) / CARS), (index - FIRST_CAR) % CARS, placedAt - moment, past, pastTurn);
@@ -115,4 +118,4 @@ export function velocityOn(index: number, point: Vector3, out: Vector3) {
   out.copy(point).sub(box.center).applyQuaternion(inverse.copy(box.turn).invert()).applyQuaternion(pastTurn).add(past);
   return out.subVectors(point, out).divideScalar(moment);
 }
-moveSolids(0);
+moveSolids(0, aimed);

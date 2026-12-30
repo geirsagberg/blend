@@ -1,7 +1,8 @@
 // What a place tells the rest of the city about itself.
 import type { Box3, Camera, Object3D, Quaternion, Vector3, WebGLRenderer } from "three";
 import type { Surface } from "../look/surface";
-import type { Mood, WeatherName } from "../look/weather";
+import type { Mood } from "../look/mood";
+import type { Aim, WeatherName } from "../look/weather";
 import type { Lamp, Tools } from "../world/city";
 import type { Pose } from "../world/floats";
 import type { Box } from "../world/level";
@@ -13,8 +14,8 @@ import type { Shape } from "../world/shapes";
 export type View = { stand: [number, number, number]; yaw: number; pitch: number; weather: WeatherName; at?: number; fov?: number; painting?: string };
 /** Something large that travels over the city on a course of its own. */
 export type Mover = {
-  /** Where it is at a moment, and which way it is turned. */
-  course(time: number, position: Vector3, turn: Quaternion): void;
+  /** Where it is at a moment, and which way it is turned. What follows the sun is pointed at `aim`. */
+  course(time: number, position: Vector3, turn: Quaternion, aim: Aim): void;
   /** Its solid parts, in its own space. */
   shapes: Shape[];
   /** The square-edged part that moves straight down and guides Pim away if they stand underneath. */
@@ -84,4 +85,4 @@ export type Place = {
 
 /** What a place draws itself. `world` is lit and solid to look at. `air` holds steam, spray and other things to see through. `ahead` draws pictures that the world shows, before the world itself.
  * `poses` says where each of the `floats` is drawn. */
-export type Drawing = { world?: Object3D; air?: Object3D; lamps?: Lamp[]; update?(time: number, eye: Vector3, camera?: Camera, poses?: Pose[]): void; ahead?(renderer: WebGLRenderer): void };
+export type Drawing = { world?: Object3D; air?: Object3D; lamps?: Lamp[]; update?(time: number, eye: Vector3, camera: Camera, poses: Pose[], aim: Aim): void; ahead?(renderer: WebGLRenderer): void };
