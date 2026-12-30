@@ -23,7 +23,7 @@ test("the last seconds play again exactly as they were, also on the line and the
 });
 
 test("a swing plays again exactly from a moment when the line bends around an edge, also while Pim lets out line", () => {
-  const player = createPlayer(new Vector3(-37, 0, -119));
+  const player = createPlayer(new Vector3(46, 8, -17));
   player.grounded = false;
   const recorder = createRecorder();
   const input = { move: { x: 0, y: 1 }, yaw: 0, pitch: 0.3, jump: false, hook: true };

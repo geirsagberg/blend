@@ -40,12 +40,11 @@ test("Pom finds a hold under every deck on arches from both long sides and from 
       return !!caught && under(deck, caught) && taut && travel > 10;
     };
     expect([[-24, 3, 3], [24, 3, 3]].map(swings), `${[deck.x, deck.z]} from the sides`).toEqual([true, true]);
-    // From under the lower arches, where no brace bends the line.
-    expect(swings([-3, 0, -6]), `${[deck.x, deck.z]} from below`).toBe(true);
+    expect(swings([-3, 0, 3]), `${[deck.x, deck.z]} from below`).toBe(true);
   }
 });
 
-test("from the middle of the lower arches Pom still finds a hold under every deck, though the line can bend around an arch and end the swing sooner", () => {
+test("from among the piers Pom still finds a hold under every deck, though the line can bend around an arch and end the swing sooner", () => {
   for (const deck of arched) {
     const reached = [0, 3].map((y) => {
       const { clear, caught, taut, travel } = swing(new Vector3(deck.x + 3, y, deck.z - 1), 0);
@@ -71,8 +70,8 @@ test("the holds under the decks lie against something solid", () => {
   expect(loose).toEqual([]);
 });
 
-test("the trusses of the power line end in a pier of each deck they reach", () => {
-  const piers = city.solid.filter(({ surface, half }) => surface === "boards" && half.y > 10);
+test("the trusses of the power line end in a pier or a hung wall of each deck they reach", () => {
+  const holders = city.solid.filter(({ surface, half }) => surface === "boards" && half.y > 5);
   // An end that no other piece of truss goes on from is where the truss ends.
   const ends = city.spots.get("beam-bay")!.flatMap((place) => [-2, 2].map((x) => new Vector3(x, 0, 0).applyMatrix4(place)));
   const loose = ends.filter((end) => ends.filter((other) => other.distanceTo(end) < 0.1).length === 1);
@@ -81,7 +80,7 @@ test("the trusses of the power line end in a pier of each deck they reach", () =
     const here = loose.filter((end) => end.y > 15 && under(deck, end));
     expect(here.length, `trusses that reach ${[x, z]}`).toBe(1);
     // The truss rests 1.1 m above the line it is laid out along.
-    expect(piers.some((pier) => inside(pier, here[0].clone().setY(here[0].y + 1.1)))).toBe(true);
+    expect(holders.some((holder) => inside(holder, here[0].clone().setY(here[0].y + 1.1)))).toBe(true);
   }
 });
 

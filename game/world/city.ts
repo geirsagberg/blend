@@ -390,7 +390,7 @@ function layOut() {
     lineUp("tray-bay", a.clone().setY(y + 1.8), b.clone().setY(y + 1.8));
     hold(a.clone().lerp(b, 0.05), a.clone().lerp(b, 0.95));
   }
-  // At the decks on arches a truss rests on brackets, and the tray climbs the face of the pier.
+  // At the decks on arches a truss rests on brackets, and the tray climbs the face of the pier or the wall.
   for (const [x, z, out] of [[40.2, -26, -1], [-29.2, -102.8, 1]]) {
     trim("steel", boxAt(x + out * 0.1, 24.4, z, 0.24, 1.5, 0.5), boxAt(x + out * 0.08, 22.1, z, 0.16, 2.2, 1.7));
     for (const side of [-0.55, 0.55]) build("steel", boxAt(x + out * 0.45, 21.7, z + side, 0.9, 0.35, 0.28), boxAt(x + out * 0.25, 21.35, z + side, 0.5, 0.5, 0.28));

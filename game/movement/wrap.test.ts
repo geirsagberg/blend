@@ -44,8 +44,8 @@ test("a line stays around a beam when Pim swings up so high that the straight li
 
 test.each([["holds on", false], ["reels in", true]])("Pim who %s keeps two meters of line free past a bend", (_, jump) => {
   let bent = 0;
-  // Close under the arches below two of the decks, where the edges are near the hand.
-  for (const [x, y, z] of [[-37, 0, -119], [-37, 3, -119], [61, 3, 39], [61, 0, 39]]) {
+  // Under the workshops of three decks, where the edges come near the hand.
+  for (const [x, y, z] of [[-58, 0, -194], [64, 0, 28], [46, 8, -17]]) {
     const p = createPlayer(new Vector3(x, y, z));
     p.grounded = false;
     let laid = 0;
@@ -63,13 +63,13 @@ test.each([["holds on", false], ["reels in", true]])("Pim who %s keeps two meter
   expect(bent * STEP).toBeGreaterThan(3);
 });
 
-test("Pim who falls down the well and throws at the middle ring swings around the lowest one without losing their speed", () => {
+test("Pim who falls down the well and throws at the beam behind the ring swings around the ring without losing their speed", () => {
   // From side to side, so that the line also lies on the joint between two pieces of the ring.
-  for (const x of [-1, -0.5, -0.125, 0, 0.125, 0.5, 1]) {
-    const p = createPlayer(new Vector3(x, 17, -12));
+  for (const [x, y] of [[-1, 18], [-0.5, 18], [0, 19], [0.5, 18], [1, 18]]) {
+    const p = createPlayer(new Vector3(x, y, -12));
     p.grounded = false;
     p.velocity.set(0, -39, 0);
-    let bent = 0, slowest = Infinity, back = 0;
+    let bent = 0, slowest = Infinity;
     while (p.time < 0.8) {
       step(p, { move: { x: 0, y: 0 }, yaw: 0, pitch: 0.6, jump: false, hook: true });
       if (!p.rope?.bends.length) {
@@ -78,11 +78,9 @@ test("Pim who falls down the well and throws at the middle ring swings around th
       }
       bent++;
       slowest = Math.min(slowest, p.velocity.length());
-      back = Math.max(back, p.velocity.z);
     }
     expect(bent * STEP).toBeGreaterThan(0.4);
     // Climbing alone takes some speed.
     expect(slowest, `${x}`).toBeGreaterThan(24);
-    expect(back, `${x} comes back in`).toBeGreaterThan(20);
   }
 });

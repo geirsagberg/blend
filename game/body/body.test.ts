@@ -314,7 +314,7 @@ test("around a bend the drawn line has no gap from Pom to the hook, and both arm
   expect(arms.length).toBe(2);
   const cable = model.line[0] as THREE.InstancedMesh;
   const [eye, armsEye, head] = [new THREE.PerspectiveCamera(), new THREE.PerspectiveCamera(), new Head()];
-  const p = createPlayer(v3(-37, 0, -119));
+  const p = createPlayer(v3(-38, 0, -128));
   p.grounded = false;
   const segment = new THREE.Matrix4();
   let most = 0;

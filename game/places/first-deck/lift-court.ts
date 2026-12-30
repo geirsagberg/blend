@@ -5,7 +5,7 @@ import { ladders } from "../../world/ladders";
 import { type Box, GROUND } from "../../world/level";
 import { AMBER, boxAt, matrixAt } from "../../world/place";
 import { type Shape, leaning, part, railing, solid } from "../../world/shapes";
-import { DECK, type Kit, ROOMS, at, bar, slab } from "./kit";
+import { DECK, type Kit, ROOMS, SPRING, at, bar, slab } from "./kit";
 import { CAGE, LIFTS, SHAFT, WEIGHT } from "./lifts";
 
 /** The court keeps clear of the railway, which curves past its inland corner. */
@@ -65,7 +65,7 @@ function paved(outline: Vector2[], surface: string): Box[] {
 const HOUSE = { x: -23.25, z: 54.25, turn: Math.PI / 2, rope: 3.2, hood: 5.05 };
 const MAIN = { x: -23.3, z: 49.2 };
 
-export function layLiftCourt(tools: Tools, { rope, balustrade, pier, arches, rooms }: Kit) {
+export function layLiftCourt(tools: Tools, { rope, balustrade, pier, arch, span, rooms }: Kit) {
   const { build, trim, solid: firm, hold, put, place, light, meet, stroll, gather, tread, hollow, vents } = tools;
   // ---------------------------------------------------------------- what holds it up
   for (const [x0, x1, z0, z1] of COURT) build("concrete", slab(x0, x1, z0, z1, DECK - PAVING, 1 - PAVING));
@@ -77,20 +77,21 @@ export function layLiftCourt(tools: Tools, { rope, balustrade, pier, arches, roo
     }
     for (const z of [z0, z1 - 0.6]) build("concrete", slab(x0, x1, z, z + 0.6, DECK - 1, 2));
   }
-  // The lifts want a pier each, 16 m apart. One more at both ends keeps the slab from hanging out. The inland corner steps in with the court.
-  const WEST = -25.9;
-  const east = (z: number) => (z > 64 ? -8.5 : -5.3);
-  const PIERS = [38, 46, 62, 70];
-  PIERS.forEach((z, i) => {
-    for (const x of [WEST, east(z)]) pier(x, z, 4, UNDER);
-    arches({ axis: "x", line: z, thick: 4 }, WEST + 2, east(z) - 2, UNDER);
-    build("concrete", slab(WEST + 2, east(z) - 2, z - 0.7, z + 0.7, ROOMS - 0.9, 1.4));
-    if (!i) return;
-    const [from, to] = [PIERS[i - 1] + 2, z - 2];
-    arches({ axis: "z", line: WEST, thick: 4 }, from, to, UNDER);
-    arches(z > 64 ? { axis: "z", line: -6.9, thick: 0.8 } : { axis: "z", line: east(z), thick: 4 }, from, to, UNDER);
-  });
-  rooms(-24.2, -7.6, 38.5, 69.5, UNDER, [-24.2, -7.6].flatMap((x) => [42, 50.5, 54, 57.5, 66].map((z): [number, number] => [x, z])).concat([38.5, 69.5].flatMap((z) => [-20.5, -16, -11.5].map((x): [number, number] => [x, z]))));
+  // The lifts want a pier each, 16 m apart, and a pair of piers carries the slab there. At both ends half an arch reaches out under what hangs over.
+  const WEST = -25.9, EAST = -5.3, [SEAWARD, INLAND] = LIFTS.map(({ z }) => z), RISE = UNDER - 0.5 - SPRING;
+  for (const z of [SEAWARD, INLAND]) {
+    for (const x of [WEST, EAST]) pier(x, z, 4, UNDER);
+    span({ axis: "x", line: z, thick: 4 }, WEST + 2, EAST - 2, UNDER);
+    build("concrete", slab(WEST + 2, EAST - 2, z - 0.7, z + 0.7, ROOMS - 0.9, 1.4));
+  }
+  for (const x of [WEST, EAST]) {
+    span({ axis: "z", line: x, thick: 4 }, SEAWARD + 2, INLAND - 2, UNDER);
+    // The inland corner steps in with the court.
+    const inland = x === EAST ? { axis: "z", line: -6.9, thick: 0.8 } as const : { axis: "z", line: x, thick: 4 } as const;
+    arch({ axis: "z", line: x, thick: 4 }, SEAWARD - 2, 2 * COURT[0][2] - (SEAWARD - 2), SPRING, RISE, () => UNDER, true);
+    arch(inland, INLAND + 2, 2 * COURT[0][3] - (INLAND + 2), SPRING, RISE, () => UNDER, true);
+  }
+  rooms(-24.2, -7.6, SEAWARD - 1, INLAND + 1, UNDER, [-24.2, -7.6].flatMap((x) => [50.5, 54, 57.5].map((z): [number, number] => [x, z])).concat([SEAWARD - 1, INLAND + 1].flatMap((z) => [-20.5, -16, -11.5].map((x): [number, number] => [x, z]))));
 
   // ---------------------------------------------------------------- the paving
   for (const { curb, rest } of WALKS) {

@@ -6,7 +6,7 @@ import { GROUND } from "../../world/level";
 import { GIRDER, WALKWAY } from "./court";
 import { CROWN, DECK } from "./kit";
 import { GALLERY } from "./lane";
-import { RINGS, WELL } from "./middle";
+import { RING, WELL } from "./middle";
 import { CHANDELIER } from "./mirrors";
 import { BATTENS, EDGE, GRIDIRON, ORCHESTRA, STAGE } from "./theater";
 import { firstDeckTour, theaterTour, upTheTower } from "./tour";
@@ -27,7 +27,7 @@ const walk = (from: Spot, spots: Spot[], seconds: number) => {
   return { p, ...play(p, follow([...legs, { look: spots.at(-1)!, run: false, until: () => false }], Math.atan2(from[0] - spots[0][0], from[2] - spots[0][2]), 0), seconds) };
 };
 
-test("Pim runs through the lane and up the keepers' tower, drops through the middle of the chandelier, and swings from the two lower ring beams down to the street", () => {
+test("Pim runs through the lane and up the keepers' tower, drops through the middle of the chandelier, and swings from the ring under the shaft down to the street", () => {
   const p = createPlayer(new Vector3(...firstDeckTour.start));
   const { events, path, respawned } = play(p, firstDeckTour.createBot(), firstDeckTour.length);
   expect(respawned).toBe(false);
@@ -35,7 +35,8 @@ test("Pim runs through the lane and up the keepers' tower, drops through the mid
   const through = path[path.findLastIndex(({ at }) => at.y > CHANDELIER.y)].at;
   expect(Math.hypot(through.x - WELL.x, through.z - WELL.z)).toBeLessThan(CHANDELIER.inner);
   const hooks = events.flatMap((e) => (e.kind === "hook" ? [e.point.y] : []));
-  expect(hooks.map((y) => RINGS.findIndex((ring) => Math.abs(ring - y) < 0.5))).toEqual([1, 2]);
+  expect(hooks).toHaveLength(1);
+  expect(Math.abs(hooks[0] - RING.y)).toBeLessThan(0.5);
   expect(p.grounded).toBe(true);
   expect(p.position.y).toBeCloseTo(GROUND + 0.16, 1);
   expect(Math.hypot(p.position.x - WELL.x, p.position.z - WELL.z)).toBeLessThan(WELL.r);
@@ -56,9 +57,7 @@ const catches: [name: string, from: Spot, hook: Spot][] = [
   ["the tie on the west side", [-11.4, DECK, -2.4], [-9.75, 50.1, -14]],
   ["the tie on the east side", [11.4, DECK, -2.4], [9.75, 50.1, -14]],
   ["the frame of the chandelier", [0, DECK, 2.2], [0, 51.8, -5]],
-  ["the top ring beam", [0, 24, WELL.z + 1], [0, 31.7, -19.5]],
-  ["the middle ring beam", [0, 13, WELL.z + 1], [0, 23.7, -19.5]],
-  ["the lowest ring beam", [0, 6, WELL.z + 1], [0, 15.7, -19.5]],
+  ["the ring under the shaft", [0, 13, WELL.z + 1], [0, 23.7, -19.5]],
 ];
 for (const [name, from, hook] of catches) {
   test(`Pom catches ${name}`, () => {
