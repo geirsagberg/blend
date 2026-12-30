@@ -82,7 +82,6 @@ export const SHAPES: Record<string, Shape[]> = {
   "hill-cypress": [trunk(0, 0)],
   "hill-wood-0": [trunk(-0.07, -0.23), trunk(3.13, -5.2), trunk(-4.72, -1.62), trunk(-4.64, 3.93), trunk(1.3, 4.61), trunk(6.18, 0.12)],
   "hill-wood-1": [trunk(-0.24, 0), trunk(1.93, -4.24), trunk(-5.15, -3.41), trunk(-3.01, 3.6), trunk(0.56, 4.82), trunk(5.29, 1.83)],
-  "solar-fan": [part("steel", 0, 7, -1.5, 1.2, 14, 1.2), part("concrete", 0, 0.28, -1.5, 2.28, 0.56, 2.28)],
   "street-lamp": [part("steel", 0, 2.5, 0, 0.2, 5, 0.2)],
   goal: [
     part("steel", 0, 2.1, 0, 4.4, .12, .12),

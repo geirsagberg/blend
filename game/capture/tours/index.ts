@@ -13,6 +13,7 @@ import { underWashSteps, washSteps } from "../../places/wash-steps/tour";
 import { weirTour } from "../../places/weir/tour";
 import { archSwing, underArches } from "./arches";
 import { combs, fanLamps, lamps } from "./floats";
+import { sailSwing } from "./sails";
 import { train } from "./train";
 
 /** Where a run starts, how long it is in seconds, and who plays it. */
@@ -40,5 +41,6 @@ export const TOURS: Record<string, Tour> = {
   combs,
   lamps,
   "fan-lamps": fanLamps,
+  "sail-swing": sailSwing,
   train,
 };

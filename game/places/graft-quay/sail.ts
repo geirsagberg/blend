@@ -10,6 +10,8 @@ export const MAST = { x: -88.2, y: 40, z: -58.5, hub: 7.1 };
 export const FACING = -0.53;
 /** How far each blade leans from upright when the sail is open, in radians to the east. */
 const OPEN = [-0.4, 0, 0.4, 0.8, 1.2];
+/** Pom can hold on to the outermost blade on either side, which has open air below it: at the edge of the glass and at the tip, this far from the hub. */
+const EDGE = 8, TIP = 10.95;
 /** The sail starts to fold when the ship is this many meters away, and is folded well before it is near. */
 const NEAR = { starts: 30, folded: 21 };
 
@@ -31,6 +33,7 @@ const lean = new Quaternion();
 /** The blades lie behind each other along the axle. */
 const blade = (i: number): Mover => {
   const hub = new Vector3(0, MAST.hub, 0.78 - i * 0.19).applyQuaternion(face).add(new Vector3(MAST.x, MAST.y, MAST.z));
+  const outer = i === 0 ? -1 : i === OPEN.length - 1 ? 1 : 0;
   return {
     course(time, position, turn) {
       const shut = (i - 2) * 0.035;
@@ -40,9 +43,10 @@ const blade = (i: number): Mover => {
       turn.copy(face).multiply(lean.setFromAxisAngle(ALONG, -angle));
     },
     shapes: [part("steel", 0, 3.4, 0.05, 1.1, 4.4, 0.12), part("steel", 0, 7.4, 0.08, 1.4, 3.8, 0.12), part("steel", 0, 10, 0.03, 0.8, 1.4, 0.12)],
-    grips: [],
-    reach: 0,
-    line: 0,
+    grips: outer ? [new Vector3(outer * 0.58, EDGE, 0.05), new Vector3(0, TIP, 0)] : [],
+    reach: 24,
+    // Pim clears the deck where the blade comes lowest.
+    line: MAST.hub + EDGE * Math.cos(OPEN[i]) - 3.1,
     // One gear folds them all. The last blade turns the farthest, so it sounds for the rest.
     geared: i === OPEN.length - 1,
   };
