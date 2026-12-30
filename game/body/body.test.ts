@@ -83,6 +83,10 @@ describe("running", () => {
     expect(Math.max(...cycle.map((foot) => foot.y))).toBeLessThan(0.16);
   });
 
+  test.each([10.5, 20, 34])("a boot stays below the hips at %d m/s", (pace) => {
+    for (let phase = 0; phase < 1; phase += 0.005) expect(gait(phase, pace).y).toBeLessThan(0.83);
+  });
+
   test.each([2, 6, 10.5])("backward, sideways and diagonal steps plant on the beat at %d m/s", (pace) => {
     for (const [x, z] of [[0, -1], [1, 0], [-1, 0], [-0.6, -0.8], [0.8, 0.6]]) {
       const { root, body, p, head, eye } = bodyRig();

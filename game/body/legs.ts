@@ -57,8 +57,10 @@ const stepLength = (pace: number) => 1.05 + pace * 0.145;
  */
 function recovery(pace: number) {
   const knee = degToRad(pace < 4.5 ? lerp(93, 119, clamp((pace - 2.5) / 2, 0, 1)) : lerp(119, 122, clamp((pace - 4.5) / 1.9, 0, 1)));
-  const back = 0.367 + 0.02 * pace;
-  const front = 0.273 + 0.102 * pace;
+  // Pim can land from a swing much faster than anyone runs. The thigh swings no further for that.
+  const measured = Math.min(pace, 10.5);
+  const back = 0.367 + 0.02 * measured;
+  const front = 0.273 + 0.102 * measured;
   return [
     { at: 0.2, thigh: -0.9 * back, knee: 0.61, ankle: 0.52 },
     { at: 0.44, thigh: 0.28 * front, knee: 0.93 * knee, ankle: 0.15 },
