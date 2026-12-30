@@ -16,6 +16,7 @@ Prioritized:
 1. **Wash Steps' washing area doesn't match the geometry of its painting at all** (Geir, 29 December 2026). Block it out and repaint it properly. Windows on a single wall that doesn't enclose the building are see-through, perhaps with a nice glass effect. Plan with Geir before anyone builds.
 2. **Paint a second reference for the Lift Court, from inside it** (Geir, 30 December 2026). The view captured there had Pim's arms in it, so capture it again without them.
 3. **The glare in First Deck's light well looks weird** (report `2026-12-29-23-00-13`, storm). Geir would like light beams coming down instead, in every weather where the sun can shine down the well. On the low-sun weathers, which reach the well only off its mirrors: "add all plausible beams" (Geir, 30 December 2026). The picture looks up the well, with a flat round glow on the dark brick of the house under the arches.
+4. **Swimmers in the baths** (report `2026-12-29-23-05-08`, dusk). About three swimmers, made with Leonardo and Tripo: "also prioritize work on swimmers using leonardo and tripo" (Geir, 30 December 2026). The baths' README still says to leave out swimmers.
 
 Not prioritized:
 
@@ -24,7 +25,7 @@ Not prioritized:
 - **No rough grain in any painting.** Every painting [the places](places/README.md) follow has been repainted with Seedream 5.5, and [the comparison](https://geirsagberg.github.io/blend/compare/) shows each one beside its original. Geir goes through the other studies one at a time, and only those he points out are repainted.
 - **The weir's waterfall looks bad** (report `2026-12-29-23-02-05`, dusk). The turned-down branch `t3/the-weir-from-the-pier-towards-its` made it somewhat better, but the weir needs a reference painting first. Geir will choose its view. Up close, the falling water is a wide, smeared ribbon that bends in an S.
 - **Swing from the ladder in the tunnel's vent shaft** (report `2026-12-29-23-03-48`, dusk). Replace the cross bar by letting Pim hook the ladder, at first only its low and high ends: low to swing deeper into the tunnel, high to get onto the ladder and climb. Rather than a target on the top rung, reeling in all the way might turn into a grab, which would work for other holds too. Keep the opening at the top, without its bars, so Pim can climb out. The picture looks up the shaft from the brick vault, at the bar, the ladder and the grating on top.
-- **The baths' water needs to look better, and swimmers** (report `2026-12-29-23-05-08`, dusk). About three swimmers, made with Leonardo and Tripo. The picture looks up through the glass floor of the pool, at bright caustic lines and lane ropes with no one in the water.
+- **The baths' water needs to look better** (report `2026-12-29-23-05-08`, dusk). The picture looks up through the glass floor of the pool, at bright caustic lines and lane ropes with no one in the water.
 - **Sound:** the roll of a train follows its speed all the way to a stop. Footsteps come through where the city is loud. The song makes more room for wheels and wind in a tunnel. The fans of the fan works drone, and their blades beat the air as Pim passes.
 
 ## Suggestions
