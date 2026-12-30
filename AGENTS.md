@@ -15,7 +15,7 @@ Use Leonardo MCP for image generation when available. Otherwise, use the built-i
 ## Workflow
 
 - Commit to `main` and push. A push that changes the game publishes it to GitHub Pages, and agents may do that. Which paths count is in `.github/workflows/pages.yml`; `gh workflow run "Publish Blend"` publishes the rest on demand.
-- End commit messages with the model that made the change and how hard it reasoned. Give the effort number if you can see one (`Model: Opus 5.5, effort 15`), otherwise a level your brief or settings name (`Model: Opus 5.6, high`), otherwise your estimate (`Model: Opus 5.5, high, estimated`). So that the label is right, whoever makes a change commits it. A builder commits its own work, and the lead only merges it.
+- End commit messages with the model that made the change and how hard it reasoned. Give the effort number if you can see one, as Claude models do in a `reasoning_effort` tag of their instructions (`Model: Opus 5.5, effort 15`), otherwise a level your brief or settings name (`Model: Opus 5.6, high`), otherwise your estimate (`Model: Opus 5.5, high, estimated`). So that the label is right, whoever makes a change commits it. A builder commits its own work, and the lead only merges it.
 - Run `bun run check` before a push: types and all tests except the sweeps. A failure there stops the publishing. The sweeps, in `*.sweep.test.ts`, walk the whole city. Run `bun run sweeps` as well when a change touches what Pim can stand on, climb or touch, or how Pim moves.
 - Astra 6.3 reviews changes to movement, picture and sound before that push, or a fresh Neon if Astra is unavailable. Other changes go straight out.
 - Build a new place on its own branch and merge it with `--no-ff`, so one revert takes it out again.

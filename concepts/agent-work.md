@@ -42,7 +42,7 @@ Each machine has its own capture queue, and the graphics card shares the memory.
 
 Opus 5.6 builds a fix from a bare report at high, since it has to work out what the report means and where else it holds. Once the lead has narrowed it to named functions, medium does nearly as well for two thirds of the usage.
 
-Whoever builds doesn’t review. Set the reasoning level each time, since Astra runs at low without one: high for open-ended work, low for narrow reviews and clearly specified changes.
+Whoever builds doesn’t review. Set the reasoning level each time, since Astra runs at low without one: high for open-ended work, low for narrow reviews and clearly specified changes. Name that level in the brief, for a builder that can't see its effort number, but don't write its commit label for it: the rule in AGENTS.md puts a visible number first.
 
 ## Reviews
 
