@@ -1,13 +1,13 @@
 # Open work
 
-What is in progress and what comes next. Check Git and the running threads before you trust it. Replace lines when they change, and remove what is done. Each item keeps its number, so Geir can name it; a new item takes the next number, which is 43.
+What is in progress and what comes next. Check Git and the running threads before you trust it. Replace lines when they change, and remove what is done. Each item keeps its number, so Geir can name it; a new item takes the next number, which is 44.
 
 ## In progress
 
 - #1 **Raise the game towards its concept art**, one view at a time. Geir chooses the view. [Paint a reference](art-generation.md#painting-a-reference-from-the-game) over its gray capture, and Geir approves or adjusts it before a builder builds towards it. The First Deck's theater and Wash Steps' hall are done. Train is repainted so Pim looks at Pom (Geir: "repainting is almost closed, but change Pim to look at Pom during Train"). Turned down: the weir from the pier, whose builder added a pier with bollards and white foam (`t3/the-weir-from-the-pier-towards-its`), and the thinned steam below the leap (`t3/the-drop-below-the-leap-towards-its`, of which only the wing curtain and the sandbag are in).
 - #2 **The running animation**, for #5: steps 1 and 2 are merged. Running forward and looking down, the hips sit behind the eyes and the eyes slide up to 20 cm forward over the chest; the stride's knee and thigh peaks are measured (merge `b216798`). Geir plays it next. Open: after a stop or jump looking down the eyes glide back over about half a second; between 40° and 60° down less of the body shows; at 76° down, full sideways head bob puts a near-plane corner 35.5 cm from Pim's center, past the 34 cm collision radius, so an oblique wall could clip (Astra: check before sliding further); the left arm still shoots out near obstacles (`LEFT.reach`). Later, from Astra's Mirror's Edge study: let the hips turn further under the view before the feet step around (`TWIST`, `hipTurn`), and a stronger leading leg sideways.
 - #3 **Wash Steps**, for #4: the gray blockout to `walk.webp` is on `geir/wash-steps-blockout`, not merged. Geir judged it: the walk view looks better, but "the beam and openness in the top left is slightly more messy than the covered walkway and arch in the painting"; the left landing is "okay I guess"; the washroom views are ok; the hall is okay, "maybe we should look into replacing the beam with some covered arch connected to the rest"; the lane view "is just very messy... Drop it and only replace if you find a useful lower perspective". A second round replaces the power truss with a covered walkway and arch, and drops the lane view. Then Astra reviews the routes, and the reference is repainted over the approved blockout. Still open: the fan is small in the opening, the washroom windows look smaller than painted, the small washrooms' doors lead nowhere, and the fan deck's rail has no gate.
-- #42 **Research for #7 and #8, and fixes for #9 and #10:** one builder each. Research goes to `concepts/research/far-trees.md` and `concepts/research/pulling-up.md`.
+- #42 **Research for #7 and #8, and the fix for #9:** one builder each. Research goes to `concepts/research/far-trees.md` and `concepts/research/pulling-up.md`.
 
 ## Noticed in the game
 
@@ -21,7 +21,6 @@ Prioritized:
 4. #7 **Far-away trees** (report `2026-12-30-13-56-25`, First Deck, afternoon). Geir: "How do other games make far away trees look better?" Prioritized for research (Geir, 30 December 2026).
 5. #8 **Pulling up looks like gliding** (report `2026-12-30-13-58-15`, baths, storm). Geir: "pulling up looks like Pim just gliding up while holding arms forward, not like actually pulling up. Look at other games and blender animations. is inverse kinematics feasible?" Prioritized for research (Geir, 30 December 2026). The legs already use two-bone IK (`bendLimb` in `legs.ts`).
 6. #9 **The pool's water isn't see-through from above** (report `2026-12-30-13-59-21`, baths, clear). Geir: "Water seems not see-through from above, only below". Merge `ac98abb` made it see-through from below only. Prioritized (Geir, 30 December 2026).
-7. #10 **Blocky grass turfs, and a wall that should be uniform** (report `2026-12-30-12-39-07`, ebb). Flat squares of grass and dark seams lie on a terrace by the street, and the retaining wall's coping steps unevenly. Prioritized (Geir, 30 December 2026).
 
 Not prioritized:
 
@@ -56,6 +55,7 @@ Ideas from agents, for when Geir plans. Nothing here is built until he picks it.
 
 Merged changes that may cost frame time or changed the scenery, for the thread that catches up ([when to time and bake](performance.md#when-to-time-and-bake)).
 
+- #43 The valley's terrace wall at one height with seamless grass (merge `bbb2754`): slightly fewer boxes and no shader change, but the wall's top moved by up to 1.4 m along the whole valley, so it needs a bake.
 - #30 The seated trees and the solid pier valve (merge `ecab6bf`): 430 trees moved and nine removed, across the hills. Baked; still to time.
 - #31 The wider arches (merge `d684c40`): fewer piers and no lower arches under the First Deck, the Lift Court and the four decks in `decks.ts`, with new models for the hangers, ties and workshop bays. Neither baked nor timed.
 - #32 The fan's glow in fog and on the water (merge `592c97c`): the mist behind the blades gets the city's haze per pixel, and the sea's glow has a little more arithmetic. Shaders only, no bake needed.
