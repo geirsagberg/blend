@@ -20,6 +20,8 @@ const WARE_CHUNK = 56;
 const NEAR = 30;
 /** How wide the shaft is where it meets the paving, up between the decks, and where it leaves the mirror. */
 const [FOOT, HEAD, GLASS] = [8, 5, 4.2];
+/** The sheet leans, so one side of its lower edge hangs over the paving. It goes on this far past the foot, as a share of its length, until its light has faded out. */
+const TAIL = 0.02;
 
 const own = {
   uTop: { value: SHAFT.top.clone() },
@@ -46,7 +48,7 @@ const see = (vertexShader: string, fragmentShader: string, add = false) =>
 const SHAFT_VERTEX = /* glsl */ `
 uniform vec3 uTop, uFoot, uEye; out vec2 vAt; out float vDeep; out vec3 vSpot;
 void main() {
-  float up = position.y * ${END.toFixed(3)};
+  float up = mix(${(-TAIL).toFixed(3)}, ${END.toFixed(3)}, position.y);
   vec3 axis = normalize(uTop - uFoot), middle = mix(uFoot, uTop, up), side = normalize(cross(axis, uEye - middle));
   // It draws in to the width of the glass.
   float wide = min(mix(${FOOT.toFixed(1)}, ${HEAD.toFixed(1)}, up), ${GLASS.toFixed(1)} + (${END.toFixed(3)} - up) * 9.);
@@ -60,7 +62,7 @@ void main() {
   float across = exp(-vAt.x * vAt.x * 5.) * smoothstep(1., .6, abs(vAt.x)), core = exp(-vAt.x * vAt.x * 30.);
   float bands = .75 + .5 * noise(vec3(vAt.x * 3.5, vAt.y * .8 + uTime * .03, 2.));
   float falling = .92 + .16 * noise(vec3(vAt.x * 70., vAt.y * 12. + uTime * 1.6, 5.)) * uRain;
-  float high = mix(1., .42, smoothstep(.05, .45, vAt.y)) * smoothstep(1., .55, vAt.y) * smoothstep(-.02, .06, vAt.y);
+  float high = mix(1., .42, smoothstep(.05, .45, vAt.y)) * smoothstep(1., .55, vAt.y) * smoothstep(${(-TAIL).toFixed(3)}, .06, vAt.y);
   // Brightest again where it leaves the glass.
   high *= (1. + .9 * smoothstep(${(END - 0.22).toFixed(3)}, ${END.toFixed(3)}, vAt.y)) * smoothstep(${END.toFixed(3)}, ${(END - 0.025).toFixed(3)}, vAt.y);
   float a = (across * .75 + core * .45) * bands * falling * high * smoothstep(-2., 2.5, room) * (.35 + .65 * uDeep);
