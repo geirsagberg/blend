@@ -51,3 +51,16 @@ test("The hills are solid close to where they are drawn", () => {
   }
   expect(off / checked).toBeLessThan(0.06);
 });
+
+test("The wall along the foot of the hills keeps one height, and its grass runs on without seams", () => {
+  const drawn: Record<string, Box[]> = {};
+  const trim: Tools["trim"] = (surface, ...boxes) => void (drawn[surface] ??= []).push(...boxes);
+  layOutHills({ build: trim, trim, put() {}, solid: [] } as unknown as Tools, groundAt);
+  const grass = drawn.hillside;
+  expect(grass.length).toBeGreaterThan(50);
+  expect(new Set(grass.map(({ center }) => center.y)).size).toBe(1);
+  for (const [i, a] of grass.entries()) for (const b of grass.slice(i + 1)) if (a.center.x === b.center.x) {
+    const gap = Math.abs(a.center.z - b.center.z) - a.half.z - b.half.z;
+    expect(Math.abs(gap) < 1e-6 || gap > 1).toBe(true);
+  }
+});
