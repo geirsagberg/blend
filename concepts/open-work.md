@@ -15,7 +15,7 @@ Prioritized:
 
 1. **Wash Steps' washing area doesn't match the geometry of its painting at all** (Geir, 29 December 2026). Block it out and repaint it properly. Windows on a single wall that doesn't enclose the building are see-through, perhaps with a nice glass effect. Plan with Geir before anyone builds.
 2. **Paint a second reference for the Lift Court, from inside it** (Geir, 30 December 2026). The view captured there had Pim's arms in it, so capture it again without them.
-3. **The glare in First Deck's light well looks weird** (report `2026-12-29-23-00-13`, storm). Geir would like light beams coming down instead, in every weather where the sun can shine down the well. The picture looks up the well, with a flat round glow on the dark brick of the house under the arches.
+3. **The glare in First Deck's light well looks weird** (report `2026-12-29-23-00-13`, storm). Geir would like light beams coming down instead, in every weather where the sun can shine down the well. On the low-sun weathers, which reach the well only off its mirrors: "add all plausible beams" (Geir, 30 December 2026). The picture looks up the well, with a flat round glow on the dark brick of the house under the arches.
 4. **The fan tunnel's reflection cuts off suddenly at the weir** (report `2026-12-29-23-01-19`, spray). Its glow on the water ends in a hard rectangle.
 5. **The fan's yellow shows too clearly through the fog** (report `2026-12-29-23-21-40`, storm). From a roof on Market Street, its bright blades stand sharp against the haze.
 6. **Blocky shadows on the concrete under First Deck** (report `2026-12-29-23-27-54`, ebb). Square, patchy shadows lie across a pier and the wall above its arch.
