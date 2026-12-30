@@ -10,6 +10,10 @@ export const view = {
   uDepth: { value: null as THREE.Texture | null },
   uData: { value: null as THREE.Texture | null },
   uPixel: { value: new THREE.Vector2() },
+  /** Turns a spot in the world into one in the picture. */
+  uView: { value: new THREE.Matrix4() },
+  /** What stands behind water that you see through. See `BEHIND` in `painter.ts`. */
+  uBehind: { value: null as THREE.Texture | null },
   uEye: { value: new THREE.Vector3() },
   uAirLight: { value: new THREE.Vector3() },
   /** How fast the eye moves. */
