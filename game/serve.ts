@@ -7,6 +7,7 @@ import compare from "./compare/index.html";
 import index from "./index.html";
 import map from "./map/index.html";
 import { keepReport } from "./reports";
+import { showPicture, showWork } from "./work";
 
 const asset = async (folder: string, name: string) => {
   const file = Bun.file(join(import.meta.dir, "..", folder, name.replace(/[^\w.-]/g, "")));
@@ -44,4 +45,4 @@ export const serve = async (port: number, more: Record<string, (request: Request
   });
 };
 
-if (import.meta.main) console.log(`Play at ${(await serve(Number(process.env.PORT ?? 3000), { "/reports": keepReport })).url}`);
+if (import.meta.main) console.log(`Play at ${(await serve(Number(process.env.PORT ?? 3000), { "/reports": keepReport, "/work": showWork, "/work/reports/*": showPicture })).url}`);
