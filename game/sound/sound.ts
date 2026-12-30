@@ -22,12 +22,10 @@ const ear = new Vector3();
 const aside = new Vector3();
 const laps = PLACES.flatMap(({ shore }) => shore?.laps?.map(([x, z]) => new Vector3(x, WATER, z)) ?? []);
 const falls = PLACES.flatMap(({ shore }) => shore?.falls ?? []);
-const tubs = PLACES.flatMap(({ washing }) => washing?.tubs ?? []);
 /** The mouths of the chimneys that hold the lids up. */
 const mouths = floats.flatMap(({ kind, at }) => (kind === "lid" ? [at.clone().setY(at.y - GAP)] : []));
-const market = solids.filter((s) => s.surface === "stall").map((s) => s.center);
 /** The sounds that can be heard alone, to judge one at a time. */
-export const SOUNDS = ["moves", "music", "wind", "shore", "falls", "taps", "city", "crowd", "train", "steam", "rain", "whirr", "hum", "bore"] as const;
+export const SOUNDS = ["moves", "music", "wind", "shore", "falls", "city", "train", "steam", "rain", "whirr", "hum", "bore"] as const;
 export type SoundName = (typeof SOUNDS)[number];
 
 export function createSound<C extends Context>(context: C, recording: AudioBuffer, solo?: SoundName[]) {
@@ -63,10 +61,7 @@ export function createSound<C extends Context>(context: C, recording: AudioBuffe
   // Falling water: the weight of it, and the froth where it lands.
   const roar = synth.stream("lowpass", 200, 0.5, to("falls", master));
   const froth = synth.stream("bandpass", 1400, 0.6, to("falls", master));
-  // Water that runs from the taps into the tubs.
-  const taps = synth.stream("bandpass", 1900, 1.1, to("taps", near));
   const city = synth.stream("lowpass", 95, 1.1, to("city", master));
-  const crowd = synth.stream("bandpass", 520, 1.6, to("crowd", near));
   const train = to("train", near);
   const rumble = synth.stream("lowpass", 150, 1.2, train);
   const rails = synth.stream("bandpass", 2300, 3, train);
@@ -279,10 +274,6 @@ export function createSound<C extends Context>(context: C, recording: AudioBuffe
     ease(froth.level, 0.15 * falling * falling * (0.85 + 0.15 * Math.sin(at * 2.1 + 1) * Math.sin(at * 0.73)), 0.2);
     ease(froth.frequency, 900 + 1100 * falling, 0.2);
     for (const water of [roar, froth]) ease(water.pan, pan(p, fall) * 0.6, 0.2);
-    const [tub, washed] = nearestOf(tubs, p.position, 18);
-    ease(taps.level, 0.34 * washed ** 1.5 * (0.8 + 0.2 * Math.sin(at * 5.7) * Math.sin(at * 2.9)), 0.2);
-    ease(taps.frequency, 1900 + 250 * Math.sin(at * 3.7) * Math.sin(at * 1.3), 0.1);
-    ease(taps.pan, pan(p, tub) * 0.7, 0.2);
     ease(city.level, 0.03 + 0.37 * depth, 0.3);
     // The steam under the lids hisses softly, and harder while one is pulled down.
     const [mouth, blowing] = nearestOf(mouths, p.position, 18);
@@ -290,9 +281,6 @@ export function createSound<C extends Context>(context: C, recording: AudioBuffe
     ease(vapor.level, blowing ** 1.5 * (0.2 + 0.25 * Math.min(1, pulled)) * (0.85 + 0.15 * Math.sin(at * 7.3) * Math.sin(at * 4.1)), 0.1);
     ease(vapor.frequency, 2100 + 1500 * Math.min(1, pulled), 0.1);
     ease(vapor.pan, pan(p, mouth) * 0.7, 0.1);
-
-    const stalls = Math.min(...market.map((m) => m.distanceTo(p.position)));
-    ease(crowd.level, (0.2 * (0.7 + 0.3 * Math.sin(at * 5.1) * Math.sin(at * 3.3))) / (1 + (stalls / 14) ** 2), 0.1);
 
     let distance = 1e9;
     let car = FIRST_CAR;

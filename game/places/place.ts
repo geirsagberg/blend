@@ -74,8 +74,6 @@ export type Place = {
   plunge?: Vector3[];
   /** The ways its handcarts go, which wear tracks into the ground. */
   carts?: Vector3[][];
-  /** What its washing sounds like: tubs with water running into them. */
-  washing?: { tubs: Vector3[] };
   /** What only this place is made of. The names must differ from those of every other surface. */
   surfaces?: Record<string, Surface>;
   /** Models of its own whose shadows nobody would miss, such as creepers and distant trees. */

@@ -20,7 +20,7 @@
 //   Add --gray to any of these for the bare model, without colors, textures or steam: bun run capture --gray --place harbor --out folder
 //   Add --weather to any of these to keep one from look/weather.ts. Without it the weather changes along the route.
 //   Add --quiet to a clip to leave the music out, and keep the sounds of the world.
-//   Add --solo with names from SOUNDS in sound.ts to hear only those: bun run capture --solo crowd --stand=-7.8,-22,-172 --to 12 --out crowd.wav
+//   Add --solo with names from SOUNDS in sound.ts to hear only those: bun run capture --solo city --stand=-7.8,-22,-172 --to 12 --out city.wav
 //                                            With --stand, Pim stands still there, looking along --yaw.
 //   Add --gloss with a name from look/glass.ts to try another shine on the solar sails.
 // Captures take turns on the graphics card by themselves, as queue.ts says. --speed, --slowest, --profile and a timed --place run alone.

@@ -402,7 +402,6 @@ export const washSteps: Place = {
     hall: { stand: [19, 20, -92], yaw: -0.52, pitch: -0.05, weather: "dusk" },
   },
   weather: "harvest",
-  washing: { tubs: [...HALL_TUBS, ...ROOM_TUBS] },
   shapes: { "wash-steps-fan": [...SAIL_SHAPES["solar-fan"], ...DECK_RAIL] },
   clears: new Box3(new Vector3(GARDEN.x0 - 0.1, GROUND - 4, GARDEN.z0 - 0.1), new Vector3(GARDEN.x1 + 0.1, 45, GARDEN.z1 + 0.1)),
   floors: [boxAt((WORKS.x0 + WORKS.x1) / 2, WORKS.top, (WORKS.z0 + WORKS.z1) / 2, WORKS.x1 - WORKS.x0, 16, WORKS.z1 - WORKS.z0)],
