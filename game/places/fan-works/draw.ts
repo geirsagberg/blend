@@ -3,6 +3,7 @@ import { AIR } from "../../look/air";
 import { THICK_LAYER, view } from "../../look/drift";
 import { paint, shared, texture } from "../../look/paint";
 import { SEA as WAVES } from "../../look/sea";
+import { HAZE, SKY } from "../../look/sky";
 import { load } from "../../world/models";
 import { seaShape } from "../../world/sea";
 import type { Drawing } from "../place";
@@ -18,10 +19,10 @@ const vec3 gold = vec3(1., .43, -.15);
 /** The yellow light sits in the mist behind the blades. */
 const vec3 SOURCE = vec3(21.5, -7., -11.);
 
-/** How much light gets past the turning blades to a point in front of them. */
-float beam(vec3 q) {
+/** How much light gets past the turning blades to a point in front of them. \`soft\` blurs their edges by that many more meters. */
+float beam(vec3 q, float soft) {
   vec2 at = mix(SOURCE.xy, q.xy, -SOURCE.z / (-SOURCE.z + max(0., q.z)));
-  float r = length(at), blur = .3 + max(0., q.z) * .13;
+  float r = length(at), blur = .3 + soft + max(0., q.z) * .13;
   float t = clamp((r - 3.75) / 25.95, 0., 1.);
   float a = atan(at.y, at.x) - angle - .36 * (t - .5);
   float off = (fract(a * .95493 + .5) - .5) * 1.0472 * r;
@@ -31,7 +32,7 @@ float beam(vec3 q) {
 /** Yellow light that arrives at a point. */
 float glowAt(vec3 q) {
   vec3 to = q - SOURCE;
-  return (q.z > 0. ? beam(q) : 1.) / (1. + dot(to, to) / 150.);
+  return (q.z > 0. ? beam(q, 0.) : 1.) / (1. + dot(to, to) / 150.);
 }
 `;
 
@@ -61,6 +62,8 @@ layout(location = 1) out vec4 data;
 uniform float polish, uFill;
 uniform vec3 tone, uAirLight; uniform vec4 uLampAt[${LAMPS.length}];
 uniform sampler2D paintMap, rustMap;
+/** The middle of the mouth, and how many meters from it the fan still gilds the sea. */
+const vec2 MOUTH = vec2(0., 34.); const float GILT = 170.;
 
 void main() {
   vec3 N = normalize(n) * (gl_FrontFacing ? 1. : -1.);
@@ -83,7 +86,7 @@ void main() {
   // Outside the duct lies the sea of the estuary. There this only adds the gold that the fan throws on it.
   float ours = inDuct(p.xz);
   #ifdef GILDED
-    if (ours == 1. || length(p.xz - vec2(0., 34.)) > 170.) discard;
+    if (ours == 1. || length(p.xz - MOUTH) > GILT) discard;
   #else
     if (ours <= turns(gl_FragCoord.xy)) discard;
   #endif
@@ -109,9 +112,12 @@ void main() {
     vec3 hit = p + R * ((-7. - p.z) / R.z);
     if (p.z < -7.) hit = p + R * 6.;
     float d = length((hit.xy - SOURCE.xy) * vec2(.8, .7));
-    float past = p.z > 0. ? beam(p + R * (-p.z / R.z)) : 1.;
-    float shown = exp(-d * d / mix(620., 170., inside)) * mix(1.9, smoothstep(-9., 6., p.x), inside) * past * step(length(hit.xy), 34.);
-    shine = mix(vec3(1., .37, -.12), gold, inside) * shown * mix(.05 + fresnel, .008 + 1.3 * fresnel, inside) * mix(10., 6., inside) * smoothstep(mix(.42, .45, inside) - .3 * blur, mix(.60, .64, inside) + .3 * blur, glint) * mix(1., smoothstep(9., 26., away), inside);
+    float past = p.z > 0. ? beam(p + R * (-p.z / R.z), .05 * (1. - inside) * distance(p, hit)) : 1.;
+    // Rough water scatters the light past the edge of the ring and away from the mouth, in fewer and fainter glints.
+    float off = length(hit.xy), kept = smoothstep(60., 16., off) * smoothstep(GILT, 60., length(p.xz - MOUTH));
+    kept = mix(kept * kept, step(off, 34.), inside); float few = .14 * (1. - kept);
+    float shown = exp(-d * d / mix(620., 170., inside)) * mix(1.9, smoothstep(-9., 6., p.x), inside) * past * kept;
+    shine = mix(vec3(1., .37, -.12), gold, inside) * shown * mix(.05 + fresnel, .008 + 1.3 * fresnel, inside) * mix(10., 6., inside) * smoothstep(mix(.42, .45, inside) - .3 * blur + few, mix(.60, .64, inside) + .3 * blur + few, glint) * mix(1., smoothstep(9., 26., away), inside);
   }
   #ifdef GILDED
     c = shine;
@@ -313,8 +319,8 @@ out vec3 vAt; out float vDeep;
 void main() { vec4 w = modelMatrix * vec4(position, 1.); vAt = w.xyz; vec4 v = viewMatrix * w; vDeep = -v.z; gl_Position = projectionMatrix * v; }`;
 const MIST = /* glsl */ `
 precision highp float; in vec3 vAt; in float vDeep; layout(location = 0) out vec4 c; layout(location = 1) out vec4 outShade;
-uniform highp sampler2D uDepth; uniform sampler2D uData; uniform vec2 uPixel; uniform vec3 uEye, uAirLight;
-${AIR}
+uniform highp sampler2D uDepth; uniform sampler2D uData; uniform vec2 uPixel; uniform vec3 uEye, uAirLight; uniform float uIndoors;
+${AIR}${SKY}${HAZE}
 ${CHAMBER}
 const float R = 31.4, FAR_ = -44., NEAR_ = 40.;
 /** Whether the eye is out in the harbor, from 0 to 1. */
@@ -361,9 +367,9 @@ void main() {
   float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));
   // Steps of about two meters, and never more than thirty.
   int steps = clamp(int((t1 - t0) / 1.9), 6, 30);
-  float step_ = (t1 - t0) / float(steps), clear_ = 1.; vec3 light = vec3(0.);
+  float step_ = (t1 - t0) / float(steps), clear_ = 1., reach = 0.; vec3 light = vec3(0.);
   for (int i = 0; i < steps; i++) {
-    vec3 q = eye + dir * (t0 + (float(i) + jitter) * step_);
+    float t = t0 + (float(i) + jitter) * step_; vec3 q = eye + dir * t;
     float spray, smoke, d = body(q, spray, smoke);
     if (d + spray + smoke < .0004) continue;
     d += .020 * outside * smoothstep(3., -6., q.z); spray *= 1. + 1.6 * outside;
@@ -381,13 +387,17 @@ void main() {
     vec3 white = gold * glow * .5 + vec3(.055, .050, .042) + uAirLight * .55 * smoothstep(0., 30., q.z);
     float total = d + spray + smoke, through = exp(-total * step_);
     light += clear_ * (1. - through) * (lit * d + white * spray + (mix(vec3(.32, .13, .02), gold * .06, outside) * glow + mix(vec3(.050, .034, .020), vec3(.036, .032, .029), outside)) * smoke) / total;
+    reach += clear_ * (1. - through) * t;
     clear_ *= through;
     if (clear_ < .02) break;
   }
   light *= mix(vec3(1.), vec3(1.1, .86, light.b < 0. ? 1.5 : .85), outside);
   // Bright yellow stays yellow instead of bleaching.
   light /= 1. + .6 * max(0., light.r - .9);
-  c = vec4(light, 1. - clear_);
+  // The haze on the way to it covers it like the rest of the city.
+  float much = 1. - clear_, dist = reach / max(much, 1e-4), y = uEye.y + ray.y * dist;
+  light = mix(light, hazeAt(ray, y, uEye.y) * (1. - .9 * uIndoors) * much, hazed(dist, y, uEye.y));
+  c = vec4(light, much);
 }`;
 
 export async function drawFanWorks(): Promise<Drawing> {
@@ -451,8 +461,8 @@ export async function drawFanWorks(): Promise<Drawing> {
     new THREE.ShaderMaterial({
       glslVersion: THREE.GLSL3, vertexShader: MIST_VERTEX, fragmentShader: MIST, uniforms: { ...shared, ...view, ...chamber },
       side: THREE.BackSide, depthTest: false, depthWrite: false, transparent: true,
-      // The picture of the steam holds how clear the air is, not how thick.
-      blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
+      // The picture of the steam holds how clear the air is, not how thick. The mist lies behind that steam.
+      blending: THREE.CustomBlending, blendSrc: THREE.DstAlphaFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
     }),
   );
   mist.layers.set(THICK_LAYER);

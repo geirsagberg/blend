@@ -14,6 +14,12 @@ export const view = {
   uAirLight: { value: new THREE.Vector3() },
   /** How fast the eye moves. */
   uFlow: { value: new THREE.Vector3() },
+  /** The sky and the haze of the weather, as `SKY` reads them. */
+  uVeil: { value: new THREE.Vector4(1, 1, 1, 0) }, uVeiled: { value: 0 },
+  uSky: { value: null as THREE.Texture | null }, uSkyShape: { value: new THREE.Vector2() }, uSkyColor: { value: new THREE.Vector3() },
+  uSkyNext: { value: null as THREE.Texture | null }, uSkyShapeNext: { value: new THREE.Vector2() }, uSkyColorNext: { value: new THREE.Vector3() },
+  /** How far the eye is inside a building or a tunnel, from 0 to 1. */
+  uIndoors: { value: 0 },
 };
 /** The layer for falling rain. It is drawn after the motion blur, because drops do not move with what stands behind them. */
 export const RAIN_LAYER = 2;
