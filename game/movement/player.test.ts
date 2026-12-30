@@ -408,6 +408,21 @@ test("Pim can swing from the underside of the railway", () => {
   expect(p.position.y).toBeGreaterThan(STREET);
 });
 
+test("Pom catches the curved truss by the baths, both from a fall beside it and from a jump on the street below, and Pim swings", () => {
+  const fall = airborne(92.6, -6.5, -331.3, new Vector3(9.6, -0.4, 4.3));
+  const jump = airborne(99.68, STREET + 0.1, -324.84, new Vector3(0, FEEL.jump, 0));
+  for (const [p, input] of [[fall, { yaw: -8.62, pitch: 1.01 }], [jump, { yaw: -8.971, pitch: 1.428 }]] as const) {
+    play(p, 0.1, press({ ...input, hook: true }));
+    const { x, y, z } = p.rope!.point;
+    expect([x > 91 && x < 113, y > 9 && y < 11, z > -334 && z < -314]).toEqual([true, true, true]);
+    let fastest = 0;
+    play(p, 1.5, press({ ...input, move: forward, hook: true }), () => ((fastest = Math.max(fastest, pace(p))), false));
+    expect(p.rope).not.toBeNull();
+    expect(p.grounded).toBe(false);
+    expect(fastest).toBeGreaterThan(FEEL.runSpeed);
+  }
+});
+
 test("Pom runs along the orchard line both ways, faster than any swing, and lets go over firm ground", () => {
   const { ride } = orchardLine;
   for (const [along, yaw] of [[30, 0], [ride.length - 30, Math.PI]]) {

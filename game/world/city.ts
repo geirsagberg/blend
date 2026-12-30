@@ -539,12 +539,15 @@ function layOut() {
       }));
     }
 
-    // Pom can hold on under both sides of the line, from pier to pier. Under an arch the holds follow the rib.
-    for (let i = (5 - track[0].slot % 5) % 5; i + 5 <= track.length; i += 5)
-      if (!laid.slice(i, i + 5).some(Boolean)) for (const side of [-1, 1])
+    // Pom can hold on under both sides of the line, from pier to pier, and on to where the rails end. Under an arch the holds follow the rib.
+    for (let i = -(track[0].slot % 5); i < track.length; i += 5)
+      if (!laid.slice(Math.max(0, i), i + 5).some(Boolean)) for (const side of [-1, 1])
         hold(...Array.from({ length: 11 }, (_, k) => {
-          const { at, next, turnout } = track[i + Math.min(4, Math.floor(k * 0.4 + 0.5))];
-          const along = k * 2.4 + 3 - 6 * Math.min(4, Math.floor(k * 0.4 + 0.5));
+          const bay = Math.min(4, Math.floor(k * 0.4 + 0.5));
+          const along = k * 2.4 + 3 - 6 * bay;
+          const piece = track[i + bay];
+          if (!piece || along > piece.at.distanceTo(piece.next)) return [];
+          const { at, next, turnout } = piece;
           if (turnout && !arched.has(i)) {
             const s = turnout.s + SWITCHES[turnout.end].way * along;
             if (s >= 0 && s <= TURNOUT) return beside(turnout.end, Number(side < 0 && s < TURNOUTS[turnout.end].split), s, side * 1.1, -1.95);
@@ -553,7 +556,7 @@ function layOut() {
           const point = at.clone().addScaledVector(way, along);
           point.y -= arched.has(i) ? 3.55 + 7.6 * ((k * 2.4 - 12) / 14.4) ** 2 : 1.95;
           return point.add(new Vector3(-way.z, 0, way.x).setLength(side * (arched.has(i) ? 1.25 : 1.1)));
-        }));
+        }).flat());
   };
   layRails(track);
   branchBays.forEach(layRails);
@@ -812,7 +815,7 @@ function layOut() {
 
 /** One bed under both lines where they part: long timbers under all four rails, a girder along each outer side, and beams across.
  * Where the two are far enough apart, each gets its own sleepers and an inner girder. */
-function layTurnouts({ place, solid }: Tools) {
+function layTurnouts({ place, solid, hold }: Tools) {
   SWITCHES.forEach((_, end) => {
     const { toe, frog, split } = TURNOUTS[end];
     const { way } = SWITCHES[end];
@@ -826,6 +829,8 @@ function layTurnouts({ place, solid }: Tools) {
     girder(1, -1, 0);
     girder(0, -1, split);
     girder(1, 1, split);
+    // The main line's holds follow the outer girders. From the split on, the branch has a bed of its own to hold.
+    for (const side of [-1, 1]) hold(...[split, TURNOUT].map((s) => beside(end, 1, s, side * 1.1, -1.95)));
     for (let s = 0.3; s < TURNOUT; s += 0.65) {
       const gap = s < split ? Math.max(0, apart(end, s)) : 0;
       across("rail-timber", beside(end, 0, s, -gap - 1.25, -0.25), beside(end, 0, s, 1.25, -0.25));
