@@ -1,0 +1,39 @@
+#!/usr/bin/env bun
+// Labels a commit made in a T3 Code thread with the thread's model and reasoning level, kept from the effort number the agent wrote.
+import { Database } from "bun:sqlite";
+import { homedir } from "node:os";
+
+const thread = process.env.T3CODE_THREAD_ID;
+if (!thread) process.exit(0);
+const file = process.argv[2];
+
+type Selection = { model: string; options?: { id: string; value: unknown }[] };
+let selection: Selection | undefined;
+try {
+  const db = new Database(`${homedir()}/.t3/userdata/statev2.sqlite`, { readonly: true });
+  const row = db.query("select json_extract(payload_json, '$.modelSelection') as s from orchestration_v2_projection_threads where thread_id = ?1 or thread_id like '%' || ?1 limit 1").get(thread) as { s: string } | null;
+  selection = row?.s ? JSON.parse(row.s) : undefined;
+} catch {}
+if (!selection?.model) process.exit(0);
+
+const level = selection.options?.find(({ id }) => id === "effort" || id === "reasoningEffort")?.value;
+const words = (s: string) => s.replace(/^\w/, (c) => c.toUpperCase());
+const name = (id: string) => {
+  const claude = id.match(/^claude-([a-z]+)-(\d+)-(\d+)/);
+  if (claude) return `${words(claude[1])} ${claude[2]}.${claude[3]}`;
+  const gpt = id.match(/^gpt-([\d.]+)-([a-z]+)/);
+  if (gpt) return `${words(gpt[2])} ${gpt[1]}`;
+  return id;
+};
+
+const text = await Bun.file(file).text();
+const lines = text.split("\n");
+const at = lines.findIndex((line) => /^Model:/.test(line));
+const number = at >= 0 ? lines[at].match(/effort (\d+)/)?.[1] : undefined;
+const label = `Model: ${[name(selection.model), level, number && `effort ${number}`].filter(Boolean).join(", ")}`;
+if (at >= 0) lines[at] = label;
+else {
+  while (lines.length && lines.at(-1) === "") lines.pop();
+  lines.push("", label, "");
+}
+await Bun.write(file, lines.join("\n"));

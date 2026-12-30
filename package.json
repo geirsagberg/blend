@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "prepare": "git config core.hooksPath .githooks",
     "models": "uv run models/build.py",
     "visibility": "bun models/visibility/run.ts",
     "textures": "uv run textures/pack.py",
