@@ -124,7 +124,7 @@ export const fanWorks: Place = {
   name: "fan-works",
   area,
   weather: "dusk",
-  mood: { sky: [0.22, 0.32, 0.56], bounce: 0.7, drama: 1.35, haze: 0.8, lamps: 1, exposure: 1 },
+  mood: { sky: 0.45, air: [0.49, 0.71, 1.24], bounce: 0.7, haze: 0.8, lamps: 1, exposure: 1 },
   edge: 7,
   ground,
   // The cliff stands steeper than the land of the hills knows. Near the edge of the place it sinks under water, and the hills take over.

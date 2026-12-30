@@ -72,7 +72,7 @@ void main() {
   } else if (abs(uEye.y - STEAM) > BAND) t1 = 0.;
   vec3 light = vec3(0.); float clear_ = 1.;
   if (t1 > t0) {
-    vec3 haze = hazeColor(dir), above = sky(vec3(0., 1., 0.), 7.);
+    vec3 haze = hazeColor(dir), above = sky(vec3(0., 1., 0.), 7.) * uAirTint;
     float phase = .5 + .7 * pow(max(0., dot(dir, uSun)), 4.);
     const int STEPS = 24;
     float before = t0;
@@ -234,7 +234,6 @@ void main() {
   c = vec4(col, 1.);
 }`;
 
-const tint = new THREE.Vector3();
 const spot = new THREE.Vector3();
 const UP = new THREE.Vector3(0, 1, 0);
 /** How closed-in the eye is from above, from 0 to 1. A bridge overhead does not make a room, and nor does a deck far above the street. */
@@ -342,7 +341,6 @@ export class Painter {
       uAhead: value(new THREE.Vector3()),
       uPrevious: value(new THREE.Matrix4()), uCarried: value(this.carried), uShutter: value(0.5),
       toneMappingExposure: value(1),
-      uTint: value(new THREE.Vector3()),
     };
     this.uniforms = u;
     for (const { sky } of Object.values(WEATHERS)) texture(`sky-${sky}`, false);
@@ -492,14 +490,13 @@ export class Painter {
     const hang = (weather: Weather, picture: THREE.IUniform, shape: THREE.IUniform, color: THREE.IUniform) => {
       const { sky, drama, skyColor, skyPower } = weather;
       picture.value = texture(`sky-${sky}`, false);
-      shape.value.set(skyTurn(weather), drama * (mood?.drama ?? 1));
-      color.value.fromArray(skyColor).multiplyScalar(skyPower);
-      if (mood) color.value.multiply(tint.fromArray(mood.sky));
+      shape.value.set(skyTurn(weather), drama);
+      color.value.fromArray(skyColor).multiplyScalar(skyPower * (mood?.sky ?? 1));
     };
     hang(WEATHERS[from], u.uSky, u.uSkyShape, u.uSkyColor);
     hang(WEATHERS[to], u.uSkyNext, u.uSkyShapeNext, u.uSkyColorNext);
-    u.uTint.value.lerpVectors(u.uSkyColor.value, u.uSkyColorNext.value, blend).multiplyScalar(1.5);
-    u.uAirLight.value.copy(u.uTint.value).multiplyScalar(0.6);
+    u.uAirTint.value.fromArray(mood?.air ?? [1, 1, 1]);
+    u.uAirLight.value.lerpVectors(u.uSkyColor.value, u.uSkyColorNext.value, blend).multiply(u.uAirTint.value).multiplyScalar(0.9);
     this.scene.environment = this.ensureEnvironment(from);
     this.scene.environmentIntensity = mood?.bounce ?? 1;
     shared.uNextLight.value = this.ensureEnvironment(to);

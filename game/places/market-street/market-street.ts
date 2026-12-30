@@ -306,7 +306,7 @@ export const marketStreet: Place = {
     wide: { stand: [-8.6, -16, -193], yaw: -3.06, pitch: -0.16, weather: "storm", at: 3.35 },
     eye: { stand: [-7.8, STREET, -172], yaw: -3.03, pitch: 0.08, weather: "storm", at: 3.63 },
   },
-  mood: { sky: [0.17, 0.26, 0.29], bounce: 1.35, drama: 0.6, haze: 5, lamps: 0.85, exposure: 1.3 },
+  mood: { sky: 0.4, air: [0.43, 0.65, 0.73], bounce: 1.35, haze: 5, lamps: 0.85, exposure: 1.3 },
   route,
   shapes,
   shadowless: ["market-street-clutter-crates-food", "market-street-clutter-crates-steam", "market-street-barrels"],

@@ -20,7 +20,7 @@ Add one line each to `PLACES`, `DRAWINGS` and `TOURS`. Taking out those lines br
 
 `layOut` gets the same `Tools` as the rest of the city: `build` for solid boxes, `trim` for boxes that only dress, `put` for models, `hold` for what Pom can catch, `light`, `mark`, `gather` and more in [`city.ts`](../world/city.ts).
 
-A `mood` changes the sky, haze and lamps down in a place. A place on the main route gives its solid parts as `route`, so that Pim survives a hard landing on them, and says with `carries` where it holds up the railway itself, or with `laysRails` where it also lays the rails. A view with `at` shows the trains at that second.
+A `mood` dims the sky and changes the haze and lamps down in a place. A place on the main route gives its solid parts as `route`, so that Pim survives a hard landing on them, and says with `carries` where it holds up the railway itself, or with `laysRails` where it also lays the rails. A view with `at` shows the trains at that second.
 
 ## Starting a new place
 
