@@ -194,6 +194,17 @@ void main() {
   c = vec4(col, 0.);
 }`;
 
+/** Half size: the world as far as it is drawn, with its sky and haze, and how many meters ahead each spot is. Water that is drawn last bends it. */
+const BEHIND = /* glsl */ `
+precision highp float; in vec2 vUv; out vec4 c; uniform sampler2D uColor;
+${AIR}${SKY}${HAZE}${VIEW}
+void main() {
+  float thing = texture(uData, vUv).w; vec3 dir = look(vUv);
+  if (thing < .5) { c = vec4(sky(dir, 0.), FAR); return; }
+  float ahead = metres(vUv), dist = ahead / max(.05, dot(dir, uAhead)), y = uEye.y + dir.y * dist;
+  c = vec4(mix(texture(uColor, vUv).rgb, hazeAt(dir, y, uEye.y), hazed(dist, y, uEye.y)), ahead);
+}`;
+
 /** Camera motion blur. Pim's arms and the line move with the camera, so they stay sharp and never smear into the world. */
 const MOTION = /* glsl */ `
 precision highp float; in vec2 vUv; out vec4 c;
@@ -267,13 +278,14 @@ export class Painter {
   private flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private world: THREE.WebGLRenderTarget;
   private half: THREE.WebGLRenderTarget;
+  private behind: THREE.WebGLRenderTarget;
   private targets: THREE.WebGLRenderTarget[];
   /** The developed picture, before its edges are smoothed. */
   private developed: THREE.WebGLRenderTarget;
   private sun = new SunLight(0xffffff, 1);
   private bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.12, 0.5, 1.6);
   private rain: ReturnType<typeof createRain>;
-  private passes: { steam: THREE.ShaderMaterial; compose: THREE.ShaderMaterial; motion: THREE.ShaderMaterial; develop: THREE.ShaderMaterial; smooth: THREE.ShaderMaterial };
+  private passes: { behind: THREE.ShaderMaterial; steam: THREE.ShaderMaterial; compose: THREE.ShaderMaterial; motion: THREE.ShaderMaterial; develop: THREE.ShaderMaterial; smooth: THREE.ShaderMaterial };
   private uniforms: Record<string, THREE.IUniform>;
   private environments = new Map<WeatherName, THREE.Texture>();
   private pmrem: THREE.PMREMGenerator | null = null;
@@ -315,6 +327,7 @@ export class Painter {
     this.world = target({ count: 2, depthBuffer: true, depthTexture: new THREE.DepthTexture(1, 1, THREE.FloatType) });
     this.world.textures[1].minFilter = this.world.textures[1].magFilter = THREE.NearestFilter;
     this.half = target({ count: 2 });
+    this.behind = target();
     this.targets = [target(), target()];
     this.developed = target({ type: THREE.UnsignedByteType });
 
@@ -335,10 +348,11 @@ export class Painter {
     const value = <T>(v: T) => ({ value: v });
     view.uDepth.value = this.world.depthTexture;
     view.uData.value = this.world.textures[1];
+    view.uBehind.value = this.behind.texture;
     const u: Record<string, THREE.IUniform> = {
       ...shared, ...view,
       uDisc: value(0), uMist: value(0),
-      uRay: value(new THREE.Matrix4()), uView: value(new THREE.Matrix4()),
+      uRay: value(new THREE.Matrix4()),
       uAhead: value(new THREE.Vector3()),
       uPrevious: value(new THREE.Matrix4()), uCarried: value(this.carried), uShutter: value(0.5),
       toneMappingExposure: value(1),
@@ -347,6 +361,7 @@ export class Painter {
     for (const { sky } of Object.values(WEATHERS)) texture(`sky-${sky}`, false);
     const [first, second] = this.targets;
     this.passes = {
+      behind: pass(BEHIND, { ...u, uColor: value(this.world.textures[0]) }),
       steam: pass(STEAM_AND_SHADE, u),
       compose: pass(COMPOSE, { ...u, uColor: value(this.world.textures[0]), uSteamed: value(this.half.textures[0]), uShade: value(this.half.textures[1]) }),
       motion: pass(MOTION, { ...u, uColor: value(first.texture) }),
@@ -354,6 +369,11 @@ export class Painter {
       smooth: new THREE.ShaderMaterial({ ...FXAAShader, uniforms: { tDiffuse: value(this.developed.texture), resolution: u.uPixel }, depthTest: false, depthWrite: false, toneMapped: false }),
     };
     this.passes.develop.toneMapped = false;
+
+    scene.traverse((node) => {
+      const seesBehind = node.userData.seesBehind as (() => boolean) | undefined;
+      if (seesBehind) node.onBeforeRender = () => { if (this.warming || seesBehind()) this.copyBehind(); };
+    });
 
     this.rain = createRain(u);
     air.add(...this.rain.meshes);
@@ -532,6 +552,7 @@ export class Painter {
     this.renderer.setSize(width, height, false);
     this.world.setSize(width, height);
     this.half.setSize(width >> 1, height >> 1);
+    this.behind.setSize(width >> 1, height >> 1);
     for (const target of [...this.targets, this.developed]) target.setSize(width, height);
     this.bloom.setSize(width, height);
     this.uniforms.uPixel.value.set(1 / width, 1 / height);
@@ -614,6 +635,9 @@ export class Painter {
     // The shadow map takes a fifth of a frame. In every other frame the old one will do, since it holds where it was made.
     renderer.shadowMap.needsUpdate = this.shaded = !this.shaded;
     shared.uArmsLens.value.copy(armsEye.projectionMatrix);
+    const viewProjection = eye.projectionMatrix.clone().multiply(eye.matrixWorldInverse);
+    u.uRay.value.copy(viewProjection).invert();
+    u.uView.value.copy(viewProjection);
     if (costs.pass("world")) {
       for (const root of this.moving) root.updateMatrixWorld(true);
       this.foliage ??= this.gatherFoliage();
@@ -635,9 +659,6 @@ export class Painter {
       eye.layers.mask = worldMask;
     }
 
-    const viewProjection = eye.projectionMatrix.clone().multiply(eye.matrixWorldInverse);
-    u.uRay.value.copy(viewProjection).invert();
-    u.uView.value.copy(viewProjection);
     u.uPrevious.value.copy(this.previous ?? viewProjection);
     // The shutter stays open for the same time at any frame rate.
     u.uShutter.value = Math.min(1, 0.0085 / Math.max(elapsed, 0.001));
@@ -770,6 +791,13 @@ export class Painter {
       passes,
       heaviest: [...heaviest].map(([name, sum]) => ({ name, ...sum })).sort((a, b) => b.triangles - a.triangles).slice(0, 20),
     };
+  }
+
+  /** Interrupts the drawing of the world. A graphics card that works in tiles puts the world aside for it, so it is only for water that is looked up through. */
+  private copyBehind() {
+    if (this.costs.pass("behind")) this.draw(this.passes.behind, this.behind);
+    this.costs.pass("world");
+    this.renderer.setRenderTarget(this.world);
   }
 
   private draw(material: THREE.ShaderMaterial, target: THREE.WebGLRenderTarget | null) {

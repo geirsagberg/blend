@@ -3,7 +3,7 @@ import * as THREE from "three";
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { paint, posedDepth } from "../look/paint";
 import { loadModel, SHADOW_LAYER } from "./models";
-import { underwater } from "../places/baths/draw";
+import { AFTER_WATER, underwater } from "../places/baths/draw";
 import { NAMED, PEOPLE, SWIMMERS, along, people } from "./people";
 import { matrixAt } from "./place";
 
@@ -134,6 +134,7 @@ async function castOf(name: string, most: number, common: Moves) {
   if (SWIMMERS.includes(name)) {
     const below = underwater(`person-${name}`, table);
     for (const detail of ["near", "mid", "far"] as const) cast[detail].push(draw(level(detail), below));
+    for (const { mesh } of [...cast.near, ...cast.mid, ...cast.far]) mesh.renderOrder = AFTER_WATER;
     // The water hides their shadows.
     cast.shadow = [];
   }
