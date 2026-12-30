@@ -1,6 +1,6 @@
 # Open work
 
-What is in progress and what comes next. Check Git and the running threads before you trust it. Replace lines when they change, and remove what is done. Each item keeps its number, so Geir can name it; a new item takes the next number, which is 55.
+What is in progress and what comes next. Check Git and the running threads before you trust it. Replace lines when they change, and remove what is done. Each item keeps its number, so Geir can name it; a new item takes the next number, which is 58.
 
 ## In progress
 
@@ -18,6 +18,9 @@ Prioritized:
 
 Not prioritized:
 
+- #55 **Floating rock and mismatched ground on the hillside above the harbor** (reports `2026-12-30-15-22-23` and `2026-12-30-15-22-40`, storm, near (209, 16, −510)). Geir: "some mismatched geometry and a floating rock and grass", "another geometry mismatch". The first looks down at the harbor: rocks and grass at the slope's edge stand loose above the ground. The second looks along the slope: a patch of ground meets the grass at a hard straight seam, and a ledge juts out where the slope bends.
+- #56 **The station tunnel's vault pokes through its arch** (report `2026-12-30-16-00-38`, station, clear, near (171, 12, −424)). Geir: "geometry pokes out". Above a train in the tunnel, the brick vault cuts through the stone arch ring beside it.
+- #57 **Market stalls are too square** (report `2026-12-30-16-03-30`, market-street, storm). Geir: "market stalls are too square, the roof doesn't fit. The entire stall could be reworked in AAA quality. And placeholder storekeepers could be replaced with actual characters." The picture shows a box stall whose sloped awning overhangs its frame, with a blocky storekeeper behind the counter.
 - #48 **Swing from large trees** (report `2026-12-30-15-24-27`, hillside, clear). Geir: "support swinging from large trees. This could also make it easier to get around in the hillsides where there are no other things to grab from".
 - #47 **Close trees aren't really beautiful** (Geir, 30 December 2026): "The trees are also not really beautiful when looked at closely. The trees and hillsides are peripheral to the main city it is true. But I still think it would be useful to do some research into creating exceptionally beautiful trees close up." Research how to make exceptionally beautiful trees close up. Noted, not started.
 - #11 **Pim casts no shadow on the ground.** A full body would be nice to have. Meanwhile, a few rough shapes of Pim's body that only cast into the sun's shadow would give a rough shadow that points the right way.
