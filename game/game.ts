@@ -85,6 +85,7 @@ export async function createGame(canvas: HTMLCanvasElement, keep?: WeatherName, 
     return (deferredPromise ??= (async () => {
       startDeferredPreload();
       await city.loadDeferred((group) => painter.addFoliage(group));
+      await painter.compile(eye, [city.people]);
       releasePreload();
     })());
   };

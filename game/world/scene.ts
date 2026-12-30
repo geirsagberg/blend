@@ -158,7 +158,7 @@ export async function buildWorld(load: Loading) {
     if (place.air) air.add(place.air);
   }
 
-  // Close-up hill plants (< 41 m), hillside ground cover (< 17 m), and far named people (> 280 m) are invisible from the start and stream in after the first frame.
+  // Close-up hill plants (< 41 m), hillside ground cover (< 17 m), and far people (> 260 m) are invisible from the start and stream in after the first frame.
   let updatePlants: ((camera: THREE.Camera) => void) | null = null;
   let deferredStarted: Promise<void> | null = null;
   const loadDeferred = (onPlantsReady?: (group: THREE.Group) => void) => {
@@ -190,6 +190,7 @@ export async function buildWorld(load: Loading) {
     scenery,
     suit,
     loadDeferred,
+    people: people.group,
     /** Shows every version of the city, one after the other. */
     *versions() {
       for (const away of REACHES) yield still.update(away);

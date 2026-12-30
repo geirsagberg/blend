@@ -143,12 +143,12 @@ class Cast:
             self.turn[f"{side}_Thumb{i + 1}"] = Quaternion(point.normalized(), math.radians(thumb * (1 if side == "R" else -1))) @ turn_hand
         self.settle()
 
-    def act(self, pose):
-        """Records the pose of every frame as the clip `stand`."""
+    def act(self, pose, clip="stand"):
+        """Records the pose of every frame as a clip. The last frame is where the first one starts again."""
         rig, inverse = self.rig, turn_of(self.world).inverted()
-        rig.animation_data_create().action = bpy.data.actions.new("stand")
+        rig.animation_data_create().action = bpy.data.actions.new(clip)
         local = {b.name: b.matrix_local.to_quaternion() for b in self.bones}
-        for number, (turns, hips) in enumerate([*self.frames, self.frames[0]]):
+        for number, (turns, hips) in enumerate(self.frames):
             self.turn = {name: turn.copy() for name, turn in turns.items()}
             self.hips = hips * self.rest["Hip"].z
             self.settle()
@@ -410,7 +410,8 @@ if __name__ == "__main__":
         bpy.ops.wm.read_factory_settings(use_empty=True)
         bpy.context.scene.render.fps = FPS
         pose, gear = CAST[name]
-        person = Cast(name, relaxed())
+        frames = relaxed()
+        person = Cast(name, [*frames, frames[0]])
         person.act(pose)
         gear(person)
         person.save()

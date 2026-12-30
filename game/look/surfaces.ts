@@ -286,7 +286,7 @@ export const COMMON: Record<string, Surface> = {
   polished: { map: "paint", tile: 0.4, color: "#a8a49b", rough: 0.4, metal: 0.55, rust: 0.12 },
   crystal: { color: "#b9ccd6", rough: 0.05, metal: 0.35, glow: 0.12 },
   bellflower: { color: "#e8d3a4", rough: 0.3, glow: 1.5 },
-  ...Object.fromEntries(["walker", "keeper", "stoker", "striker", "bather", "docker", "ama", "halibut", "oma"].map((who) => [`person-${who}`, { map: `person-${who}`, color: "#ffffff", kind: "baked" as const }])),
+  ...Object.fromEntries(["walker", "keeper", "stoker", "striker", "bather", "docker", "ama", "halibut", "oma", "boilerman", "driver", "rigger"].map((who) => [`person-${who}`, { map: `person-${who}`, color: "#ffffff", kind: "baked" as const }])),
 };
 
 export const SURFACES: Record<string, Surface> = Object.assign({}, COMMON, ...PLACES.map(({ surfaces }) => surfaces));

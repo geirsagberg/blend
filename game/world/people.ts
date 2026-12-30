@@ -9,7 +9,9 @@ const STEAM = ["docker", "stoker", "walker", "bather"];
 
 /** Those with a name. Each has a pose of their own and things to carry, from `models/cast.py`. */
 export const NAMED = ["ama", "halibut", "oma"];
-export const PEOPLE = [...new Set([...SOLAR, ...STEAM, ...NAMED])];
+/** Those in the pool of the baths. Their strokes come from `models/swim.py`, where height 0 is the surface of the water. */
+export const SWIMMERS = ["boilerman", "driver", "rigger"];
+export const PEOPLE = [...new Set([...SOLAR, ...STEAM, ...NAMED, ...SWIMMERS])];
 
 /** Up one side of a line and down the other, `wide` meters apart. */
 export type Round = { from: Vector3; to: Vector3; wide: number };
@@ -20,7 +22,7 @@ export type Person = {
   scale: number;
   /** Shifts the clip, so that no two move in step. */
   beat: number;
-  move: "walk" | "run" | "standing_relax" | "fold_arms" | "stand";
+  move: "walk" | "run" | "standing_relax" | "fold_arms" | "stand" | "crawl" | "breaststroke" | "hold";
   round?: Round;
 };
 
@@ -66,6 +68,7 @@ function invite() {
   }
   for (const round of city.rounds) add({ who: pick(wardrobe(round.from.y)), at: round.from, move: "walk", round });
   for (const { who, at, turn } of city.known) people.push({ who, at, turn, scale: 1, beat: 0, move: NAMED.includes(who) ? "stand" : "fold_arms" });
+  for (const swimmer of city.swimmers) people.push({ scale: 1, ...swimmer });
   return people;
 }
 export const people = invite();

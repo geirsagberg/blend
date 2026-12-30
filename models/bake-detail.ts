@@ -61,8 +61,8 @@ export async function bakeModels(folder = modelFolder, gzipDetail = true) {
   return baked;
 }
 
-/** Models invisible from the start: close-up hill plants (< 41 m), hillside ground cover (< 17 m), and far named people (> 280 m, culled > 110 m). */
-const DEFERRED_MODEL = /^(hill-(oak|wood|blossom|scrub|pine|cypress).*?-near|undergrowth|shale|rosette|turf|(person|cast)-(oma|ama|halibut))$/;
+/** Models invisible from the start: close-up hill plants (< 41 m), hillside ground cover (< 17 m), and far named people and swimmers (> 260 m, culled > 110 m). */
+const DEFERRED_MODEL = /^(hill-(oak|wood|blossom|scrub|pine|cypress).*?-near|undergrowth|shale|rosette|turf|(person|cast)-(oma|ama|halibut)|person-(boilerman|driver|rigger))$/;
 
 function packBuffer(list: { name: string; bytes: Uint8Array }[]) {
   const manifest = list.map((item) => [item.name, item.bytes.length]);
