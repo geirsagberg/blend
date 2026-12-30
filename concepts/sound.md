@@ -29,6 +29,7 @@ A place says where its sounds come from in `shore` and `washing` of its [`Place`
 ## Listening
 
 - `bun run capture --tour <name> --quiet --from 5 --to 12 --out clip.mp4` films with the sounds of the city and no music.
+- `bun run capture --solo crowd --stand=-7.8,-22,-172 --to 12 --out crowd.wav` records one sound alone, with Pim standing still at the spot. The names are `SOUNDS` in `sound.ts`.
 - Look for sharp sounds: a sudden peak above 1 kHz that stands far over the sound around it. Listen also to what happens when a sound repeats, and when Pim passes its source quickly.
 - Astra can hear a clip that is attached to its thread. A path to the file isn't enough.
 - Start every sound from silence, with an `attack`, or it clicks.

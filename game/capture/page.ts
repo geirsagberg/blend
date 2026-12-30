@@ -6,7 +6,7 @@ import { WEATHERS, type WeatherName, rainIn, seaIn, weatherFrom } from "../look/
 import { hover, lift } from "../free-float";
 import { forecast } from "../movement/forecast";
 import { type Input, type Player, createPlayer, step } from "../movement/player";
-import { soundtrack } from "../sound/sound";
+import { SOUNDS, type SoundName, soundtrack } from "../sound/sound";
 import { Vector3 } from "three";
 import { LAND } from "../world/hills";
 import { landAt } from "../world/land";
@@ -173,9 +173,14 @@ async function start() {
       });
       await send("/still", await sheet.convertToBlob({ type: "image/png" }));
     },
-    async sound(begin: number, end: number) {
-      const player = createPlayer(from, weatherFrom(location.search));
-      const bot = createBot();
+    /** With `stand`, Pim stands still there and looks the way `look` says. */
+    async sound({ begin, end, stand, look }: { begin: number; end: number; stand?: number[]; look?: { yaw: number; pitch: number } }) {
+      const player = createPlayer(stand ? new Vector3(...stand) : from, weatherFrom(location.search));
+      const still = (): Input => ({ move: { x: 0, y: 0 }, yaw: 0, pitch: 0, jump: false, hook: false, ...look });
+      const bot = stand ? still : createBot();
+      const solo = asked.get("solo")?.split(",") as SoundName[] | undefined;
+      const unknown = solo?.filter((name) => !SOUNDS.includes(name));
+      if (unknown?.length) throw new Error(`No sound is called ${unknown.join(", ")}. The sounds are ${SOUNDS.join(", ")}.`);
       let floating = !!flight;
       const wav = await soundtrack(begin, end, (update, until) => {
         while (player.time < until) {
@@ -187,7 +192,7 @@ async function start() {
           const weather = forecast(player.sky);
           update(player, player.events, player.time, rainIn(weather), seaIn(weather));
         }
-      }, !asked.has("quiet"));
+      }, !asked.has("quiet"), solo);
       await send("/sound", wav);
     },
     /** The views that take longest: from spots along the route and the tours and on the roofs between them, all the way around, with the wide lens of a fast run. */

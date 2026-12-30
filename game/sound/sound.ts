@@ -26,9 +26,15 @@ const tubs = PLACES.flatMap(({ washing }) => washing?.tubs ?? []);
 /** The mouths of the chimneys that hold the lids up. */
 const mouths = floats.flatMap(({ kind, at }) => (kind === "lid" ? [at.clone().setY(at.y - GAP)] : []));
 const market = solids.filter((s) => s.surface === "stall").map((s) => s.center);
+/** The sounds that can be heard alone, to judge one at a time. */
+export const SOUNDS = ["moves", "music", "wind", "shore", "falls", "taps", "city", "crowd", "train", "steam", "rain", "whirr", "hum", "bore"] as const;
+export type SoundName = (typeof SOUNDS)[number];
 
-export function createSound<C extends Context>(context: C, recording: AudioBuffer) {
+export function createSound<C extends Context>(context: C, recording: AudioBuffer, solo?: SoundName[]) {
   const synth = new Synth(context);
+  /** Where a sound goes, or nowhere while others are heard alone. */
+  const nowhere = synth.gain(0);
+  const to = (name: SoundName, out: AudioNode) => (!solo || solo.includes(name) ? out : nowhere);
   const limiter = context.createDynamicsCompressor();
   limiter.threshold.value = -9;
   limiter.ratio.value = 12;
@@ -46,33 +52,38 @@ export function createSound<C extends Context>(context: C, recording: AudioBuffe
   // The walls of a tunnel throw everything back at once.
   const tube = synth.gain(0, synth.room(1.3, 3400, master));
   near.connect(tube);
-  const score = synth.gain(0, synth.gain(1.05, master));
-  const scoreEcho = synth.gain(0, echo);
+  const score = synth.gain(0, synth.gain(1.05, to("music", master)));
+  const scoreEcho = synth.gain(0, to("music", echo));
   const music = createMusic(synth, score, scoreEcho);
   let musical = false;
 
-  const wind = synth.stream("bandpass", 400, 0.5, master);
-  const rush = synth.stream("bandpass", 1600, 1.4, master);
-  const shore = playShore(context, recording, synth.random(), master);
+  const wind = synth.stream("bandpass", 400, 0.5, to("wind", master));
+  const rush = synth.stream("bandpass", 1600, 1.4, to("wind", master));
+  const shore = playShore(context, recording, synth.random(), to("shore", master));
   // Falling water: the weight of it, and the froth where it lands.
-  const roar = synth.stream("lowpass", 200, 0.5, master);
-  const froth = synth.stream("bandpass", 1400, 0.6, master);
+  const roar = synth.stream("lowpass", 200, 0.5, to("falls", master));
+  const froth = synth.stream("bandpass", 1400, 0.6, to("falls", master));
   // Water that runs from the taps into the tubs.
-  const taps = synth.stream("bandpass", 1900, 1.1, near);
-  const city = synth.stream("lowpass", 95, 1.1, master);
-  const crowd = synth.stream("bandpass", 520, 1.6, near);
-  const rumble = synth.stream("lowpass", 150, 1.2, near);
-  const rails = synth.stream("bandpass", 2300, 3, near);
-  const hum = synth.hold("triangle", 0, near);
+  const taps = synth.stream("bandpass", 1900, 1.1, to("taps", near));
+  const city = synth.stream("lowpass", 95, 1.1, to("city", master));
+  const crowd = synth.stream("bandpass", 520, 1.6, to("crowd", near));
+  const train = to("train", near);
+  const rumble = synth.stream("lowpass", 150, 1.2, train);
+  const rails = synth.stream("bandpass", 2300, 3, train);
+  const hum = synth.hold("triangle", 0, to("hum", near));
   // The weight of the train, felt more than heard.
-  const weight = synth.hold("sine", 0, near);
-  const rainfall = synth.stream("bandpass", 3200, 0.4, master);
-  const drumming = synth.stream("bandpass", 780, 1.8, near);
+  const weight = synth.hold("sine", 0, train);
+  const patter = to("rain", near);
+  const rainfall = synth.stream("bandpass", 3200, 0.4, to("rain", master));
+  const drumming = synth.stream("bandpass", 780, 1.8, patter);
   // Pom's wheel on the orchard line.
-  const whirr = synth.stream("bandpass", 700, 5, near);
+  const whirr = synth.stream("bandpass", 700, 5, to("whirr", near));
 
   // The steam that the lids dance on.
-  const vapor = synth.stream("bandpass", 2400, 0.7, near);
+  const vapor = synth.stream("bandpass", 2400, 0.7, to("steam", near));
+
+  const moves = to("moves", near);
+  const thump = to("bore", near);
 
   let energy = 0;
   let last = -1;
@@ -87,73 +98,73 @@ export function createSound<C extends Context>(context: C, recording: AudioBuffe
   const foot = (surface: string, at: number, weight: number, pan: number) => {
     if (METAL.has(surface)) {
       // The sole slaps the plate, and is heard over the wheels of a train.
-      synth.burst({ at, type: "bandpass", from: 3100, to: 2300, q: 0.9, length: 0.03, attack: 0.001, gain: 0.34 * weight, pan, out: near });
-      synth.strike({ at, note: 45, ratio: 2.37, edge: 2, length: 0.13, gain: 0.07 * weight, pan, out: near });
-      synth.burst({ at, type: "bandpass", from: 900, q: 1, length: 0.06, gain: 0.16 * weight, pan, out: near });
+      synth.burst({ at, type: "bandpass", from: 3100, to: 2300, q: 0.9, length: 0.03, attack: 0.001, gain: 0.34 * weight, pan, out: moves });
+      synth.strike({ at, note: 45, ratio: 2.37, edge: 2, length: 0.13, gain: 0.07 * weight, pan, out: moves });
+      synth.burst({ at, type: "bandpass", from: 900, q: 1, length: 0.06, gain: 0.16 * weight, pan, out: moves });
     } else if (WOOD.has(surface)) {
       // A board knocks, with the hollow under it.
-      synth.burst({ at, type: "bandpass", from: 800, q: 1.8, length: 0.045, gain: 0.26 * weight, pan, out: near });
-      synth.tone({ at, from: 215, to: 125, length: 0.12, gain: 0.26 * weight, pan, out: near });
-      synth.tone({ at, type: "triangle", from: 410, to: 330, length: 0.05, gain: 0.06 * weight, pan, out: near });
+      synth.burst({ at, type: "bandpass", from: 800, q: 1.8, length: 0.045, gain: 0.26 * weight, pan, out: moves });
+      synth.tone({ at, from: 215, to: 125, length: 0.12, gain: 0.26 * weight, pan, out: moves });
+      synth.tone({ at, type: "triangle", from: 410, to: 330, length: 0.05, gain: 0.06 * weight, pan, out: moves });
     } else if (surface === "sand") {
       // Wet sand gives way, then sucks at the sole.
-      synth.burst({ at, type: "lowpass", from: 1300, to: 320, length: 0.16, attack: 0.02, gain: 0.34 * weight, pan, out: near });
-      synth.burst({ at: at + 0.09, type: "bandpass", from: 900, to: 2300, q: 2, length: 0.09, attack: 0.03, gain: 0.07 * weight, pan, out: near });
+      synth.burst({ at, type: "lowpass", from: 1300, to: 320, length: 0.16, attack: 0.02, gain: 0.34 * weight, pan, out: moves });
+      synth.burst({ at: at + 0.09, type: "bandpass", from: 900, to: 2300, q: 2, length: 0.09, attack: 0.03, gain: 0.07 * weight, pan, out: moves });
     } else if (["street", "stop", "stair", "bridge", "stall"].includes(surface)) {
-      synth.burst({ at, type: "bandpass", from: 1500, to: 3400, q: 0.8, length: 0.14, gain: 0.14 * weight, pan, out: near });
-      synth.tone({ at, from: 105, to: 60, length: 0.08, gain: 0.2 * weight, pan, out: near });
+      synth.burst({ at, type: "bandpass", from: 1500, to: 3400, q: 0.8, length: 0.14, gain: 0.14 * weight, pan, out: moves });
+      synth.tone({ at, from: 105, to: 60, length: 0.08, gain: 0.2 * weight, pan, out: moves });
     } else {
-      synth.burst({ at, type: "bandpass", from: 2100, q: 1.1, length: 0.035, gain: 0.17 * weight, pan, out: near });
-      synth.tone({ at, from: 130, to: 70, length: 0.07, gain: 0.24 * weight, pan, out: near });
+      synth.burst({ at, type: "bandpass", from: 2100, q: 1.1, length: 0.035, gain: 0.17 * weight, pan, out: moves });
+      synth.tone({ at, from: 130, to: 70, length: 0.07, gain: 0.24 * weight, pan, out: moves });
     }
   };
   /** A gloved palm on stone. */
   const palm = (at: number) => {
-    synth.burst({ at, type: "bandpass", from: 1300, to: 600, q: 0.9, length: 0.07, gain: 0.42, pan: -0.2, out: near });
-    synth.tone({ at, from: 170, to: 80, length: 0.09, gain: 0.26, pan: -0.2, out: near });
+    synth.burst({ at, type: "bandpass", from: 1300, to: 600, q: 0.9, length: 0.07, gain: 0.42, pan: -0.2, out: moves });
+    synth.tone({ at, from: 170, to: 80, length: 0.09, gain: 0.26, pan: -0.2, out: moves });
   };
-  const cloth = (at: number, gain: number, seconds: number) => synth.burst({ at, type: "bandpass", from: 700, to: 1700, q: 0.7, length: seconds, attack: seconds * 0.35, gain, out: near });
+  const cloth = (at: number, gain: number, seconds: number) => synth.burst({ at, type: "bandpass", from: 700, to: 1700, q: 0.7, length: seconds, attack: seconds * 0.35, gain, out: moves });
 
   /** What floats sounds hollow when the hook bites: a lid like a cracked bell, a lamp like a drum, a comb like a gutter, a mirror like glass. */
   function answer(kind: FloatKind, at: number, pan: number) {
     if (kind === "lid") {
-      synth.strike({ at, note: 38, ratio: 2.76, edge: 2.2, length: 1.5, gain: 0.3, pan, out: near });
-      synth.strike({ at: at + 0.01, note: 45, ratio: 1.51, edge: 1.4, length: 0.9, gain: 0.16, pan, out: near });
+      synth.strike({ at, note: 38, ratio: 2.76, edge: 2.2, length: 1.5, gain: 0.3, pan, out: moves });
+      synth.strike({ at: at + 0.01, note: 45, ratio: 1.51, edge: 1.4, length: 0.9, gain: 0.16, pan, out: moves });
     }
     if (kind === "lamp") {
-      synth.tone({ at, from: 130, to: 62, bend: 0.1, length: 0.35, gain: 0.4, pan, out: near });
-      synth.burst({ at, type: "lowpass", from: 700, to: 200, length: 0.2, gain: 0.3, pan, out: near });
+      synth.tone({ at, from: 130, to: 62, bend: 0.1, length: 0.35, gain: 0.4, pan, out: moves });
+      synth.burst({ at, type: "lowpass", from: 700, to: 200, length: 0.2, gain: 0.3, pan, out: moves });
     }
     if (kind === "mirror") {
-      synth.strike({ at, note: 62, ratio: 2.41, edge: 2.4, length: 0.5, gain: 0.22, pan, out: near });
-      synth.strike({ at: at + 0.04, note: 86, ratio: 2, edge: 0.4, length: 1.6, gain: 0.07, pan, out: near });
+      synth.strike({ at, note: 62, ratio: 2.41, edge: 2.4, length: 0.5, gain: 0.22, pan, out: moves });
+      synth.strike({ at: at + 0.04, note: 86, ratio: 2, edge: 0.4, length: 1.6, gain: 0.07, pan, out: moves });
     }
     if (kind === "comb") {
-      synth.strike({ at, note: 57, ratio: 1.41, edge: 1.6, length: 0.8, gain: 0.2, pan, out: near });
+      synth.strike({ at, note: 57, ratio: 1.41, edge: 1.6, length: 0.8, gain: 0.2, pan, out: moves });
       // The wires over the gutter ring after it.
-      for (let i = 0; i < 5; i++) synth.strike({ at: at + 0.03 + i * 0.035, note: 81 + i * 2, ratio: 2, edge: 0.6, length: 0.9, gain: 0.05, pan, out: near });
+      for (let i = 0; i < 5; i++) synth.strike({ at: at + 0.03 + i * 0.035, note: 81 + i * 2, ratio: 2, edge: 0.6, length: 0.9, gain: 0.05, pan, out: moves });
     }
   }
   /** What is heard when it gives under the weight of Pim. */
   function give(kind: FloatKind, at: number, pan: number) {
     if (kind === "lid") {
       // The steam is squeezed out, the iron groans, and the chains rattle as they fall slack.
-      synth.burst({ at, type: "bandpass", from: 1500, to: 3300, q: 0.6, length: 0.95, attack: 0.09, gain: 0.4, pan, out: near });
-      synth.tone({ at: at + 0.04, type: "triangle", from: 92, to: 66, bend: 0.4, length: 0.7, attack: 0.08, gain: 0.26, pan, out: near });
+      synth.burst({ at, type: "bandpass", from: 1500, to: 3300, q: 0.6, length: 0.95, attack: 0.09, gain: 0.4, pan, out: moves });
+      synth.tone({ at: at + 0.04, type: "triangle", from: 92, to: 66, bend: 0.4, length: 0.7, attack: 0.08, gain: 0.26, pan, out: moves });
       let late = 0.06;
       for (let i = 0; i < 9; i++) {
-        synth.strike({ at: at + late, note: 74 + synth.random() * 12, ratio: 1.83, edge: 2, length: 0.09, gain: 0.17 * (1 - i / 11), pan, out: near });
+        synth.strike({ at: at + late, note: 74 + synth.random() * 12, ratio: 1.83, edge: 2, length: 0.09, gain: 0.17 * (1 - i / 11), pan, out: moves });
         late += 0.03 + synth.random() * 0.07;
       }
     } else {
       // Rope and canvas, a yoke, or wet copper take the load in a few creaks.
       const [from, q] = kind === "lamp" ? [420, 4] : [760, 4];
-      for (let i = 0; i < 4; i++) synth.burst({ at: at + 0.05 + i * (0.09 + synth.random() * 0.07), type: "bandpass", from: from * (1 + i * 0.12), to: from * (1.25 + i * 0.12), q, length: 0.1, attack: 0.03, gain: 0.75 - i * 0.12, pan, out: near });
-      if (kind === "lamp") synth.burst({ at: at + 0.1, type: "highpass", from: 2200, to: 3600, length: 0.6, attack: 0.08, gain: 0.2, pan, out: near });
+      for (let i = 0; i < 4; i++) synth.burst({ at: at + 0.05 + i * (0.09 + synth.random() * 0.07), type: "bandpass", from: from * (1 + i * 0.12), to: from * (1.25 + i * 0.12), q, length: 0.1, attack: 0.03, gain: 0.75 - i * 0.12, pan, out: moves });
+      if (kind === "lamp") synth.burst({ at: at + 0.1, type: "highpass", from: 2200, to: 3600, length: 0.6, attack: 0.08, gain: 0.2, pan, out: moves });
       if (kind === "comb")
         for (let i = 0; i < 12; i++) {
           const drop = 700 + synth.random() * 1100;
-          synth.tone({ at: at + 0.25 + synth.random() * 1.2, from: drop, to: drop * 1.6, length: 0.04, attack: 0.006, gain: 0.1, pan, out: near });
+          synth.tone({ at: at + 0.25 + synth.random() * 1.2, from: drop, to: drop * 1.6, length: 0.04, attack: 0.006, gain: 0.1, pan, out: moves });
         }
     }
   }
@@ -171,7 +182,7 @@ export function createSound<C extends Context>(context: C, recording: AudioBuffe
       const weight = clamp(event.impact / 14, 0.25, 1.2);
       foot(event.surface, at, weight * 1.1, -0.12);
       foot(event.surface, at + 0.035, weight * 0.9, 0.12);
-      synth.tone({ at, from: 95, to: 38, bend: 0.12, length: 0.28, attack: 0.012, gain: 0.3 * weight, out: near });
+      synth.tone({ at, from: 95, to: 38, bend: 0.12, length: 0.28, attack: 0.012, gain: 0.3 * weight, out: moves });
       cloth(at + 0.02, 0.08 * weight, 0.2);
       music.land(at, event.impact);
     }
@@ -184,30 +195,30 @@ export function createSound<C extends Context>(context: C, recording: AudioBuffe
     if (event.kind === "hook") {
       const flight = event.arrives;
       const side = pan(p, event.point);
-      synth.burst({ at, type: "lowpass", from: 5200, to: 300, length: 0.09, gain: 0.5, pan: 0.2, out: near });
-      synth.tone({ at, from: 420, to: 90, bend: 0.06, length: 0.1, gain: 0.34, pan: 0.2, out: near });
-      synth.burst({ at: at + 0.02, type: "bandpass", from: 1500, to: 5200, q: 6, length: flight, attack: 0.02, gain: 0.3, pan: side * 0.5, out: near });
+      synth.burst({ at, type: "lowpass", from: 5200, to: 300, length: 0.09, gain: 0.5, pan: 0.2, out: moves });
+      synth.tone({ at, from: 420, to: 90, bend: 0.06, length: 0.1, gain: 0.34, pan: 0.2, out: moves });
+      synth.burst({ at: at + 0.02, type: "bandpass", from: 1500, to: 5200, q: 6, length: flight, attack: 0.02, gain: 0.3, pan: side * 0.5, out: moves });
       // The bite, out where the beam is.
-      synth.strike({ at: at + flight, note: 66, ratio: 2.76, edge: 3, length: 0.34, gain: 0.13, pan: side, out: near });
-      synth.strike({ at: at + flight + 0.018, note: 74, ratio: 1.83, edge: 2, length: 0.2, gain: 0.07, pan: side, out: near });
+      synth.strike({ at: at + flight, note: 66, ratio: 2.76, edge: 3, length: 0.34, gain: 0.13, pan: side, out: moves });
+      synth.strike({ at: at + flight + 0.018, note: 74, ratio: 1.83, edge: 2, length: 0.2, gain: 0.07, pan: side, out: moves });
       if (p.rope?.float) answer(floats[p.rope.float.index].kind, at + flight, side);
       music.bite(at + flight, event.beam);
     }
     if (event.kind === "taut") {
       // What floats gives way, so the line lands on it softer.
       const hard = p.rope?.float ? 0.45 : 1;
-      synth.strike({ at, note: 53, ratio: 1.41, edge: 3.5, length: 0.11, gain: 0.26 * hard, pan: 0.2, out: near });
-      synth.tone({ at, type: "sawtooth", from: 196, to: 98, bend: 0.08, length: 0.42, gain: 0.07 * hard, out: near });
-      synth.tone({ at, from: 72, to: 40, bend: 0.2, length: 0.5, gain: 0.4 * hard, out: near });
-      synth.burst({ at, type: "bandpass", from: 480, to: 260, q: 5, length: 0.2, gain: 0.35 * hard, pan: 0.2, out: near });
+      synth.strike({ at, note: 53, ratio: 1.41, edge: 3.5, length: 0.11, gain: 0.26 * hard, pan: 0.2, out: moves });
+      synth.tone({ at, type: "sawtooth", from: 196, to: 98, bend: 0.08, length: 0.42, gain: 0.07 * hard, out: moves });
+      synth.tone({ at, from: 72, to: 40, bend: 0.2, length: 0.5, gain: 0.4 * hard, out: moves });
+      synth.burst({ at, type: "bandpass", from: 480, to: 260, q: 5, length: 0.2, gain: 0.35 * hard, pan: 0.2, out: moves });
     }
     if (event.kind === "taut" && p.rope?.float) give(floats[p.rope.float.index].kind, at + 0.05, pan(p, p.rope.point) * 0.6);
     if (event.kind === "pylon") {
-      synth.strike({ at, note: 50, ratio: 2.41, edge: 3, length: 0.22, gain: 0.2, pan: 0.15, out: near });
-      synth.tone({ at, from: 120, to: 55, length: 0.12, gain: 0.4, out: near });
+      synth.strike({ at, note: 50, ratio: 2.41, edge: 3, length: 0.22, gain: 0.2, pan: 0.15, out: moves });
+      synth.tone({ at, from: 120, to: 55, length: 0.12, gain: 0.4, out: moves });
     }
     if (event.kind === "release") {
-      synth.burst({ at, type: "bandpass", from: 3200, to: 700, q: 2, length: 0.16, gain: 0.3, pan: 0.25, out: near });
+      synth.burst({ at, type: "bandpass", from: 3200, to: 700, q: 2, length: 0.16, gain: 0.3, pan: 0.25, out: moves });
       cloth(at + 0.02, 0.16, 0.4);
       music.letGo(at, event.speed);
     }
@@ -232,8 +243,8 @@ export function createSound<C extends Context>(context: C, recording: AudioBuffe
     const boxed = branchBy(p.position.x, p.position.z).some(({ at: spot, inside }) => inside && Math.abs(eye - spot.y - 4) < 5 && Math.hypot(spot.x - p.position.x, spot.z - p.position.z) < 4);
     // The air in the bore gives way with a thump.
     if (boxed !== inBore && speed > 10) {
-      synth.burst({ at, type: "lowpass", from: boxed ? 260 : 700, to: 90, length: 0.5, attack: 0.03, gain: 0.75, out: near });
-      synth.burst({ at, type: "bandpass", from: boxed ? 2200 : 700, to: boxed ? 600 : 2600, q: 0.7, length: 0.6, attack: 0.08, gain: 0.22, out: near });
+      synth.burst({ at, type: "lowpass", from: boxed ? 260 : 700, to: 90, length: 0.5, attack: 0.03, gain: 0.75, out: thump });
+      synth.burst({ at, type: "bandpass", from: boxed ? 2200 : 700, to: boxed ? 600 : 2600, q: 0.7, length: 0.6, attack: 0.08, gain: 0.22, out: thump });
     }
     inBore = boxed;
     bore += (Number(boxed) - bore) * (1 - Math.exp(-passed * 7));
@@ -307,9 +318,9 @@ export function createSound<C extends Context>(context: C, recording: AudioBuffe
       clack = Math.max(clack, at - 0.1) + Math.min(3, 0.73 / roll);
       const heft = 0.35 + 0.65 * roll;
       for (const [late, loud] of [[0, 1], [Math.min(0.5, 0.095 / roll), 0.8]]) {
-        synth.burst({ at: at + late, type: "bandpass", from: 340, q: 3, length: 0.07, gain: 0.8 * close * loud * heft, pan: side, out: near });
-        synth.tone({ at: at + late, from: 80, to: 40, bend: 0.1, length: 0.22, gain: 0.55 * close * loud * heft, pan: side, out: near });
-        synth.strike({ at: at + late, note: 41, ratio: 1.73, edge: 2.5, length: 0.3, gain: 0.09 * close * loud * heft, pan: side, out: near });
+        synth.burst({ at: at + late, type: "bandpass", from: 340, q: 3, length: 0.07, gain: 0.8 * close * loud * heft, pan: side, out: train });
+        synth.tone({ at: at + late, from: 80, to: 40, bend: 0.1, length: 0.22, gain: 0.55 * close * loud * heft, pan: side, out: train });
+        synth.strike({ at: at + late, note: 41, ratio: 1.73, edge: 2.5, length: 0.3, gain: 0.09 * close * loud * heft, pan: side, out: train });
       }
     }
 
@@ -325,12 +336,12 @@ export function createSound<C extends Context>(context: C, recording: AudioBuffe
     // Now and then a heavy drop finds a gutter or a hollow pipe.
     if (rain * metal > 0.1 && at > nextRing) {
       nextRing = at + (0.2 + 0.9 * synth.random()) / (rain * metal);
-      synth.strike({ at, note: 64 + Math.floor(synth.random() * 5) * 5, ratio: 2.76, edge: 0.9, length: 0.3 + 0.3 * synth.random(), gain: 0.05 + 0.04 * synth.random(), pan: synth.random() * 1.6 - 0.8, out: near });
+      synth.strike({ at, note: 64 + Math.floor(synth.random() * 5) * 5, ratio: 2.76, edge: 0.9, length: 0.3 + 0.3 * synth.random(), gain: 0.05 + 0.04 * synth.random(), pan: synth.random() * 1.6 - 0.8, out: patter });
     }
     const drops = rain * metal * 26;
     nextDrop = Math.max(nextDrop, at);
     while (drops > 0.5 && nextDrop < at + 0.025) {
-      synth.strike({ at: nextDrop, note: 70 + synth.random() * 22, ratio: 1.5 + synth.random() * 1.5, edge: 1.6, length: 0.05 + synth.random() * 0.09, gain: 0.008 + 0.022 * synth.random() ** 2, pan: synth.random() * 1.6 - 0.8, out: near });
+      synth.strike({ at: nextDrop, note: 70 + synth.random() * 22, ratio: 1.5 + synth.random() * 1.5, edge: 1.6, length: 0.05 + synth.random() * 0.09, gain: 0.008 + 0.022 * synth.random() ** 2, pan: synth.random() * 1.6 - 0.8, out: patter });
       nextDrop += (0.3 + 1.4 * synth.random()) / drops;
     }
 
@@ -368,9 +379,9 @@ function pan(p: Player, point: { x: number; z: number }) {
 }
 
 /** Records the sound of a game from one moment to another. `play` moves the game on to the given time. */
-export async function soundtrack(from: number, to: number, play: (update: ReturnType<typeof createSound>["update"], until: number) => void, music = true) {
+export async function soundtrack(from: number, to: number, play: (update: ReturnType<typeof createSound>["update"], until: number) => void, music = true, solo?: SoundName[]) {
   const context = new OfflineAudioContext(2, Math.ceil(to * SAMPLE_RATE), SAMPLE_RATE);
-  const { update, toggleMusic } = createSound(context, await loadShore());
+  const { update, toggleMusic } = createSound(context, await loadShore(), solo);
   if (music) toggleMusic();
   // The game plays just ahead of the recording, because thousands of waiting notes would slow it to a crawl.
   play(update, 1);
