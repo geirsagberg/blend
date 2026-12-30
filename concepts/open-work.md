@@ -6,6 +6,7 @@ What is in progress and what comes next. Check Git and the running threads befor
 
 - **Raise the game towards its concept art**, one view at a time. Geir chooses the view. [Paint a reference](art-generation.md#painting-a-reference-from-the-game) over its gray capture, and Geir approves or adjusts it before a builder builds towards it. The First Deck's theater and Wash Steps' hall are done. Turned down: the weir from the pier, whose builder added a pier with bollards and white foam (`t3/the-weir-from-the-pier-towards-its`), and the thinned steam below the leap (`t3/the-drop-below-the-leap-towards-its`, of which only the wing curtain and the sandbag are in).
 - **The light well's beams**, prioritized item 3: a fix round on `geir/first-deck-light-well-beams`, for the fade between weathers and the beams in low sun.
+- **Swimmers in the baths**, prioritized item 4: one builder, painting with Leonardo and modeling with Tripo.
 
 ## Noticed in the game
 
@@ -61,6 +62,7 @@ Choices the lead made without Geir: one line each, with the reason and the commi
 - The wider arches' hanger tops are built as pinned plates, not the flared gussets in `hanging-workshops`, which read like a column head (`d35201d`).
 - The fan's glow on the water reaches less far than before, so from the pier most of the glints near the viewer are gone (`1f50df3`).
 - The damp patches turned on every brick, stone and concrete wall in the city, not only the pier, since they share one shader (`0512e01`).
+- The swimmers: two swim lengths, one breaststroke and one freestyle, and the third rests at the end holding the edge. They wear the steam side's swimwear, since the baths stand in the lower city. Capped at 150 Leonardo and 350 Tripo credits (brief of 30 December 2026).
 - The Lift Court has nine anchor plates on its inland face, one per rib, where `lifts-arches` paints six (`11bedd4`).
 
 
