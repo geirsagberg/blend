@@ -302,6 +302,8 @@ export const weir: Place = {
   views: {
     crest: { stand: [170, -10, -503], yaw: 0.037, pitch: -0.139, weather: "spray", at: 32.7, fov: 49 },
     "from-the-pier": { stand: [24, -24, -484], yaw: -0.89, pitch: -0.041, weather: "swell", at: 32.7, fov: 43 },
+    // In the air over the sea, off the near end of the falls.
+    falls: { stand: [48.73, 2.07, -595.18], yaw: -1.739, pitch: -0.215, weather: "ebb", at: 2, painting: "places/weir/reference/falls.webp" },
   },
   layOut(tools) {
     road(tools);
