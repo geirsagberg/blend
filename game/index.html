@@ -34,7 +34,7 @@
       box-sizing: border-box; width: 100%; padding: 0.6rem 0.9rem; border: 0; border-radius: 0.5rem; outline: 0;
       color: #f3e6cf; background: #0c1a1acc; font: 500 1rem/1.5 ui-rounded, system-ui, sans-serif;
     }
-    body:is([data-mode="playing"], [data-mode="paused"]) button, body:not([data-mode="playing"]) .playing, body:not([data-mode="paused"]) .paused, body.quiet dl, body:not(.floating) #floating, body:is(:not([data-batch]), [data-batch="0"]) .batch { display: none; }
+    body:is([data-mode="playing"], [data-mode="paused"]) button, body:not([data-mode="playing"]) .playing, body:not([data-mode="paused"]) .paused, body.quiet dl, body:not(.floating) #floating, body:not(.touring) .tour, body:is(:not([data-batch]), [data-batch="0"]) .batch { display: none; }
   </style>
   <canvas id="picture"></canvas>
   <canvas id="ink" class="paused"></canvas>
@@ -51,6 +51,7 @@
     <dt>Shift 1–0</dt><dd>Place: <span id="place"></span></dd>
     <dt>T</dt><dd>Speed: <span id="speed">1</span></dd>
     <dt>N</dt><dd>Free float: Space up, C down, Shift faster</dd>
+    <dt class="tour">R</dt><dd class="tour">Replay the route: <span id="tour"></span></dd>
     <dt>F</dt><dd>Frames per second: <span id="fps"></span></dd>
     <dt>L</dt><dd>Lines: <span id="sharpness">900</span></dd>
     <dt>− +</dt><dd>Mouse: <span id="sensitivity">1.0</span></dd>
