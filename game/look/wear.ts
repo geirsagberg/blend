@@ -1,6 +1,6 @@
 // Seen from above, the streets and the terraces occupy separate halves of one map.
 import { CatmullRomCurve3, DataTexture, LinearFilter, MathUtils, Vector3 } from "three";
-import { quayCarts } from "../places/harbor/harbor";
+import { PLACES } from "../places";
 import type { Tools } from "../world/city";
 import { dressing, props, roofs } from "../world/houses";
 import { GROUND, STREET, route } from "../world/level";
@@ -111,7 +111,7 @@ export function buildWear({ solid, marks, spots, vents, rounds, treads, hollows 
       .sort((a, b) => a.distanceToSquared(mouth) - b.distanceToSquared(mouth))[0];
     if (load) cart([load, road.clone().lerp(load, .6), at((load.x - mouth.x) * .2, -18), mouth]);
   }
-  for (const path of quayCarts) cart(path);
+  for (const { carts } of PLACES) for (const path of carts ?? []) cart(path);
 
   for (const at of grates) stroke(WATER, at, at, 1.5, 229);
 

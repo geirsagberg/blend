@@ -3,7 +3,7 @@ import { ladders } from "../../world/ladders";
 import { placeAt } from "..";
 import type { Mover, Place } from "../place";
 import { surfaces } from "./surfaces";
-import { type Box, GROUND } from "../../world/level";
+import { type Box, GROUND, ORCHARD_GATE as GATE } from "../../world/level";
 import { AMBER, CITRUS, GRATE, MOSS, RUNOFF, RUST, boxAt, matrixAt, random } from "../../world/place";
 import { buildHouses } from "../../world/houses";
 import { part } from "../../world/shapes";
@@ -41,8 +41,6 @@ export const trolley = {
   line: 6,
 } satisfies Mover;
 
-/** The way out to the nursery of Graft Quay, once that is built: a gate in the north rail. Its trunk stands where the house at `foot` was. */
-export const GATE = { x: -94.5, wide: 4, foot: [-95, -54] };
 /** The beds: x, z and length. Some were cut short or in two for a way through, and no two rows end level. */
 const beds = [
   [-76.7, 13.3, 7.8],

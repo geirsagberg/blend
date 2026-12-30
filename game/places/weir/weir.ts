@@ -299,6 +299,7 @@ export const weir: Place = {
   laysRails: ({ x, z }) => Math.hypot(x - 156.5, z + 579.5) < 72,
   // Halfway down the falling water.
   shore: { falls: Array.from({ length: 24 }, (_, i) => crest(i / 23, 110, -19)) },
+  plunge: Array.from({ length: 101 }, (_, i) => crest(i / 100, 102)),
   views: {
     crest: { stand: [170, -10, -503], yaw: 0.037, pitch: -0.139, weather: "spray", at: 32.7, fov: 49 },
     "from-the-pier": { stand: [24, -24, -484], yaw: -0.89, pitch: -0.041, weather: "swell", at: 32.7, fov: 43 },

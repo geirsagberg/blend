@@ -3,7 +3,7 @@ import * as THREE from "three";
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { paint, posedDepth } from "../look/paint";
 import { loadModel, SHADOW_LAYER } from "./models";
-import { AFTER_WATER, underwater } from "../places/baths/draw";
+import { AFTER_WATER, underwater } from "../places/draw";
 import { NAMED, PEOPLE, SWIMMERS, along, people } from "./people";
 import { matrixAt } from "./place";
 

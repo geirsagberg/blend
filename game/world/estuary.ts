@@ -2,7 +2,6 @@
 import * as THREE from "three";
 import { CHART } from "../look/sea";
 import { PLACES } from "../places";
-import { crest } from "../places/weir/weir";
 import { city } from "./city";
 import { groundAt } from "./hills";
 import { QUAY, WATER, bearing, shaft } from "./level";
@@ -410,9 +409,6 @@ export function currents(chart: Survey) {
       }
     }
   }
-  for (let t = 0; t <= 1; t += 0.01) {
-    const c = crest(t, 102);
-    steady[DRIFT.at(c.x, c.z)] = 0.8;
-  }
+  for (const { plunge } of PLACES) for (const { x, z } of plunge ?? []) steady[DRIFT.at(x, z)] = 0.8;
   return { steady: current(solid, steady), flood: current(solid, floodWell) };
 }

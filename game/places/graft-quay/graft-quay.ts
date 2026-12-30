@@ -1,11 +1,10 @@
 // Graft Quay: a rooftop tree nursery on a single forked trunk, north of the orchards. A freight airship circles it with whole trees.
 import { Quaternion, Vector3 } from "three";
-import { type Box, GROUND } from "../../world/level";
+import { type Box, GROUND, ORCHARD_GATE as GATE } from "../../world/level";
 import { AMBER, MOSS, RUNOFF, RUST, boxAt, matrixAt } from "../../world/place";
 import { part } from "../../world/shapes";
 import type { Tools } from "../../world/city";
 import type { Place } from "../place";
-import { GATE } from "../orchards/orchards";
 import { ship } from "./ship";
 import { FACING, MAST, blades } from "./sail";
 import { SHIP_SURFACES } from "./ship.surfaces";

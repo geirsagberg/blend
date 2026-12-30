@@ -261,7 +261,7 @@ const SHORE = { x: -86, out: -449 };
 /** The steps down to the hard: where they start, how many, and how high and deep each is. */
 const STEPS = { x: -4.9, count: 15, rise: 0.2, tread: 0.36, deep: 3.2 };
 /** Handcarts take freight from the stores to the ferry, the fishing boats and the gangway. */
-export const quayCarts = [
+const CARTS = [
   [[-2.95, -428.85], [-1.3, -433], [-1.7, -442], [0, -446.1], [2.2, -446.65], [4, -446.5], [8, -448], [12, -451], [22, -451.6], [SKIFFS[0], -454]],
   [[7.8, -430], [6.3, -437], [7.5, -445], [9, -449], [16, -452], [29, -450.2], [SKIFFS[1], -453.9]],
   [[16, -450.3], [28, -452.3], [46, -451], [61, -451.7], [SKIFFS[2], -454]],
@@ -327,6 +327,7 @@ export const harbor: Place = {
     quay: { stand: [-1.5, QUAY_TOP, -442], yaw: 0, pitch: 0.093, weather: "ebb" },
     "from-the-line": { stand: [-23, 24, -350], yaw: 0, pitch: -0.3, weather: "ebb" },
   },
+  carts: CARTS,
   shore: { laps: [[12, -457], [30, -457], [48, -457], [66, -457], [-8, -480], [-40, -500], [-76, -468]], creaks: new Vector3(SHIP.x, -20, SHIP.z) },
   floors: [boxAt((x0 + x1) / 2, ROOF, (z0 + z1) / 2, x1 - x0, 25, z1 - z0)],
   shapes: {

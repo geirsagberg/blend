@@ -23,4 +23,6 @@ const DRAWINGS: (() => Promise<Drawing>)[] = [
   drawWashSteps,
   drawGraftQuay,
 ];
+/** Paints whoever swims in the pool of the baths, below its water. */
+export { AFTER_WATER, underwater } from "./baths/draw";
 export const drawPlaces = () => Promise.all(DRAWINGS.map((draw) => draw()));

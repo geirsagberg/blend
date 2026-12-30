@@ -281,6 +281,8 @@ const closest = ({ length, at }: typeof ride, point: Vector3) => {
 };
 /** One cable is for Pom to run along, and the crates travel on the other. `pylons` is how far along the ride they stand. */
 export const orchardLine = { ride, crates: cable(-1), pylons: PYLONS.map((head) => closest(ride, head)) };
+/** The way out of the orchards to the nursery of Graft Quay, once that is built: a gate in the north rail. Its trunk stands where the house at `foot` was. */
+export const ORCHARD_GATE = { x: -94.5, wide: 4, foot: [-95, -54] };
 export const TRAIN_SPEED = 25;
 export const TRAINS = 7;
 export const CARS = 5;
