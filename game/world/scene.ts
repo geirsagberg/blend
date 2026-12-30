@@ -218,7 +218,9 @@ export async function buildWorld(load: Loading) {
       hiding.show();
       suit(eye);
       hiding.hide(eye);
-      for (const place of places) place.update?.(time, eye, camera, floating.poses);
+      // The picture is drawn a little before the last step.
+      const aim = { ...player.sky.aim, since: player.sky.aim.since + time - player.time };
+      for (const place of places) place.update?.(time, eye, camera, floating.poses, aim);
       chooseLamps(all, eye);
     },
   };

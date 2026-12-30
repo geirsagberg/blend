@@ -32,8 +32,8 @@ export async function drawGraftQuay(): Promise<Drawing> {
   });
   turnBlades(0);
   sail.stay(12);
-  return { world: new Group().add(ship.world!, sail.group, ...trees.map(({ group }) => group)), update(time, eye, camera) {
-    ship.update?.(time, eye, camera);
+  return { world: new Group().add(ship.world!, sail.group, ...trees.map(({ group }) => group)), update(time, eye, ...rest) {
+    ship.update?.(time, eye, ...rest);
     turnBlades(time);
     for (const tree of trees) tree.update(time, eye);
   } };

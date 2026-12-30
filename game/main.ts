@@ -197,9 +197,11 @@ document.addEventListener("keydown", (event) => {
   }
   if (event.code === "KeyH") document.body.classList.toggle("quiet");
   if (event.code === "KeyF") game.costs.on = !(readout.hidden = !readout.hidden);
-  const picked = Object.keys(WEATHERS)[Number(event.key) - 1] as WeatherName | undefined;
-  const weather = picked || event.key === "0";
-  if (weather) game.keepWeather(picked);
+  const weather = event.key === "0" ? "route" : (Object.keys(WEATHERS)[Number(event.key) - 1] as WeatherName | undefined);
+  if (weather) {
+    game.press(weather);
+    if (!game.floating) recorder.press(weather);
+  }
   if (mode === "paused") {
     if (weather) redraw();
     if (event.code === "KeyC") ink.clear();

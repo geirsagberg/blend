@@ -7,8 +7,10 @@ import { Painter } from "./look/painter";
 import { hover, lift } from "./free-float";
 import { startup } from "./loading";
 import { releasePreload, startDeferredPreload } from "./preload";
-import { type WeatherName, createForecast, moodAt } from "./look/weather";
+import { moodAt } from "./look/mood";
+import type { WeatherName } from "./look/weather";
 import { Head } from "./movement/camera";
+import { type WeatherKey, createSky, forecast, press } from "./movement/forecast";
 import { raycast } from "./movement/solid";
 import { type Event, FEEL, type Input, type Player, STEP, createPlayer, step } from "./movement/player";
 import { STEAM } from "./world/level";
@@ -52,7 +54,7 @@ export async function createGame(canvas: HTMLCanvasElement, keep?: WeatherName, 
   const eye = new THREE.PerspectiveCamera(70, 1, 0.12, 3000);
   eye.rotation.order = "YXZ";
   const armsEye = new THREE.PerspectiveCamera(58, 1, 0.02, 10);
-  const player = createPlayer(start);
+  const player = createPlayer(start, keep);
   const head = new Head();
   head.step(player, STEP);
   const before = { position: head.position.clone(), roll: 0, fov: 70 };
@@ -71,11 +73,9 @@ export async function createGame(canvas: HTMLCanvasElement, keep?: WeatherName, 
 
   await load.step("textures");
   await texturesLoaded();
-  let forecast = createForecast();
-  let kept = keep;
-  if (kept) forecast.keep(kept);
-  await painter.prepare(load, [forecast.now.from, forecast.now.to]);
-  painter.setWeather(forecast.now.from, forecast.now.to, forecast.now.blend);
+  const { from, to, blend } = forecast(player.sky);
+  await painter.prepare(load, [from, to]);
+  painter.setWeather(from, to, blend);
   await load.step("heights");
   painter.mapHeights(city.still);
   await load.step("shaders");
@@ -102,10 +102,12 @@ export async function createGame(canvas: HTMLCanvasElement, keep?: WeatherName, 
     },
     /** What the sky is doing. */
     get weather() {
-      return forecast.now;
+      return forecast(player.sky);
     },
+    /** Starts again from somewhere else. A kept weather stays. */
     restart(start: Player, controls: Input) {
-      Object.assign(player, start);
+      const { kept, to } = player.sky;
+      Object.assign(player, start, { sky: createSky(kept ? to : undefined) });
       input = controls;
       spare = 0;
       Object.assign(head, new Head());
@@ -118,8 +120,6 @@ export async function createGame(canvas: HTMLCanvasElement, keep?: WeatherName, 
       noticed = 0;
       wasAbove = head.position.y > STEAM;
       shared.uRift.value.set(0, 0, 0, 0);
-      forecast = createForecast();
-      if (kept) forecast.keep(kept);
       painter.settle();
     },
     get floating() {
@@ -132,10 +132,14 @@ export async function createGame(canvas: HTMLCanvasElement, keep?: WeatherName, 
       pim.reset(player);
       for (const part of [pim.arms, pim.body, ...pim.line]) part.visible = !on;
     },
-    /** Keeps one weather, or lets it change along the route again. */
-    keepWeather(name?: WeatherName) {
-      kept = name;
-      if (name) forecast.keep(name);
+    /** What a weather key does between two steps. What follows the sun sets out for the new one with the next step. */
+    press(key: WeatherKey) {
+      press(player.sky, key);
+      painter.settle();
+    },
+    /** Keeps one weather that has been there for a while, for pictures. */
+    keepWeather(name: WeatherName) {
+      player.sky = createSky(name);
       painter.settle();
     },
     costs: painter.costs,
@@ -190,7 +194,6 @@ export async function createGame(canvas: HTMLCanvasElement, keep?: WeatherName, 
         events.push(...player.events);
         if (player.events.some((e) => e.kind === "respawn")) before.position.copy(head.position);
       }
-      if (!kept) forecast.step(player, elapsed);
       if (!draw) return events;
 
       const t = spare / STEP;
@@ -199,7 +202,8 @@ export async function createGame(canvas: HTMLCanvasElement, keep?: WeatherName, 
       eye.fov = fixedFov ?? before.fov + (head.fov - before.fov) * t;
       eye.updateProjectionMatrix();
       eye.updateMatrixWorld();
-      painter.setWeather(forecast.now.from, forecast.now.to, forecast.now.blend, moodAt(eye.position));
+      const { from, to, blend } = forecast(player.sky);
+      painter.setWeather(from, to, blend, moodAt(eye.position));
 
       const above = eye.position.y > STEAM;
       if (above !== wasAbove) {

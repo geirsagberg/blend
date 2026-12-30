@@ -1,4 +1,4 @@
-import { Matrix4 } from "three";
+import { Matrix4, type Quaternion, type Vector3 } from "three";
 import { GROUND } from "../../world/level";
 import { part } from "../../world/shapes";
 import type { Mover } from "../place";
@@ -32,19 +32,19 @@ export const weightBox = weight(local);
 
 export const LIFTS = [46, 62].map((z, i) => {
   const fraction = (time: number) => rise(time + (1 - i) * LEG);
-  const cage: Mover = {
-    course(time, position, turn) {
+  const cage = {
+    course(time: number, position: Vector3, turn: Quaternion) {
       position.set(CAGE.x, CAGE.yard + fraction(time) * (CAGE.court - CAGE.yard), z);
       turn.identity();
     },
     shapes: cageShapes, pushAside: cageParts[0], grips: [], reach: 0, line: 0,
-  };
-  const counterweight: Mover = {
-    course(time, position, turn) {
+  } satisfies Mover;
+  const counterweight = {
+    course(time: number, position: Vector3, turn: Quaternion) {
       position.set(WEIGHT.x, GROUND + 0.6 + (1 - fraction(time)) * (CAGE.court - CAGE.yard), z + WEIGHT.dz);
       turn.identity();
     },
     shapes: [weight], pushAside: weight, grips: [], reach: 0, line: 0,
-  };
+  } satisfies Mover;
   return { z, cage, counterweight };
 });

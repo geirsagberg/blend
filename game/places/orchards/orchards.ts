@@ -28,8 +28,8 @@ export const winchWheel = (side: number) => feeder(1, side).setY(45.7);
 /** How far behind the middle of its sheave a rope hangs down. */
 export const DROP = .53;
 /** The trolley with its crate of oranges, which runs to and fro on the ropes and turns back before it meets the wheels. */
-export const trolley: Mover = {
-  course(time, position, turn) {
+export const trolley = {
+  course(time: number, position: Vector3, turn: Quaternion) {
     position.copy(feeder(.5 - .42 * Math.cos(time * .28 + .36)));
     turn.setFromAxisAngle(UP, heading);
   },
@@ -39,7 +39,7 @@ export const trolley: Mover = {
   reach: 24,
   // Short enough that Pim swings between the two decks.
   line: 6,
-};
+} satisfies Mover;
 
 /** The way out to the nursery of Graft Quay, once that is built: a gate in the north rail. Its trunk stands where the house at `foot` was. */
 export const GATE = { x: -94.5, wide: 4, foot: [-95, -54] };

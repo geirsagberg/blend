@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { Matrix4, Mesh, Quaternion, Triangle, Vector3 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { settledOn } from "../look/weather";
 import { EYE, type Input, STEP, createPlayer, step } from "../movement/player";
 import { raycast } from "../movement/solid";
 import { ROUND } from "../places/graft-quay/ship";
@@ -149,7 +150,7 @@ test("the hook rides on the blades of the folding sail while they fold", () => {
   const folds = Array.from({ length: Math.floor(ROUND) }, (_, i) => i).find((time) => openness(time) < 0.95 && openness(time + 3) < openness(time) - 0.2)!;
   for (const blade of [blades[0], blades.at(-1)!]) {
     const index = movers.indexOf(blade), tip = blade.grips.at(-1)!;
-    moveSolids(folds);
+    moveSolids(folds, settledOn("afternoon"));
     const start = onMover(index, tip, new Vector3());
     // Out over the edge of the deck, where the blades point.
     const { p, input } = throwAt(start, new Vector3(start.x - MAST.x, 0, start.z - MAST.z).normalize(), 6, folds);

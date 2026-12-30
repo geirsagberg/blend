@@ -1,6 +1,8 @@
 // Pim's movement at a fixed step. Everything the picture and the sound need is in the state and its events.
+import { type Sky, createSky, stepSky } from "./forecast";
 import { type Climb, stepLadder, takeHold } from "./ladder";
 import { MathUtils, Quaternion, Vector3 } from "three";
+import type { WeatherName } from "../look/weather";
 import { type Hold, city } from "../world/city";
 import { type Buoy, FLOAT_LINE, createBuoys, floats, jolt, onFloat, stepBuoy } from "../world/floats";
 import { type Box, START_POSITION, WATER, orchardLine, route } from "../world/level";
@@ -137,10 +139,12 @@ export type Player = {
   safe: Vector3;
   /** How what floats over the city moves under the weight of Pim. */
   buoys: Buoy[];
+  sky: Sky;
   events: Event[];
 };
 
-export const createPlayer = (start = START_POSITION): Player => ({
+/** The weather changes along the route, unless one is named to keep. */
+export const createPlayer = (start = START_POSITION, weather?: WeatherName): Player => ({
   time: 0,
   position: start.clone(),
   velocity: new Vector3(),
@@ -163,6 +167,7 @@ export const createPlayer = (start = START_POSITION): Player => ({
   held: { jump: false, hook: false },
   safe: start.clone(),
   buoys: createBuoys(),
+  sky: createSky(weather),
   events: [],
 });
 
@@ -242,7 +247,8 @@ function ride(p: Player) {
     before.turn.copy(box.turn);
   }
   p.time += STEP;
-  moveSolids(p.time);
+  stepSky(p, STEP);
+  moveSolids(p.time, p.sky.aim);
   if (!box) return false;
   const carry = (v: Vector3) => v.sub(before.center).applyQuaternion(before.turn.clone().invert()).applyQuaternion(box.turn).add(box.center);
   scratch.copy(p.position);

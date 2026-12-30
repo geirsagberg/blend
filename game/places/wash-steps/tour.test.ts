@@ -4,7 +4,8 @@ import { type Leg, follow } from "../../capture/tours/legs";
 import { type Event, createPlayer, step } from "../../movement/player";
 import { raycast } from "../../movement/solid";
 import { GROUND } from "../../world/level";
-import { WEATHERS, createForecast } from "../../look/weather";
+import { WEATHERS } from "../../look/weather";
+import { createSky, stepSky } from "../../movement/forecast";
 import { intoTheWashrooms, throughTheArch, washSteps } from "./tour";
 import { BEAM, FLOOR, HOIST, LANES, STAIR } from "./wash-steps";
 
@@ -131,15 +132,16 @@ test("the sun falls through the garden onto the tiles, and shows from the door b
 });
 
 test("the sun comes out for those who land in the washrooms and stays while they jump, but not for those who swing through", () => {
-  const after = (seconds: number, grounded: boolean, { now, step }: ReturnType<typeof createForecast>) => {
+  const after = (seconds: number, grounded: boolean, sky: ReturnType<typeof createSky>) => {
     const player = createPlayer(new Vector3(40, FLOOR, -125));
     player.grounded = grounded;
-    step(player, 0);
-    step(player, seconds);
-    return now.to;
+    player.sky = sky;
+    stepSky(player, 0);
+    stepSky(player, seconds);
+    return sky.to;
   };
-  expect(after(60, false, createForecast())).toBe("storm");
-  const landed = createForecast();
+  expect(after(60, false, createSky())).toBe("storm");
+  const landed = createSky();
   expect(after(60, true, landed)).toBe("harvest");
   expect(after(60, false, landed)).toBe("harvest");
 });

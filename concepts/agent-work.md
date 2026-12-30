@@ -59,7 +59,7 @@ A report from the game is a folder:
 - `picture.png` is the picture with the drawing on it.
 - `report.json` says where Pim is, and which material, solid box and models are behind each stroke. `again` is the command that takes the picture again. `code` names the branch and commit the game ran, so a report from a worktree is replayed on its own code.
 - `pace` in `report.json` lists the slowest pictures of the last thirty seconds, with where Pim stood, and `cost` is a [profile](performance.md#reading-a-profile) of the paused picture on the player’s own machine.
-- `replay.json` holds the last thirty seconds of input. `bun run replay reports/<report>` plays them again step for step, and `replay` in [`replay.ts`](../game/replay.ts) does the same in a test. A report made in free float holds the play before it, if there was any.
+- `replay.json` holds the last thirty seconds of input, with the weather they began in and the weather keys pressed. `bun run replay reports/<report>` plays them again step for step, and `replay` in [`replay.ts`](../game/replay.ts) does the same in a test. It also describes the solids that Pim holds or rides at the start, so a replay finds them after the city has changed, or stops if one is gone. A report made in free float holds the play before it, if there was any.
 
 Read a report in layers, and stop when you know enough. The lead puts the first layer in the brief.
 

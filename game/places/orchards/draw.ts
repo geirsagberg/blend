@@ -1,6 +1,5 @@
 import { BoxGeometry, BufferAttribute, type BufferGeometry, CanvasTexture, CatmullRomCurve3, Group, type InstancedMesh, type Material, Matrix4, Mesh, PlaneGeometry, Quaternion, Sphere, TubeGeometry, Vector3 } from "three";
-import { direction } from "../../look/air";
-import { WEATHERS } from "../../look/weather";
+import { WEATHERS, direction } from "../../look/weather";
 import { paint } from "../../look/paint";
 import { city } from "../../world/city";
 import { load, scatter } from "../../world/models";
