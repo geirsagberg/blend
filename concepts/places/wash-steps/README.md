@@ -30,11 +30,17 @@ Use the brick mill at the head of the lane for the laundry entrance. Widen the c
 
 The [garden](../../../game/world/city.ts) is 20 × 26 m, centered at x 40, z −128. Its paving is at y 25. The service walk at x 32.6, z −116.6 sits at y 13, a metre inside the steam. The [lane](../../../game/world/streets.ts) at x 42 is 6 m wide. Keep it clear down to the paving at y −24. The paintings compress that 49 m drop. Allow more flights below the landing.
 
-It is a second way down from the pitch. Pim catches the power truss on the right and releases toward the landing, or swings through the wide arch from the beam under the washroom floor. The stair runs against the side wall, clear of the swing.
+The `walk` view stands on the porch at x 44.8, z −119.6 and looks northwest, as the painting does.
 
-Three arches face the leap: a narrow one, a wide one and one in front of the stair. The wide arch takes both ways in, so keep it open on both floors and visible from the air. The pier beside it stands on the boiler house, to the left of every swing.
+- **Porch and landing:** the porch is the floor in front of the hall. The landing runs west from it, open to the city behind a rail.
+- **Covered walk:** a flat roof joins the front of the garden and covers the porch and the gap beside it. One arch opens west to the city and one south to the leap. They meet at a pier that stands on the boiler house. The paintings show a power truss here instead.
+- **Hall:** a small arch leads in from the landing and a great arch from the porch, with the green door in the pier between them. The hall is open to the garden above.
+- **Washroom:** it lies behind the hall, under a roof of its own. Pim walks in through the bay in the window wall. The windows are clear glass, since each wall stands alone and has the city or another room behind it. A fan of amber glass fills the arch above the back, and keeps the evening sun from hiding the washroom from the leap.
+- **Way up:** a broad stair climbs from the hall to a landing along the right side. A second flight goes back along the outer wall to the garden.
+- **Way down:** the stair to the lane starts from the porch, against the same outer wall. The lowest arches of that wall are blind where they stand right against brick.
 
-- **Back bay:** brick and a fan of amber glass close it around the door. Without them the evening sun shines straight through and hides the washrooms from the leap.
+It is a second way down from the pitch, with two ways in. Pom catches the rail along the edge of the west arch, then the beam under the washroom floor, and Pim swings out below the floor. Or Pom catches the hoist, Pim swings up past the covered walk, drops through the opening in the garden into the hall, and runs out through the bay at the back of the washroom. Keep the west arch, the front of the covered walk, the opening, the bay and the open bays under the floor clear.
+
 - **Small washrooms:** two of them hang between the stair and the outer corner, one above the other. A door in the wall leads to each balcony.
 - **White mains:** the wide one climbs from the boilers past the corner, with a bend that takes up the stretch when the steam comes on. The one at the outer corner heats the drying rooms.
 - **Long sheet line:** it runs from the garden rail to the pier of the main over the street. Whoever hangs the sheets stands in the garden and reels them out, clear of both ways in.

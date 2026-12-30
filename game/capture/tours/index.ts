@@ -9,7 +9,7 @@ import { hillsideHomes } from "../../places/hillside-homes/tour";
 import { marketStreet } from "../../places/market-street/tour";
 import { crateSwing, orchards, orchardsPier } from "../../places/orchards/tour";
 import { station } from "../../places/station/tour";
-import { underWashSteps, washSteps } from "../../places/wash-steps/tour";
+import { aroundWashSteps, underWashSteps, washSteps } from "../../places/wash-steps/tour";
 import { weirTour } from "../../places/weir/tour";
 import { archSwing, underArches } from "./arches";
 import { combs, fanLamps, lamps } from "./floats";
@@ -35,6 +35,7 @@ export const TOURS: Record<string, Tour> = {
   "harbor-shore": shoreTour,
   "wash-steps": washSteps,
   "under-wash-steps": underWashSteps,
+  "around-wash-steps": aroundWashSteps,
   "graft-quay": graftQuay,
   "under-graft-quay": underGraftQuay,
   "under-arches": underArches,

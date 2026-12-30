@@ -1,10 +1,11 @@
 // Linen on the running line and the rain that spills from the roof.
 import * as THREE from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { AIR } from "../../look/air";
-import { view } from "../../look/drift";
+import { glass, view } from "../../look/drift";
 import { paint, shared } from "../../look/paint";
 import type { Drawing } from "../place";
-import { OPENING, RAIL_TUBS, TUBS } from "./wash-steps";
+import { HALL_TUBS, OPENING, ROOM_TUBS, WINDOWS } from "./wash-steps";
 
 type Line = { from: THREE.Vector3; to: THREE.Vector3; sag: number; first: number; apart: number; sheets: [wide: number, long: number][] };
 /** The ropes that hoist() in wash_steps.py draws: down from the hoist to the gallery, from the rail of the garden
@@ -82,6 +83,23 @@ function sheets() {
   }
   wind(0);
   return { mesh, pegs, wind };
+}
+
+/** Clear panes in the windows of the washing area, one draw for each way the walls run. The glass shader wants its panes upright along z. */
+function panes() {
+  return (["x", "z"] as const).map((along) => {
+    const shapes = WINDOWS.filter((window) => window.along === along).map(({ at, middle, wide, sill, spring, rise }) => {
+      const shape = new THREE.Shape().moveTo(-wide / 2, sill).lineTo(wide / 2, sill).lineTo(wide / 2, spring);
+      shape.absellipse(0, spring, wide / 2, rise, 0, Math.PI, false);
+      // Turned so that the width of the shape runs along z.
+      const pane = new THREE.ShapeGeometry(shape, 14).rotateY(-Math.PI / 2);
+      return along === "x" ? pane.translate(-at, 0, middle) : pane.translate(at, 0, middle);
+    });
+    const mesh = new THREE.InstancedMesh(mergeGeometries(shapes), glass(), 1);
+    mesh.setMatrixAt(0, along === "x" ? new THREE.Matrix4().makeRotationY(Math.PI / 2) : new THREE.Matrix4());
+    mesh.computeBoundingSphere();
+    return mesh;
+  });
 }
 
 const VERTEX = /* glsl */ `
@@ -167,23 +185,26 @@ export async function drawWashSteps(): Promise<Drawing> {
   const uniforms = { ...shared, ...view, opening: { value: new THREE.Vector4(x0, x1, z0, z1) } };
   const air = new THREE.Group();
   const material = { glslVersion: THREE.GLSL3, uniforms, vertexShader: VERTEX, transparent: true, depthTest: false, depthWrite: false };
-  const shaft = new THREE.Mesh(new THREE.BoxGeometry(21, 9.5, 16).translate(37, 17.72, -134),
+  const shaft = new THREE.Mesh(new THREE.BoxGeometry(24, 9.5, 16).translate(37, 17.72, -134),
     new THREE.ShaderMaterial({ ...material, fragmentShader: SUN, side: THREE.BackSide, blending: THREE.AdditiveBlending }));
   air.add(shaft);
   const water = new THREE.Group();
   const runoff = new THREE.ShaderMaterial({ ...material, fragmentShader: RUNOFF, side: THREE.DoubleSide });
-  for (const d of [1.25, 15.95]) {
+  // One spout drains the garden, and one the roof of the covered walk.
+  for (const place of [
+    new THREE.Matrix4().makeRotationY(-Math.atan2(9, 14.6)).setPosition(31.6, 24.64, -126.5).multiply(new THREE.Matrix4().makeTranslation(1.25, 0, 1.55)),
+    new THREE.Matrix4().makeTranslation(38, 22.4, -115.65),
+  ]) {
     const plane = new THREE.PlaneGeometry(.63, 11.64, 1, 16);
     const points = plane.attributes.position;
     for (let i = 0; i < points.count; i++) points.setZ(i, .29 * Math.sqrt(Math.max(0, 5.82 - points.getY(i))));
-    plane.translate(d, 18.82, 1.55).rotateY(-Math.atan2(9, 14.6)).translate(31.6, 0, -126.5);
-    water.add(new THREE.Mesh(plane, runoff));
+    water.add(new THREE.Mesh(plane.translate(0, -5.82, 0).applyMatrix4(place), runoff));
   }
   air.add(water);
   const card = new THREE.PlaneGeometry(1.9, 2.5).translate(0, 1.25, 0);
-  const vapor = new THREE.InstancedMesh(card, new THREE.ShaderMaterial({ ...material, vertexShader: VAPOR_VERTEX, fragmentShader: VAPOR, side: THREE.DoubleSide }), TUBS.length + RAIL_TUBS.length);
-  [...TUBS, ...RAIL_TUBS].forEach((at, i) => vapor.setMatrixAt(i, new THREE.Matrix4().setPosition(at)));
-  air.add(vapor);
+  const vapor = new THREE.InstancedMesh(card, new THREE.ShaderMaterial({ ...material, vertexShader: VAPOR_VERTEX, fragmentShader: VAPOR, side: THREE.DoubleSide }), HALL_TUBS.length + ROOM_TUBS.length);
+  [...HALL_TUBS, ...ROOM_TUBS].forEach((at, i) => vapor.setMatrixAt(i, new THREE.Matrix4().setPosition(at)));
+  air.add(vapor, ...panes());
   return { world, air, update(time, eye) {
     air.visible = eye.distanceToSquared(clothCenter) < 100 ** 2;
     if (eye.distanceToSquared(clothCenter) < 180 ** 2) wind(time);

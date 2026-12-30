@@ -39,7 +39,7 @@ export const SAIL_SHAPES: Record<string, Shape[]> = {
 };
 
 /** The two lowest ribs. The hook goes around them from below, where the air is open, so that the line hangs clear of the glass. */
-const RIBS = [0, 1].map((u) => [0.25, 0.4, 0.55, 0.7, 0.85, 1].map((t) => glass(u, t).add(new Vector3(0, -0.24, 0))));
+export const RIBS = [0, 1].map((u) => [0.25, 0.4, 0.55, 0.7, 0.85, 1].map((t) => glass(u, t).add(new Vector3(0, -0.24, 0))));
 
 /** Lets Pom hold on along the rib of a sail. */
 export function holdRib({ holds, hold }: Pick<Tools, "holds" | "hold">, rib: Vector3[]) {

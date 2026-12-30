@@ -61,7 +61,7 @@ New citrus trees are grafted and grown here, on a deck that stands on one concre
 
 ## Wash Steps
 
-People from the lane do their washing here, in tubs heated by the mains. Striped sheets run out on pulley lines and come in when it rains. It is a second way down from the stage, east of the leap: Pim catches the power truss, lands on the wet tiles and swings on through the wide arch, or takes the stair to the garden or the lane.
+People from the lane do their washing here, in tubs heated by the mains. Striped sheets run out on pulley lines and come in when it rains. It is a second way down from the stage, east of the leap: Pim swings up from the hoist, drops through the garden onto the wet tiles and runs on through the washroom, or swings from the edge of the covered walk out under its floor. A stair leads up to the garden and another down to the lane.
 
 ## First Deck
 

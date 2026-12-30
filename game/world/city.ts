@@ -399,7 +399,7 @@ function layOut() {
   main("hung-main", slung[0], slung[1], 0);
   hold(...slung.map((end) => end.clone().setY(19.25)));
   // Trusses take the power from the fans across to the next deck, from pier to pier.
-  for (const [ax, az, y, bx, bz] of [[-30.6, -34, 27, -12.6, -33.8], [12.6, -20.2, 21.4, 40.5, -26], [-29.5, -102.8, 21.4, -11.6, -102], [11.6, -102, 19.4, 32.6, -117.5]]) {
+  for (const [ax, az, y, bx, bz] of [[-30.6, -34, 27, -12.6, -33.8], [12.6, -20.2, 21.4, 40.5, -26], [-29.5, -102.8, 21.4, -11.6, -102]]) {
     const [a, b] = [new Vector3(ax, y, az), new Vector3(bx, y, bz)];
     lineUp("beam-bay", a, b);
     lineUp("tray-bay", a.clone().setY(y + 1.8), b.clone().setY(y + 1.8));
