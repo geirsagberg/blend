@@ -127,12 +127,7 @@ export const orchards: Place = {
         trim("orchards_steel", boxAt(side + .14, y, z - .65, .3, .15, .3));
         mark(RUNOFF, side, y - 1.35, z - .65, 1.1, 2.7, Math.PI / 2);
       }
-      if (scale === 1) {
-        for (const dz of [.33, .94]) trim("orchards_steel", boxAt(side + .21, foot + .9, z + dz, .053, foot + .9 - GROUND, .053));
-        for (let y = GROUND + .32; y <= foot; y += .34) trim("orchards_steel", boxAt(side + .21, y, z + .635, .04, .04, .64));
-        for (let y = GROUND + 1; y < foot; y += 3) trim("orchards_steel", boxAt(side + .1, y, z + .635, .23, .06, .69));
-        put("orchards-creeper", { x: side, y: foot, z: z - .95, turn: Math.PI / 2 });
-      }
+      if (scale === 1) put("orchards-creeper", { x: side, y: foot, z: z - .95, turn: Math.PI / 2 });
       const bend = (t: number) => 1 - Math.sqrt(1 - Math.max(0, t) ** 2);
       const block = (out: number, wide: number, from: number, to: number) => {
         const across = 4.4 + 4.6 * bend(1 - (from + to) / 12);
@@ -171,6 +166,38 @@ export const orchards: Place = {
     fence(-109.8, -21.8, 0, 45.6);
     fence(-68.2, -21.8, 0, 3.8);
     fence(-68.2, -13, 0, 35.2);
+
+    // The gardeners' way down to the valley, on the pier below the gap in the railing. One flight climbs the pier to a landing at the head of the drain,
+    // where they rod it clear. The next stands on the landing and passes the edge of the deck, which reaches out further than the pier.
+    {
+      const face = -70.8, z = -15, top = 24.4, edge = -66.7, [north, south] = [z - 2.2, z + .2];
+      const flight = (x: number, z: number, wall: number, from: number, to: number, land: Vector3) => {
+        const foot = new Vector3(x, from + .32, z), spacing = .34, rungCount = Math.floor((to + .9 - foot.y) / spacing) + 1;
+        for (const s of [-1, 1]) trim("orchards_steel", boxAt(x, to + 1.1, z + s * .3, .053, to + 1.1 - from, .053));
+        for (let i = 0; i < rungCount; i++) trim("orchards_steel", boxAt(x, foot.y + i * spacing + .02, z, .04, .04, .6));
+        ladders.push({ foot, out: new Vector3(1, 0, 0), lean: 0, spacing, rungCount, land, crest: to + .1 });
+        /** Holds both sides of the ladder to the wall behind it. */
+        return (y: number, back = wall) => { for (const s of [-1, 1]) trim("orchards_steel", boxAt((back + x) / 2, y, z + s * .3, x - back, .06, .06)); };
+      };
+      const lower = flight(face + .21, z + .635, face, GROUND, top, new Vector3(face + .8, top, z - .3));
+      for (let y = GROUND + 1; y < top; y += 3) lower(y);
+      const upper = flight(-67.86, z - 1.6, -68, top, 40, new Vector3(-68.7, 40, z - 1.6));
+      for (const y of [37.7, 39.6]) upper(y);
+      upper(31, face);
+
+      build("grating", boxAt((face + edge) / 2, top, (north + south) / 2, edge - face, .06, south - north));
+      for (const x of [face + .06, -69.2, -67.86, edge - .06]) trim("orchards_steel", boxAt(x, top - .06, (north + south) / 2, .1, .12, south - north));
+      for (const b of [z - 1.4, z]) {
+        build("orchards_steel", boxAt((face + edge) / 2, top - .18, b, edge - face, .2, .12), strut(new Vector3(face, top - 3.2, b), new Vector3(edge - .8, top - .3, b), .14, "orchards_steel"));
+        for (const y of [top - .08, top - 3]) trim("orchards_steel", boxAt(face + .02, y, b, .06, .44, .34));
+      }
+      fence(face + .1, north + .06, edge - face - .16, 0, top, false);
+      fence(edge - .06, north + .06, 0, south - north - .12, top, false);
+      // Open where the lower flight arrives.
+      fence(face + 1.1, south - .06, edge - face - 1.16, 0, top, false);
+      // The drain comes out of the vault into a hopper.
+      build("orchards_enamel", boxAt(face + .2, top + 1.3, z - .65, .4, .5, .4));
+    }
 
     // Low citrus grows in a trough hung outside the railing.
     for (const hedge of hedges) put("orchards-hedge", hedge);
