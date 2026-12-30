@@ -96,7 +96,7 @@ The views in the game's `firstDeck` place, in the afternoon:
 
 The directions that led here are in [studies](studies/): the mirror court, the lift heads, the sky stage, both together, and the leap. The options for the middle are in [options](options/), and the gray model's captures in [gray](gray/).
 
-Four of the gray captures show the wider arches from the branch `geir/wider-arches` (`0f15f96`), and are the layouts for the next references:
+Five of the gray captures show the wider arches from the branch `geir/wider-arches` (`0f15f96`), and are the layouts for the next references:
 
 | Capture | Stand | Yaw, pitch | Lens | Shows |
 | --- | --- | --- | --- | --- |
@@ -104,5 +104,6 @@ Four of the gray captures show the wider arches from the branch `geir/wider-arch
 | [`hanging-workshops`](gray/hanging-workshops.webp) | (40, 12, −58) | −2.783, 0.125 | 70° | The deck at (52, −26), with the workshops in the inland half of its arch |
 | [`lifts`](gray/lifts.webp) | (−4, 40, 35) | 2.2, 0.16 | 70° | The game's `lifts` view |
 | [`lifts-inside`](gray/lifts-inside.webp) | (−22, 40, 67.8) | 0.181, 0.192 | 70° | From the inland landing: the headframe's legs and shoes, the winding house and the lane beyond |
+| [`lifts-arches`](gray/lifts-arches.webp) | (−50, 20, 85) | −0.860, 0.132 | 70° | The Lift Court's inland half arch from outside, with its ribs and piers. Taken at 2 s, before the train crosses in front |
 
 The block-out in [blockout](blockout/) rebuilds the game's city in Blender as gray boxes, with each option on top. [`well.py`](blockout/well.py) holds the mirrors' geometry, prints how much light reaches the steam and draws the section. `blockout/render.sh` dumps the city and renders every view, one at a time under the capture lock.
