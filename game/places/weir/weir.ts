@@ -187,7 +187,7 @@ export const isOurs = (x: number, z: number) => z > -644 || x < 113;
 function land({ place, put, solid }: Tools) {
   const roll = random(784);
   const up = new Vector3(0, 1, 0);
-  const [x0, x1, z0, z1] = weir.area;
+  const [, x1, , z1] = weir.area;
   const SIZE = 1.5;
   for (let z = LAND.z[0] + SIZE / 2; z < LAND.z[1]; z += SIZE) for (let x = LAND.x[0] + SIZE / 2; x < LAND.x[1]; x += SIZE) {
     const [w, e, n, s] = [ground(x - SIZE / 2, z), ground(x + SIZE / 2, z), ground(x, z - SIZE / 2), ground(x, z + SIZE / 2)];

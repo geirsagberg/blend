@@ -6,7 +6,6 @@ import { raycast } from "../movement/solid";
 import { EYE, type Input, type Player, STEP, createPlayer, step } from "../movement/player";
 import { city } from "./city";
 import { props } from "./houses";
-import type { Chimney } from "./rings";
 import { near, solids } from "./solids";
 
 const rings = city.holds.filter((hold) => hold.chimney && !hold.grip);

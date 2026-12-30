@@ -1,5 +1,5 @@
 // The baths: a swimming pool with a glass floor that spans the street like a bridge, between two stone bathhouses.
-import { Matrix4, Quaternion, Vector3 } from "three";
+import { Quaternion, Vector3 } from "three";
 import { AMBER, PALE, boxAt, matrixAt, random } from "../../world/place";
 import { GROUND, STREET } from "../../world/level";
 import { type Shape, leaning, part, solid } from "../../world/shapes";

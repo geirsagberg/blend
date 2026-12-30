@@ -7,7 +7,7 @@ import { BRICKS, HOUSE_SHAPES, type Look, around, coped, dressing, fronts, leadR
 import { type Box, GROUND, STREET, route } from "./level";
 import { AMBER, COVER, GRATE, boxAt, matrixAt, noise, random } from "./place";
 import { byBaths, streets } from "./streets";
-import { type Shape, part } from "./shapes";
+import { part } from "./shapes";
 
 /** What stands against the walls: how wide it is, and how far it reaches out. */
 const THINGS: [name: string, wide: number, out: number][] = [["yard-crates", 3.6, 1.3], ["yard-barrels", 2.3, 1.6], ["yard-coal", 3.4, 2.6], ["yard-cart", 1.8, 3.4], ["yard-spares", 3.8, 1.9]];

@@ -104,7 +104,6 @@ const grid = (cell: number) => {
     isRim: (i: number) => i < wide || i >= wide * (deep - 1) || i % wide === 0 || i % wide === wide - 1,
   };
 };
-const meters = grid(1);
 export const WAVES = grid(2);
 export const DRIFT = grid(4);
 

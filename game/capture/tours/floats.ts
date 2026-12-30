@@ -1,7 +1,6 @@
 import { MathUtils, Vector3 } from "three";
 import { FEEL } from "../../movement/player";
 import { floats } from "../../world/floats";
-import { city } from "../../world/city";
 import type { Tour } from ".";
 
 const { clamp } = MathUtils;

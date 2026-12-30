@@ -66,7 +66,6 @@ export function drawHills() {
     const [i0, i1] = half ? [xLen >> 1, xLen - 1] : [0, xLen >> 1];
     const to = Math.min(zLen - 1, from + CHUNK);
     const wide = i1 - i0 + 1;
-    const gridVerts = (to - from + 1) * wide;
     const position: number[] = [];
     const normal: number[] = [];
     const uv: number[] = [];

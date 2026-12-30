@@ -1,6 +1,5 @@
 // Bends the line around the edges of the boxes that it sweeps over.
 import { Quaternion, Vector3 } from "three";
-import type { Box } from "../world/level";
 import { HILL, near, solids } from "../world/solids";
 
 /** `edge` points along the edge, signed so that a line bent around it turns the positive way. A bend that has come off its edge has `box` -1, until the line has pulled it straight. */

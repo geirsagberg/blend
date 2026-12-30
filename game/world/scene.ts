@@ -1,6 +1,5 @@
 // Draws the city that `city.ts` lays out, and what moves in it: trains, birds, people and steam.
 import * as THREE from "three";
-import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { Loading } from "../loading";
 import { LAMPS } from "../look/air";
 import { buildCityLight } from "../look/city-light";

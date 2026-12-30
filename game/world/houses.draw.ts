@@ -1,6 +1,5 @@
 // Draws the ordinary houses: their fronts and hipped roofs, and the models on them, merged so that they cost few draws.
 import * as THREE from "three";
-import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { paint } from "../look/paint";
 import { lures } from "../look/surfaces";
 import { type Front, dressing, fronts, leads, props, slopes } from "./houses";

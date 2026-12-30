@@ -1,6 +1,5 @@
 // Geometry queries against the level's boxes.
 import { Quaternion, Vector3 } from "three";
-import type { Box } from "../world/level";
 import { landAlong } from "../world/land";
 import { HILL, near, solids } from "../world/solids";
 

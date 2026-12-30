@@ -73,7 +73,7 @@ test("the iron that Pim feels stands where the glass is drawn", () => {
 });
 
 /** Drops Pim onto the middle of a mirror, and says how high the feet are when something stops them. */
-function landing(i: number, name: WeatherName, over: Vector3) {
+function landing(name: WeatherName, over: Vector3) {
   const p = createPlayer(over.clone().setY(DECK + 6.5), name);
   p.grounded = false;
   while (p.time < 2 && (p.velocity.y < -1 || p.time < 0.2)) step(p, still);
@@ -93,8 +93,8 @@ test("Pim lands on a mirror where it stands in this weather, and falls past wher
     };
     const spot = spots.sort((p, q) => away(q) - away(p))[0];
     expect(away(spot)).toBeGreaterThan(0.45);
-    expect(landing(i, here, spot)).toBeGreaterThan(DECK + 1);
-    expect(landing(i, there, spot)).toBeCloseTo(DECK, 1);
+    expect(landing(here, spot)).toBeGreaterThan(DECK + 1);
+    expect(landing(there, spot)).toBeCloseTo(DECK, 1);
   }
 });
 

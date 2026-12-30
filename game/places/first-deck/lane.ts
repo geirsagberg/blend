@@ -3,7 +3,7 @@ import type { Vector3 } from "three";
 import type { Tools } from "../../world/city";
 import { ladders } from "../../world/ladders";
 import { AMBER, MOSS, PALE, boxAt } from "../../world/place";
-import { DECK, type Hole, type Kit, type Plane, at, bar, inPlane, round, slab } from "./kit";
+import { DECK, type Hole, type Kit, type Plane, at, bar, inPlane, slab } from "./kit";
 import { KERB, LANE } from "./middle";
 
 /** The workshop: its walls, its eaves, and the big door by z. */

@@ -1,5 +1,5 @@
 // Small helpers for placing things in the city. No rendering here.
-import { MathUtils, Matrix4, Quaternion, Vector3 } from "three";
+import { Matrix4, Quaternion, Vector3 } from "three";
 import type { Box } from "./level";
 
 /** A stream of numbers from 0 to 1 that is the same every time. */

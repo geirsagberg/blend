@@ -70,7 +70,7 @@ export function buildSeaBuffer() {
   const found = survey();
   const { across, along, open: reach, beach, wall } = swell(found);
   const { steady, flood } = currents(found);
-  const [x0, z0, columns, rows] = CHART;
+  const [x0, z0] = CHART;
   const chartData = chartPixels(found, reach);
   const wavesData = new Float32Array(WAVES.wide * WAVES.deep * 4);
   for (let b = 0; b < WAVES.deep; b++) {

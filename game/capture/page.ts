@@ -5,7 +5,7 @@ import { gray } from "../look/paint";
 import { WEATHERS, type WeatherName, rainIn, seaIn, weatherFrom } from "../look/weather";
 import { hover } from "../free-float";
 import { forecast } from "../movement/forecast";
-import { type Input, type Player, STEP, createPlayer, step } from "../movement/player";
+import { type Input, type Player, createPlayer, step } from "../movement/player";
 import { soundtrack } from "../sound/sound";
 import { Vector3 } from "three";
 import { LAND } from "../world/hills";

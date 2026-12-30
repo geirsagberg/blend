@@ -1,6 +1,5 @@
 import { MathUtils, Matrix4, Quaternion, Vector3 } from "three";
 import { bearing, shaft } from "../../world/level";
-import { woodsAt } from "../../world/hills";
 import { boxAt, lower as lowest, random } from "../../world/place";
 import type { Place } from "../place";
 import { surfaces } from "./surfaces";

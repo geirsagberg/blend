@@ -1,6 +1,6 @@
 // Graft Quay: a rooftop tree nursery on a single forked trunk, north of the orchards. A freight airship circles it with whole trees.
 import { Quaternion, Vector3 } from "three";
-import { type Box, GROUND, ORCHARD_GATE as GATE } from "../../world/level";
+import { GROUND, ORCHARD_GATE as GATE } from "../../world/level";
 import { AMBER, MOSS, RUNOFF, RUST, boxAt, matrixAt } from "../../world/place";
 import { part } from "../../world/shapes";
 import type { Tools } from "../../world/city";
@@ -126,7 +126,7 @@ function layOut(tools: Tools) {
   fence(x0 + 0.2, z0 + 0.2, x1 - x0 - 0.4, 0);
 
   // The nursery itself: orange trees that wait for the ship, this winter's grafts, and the bench where they are made.
-  for (const [x, z, turn, scale, kind] of TREES) {
+  for (const [x, z, turn, , kind] of TREES) {
     put(`graft-quay-tub-${kind % 2}`, { x, y: top, z, turn: turn * 0.06 });
     mark(RUST, x + 0.3, top + 0.012, z + 1.25, 2.3, 1.1, turn, true);
     put(`graft-quay-litter-${kind % 2}`, { x, y: top, z, turn: turn * 2 });

@@ -357,7 +357,7 @@ function layFoot(tools: Tools, yard: number, soil: number, path: number) {
 }
 
 function layOut(tools: Tools) {
-  const { build, trim, put, light, vents, hold, solid } = tools;
+  const { build, trim, put, light, hold, solid } = tools;
   const roll = random(41);
   const { corner, barOf, rail, weather, plant, home, flight, stepLamp, flank } = createMason(tools, roll);
   const mine = (name: string, x: number, y: number, z: number, turn = 0, scale = 1) => put(`${NAME}-${name}`, { x, y, z, turn, scale });

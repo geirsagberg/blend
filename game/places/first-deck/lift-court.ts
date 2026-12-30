@@ -1,5 +1,5 @@
 // The Lift Court, where people and goods from the lower city come up: its paving, the winding house, the frames of the two lifts, and what lies about for the theater.
-import { MathUtils, Matrix4, Quaternion, Vector2, Vector3 } from "three";
+import { MathUtils, Matrix4, Vector2, Vector3 } from "three";
 import type { Tools } from "../../world/city";
 import { ladders } from "../../world/ladders";
 import { type Box, GROUND } from "../../world/level";

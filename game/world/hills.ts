@@ -2,7 +2,7 @@
 // Around a place the ground returns to a plain slope, or runs on from the place's own land. `land.ts` makes the ground solid, and `hills.draw.ts` draws it.
 import { MathUtils, Matrix4, Quaternion, Vector3 } from "three";
 import type { Tools } from "./city";
-import { type Box, GROUND, QUAY, WATER, fromBranch, shapedLand, tunnelUnder } from "./level";
+import { type Box, GROUND, QUAY, WATER, fromBranch, shapedLand } from "./level";
 import { type Spot, lower, matrixAt, noise, random, sunk } from "./place";
 import { PLACES, placeAt } from "../places";
 import type { Place } from "../places/place";
@@ -303,7 +303,7 @@ export function layOutHills({ build, trim, put, solid }: Tools, landAt: (x: numb
     garden(side, z + long / 2, z - long / 2, y, rows);
 
   // From every front door steps lead down to the slope, between what stands there by now.
-  for (const { terrace, scale, shrubs } of homes) {
+  for (const { terrace, shrubs } of homes) {
     const steps = planSteps(terrace, landAt, solid);
     const spots = steps ? spotsAlong(steps) : [];
     if (steps) laySteps(steps, terrace, { build, trim, put, solid }, landAt);

@@ -1,12 +1,11 @@
 // Draws a frame: the lit world, the air in it, motion blur, glow, and last the film it is developed on.
 import * as THREE from "three";
 import type { Loading } from "../loading";
-import { REACHES } from "../world/detail";
 import { SunLight } from "three/addons/lights/SunLight.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { FXAAShader } from "three/addons/shaders/FXAAShader.js";
 import { raycast } from "../movement/solid";
-import { QUAY, STEAM, WATER } from "../world/level";
+import { QUAY, STEAM } from "../world/level";
 import { SHADOW_LAYER } from "../world/models";
 import { AIR, LAMPS } from "./air";
 import { createCosts } from "./costs";

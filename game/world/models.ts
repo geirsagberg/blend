@@ -1,10 +1,9 @@
 import * as THREE from "three";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { paint } from "../look/paint";
 import { lures } from "../look/surfaces";
-import { type Piece, detailOf, detailsAt, merge, mergePieces } from "./detail";
+import { type Piece, detailOf, detailsAt, mergePieces } from "./detail";
 import type { Loading } from "../loading";
 import { fetchAsset, packedModel } from "../preload";
 import type { Box } from "./level";

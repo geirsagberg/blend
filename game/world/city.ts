@@ -11,7 +11,7 @@ import { overlap } from "../movement/overlap";
 import { HOUSE_SHAPES, buildHouses, dressing, holdStacks, leadRoof, props } from "./houses";
 import { type Box, GROUND, PYLONS, QUAY, STAIR, STREET, SWITCHES, TUNNELS, TURNOUT, WATER, HOISTS, MOUTHS, beams, besideLine, branch, branchBays, branchBy, fromBranch, mainBays, oldStreet, orchardLine, route } from "./level";
 import { TURNOUTS, apart, beside, fixedRails, mitred, reach } from "./turnout";
-import { AMBER, CITRUS, COVER, DANGER, ESTUARY, GRATE, MOSS, PALE, PATCH, RUNOFF, RUST, SALTS, SEVEN, SOOT, THREE, TRAIN, TWELVE, type Spot, boxAt, matrixAt, noise, random } from "./place";
+import { AMBER, CITRUS, COVER, DANGER, GRATE, PALE, RUNOFF, RUST, SALTS, SEVEN, SOOT, THREE, TRAIN, TWELVE, type Spot, boxAt, matrixAt, noise, random } from "./place";
 import { movers, onMover } from "./movers";
 import { isPlant, plantingsAmong } from "./plantings";
 import { PLACES, placeAt } from "../places";
@@ -262,7 +262,7 @@ function layOut() {
   /** Chance for wear and tear, apart from the one that lays out the city. */
   const wear = random(77);
   const tools = createTools();
-  const { trunks, vents, gather, stroll, light, pool, place, put, trim, build, mark, holds, nextBeam, hold, lineUp, blocks, floorAt, pier, carry, main } = tools;
+  const { trunks, vents, gather, light, pool, place, put, trim, build, mark, holds, nextBeam, hold, lineUp, blocks, pier, carry, main } = tools;
   const of = (...surfaces: string[]) => route.filter((b) => surfaces.includes(b.surface));
   const guard = (x: number, y: number, z: number, dx: number, dz: number) => {
     const spans = Math.ceil(Math.hypot(dx, dz) / 2.2);

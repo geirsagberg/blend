@@ -9,7 +9,7 @@ import { GALLERY } from "./lane";
 import { RING, WELL } from "./middle";
 import { CHANDELIER } from "./mirrors";
 import { BATTENS, EDGE, GRIDIRON, ORCHESTRA, STAGE } from "./theater";
-import { firstDeckTour, theaterTour, upTheTower } from "./tour";
+import { firstDeckTour, theaterTour } from "./tour";
 
 type Spot = [number, number, number];
 function play(player: Player, bot: ReturnType<typeof follow>, seconds: number) {
