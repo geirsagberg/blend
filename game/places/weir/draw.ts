@@ -79,72 +79,111 @@ function walk(world: THREE.Group) {
   }
 }
 
-/** How much water runs over the crest at a spot along it. It gathers in chutes, and thins out between them. */
-const CHUTES = /* glsl */ `
-float dipAt(float x) { return .42 * noise(vec3(x * .087, 7., 13.)) + .36 * noise(vec3(x * .37, 2., 21.)) + .22 * noise(vec3(x * 1.31, 5., 33.)); }
-/** How far the water stands out from the wall, from 0 to 1. */
-float thick(float x) { return smoothstep(.42, .64, dipAt(x)) * (.8 + .4 * noise(vec3(x * 1.9, 3., 71.))); }
-`;
+/** The middle of the arc that the crest follows, on the map, and how far the crest lies from it. The water falls towards the middle. */
+const MIDDLE = new THREE.Vector2(65, -503), CREST = 110;
+/** The far end of the crest, as an angle around the middle. */
+const END = 1.34;
+/** How far from the middle the water meets the sea. */
+const FOOT = CREST - 4.6;
+/** Seconds that the water takes to fall. */
+const FALL = 1.82;
+const around = (a: number, r: number, y: number) => new Vector3(MIDDLE.x + r * Math.cos(a), y, MIDDLE.y - r * Math.sin(a));
+/** The wall of the path just inside its face: how far each spot lies from the middle, and at what angle. */
+const wall = Array.from({ length: 60 }, (_, i) => {
+  const p = path(60 + i, -2.7);
+  return [Math.hypot(p.x - MIDDLE.x, p.z - MIDDLE.y), Math.atan2(MIDDLE.y - p.z, p.x - MIDDLE.x)];
+});
+/** Where water that far from the middle meets the wall of the path. */
+function wallAt(r: number) {
+  const k = Math.max(1, wall.findIndex(([far]) => far >= r));
+  const [[r0, a0], [r1, a1]] = [wall[k - 1], wall[k]];
+  return THREE.MathUtils.lerp(a0, a1, THREE.MathUtils.clamp((r - r0) / (r1 - r0), 0, 1));
+}
 
-// Height follows the square of time in free fall. The same coordinates carry the streaks and the wind ripples.
+/** The light of the sky on white water. It rises less than the sky does, so that the falls keep their texture in every weather. */
+const SKYLIGHT = /* glsl */ `vec3 skylight() { return uAirLight * 1.45 / (1. + 2.4 * dot(uAirLight, vec3(.33))); }`;
+
+/** The falling water. It starts as the surface of the basin, bends over the crest and falls as one body that reaches back to the wall. At the far end it rounds the corner, so its whole depth shows from the side.
+ * `aFlow` is where it is along the crest in meters, how many seconds ago it passed the crest, and how freely it moves. */
+function sheetShape() {
+  const rows = [
+    ...[-4.5, -3.6, -2.7, -2, -1.4, -0.9, -0.45].map((out) => [out, -10.94 - 0.26 * THREE.MathUtils.smoothstep(out, -2.7, 0), out / 4]),
+    ...Array.from({ length: 37 }, (_, j) => {
+      const h = j / 36;
+      return [7.6 * h / (1 + 0.65 * h), -11.2 - 16.4 * h * h, FALL * h];
+    }),
+  ];
+  const long = 480, bend = 14, flow: number[] = [];
+  const shape = grid(long + bend, rows.length - 1, (i, j) => {
+    const [out, y, time] = rows[j];
+    const turn = Math.max(0, i - long) / bend * Math.PI / 2;
+    const from = wallAt(CREST - out), a = THREE.MathUtils.lerp(from, END, Math.min(1, i / long));
+    flow.push((a - 0.113) * CREST + turn * 2.4, time, Math.cos(turn));
+    if (!turn) return around(a, CREST - out, y);
+    return around(END + 2.1 / CREST * Math.sin(turn), CREST - THREE.MathUtils.lerp(-0.2, out, Math.cos(turn) ** 0.7), y);
+  });
+  return shape.setAttribute("aFlow", new THREE.Float32BufferAttribute(flow, 3));
+}
+
 const sheet = /* glsl */ `
-in vec2 vAt; in vec3 vSpot, vChute;
+in vec2 vFlow, vFold; in vec3 vSpot, vOut; in float vLoose;
 uniform vec3 uSun, uSunColor, uAirLight;
 layout(location=0) out vec4 color;
 layout(location=1) out vec4 data;
-${AIR}
+${AIR}${SEA}${SKYLIGHT}
 void main() {
-  float x = vAt.x * 135., h = vAt.y;
-  float t = 1.82 * h - uTime;
-  float rib = noise(vec3(x * .55, t * .7, 8.));
-  float stream = fbm(vec3(x * 1.9 + rib * .5, t * 2., 2.));
-  float thread = fbm(vec3(x * 8. + stream * 1.6, t * 12., 11.));
-  float bead = noise(vec3(x * 27., t * 46., 17.));
-  // Every chute is a rope of water of its own, that breaks up at its own height, and shades the side away from the light.
-  float bulk_ = noise(vec3(x * .8 + rib * .3, 1., 57.)), body = vChute.y, side = vChute.z * smoothstep(0., .3, h);
-  float white = smoothstep(.63, .91, .26 * rib + .31 * stream + .43 * thread + h * mix(.03, .22, bulk_));
-  float churn = smoothstep(.92, 1.12, h + (thread - .49) * .32 + (rib - .5) * .14);
-  float bulk = smoothstep(.3, .7, noise(vec3(x * .16, t * .25, 3.)));
-  vec3 water = mix(vec3(.016,.085,.10), vec3(.065,.31,.25), pow(smoothstep(.28,.72,.45 * stream + .2 * rib + .2 * bulk + .15 * thread), 1.4)) * mix(1.1, .8, h) * uAirLight * 1.9;
-  vec3 light = vec3(.8,1.02,1.08) * uAirLight * 2.2 + .1 * uSunColor;
-  float glitter = smoothstep(.56,.8,.44 * bead + .36 * thread + .2 * stream);
-  float band = exp(-abs(h - .07 + .07 * (stream - .5)) * 9.);
-  float sun = band * (.13 + glitter * 2.4) * mix(.35, 1.4, bulk) + glitter * .05 * (1. - h);
-  // The crest has settled unevenly. Water gathers in chutes, and between them it only trickles over the stone of the spillway.
-  float dip = vChute.x;
-  float full = smoothstep(.43, .50, dip + .16 * (noise(vec3(x * 2.3, h * 5. - uTime * .4, 40.)) - .5) + .1 * (thread - .5));
-  // On the way down a chute tears into strands, and the strands into clots with air between them. The thinner it is, the sooner.
-  float strand = noise(vec3(x * 1.7 + rib * .6, t * .35, 63.)), clot = noise(vec3(x * 3.4 + stream, t * 3.1, 29.));
-  float torn = smoothstep(.12, .85, h + .45 * (bulk_ - .5) - .5 * (dip - .5)), held = .55 * strand + .30 * clot + .15 * thread;
-  full *= smoothstep(0., .09, held - mix(0., .53, torn) + .05);
-  // The torn edges of a strand are white.
-  white = max(white, torn * smoothstep(.17, .05, held - mix(0., .53, torn)) * .85);
-  // Here and there a stone stands out and breaks the thinner water into white.
-  float place = x / 2.6 + .5 * noise(vec3(x * .5, 8., 1.)), jut = hash(vec3(floor(place), 9., 9.)), top = .22 + .5 * jut + .05 * pow(abs(fract(place) - .5) * 2., 2.);
-  float ledge = (1. - smoothstep(.45, .66, dip)) * step(.35, fract(jut * 13.)) * smoothstep(top, top + .05, h + .05 * (thread - .5)) * smoothstep(top + .4, top + .05, h) * smoothstep(0., .22, .5 - abs(fract(place) - .5));
-  white = max(white, ledge * smoothstep(.3, .62, .5 * thread + .5 * stream));
-  // The edge is chipped, so the water turns white where it lets go.
-  white = max(white, smoothstep(.085, .01, abs(h - .035 - .05 * (stream - .5))) * smoothstep(.34, .62, .6 * thread + .4 * noise(vec3(x * 3.1, 4., 90.))));
-  // Which way along the crest the light comes from.
-  vec2 crest_ = normalize(dFdx(vSpot.xz) * dFdx(x) + dFdy(vSpot.xz) * dFdy(x));
-  float way = -dot(crest_, normalize(uSun.xz));
-  vec2 block = vec2(x / 1.9, h * 16.4 / .85); block.x += .5 * mod(floor(block.y), 2.);
-  vec2 joint = min(fract(block), 1. - fract(block)) * vec2(1.9, .85);
-  float own = hash(vec3(floor(block), 6.)), grain = noise(vec3(x * 5., h * 70., 3.));
-  vec3 stone = mix(vec3(.030, .034, .036), vec3(.085, .083, .072), own) * (.5 + grain);
-  stone = mix(stone, vec3(.020, .043, .016) * (.6 + grain), smoothstep(.42, .66, noise(vec3(x * .9, h * 13., 9.)) + .2 * h));
-  stone *= mix(.3, 1., smoothstep(.015, .07, min(joint.x, joint.y)));
-  float trickle = smoothstep(.55, .74, thread * .65 + .35 * noise(vec3(x * 6., 1., 50.)));
-  stone = stone * uAirLight * 1.3 + (trickle * .2 + .1 * bead * grain) * light;
-  float shape = mix(1., mix(.5, 1.12, body) * clamp(1. + 1.1 * side * way, .45, 1.5), 1. - churn);
-  vec3 falling = mix(water, light, mix(white, 1., churn)) * shape + sun * uSunColor * mix(vec3(1.8, 1.2, .42), vec3(1.), smoothstep(.25, .5, uSun.y));
-  color = vec4(mix(stone, falling, max(full, churn)), 1.);
-  data = vec4(-.7, .12, .06 * (1. - full), 1.);
+  // Upstream it fades into the basin.
+  float x = vFlow.x, h = max(0., vFlow.y) / ${FALL}, t = vFlow.y - uTime;
+  if (smoothstep(-1.1, -.68, vFlow.y) < turns(gl_FragCoord.xy)) discard;
+  // Grain smaller than a pixel melts together.
+  float wide = max(fwidth(x), 1.5 * fwidth(vFlow.y)), near = smoothstep(.16, .03, wide), close = smoothstep(.05, .01, wide), falling = smoothstep(.06, .42, h);
+  float rib = noise(vec3(x * .5, t * .6, 8.));
+  // Lumps on the crest are as long as they are wide. The fall draws them out into strands.
+  float strand = fbm(vec3(x * 1.5 + rib * .8, t * 1.5, 2.));
+  float thread = mix(fbm(vec3(x * 3.1 + strand * 2., t * 9., 11.)), fbm(vec3(x * 6.5 + strand * 1.6, t * 4.2, 23.)), falling);
+  float bead = mix(.5, noise(vec3(x * 23., t * mix(60., 26., falling), 17.)), close);
+  thread = mix(.5, thread, mix(.5, 1., near));
+  // Up close, small ripples run over the crest, with threads of foam drawn out between them.
+  vec2 fine = near > 0. ? vec2(noise(vec3(x * 7., t * 24., 41.)), noise(vec3(x * 17. + strand * 3., t * 52., 47.))) - .5 : vec2(0.);
+  float drawn = near > 0. ? noise(vec3(x * 21. + strand * 6. + rib * 3., t * 4.2, 53.)) * .6 + noise(vec3(x * 9. + strand * 4., t * 2.6, 59.)) * .4 : 0.;
+  float foam = near * smoothstep(.58, .86, drawn + .55 * fine.y + .35 * fine.x + .25 * (strand - .5)) * smoothstep(-.9, -.1, vFlow.y);
+  vec3 sky = skylight();
+  vec3 eye = normalize(cameraPosition - vSpot), n = normalize(vOut);
+  if (dot(n, eye) < 0.) n = -n;
+  // Ripples and strands tilt the surface.
+  vec3 along = normalize(vec3(vSpot.z + 503., 0., 65. - vSpot.x)), down = normalize(cross(n, along));
+  float tilt = noise(vec3(x * 3.1 + .35, t * 9., 11.)) - noise(vec3(x * 3.1 - .35, t * 9., 11.)), pitch = noise(vec3(x * 2.3, t * 11. + .4, 31.)) - noise(vec3(x * 2.3, t * 11. - .4, 31.));
+  vec3 bent = normalize(n + along * (vFold.y * .9 + tilt * .5 * near + (bead - .5) * .35 + near * fine.x * .7 + close * fine.y * .6) + down * (pitch * .45 * near * (1. - .6 * falling) + (thread - .5) * .4 + near * fine.y * .5));
+  // Deep and dark where the body is thick, clear and green where it bends over the crest, with more air in it on the way down.
+  float glass = smoothstep(-.12, .10, vFlow.y / ${FALL}) * smoothstep(.55, .08, h);
+  vec3 water = mix(vec3(.008,.050,.060), vec3(.030,.175,.155), smoothstep(.3, .72, .45 * strand + .35 * vFold.x + .2 * thread));
+  water = mix(water, vec3(.038,.195,.165), glass * smoothstep(.25, .75, .6 * strand + .4 * vFold.x)) * sky * 1.9;
+  // Seen from the side, the body of the fall keeps the light out.
+  water *= mix(.42, 1., smoothstep(0., .75, vLoose));
+  float rim = .03 + .97 * pow(1. - max(0., dot(bent, eye)), 5.);
+  water = mix(water, sky * mix(.25, 1.9, smoothstep(-.1, .8, reflect(-eye, bent).y)), min(.5, rim));
+  // White strands thicken on the way down, and most between the folds.
+  float air = smoothstep(.58, .80, .48 * thread + .34 * strand + .06 * bead + .06 * rib + .30 * h * h + .10 * h - .12 * (vFold.x - .5));
+  air = max(air * mix(.35, .95, smoothstep(0., .6, h)), .6 * foam);
+  float heave = .6 * noise(vec3(x * .23, uTime * .23, 5.)) + .4 * noise(vec3(x * .9, uTime * .7 - h * 3., 6.));
+  float churn = smoothstep(.74, 1.0, h + (heave - .5) * .30 + (thread - .5) * .30);
+  vec3 light = vec3(.80,1.0,1.05) * sky * 2.0 + .07 * uSunColor;
+  float lit = mix(.62, 1.12, smoothstep(.2, .8, .5 + 1.1 * dot(bent, normalize(vec3(uSun.x, .8, uSun.z)))));
+  vec3 white = light * lit * (.72 + .5 * thread + .2 * (bead - .5));
+  // The low sun breaks up in the ripples, and shines through the crest where the water is thin.
+  float glint = pow(max(0., dot(bent, normalize(uSun + eye))), 90.) * (1. - falling);
+  float through = glass * pow(max(0., dot(-eye, uSun)), 3.) * (.4 + .6 * strand);
+  vec3 col = mix(water * mix(.75, 1.1, vFold.x), white, max(air, churn));
+  col += uSunColor * (glint * .5 + through * vec3(.03, .10, .06)) * (1. - churn);
+  color = vec4(col, 1.);
+  data = vec4(-.7, .12, 0., 1.);
 }`;
 
 function water(world: THREE.Group) {
+  // The basin ends under the start of the falling water.
+  const edge = (i: number) => crest(i / 320, CREST + 2.6);
   const pool = grid(320, 1, (i, j) => {
-    const p = crest(i / 320);
+    const p = edge(i);
     if (j) p.x = 202;
     return p;
   });
@@ -152,7 +191,7 @@ function water(world: THREE.Group) {
   const bank = Array.from({ length: length - 59 }, (_, i) => path(i + 60, -3));
   const uv = pool.getAttribute("uv");
   for (let i = 0; i <= 320; i++) {
-    const p = crest(i / 320);
+    const p = edge(i);
     const k = bank.findIndex((b) => b.z <= p.z);
     if (k < 1) {
       uv.setX(2 * i, 10);
@@ -168,46 +207,68 @@ function water(world: THREE.Group) {
   const basin = new THREE.Mesh(pool, paint("weir_basin"));
   basin.receiveShadow = true;
   world.add(basin);
-  const fall = grid(480, 32, (i, j) => {
-    const h = j / 32;
-    return crest(i / 480, 110 - 9 * h / (1 + h * 0.3), -11 - 16.4 * h * h);
-  });
-  world.add(new THREE.Mesh(fall, new THREE.ShaderMaterial({
+  world.add(new THREE.Mesh(sheetShape(), new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3, side: THREE.DoubleSide, uniforms: { ...shared, ...view }, fragmentShader: sheet,
     vertexShader: /* glsl */ `
-      out vec2 vAt; out vec3 vSpot, vChute;
-      ${AIR}${CHUTES}
+      in vec3 aFlow;
+      out vec2 vFlow, vFold; out vec3 vSpot, vOut; out float vLoose;
+      ${AIR}
+      /** The water hangs in broad folds that hardly move along the crest. */
+      float fold(float x) { return .5 * noise(vec3(x * .19, uTime * .05, 57.)) + .5 * noise(vec3(x * .62, uTime * .11, 21.)); }
       void main() {
-        vAt = uv;
+        vFlow = aFlow.xy; vOut = normal; vLoose = aFlow.z;
+        float x = aFlow.x, h = max(0., aFlow.y) / ${FALL}, hang = smoothstep(0., .6, h);
+        vFold = vec2(fold(x), (fold(x - .4) - fold(x + .4)) * hang);
         vec3 p = position;
-        vec2 across = normalize(p.xz - vec2(65., -503.));
-        p.xz += across * (.04 + .8 * uv.y * uv.y) * (noise(vec3(uv.x * 168., 6. * uv.y - 3.3 * uTime, 1.)) - .5);
-        // How low the crest lies, how thick the water is, and to which side it thins. They change too slowly along the crest to work them out for every pixel.
-        float x = uv.x * 135.;
-        vChute = vec3(dipAt(x), thick(x), thick(x + .45) - thick(x - .45));
-        p.xz -= across * 1.5 * vChute.y * smoothstep(0., .35, uv.y);
+        vec2 out_ = normalize(vec2(${MIDDLE.x}., ${MIDDLE.y}.) - p.xz);
+        p.xz += out_ * aFlow.z * (1.1 * hang * (vFold.x - .5) + (.02 + .35 * h * h) * (noise(vec3(x * 1.25, 6. * h - 3.3 * uTime, 1.)) - .5));
         vSpot = p;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(p,1.);
       }`,
   })));
-  // Lacy wash spreading from the line of impact.
-  const wash = grid(180, 40, (i, j) => crest(i / 180, 105 - (j / 40) * 55, WATER + 0.12));
+  // White water boils along the foot. Foam spreads from it over the pool in webs that turn and fade.
+  const reach = 56;
+  const wash = grid(200, 48, (i, j) => {
+    const r = FOOT + 2 - (j / 48) * reach;
+    return around(THREE.MathUtils.lerp(wallAt(r), END + 0.4, i / 200), r, WATER + 0.12);
+  });
   world.add(new THREE.Mesh(wash, new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3, side: THREE.DoubleSide, uniforms: { ...shared, ...view }, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -200,
-    vertexShader: `out vec2 vAt; uniform float uTime; ${SEA} void main(){ vAt = uv; vec3 p = position; p.y += seaAt(p.xz, uTime, runs(fromShaft(p.xz), chart(p.xz).r)); gl_Position = projectionMatrix * modelViewMatrix * vec4(p,1.); }`,
+    vertexShader: `out vec3 vSpot; uniform float uTime; ${SEA} void main(){ vec3 p = position; p.y += seaAt(p.xz, uTime, runs(fromShaft(p.xz), chart(p.xz).r)); vSpot = p; gl_Position = projectionMatrix * modelViewMatrix * vec4(p,1.); }`,
     fragmentShader: /* glsl */ `
-      in vec2 vAt;
+      in vec3 vSpot;
       layout(location=0) out vec4 color;
       layout(location=1) out vec4 data;
-      uniform vec3 uAirLight;
-      ${AIR}
+      uniform vec3 uAirLight; uniform float uTime;
+      ${SEA}${SKYLIGHT}
+      /** Foam at a spot: how white its web is, how thick it lies, and its grain. */
+      vec3 web(vec2 q, float again, float fresh, float away) {
+        vec2 slow = cloud(vec3(q * .10, again + uTime * .035));
+        // Eddies wind the threads up.
+        q += 7. * (slow - .5);
+        vec2 lace = cloud(vec3(q * .21, again + uTime * .06)), fine = cloud(vec3(q * .8, again + uTime * .14));
+        float thick = .6 * slow.r + .4 * lace.g, wide = mix(.035, .12, fresh) * mix(.5, 1.5, fine.g) + .0003 * away;
+        float big = smoothstep(wide, wide * .3, abs(.8 * lace.r + .2 * fine.r - .5)), small = smoothstep(wide * 1.3, wide * .4, abs(.65 * fine.r + .35 * lace.g - .5));
+        return vec3(max(big, small * smoothstep(.45, .75, thick + .35 * fresh) * .8) * smoothstep(.30, .52, thick + .30 * fresh), thick, fine.g);
+      }
       void main() {
-        vec2 p = vec2(vAt.x * 135., vAt.y * 55.);
-        float mask = smoothstep(0., .2, min(vAt.x, 1. - vAt.x)) * (1. - smoothstep(.2, 1., vAt.y));
-        float wave = fbm(vec3(p * vec2(.32,.85) - vec2(0.,uTime), uTime * .21));
-        float foam = fbm(vec3(p * vec2(1.4,3.2) + wave * 3. - vec2(0.,uTime*2.), uTime * .53));
-        float froth = smoothstep(.58, .78, wave * .56 + foam * .44 + .32 * exp(-.19 * p.y));
-        color = vec4(vec3(.72,.92,1.) * uAirLight * 2.2, mask * froth);
+        vec2 q = vSpot.xz - vec2(${MIDDLE.x}., ${MIDDLE.y}.);
+        float turn = clamp(atan(-q.y, q.x), -.3, ${END + 0.01});
+        vec2 foot = ${FOOT.toFixed(1)} * vec2(cos(turn), -sin(turn));
+        float out_ = distance(q, foot), away = distance(vSpot, cameraPosition), fresh = exp(-out_ / 14.);
+        // It drifts away from the foot, faster close by. Two layers take turns, so that neither is drawn out for long.
+        vec2 flow = (foot - q) / max(out_, .01) * mix(.5, 2.2, exp(-out_ / 9.)) * 7. * (dot(q, q) < ${(FOOT * FOOT).toFixed(1)} ? 1. : -1.);
+        float age = uTime / 7., one = fract(age), two = fract(age + .5), share = smoothstep(.15, .85, abs(2. * one - 1.));
+        vec3 foam = mix(web(vSpot.xz + flow * one, floor(age) * 3.7, fresh, away), web(vSpot.xz + flow * two, floor(age + .5) * 3.7 + 1.9, fresh, away), share);
+        float crumb = away < 60. ? mix(cloud(vec3(vSpot.xz * 5.5, uTime * .4)).r, .5, smoothstep(15., 60., away)) : .5;
+        float thread = foam.x * mix(.65, 1., smoothstep(.3, .6, crumb));
+        float boil = smoothstep(.55, .95, 1.35 * exp(-out_ / 7.) + .7 * (foam.y - .5) + .7 * (foam.z - .5) + .3 * (crumb - .5));
+        float white = max(thread * mix(.6, .95, fresh), boil), fade = smoothstep(${reach - 6}., 18., out_);
+        // The air that was beaten into the water makes it pale around the foam.
+        float pale = .6 * exp(-out_ / 11.) * (.5 + foam.y);
+        float a = max(white, pale) * fade;
+        vec3 sky = skylight(), foamy = vec3(.76,.95,1.) * sky * (1.85 + .5 * foam.z * boil + .5 * (crumb - .5));
+        color = vec4(mix(vec3(.09,.34,.32) * sky * 1.5, foamy, white / max(max(white, pale), .001)), a);
         data = vec4(0.);
       }`,
   })));
@@ -215,7 +276,7 @@ function water(world: THREE.Group) {
 
 // Spray rises in small bursts that drift out from the base of the fall.
 function spray() {
-  const count = 310;
+  const count = 380;
   const material = new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3, transparent: true, depthTest: false, depthWrite: false, uniforms: { ...shared, ...view },
     vertexShader: /* glsl */ `
@@ -239,7 +300,7 @@ function spray() {
       uniform vec2 uPixel;
       uniform vec3 uSunColor, uAirLight;
       out vec4 color;
-      ${AIR}
+      ${AIR}${SKYLIGHT}
       void main() {
         float z = texture(uDepth, gl_FragCoord.xy * uPixel).r * 2. - 1.;
         float gap = 720. / (3000.12 - z * 2999.88) - depth;
@@ -248,11 +309,15 @@ function spray() {
         float edge = length(vUv - .5) + .45 * (.5 - fleck);
         float mist = 1. - smoothstep(.07,.44,edge);
         float fade = smoothstep(0.,.17,age) * (1. - smoothstep(.24,1.,age));
-        color = vec4(vec3(.85,1.05,1.15) * uAirLight * 2.2 + uSunColor * .09, .46 * mist * fade * smoothstep(0.,.8,gap));
+        color = vec4(vec3(.85,1.05,1.15) * skylight() * 2.1 + uSunColor * .09, .46 * mist * fade * smoothstep(0.,.8,gap));
       }`,
   });
   const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(), material, count);
-  for (let i = 0; i < count; i++) mesh.setMatrixAt(i, new THREE.Matrix4().setPosition(crest(i / count, 101 + 2.3 * Math.sin(i * 58), -27)));
+  const foot = (i: number) => {
+    const r = FOOT - 1.2 + 1.8 * Math.sin(i * 58);
+    return around(THREE.MathUtils.lerp(wallAt(r) + 0.01, END + 0.015, i / (count - 1)), r, -27);
+  };
+  for (let i = 0; i < count; i++) mesh.setMatrixAt(i, new THREE.Matrix4().setPosition(foot(i)));
   return mesh;
 }
 
