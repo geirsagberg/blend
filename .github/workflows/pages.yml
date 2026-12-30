@@ -7,6 +7,12 @@ on:
     branches: [main]
     paths:
       - "game/**"
+      # Tools and tests that the built game doesn't include.
+      - "!game/capture/**"
+      - "!game/**.test.ts"
+      - "!game/serve.ts"
+      - "!game/reports.ts"
+      - "!game/replay.ts"
       - "models/**"
       - "!models/**.py"
       - "textures/**"

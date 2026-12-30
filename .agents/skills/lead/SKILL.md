@@ -35,7 +35,7 @@ Check `git worktree list`. Main is usually checked out in the first folder it li
 
 1. `git fetch`, then `git merge --no-ff <branch>` onto `origin/main`.
 2. `bun run check`, and `bun run sweeps` when the branch changes what Pim can touch or how Pim moves. A failure stops here.
-3. Push to main. Only changes to the game start the "Publish Blend" run: `game/`, `models/` without its Python, `textures/` and the package files. If one starts, `gh run watch <id> --exit-status` on it. `gh workflow run "Publish Blend"` publishes anything else on demand.
+3. Push to main. Only changes to the game start the "Publish Blend" run, as the paths in `.github/workflows/pages.yml` say. If one starts, `gh run watch <id> --exit-status` on it. `gh workflow run "Publish Blend"` publishes anything else on demand.
 
 The step is done when the run succeeds, or when the push started none.
 
