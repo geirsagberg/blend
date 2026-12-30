@@ -6,6 +6,7 @@ What is in progress and what comes next. Check Git and the running threads befor
 
 - **Raise the game towards its concept art**, one view at a time. Geir chooses the view. [Paint a reference](art-generation.md#painting-a-reference-from-the-game) over its gray capture, and Geir approves or adjusts it before a builder builds towards it. The First Deck's theater and Wash Steps' hall are done. Turned down: the weir from the pier, whose builder added a pier with bollards and white foam (`t3/the-weir-from-the-pier-towards-its`), and the thinned steam below the leap (`t3/the-drop-below-the-leap-towards-its`, of which only the wing curtain and the sandbag are in).
 - **Swimmers in the baths**, prioritized item 3: one builder, painting with Leonardo and modeling with Tripo.
+- **Turning mirrors**, prioritized item 4: one builder.
 
 ## Noticed in the game
 
@@ -16,9 +17,18 @@ Prioritized:
 1. **Wash Steps' washing area doesn't match the geometry of its painting at all** (Geir, 29 December 2026). Block it out and repaint it properly. Windows on a single wall that doesn't enclose the building are see-through, perhaps with a nice glass effect. Plan with Geir before anyone builds.
 2. **Paint a second reference for the Lift Court, from inside it** (Geir, 30 December 2026). The view captured there had Pim's arms in it, so capture it again without them.
 3. **Swimmers in the baths** (report `2026-12-29-23-05-08`, dusk). About three swimmers, made with Leonardo and Tripo: "also prioritize work on swimmers using leonardo and tripo" (Geir, 30 December 2026). The baths' README still says to leave out swimmers.
+4. **Turn First Deck's mirrors towards the sun** (Geir, 30 December 2026). Asked about the beams, where the mirrors stand still set for the afternoon: "can we make them turn towards the light?"
 
 Not prioritized:
 
+- **Cables stick out of the orchards' cable way, and the orange crate should take a swing** (report `2026-12-30-12-30-20`, harvest). Geir: "cables stick out. Also, it should be possible to swing on the orange crate". The two cables run past the green A-frame's pulleys into the sky, and a crate of oranges hangs from a carriage on them.
+- **The solar sails should be grabbable in general** (report `2026-12-30-12-32-51`, harvest). The picture looks up at a big orange fan-shaped sail on its mast above a concrete arch house.
+- **A blank brick wall on Market Street** (report `2026-12-30-12-34-15`, storm). Geir: "this wall is very blank. Maybe some large poster? Also open for other ideas". A tall windowless brick end wall stands between concrete piers under the railway.
+- **Ebb looks odd in the lower city** (report `2026-12-30-12-35-06`, ebb). Geir: "this weather gets a weird look when in the lower city. Not sure how to improve it. Any ideas?" A square on Market Street under a deep blue sky with a low sun behind the railway; the paving looks flat and grey, as if lit from nowhere.
+- **Ladders on the orchards' piers can't be climbed and lead nowhere** (report `2026-12-30-12-37-19`, ebb). Tall ladders run up the concrete piers under the railway deck and stop under its arches.
+- **A window's inside picture shows past the edge of its building** (report `2026-12-30-12-38-12`, ebb). Geir: "the depth shader seems to protrude past the edge of the building. Is there any way to fix this?" The room drawn behind a big arched window in the orchards reaches across the window's stone frame and the wall beside it.
+- **Blocky grass turfs, and a wall that should be uniform** (report `2026-12-30-12-39-07`, ebb). Flat squares of grass and dark seams lie on a terrace by the street, and the retaining wall's coping steps unevenly.
+- **The running animation looks wrong when looking down** (report `2026-12-30-12-40-18`, ebb). Geir: "Running animation really doesn't look right when looking down. Do more research into other games, like mirror's edge, and FPS body mods to games like Skyrim". Looking straight down, Pim's legs stand stiff and together and the arms hang wide, with the feet far below the hands.
 - **Pim casts no shadow on the ground.** A full body would be nice to have. Meanwhile, a few rough shapes of Pim's body that only cast into the sun's shadow would give a rough shadow that points the right way.
 - **The harbor's waves** (report `2026-12-29-09-57-11`) play from the recording Geir approved, in [`shore.ts`](../game/sound/shore.ts). Geir still has to judge its level against the city and how far it leans to the side, in the harbor: `LEVEL` in `shore.ts` and the lean of 0.25 in `sound.ts`.
 - **No rough grain in any painting.** Every painting [the places](places/README.md) follow has been repainted with Seedream 5.5, and [the comparison](https://geirsagberg.github.io/blend/compare/) shows each one beside its original. Geir goes through the other studies one at a time, and only those he points out are repainted.
