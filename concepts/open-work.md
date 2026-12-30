@@ -1,6 +1,6 @@
 # Open work
 
-What is in progress and what comes next. Check Git and the running threads before you trust it. Replace lines when they change, and remove what is done. Each item keeps its number, so Geir can name it; a new item takes the next number, which is 44.
+What is in progress and what comes next. Check Git and the running threads before you trust it. Replace lines when they change, and remove what is done. Each item keeps its number, so Geir can name it; a new item takes the next number, which is 46.
 
 ## In progress
 
@@ -17,10 +17,9 @@ Prioritized:
 
 1. #4 **Wash Steps' washing area doesn't match the geometry of its painting at all** (Geir, 29 December 2026). Block it out and repaint it properly. Windows on a single wall that doesn't enclose the building are see-through, perhaps with a nice glass effect. Plan with Geir before anyone builds.
 2. #5 **The running animation looks wrong when looking down** (report `2026-12-30-12-40-18`, ebb). Geir: "Running animation really doesn't look right when looking down. Do more research into other games, like mirror's edge, and FPS body mods to games like Skyrim". Looking straight down, Pim's legs stand stiff and together and the arms hang wide, with the feet far below the hands. Research first (Geir, 30 December 2026).
-3. #6 **The weir's waterfall looks bad** (report `2026-12-29-23-02-05`, dusk; prioritized by Geir, 30 December 2026). The turned-down branch `t3/the-weir-from-the-pier-towards-its` made it somewhat better, but the weir needs a reference painting first. Geir chose the view in report `2026-12-30-14-32-52` (ebb, free float): "this is the view to repaint the weir from. It should also fix the thinness of the fall seen from the side". The reference `reference/falls.webp` is painted over its gray capture taking the fall from [`crest.webp`](places/weir/crest.webp), and Geir approved it (merge `548080a`). A builder rebuilds the falling water towards it. Don't build its lit foam patch in the middle of the pool, the paler cliff or the lost windows. Up close, the falling water is a wide, smeared ribbon that bends in an S.
-4. #7 **Far-away trees** (report `2026-12-30-13-56-25`, First Deck, afternoon). Geir: "How do other games make far away trees look better?" Prioritized for research (Geir, 30 December 2026).
-5. #8 **Pulling up looks like gliding** (report `2026-12-30-13-58-15`, baths, storm). Geir: "pulling up looks like Pim just gliding up while holding arms forward, not like actually pulling up. Look at other games and blender animations. is inverse kinematics feasible?" Prioritized for research (Geir, 30 December 2026). The legs already use two-bone IK (`bendLimb` in `legs.ts`).
-6. #9 **The pool's water isn't see-through from above** (report `2026-12-30-13-59-21`, baths, clear). Geir: "Water seems not see-through from above, only below". Merge `ac98abb` made it see-through from below only. Prioritized (Geir, 30 December 2026).
+3. #7 **Far-away trees** (report `2026-12-30-13-56-25`, First Deck, afternoon). Geir: "How do other games make far away trees look better?" Prioritized for research (Geir, 30 December 2026).
+4. #8 **Pulling up looks like gliding** (report `2026-12-30-13-58-15`, baths, storm). Geir: "pulling up looks like Pim just gliding up while holding arms forward, not like actually pulling up. Look at other games and blender animations. is inverse kinematics feasible?" Prioritized for research (Geir, 30 December 2026). The legs already use two-bone IK (`bendLimb` in `legs.ts`).
+5. #9 **The pool's water isn't see-through from above** (report `2026-12-30-13-59-21`, baths, clear). Geir: "Water seems not see-through from above, only below". Merge `ac98abb` made it see-through from below only. Prioritized (Geir, 30 December 2026).
 
 Not prioritized:
 
@@ -32,6 +31,7 @@ Not prioritized:
 
 Ideas from agents, for when Geir plans. Nothing here is built until he picks it.
 
+- #45 The weir's falls (merge `25c6fe0`): beside the railing the lip foam still shows as hard-edged white dashes, and at dusk the pale green lip blends into the basin too abruptly (`sheet`, most visible about 2 s into the dusk walk). From the pier the white band at the foot is even; vary its width (`water`).
 - #15 On a bent line, Pim's speed can still run up in a single step: one of 4,800 random throws at the city's beams reached 211 m/s near (−72, 5, −322), jumping from 41 to 58 m/s in one step while the line was slack. Jumps through solids are fixed (`4ccd136`); this run-up isn't, and its cause isn't found.
 - #16 Pom's line doesn't bend around things that move, or around hills. For trains, airships and lifts (medium): each bend rides with the box it lies on, and the line needs a rule for letting go so a train can't drag Pim; lifts first, as they move slowly and straight. Hills (large): they have no edges, so the line needs its own way to rest on and slide over ground. The orchard line is better left out.
 - #17 Each `hill-wood-*` model is six trees in one, and only the middle trunk is seated on the ground. On steep slopes the outer ones can still stand too high or too deep.
@@ -56,6 +56,7 @@ Ideas from agents, for when Geir plans. Nothing here is built until he picks it.
 Merged changes that may cost frame time or changed the scenery, for the thread that catches up ([when to time and bake](performance.md#when-to-time-and-bake)).
 
 - #43 The valley's terrace wall at one height with seamless grass (merge `bbb2754`): slightly fewer boxes and no shader change, but the wall's top moved by up to 1.4 m along the whole valley, so it needs a bake.
+- #44 The weir's falls rebuilt (merge `25c6fe0`): the pool's foam is see-through over a wide area with six or seven noise reads per pixel, ripples and lip foam add reads near the walk, and 380 spray puffs instead of 310; the water's shape changed, so it needs a bake. Time the slow afternoon view at (210, 27.3, −630). If it regresses, Astra suggests first trimming the wash beyond its 50 m fade, then going back to 310 puffs.
 - #30 The seated trees and the solid pier valve (merge `ecab6bf`): 430 trees moved and nine removed, across the hills. Baked; still to time.
 - #31 The wider arches (merge `d684c40`): fewer piers and no lower arches under the First Deck, the Lift Court and the four decks in `decks.ts`, with new models for the hangers, ties and workshop bays. Neither baked nor timed.
 - #32 The fan's glow in fog and on the water (merge `592c97c`): the mist behind the blades gets the city's haze per pixel, and the sea's glow has a little more arithmetic. Shaders only, no bake needed.
