@@ -47,8 +47,6 @@ const blade = (i: number) => {
     reach: 24,
     // Pim clears the deck where the blade comes lowest.
     line: MAST.hub + EDGE * Math.cos(OPEN[i]) - 3.1,
-    // One gear folds them all. The last blade turns the farthest, so it sounds for the rest.
-    geared: i === OPEN.length - 1,
   } satisfies Mover;
 };
 export const blades = OPEN.map((_, i) => blade(i));

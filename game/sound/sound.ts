@@ -6,7 +6,6 @@ import { raycast } from "../movement/solid";
 import { type FloatKind, GAP, floats } from "../world/floats";
 import { STEAM, TRAIN_SPEED, WATER, branchBy } from "../world/level";
 import { PLACES } from "../places";
-import { movers, poses } from "../world/movers";
 import { FIRST_CAR, velocityOn, near as around, solids } from "../world/solids";
 import { createMusic } from "./music";
 import { loadShore, playShore, shoreLevel } from "./shore";
@@ -22,13 +21,7 @@ const UP = new Vector3(0, 1, 0);
 const ear = new Vector3();
 const aside = new Vector3();
 const laps = PLACES.flatMap(({ shore }) => shore?.laps?.map(([x, z]) => new Vector3(x, WATER, z)) ?? []);
-/** Where the airships are. These spots move along with them. */
-const ships = movers.flatMap(({ propelled }, i) => (propelled ? [poses[i].position] : []));
-/** How far off an airship can be heard, in meters. */
-const EARSHOT = 45;
-/** The gears whose teeth are heard while they turn, by their number in `movers`. */
-const geared = movers.flatMap(({ geared }, i) => (geared ? [i] : []));
-const creaks = [...PLACES.flatMap(({ shore }) => shore?.creaks ?? []), ...ships];
+const creaks = PLACES.flatMap(({ shore }) => shore?.creaks ?? []);
 const falls = PLACES.flatMap(({ shore }) => shore?.falls ?? []);
 const tubs = PLACES.flatMap(({ washing }) => washing?.tubs ?? []);
 const sheets = PLACES.flatMap(({ washing }) => washing?.sheets ?? []);
@@ -83,30 +76,16 @@ export function createSound<C extends Context>(context: C, recording: AudioBuffe
   // The steam that the lids dance on.
   const vapor = synth.stream("bandpass", 2400, 0.7, near);
 
-  // The propellers of an airship: slow blades in the air, and the note of the motor behind them.
-  // Both come from where the ship is, and the air between takes off their edge.
-  const bearing = context.createStereoPanner();
-  bearing.connect(near);
-  const haze = synth.filter("lowpass", 200, 0.5);
-  haze.connect(bearing);
-  const blades = synth.stream("bandpass", 150, 0.7, haze);
-  const motor = synth.hold("triangle", 0, haze);
-
   let energy = 0;
   let last = -1;
-  let below: boolean | null = null;
   let depth = -1;
   /** Whether Pim is in a tunnel, and how much of it can be heard. */
   let inBore = false;
   let bore = 0;
-  let reeled = 0;
-  let length = 0;
   let clack = 0;
   let nextDrop = 0;
   let nextRing = 0;
   let nextCreak = 1.5;
-  /** How each gear stood when its last tooth clicked. */
-  const teeth = geared.map((i) => poses[i].turn.clone());
   let nextSnap = 0.8;
 
   const foot = (surface: string, at: number, weight: number, pan: number) => {
@@ -248,15 +227,9 @@ export function createSound<C extends Context>(context: C, recording: AudioBuffe
     const ease = (param: AudioParam, value: number, seconds = 0.07) => param.setTargetAtTime(value, at, seconds);
 
     const eye = p.position.y + EYE;
-    const deep = eye < STEAM;
     const speed = p.velocity.length();
     const own = Math.hypot(p.velocity.x - p.ground.x, p.velocity.z - p.ground.z);
     const riding = p.car >= FIRST_CAR;
-    if (below !== null && below !== deep) {
-      synth.burst({ at, type: "lowpass", from: 300, to: 3800, length: 0.95, attack: 0.2, gain: 0.32, out: near });
-      synth.burst({ at: at + 0.05, type: "highpass", from: 5200, length: 0.8, attack: 0.1, gain: 0.1, out: near });
-    }
-    below = deep;
     // How far the sound of the streets has taken over. A fast fall is through the steam in a moment, so this follows a little behind.
     const sunk = smoothstep(STEAM - eye, -10, 10);
     depth = depth < 0 ? sunk : depth + (sunk - depth) * (1 - Math.exp(-passed * 2.4));
@@ -303,16 +276,6 @@ export function createSound<C extends Context>(context: C, recording: AudioBuffe
     ease(taps.level, 0.34 * washed ** 1.5 * (0.8 + 0.2 * Math.sin(at * 5.7) * Math.sin(at * 2.9)), 0.2);
     ease(taps.frequency, 1900 + 250 * Math.sin(at * 3.7) * Math.sin(at * 1.3), 0.1);
     ease(taps.pan, pan(p, tub) * 0.7, 0.2);
-    const [craft] = nearestOf(ships, p.position, 1);
-    /** From 1 beside the ship to 0 where it is out of earshot. */
-    const flown = Math.max(0, 1 - craft.distanceTo(p.position) / EARSHOT) ** 2;
-    const chop = Math.max(0, Math.sin(at * 19)) ** 2;
-    ease(blades.level, 0.75 * flown * (0.45 + 0.55 * chop), 0.04);
-    ease(blades.frequency, 120 + 70 * flown, 0.2);
-    ease(motor.level, 0.05 * flown * (0.8 + 0.2 * chop), 0.04);
-    ease(motor.frequency, 82.4 + 0.8 * Math.sin(at * 1.1), 0.2);
-    ease(haze.frequency, 200 + 500 * flown, 0.2);
-    ease(bearing.pan, pan(p, craft) * 0.9, 0.1);
     ease(city.level, 0.03 + 0.37 * depth, 0.3);
     // The steam under the lids hisses softly, and harder while one is pulled down.
     const [mouth, blowing] = nearestOf(mouths, p.position, 18);
@@ -380,28 +343,11 @@ export function createSound<C extends Context>(context: C, recording: AudioBuffe
     ease(whirr.level, run ? smoothstep(run.speed, 2, 60) * 0.34 : 0);
     ease(whirr.frequency, 500 + (run?.speed ?? 0) * 42);
 
-    // The line hums with its load, and the reel clicks as it takes up slack.
+    // The line hums with its load.
     const load = p.rope?.taut ? smoothstep(speed, 6, 34) : 0;
     ease(hum.level, load * (run ? 0.055 : 0.035));
     ease(hum.frequency, run ? 80 + run.speed * 7 : 70 + 900 / Math.max(6, p.rope?.length ?? 20) + speed * 1.6);
-    if (p.rope) {
-      if (length) reeled += Math.max(0, length - p.rope.length);
-      length = p.rope.length;
-      if (reeled > 0.62) {
-        reeled = 0;
-        synth.strike({ at, note: 88, ratio: 1.41, edge: 2, length: 0.03, gain: 0.05, pan: 0.25, out: near });
-      }
-    } else length = reeled = 0;
 
-    geared.forEach((gear, i) => {
-      if (teeth[i].angleTo(poses[gear].turn) < 0.07) return;
-      teeth[i].copy(poses[gear].turn);
-      const close = 1 / (1 + (poses[gear].position.distanceTo(p.position) / 22) ** 2);
-      const side = pan(p, poses[gear].position) * 0.8;
-      // The pawl drops into the next tooth, and the thin glass rattles in its frame.
-      synth.burst({ at, type: "bandpass", from: 1500, to: 900, q: 6, length: 0.06, attack: 0.002, gain: 2.4 * close, pan: side, out: near });
-      synth.burst({ at: at + 0.02, type: "bandpass", from: 3800, q: 3, length: 0.12, attack: 0.01, gain: 0.7 * close, pan: side, out: near });
-    });
     // Old wood ticks under its load.
     const [wood, creaky] = nearestOf(creaks, p.position, 24);
     if (creaky > 0.05 && at > nextCreak) {

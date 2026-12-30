@@ -25,10 +25,6 @@ export type Mover = {
   /** From how many meters away Pom catches it, and how many meters down Pim may hang from it. */
   reach: number;
   line: number;
-  /** Whether propellers push it, which are heard from nearby along with the creak of its ropes. */
-  propelled?: boolean;
-  /** Whether a toothed gear turns it, which clicks from nearby. */
-  geared?: boolean;
 };
 export type Place = {
   name: string;
