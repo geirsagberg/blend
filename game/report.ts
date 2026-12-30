@@ -64,7 +64,7 @@ export function createReport({ player, weather, seen }: Awaited<ReturnType<typeo
     address: location.href,
     place: placeAt(x, z)?.name ?? null,
     weather,
-    again: `bun run capture --still 2 --stand ${[x, y, z].map((v) => v.toFixed(2))} --yaw=${player.yaw.toFixed(3)} --pitch=${player.pitch.toFixed(3)} --weather ${weather.to} --out <folder>`,
+    again: `bun run capture --still 2 --stand=${[x, y, z].map((v) => v.toFixed(2))} --yaw=${player.yaw.toFixed(3)} --pitch=${player.pitch.toFixed(3)} --weather ${weather.to} --out <folder>`,
     ahead: look([0, 0]),
     drawn: marks.map(({ middle, end }) => ({ middle: look(middle), end: look(end) })),
     player,
