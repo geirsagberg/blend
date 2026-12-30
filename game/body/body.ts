@@ -252,8 +252,6 @@ export async function createBody() {
       // Until it gets there, the hand reaches for the spot where it will land.
       if (passed < 0) l.wrist.sub(shoulders.left).clampLength(0, REACH).add(shoulders.left);
       else if (hold < 0.01) l = posed(mix(LEFT.air, LEFT.balance, down));
-      const contact = edge.clone().addScaledVector(across, -0.2);
-      shared.uPalm.value.set(contact.x, contact.y, contact.z, hold);
     } else if (p.rope && line) {
       const to = eye.worldToLocal(leadsTo(p.rope).clone()).normalize();
       const pull = to.clone().applyQuaternion(chest.clone().invert());

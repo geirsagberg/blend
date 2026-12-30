@@ -879,8 +879,6 @@ export const shared = {
   uLampBounds: { value: new THREE.Vector4(0, 0, 0, 1e12) },
   uLampPower: { value: 1 },
   uPom: { value: new THREE.Vector3() },
-  /** Where the left palm touches the world, and how firmly. */
-  uPalm: { value: new THREE.Vector4() },
   /** Where Pom would catch, and how surely. */
   uCatch: { value: new THREE.Vector2() },
   uLure: { value: 0 },
