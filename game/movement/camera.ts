@@ -35,6 +35,8 @@ export class Head {
   private lean = new Spring(0, 60, 14);
   private zoom = new Spring(70, 40, 12);
   private crouch = new Spring(0, 900, 52);
+  /** How low a climb leaves the eyes, in meters. */
+  private crouched = 0;
   /** How far the eyes trail behind feet that just took a curb. */
   private trail = 0;
   private bob = 0;
@@ -52,9 +54,11 @@ export class Head {
       if (event.kind === "land") this.dip.velocity -= Math.min(6.2, 0.6 + event.impact * 0.2);
       if (event.kind === "jump") this.dip.velocity += 0.9;
       if (event.kind === "taut") this.dip.velocity -= 1.3;
+      // The arms give as they take the weight. A rung on a ladder is no such catch.
+      if (event.kind === "grip" && p.vault) this.dip.velocity -= 1.1;
       if (event.kind === "pylon") this.dip.velocity -= 0.35;
       if (event.kind === "curb") this.trail -= event.rise;
-      if (event.kind === "respawn") this.dip.value = this.dip.velocity = 0;
+      if (event.kind === "respawn") this.dip.value = this.dip.velocity = this.crouched = 0;
     }
     this.trail *= Math.exp(-dt * 16);
     const dip = clamp(this.dip.step(0, dt), -0.62, 0.12);
@@ -71,8 +75,12 @@ export class Head {
     if (p.vault && !p.vault.over) lean += 0.012;
     if (p.vault?.over) lean += 0.07;
 
-    // The body stays low over an obstacle, within reach of the hand on it, and rises with the climb.
-    const tuck = p.vault ? (p.vault.over ? 1 : 0.2) * Math.sin(Math.min(1, p.vault.time / p.vault.length) ** 0.75 * Math.PI)
+    // In a climb Pim hangs low from the hands, steps onto the ledge in a crouch and rises out of it on the way.
+    const v = p.vault;
+    const climbing = v && v.grip > 0;
+    this.crouched = climbing ? 0.2 * smoothstep(v.time, 0, v.grip) + 0.2 * clamp((v.time - v.grip) / (v.length - v.grip), 0, 1) : this.crouched * Math.exp(-dt * 8);
+    // The body stays low over an obstacle, within reach of the hand on it.
+    const tuck = v && !climbing ? (v.over ? 1 : 0.2) * Math.sin(Math.min(1, v.time / v.length) ** 0.75 * Math.PI)
       : p.climb ? ladderTuck(p.climb, ladders[p.climb.ladder]) * ladderStance(p.climb) : 0;
     this.bob += ((p.grounded ? smoothstep(pace, 1, 9) : 0) - this.bob) * Math.min(1, dt * 9);
     const beat = p.stride * Math.PI;
@@ -83,7 +91,7 @@ export class Head {
     const shake = Math.sin(p.time * 61) * Math.sin(p.time * 37) * rush * 0.012;
 
     this.position.copy(p.position);
-    this.position.y += EYE + dip + this.trail - this.crouch.step(tuck, dt) + shake + (Math.abs(Math.sin(beat)) - 0.6) * 0.055 * this.bob;
+    this.position.y += EYE + dip + this.trail - this.crouch.step(Math.max(tuck, this.crouched), dt) + shake + (Math.abs(Math.sin(beat)) - 0.6) * 0.055 * this.bob;
     this.position.addScaledVector(right, Math.sin(beat) * 0.028 * this.bob);
     this.roll = -clamp(this.lean.step(lean, dt), -0.24, 0.24) + Math.sin(beat) * 0.0045 * this.bob;
     this.fov = this.zoom.step(lerp(70, 88, smoothstep(this.felt, 8, 42)) + 10 * smoothstep(this.felt, 42, 60), dt);

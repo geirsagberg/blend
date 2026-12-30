@@ -5,6 +5,7 @@ import { ladderStance, ladderTuck, rungStep } from "../movement/ladder";
 import { EYE, type Player, lookDirection } from "../movement/player";
 import { ladders, rungAt } from "../world/ladders";
 import { Rig, bendLimb } from "./arms";
+import type { Ledge } from "./ledge";
 
 const { clamp, degToRad, lerp, smoothstep } = THREE.MathUtils;
 const v3 = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -200,6 +201,11 @@ export class Body {
   private aloft = 0;
   /** How far the hips stay over the feet when Pim looks down, from 0 standing to 1 at a run. */
   private under = 0;
+  /** How far a climb has taken the trunk over, from 0 to 1, and how far over the ledge the chest has come. */
+  private hanging = 0;
+  private above = 0;
+  /** Which way the wall is, as a yaw. */
+  private wall = 0;
   /** How much of a forward run this is, from 0 to 1. Then the eyes make room for the chest instead of the chest for the eyes. */
   private onward = 0;
 
@@ -207,18 +213,23 @@ export class Body {
 
   /** Poses the body and returns the shoulders. Everything is given in the space of the eyes.
    * Running forward, it first slides `eye` ahead over the chest as Pim looks down, which leaves the body where it is. The eyes keep their aim. */
-  update(p: Player, head: Head, eye: THREE.PerspectiveCamera, dt: number) {
+  update(p: Player, head: Head, eye: THREE.PerspectiveCamera, dt: number, ledge: Ledge | null = null) {
     const ladder = p.climb ? ladders[p.climb.ladder] : null;
     const stance = p.climb ? ladderStance(p.climb) : 0;
     const tuck = p.climb && ladder ? ladderTuck(p.climb, ladder) : 0;
     const turnToLadder = ladder ? Math.atan2(ladder.out.x, ladder.out.z) - p.yaw : 0;
-    const forward = lookDirection(p.yaw + Math.atan2(Math.sin(turnToLadder), Math.cos(turnToLadder)) * stance, 0);
+    this.hanging = ledge && p.vault ? Math.max(this.hanging, smoothstep(p.vault.time, 0, p.vault.grip)) : this.hanging * Math.exp(-dt * 9);
+    // The trunk faces the ladder or the wall, whatever way Pim looks.
+    if (ledge) this.wall = Math.atan2(ledge.out.x, ledge.out.z);
+    const turnToWall = this.wall - p.yaw;
+    const facing = Math.atan2(Math.sin(turnToLadder), Math.cos(turnToLadder)) * stance + Math.atan2(Math.sin(turnToWall), Math.cos(turnToWall)) * this.hanging;
+    const forward = lookDirection(p.yaw + facing, 0);
     const across = v3(-forward.z, 0, forward.x);
     // The picture is drawn between two steps of the movement. The body is drawn at the same moment.
     const feet = p.position.clone().add(eye.position).sub(head.position);
     const drift = v3(p.velocity.x - p.ground.x, 0, p.velocity.z - p.ground.z);
     const pace = drift.length();
-    const mode: Mode = p.vault ? (p.vault.grip > 0 ? "climb" : "vault") : ladder ? "ladder" : p.rope ? "line" : !p.grounded ? "air" : pace > 0.9 ? "run" : "stand";
+    const mode: Mode = p.vault ? (ledge ? "climb" : "vault") : ladder ? "ladder" : p.rope ? "line" : !p.grounded ? "air" : pace > 0.9 ? "run" : "stand";
     const changed = mode !== this.mode;
     const settle = 1 - Math.exp(-dt * 9);
 
@@ -266,9 +277,10 @@ export class Body {
     this.drop += ((mode === "run" ? 0.056 + 0.025 * effort + 0.013 * Math.abs(lateral) : 0.022) - this.drop) * settle;
     const over = p.vault ? Math.sin(Math.PI * clamp(p.vault.time / p.vault.length, 0, 1)) : 0;
     const spine = UP.clone().add(this.lean).addScaledVector(forward, low * (mode === "vault" ? 2 : 0.75) + 0.95 * tuck * stance);
-    // Vaulting, Pim drops the left shoulder over the planted hand. Climbing, the hips stay clear of the wall so the knees have room.
+    // Vaulting, Pim drops the left shoulder over the planted hand. Climbing, the body hangs from the hands, and the chest leans out over them once it is above the edge.
     if (mode === "vault") spine.addScaledVector(across, -0.75 * over);
-    if (mode === "climb") spine.addScaledVector(forward, 0.35 * over);
+    if (ledge) this.above = smoothstep(eye.position.y - ledge.at.y, 0, 0.6);
+    spine.addScaledVector(forward, this.hanging * lerp(0.12, 0.42, this.above));
     spine.normalize();
     const drop = this.drop + (mode === "vault" ? 0.082 * over : 0);
     // Looking down bends the neck, which carries the eyes ahead of the chest. The collar stays behind the eyes when Pim leans.
@@ -277,6 +289,10 @@ export class Body {
     this.onward += ((mode === "run" ? running(pace) * Math.max(0, ahead) : 0) - this.onward) * (1 - Math.exp(-dt * 5));
     const yielding = back * (1 - this.onward);
     const chestAt = eye.position.clone().addScaledVector(forward, -0.1 - yielding).addScaledVector(UP, SHOULDER - EYE - drop).addScaledVector(v3(spine.x, 0, spine.z), -0.13);
+    // Hanging, the chest comes in to the hands and the shoulders shrug up.
+    chestAt.addScaledVector(forward, this.hanging * lerp(0.13, 0.2, this.above)).addScaledVector(UP, 0.05 * this.hanging * (1 - this.above));
+    // They stay behind the hands until they are above them.
+    if (ledge) chestAt.addScaledVector(forward, -Math.max(0, 0.27 - chestAt.clone().sub(ledge.at).dot(ledge.out)) * (1 - smoothstep(eye.position.y - ledge.at.y, 0.3, 0.8)));
     if (ladder) chestAt.lerp(feet.clone().addScaledVector(forward, 0.09 + ladder.lean * (SHOULDER - 1.85 * tuck)).addScaledVector(UP, SHOULDER - drop - tuck), stance);
     const sway = mode === "run" ? Math.sin(p.stride * Math.PI) * effort : 0;
     // Running sideways or backward, only the chest makes room, and the hips lean along with it, so that the legs can swing behind them.

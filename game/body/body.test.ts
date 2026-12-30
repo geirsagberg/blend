@@ -10,6 +10,7 @@ import { HAND_HEIGHT, rungStep } from "../movement/ladder";
 import { EYE, STEP, createPlayer, step } from "../movement/player";
 import { leadsTo } from "../movement/wrap";
 import { ladders, rungAt } from "../world/ladders";
+import { FIRST_CAR, moveSolids, solids, velocityOn } from "../world/solids";
 import { Body, gait } from "./legs";
 import { sandAt } from "../places/harbor/harbor";
 
@@ -537,13 +538,123 @@ test("in a pull-up both hands hold the edge of the wall with bent elbows", async
       held++;
       // A straight arm is 0 degrees.
       const bend = elbows[k].clone().sub(shoulders[k]).angleTo(hand.clone().sub(elbows[k]));
-      expect(THREE.MathUtils.radToDeg(bend)).toBeWithin(35, 120);
+      expect(THREE.MathUtils.radToDeg(bend)).toBeWithin(35, 145);
       const at = eye.localToWorld(hand.clone().divide(v3(lens, lens, 1)));
       expect(Math.abs(at.y - top)).toBeLessThan(0.12);
       expect(Math.abs(at.z - face)).toBeLessThan(0.16);
     });
   }
   expect(held).toBeGreaterThan(10);
+});
+
+/** Jumps at a ledge and climbs it, looking `aside` of it by so many radians. Draws `fps` pictures a second between the steps, as the game does. Gives both hands in every picture of the climb, in the world or as seen from the train car that they climb, and how deep they are in the stone. */
+async function pullUp([x, y, z]: number[], wall: number, aside = 0, car = -1, time = 0, fps = 1 / STEP) {
+  const model = await playerModel();
+  const [eye, armsEye, head] = [new THREE.PerspectiveCamera(), new THREE.PerspectiveCamera(), new Head()];
+  const p = createPlayer(v3(x, y, z));
+  p.grounded = false;
+  p.sinceGround = 9;
+  p.velocity.set(-3 * Math.sin(wall), 3.5, -3 * Math.cos(wall));
+  if (car >= 0) {
+    p.time = time;
+    moveSolids(time, p.sky.aim);
+    // As after a jump on the train.
+    p.velocity.add(velocityOn(car, p.position, p.ground));
+    p.sinceGround = 0.3;
+  }
+  /** Where a spot is as seen from the car, if there is one, `late` seconds before the last step. */
+  const seen = (at: THREE.Vector3, late: number) => {
+    if (car < 0) return at;
+    moveSolids(p.time - late, p.sky.aim);
+    at.sub(solids[car].center).applyQuaternion(solids[car].turn.clone().invert());
+    moveSolids(p.time, p.sky.aim);
+    return at;
+  };
+  model.reset(p);
+  const hands = model.arms.children.slice(0, 2);
+  const steps: { since: number; knuckles: THREE.Vector3[]; tips: THREE.Vector3[]; reach: number[]; depth: number }[] = [];
+  head.step(p, STEP);
+  const before = { position: head.position.clone(), roll: head.roll, fov: head.fov };
+  let spare = 0;
+  for (let i = 0; i < 1.2 * fps; i++) {
+    const events: typeof p.events = [];
+    for (spare += 1 / fps; spare >= STEP; spare -= STEP) {
+      Object.assign(before, { position: head.position.clone(), roll: head.roll, fov: head.fov });
+      step(p, { move: { x: Math.sin(aside), y: Math.cos(aside) }, yaw: wall + aside, pitch: 0, jump: false, hook: false });
+      head.step(p, STEP);
+      events.push(...p.events);
+    }
+    if (!p.vault) break;
+    const v = p.vault;
+    const t = spare / STEP;
+    const late = STEP - spare;
+    eye.position.lerpVectors(before.position, head.position, t);
+    eye.rotation.set(p.pitch, p.yaw, THREE.MathUtils.lerp(before.roll, head.roll, t), "YXZ");
+    eye.fov = THREE.MathUtils.lerp(before.fov, head.fov, t);
+    eye.updateMatrixWorld();
+    model.update(p, head, events, eye, armsEye, 1 / fps, null, late);
+    model.arms.updateMatrixWorld(true);
+    const lens = Math.tan((armsEye.fov * Math.PI) / 360) / Math.tan((eye.fov * Math.PI) / 360);
+    const world = (at: THREE.Vector3) => eye.localToWorld(at.divide(v3(lens, lens, 1)));
+    const bone = (arm: THREE.Object3D, name: string) => arm.getObjectByName(name)!.getWorldPosition(v3(0, 0, 0));
+    const edge = v.from.clone().addScaledVector(v.direction, v.edge).setY(v.from.y + v.rise - 0.03);
+    const inward = v3(-v.along.z, 0, v.along.x);
+    if (inward.dot(v.direction) < 0) inward.negate();
+    let depth = 0;
+    for (const arm of hands) arm.traverse((mesh) => {
+      if (!(mesh instanceof THREE.SkinnedMesh) || !/glove|skin/.test(mesh.name)) return;
+      const { position } = mesh.geometry.attributes;
+      for (let j = 0; j < position.count; j += 5) {
+        const at = world(mesh.applyBoneTransform(j, v3(0, 0, 0).fromBufferAttribute(position, j)).applyMatrix4(mesh.matrixWorld)).sub(edge);
+        depth = Math.max(depth, Math.min(at.dot(inward), -at.y));
+      }
+    });
+    steps.push({
+      since: v.time - v.grip,
+      knuckles: hands.map((arm) => seen(world(bone(arm, "middle_1")), late)),
+      tips: hands.map((arm) => seen(world(bone(arm, "middle_3")), late)),
+      reach: hands.map((arm) => bone(arm, "hand").distanceTo(bone(arm, "upper"))),
+      depth,
+    });
+  }
+  return steps;
+}
+
+const pullUps = [
+  ["a railing", [40.07, 12.6, -20.7], -Math.PI / 2, 0],
+  ["a thin wall", [166.2, 11.77, -396.26], 2.793, 0],
+  ["a high wall", [91.4, 0.4, -354.15], 0, 0],
+  ["a high wall, looking aside", [91.4, 0.4, -354.15], 0, 0.9],
+] as const;
+
+test.each(pullUps)("both hands stay planted on %s while the elbows fold and straighten", async (_, at, wall, aside) => {
+  const held = (await pullUp([...at], wall, aside)).filter(({ since }) => since > 0.06 && since < 0.2);
+  expect(held.length).toBeGreaterThan(14);
+  for (const { knuckles, tips, reach } of held) {
+    for (const side of [0, 1]) {
+      expect(knuckles[side].distanceTo(held[0].knuckles[side])).toBeLessThan(0.008);
+      expect(tips[side].distanceTo(held[0].tips[side])).toBeLessThan(0.015);
+      expect(reach[side]).toBeLessThan(0.55);
+    }
+  }
+});
+
+const rides = [1, -1].flatMap((side) => [6, 60].flatMap((time) => [60, 90, 120].map((fps) => [side, time, fps] as const)));
+test.each(rides)("both hands stay where they are on side %d of a train that turns, %d s into the game, at %d pictures a second", async (side, time, fps) => {
+  const car = FIRST_CAR + 1;
+  moveSolids(time, createPlayer().sky.aim);
+  const { center, half, turn } = solids[car];
+  const out = v3(side, 0, 0).applyQuaternion(turn);
+  const at = v3(side * (half.x + 0.45), half.y - 2.2, 0).applyQuaternion(turn).add(center);
+  const held = (await pullUp(at.toArray(), Math.atan2(out.x, out.z), 0, car, time, fps)).filter(({ since }) => since > 0.06 && since < 0.2);
+  expect(held.length).toBeGreaterThan(0.12 * fps);
+  const slid = held.flatMap(({ knuckles }) => knuckles.map((at, hand) => at.distanceTo(held[0].knuckles[hand])));
+  expect(Math.max(...slid)).toBeLessThan(0.008);
+});
+
+test.each(pullUps)("no finger goes into %s from the reach to letting go", async (_, at, wall, aside) => {
+  const steps = (await pullUp([...at], wall, aside)).filter(({ since }) => since > -0.1);
+  for (const { depth } of steps) expect(depth).toBeLessThan(0.003);
 });
 
 const ladderCases = [

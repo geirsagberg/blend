@@ -8,7 +8,8 @@ import { obstacleAhead } from "../movement/solid";
 import { paint, repaint, shared } from "../look/paint";
 import { ladders, rungAt } from "../world/ladders";
 import { loadModel } from "../world/models";
-import { Arm, type Pose, REACH, Rig, aim, mix, pointAt, pose } from "./arms";
+import { Arm, type Grasp, KNUCKLES, type Pose, REACH, Rig, aim, mix, pointAt, pose } from "./arms";
+import { ledgeOf } from "./ledge";
 import { Body } from "./legs";
 import { CALM, type Mood, Pom } from "./pom";
 
@@ -86,8 +87,16 @@ export async function createBody() {
   /** Seconds since Pom's wheel knocked over a pylon. */
   let knock = 9;
   const lag = { yaw: 0, pitch: 0, lastYaw: 0, lastPitch: 0 };
+  /** The climb that the hands are in, which way its wall is, and how far it has turned the chest there, from 0 to 1. */
+  let climbed: Player["vault"] = null;
+  const wall = new THREE.Quaternion();
+  let hanging = 0;
+  /** For the right and the left hand: where in view the climb found it, how far its shoulder was above the edge then, and when it let go. */
+  const freshHand = () => ({ from: null as { knuckles: THREE.Vector3; turn: THREE.Quaternion; above: number } | null, left: NaN });
+  let hands = [freshHand(), freshHand()];
 
-  function update(p: Player, head: Head, events: Player["events"], eye: THREE.PerspectiveCamera, armsEye: THREE.PerspectiveCamera, dt: number, opening: THREE.Vector3 | null) {
+  /** `late` is how many seconds the picture is behind the last step of the movement. */
+  function update(p: Player, head: Head, events: Player["events"], eye: THREE.PerspectiveCamera, armsEye: THREE.PerspectiveCamera, dt: number, opening: THREE.Vector3 | null, late = 0) {
     const { time } = p;
     const pace = Math.hypot(p.velocity.x - p.ground.x, p.velocity.z - p.ground.z);
     const speed = p.velocity.length();
@@ -104,10 +113,15 @@ export async function createBody() {
     still = p.grounded && pace < 0.5 ? still + dt : 0;
     const calm = still % REST;
 
-    const shoulders = trunk.update(p, head, eye, dt);
+    const ledge = ledgeOf(p, late);
+    const shoulders = trunk.update(p, head, eye, dt, ledge);
     const { down } = shoulders;
     const ladder = p.climb ? ladders[p.climb.ladder] : null;
     const stance = p.climb ? ladderStance(p.climb) : 0;
+    const pullUp = ledge && p.vault;
+    if (pullUp && pullUp !== climbed) hands = [freshHand(), freshHand()];
+    climbed = pullUp;
+    hanging = pullUp ? Math.max(hanging, smoothstep(pullUp.time, 0, pullUp.grip * 0.8)) : hanging * Math.exp(-dt * 9);
     // The chest tips a third of the way with the view, and less when Pim looks at their own feet, so the arms leave the view when Pim looks up.
     const tipped = p.pitch > 0 ? p.pitch * 0.38 : (Math.exp(p.pitch * 1.27) - 1) * 0.3;
     const chest = new THREE.Quaternion().setFromEuler(new THREE.Euler(tipped - p.pitch, 0, -head.roll * 0.6));
@@ -115,6 +129,8 @@ export async function createBody() {
       const facing = new THREE.Quaternion().setFromAxisAngle(v3(0, 1, 0), Math.atan2(ladder.out.x, ladder.out.z));
       chest.slerp(eye.quaternion.clone().invert().multiply(facing), stance);
     }
+    if (ledge) wall.setFromAxisAngle(v3(0, 1, 0), Math.atan2(ledge.out.x, ledge.out.z));
+    chest.slerp(eye.quaternion.clone().invert().multiply(wall), hanging);
     // Arms trail a quick look by a few degrees.
     const turned = Math.atan2(Math.sin(p.yaw - lag.lastYaw), Math.cos(p.yaw - lag.lastYaw));
     const k = Math.exp(-dt * 11);
@@ -127,7 +143,7 @@ export async function createBody() {
     const posed = (q: Pose): Pose => ({ wrist: q.wrist.clone().sub(SHOULDERS).applyQuaternion(trailing).add(middle), turn: chest.clone().multiply(q.turn), curl: q.curl, straight: q.straight });
 
     // Looking down, arms and body share one lens, so the sleeves meet the jacket.
-    armsEye.fov = THREE.MathUtils.lerp(58, eye.fov, Math.max(down, stance));
+    armsEye.fov = THREE.MathUtils.lerp(58, eye.fov, Math.max(down, stance, hanging));
     armsEye.updateProjectionMatrix();
     // The arms have a narrower lens than the world. This maps a point in view between the two.
     const lens = Math.tan(THREE.MathUtils.degToRad(armsEye.fov / 2)) / Math.tan(THREE.MathUtils.degToRad(eye.fov / 2));
@@ -143,6 +159,9 @@ export async function createBody() {
     let pinned = 0;
     let both = false;
     let shake = 0;
+    let grasps: [Grasp | null, Grasp | null] = [null, null];
+    /** How fast each hand is held to its spot, if they differ. */
+    let pins: [number, number] | null = null;
     if (p.climb && ladder) {
       const up = v3(0, 1, 0);
       const across = v3(ladder.out.z, 0, -ladder.out.x);
@@ -164,43 +183,75 @@ export async function createBody() {
       both = true;
       pinned = stance;
       haste = 34;
+    } else if (pullUp && ledge) {
+      const v = pullUp;
+      const edge = { at: toArms(ledge.at), up: v3(0, 1, 0), out: ledge.out.clone() };
+      // Directions out of a face stretch the other way from the spots on it.
+      for (const way of [edge.up, edge.out]) way.transformDirection(eye.matrixWorldInverse).divide(v3(lens, lens, 1)).normalize();
+      const grab = (side: 1 | -1, shoulder: THREE.Vector3): { want: Pose; pin: number; grasp: Grasp } => {
+        const [arm, hand] = side > 0 ? [right, hands[0]] : [left, hands[1]];
+        const beside = ledge.at.clone().addScaledVector(ledge.across, side * 0.2);
+        /** A hand with its knuckles at a spot by the wall, `off` it and `over` the edge. At a pitch of 90 degrees the fingers point up. */
+        const place = (off: number, over: number, pitch: number, curl: number) => {
+          const knuckles = toArms(beside.clone().addScaledVector(ledge.out, off).addScaledVector(ledge.up, over));
+          const ahead = ledge.out.clone().negate().addScaledVector(ledge.across, -side * 0.15).normalize();
+          const fingers = ahead.clone().multiplyScalar(Math.cos(pitch)).addScaledVector(ledge.up, Math.sin(pitch));
+          const back = ledge.up.clone().multiplyScalar(Math.cos(pitch)).addScaledVector(ahead, -Math.sin(pitch));
+          const turn = aim(fingers.transformDirection(eye.matrixWorldInverse), back.transformDirection(eye.matrixWorldInverse));
+          return { knuckles, pose: { wrist: knuckles.clone().sub(KNUCKLES.clone().applyQuaternion(turn)), turn, curl, straight: 0 } satisfies Pose };
+        };
+        const above = eye.localToWorld(shoulder.clone()).y - ledge.at.y;
+        hand.from ??= { above, turn: arm.now.turn.clone(), knuckles: KNUCKLES.clone().applyQuaternion(arm.now.turn).add(arm.now.wrist) };
+        // The hand hangs from the edge with its palm to the face. It rolls over the knuckles as the chest comes up, and pushes down.
+        const { knuckles, pose } = place(0.02, 0.016, THREE.MathUtils.lerp(1.2, -0.4, smoothstep(above, -0.25, 0.3)), 0.1);
+        const close = smoothstep(v.time, v.grip - 0.04, v.grip + 0.06);
+        if (v.time < v.grip) {
+          // On the way up each palm in turn pushes off one spot on the wall, if there is time for it, and then reaches for the edge.
+          const [meets, leaves] = v.grip > 0.25 ? (side > 0 ? [0.5, 0.72] : [0.28, 0.5]) : [0, 0];
+          const push = place(0.034, Math.min(-0.2, THREE.MathUtils.lerp(hand.from.above, -0.3, meets) + 0.32), 1.5, 0.06);
+          const { from } = hand;
+          const share = v.time / v.grip;
+          const [out, on] = [meets && smoothstep(share, 0, meets), smoothstep(share, leaves, 1)];
+          const spot = from.knuckles.clone();
+          // A hand that was already past the face comes back out of it.
+          spot.addScaledVector(edge.out, Math.max(0, 0.034 - spot.clone().sub(edge.at).dot(edge.out)) * smoothstep(v.time, 0, 0.06));
+          spot.lerp(push.knuckles, out).lerp(knuckles, on);
+          const turn = from.turn.clone().slerp(push.pose.turn, out).slerp(pose.turn, on);
+          spot.addScaledVector(edge.out, (meets ? 0.03 : 0.015) * Math.sin(Math.PI * on));
+          return { want: { ...pose, wrist: spot.clone().sub(KNUCKLES.clone().applyQuaternion(turn)), turn }, pin: 1, grasp: { edge, knuckles: spot, held: 1, close } };
+        }
+        if (Number.isNaN(hand.left) && v.time > v.grip + 0.08 && (shoulder.distanceTo(pose.wrist) > REACH - 0.004 || arm.strain > 0.001)) hand.left = v.time;
+        if (Number.isNaN(hand.left)) return { want: pose, pin: 1, grasp: { edge, knuckles, held: 1, close } };
+        return { want: posed(side > 0 ? RIGHT.low : LEFT.low), pin: 0, grasp: { edge, knuckles, held: 0, close: 1 - smoothstep(v.time - hand.left, 0, 0.08) } };
+      };
+      const [a, b] = [grab(1, shoulders.right), grab(-1, shoulders.left)];
+      [r, l] = [a.want, b.want];
+      grasps = [a.grasp, b.grasp];
+      pins = [a.pin, b.pin];
+      haste = 24;
     } else if (p.vault) {
       const v = p.vault;
-      const high = v.grip > 0;
-      both = high;
       const across = v3(-v.direction.z, 0, v.direction.x);
-      const edge = v.from.clone().addScaledVector(v.direction, v.edge + (high ? 0.06 : 0.1));
-      // On the way up a high wall the palms push against it in front of the eyes, until the edge is there.
-      edge.y = Math.min(v.from.y + v.rise - 0.03, high ? head.position.y + 0.04 : Infinity);
-      // `upright` hands point up the wall. They fold flat over the edge.
-      const plant = (side: number, upright: number): Pose => {
-        const point = v.direction.clone().addScaledVector(across, -side * 0.25).transformDirection(eye.matrixWorldInverse);
-        point.multiply(v3(lens, lens, 1)).normalize();
-        // The heel of the palm is thicker than the fingertips.
-        const wrist = toArms(edge.clone().addScaledVector(across, side * 0.2).addScaledVector(v.direction, -0.09 * upright)).addScaledVector(viewUp, 0.035).addScaledVector(point, -0.075);
-        const flat = aim(point.addScaledVector(viewUp, -0.11), viewUp);
-        return { wrist, turn: flat.multiply(new THREE.Quaternion().setFromAxisAngle(v3(1, 0, 0), 1.3 * upright)), curl: 0, straight: 0 };
-      };
-      const upright = high ? 1 - smoothstep((v.time - v.grip) / (v.length - v.grip), -0.1, 0.3) : 0;
-      l = plant(-1, upright);
-      r = high ? plant(1, upright) : posed(mix(RIGHT.air, RIGHT.balance, down));
+      const edge = v.from.clone().addScaledVector(v.direction, v.edge + 0.1);
+      edge.y = v.from.y + v.rise - 0.03;
+      const point = v.direction.clone().addScaledVector(across, 0.25).transformDirection(eye.matrixWorldInverse);
+      point.multiply(v3(lens, lens, 1)).normalize();
+      // The heel of the palm is thicker than the fingertips.
+      const wrist = toArms(edge.clone().addScaledVector(across, -0.2)).addScaledVector(viewUp, 0.035).addScaledVector(point, -0.075);
+      l = { wrist, turn: aim(point.addScaledVector(viewUp, -0.11), viewUp), curl: 0, straight: 0 };
       // The free hand makes room for the legs.
-      if (!high) r.wrist.x += 0.08 * down;
-      // The hands hold the ledge for as long as the arms reach it, and push down on it as Pim comes up.
+      r = posed(mix(RIGHT.air, RIGHT.balance, down));
+      r.wrist.x += 0.08 * down;
+      // The hand holds the ledge for as long as the arm reaches it, and pushes down on it as Pim comes up.
       const shoulder = eye.localToWorld(shoulders.left.clone());
       const away = shoulders.left.distanceTo(l.wrist);
       const passed = shoulder.sub(edge).dot(v.direction);
       const hold = (1 - smoothstep(away, REACH, REACH + 0.22)) * (1 - smoothstep(passed, 0.075, 0.22));
       pinned = hold;
-      haste = high ? 46 : 26;
-      if (passed < 0 && (!high || v.time <= v.grip)) {
-        // Until they get there, the hands reach for the spot where they will land.
-        l.wrist.sub(shoulders.left).clampLength(0, REACH).add(shoulders.left);
-        if (high) r.wrist.sub(shoulders.right).clampLength(0, REACH).add(shoulders.right);
-      } else if (hold < 0.01) {
-        l = posed(high ? LEFT.low : mix(LEFT.air, LEFT.balance, down));
-        if (high) r = posed(RIGHT.low);
-      }
+      haste = 26;
+      // Until it gets there, the hand reaches for the spot where it will land.
+      if (passed < 0) l.wrist.sub(shoulders.left).clampLength(0, REACH).add(shoulders.left);
+      else if (hold < 0.01) l = posed(mix(LEFT.air, LEFT.balance, down));
       const contact = edge.clone().addScaledVector(across, -0.2);
       shared.uPalm.value.set(contact.x, contact.y, contact.z, hold);
     } else if (p.rope && line) {
@@ -275,10 +326,10 @@ export async function createBody() {
     r.wrist.add(v3(hum(23, 1) * 0.0025, hum(27, 2) * 0.0035, 0));
     l.wrist.add(v3(hum(21, 4) * 0.007, hum(25, 5) * 0.008 + Math.sin(time * 2.7) * 0.012 * shake, 0));
 
-    right.chase(r, haste, both ? pinned : 0, dt);
-    left.chase(l, haste, pinned, dt);
-    right.solve(shoulders.right, chest, shake, dt);
-    left.solve(shoulders.left, chest, shake, dt);
+    right.chase(r, haste, pins?.[0] ?? (both ? pinned : 0), dt);
+    left.chase(l, haste, pins?.[1] ?? pinned, dt);
+    right.solve(shoulders.right, chest, shake, dt, grasps[0]);
+    left.solve(shoulders.left, chest, shake, dt, grasps[1]);
 
     // ---------------------------------------------------------------- Pom
     if (line && p.rope) {
@@ -403,6 +454,8 @@ export async function createBody() {
     pom.reset();
     line = null;
     sinceLanding = knock = 9;
+    climbed = null;
+    hanging = 0;
     impact = still = lag.yaw = lag.pitch = 0;
     lag.lastYaw = p.yaw;
     lag.lastPitch = p.pitch;

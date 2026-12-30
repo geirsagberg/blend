@@ -196,7 +196,9 @@ export async function createGame(canvas: HTMLCanvasElement, keep?: WeatherName, 
       }
       if (!draw) return events;
 
+      // The picture is drawn between the last two steps, `late` seconds behind the last.
       const t = spare / STEP;
+      const late = STEP - spare;
       eye.position.lerpVectors(before.position, head.position, t);
       eye.rotation.set(input.pitch, input.yaw, before.roll + (head.roll - before.roll) * t);
       eye.fov = fixedFov ?? before.fov + (head.fov - before.fov) * t;
@@ -232,11 +234,11 @@ export async function createGame(canvas: HTMLCanvasElement, keep?: WeatherName, 
       hole.y = opening.z;
 
       shared.uTime.value = player.time + spare;
-      city.update(player.time + t * STEP - STEP, eye, player);
+      city.update(player.time - late, eye, player);
       air.update(player.velocity, eye.position);
       // Pim is posed in front of still eyes, and then moved to where the eyes are.
       for (const part of [pim.arms, pim.body]) part.matrix.identity();
-      pim.update(player, head, events, eye, armsEye, Math.max(elapsed, 1e-4), ahead && noticed < 0.9 ? opening : null);
+      pim.update(player, head, events, eye, armsEye, Math.max(elapsed, 1e-4), ahead && noticed < 0.9 ? opening : null, late);
       velocityOn(nearestCar(eye.position), eye.position, painter.carried).multiplyScalar(elapsed);
       for (const part of [pim.arms, pim.body]) {
         part.matrix.copy(eye.matrixWorld);

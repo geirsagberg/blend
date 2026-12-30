@@ -145,7 +145,9 @@ export const baths: Place = {
       // The wall climbs a little on its way to the sea.
       ...[31, 43, 55, 67].map((n) => solid("boards", 10.9, 11.9, 0, 6.02 + 0.02 * (n - 31), n, n + 12)),
       solid("concrete", 10.9, 11.8, 0, 6.7, 79, 80.1),
-       solid("dressed", 14.1, 14.9, 0, 4.1, -40, -5.4),
+      solid("dressed", 14.1, 14.9, 0, 4.1, -40, -5.4),
+      // The coping hangs over the face, and that is what the hands take.
+      solid("dressed", 14.01, 14.99, 3.8, 4.1, -40, -5.4),
       solid("dressed", 17.5, 18.4, 0, 8, -40, -5.4),
     ],
     "baths-hut": [solid("dressed", -2.7, 2.7, 0, 8.8, -2.7, 2.7), ...hipRoof(-2.6, 2.6, -2.6, 2.6, 8.85, 1.5, 0.35)],
