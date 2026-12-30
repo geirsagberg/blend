@@ -246,8 +246,8 @@ function createMason({ build, trim, put, solid, mark, light }: Tools, roll: () =
     }
     if (roof === "bare") {
       // A low kerb keeps the rain from running down the walls.
-      for (const w of [-0.02, -deep + 0.04]) trim("cast", c.box(0, top + 0.12, w, wide + 0.2, 0.18, 0.24));
-      for (const s of [-1, 1]) trim("cast", c.box(s * (wide / 2 - 0.02), top + 0.12, -deep / 2, 0.24, 0.18, deep));
+      for (const w of [-0.1, -deep + 0.22]) trim("cast", c.box(0, top + 0.12, w, wide - 0.2, 0.18, 0.24));
+      for (const s of [-1, 1]) trim("cast", c.box(s * (wide / 2 - 0.22), top + 0.12, -deep / 2 + 0.06, 0.24, 0.18, deep - 0.56));
     }
     if (roof === "garden") {
       build("soil", c.box(0, top + 0.3, -0.75, wide - 0.2, 0.3, 1.3));
@@ -784,10 +784,10 @@ function layOut(tools: Tools) {
       for (const [z, s] of [[GULLY.to + 0.1, -1], [GULLY.from - 0.1, 1]]) {
         const high = hillAt(x0 + RUN) + 0.45;
         build("cast", boxAt(x0 + RUN / 2, high, z, RUN + 0.02, high - top + 1.5, 0.4));
-        trim("cast", boxAt(x0 + RUN / 2, high + 0.08, z, RUN + 0.06, 0.12, 0.56));
+        trim("cast", boxAt(x0 + RUN / 2, high + 0.01, z, RUN + 0.06, 0.12, 0.44));
         const face = corner(x0 + RUN / 2, 0, z + s * 0.21, s > 0 ? 0 : Math.PI);
         if (near) weather(face, 0, high, 0.01, RUN, high - top, 0, 1.3);
-        for (const u of [-0.9, 0.7]) if (roll() < (near ? 0.75 : 0.35)) face.put("spill", u + roll() * 0.4, high + 0.06, 0.03, 0, 0.9 + roll() * 0.5);
+        for (const u of [-0.9, 0.7]) if (roll() < (near ? 0.75 : 0.35)) face.put("spill", u + roll() * 0.4, high - 0.01, 0.03, 0, 0.9 + roll() * 0.5);
       }
       // The water steps down from trough to trough.
       build("cast", boxAt(x0 + RUN / 2, top + 0.34, -59.75, RUN, 0.4, 0.16), boxAt(x0 + RUN / 2, top + 0.34, -61.05, RUN, 0.4, 0.16));
@@ -823,7 +823,7 @@ function layOut(tools: Tools) {
       climb(x0, top);
       for (const [z, high] of [[GULLY.from - 0.1, 40.1], [GULLY.to + 0.1, 36.5]]) {
         build("cast", boxAt((x0 + x1) / 2, high, z, x1 - x0, high - top + 2, 0.4));
-        trim("cast", boxAt((x0 + x1) / 2, high + 0.08, z, x1 - x0 + 0.04, 0.12, 0.56));
+        trim("cast", boxAt((x0 + x1) / 2, high + 0.01, z, x1 - x0 + 0.04, 0.12, 0.44));
       }
       build("cast", boxAt(x0 + 1.2, top + 0.45, -60.4, 2.4, 0.5, 1.7));
       trim("pond", boxAt(x0 + 1.15, top + 0.46, -60.4, 2.1, 0.03, 1.2));

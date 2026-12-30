@@ -293,7 +293,7 @@ def base(part, w, door, deep=7):
     end, gate = w / 2 + 0.7, 0.6
     for a, b in ((-end, door - gate), (door + gate, end)):
         part.box(((a + b) / 2, -1.35, 0.45), (b - a, 0.4, 0.9), "drystone")
-        part.box(((a + b) / 2, -1.35, 0.95), (b - a + 0.05, 0.56, 0.14), "limestone")
+        part.box(((a + b) / 2, -1.35, 0.95), (b - a + 0.04, 0.44, 0.14), "limestone")
     for s in (-1, 1):
         # A post on each side of the gate, with a cap that sheds the rain and the iron pins of a gate long gone.
         x = door + s * (gate + 0.17)

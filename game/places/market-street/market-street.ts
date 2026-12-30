@@ -132,15 +132,16 @@ type Stall = { name: string; x: number; z: number; side: -1 | 1 };
 /**
  * The width, depth and height of each stall, and where its lanterns hang. Its roof falls from the back to the hem in front,
  * each given as how far out and how high it is. An open stall is solid at its counter, its back, its canvas and its sides, which are boarded up to the given heights.
+ * A `gable` of boards closes the gap between its back and the ridge of the canvas, up to the given height.
  */
-type Kind = { size: [number, number, number]; hem: [number, number]; back: [number, number]; counter?: [high: number, deep: number]; hooks: [number, number, number][]; pane?: [number, number, number]; under?: [number, number, number]; sides?: [left: number, right: number]; barrel?: [x: number, z: number]; post?: number };
+type Kind = { size: [number, number, number]; hem: [number, number]; back: [number, number]; counter?: [high: number, deep: number]; hooks: [number, number, number][]; pane?: [number, number, number]; under?: [number, number, number]; sides?: [left: number, right: number]; barrel?: [x: number, z: number]; post?: number; gable?: number };
 const counter = (width: number, sides: [number, number], hooks = [1, -1]): Kind =>
   ({ sides, size: [width, 3.7, 3], hem: [0.55, 2.45], back: [-3.3, 3.5], counter: [0.97, 0.86], hooks: hooks.map((s) => [s * (width / 2 - 0.08), 2.05, 0.45]) });
 /** A side that is boarded to the elbow. */
 const LOW = 1.1;
 const KINDS: Record<string, Kind> = {
-  grocer: { size: [7.6, 3.6, 5.6], hem: [0.6, 4.95], back: [-2.7, 6.8], counter: [1.3, 1.3], hooks: [[-3.58, 3.72, 0.64], [1.62, 3.72, 0.64]], under: [1.1, 3.7, -1.5], sides: [5.5, 5.5] },
-  fruit: { size: [5.8, 3.6, 3.3], hem: [0.6, 2.7], back: [-2.7, 4], counter: [0.75, 1.3], hooks: [[-2.7, 2.05, 0.55], [2.7, 2.05, 0.55]], sides: [LOW, 3.2], post: 0 },
+  grocer: { size: [7.6, 3.6, 5.6], hem: [0.6, 4.95], back: [-2.7, 6.8], counter: [1.3, 1.3], hooks: [[-3.58, 3.72, 0.64], [1.62, 3.72, 0.64]], under: [1.1, 3.7, -1.5], sides: [5.5, 5.5], gable: 6.75 },
+  fruit: { size: [5.8, 3.6, 3.3], hem: [0.6, 2.7], back: [-2.7, 4], counter: [0.75, 1.3], hooks: [[-2.7, 2.05, 0.55], [2.7, 2.05, 0.55]], sides: [LOW, 3.2], post: 0, gable: 3.94 },
   kitchen: { size: [6.6, 3.2, 4.5], hem: [0.55, 4.15], back: [-1.7, 5.25], counter: [1.3, 1.1], hooks: [[-3.28, 3.15, 0.64], [3.28, 3.15, 0.64]], under: [1, 3, -1.4], sides: [4.4, LOW], barrel: [3.8, -0.2] },
   "counter-a": counter(5, [LOW, LOW]),
   "counter-b": counter(5.6, [2.9, 2.9]),
@@ -188,6 +189,7 @@ const route: Box[] = [
     const shapes = [part("stall", 0, high / 2, -deep / 2, w, high, deep)];
     shapes.push(canvas(w, kind));
     if (kind.counter) shapes.push(part("stall", 0, h / 2, 0.06 - d, w, h, 0.2));
+    if (kind.gable) shapes.push(part("stall", 0, (h - 0.15 + kind.gable) / 2, 0.5 - d, w - 0.16, kind.gable - h + 0.15, 0.1));
     kind.sides?.forEach((side, i) => shapes.push(part("stall", (i - 0.5) * (w - 0.1), side / 2, -d / 2, 0.12, side, d - 0.2)));
     // The lanterns hang from the posts of the counter.
     if (kind.counter) for (const [x, y, out] of kind.hooks) shapes.push(part("stall", x, y / 2 + 0.2, 0, 0.12, y + 0.4, 0.12), part("iron", x, y + 0.1, out / 2, 0.08, 0.3, out));

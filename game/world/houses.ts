@@ -147,8 +147,8 @@ export function coped(box: Box, roll: () => number, { trim }: Pick<Tools, "trim"
     if (roll() < 0.03) continue;
     const half = box.half.clone();
     half[along] = box.half[along] / count - 0.012;
-    half[along === "x" ? "z" : "x"] += 0.012 + roll() * 0.022;
-    half.y += 0.012 + roll() * 0.014;
+    half[along === "x" ? "z" : "x"] += 0.003 + roll() * 0.01;
+    half.y += 0.003 + roll() * 0.008;
     const offset = new Vector3();
     offset[along] = ((i + 0.5) / count - 0.5) * box.half[along] * 2;
     const other = roll();
@@ -370,7 +370,7 @@ function house(tools: Tools, block: Box, roll: () => number, standing: { min: Ve
       against("house-pipes", side, s, top - (k + 1) * 3.2);
       if (age() < 0.35) rusty(side, s + (age() - 0.5) * 0.5, top - k * 3.2 - 0.6, 0.3 + age() * 0.3, 0.9 + age() * 1.2);
     }
-    if (roof === "flat") against("house-pipes-top", side, s, top);
+    if (roof === "flat") against("house-pipes-top", side, s, top - 0.15);
   }
   if (awake > 0.05) {
     const side = roll() < 0.6 ? street : pick(0, 2);
@@ -424,8 +424,8 @@ function house(tools: Tools, block: Box, roll: () => number, standing: { min: Ve
     for (const s of [-1, 1]) {
       raise(bricks, s * (w / 2 - 0.2), level + edge / 2 - 0.1, 0, 0.4, edge, d);
       raise(bricks, 0, level + edge / 2 - 0.1, s * (d / 2 - 0.2), w - 0.8, edge, 0.4);
-      cope(s * (w / 2 - 0.2), level + edge - 0.03, 0, 0.6, 0.16, d + 0.2);
-      cope(0, level + edge - 0.03, s * (d / 2 - 0.2), w - 0.6, 0.16, 0.6);
+      cope(s * (w / 2 - 0.2), level + edge - 0.17, 0, 0.42, 0.16, d + 0.02);
+      cope(0, level + edge - 0.17, s * (d / 2 - 0.2), w - 0.8, 0.16, 0.42);
       for (let n = 1 + Math.floor(w / 5); n > 0; n--) mossy(new Matrix4().makeRotationY(s > 0 ? Math.PI : 0).setPosition((wear() - 0.5) * (w - 2), level + 0.1, s * (d / 2 - 0.4)).premultiply(frame), 0.6 + wear() * 2.4, 0.12 + wear() * 0.25, 0.2 + wear() * 0.6, { mark });
     }
     return made;
@@ -647,8 +647,8 @@ function house(tools: Tools, block: Box, roll: () => number, standing: { min: Ve
     for (const s of [-1, 1]) {
       raise(bricks, 0, 0.35, s * (short / 2 - 0.2), long, 0.7, 0.4);
       raise(bricks, s * (long / 2 - 0.2), 0.35, 0, 0.4, 0.7, short - 0.8);
-      cope(0, 0.76, s * (short / 2 - 0.2), long + 0.2, 0.13, 0.6);
-      cope(s * (long / 2 - 0.2), 0.76, 0, 0.6, 0.13, short - 0.6);
+      cope(0, 0.645, s * (short / 2 - 0.2), long + 0.02, 0.13, 0.42);
+      cope(s * (long / 2 - 0.2), 0.645, 0, 0.42, 0.13, short - 0.8);
     }
   }
 
