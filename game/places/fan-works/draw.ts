@@ -64,6 +64,19 @@ uniform vec3 tone, uAirLight; uniform vec4 uLampAt[${LAMPS.length}];
 uniform sampler2D paintMap, rustMap;
 /** The middle of the mouth, and how many meters from it the fan still gilds the sea. */
 const vec2 MOUTH = vec2(0., 34.); const float GILT = 170.;
+#ifdef WATER
+/** A slanted cut through the box of noise. It goes on for some thirty bumps before it comes near itself again, where a straight cut repeats after eight. */
+const mat2x3 CUT = mat2x3(-.665, 0., .747, .567, -.652, .504); const vec3 ACROSS = vec3(.487, .758, .433);
+float patches(vec2 xz, float level) {
+  float size = exp2(level);
+  return cloud(CUT * (xz * vec2(.6, 1.) + vec2(0., uTime * .25)) / size + ACROSS * uTime * .7 / sqrt(size) + level * 2.7).r;
+}
+/** Where the water glints, from 0 to 1, in patches about \`grain\` meters long. */
+float glints(vec2 xz, float grain) {
+  float level = max(-1., log2(grain)), low = floor(level), part = level - low;
+  return .5 + (mix(patches(xz, low), patches(xz, low + 1.), part) - .5) * inversesqrt(part * part + (1. - part) * (1. - part));
+}
+#endif
 
 void main() {
   vec3 N = normalize(n) * (gl_FrontFacing ? 1. : -1.);
@@ -83,6 +96,8 @@ void main() {
   float core = pow(max(0., dot(N, V)), 2.5);
   c = mix(vec3(.9, .26, -.07), vec3(2.6, 1.0, -.16), core * core * core);
 #elif defined(WATER)
+  // How many meters of water one pixel covers, away from the eye. Anything smaller would flicker and form patterns. A derivative has to come before any discard.
+  float covers = away * length(dFdx(V)) / max(.03, V.y);
   // Outside the duct lies the sea of the estuary. There this only adds the gold that the fan throws on it.
   float ours = inDuct(p.xz);
   #ifdef GILDED
@@ -92,7 +107,7 @@ void main() {
   #endif
   vec2 at = (transpose(basis) * p + shaft).xz;
   float high = runs(p.xz, chart(at).r), h = swell_(at, uTime).x + chop(at, uTime);
-  const float E = .16;
+  float E = clamp(covers, .16, 2.);
   #define HEIGHT(xz) (seaAt(xz, uTime, high) + detail(xz, uTime, high))
   float level = HEIGHT(at);
   N = basis * normalize(vec3(level - HEIGHT(at + vec2(E, 0.)), E, level - HEIGHT(at + vec2(0., E))));
@@ -105,7 +120,7 @@ void main() {
   // Water: nearly black, green where a crest is thin.
   c = vec3(.005, .008, .011) + vec3(.009, .015, .016) * smoothstep(.1, 1.3, h);
   c += fresnel * mix(uAirLight * mix(.36, .9, blur), vec3(.075, .066, .055), inside);
-  float glint = .36 * cloud(vec3(p.x * .7, p.z * 3.2 + uTime * .8, uTime * .5)).r + .34 * cloud(vec3(p.x * 2.6, p.z * 12. + uTime, uTime * .8)).g + .30 * cloud(vec3(p.x * 6., p.z * 27. + uTime, uTime)).r;
+  float glint = glints(p.xz, mix(1.7, .9, inside) * covers);
   vec3 shine = vec3(0.);
   // What the surface mirrors of the mist: gold where the ray finds it between the blades.
   if (R.z < -.02) {
@@ -113,11 +128,15 @@ void main() {
     if (p.z < -7.) hit = p + R * 6.;
     float d = length((hit.xy - SOURCE.xy) * vec2(.8, .7));
     float past = p.z > 0. ? beam(p + R * (-p.z / R.z), .05 * (1. - inside) * distance(p, hit)) : 1.;
-    // Rough water scatters the light past the edge of the ring and away from the mouth, in fewer and fainter glints.
-    float off = length(hit.xy), kept = smoothstep(60., 16., off) * smoothstep(GILT, 60., length(p.xz - MOUTH));
-    kept = mix(kept * kept, step(off, 34.), inside); float few = .14 * (1. - kept);
+    // Rough water draws the light out towards the eye, in fewer and fainter glints, but hardly to the sides.
+    float kept = smoothstep(60., 16., length(hit.xy)) * smoothstep(GILT, 60., length(p.xz - MOUTH));
+    // From the side, the rim of the mouth and the cliff hide it.
+    float side = abs(p.x + R.x * max(0., (MOUTH.y - p.z) / R.z));
+    kept = smoothstep(35., 25., side) * mix(kept * kept * smoothstep(38., 26., abs(hit.x)), step(length(hit.xy), 34.), inside); float few = .14 * (1. - kept);
     float shown = exp(-d * d / mix(620., 170., inside)) * mix(1.9, smoothstep(-9., 6., p.x), inside) * past * kept;
-    shine = mix(vec3(1., .37, -.12), gold, inside) * shown * mix(.05 + fresnel, .008 + 1.3 * fresnel, inside) * mix(10., 6., inside) * smoothstep(mix(.42, .45, inside) - .3 * blur + few, mix(.60, .64, inside) + .3 * blur + few, glint) * mix(1., smoothstep(9., 26., away), inside);
+    shine = mix(vec3(1., .37, -.12), gold, inside) * shown * mix(.05 + fresnel, .008 + 1.3 * fresnel, inside) * mix(10., 6., inside) * smoothstep(.44 + few, .68 + few, glint) * mix(1., smoothstep(9., 26., away), inside);
+    // From the harbor, the water in the mouth lies so flat to the eye that its glints would run together in one bright patch.
+    shine /= 1. + .5 * inside * smoothstep(25., 60., away) * shine.r;
   }
   #ifdef GILDED
     c = shine;
