@@ -50,6 +50,7 @@ All of them share the same city and materials. Each weather sets its own sky, li
 
 - `?weather=dusk` in the address keeps one weather from the start.
 - `bun run capture --compare lane,leap,street,train --out folder` renders every weather from the same spots.
+- `?tour=wash-steps` plays a route by itself, for debugging. `TOURS` in [`tours`](game/capture/tours/index.ts) has the names. Press a movement key or move the mouse to take over, and R to see it again from the start. T slows it down.
 
 **Movement plays the music.** Every step, catch and landing is a note. An eighth note lasts one stride at a sprint, so the feet fall on the beat. In flight a voice rises and falls with Pim. One song plays through both cities. On the way down its bells turn into warm keys, and the same notes land on a darker bass. M turns the music off, and leaves plain footsteps and the sounds of the city.
 

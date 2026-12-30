@@ -1,10 +1,11 @@
 import { fly } from "./free-float";
 import { createGame } from "./game";
 import { loading, startup } from "./loading";
-import type { Input } from "./movement/player";
+import type { Input, Player } from "./movement/player";
 import { costTable } from "./look/costs";
 import { createInk, download } from "./pause";
 import { createRecorder, createReport } from "./report";
+import { createRoute } from "./route";
 import { WEATHERS, type WeatherName, rainIn, seaIn, weatherFrom } from "./look/weather";
 import { loadShore } from "./sound/shore";
 import { createSound } from "./sound/sound";
@@ -23,9 +24,7 @@ const held = new Set<string>();
 /** Taps shorter than a frame still count for one. */
 const tapped = new Set<string>();
 const recorder = createRecorder();
-function visit(slug: string) {
-  const player = startAt(slug);
-  if (!player) return;
+function begin(player: Player) {
   held.clear();
   tapped.clear();
   input.move.x = input.move.y = 0;
@@ -35,8 +34,33 @@ function visit(slug: string) {
   game.restart(player, input);
   recorder.reset();
 }
-const asked = new URLSearchParams(location.search).get("place");
-if (asked) visit(asked);
+function visit(slug: string) {
+  const player = startAt(slug);
+  if (player) begin(player);
+}
+const asked = new URLSearchParams(location.search);
+const place = asked.get("place");
+if (place) visit(place);
+/** The tour in the address, which plays by itself until the player presses a key or moves the mouse. */
+const tourName = asked.get("tour");
+const tour = tourName && (await import("./capture/tours")).TOURS[tourName];
+const route = tour ? createRoute(tour) : undefined;
+const float = (on: boolean) => {
+  game.float(on);
+  document.body.classList.toggle("floating", on);
+};
+const replayRoute = () => {
+  if (!route) return;
+  if (game.floating) float(false);
+  begin(route.begin());
+};
+if (route) {
+  replayRoute();
+  document.body.classList.add("touring");
+  document.querySelector("#tour")!.textContent = tourName;
+}
+/** Keys that leave a route running, like − and +: they change how it is shown, not where Pim goes. */
+const WATCHING = ["KeyP", "KeyT", "KeyH", "KeyF", "KeyL", "KeyM", "KeyI"];
 let mode: "cover" | "playing" | "paused" = "cover";
 /** How fast the game runs. Slowed down, moments that are over in a blink can be paused on and reported. */
 const SPEEDS = ["1", "½", "¼"];
@@ -109,8 +133,11 @@ cover.addEventListener("click", () => {
   lock();
 });
 document.addEventListener("pointerlockchange", () => {
-  if (document.pointerLockElement === canvas) enter("playing");
-  else if (mode === "playing") enter("cover");
+  if (document.pointerLockElement === canvas) {
+    // A route waits for the player behind the cover.
+    if (mode === "cover" && route?.running) replayRoute();
+    enter("playing");
+  } else if (mode === "playing") enter("cover");
 });
 
 /** Where the picture was taken, so that a screenshot says how to find the spot again. */
@@ -187,6 +214,10 @@ document.addEventListener("keydown", (event) => {
   if (mode === "cover" || (mode === "paused" && (event.metaKey || event.ctrlKey))) return;
   event.preventDefault();
   if (event.repeat) return;
+  if (mode === "playing" && route) {
+    if (event.code === "KeyR") return replayRoute();
+    if (!WATCHING.includes(event.code) && !["-", "+", "="].includes(event.key)) route.stop(input);
+  }
   const place = event.shiftKey && shortcut(event.code);
   if (place) {
     if (mode === "playing") {
@@ -236,8 +267,7 @@ document.addEventListener("keydown", (event) => {
     slowed = (slowed + 1) % SPEEDS.length;
     document.querySelector("#speed")!.textContent = SPEEDS[slowed];
   } else if (event.code === "KeyN") {
-    game.float(!game.floating);
-    document.body.classList.toggle("floating", game.floating);
+    float(!game.floating);
     // A replay can't fly, so the next one starts where Pim drops.
     if (!game.floating) recorder.reset();
   } else {
@@ -247,10 +277,16 @@ document.addEventListener("keydown", (event) => {
 });
 document.addEventListener("keyup", (event) => held.delete(event.code));
 addEventListener("blur", () => held.clear());
-document.addEventListener("mousedown", () => mode === "playing" && (input.hook = true));
+document.addEventListener("mousedown", () => {
+  if (mode !== "playing") return;
+  route?.stop(input);
+  input.hook = true;
+});
 document.addEventListener("mouseup", () => (input.hook = false));
 document.addEventListener("mousemove", (event) => {
   if (mode !== "playing") return;
+  // The browser also tells of a mouse that has not moved, when the pointer is caught.
+  if (event.movementX || event.movementY) route?.stop(input);
   input.yaw -= event.movementX * 0.0021 * sensitivity;
   input.pitch = Math.max(-1.5, Math.min(1.5, input.pitch - event.movementY * 0.0021 * sensitivity));
 });
@@ -272,7 +308,10 @@ const frame = (now: number) => {
   tapped.clear();
   const events = game.frame(elapsed / 2 ** slowed, (player) => {
     if (game.floating) fly(player, input, held.has("ShiftLeft") || held.has("ShiftRight"));
-    else recorder.note(player, input);
+    else {
+      if (mode === "playing") route?.play(player, input);
+      recorder.note(player, input);
+    }
     return input;
   });
   if (cover.disabled) {
