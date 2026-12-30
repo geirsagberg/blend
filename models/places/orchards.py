@@ -434,6 +434,16 @@ def frame():
         p.tube([(.2, 0, 5.5), (.3, 0, 5.5)], .47, "orchards_enamel", 24)
         p.tube([(-.36, 0, 5.5), (.36, 0, 5.5)], .15, "orchards_steel", 6)
         wheel(p, 0, 0, 5.5, 1.62)
+        # The rope comes down behind the wheel to a stack of iron slabs, about a tonne, that keeps it taut wherever the crate is.
+        p.at(top.x - .53 * along.x, top.y - .53 * along.y, 0, rz=-TURN)
+        for i in range(5):
+            p.tube([(0, 0, .45 + i * .12), (0, 0, .56 + i * .12)], .28, "orchards_track", 20)
+        p.tube([(0, 0, .39), (0, 0, 1.2)], .04, "orchards_steel", 8)
+        for z in (.39, 1.05):
+            p.tube([(0, 0, z), (0, 0, z + .06)], .09, "orchards_steel", 6)
+        p.box((0, 0, 1.24), (.09, .15, .16), "orchards_enamel")
+        p.tube([(-.08, 0, 1.27), (.08, 0, 1.27)], .025, "orchards_steel", 8)
+        p.tube([(0, 0, 1.3), (0, 0, 1.52)], [.07, .042], "orchards_steel", 10)
         p.at()
     girder(p, *ends, .34, .3)
     return p.build()

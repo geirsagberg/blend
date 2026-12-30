@@ -17,7 +17,7 @@ export const EYE = 1.64;
 /** Ground that leans more than this is a wall, as the upward part of its normal. */
 const FLOOR = 0.7;
 const RADIUS = 0.34;
-const BODY = [RADIUS, 0.92, 1.5];
+export const BODY = [RADIUS, 0.92, 1.5];
 
 /** Every number that shapes the feel, in metres and seconds. */
 export const FEEL = {
@@ -221,7 +221,7 @@ export function step(p: Player, input: Input) {
         if (carried) p.position.addScaledVector(p.ground, -STEP / steps);
         if (i === steps && p.rope?.run) runLine(p, p.rope, p.rope.run, input.move.y);
         else if (i === steps && p.rope) holdRope(p, p.rope, pays ? FEEL.reelIn : 0, reels);
-        collide(p, STEP / steps);
+        meetSolids(p, STEP / steps);
         if (i === steps && p.rope && !p.rope.run) bendLine(p, p.rope, reels);
       }
       // On the ground a vault takes the jump key. In the air Pim grabs what they reach.
@@ -535,6 +535,8 @@ function runLine(p: Player, rope: Rope, run: Run, push: number) {
 const FREE = 2;
 /** How quickly Pom speeds up and slows down when it takes in line after a bend, in meters per second squared. */
 const GATHER = 60;
+/** When Pim is this many meters behind a taut line, something solid holds them, and Pom takes in no more. Otherwise Pim would shoot off when it lets them go. */
+const HELD = 0.2;
 const shortest = ({ laid }: Rope) => Math.max(FEEL.ropeMin, laid && laid + FREE);
 function swing(p: Player, reel: boolean, pays: boolean) {
   const rope = p.rope!;
@@ -548,18 +550,19 @@ function swing(p: Player, reel: boolean, pays: boolean) {
   const steers = Math.abs(wish.x * p.velocity.z - wish.z * p.velocity.x) > 0.5 * Math.hypot(p.velocity.x, p.velocity.z);
   if (chimney && !steers && rope.age > rope.arrives) passBeside(p.velocity, p.position, rope.point, chimney, STEP);
   const from = rope.length;
+  const held = rope.taut && scratch.copy(p.position).addScaledVector(UP, EYE).distanceTo(leadsTo(rope)) > rope.length - rope.laid + HELD;
   if (rope.age < rope.arrives) rope.length = scratch.copy(p.position).addScaledVector(UP, EYE).distanceTo(rope.point);
   else if (pays) {
     rope.length = Math.min(FEEL.ropeReach, rope.length + FEEL.reelIn * STEP);
     // Pom doesn't reel in again what Pim let out.
     rope.target = Math.max(rope.target, rope.length);
     rope.clear = Math.max(rope.clear, rope.length);
-  } else if (!rope.spare && !rope.turning && rope.length > rope.target) {
+  } else if (!held && !rope.spare && !rope.turning && rope.length > rope.target) {
     // The first catch is a snap. After a bend, Pom starts and stops softly.
     if (rope.gather !== null) rope.gather = Math.min(FEEL.takeUp, rope.gather + GATHER * STEP, Math.sqrt(2 * GATHER * (rope.length - rope.target)));
     rope.length = Math.max(rope.target, rope.length - (rope.gather ?? FEEL.takeUp) * STEP);
   }
-  if (reel && rope.age > rope.arrives) rope.length = Math.max(shortest(rope), rope.length - FEEL.reelIn * STEP);
+  if (reel && !held && rope.age > rope.arrives) rope.length = Math.max(shortest(rope), rope.length - FEEL.reelIn * STEP);
   // Pim who reels in wants the line short.
   if (reel) {
     rope.target = Math.min(rope.target, rope.length);
@@ -733,11 +736,26 @@ function clearBeside(feet: Vector3, above: number, axis: "x" | "z", distance: nu
   return true;
 }
 
+const goes = new Vector3();
+/** Takes Pim from `came` to where they are now, and stops them at what is in the way. The line can pull them further in one step than their speed does, so a long way goes in short moves that can't cross a face. */
+function meetSolids(p: Player, dt: number) {
+  const far = goes.subVectors(p.position, came).length();
+  if (far <= RADIUS) return collide(p, dt);
+  const moves = Math.ceil(far / (RADIUS / 2));
+  goes.divideScalar(moves);
+  p.position.copy(came);
+  for (let i = 0; i < moves; i++) {
+    came.copy(p.position);
+    p.position.add(goes);
+    collide(p, dt / moves);
+  }
+}
+
 function collide(p: Player, dt: number) {
   clearDescending(p, dt);
   const wasGrounded = p.grounded;
   const falling = p.velocity.y - p.ground.y;
-  let floor = -1;
+  let floor = -1, pressed = false;
   p.wall.set(0, 0, 0);
   for (let pass = 0; pass < 3; pass++) {
     let touched = false;
@@ -755,7 +773,13 @@ function collide(p: Player, dt: number) {
           floor = under.box;
           continue;
         }
-        if (normal.y > FLOOR) {
+        if (normal.y < -FLOOR) pressed = true;
+        if (normal.y > FLOOR && pressed) {
+          // Straight up leads further into the gap between a slope and what is above it.
+          floor = index;
+          p.position.addScaledVector(normal, depth);
+          if (into < 0) p.velocity.addScaledVector(normal, -into);
+        } else if (normal.y > FLOOR) {
           // Floors push straight up, so nobody creeps down a slope.
           floor = index;
           p.position.y += depth / normal.y;

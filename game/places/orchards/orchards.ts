@@ -1,7 +1,7 @@
 import { Quaternion, Vector3 } from "three";
 import { ladders } from "../../world/ladders";
 import { placeAt } from "..";
-import type { Place } from "../place";
+import type { Mover, Place } from "../place";
 import { surfaces } from "./surfaces";
 import { type Box, GROUND } from "../../world/level";
 import { AMBER, CITRUS, GRATE, MOSS, RUNOFF, RUST, boxAt, matrixAt, random } from "../../world/place";
@@ -9,15 +9,37 @@ import { buildHouses } from "../../world/houses";
 import { part } from "../../world/shapes";
 import { holdRib } from "../../world/sails";
 
+const UP = new Vector3(0, 1, 0);
 const start = new Vector3(-71, 46, 4);
-const end = new Vector3(-48, 45.7, -1);
-export const heading = -Math.atan2(end.x - start.x, start.z - end.z);
+const end = new Vector3(-48, 46.1, -1);
+const heading = -Math.atan2(end.x - start.x, start.z - end.z);
+/** The way the cable way goes from the deck, on the map. */
+export const onward = end.clone().sub(start).setY(0).normalize();
 /** The landing above the railway where the feeder ends: x, top, z, width and depth. */
 const LANDING = { x: -47.2, top: 42, z: 1, wide: 8.4, deep: 16 };
 /** The cistern that waters the beds, on a pier of its own. */
 const CISTERN = { x: -51.5, top: 43.6, z: 23.6, wide: 4.6 };
 export const feeder = (t: number, side = 0) =>
   start.clone().lerp(end, t).add(new Vector3(side * Math.cos(heading), -3 * t * (1 - t), -side * Math.sin(heading)));
+
+/** The middles of the sheaves on the A-frame and of the wheels on the winch post, on the rope at `side`. The two sheaves are staggered, since each sits on a leg of its own. */
+export const sheave = (side: number) => feeder(0, side).setY(45.5).addScaledVector(onward, -side * .84);
+export const winchWheel = (side: number) => feeder(1, side).setY(45.7);
+/** How far behind the middle of its sheave a rope hangs down. */
+export const DROP = .53;
+/** The trolley with its crate of oranges, which runs to and fro on the ropes and turns back before it meets the wheels. */
+export const trolley: Mover = {
+  course(time, position, turn) {
+    position.copy(feeder(.5 - .42 * Math.cos(time * .28 + .36)));
+    turn.setFromAxisAngle(UP, heading);
+  },
+  shapes: [part("wood", 0, -1.36, 0, .8, .8, 1.2), part("girder", 0, .1, 0, 1.2, .3, 1.3)],
+  // On the outside of its frame, where the line hangs clear of the crate.
+  grips: [-1, 1].map(s => new Vector3(s * .55, .1, 0)),
+  reach: 24,
+  // Short enough that Pim swings between the two decks.
+  line: 6,
+};
 
 /** The way out to the nursery of Graft Quay, once that is built: a gate in the north rail. Its trunk stands where the house at `foot` was. */
 export const GATE = { x: -94.5, wide: 4, foot: [-95, -54] };
@@ -80,7 +102,7 @@ const GREEN = [
 /** A solid bar between two points. */
 const strut = (a: Vector3, b: Vector3, thick: number, surface: string): Box => {
   const along = b.clone().sub(a);
-  return { center: a.clone().lerp(b, .5), half: new Vector3(thick / 2, along.length() / 2, thick / 2), turn: new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), along.normalize()), surface };
+  return { center: a.clone().lerp(b, .5), half: new Vector3(thick / 2, along.length() / 2, thick / 2), turn: new Quaternion().setFromUnitVectors(UP, along.normalize()), surface };
 };
 
 export const orchards: Place = {
@@ -106,6 +128,7 @@ export const orchards: Place = {
     "orchards-receiver": [part("girder", 0, 2.3, -.6, .95, 3.9, .95), part("steel", 0, 3.7, 0, 1.3, .94, .94)],
   },
   houses: [-112, -44, -112, 90],
+  movers: [trolley],
   layOut(tools) {
     const { build, trim, solid, put, place, mark, light, hold } = tools;
     // Below lies a quarter of low houses in pale brick, open enough for the sun to reach its streets.
@@ -339,9 +362,11 @@ export const orchards: Place = {
     for (const s of [-1, 1]) {
       const foot = new Vector3(start.x + s * 1.6, 40.8, start.z - s * 1.2 + .7);
       const { x, z } = foot;
-      const top = feeder(0, -s * .5).setY(45.5).addScaledVector(end.clone().sub(start).setY(0).normalize(), s * .42);
+      const top = sheave(-s * .5);
       solid.push(boxAt(x, 40.8, z, 1.2, .8, 1.2, "concrete"), strut(foot, top, .6, "girder"));
-      solid.push({ center: top, half: new Vector3(.36, .55, .55), turn: new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), heading), surface: "steel" });
+      solid.push({ center: top, half: new Vector3(.36, .55, .55), turn: new Quaternion().setFromAxisAngle(UP, heading), surface: "steel" });
+      const weight = top.clone().addScaledVector(onward, -DROP);
+      solid.push(boxAt(weight.x, 41.05, weight.z, .5, .6, .5, "steel"));
     }
     put("orchards-receiver", { x: end.x, y: 42, z: end.z, turn: heading });
     const base = end.clone().add(new Vector3(-Math.sin(heading), 0, -Math.cos(heading)).multiplyScalar(.6));
