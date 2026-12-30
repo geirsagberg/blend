@@ -56,6 +56,9 @@ const setRaw = (on: boolean) => {
   document.querySelector("#raw")!.textContent = raw ? "on" : "off";
 };
 setRaw(localStorage.getItem("raw") !== "false");
+/** The commit the published game was built from. A local server has none. */
+declare const __COMMIT__: string | undefined;
+if (typeof __COMMIT__ !== "undefined") document.querySelector("#commit")!.textContent = __COMMIT__;
 let soundReady: Promise<ReturnType<typeof createSound<AudioContext>>> | undefined;
 let sound: ReturnType<typeof createSound<AudioContext>> | undefined;
 
