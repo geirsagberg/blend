@@ -101,7 +101,7 @@ async function take(name: string): Promise<Impostor> {
       if (surface !== "trunk") bottom = Math.min(bottom, point.y);
       points.push(point);
     }
-    return { mesh, taking: mesh.material as T.Material, looking: paint(true) };
+    return { mesh, taking: mesh.material, looking: paint(true) };
   });
   scene.updateMatrixWorld(true);
 
