@@ -21,12 +21,12 @@ Builders run on two machines. `~/.agents/context/machines.md` has their names an
 | M4 Mac mini | 16 GB | Nothing. It runs headless and may serve the game. |
 | M3 Max MacBook | 64 GB | Geir plays here, and the 16 ms target is set on it. |
 
-Start a builder on the machine with room for it. It pushes its branch, so that a lead on either machine can merge it. Nobody has yet measured how a capture on the MacBook and Geir's play affect each other, so ask him before timing there.
+Start a builder on the machine with room for it. It pushes its branch, so that a lead on either machine can merge it.
 
-Each machine has its own capture queue, and the graphics card shares the memory. `bun run capture` takes turns on the card by itself, in the order asked. Two captures of pictures run at once. Timing runs alone: `--speed`, `--slowest`, `--profile` and `--place` without `--untimed`. Run other work that needs the card, such as a Blender render, through `lockf -k /tmp/blend-capture.lock`, which runs it alone. A capture inside `lockf` runs alone too.
+Each machine has its own capture queue, and the graphics card shares the memory. `bun run capture` takes turns on the card by itself, in the order asked. Captures of pictures run together while the memory holds another without swapping. Timing runs alone, and waits while something else keeps the card busy, such as Geir playing: `--speed`, `--slowest`, `--profile` and `--place` without `--untimed`. Run other work that needs the card, such as a Blender render, through `lockf -k /tmp/blend-capture.lock`, which runs it alone. A capture inside `lockf` runs alone too.
 
 - **Look before you start a builder.** `bun run capture --queue` lists what holds the lock and what waits for it, and the free memory. `sysctl vm.swapusage` gives the swap. Start no builder while captures are already queuing, or when it would make the machine swap. Count builders over every thread on the machine, not per lead.
-- **One capture holds a lot.** Filming a clip takes about 6 GB: 3.7 for the browser and 2.3 for `bun`. Two at once take most of the mini's memory, so no more make pictures together there.
+- **One capture holds a lot.** Filming a clip takes about 6 GB: 3.7 for the browser and 2.3 for `bun`.
 - **Take a builder's pictures in one call.** Each call starts a browser and loads the whole game before it draws anything. Put the views in one `--views` list instead of one call per view. A sheet from `--place` needs `--untimed` to share the card. Timing comparisons still alternate, as [the performance guide](performance.md) says.
 - **Stop browsers that captures leave behind.** A `Google Chrome for Testing` whose parent is `launchd` (parent pid 1) and that has run for more than an hour belongs to no capture. Stop it with its helpers.
 

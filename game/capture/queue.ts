@@ -1,5 +1,6 @@
 // Who gets the graphics card when. Pictures are drawn one fixed step at a time and come out the same on a busy card,
-// so two captures can make them at once, and no more for memory. Frame times need the card alone.
+// so captures of pictures run together as long as the memory holds them without swapping. Frame times need the card alone,
+// and wait while something else keeps it busy, such as the game being played.
 // Captures take turns in the order they asked, each with a ticket in a folder beside the lock file.
 // They also hold flock(2) on that file, shared for pictures, so that `lockf` callers and captures exclude each other.
 // Bun has no flock, so a small perl process holds it: perl comes with macOS, and the kernel drops the lock when it ends.
@@ -47,12 +48,45 @@ export async function queue(lock = LOCK): Promise<Entry[]> {
   return [...tickets.filter((ticket) => !!ticket), ...wrappers].sort((a, b) => a.asked - b.asked || a.id.localeCompare(b.id));
 }
 
-const myTurn = (mode: Mode, ahead: Entry[]) => (mode === "timing" ? !ahead.length : ahead.length < 2 && ahead.every((entry) => entry.mode === "pictures"));
+/** What one capture of pictures may hold: filming a clip takes about 6 GB. */
+const PICTURES = 6 * 2 ** 30;
+/** The share of the memory that stays free, so that nothing swaps. */
+const SPARE = 0.15;
+/** A capture that started this recently may not hold all its memory yet. */
+const SETTLING = 60_000;
+/** Above this share of its time, in percent, the card is busy with something else. The M3 Max reads about 0 at rest or with the game paused, and 70–96 while it is played. */
+export const BUSY = 20;
+
+/** The memory in bytes, and how much of it is free, counting what the system can take back from caches. */
+export async function memory() {
+  const total = Number(await $`sysctl -n hw.memsize`.text());
+  const share = Number((await $`memory_pressure -Q`.text()).match(/(\d+)%/)?.[1] ?? 0) / 100;
+  return { free: share * total, total };
+}
+/** How busy the card is, in percent. The middle of five looks, since the desktop makes it flicker. */
+export async function card() {
+  const looks: number[] = [];
+  for (let i = 0; i < 5; i++) {
+    if (i) await Bun.sleep(300);
+    looks.push(Number((await $`ioreg -r -d 1 -c IOAccelerator`.text()).match(/"Device Utilization %"=(\d+)/)?.[1] ?? 0));
+  }
+  return looks.sort((a, b) => a - b)[2];
+}
+export type Room = { memory: typeof memory; card: typeof card };
+
+async function myTurn(mode: Mode, ahead: Entry[], room: Room, idle: boolean) {
+  if (mode === "timing") return !ahead.length && (!idle || (await room.card()) < BUSY);
+  if (!ahead.every((entry) => entry.mode === "pictures")) return false;
+  if (!ahead.length) return true;
+  const { free, total } = await room.memory();
+  const settling = ahead.filter(({ started }) => !started || Date.now() - started < SETTLING).length;
+  return free - settling * PICTURES >= PICTURES + SPARE * total;
+}
 
 let taken = 0;
 
-/** Waits for a turn on the graphics card, and returns what gives it back. */
-export async function take(mode: Mode, { lock = LOCK, poll = 500 } = {}) {
+/** Waits for a turn on the graphics card, and returns what gives it back. With `idle`, timing also waits until nothing else keeps the card busy. */
+export async function take(mode: Mode, { lock = LOCK, poll = 500, idle = false, room = { memory, card } as Room } = {}) {
   const ticket: Entry = { id: `${process.pid}-${taken++}`, pid: process.pid, mode, asked: Date.now(), folder: process.cwd() };
   const all = await processes();
   for (let at = all.get(process.pid); at; at = all.get(at.ppid)) if (isLockf(at.command, lock)) return async () => {};
@@ -65,11 +99,17 @@ export async function take(mode: Mode, { lock = LOCK, poll = 500 } = {}) {
   };
   await mkdir(folder, { recursive: true });
   await write();
+  let told = false;
   for (;;) {
     // The first look waits too, so that a ticket asked a moment earlier has been written.
     await Bun.sleep(poll);
     const line = await queue(lock);
-    if (myTurn(mode, line.slice(0, line.findIndex(({ id }) => id === ticket.id)))) break;
+    const ahead = line.slice(0, line.findIndex(({ id }) => id === ticket.id));
+    if (await myTurn(mode, ahead, room, idle)) break;
+    if (mode === "timing" && idle && !ahead.length && !told) {
+      told = true;
+      console.error("Waiting while something else keeps the graphics card busy, such as the game being played.");
+    }
   }
   // It ends itself if the capture dies.
   const script = `open my $file, ">>", $ARGV[0] or die "$!"; flock $file, $ARGV[1] eq "timing" ? LOCK_EX : LOCK_SH or die "$!"; syswrite STDOUT, "held"; sleep 1 while getppid == $ARGV[2]`;

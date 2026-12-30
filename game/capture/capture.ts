@@ -30,7 +30,7 @@ import type { WeatherName } from "../look/weather";
 import { PLACES } from "../places";
 import type { View } from "../places/place";
 import { serve } from "../serve";
-import { queue, take } from "./queue";
+import { card, memory, queue, take } from "./queue";
 import { TOURS } from "./tours";
 
 const text = { type: "string" } as const;
@@ -43,10 +43,11 @@ if (values.queue) {
     const where = folder ?? (await $`lsof -a -p ${pid} -d cwd -Fn`.nothrow().text()).match(/^n(.*)$/m)?.[1] ?? "?";
     console.log(`${(mode === "lockf" ? "alone (lockf)" : mode).padEnd(14)} ${(started ? "running" : "waiting").padEnd(8)} ${`${Math.floor(seconds / 60)}m ${seconds % 60}s`.padStart(8)}  ${where}`);
   }
-  console.log((await $`memory_pressure -Q`.text()).trim().split("\n").at(-1));
+  const { free, total } = await memory();
+  console.log(`${Math.round(free / 2 ** 30)} of ${Math.round(total / 2 ** 30)} GB free. The graphics card is ${await card()}% busy.`);
   process.exit();
 }
-const release = await take(values.speed || values.slowest || values.profile || (values.place && !values.untimed) ? "timing" : "pictures");
+const release = await take(values.speed || values.slowest || values.profile || (values.place && !values.untimed) ? "timing" : "pictures", { idle: true });
 // A capture that hangs would hold the graphics card from everyone. Its lock goes with its process, and the queue skips a ticket whose process is gone.
 setTimeout(() => {
   console.error("The capture has run for 30 minutes, so it gives up its turn.");

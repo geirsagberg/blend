@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { type Mode, queue, take } from "./queue";
+import { BUSY, type Mode, type Room, queue, take } from "./queue";
 
 /** `lockf` is a macOS tool, so the tests of older callers run only where it is. */
 const withLockf = test.skipIf(!Bun.which("lockf"));
@@ -26,11 +26,21 @@ const until = async (holds: () => boolean | Promise<boolean>) => {
 /** Long enough for a capture that could start to have started. */
 const aWhile = () => Bun.sleep(250);
 
+const GB = 2 ** 30;
+/** A machine of 16 GB with room for two captures of pictures at once, and a card nothing else uses. */
+let busy: number;
+let free: number;
+beforeEach(() => {
+  busy = 0;
+  free = 15 * GB;
+});
+const room: Room = { memory: async () => ({ free, total: 16 * GB }), card: async () => busy };
+
 /** A capture in this process, which has asked for its turn when this returns. */
 async function ask(mode: Mode) {
   const before = (await queue(lock)).length;
   const capture = { drawing: false, done: async () => {} };
-  void take(mode, { lock, poll: 20 }).then((done) => {
+  void take(mode, { lock, poll: 20, idle: true, room }).then((done) => {
     capture.drawing = true;
     capture.done = done;
     release.push(done);
@@ -61,7 +71,7 @@ test("two picture captures overlap", async () => {
   await until(() => first.drawing && second.drawing);
 });
 
-test("a third picture capture waits for one of the first two", async () => {
+test("a picture capture waits while the memory can't hold another", async () => {
   const first = await ask("pictures");
   const second = await ask("pictures");
   const third = await ask("pictures");
@@ -123,4 +133,19 @@ test("a capture that died gives up its turn", async () => {
   await child.exited;
   const next = await ask("timing");
   await until(() => next.drawing);
+});
+
+test("more picture captures overlap where the memory holds them", async () => {
+  free = 40 * GB;
+  const captures = [await ask("pictures"), await ask("pictures"), await ask("pictures"), await ask("pictures")];
+  await until(() => captures.every(({ drawing }) => drawing));
+});
+
+test("a timing capture waits while something else keeps the card busy", async () => {
+  busy = BUSY + 30;
+  const timing = await ask("timing");
+  await aWhile();
+  expect(timing.drawing).toBe(false);
+  busy = 0;
+  await until(() => timing.drawing);
 });

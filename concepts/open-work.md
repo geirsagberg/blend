@@ -35,7 +35,6 @@ Ideas from agents, for when Geir plans. Nothing here is built until he picks it.
   - Ambient occlusion with 8 taps and a clamped radius, and the lamp halos at half size (`STEAM_AND_SHADE` and `COMPOSE` in `painter.ts`): 0.8–1.1 ms in every view.
   - Bloom in 5 passes, blended in `DEVELOP`, instead of `UnrealBloomPass`'s 13: about 0.4–1.2 ms.
 - The weir's bridge meets its tunnel mouths with three steps up to each tunnel walk. The other three mouths may end their walks in the same kind of drop, which nobody has looked at.
-- Measure how a capture on the MacBook and Geir's play there affect each other's frame times, so that builders know when they may time on it.
 
 ## Waiting for timing and a bake
 
