@@ -16,6 +16,7 @@ import { movers, onMover } from "./movers";
 import { PLACES, placeAt } from "../places";
 import type { Person, Round } from "./people";
 import { SHAPES as COMMON, type Shape, part } from "./shapes";
+import { SAIL_SHAPES, holdSails } from "./sails";
 import { foundations, mills } from "./streets";
 import type { Chimney } from "./rings";
 import { spanStreets } from "./spans";
@@ -25,12 +26,13 @@ import { groundFloors, layYards } from "./yards";
 const ordinary = !placeAt(-5, -240);
 route.push(...(ordinary ? oldStreet : []), ...PLACES.flatMap((place) => place.route ?? []));
 
-const SHAPES: Record<string, Shape[]> = Object.assign({}, COMMON, HILL_SHAPES, HOUSE_SHAPES, FLOAT_SHAPES, ...PLACES.map((place) => place.shapes));
+const SHAPES: Record<string, Shape[]> = Object.assign({}, COMMON, HILL_SHAPES, HOUSE_SHAPES, FLOAT_SHAPES, SAIL_SHAPES, ...PLACES.map((place) => place.shapes));
 /** A place that Pom can hold on to. `beam` says which beam, pipe or stretch of railway it is on. Those in `beams` come first.
  * On the orchard line, `along` is how far along its cable the place is, and Pom runs on from there. `float` says which of the `floats` it is on,
  * and `mover` which of the `movers`. `grip` is how far the place is from the middle of either, before that is turned.
- * `chimney` is one that Pim has to swing past from here. */
-export type Hold = { point: Vector3; beam: number; along?: number; float?: number; mover?: number; grip?: Vector3; chimney?: Chimney };
+ * `chimney` is one that Pim has to swing past from here. `aimed` is for what towers over the city, such as a sail: the player has to look up at it,
+ * so that it does not take a throw meant for a beam below it. */
+export type Hold = { point: Vector3; beam: number; along?: number; float?: number; mover?: number; grip?: Vector3; chimney?: Chimney; aimed?: true };
 /** A picture from the sheet of marks, and where its square of 1 m by 1 m goes. */
 export type Mark = { cell: number; place: Matrix4 };
 export type Vent = { at: Vector3; size: number; rise: number };
@@ -800,6 +802,7 @@ function layOut() {
   groundFloors(tools);
   spanStreets(tools);
   holdStacks(tools);
+  holdSails(tools);
   movers.forEach(({ grips }, mover) => {
     const beam = nextBeam();
     for (const grip of grips) holds.push({ point: onMover(mover, grip, new Vector3()), beam, mover, grip });

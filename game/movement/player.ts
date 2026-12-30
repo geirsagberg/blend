@@ -351,6 +351,8 @@ export const lookDirection = (yaw: number, pitch: number, out = new Vector3()) =
 /** What floats may have been pulled away from where it rests, and what travels is somewhere else all the time. */
 const whereIs = (p: Player, { float, mover, grip }: Hold) => (float === undefined ? onMover(mover!, grip!, spot) : onFloat(float, p.buoys[float], p.time, grip!, spot));
 
+/** How far over or under an `aimed` hold the player may look and still catch it, in radians. They have to look up. */
+const AIM = 0.35;
 /** The best catch near where the player looks: high enough, in reach, in sight. */
 function findTarget(p: Player): Target | null {
   const eye = probe.copy(p.position).addScaledVector(UP, EYE);
@@ -369,6 +371,7 @@ function findTarget(p: Player): Target | null {
     const rise = Math.asin(to.y);
     if (!p.grounded && p.velocity.y < 0 && rise > FEEL.steepest && hold.along === undefined) continue;
     const height = rise - p.pitch;
+    if (hold.aimed && (p.pitch <= 0 || Math.abs(height) > AIM)) continue;
     const score = heading + Math.max(0, Math.abs(height - 0.35) - 0.55) * 0.8 + distance * 0.0016;
     if (score < 0.62) inView.push({ hold, score });
   }

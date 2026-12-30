@@ -7,6 +7,7 @@ import { type Box, GROUND } from "../../world/level";
 import { AMBER, CITRUS, GRATE, MOSS, RUNOFF, RUST, boxAt, matrixAt, random } from "../../world/place";
 import { buildHouses } from "../../world/houses";
 import { part } from "../../world/shapes";
+import { holdRib } from "../../world/sails";
 
 const start = new Vector3(-71, 46, 4);
 const end = new Vector3(-48, 45.7, -1);
@@ -278,9 +279,10 @@ export const orchards: Place = {
     const mast = { x: -94, y: 40, z: 3, turn: .38 };
     put("orchards-fan", mast);
     const fan = matrixAt(mast);
-    // The lower rib bows back towards the valley. It gives Pom a high catch from the next terrace.
-    const rib = Array.from({ length: 11 }, (_, i) => new Vector3(2.176 * i, 9.87, -3 * (i / 10) ** 2).applyMatrix4(fan));
-    hold(...rib);
+    // The two lower ribs bow back towards the valley. They give Pom a high catch from the next terrace.
+    const rib = (side: number) => Array.from({ length: 11 }, (_, i) => new Vector3(side * 2.176 * i, 9.87, -3 * (i / 10) ** 2).applyMatrix4(fan));
+    hold(...rib(1));
+    holdRib(tools, rib(-1));
     for (const s of [-1, 1]) for (let i = 0; i < 22; i++) {
       const r = (i + .5) / 22;
       const high = 18 * Math.sqrt(1 - r * r);
