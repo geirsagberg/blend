@@ -6,7 +6,7 @@ import { EYE, type Player, lookDirection } from "../movement/player";
 import { ladders, rungAt } from "../world/ladders";
 import { Rig, bendLimb } from "./arms";
 
-const { clamp, lerp, smoothstep } = THREE.MathUtils;
+const { clamp, degToRad, lerp, smoothstep } = THREE.MathUtils;
 const v3 = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 const UP = v3(0, 1, 0);
 
@@ -22,14 +22,78 @@ const SHOULDER_X = 0.155;
 const BALL = 0.112;
 /** How far planted feet can turn away from the view, in radians. */
 const TWIST = 0.48;
+/** How far the eyes slide ahead when Pim runs forward and looks straight down. It stays inside the 34 cm that keep Pim off a wall. */
+const SLIDE = 0.2;
 const THIGH = HIP - KNEE;
 const SHIN = KNEE - ANKLE;
 
 /** A foot, by the ball that carries it: across and forward from where Pim is, height, and how far the heel is lifted, in radians. */
 export type Foot = { x: number; y: number; z: number; tip: number };
 
+/** How high the hips are at a run. */
+const RUN_HIP = 0.83;
+/** How far the middle of a running step is ahead of the hips. */
+const AHEAD = 0.02;
+/** How far the ball of a running foot travels under Pim while it carries them. Measured runners cover 0.74 m at 2.5 m/s and about 1 m from 4.5 m/s on, but Pim's legs reach no further from hips this low. */
+const CONTACT = 0.76;
+/** How far the heel lifts as a running foot pushes off, in radians. */
+const PUSH = 1.35;
+/** How much of a run a pace is, from 0 for a walk. People change over in between. */
+const running = (pace: number) => smoothstep(pace, 2, 4.5);
+/** How far the hips of a leaning runner trail the eyes that look ahead. */
+const hipsBehind = (pace: number) => 0.1 + 0.098 * smoothstep(pace, 1, 9);
+
 /** How long one step is. `run` in the movement counts strides by the same measure. */
 const stepLength = (pace: number) => 1.05 + pace * 0.145;
+
+/**
+ * The joints of a forward run in its swing, in radians, at three moments between push-off and landing. The thigh is measured from straight down, forward up, and `ankle` points the toes.
+ *
+ * Measured: the peak of the knee, from the gait table of threejs-game-rendering by Margin Systems (MIT), which has it to 6.4 m/s from the runners of Fukuchi 2017,
+ * https://github.com/marginsystems/threejs-game-rendering/blob/3dd613164dbf40d9c640757ff99396da9eacb156/skills/threejs-character-animation/references/gait.md
+ * and how far the thigh swings back and forward, from 40 runners at 3.1 to 10 m/s in Clark 2020, https://doi.org/10.1242/bio.053546
+ * Fitted: when each moment comes, and what the other joints do meanwhile, so that the finished leg peaks where the measured ones do.
+ */
+function recovery(pace: number) {
+  const knee = degToRad(pace < 4.5 ? lerp(93, 119, clamp((pace - 2.5) / 2, 0, 1)) : lerp(119, 122, clamp((pace - 4.5) / 1.9, 0, 1)));
+  const back = 0.367 + 0.02 * pace;
+  const front = 0.273 + 0.102 * pace;
+  return [
+    { at: 0.2, thigh: -0.9 * back, knee: 0.61, ankle: 0.52 },
+    { at: 0.44, thigh: 0.28 * front, knee: 0.93 * knee, ankle: 0.15 },
+    { at: 0.75, thigh: 0.98 * front, knee: 0.67 * knee, ankle: 0.08 },
+  ];
+}
+
+/** Where the ball of the foot is from a hip at running height, with the leg at these angles. `ankle` points the toes. */
+function footOf(leg: { thigh: number; knee: number; ankle: number }) {
+  const shin = leg.thigh - leg.knee;
+  const tip = leg.ankle - shin;
+  return {
+    z: THIGH * Math.sin(leg.thigh) + SHIN * Math.sin(shin) + BALL * Math.cos(tip) - ANKLE * Math.sin(tip),
+    y: RUN_HIP - THIGH * Math.cos(leg.thigh) - SHIN * Math.cos(shin) - ANKLE * Math.cos(tip) - BALL * Math.sin(tip),
+    tip,
+  };
+}
+
+/** A forward run through its swing, from the ball's last touch to its next: forward from the hip, height, and heel lift. */
+function swingAt(swing: number, pace: number, span: number) {
+  const keys = [
+    { at: 0, z: AHEAD - span / 2, y: 0, tip: PUSH },
+    ...recovery(pace).map((leg) => ({ at: leg.at, ...footOf(leg) })),
+    { at: 1, z: AHEAD + span / 2, y: 0, tip: 0 },
+  ];
+  const i = keys.findIndex((key) => swing <= key.at) || 1;
+  const [a, b] = [keys[i - 1], keys[i]];
+  const long = b.at - a.at;
+  const u = (swing - a.at) / long;
+  const through = (key: "z" | "y" | "tip") => {
+    // The foot leaves and meets the ground without a jerk, and passes the angles between on a smooth curve.
+    const slope = (k: number) => (k < 1 || k > keys.length - 2 ? 0 : (keys[k + 1][key] - keys[k - 1][key]) / (keys[k + 1].at - keys[k - 1].at));
+    return a[key] * (1 + 2 * u) * (1 - u) ** 2 + b[key] * u * u * (3 - 2 * u) + long * (slope(i - 1) * u * (1 - u) ** 2 - slope(i) * u * u * (1 - u));
+  };
+  return { z: through("z"), y: Math.max(0, through("y")), tip: through("tip") };
+}
 
 /** One cycle starts when the ball lands on the beat. Short steps spend less of the cycle on the ground. */
 export function gait(phase: number, pace: number, side = 1, across = 0, ahead = 1): Foot & { down: boolean } {
@@ -38,7 +102,9 @@ export function gait(phase: number, pace: number, side = 1, across = 0, ahead = 
   const back = Math.max(0, -ahead);
   const lateral = Math.abs(across);
   const cycle = 2 * stepLength(pace);
-  const span = lerp(0.45 + 0.29 * sprint, 0.255, lateral) * lerp(0.78, 1, effort);
+  /** How much of a forward run this is. Walks, side steps and backward steps have their own shape. */
+  const run = sprint * running(pace);
+  const span = lerp(lerp(0.45 + 0.29 * sprint, 0.255, lateral) * lerp(0.78, 1, effort), CONTACT, run);
   const held = span / cycle;
   const down = phase < held;
   const stance = Math.min(1, phase / held);
@@ -61,7 +127,9 @@ export function gait(phase: number, pace: number, side = 1, across = 0, ahead = 
   const z = -0.075 + ahead * travel - sprint * (0.135 + 0.22 * kick - 0.13 * lift) * effort - 0.045 * lead + back * (0.035 + kick * 0.085);
   const y = lift * lerp(0.42, 1, effort) * (0.105 + 0.23 * sprint + 0.09 * sprint * kick + 0.02 * lead);
   const tip = roll + push * (0.24 * lateral + 0.94 * sprint) + 0.52 * sprint * kick + 0.18 * lift;
-  return { x, y, z, tip, down };
+  if (!run) return { x, y, z, tip, down };
+  const stride = down ? { z: AHEAD + span * (0.5 - stance), y: 0, tip: PUSH * smoothstep(stance, 0.25, 1) } : swingAt(swing, pace, span);
+  return { x, y: lerp(y, stride.y, run), z: lerp(z, ahead * (stride.z + sweep) - hipsBehind(pace), run), tip: lerp(tip, stride.tip, run), down };
 }
 
 type Mode = "stand" | "run" | "air" | "line" | "vault" | "climb" | "ladder";
@@ -132,10 +200,13 @@ export class Body {
   private aloft = 0;
   /** How far the hips stay over the feet when Pim looks down, from 0 standing to 1 at a run. */
   private under = 0;
+  /** How much of a forward run this is, from 0 to 1. Then the eyes make room for the chest instead of the chest for the eyes. */
+  private onward = 0;
 
   constructor(private rig: Rig, private lastYaw = 0) {}
 
-  /** Poses the body and returns the shoulders. Everything is given in the space of the eyes. */
+  /** Poses the body and returns the shoulders. Everything is given in the space of the eyes.
+   * Running forward, it first slides `eye` ahead over the chest as Pim looks down, which leaves the body where it is. The eyes keep their aim. */
   update(p: Player, head: Head, eye: THREE.PerspectiveCamera, dt: number) {
     const ladder = p.climb ? ladders[p.climb.ladder] : null;
     const stance = p.climb ? ladderStance(p.climb) : 0;
@@ -202,14 +273,18 @@ export class Body {
     const drop = this.drop + (mode === "vault" ? 0.082 * over : 0);
     // Looking down bends the neck, which carries the eyes ahead of the chest. The collar stays behind the eyes when Pim leans.
     const back = 0.14 * down;
-    const chestAt = eye.position.clone().addScaledVector(forward, -0.1 - back).addScaledVector(UP, SHOULDER - EYE - drop).addScaledVector(v3(spine.x, 0, spine.z), -0.13);
+    this.under += (effort - this.under) * (1 - Math.exp(-dt * 5));
+    this.onward += ((mode === "run" ? running(pace) * Math.max(0, ahead) : 0) - this.onward) * (1 - Math.exp(-dt * 5));
+    const yielding = back * (1 - this.onward);
+    const chestAt = eye.position.clone().addScaledVector(forward, -0.1 - yielding).addScaledVector(UP, SHOULDER - EYE - drop).addScaledVector(v3(spine.x, 0, spine.z), -0.13);
     if (ladder) chestAt.lerp(feet.clone().addScaledVector(forward, 0.09 + ladder.lean * (SHOULDER - 1.85 * tuck)).addScaledVector(UP, SHOULDER - drop - tuck), stance);
     const sway = mode === "run" ? Math.sin(p.stride * Math.PI) * effort : 0;
-    // At a run only the chest makes room, and the hips lean along with it, so that the legs can swing behind them.
+    // Running sideways or backward, only the chest makes room, and the hips lean along with it, so that the legs can swing behind them.
     // Slower, they hang under the chest, which leaves the shoes in view.
-    this.under += (effort - this.under) * (1 - Math.exp(-dt * 5));
-    const hips = chestAt.clone().addScaledVector(spine, HIP - SHOULDER).addScaledVector(forward, back * this.under).addScaledVector(this.lean, 0.33);
-    // Lifted thighs roll the pelvis back under Pim.
+    const hips = chestAt.clone().addScaledVector(spine, HIP - SHOULDER).addScaledVector(forward, yielding * this.under).addScaledVector(this.lean, 0.33 * (1 - this.onward));
+    eye.position.addScaledVector(forward, SLIDE * down * this.onward);
+    eye.updateMatrixWorld();
+    // Lifted thighs roll the pelvis back under Pim. In a forward run it tips a little ahead instead, which lets the other thigh trail.
     const lifted = this.legs.reduce((sum, { foot }) => sum + clamp(foot.y - 0.1, 0, 0.6) * clamp(foot.z + 0.3, 0, 0.7), 0);
     const upright = (tilt: number, twist: number) => {
       const ahead = forward.clone().applyAxisAngle(UP, twist);
@@ -219,7 +294,7 @@ export class Body {
     const chest = upright(0.1 + 0.16 * down, sway * 0.09);
     const hipTurn = mode === "stand" ? (this.legs[0].plant.turn + this.legs[1].plant.turn) * 0.25 : mode === "run" ? -0.52 * lateral : 0;
     this.twist += (hipTurn - this.twist) * settle;
-    const pelvis = upright(-0.05 - lifted * 0.7, this.twist - sway * 0.12);
+    const pelvis = upright(lerp(-0.05 - lifted * 0.7, 0.1, this.onward), this.twist - sway * 0.12);
 
     const toView = eye.quaternion.clone().invert();
     const put = (bone: string, at: THREE.Vector3, turn: THREE.Quaternion) => this.rig.place(bone, eye.worldToLocal(at.clone()), toView.clone().multiply(turn));
