@@ -218,7 +218,7 @@ export class Body {
     const feet = p.position.clone().add(eye.position).sub(head.position);
     const drift = v3(p.velocity.x - p.ground.x, 0, p.velocity.z - p.ground.z);
     const pace = drift.length();
-    const mode: Mode = p.vault ? (p.vault.rise > 1.4 ? "climb" : "vault") : ladder ? "ladder" : p.rope ? "line" : !p.grounded ? "air" : pace > 0.9 ? "run" : "stand";
+    const mode: Mode = p.vault ? (p.vault.grip > 0 ? "climb" : "vault") : ladder ? "ladder" : p.rope ? "line" : !p.grounded ? "air" : pace > 0.9 ? "run" : "stand";
     const changed = mode !== this.mode;
     const settle = 1 - Math.exp(-dt * 9);
 

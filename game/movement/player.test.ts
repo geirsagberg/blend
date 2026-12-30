@@ -241,6 +241,23 @@ function shuffleUp(start: [number, number, number], yaw: number, strafe: number)
   return { p, path };
 }
 
+test("Pim gets up a ledge near the height where a vault becomes a climb without a jump in their position", () => {
+  const { center, half } = platform;
+  for (const height of [1.3, 1.36, 1.38, 1.39, 1.399, 1.41, 1.45, 1.6]) {
+    const p = airborne(center.x + half.x + 1.6, center.y + half.y - height, center.z, new Vector3(-10, 0, 0));
+    const last = p.position.clone();
+    let [vaulted, furthest] = [false, 0];
+    play(p, 0.8, press({ move: forward, yaw: Math.PI / 2 }), () => {
+      vaulted ||= !!p.vault;
+      furthest = Math.max(furthest, p.position.distanceTo(last));
+      last.copy(p.position);
+      return vaulted && !p.vault;
+    });
+    expect([height, vaulted]).toEqual([height, true]);
+    expect(furthest).toBeLessThan(0.3);
+  }
+});
+
 test("a shuffle along a ledge stops at the wall beside it", () => {
   // The balconies of the stepped house: the wall of the next one stands at the end of each.
   const wall = 156 + raycast(new Vector3(156, 9.4, -57.4), new Vector3(1, 0, 0), 5);
