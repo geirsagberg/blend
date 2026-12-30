@@ -142,7 +142,7 @@ Option 1 removes the fault that Geir describes as gliding. The rhythm is what ma
 
 ## Pictures
 
-On the MacBook, in `~/Movies/Blend/2026-12-30-pull-up-research/`:
+On the MacBook, in `media/2026-12-30-pull-up-research/`:
 
 - `compare-report.mp4` and `compare-down.mp4`: `main`, probe A and probe B side by side, first at full speed and then four times slower. One looks where Geir looked, the other 34° down. Each has a `.jpg` with stills.
 - `side-view.png`: the first pull-up from the side, for all three

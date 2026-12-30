@@ -119,7 +119,7 @@ Option 1 is the first step of option 2, so it can go in first and be judged by i
 
 ## Pictures
 
-On the MacBook, in `~/Movies/Blend/2026-12-30-running-body-research/`:
+On the MacBook, in `media/2026-12-30-running-body-research/`:
 
 - `report-view/2.00.png`: the report's view on `main`
 - `replay-running-main.mp4`: the last 12 seconds of the replay on `main`

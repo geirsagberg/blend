@@ -21,7 +21,6 @@
 //   Add --gloss with a name from look/glass.ts to try another shine on the solar sails.
 // Captures take turns on the graphics card by themselves, as queue.ts says. --speed, --slowest, --profile and a timed --place run alone.
 import { appendFile, mkdir, mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { $ } from "bun";
@@ -58,7 +57,10 @@ const [width, height] = (values.size ?? (values.still || values.speed || values.
 const address = () => `${server.url}capture?${new URLSearchParams({ ...(values.weather && { weather: values.weather }), ...(values.tour && { tour: values.tour }), ...(values.gray && { gray: "" }), ...(values.gloss && { gloss: values.gloss }) })}`;
 /** Moments on the route that show what a weather has to handle. */
 const VIEWS: Record<string, number> = { lane: 0.6, leap: 16.4, street: 19, train: 23.4 };
-const scratch = await mkdtemp(join(tmpdir(), "blend-"));
+/** Under the checkout, which Defender doesn't scan, unlike the system's temp folder. */
+const scratches = join(import.meta.dir, "../../media/.scratch");
+await mkdir(scratches, { recursive: true });
+const scratch = await mkdtemp(join(scratches, "capture-"));
 const sound = join(scratch, "sound.wav");
 
 const video = join(scratch, "video.h264");
