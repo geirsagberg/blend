@@ -96,7 +96,8 @@ await Promise.all([0, 1, 2].map(async () => {
 
 const length = SHOTS.reduce((sum, { beats }) => sum + beats * BEAT, 0);
 const total = length + CARD;
-const inputs = SHOTS.flatMap(({ name }) => ["-i", clip(name)]);
+// The video chip of the Mac reads the clips and compresses the film.
+const inputs = SHOTS.flatMap(({ name }) => ["-hwaccel", "videotoolbox", "-i", clip(name)]);
 const n = SHOTS.length;
 const starts = SHOTS.map((_, i) => SHOTS.slice(0, i).reduce((sum, { beats }) => sum + beats * BEAT, 0));
 const seconds = SHOTS.map(({ beats }) => beats * BEAT);
@@ -114,5 +115,5 @@ const filter = [
   `[music][world]amix=inputs=2:normalize=0,alimiter=limit=0.89:level=0[sound]`,
 ].join(";");
 const movie = join(out, draft ? "blend-trailer-draft.mp4" : "blend-trailer.mp4");
-await $`ffmpeg -y -loglevel error ${inputs} -i ${join(out, "aphelion.mp3")} -loop 1 -framerate 60 -t ${total} -i ${card} -filter_complex ${filter} -map [picture] -map [sound] -c:v libx264 -preset ${draft ? "veryfast" : "slow"} -crf ${draft ? 20 : 15} -c:a aac -b:a 320k -movflags +faststart -t ${total} ${movie}`;
+await $`ffmpeg -y -loglevel error ${inputs} -i ${join(out, "aphelion.mp3")} -loop 1 -framerate 60 -t ${total} -i ${card} -filter_complex ${filter} -map [picture] -map [sound] -c:v h264_videotoolbox -profile:v high -b:v ${draft ? "12M" : "60M"} -c:a aac -b:a 320k -movflags +faststart -t ${total} ${movie}`;
 console.log(movie, `${total.toFixed(1)} s`);
