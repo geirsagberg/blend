@@ -5,9 +5,8 @@ What is in progress and what comes next. Check Git and the running threads befor
 ## In progress
 
 - **Raise the game towards its concept art**, one view at a time. Geir chooses the view. [Paint a reference](art-generation.md#painting-a-reference-from-the-game) over its gray capture, and Geir approves or adjusts it before a builder builds towards it. The First Deck's theater and Wash Steps' hall are done. Turned down: the weir from the pier, whose builder added a pier with bollards and white foam (`t3/the-weir-from-the-pier-towards-its`), and the thinned steam below the leap (`t3/the-drop-below-the-leap-towards-its`, of which only the wing curtain and the sandbag are in).
-- **Turning mirrors**, prioritized item 2: Geir chose whole mirrors that follow the sun exactly, with the weather moved into the fixed step so their solids turn and replays stay exact. Turning panes in fixed frames were turned down, since their glass nearly disappears from the deck. A Neon performance pass follows if the timing needs it.
-- **The running research**, prioritized item 3: one builder.
-- **The pool's water**, prioritized item 4: one builder.
+- **The running research**, prioritized item 2: one builder.
+- **The pool's water**, prioritized item 3: one builder.
 
 ## Noticed in the game
 
@@ -16,9 +15,8 @@ What Geir notices while playing, from his reports and his words. Nothing here is
 Prioritized:
 
 1. **Wash Steps' washing area doesn't match the geometry of its painting at all** (Geir, 29 December 2026). Block it out and repaint it properly. Windows on a single wall that doesn't enclose the building are see-through, perhaps with a nice glass effect. Plan with Geir before anyone builds.
-2. **Turn First Deck's mirrors towards the sun** (Geir, 30 December 2026). Asked about the beams, where the mirrors stand still set for the afternoon: "can we make them turn towards the light?"
-3. **The running animation looks wrong when looking down** (report `2026-12-30-12-40-18`, ebb). Geir: "Running animation really doesn't look right when looking down. Do more research into other games, like mirror's edge, and FPS body mods to games like Skyrim". Looking straight down, Pim's legs stand stiff and together and the arms hang wide, with the feet far below the hands. Research first (Geir, 30 December 2026).
-4. **The pool's water looks opaque from below** (report `2026-12-30-13-05-57`, clear, baths). Geir: "The water still seems opaque. I should be able to glimpse the building behind, preferrably with some nice refraction effect". Looking up through the glass floor towards the tower beside the pool, the water is flat turquoise and hides what lies beyond its edge. Together with the older report: **The baths' water needs to look better** (report `2026-12-29-23-05-08`, dusk). The picture looks up through the glass floor of the pool, at bright caustic lines and lane ropes with no one in the water. Done when resources allow (Geir, 30 December 2026).
+2. **The running animation looks wrong when looking down** (report `2026-12-30-12-40-18`, ebb). Geir: "Running animation really doesn't look right when looking down. Do more research into other games, like mirror's edge, and FPS body mods to games like Skyrim". Looking straight down, Pim's legs stand stiff and together and the arms hang wide, with the feet far below the hands. Research first (Geir, 30 December 2026).
+3. **The pool's water looks opaque from below** (report `2026-12-30-13-05-57`, clear, baths). Geir: "The water still seems opaque. I should be able to glimpse the building behind, preferrably with some nice refraction effect". Looking up through the glass floor towards the tower beside the pool, the water is flat turquoise and hides what lies beyond its edge. Together with the older report: **The baths' water needs to look better** (report `2026-12-29-23-05-08`, dusk). The picture looks up through the glass floor of the pool, at bright caustic lines and lane ropes with no one in the water. Done when resources allow (Geir, 30 December 2026).
 
 Not prioritized:
 
@@ -47,6 +45,7 @@ Ideas from agents, for when Geir plans. Nothing here is built until he picks it.
 - The solar sails' ribs show no cue that Pom can hook them, the mechanic's platform on each terrace mast isn't solid, and the folding sail on Graft Quay isn't filmed. A sail low and far away can be caught from a gaze just above level (Astra, merge `8fa296d`).
 - Rooms behind house windows end inside their houses (`3988838`), but the hall windows (`HALL`, `hall-bay`) and the plain windows in `rooms.ts` don't know where their building ends, so theirs may still run past a corner. Nobody has watched the new end walls in motion or lit dormers up close (Astra). The arch stones are painted 5 cm wider than their jambs.
 - Falling fast and looking almost straight up, Pom skips beams more than 60° overhead (`FEEL.steepest`), so the throw in report `2026-12-30-13-06-39` still finds nothing; pressing earlier in the fall catches the truss. Astra advises keeping the rule. A rail stretch with one sample left, such as the 3.5 m bay before the 808 m tunnel, gets no holds in `layRails` (merge `0aede81`).
+- Replays store moving things, beams, floats and ladders as plain list numbers, so a change that adds one earlier in its list breaks old replays the way the turning mirrors did for solids. Astra says it can wait. Report `2026-12-30-13-13-41` starts on a bent line and only replays on its own commit. The mirrors lag the sun by 4.5 s after a weather change, and Pom's line passes through them (merge `1b1b966`).
 - The orchards' pier ladder climbs 48 m without a rest. Astra suggests a rest platform if Geir wants to revisit it (merge `dde1cb8`).
 - The swimmers turn like walkers, in a flat half circle with the stroke going, and a foot and a hand cross the lane ropes at the turn. Astra suggests a tucked turn with a push off the wall, and a slight wake seen from the deck (merge `5c1177e`).
 - In storm, seen from Market Street, the fan's gold on the water now outshines the fan, since no steam bank lies in front of it. Astra suggests softening it in heavy haze (merge `592c97c`).
@@ -61,6 +60,7 @@ Merged changes that may cost frame time or changed the scenery, for the thread t
 - The fan's glow in fog and on the water (merge `592c97c`): the mist behind the blades gets the city's haze per pixel, and the sea's glow has a little more arithmetic. Shaders only, no bake needed.
 - The sunbeams down First Deck's light well (merge `d1ac698`): beams drawn as volumes in the half-size steam picture, up to 20 samples a pixel, now in every weather with sun, and a light on the square that reaches 31 m. Tracing the mirrors adds about 65 ms to loading. No bake needed.
 - The ghost sign on Market Street (merge `c37cb38`): one plane, a shader variant and a 406 kB texture. Time the report view, and watch it for flicker in motion and from far away. No bake needed.
+- Turning mirrors on First Deck (merge `1b1b966`): about two more draws in the picture and in each shadow pass, up to three more shaders to compile at load, and the scenery changed, so it needs a bake. If a view goes over 16 ms, Neon does a performance pass (Geir, 30 December 2026).
 - The fan's glow on the water (merge `6af8ae3`): two noise reads per water pixel instead of three, and a little more arithmetic. Time the report view `2026-12-30-13-13-41`. No bake needed.
 - The orchards' cable way (merge `3e2055a`): the A-frame model grew from 178 to 222 kB, so it needs a bake. The line's collision now sweeps the whole move in short steps, but only for moves longer than 0.34 m.
 - One ladder of nine kept on the orchards' piers, with a landing and a drain hopper (merge `dde1cb8`): the scenery changed, so it needs a bake. Less was added than removed.
