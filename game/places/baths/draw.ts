@@ -118,7 +118,7 @@ vec3 throughWater(vec3 col, vec3 dir, vec3 ray, float t, vec3 face, vec3 n) {
     vec3 r = reflect(dir, n);
     // The waves mirror bright clouds on one side and deeper sky on the other.
     vec3 above = mix(vec3(.27, .40, .55), vec3(.72, .78, .82), smoothstep(-.10, .14, n.x + n.z * .6));
-    col = mix(col * (1.1 + 2.2 * (n.x + n.z)), above, fresnel) + uSunColor * pow(max(0., dot(r, uSun)), 500.) * 3.;
+    col = mix(col * (1.1 + 1.2 * (n.x + n.z)), above, fresnel) + uSunColor * pow(max(0., dot(r, uSun)), 500.) * 3.;
   }
   if (!top) col *= 1. - .39 * smoothstep(.11, .01, abs(vAt.y - HIGH.y + .06));
   return col;
@@ -126,15 +126,16 @@ vec3 throughWater(vec3 col, vec3 dir, vec3 ray, float t, vec3 face, vec3 n) {
 /** The pool is one block of water. Every ray is bent at the glass or the surface and followed to where it leaves. */
 const WATER_FRAGMENT = /* glsl */ `${POOL_HEAD}
 in vec3 vFace; uniform sampler2D uBehind; uniform mat4 uView; uniform vec2 uPixel; uniform vec3 uPoolGlass;
-/** What stands above the water along a ray that leaves it. The picture of it holds how far ahead everything is, so two steps find the spot that the ray meets. */
-vec3 above(vec3 p, vec3 way) {
+/** What stands outside the pool along a ray that leaves it, above the water or under the glass. The picture of it holds how far ahead everything is, so two steps find the spot that the ray meets. */
+vec3 beyond(vec3 p, vec3 way) {
   vec3 ahead = -vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]);
   float deep = dot(p - cameraPosition, ahead), pace = max(.1, dot(way, ahead));
   vec4 straight = textureLod(uBehind, gl_FragCoord.xy * uPixel, 0.), found = straight;
   for (int i = 0; i < 2; i++) {
     vec4 q = uView * vec4(p + way * max(0., found.a - deep) / pace, 1.);
-    found = textureLod(uBehind, clamp(q.xy / q.w * .5 + .5, .002, .998), 0.);
-    // The arches stand in front of the water, so they can't be behind it.
+    // Past its edges the picture is mirrored, since the last row would smear.
+    found = textureLod(uBehind, 1. - abs(1. - abs(q.xy / q.w * .5 + .5)), 0.);
+    // What stands in front of the water, such as an arch, can't be behind it.
     if (found.a < deep) return straight.rgb;
   }
   return found.rgb;
@@ -150,7 +151,8 @@ vec3 basin(vec3 p, vec3 way) {
 }
 void main() {
   vec3 dir = normalize(vAt - cameraPosition), face = normalize(vFace), n = leaning(face);
-  vec3 ray = refract(dir, n, 1. / 1.33);
+  // The street lies so far under the surface that the full waves would tear it to pieces.
+  vec3 ray = refract(dir, face.y > .5 ? normalize(mix(face, n, .35)) : n, 1. / 1.33);
   vec3 way = 1. / (ray + step(abs(ray), vec3(1e-5)) * 1e-5), ends = max((LOW - vAt) * way, (HIGH - vAt) * way);
   float t = min(ends.x, min(ends.y, ends.z));
   vec3 col; vec3 p = vAt + ray * t;
@@ -163,7 +165,7 @@ void main() {
     vec3 glow = daylight(p.xz, .7);
     if (uPoolGlass.y > 0. && back < .99) {
       // Water takes the red first. What it scatters on the way lies over the view as a green veil.
-      vec3 seen = above(p, out_) * exp(-t * vec3(.38, .075, .13)) * (1. + 1.1 * (g.x + g.y)) + glow * .5;
+      vec3 seen = beyond(p, out_) * exp(-t * vec3(.38, .075, .13)) * (1. + 1.1 * (g.x + g.y)) + glow * .5;
       glow = mix(glow, seen, uPoolGlass.y);
     }
     float sunny = pow(max(0., dot(normalize(out_ + vec3(1e-4)), normalize(uSun + vec3(0., .6, 0.)))), 5.);
@@ -171,6 +173,13 @@ void main() {
   } else if (ray.y < 0. && ends.y <= t + 1e-3) {
     float ripple = texture(uRipples, p.xz / ${f(TILE)}).r;
     col = vec3(.008, .20, .20) * (.8 + .25 * min(ripple, 2.));
+    if (face.y > .5 && uPoolGlass.y > 0.) {
+      // The bottom is glass, with the street under it. A ray that meets it too flat is thrown back up.
+      vec3 out_ = refract(ray, vec3(0., 1., 0.), 1.33);
+      float back = .02 + .98 * pow(1. - clamp(-out_.y, 0., 1.), 5.);
+      vec3 seen = back < .99 ? beyond(p, out_) * exp(-t * vec3(.30, .05, .08)) * 1.5 + col * .2 : col;
+      col = mix(col, mix(seen, col, back), uPoolGlass.y);
+    }
   } else {
     // The end walls are tiled, and ripples run over them.
     vec2 wall = vec2(ends.x < ends.z ? p.z : p.x, p.y);
@@ -296,9 +305,9 @@ export async function drawBaths(): Promise<Drawing> {
   const proj = new THREE.Matrix4();
   const reach = new THREE.Box3(new THREE.Vector3(X0 - 26, STREET - 15, Z0 - 26), new THREE.Vector3(X1 + 26, Math.max(WATER_TOP, GLASS + 7), Z1 + 26));
   let seen = true;
-  // From above, no ray leaves through the surface. `uView` is of this frame already, while `update` still has the camera of the last one.
+  // `uView` is of this frame already, while `update` still has the camera of the last one.
   const pool = new THREE.Box3(new THREE.Vector3(X0, GLASS, Z0), new THREE.Vector3(X1, WATER_TOP, Z1));
-  water.userData.seesBehind = () => shared.uPoolGlass.value.y > 0 && view.uEye.value.y < WATER_TOP && frustum.setFromProjectionMatrix(view.uView.value).intersectsBox(pool);
+  water.userData.seesBehind = () => shared.uPoolGlass.value.y > 0 && frustum.setFromProjectionMatrix(view.uView.value).intersectsBox(pool);
   return {
     world: new THREE.Group().add(water, floats()),
     air: mist,
