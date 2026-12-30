@@ -276,6 +276,31 @@ def pack_dial():
     return f"dial: {kb} kB, made here"
 
 
+def pack_sign():
+    """The old advertisement for the baths, 1024 by 1776 for 5.1 by 8.87 m. Alpha says how much paint is left on the bricks."""
+    wide, high = 1024, 1776
+    art = np.asarray(Image.open(HERE / "../concepts/places/market-street/baths-sign.webp").convert("RGB").resize((wide, high), Image.LANCZOS)).astype(float) / 255
+    fill = lambda n: np.tile(n, (2, 1))[:high]
+    y, x = np.mgrid[0:high, 0:wide]
+    linear = art**2.2
+    # White lead holds on to brick for a century. The colors were thinner and chalk away first.
+    lead = step(0.30, 0.62, linear[..., 0]) * step(0.18, 0.40, linear[..., 2])
+    holds = 0.86 + 0.12 * lead
+    # Rain from the coping has washed it in runs, most of all at the top, and the foot of it stays damp for longest.
+    runs = fill(cv2.resize(cloud(51, 6, 200, 1.1)[:64], (SIZE, SIZE), interpolation=cv2.INTER_CUBIC))
+    worn = step(0.55, 0.86, runs) * (0.25 + 0.55 * step(0.45, 0, y / high) + 0.35 * step(0.80, 1, y / high))
+    worn = np.maximum(worn, 0.62 * step(0.58, 0.88, fill(cloud(52, 2, 40, 1.5))))
+    flakes = step(0.60, 0.70, fill(cloud(53, 5, 300, 1.05)) + 0.13 * (worn - 0.3))
+    alpha = holds * (1 - worn * (1 - 0.45 * lead)) * (1 - (0.85 - 0.5 * lead) * flakes)
+    # It ends raggedly, and is gone before the picture ends.
+    rim = np.minimum(np.minimum(x, wide - 1 - x), np.minimum(y, high - 1 - y)) + 26 * (fill(cloud(54, 8, 200, 1.2)) - 0.5)
+    alpha *= step(6, 20, rim) * (np.minimum(np.minimum(x, wide - 1 - x), np.minimum(y, high - 1 - y)) > 2)
+    # Sun and soot take the strength out of the colors.
+    gray = linear.mean(axis=2, keepdims=True)
+    linear = (0.92 * linear + 0.08 * gray) * np.array([0.80, 0.78, 0.72])
+    return f"market-street-sign: {save('market-street-sign', 255 * np.dstack([linear ** (1 / 2.2), alpha]), 50)} kB, made here"
+
+
 MADE = {"crackle": crackle, "craze": craze, "canvas": canvas}
 
 
@@ -294,13 +319,15 @@ def pack(name):
         return pack_pores()
     if name == "dial":
         return pack_dial()
+    if name == "market-street-sign":
+        return pack_sign()
     if name in MADE:
         return pack_made(name, MADE[name])
     return pack_material(name, MATERIALS[name]) if name in MATERIALS else pack_sky(name, SKIES[name])
 
 
 if __name__ == "__main__":
-    wanted = sys.argv[1:] or [*MATERIALS, *MADE, "pores", "dial", *SKIES]
+    wanted = sys.argv[1:] or [*MATERIALS, *MADE, "pores", "dial", "market-street-sign", *SKIES]
     with ThreadPoolExecutor(6) as pool:
         for line in pool.map(pack, wanted):
             print(line, flush=True)

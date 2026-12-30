@@ -9,7 +9,7 @@ import { FLOORS, ROOFS } from "./roofs";
 import { SEA, POOL, RILL_BASIN_AND_SEA } from "./sea";
 import { SAIL_MIRRORS, SAIL_PANES } from "./glass";
 import { HOUSE_HEAD, HOUSE_VERTEX, HOUSE_WALL, FELT, LEADS, ROOF_GLASS, ROOFLIGHT, SLATES } from "./houses";
-import { BAKED, RIVETED, HARLEQUIN, NETS_AND_MARKS, COACH_DECK_AND_CELLS } from "./surface";
+import { BAKED, SIGN, RIVETED, HARLEQUIN, NETS_AND_MARKS, COACH_DECK_AND_CELLS } from "./surface";
 import { WINDOWS, HALL, LAMPLIT, PARLOR } from "./rooms";
 import { LEAVES, ORCHARD, SPRIGS, CANOPY } from "./foliage";
 import { STUCCO, PAVING_AND_CONCRETE, WET_CONCRETE, SHUTTERED, BLOCKS } from "./stone";
@@ -498,6 +498,7 @@ float falling = uRain * (1. - roof), wetness = max(uWet * (1. - .85 * roof), uSo
   vec3 rust = (away_ > 140. ? vec3(.5) : threeSides(uRustMap, vSpot / 1.7, w3) * 4.) * vec3(.115, .058, .034);
   diffuseColor.rgb = mix(diffuseColor.rgb, rust, gone); roughHere = mix(roughHere, .88, gone); metalHere *= 1. - gone;
 #endif
+${SIGN}
 
 #if KIND == 38
 ${FELT}
@@ -1079,7 +1080,7 @@ export function paint(name: string, options: Options = {}) {
 
   const surface = SURFACES[(options.held && HELD_NAMES[name]) || name];
   if (!surface) throw new Error(`No surface called ${name}`);
-  const { color, map, tile = 1, rough = 0.8, metal = 0, bump = 1, rust = 0, stain = 0, glow = 0, soaked = 0, laid, trodden } = surface;
+  const { color, map, tile = 1, rough = 0.8, metal = 0, bump = 1, rust = 0, stain = 0, glow = 0, soaked = 0, laid, trodden, sign } = surface;
   const kind = options.sprout && surface.kind === "canopy" ? "leaf" : surface.kind;
   const side = options.frontSide || kind === "slope" || kind === "canopy" ? THREE.FrontSide : THREE.DoubleSide;
   const prepass = !options.held && !options.own && !options.flaps && !options.bones && !!options.sprout;
@@ -1094,13 +1095,14 @@ export function paint(name: string, options: Options = {}) {
     ...(prepass && { NO_DISCARD: "" }),
     ...(map && kind !== "mark" && kind !== "baked" && { MAPPED: "" }),
     ...(laid && { LAID: "" }),
+    ...(sign && { SIGN: "" }),
     ...(trodden && { TRODDEN: "" }),
     ...(trodden === "pale" && { PALE_STONE: "" }),
     ...(rust && { RUSTS: "" }),
     ...(map && ["ashlar", "boards", "brick", "concrete", "render", "peeling", "slabs", "paving"].includes(map) && { MASONRY: "" }),
     ...(map === "cliff" && { ROCKY: "" }),
     ...(map === "concrete" && { CONCRETE: "" }),
-    ...((name === "glazed" || name === "flange" || (kind && LAID_OUT.has(kind)) || laid) && { USE_UV_: "" }),
+    ...((name === "glazed" || name === "flange" || (kind && LAID_OUT.has(kind)) || laid || sign) && { USE_UV_: "" }),
     ...((options.held || options.rides || options.flaps || options.own || options.bones) && { OWN_SPACE: "" }),
     ...(kind === "amberGlass" && { GLASS: "" }),
     ...(surface.sail && { SAIL: "" }),
@@ -1127,7 +1129,7 @@ export function paint(name: string, options: Options = {}) {
     uMap: { value: map ? texture(map, true) : null },
     uPores: { value: map === "concrete" ? texture("pores", false) : null },
     uRelief: { value: map && kind !== "mark" ? texture(`${map}-relief`, false) : null },
-    uRustMap: { value: rust ? texture("rust", true) : kind === "baked" ? texture(`${map}-metal`, false) : null },
+    uRustMap: { value: rust ? texture("rust", true) : kind === "baked" ? texture(`${map}-metal`, false) : sign ? texture(sign, true) : null },
     uBones: { value: options.bones ?? null },
     uTile: { value: tile },
     uBump: { value: bump },
@@ -1139,8 +1141,8 @@ export function paint(name: string, options: Options = {}) {
     uLayer: { value: 0 },
   };
   material.userData = { uLayer: own.uLayer, late: Number(!!kind && LATE.has(kind)), kind, ...(prepass && { depth: depthPaint(kind ? KINDS[kind] : 0, side, options) }) };
-  // Marks lie flat on what they are painted on.
-  if (kind === "mark") Object.assign(material, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+  // Marks and signs lie flat on what they are painted on.
+  if (kind === "mark" || sign) Object.assign(material, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, shared, own);
     shader.vertexShader = VERTEX_HEAD + shader.vertexShader.replace("#include <skinnormal_vertex>", `#include <skinnormal_vertex>\n${VERTEX_NORMAL}`).replace("#include <skinning_vertex>", `#include <skinning_vertex>\n${VERTEX_MOVE}`).replace("#include <shadowmap_vertex>", `#include <shadowmap_vertex>\n${VERTEX_TAIL}`);
