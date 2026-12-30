@@ -6,7 +6,7 @@ What is in progress and what comes next. Check Git and the running threads befor
 
 - **Raise the game towards its concept art**, one view at a time. Geir chooses the view. [Paint a reference](art-generation.md#painting-a-reference-from-the-game) over its gray capture, and Geir approves or adjusts it before a builder builds towards it. The First Deck's theater and Wash Steps' hall are done. Turned down: the weir from the pier, whose builder added a pier with bollards and white foam (`t3/the-weir-from-the-pier-towards-its`), and the thinned steam below the leap (`t3/the-drop-below-the-leap-towards-its`, of which only the wing curtain and the sandbag are in).
 - **Turning mirrors**, prioritized item 3: Geir chose whole mirrors that follow the sun exactly, with the weather moved into the fixed step so their solids turn and replays stay exact. Turning panes in fixed frames were turned down, since their glass nearly disappears from the deck. A Neon performance pass follows if the timing needs it.
-- **The cable way and the solar sails**, prioritized items 4–5: one builder each.
+- **The cable way**, prioritized item 4: fix round for `holdRope` pulling Pim through the landing rail.
 
 ## Noticed in the game
 
@@ -18,7 +18,6 @@ Prioritized:
 2. **Paint a second reference for the Lift Court, from inside it** (Geir, 30 December 2026). The view captured there had Pim's arms in it, so capture it again without them.
 3. **Turn First Deck's mirrors towards the sun** (Geir, 30 December 2026). Asked about the beams, where the mirrors stand still set for the afternoon: "can we make them turn towards the light?"
 4. **Cables stick out of the orchards' cable way, and the orange crate should take a swing** (report `2026-12-30-12-30-20`, harvest). Geir: "cables stick out. Also, it should be possible to swing on the orange crate". The two cables run past the green A-frame's pulleys into the sky, and a crate of oranges hangs from a carriage on them. Prioritized by Geir, 30 December 2026.
-5. **The solar sails should be grabbable in general** (report `2026-12-30-12-32-51`, harvest). The picture looks up at a big orange fan-shaped sail on its mast above a concrete arch house. Prioritized by Geir, 30 December 2026.
 
 Not prioritized:
 
@@ -48,6 +47,7 @@ Ideas from agents, for when Geir plans. Nothing here is built until he picks it.
   - Bloom in 5 passes, blended in `DEVELOP`, instead of `UnrealBloomPass`'s 13: about 0.4–1.2 ms.
 - When Pim reels in, Pom's line sometimes grows a little instead, up to about 0.7 m, mostly with no bend in it. It happened in about 2% of random throws, on main as well as on `geir/wider-arches`.
 - The door and railed landing in the Lift Court's west bay can't be reached, since the lift doesn't stop at their level. Astra suggests a ladder from the court, with an opening in the rail (merge `d684c40`).
+- The solar sails' ribs show no cue that Pom can hook them, the mechanic's platform on each terrace mast isn't solid, and the folding sail on Graft Quay isn't filmed. A sail low and far away can be caught from a gaze just above level (Astra, merge `8fa296d`).
 - The orchards' pier ladder climbs 48 m without a rest. Astra suggests a rest platform if Geir wants to revisit it (merge `dde1cb8`).
 - The swimmers turn like walkers, in a flat half circle with the stroke going, and a foot and a hand cross the lane ropes at the turn. Astra suggests a tucked turn with a push off the wall, and a slight wake seen from the deck (merge `5c1177e`).
 - In storm, seen from Market Street, the fan's gold on the water now outshines the fan, since no steam bank lies in front of it. Astra suggests softening it in heavy haze (merge `592c97c`).
