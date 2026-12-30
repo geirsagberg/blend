@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { Quaternion, Vector3 } from "three";
+import { crosses } from "../../movement/crosses";
 import { createPlayer, EYE, STEP, step } from "../../movement/player";
 import { ladders } from "../../world/ladders";
 import { feeder, sheave, trolley, winchWheel } from "./orchards";
@@ -95,6 +96,23 @@ test("Pim who stays on the line under the crate is not thrown when it takes them
     }
     expect(pim.rope?.mover).toBeTruthy();
   }
+});
+
+test("the crate never pulls Pim through the railing of the landing", () => {
+  const pim = createPlayer(new Vector3(...crateSwing.start));
+  const play = crateSwing.createBot();
+  const last = new Vector3();
+  let [caught, leaned] = [false, false];
+  for (let i = 0; i < 14 / STEP; i++) {
+    const input = play(pim);
+    caught ||= !!pim.rope;
+    last.copy(pim.position);
+    step(pim, { ...input, yaw: input.yaw + .04, ...(caught && { move: { x: 0, y: 0 }, hook: true }) });
+    // The railing at the north end of the landing holds Pim while the crate goes on.
+    leaned ||= !!pim.rope && Math.abs(pim.position.z + 7.18) < .01;
+    expect(crosses(last, pim.position)).toBe(-1);
+  }
+  expect(leaned).toBe(true);
 });
 
 test("the crate turns back before its trolley meets the wheels at either end", () => {
