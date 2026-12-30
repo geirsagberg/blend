@@ -39,14 +39,14 @@ export const downTheWell: Leg[] = [
   // The line bends around the lowest ring. Pim swings around it, and lets go once they come back in and down.
   { look: ring(1, 1), run: false, hook: true, until: (p) => !!p.rope?.taut && p.velocity.z > 2 && p.velocity.y < 0 && p.position.y < 17 },
   // On the way back in, Pim already looks across at the next ring.
-  { look: ring(2, -1, -4.5), run: false, hook: true, until: (p) => p.position.z > WELL.z - 12 },
-  { look: ring(2, -1, -4.5), run: false, until: (p) => p.position.y < CATCH[1] },
-  { look: ring(2, -1, -4.5), run: false, hook: true, until: (p) => !!p.rope?.taut && p.velocity.z < 0 },
+  { look: ring(2, -1, 3), run: false, hook: true, until: (p) => p.position.z > WELL.z - 12 },
+  { look: ring(2, -1, 3), run: false, until: (p) => p.position.y < CATCH[1] },
+  { look: ring(2, -1, 3), run: false, hook: true, until: (p) => !!p.rope?.taut && p.velocity.z < 0 },
   { look: [0, GROUND, WELL.z], run: false, hook: true, until: fallsOnSquare },
   { look: [0, GROUND, WELL.z - 12], run: false, until: () => false },
 ];
 /** How far down Pim is when they throw the line at each ring. */
-const CATCH = [16, 9];
+const CATCH = [16, 9.5];
 
 export const firstDeckTour: Tour = {
   start: [0, DECK, 30], length: 30,

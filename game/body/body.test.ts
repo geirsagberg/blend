@@ -4,7 +4,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { createBot } from "../movement/bot";
 import { orchardLine } from "../world/level";
 import { createBody } from "./body";
-import { Arm, FOREARM, Rig, UPPER, aim, bendLimb, pointAt, pose } from "./arms";
+import { Arm, FOREARM, REACH, Rig, UPPER, aim, bendLimb, pointAt, pose } from "./arms";
 import { Head } from "../movement/camera";
 import { HAND_HEIGHT, rungStep } from "../movement/ladder";
 import { EYE, STEP, createPlayer, step } from "../movement/player";
@@ -608,9 +608,9 @@ test("each stretch of a bent line hums by itself, and a released line comes off 
   expect(flown).toBeGreaterThan(0.25 / STEP);
 });
 
-test("a bent line that leads behind Pim draws the right hand around the side and back, without a jerk", async () => {
+test("a bent line that leads behind Pim draws the right hand around the side and back, without a jerk and with a bent elbow", async () => {
   const model = await playerModel();
-  const [shoulder, hand] = ["upper", "hand"].map((name) => model.arms.children[0].getObjectByName(name)!);
+  const [shoulder, elbow, hand] = ["upper", "forearm", "hand"].map((name) => model.arms.children[0].getObjectByName(name)!);
   const [eye, armsEye, head] = [new THREE.PerspectiveCamera(), new THREE.PerspectiveCamera(), new Head()];
   const p = createPlayer(v3(-37, 0, -119));
   p.grounded = false;
@@ -626,9 +626,11 @@ test("a bent line that leads behind Pim draws the right hand around the side and
     model.update(p, head, p.events, eye, armsEye, STEP, null);
     if (!p.rope?.bends.length) continue;
     model.arms.updateMatrixWorld(true);
-    const wrist = hand.getWorldPosition(v3(0, 0, 0)).sub(shoulder.getWorldPosition(v3(0, 0, 0)));
+    const [wrist, bend] = [hand, elbow].map((bone) => bone.getWorldPosition(v3(0, 0, 0)).sub(shoulder.getWorldPosition(v3(0, 0, 0))));
     if (last) expect(wrist.distanceTo(last)).toBeLessThan(0.035);
     expect(wrist.length()).toBeGreaterThan(0.3);
+    expect(wrist.length()).toBeLessThanOrEqual(REACH + 1e-6);
+    expect(bend.angleTo(wrist.clone().sub(bend))).toBeGreaterThan(0.1);
     last = wrist;
     const behind = eye.worldToLocal(leadsTo(p.rope).clone()).normalize().z;
     if (behind > 0.7) back = Math.max(back, wrist.z);

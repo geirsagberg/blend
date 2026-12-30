@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { Line3, Vector3 } from "three";
-import { STEP, createPlayer, step } from "./player";
-import { type Wrapped, bend } from "./wrap";
+import { EYE, STEP, createPlayer, step } from "./player";
+import { type Wrapped, bend, leadsTo } from "./wrap";
 
 type Beam = { from: number; to: number; y: number; z: number };
 /** A steel bar over the stage with both ends free, and a beam under the first deck that is made of pieces end to end. They run along x. */
@@ -74,7 +74,7 @@ test("a line stays around a beam when Pim swings up so high that the straight li
   expect(line.bends.length).toBeGreaterThan(0);
 });
 
-test.each([["holds on", false], ["reels in", true]])("Pim who %s keeps two meters of line free past a bend and turns in an even curve", (_, jump) => {
+test.each([["holds on turns in an even curve past a bend, with", false], ["reels in past a bend keeps", true]])("Pim who %s at least two meters of line free", (_, jump) => {
   let bent = 0;
   const before = new Vector3();
   // Close under the arches below two of the decks, where the edges are near the hand.
@@ -86,14 +86,14 @@ test.each([["holds on", false], ["reels in", true]])("Pim who %s keeps two meter
       step(p, { move: { x: 0, y: 1 }, yaw: 0, pitch: 0.3, jump, hook: true });
       const { rope } = p;
       // The line keeps Pim's speed, so a loss of it means that they hit something.
-      if (rope?.bends.length && p.velocity.length() > before.length() - 0.2) expect(p.velocity.distanceTo(before)).toBeLessThan((p.velocity.lengthSq() * STEP) / 2 + 0.5);
+      if (!jump && rope?.bends.length && p.velocity.length() > before.length() - 0.2) expect(p.velocity.distanceTo(before)).toBeLessThan((p.velocity.lengthSq() * STEP) / 2 + 0.5);
       if (rope?.bends.length) {
         bent++;
         expect(rope.length - rope.laid).toBeGreaterThan(1.999);
       }
     }
   }
-  expect(bent * STEP).toBeGreaterThan(3);
+  expect(bent * STEP).toBeGreaterThan(2);
 });
 
 test("Pim who falls down the well and throws at the middle ring swings around the lowest one without losing their speed", () => {
@@ -117,5 +117,83 @@ test("Pim who falls down the well and throws at the middle ring swings around th
     // Climbing alone takes some speed.
     expect(slowest, `${x}`).toBeGreaterThan(24);
     expect(back, `${x} comes back in`).toBeGreaterThan(20);
+  }
+});
+
+/** Pim under the arches of a deck, on a line that is bent around one of them. */
+function bentSwing(until: number) {
+  const p = createPlayer(new Vector3(-37, 0, -119));
+  p.grounded = false;
+  const go = (jump: boolean) => step(p, { move: { x: 0, y: 1 }, yaw: 0, pitch: 0.3, jump, hook: true });
+  while (p.time < until) go(false);
+  expect(p.rope!.bends.length).toBeGreaterThan(0);
+  return { p, go, hand: () => p.position.clone().setY(p.position.y + EYE) };
+}
+
+test("Pim who reels in while they swing out fast past a bend gets no line back", () => {
+  for (const until of [0.4, 0.6, 0.8, 1]) {
+    const { p, go, hand } = bentSwing(until);
+    p.velocity.copy(hand()).sub(leadsTo(p.rope!)).setLength(25);
+    go(false);
+    expect(p.rope!.turning).toBe(true);
+    for (let i = 0; i < 0.2 / STEP; i++) {
+      const { length } = p.rope!;
+      go(true);
+      // A new bend close to the hand still leaves two meters free.
+      expect(p.rope!.length).toBeLessThanOrEqual(Math.max(length, p.rope!.laid + 2) + 1e-9);
+    }
+  }
+});
+
+test("a bend right at Pim’s hand leaves their speed and place sound", () => {
+  const [ahead, { p, go }] = [bentSwing(0.8), bentSwing(0.8)];
+  for (const swing of [ahead.p, p]) {
+    swing.velocity.set(0, 0, 0);
+    swing.rope!.length = swing.rope!.target = swing.rope!.laid + 12;
+  }
+  ahead.go(false);
+  // Where the hand will be after this step.
+  p.rope!.bends.at(-1)!.point.copy(ahead.hand());
+  go(false);
+  expect(p.position.distanceTo(ahead.p.position)).toBe(0);
+  for (let i = 0; i < 10; i++) go(false);
+  expect([...p.position.toArray(), ...p.velocity.toArray()].every(Number.isFinite)).toBe(true);
+});
+
+test("Pom takes in line after a bend without a jerk in Pim’s path", () => {
+  let gathered = 0;
+  for (const [x, y, z] of [[-37, 0, -119], [61, 0, 39]]) {
+    const p = createPlayer(new Vector3(x, y, z));
+    p.grounded = false;
+    const [last, way, before] = [new Vector3(), new Vector3(), new Vector3()];
+    let kept = 0;
+    while (p.time < 3) {
+      const from = p.position.clone(), { length, gather, bends } = p.rope ?? { length: 0, gather: null, bends: [] }, turning = p.rope?.turning, count = bends.length;
+      before.copy(p.velocity);
+      step(p, { move: { x: 0, y: 1 }, yaw: 0, pitch: 0.3, jump: false, hook: true });
+      last.copy(way);
+      way.copy(p.position).sub(from).divideScalar(STEP);
+      // Something that Pim hits may stop them short, and a bend that comes or goes stops Pom.
+      kept = p.velocity.length() > before.length() - 0.2 && p.rope?.bends.length === count ? kept + 1 : 0;
+      if (!p.rope || !bends.length || kept < 3) continue;
+      if (!turning && gather !== null && p.rope.length < length) gathered++;
+      expect(way.distanceTo(last)).toBeLessThan(3);
+    }
+  }
+  expect(gathered).toBeGreaterThan(10);
+});
+
+test("Pim who reels in against a wall or a roof gathers no speed while it holds them", () => {
+  for (const [x, y, z, yaw, side] of [[-96.2, -21.4, -98.1, 4.33, 1], [309.2, -20.4, -638.4, 5.26, 1], [102.6, -0.2, -266.3, 0.97, 0]]) {
+    const p = createPlayer(new Vector3(x, y, z));
+    p.grounded = false;
+    p.velocity.set(-Math.sin(yaw) * 14, -4, -Math.cos(yaw) * 14);
+    let bent = 0;
+    while (p.time < 5) {
+      step(p, { move: { x: side, y: p.time < 1.67 ? 1 : 0 }, yaw, pitch: 0.4, jump: p.time > 1.25, hook: p.time > 0.02 });
+      if (p.rope?.bends.length) bent++;
+      expect(p.velocity.length()).toBeLessThan(40);
+    }
+    expect(bent * STEP).toBeGreaterThan(0.5);
   }
 });

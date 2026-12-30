@@ -364,8 +364,8 @@ export async function createBody() {
       const thrum = taut > 0 ? wave * Math.exp(-taut * 7) * Math.min(0.12, long * 0.02) * Math.sin(time * 130) : 0;
       const at = course[i - 1].clone().addScaledVector(along, far - reach[i - 1]);
       at.addScaledVector(across, Math.sin(s * 9 - time * 60) * swell + thrum).addScaledVector(lift, Math.cos(s * 7 - time * 55) * swell);
-      // A line that is longer than its stretch hangs by the root of the two.
-      at.y -= wave * Math.min(0.06 * long, Math.sqrt(0.375 * long * sag)) * Math.hypot(along.x, along.z);
+      // The stretches share the slack by their length, and each hangs by the root of its share.
+      at.y -= wave * long * Math.min(0.06, Math.sqrt((0.375 * sag) / reach.at(-1)!)) * Math.hypot(along.x, along.z);
       return at.lerp(start.clone().addScaledVector(way, far), free);
     };
     const stops = Array.from({ length: PIECES + 1 }, (_, i) => (i / PIECES) ** 2);
