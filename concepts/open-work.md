@@ -1,6 +1,6 @@
 # Open work
 
-What is in progress and what comes next. Check Git and the running threads before you trust it. Replace lines when they change, and remove what is done. Each item keeps its number, so Geir can name it; a new item takes the next number, which is 58.
+What is in progress and what comes next. Check Git and the running threads before you trust it. Replace lines when they change, and remove what is done. Each item keeps its number, so Geir can name it; a new item takes the next number, which is 59.
 
 ## In progress
 
@@ -50,6 +50,12 @@ Ideas from agents, for when Geir plans. Nothing here is built until he picks it.
 - #27 The swimmers turn like walkers, in a flat half circle with the stroke going, and a foot and a hand cross the lane ropes at the turn. Astra suggests a tucked turn with a push off the wall, and a slight wake seen from the deck (merge `5c1177e`).
 - #28 In storm, seen from Market Street, the fan's gold on the water now outshines the fan, since no steam bank lies in front of it. Astra suggests softening it in heavy haze (merge `592c97c`).
 - #54 The view at (−197.7, 47.8, −79.3), yaw 5.24, afternoon, with the wide lens of a fast run, took 17.3 ms live in one of five timings on the MacBook with the bake of `78ea92b`, and 14.3–15.2 ms in the other four. No before and after was timed, so no merge is tied to it.
+
+## Tools for later
+
+Tools Geir has chosen, each to build when its work comes up.
+
+- #58 **A sound renderer without the browser**, the next time we listen to or edit synthetic sounds. It renders `soundtrack` in Bun with [node-web-audio-api](https://github.com/ircam-ismm/node-web-audio-api), so `capture --solo` skips the browser, the world and the wait for the graphics card: a couple of seconds instead of about 12. It must decode `shore.webm` with ffmpeg, and its filters, compressor and echo differ a little from Chrome's, so Chrome still has the last word on a sound. A test could then catch sharp sounds. Try it first: compare one solo recording with Chrome's.
 
 ## Waiting for timing and a bake
 
