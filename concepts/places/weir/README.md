@@ -4,6 +4,9 @@ Feet in meters (x, y, z).
 
 - [From the pier](from-the-pier.webp) (24, −24, −484). Look toward (133, −11, −542).
 - [Crest](crest.webp) (170, −10, −503). Follow the right bank toward (181, −10, −546).
+- [Falls](reference/falls.webp) (48.73, 2.07, −595.18), in the air, yaw −1.739, pitch −0.215, at ebb. A reference painted over [the gray model](gray/falls.webp), waiting for Geir's approval. It is the game's `falls` view.
+
+In the reference the water is about 1.5 m deep where it leaves the crest, and that depth shows from the side at the near end. The sheet has no gaps. White water boils along the whole foot, and foam spreads from it over the pool in connected webs.
 
 The sea fills the basin at high tide. At low tide the sheet falls 16 m to y −27.
 In plan, draw a 110 m radius around (x 200, z −610). Use the arc from (90, −610) to (167, −505).
