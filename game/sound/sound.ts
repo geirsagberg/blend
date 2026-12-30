@@ -104,7 +104,6 @@ export function createSound<C extends Context>(context: C, recording: AudioBuffe
   let clack = 0;
   let nextDrop = 0;
   let nextRing = 0;
-  let nextHiss = 1.5;
   let nextCreak = 1.5;
   /** How each gear stood when its last tooth clicked. */
   const teeth = geared.map((i) => poses[i].turn.clone());
@@ -424,12 +423,6 @@ export function createSound<C extends Context>(context: C, recording: AudioBuffe
       const hard = blown * (0.5 + 0.5 * synth.random());
       synth.burst({ at, type: "lowpass", from: 240, to: 620, length: 0.2, attack: 0.08, gain: 0.95 * hard, pan: side, out: near });
       synth.burst({ at: at + 0.12, type: "bandpass", from: 1500, to: 700, q: 0.8, length: 0.07, attack: 0.004, gain: 0.85 * hard, pan: side, out: near });
-    }
-
-    // Valves let go of steam somewhere down the street.
-    if (deep && at > nextHiss) {
-      nextHiss = at + 1.4 + synth.random() * 2.6;
-      synth.burst({ at, type: "highpass", from: 2600, to: 4200, length: 0.5 + synth.random() * 0.9, attack: 0.05, gain: 0.05, pan: synth.random() * 1.6 - 0.8, out: near });
     }
   }
 
