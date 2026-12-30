@@ -40,7 +40,7 @@ mat4 posedMatrix() {
 
 const VERTEX_HEAD = /* glsl */ `
 invariant gl_Position;
-#if KIND == 30
+#if KIND == KIND_SEA
 ${SEA}
 #endif
 out vec3 vWorld;
@@ -59,7 +59,7 @@ in float aWarm; out float vWarm;
 #ifdef FAN_ROCK
 in float aSoot; out float vSoot;
 #endif
-#if KIND == 19
+#if KIND == KIND_CITRUS_LEAF
 out vec3 vCrown;
 #endif
 uniform float uTime, uLayer; uniform mat4 uArmsLens;
@@ -69,7 +69,7 @@ in float aOne;
 #ifdef POSED // an instanced crowd that shares one table of bone matrices
 ${POSED_HEAD}
 #endif
-#if KIND == 25
+#if KIND == KIND_HOUSE
 ${HOUSE_VERTEX.head}
 #endif
 #ifdef IMPOSTOR
@@ -92,7 +92,7 @@ ${IMPOSTOR.vertexMove}
 #ifdef POSED
   transformed = (pose_ * vec4(transformed, 1.)).xyz;
 #endif
-#if KIND == 30
+#if KIND == KIND_SEA
   vec2 spot30 = (modelMatrix * vec4(transformed, 1.)).xz;
   transformed.y = STILL + seaAt(spot30, uTime, runs(fromShaft(spot30), chart(spot30).r));
 #endif
@@ -123,7 +123,7 @@ vec4 spot_ = vec4(transformed, 1.); vec3 turned_ = objectNormal;
   vOne = fract(dot(instanceMatrix[3].xyz, vec3(.317, .731, .173)));
 #endif
 vWorld = (modelMatrix * spot_).xyz;
-#if KIND == 19 // from the middle of the crown, turned with the tree
+#if KIND == KIND_CITRUS_LEAF // from the middle of the crown, turned with the tree
   vCrown = position - vec3(0., 1.72, 0.);
   #ifdef USE_INSTANCING
     vCrown = mat3(instanceMatrix) * vCrown;
@@ -141,7 +141,7 @@ vWorld = (modelMatrix * spot_).xyz;
 #ifdef FAN_ROCK
   vSoot = aSoot;
 #endif
-#if KIND == 25
+#if KIND == KIND_HOUSE
   ${HOUSE_VERTEX.tail}
 #endif
 #ifdef HELD // Pim's own body is always in front of the world
@@ -184,12 +184,12 @@ in float vWarm;
 #ifdef FAN_ROCK
 in float vSoot;
 #endif
-#if KIND == 19
+#if KIND == KIND_CITRUS_LEAF
 in vec3 vCrown;
 #endif
 uniform sampler2D uMap, uRelief, uRustMap, uCityLight, uWear, uPores;
 /** A roof of the lower city, in felt or lead. */
-const bool ROOFED = KIND == 38 || KIND == 41;
+const bool ROOFED = KIND == KIND_FELT || KIND == KIND_LEADS;
 /** Whether the map of wear covers a spot. */
 bool charted(vec3 p) { return all(lessThan(abs((p.xz - vec2(${WEAR.x}.0, ${WEAR.z}.0)) / vec2(${WEAR.wide}.0, ${WEAR.deep}.0) - .5), vec2(.5))) && (ROOFED || p.y < -19. || p.y > ${WEAR.upper}.0); }
 vec4 wearAt(vec3 p, vec2 dx, vec2 dz) {
@@ -213,7 +213,7 @@ vec3 skinned(vec3 n, vec2 at, vec2 bend) {
   return normalize(n * sqrt(max(.05, 1. - dot(bend, bend))) + (t * bend.x + s * bend.y) * g * sign(dot(cross(a, b), n)));
 }
 #endif
-#if KIND == 30
+#if KIND == KIND_SEA
 ${SEA}
 #endif
 uniform sampler2D uRipples; uniform vec4 uPool; uniform vec3 uPoolGlass; uniform vec4 uHall, uHallOut;
@@ -282,7 +282,7 @@ vec3 throughPool(vec3 p, vec3 n, float wet) {
   // Far away the ripples blend together. Drawn sharp there, they would flicker. On the ground, far below the glass, they have spread into a soft wash.
   float blur = max(.8 + 1.4 * up_, log2(distance(p, cameraPosition) * .22) + 1.4 * up_);
   vec3 light = mix(vec3(.37, .335, .29), vec3(.27, .28, .26), up_) * smoothstep(-1.4, .1, n.y) * inside;
-  #if KIND != 7
+  #if KIND != KIND_LEAF
   if (inside > .01) {
     float gate = smoothstep(mix(.60, .36, up_), mix(.74, .84, up_), noise(vec3(at * .33, uTime * .035)) * .75 + noise(vec3(at * 1.1, uTime * .05 + 4.)) * .25);
     if (gate > 0.) {
@@ -300,10 +300,10 @@ vec3 throughPool(vec3 p, vec3 n, float wet) {
   #endif
   return light * uPoolGlass.y;
 }
-#if KIND == 25
+#if KIND == KIND_HOUSE
 ${HOUSE_HEAD}
 #endif
-#if KIND == 20
+#if KIND == KIND_SLOPE
 ${HILLSIDE_HEAD}
 #endif
 `;
@@ -389,7 +389,7 @@ float away_ = length(vViewPosition);
 #ifdef ROCKY
   // Close by, the stone shows its cracks and grain again at a seventh of the size, with lichen on its faces and moss on top.
   float rocky_ = 1. - smoothstep(10., 28., away_);
-  #if KIND == 20
+  #if KIND == KIND_SLOPE
     rocky_ *= step(.2, 1. - flatN.y); // gentle slopes are grown over
   #endif
   vec3 fine_ = vSpot / (uTile * .14) + .37, fineX_ = dFdx(fine_), fineY_ = dFdy(fine_);
@@ -416,7 +416,7 @@ float away_ = length(vViewPosition);
   }
 #endif
 vec3 glowColor = diffuse;
-#if KIND == 7 || KIND == 21
+#if KIND == KIND_LEAF || KIND == KIND_CANOPY
 float roof = 0., falling = 0., wetness = max(uWet, uSoaked);
 #else
 #ifdef TRODDEN
@@ -432,8 +432,8 @@ float falling = uRain * (1. - roof), wetness = max(uWet * (1. - .85 * roof), uSo
 // Age: broad patches, streaks that run down from ledges, and rust where paint has let go.
 #ifndef HELD
   float along = abs(flatN.x) > abs(flatN.z) ? vSpot.z : vSpot.x;
-#if KIND != 7 && KIND != 20 && KIND != 21 && KIND != 31
-  #if !defined(TRODDEN) && KIND != 28
+#if KIND != KIND_LEAF && KIND != KIND_SLOPE && KIND != KIND_CANOPY && KIND != KIND_BAKED
+  #if !defined(TRODDEN) && KIND != KIND_FORMED
   float patches = away_ > 150. ? noise(vSpot * .23 + 3.) * .55 + .225 : fbm(vSpot * .23 + 3.);
   diffuseColor.rgb *= mix(1., .62 + .76 * patches, .65);
 #ifdef LAGGING
@@ -494,7 +494,7 @@ float falling = uRain * (1. - roof), wetness = max(uWet * (1. - .85 * roof), uSo
   #endif
   float upright = 1. - smoothstep(.3, .7, abs(flatN.y));
   float weathering = 0.;
-  if ((KIND == 25 || upright * uStain > 0.) && away_ < 160.) {
+  if ((KIND == KIND_HOUSE || upright * uStain > 0.) && away_ < 160.) {
     #ifdef MASONRY
     // Damp spreads through the wall in patches. Only the joints and fittings laid out on it leave runs.
     // The noise is turned away from the walls, which would otherwise cut its grid straight and show the patches as squares.
@@ -514,9 +514,9 @@ float falling = uRain * (1. - roof), wetness = max(uWet * (1. - .85 * roof), uSo
 #endif
 ${SIGN}
 
-#if KIND == 38
+#if KIND == KIND_FELT
 ${FELT}
-#elif KIND == 41
+#elif KIND == KIND_LEADS
 ${LEADS}
 #endif
 ${UNDERFOOT}
@@ -542,13 +542,13 @@ ${CANOPY}
 ${BLOCKS}
 ${PARLOR}
 ${SAND_STONES_AND_EARTH}
-#elif KIND == 25 // a house in the lower city
+#elif KIND == KIND_HOUSE // a house in the lower city
 ${HOUSE_WALL}
-#elif KIND == 26
+#elif KIND == KIND_SLATES
 ${SLATES}
-#elif KIND == 42
+#elif KIND == KIND_ROOFLIGHT
 ${ROOFLIGHT}
-#elif KIND == 45
+#elif KIND == KIND_ROOF_GLASS
 ${ROOF_GLASS}
 ${COACH_DECK_AND_CELLS}
 #endif
@@ -558,7 +558,7 @@ ${COACH_DECK_AND_CELLS}
 #endif
 
 // Where a wall meets the ground, rain splashes dirt up on it, moss holds on to the damp, and a dark joint is left.
-#if !defined(OWN_SPACE) && !defined(HELD) && !defined(GLASS) && KIND != 7 && KIND != 8 && KIND != 15 && KIND != 17 && KIND != 19 && KIND != 20 && KIND != 21 && KIND != 30 && KIND != 31 && KIND != 45
+#if !defined(OWN_SPACE) && !defined(HELD) && !defined(GLASS) && KIND != KIND_LEAF && KIND != KIND_POOL && KIND != KIND_SAND && KIND != KIND_SWELL && KIND != KIND_CITRUS_LEAF && KIND != KIND_SLOPE && KIND != KIND_CANOPY && KIND != KIND_SEA && KIND != KIND_BAKED && KIND != KIND_ROOF_GLASS
   float wall_ = (1. - smoothstep(.3, .6, abs(flatN.y))) * smoothstep(60., 35., away_) * step(glowing, .01);
   #ifdef TRODDEN
   const float ledge_ = 0.;
@@ -607,8 +607,8 @@ ${COACH_DECK_AND_CELLS}
 #endif
 
 // Rain darkens, smooths, and stands in the low spots.
-#if KIND != 8 && KIND != 17 && KIND != 30 && KIND != 45
-  #if KIND == 44 || KIND == 43 && defined(COVER)
+#if KIND != KIND_POOL && KIND != KIND_SWELL && KIND != KIND_SEA && KIND != KIND_ROOF_GLASS
+  #if KIND == KIND_GRASS || KIND == KIND_BLADE && defined(COVER)
   float level = 0.; // blades and leaves are lit as if they lay flat, but no water stands on them
   #else
   float level = smoothstep(.75, .97, flatN.y);
@@ -616,7 +616,7 @@ ${COACH_DECK_AND_CELLS}
   #ifdef HELD
     diffuseColor.rgb *= mix(1., .78, wetness); roughHere = mix(roughHere, roughHere * .55, wetness);
   #else
-  #if KIND == 0 || KIND == 15 || KIND == 20
+  #if KIND == 0 || KIND == KIND_SAND || KIND == KIND_SLOPE
     float tide = vWorld.y - ${WATER.toFixed(1)};
     if (tide < 1.55 && vWorld.z < -424.) {
       float stain = noise(vWorld * 3.) + .35 * noise(vWorld * 19.);
@@ -626,13 +626,13 @@ ${COACH_DECK_AND_CELLS}
       roughHere *= mix(.48, 1., smoothstep(-.46, 0., line));
     }
   #endif
-  #if defined(TRODDEN) || KIND == 28
+  #if defined(TRODDEN) || KIND == KIND_FORMED
     float puddle = pool;
-  #elif KIND == 18
+  #elif KIND == KIND_WET
     float puddle = level * film18 * .8;
-  #elif KIND == 4 || KIND == 7 || KIND == 20 || KIND == 21 || KIND == 31
+  #elif KIND == KIND_MIRROR || KIND == KIND_LEAF || KIND == KIND_SLOPE || KIND == KIND_CANOPY || KIND == KIND_BAKED
     float puddle = 0.;
-  #elif KIND == 15
+  #elif KIND == KIND_SAND
     // The ebb stands in wide pools, and in the troughs between the ripples around them.
     float puddle = away_ > 350. ? 0. : smoothstep(.972, .994, flatN.y) * smoothstep(.55, .62, fbm(vec3(vWorld.xz * .16, 2.)) - .055 * cos(wave15 + 1.2) * fade15);
   #else
@@ -654,20 +654,20 @@ ${COACH_DECK_AND_CELLS}
     }
     #endif
     float damp = min(1., wetness) * mix(max(.55, min(1., uSoaked)), 1., level);
-    diffuseColor.rgb *= mix(1., KIND == 31 ? .82 : .55, damp * (1. - metalHere) * step(KIND == 18 ? 0. : glowing, .01));
-    roughHere = mix(roughHere, roughHere * (KIND == 31 ? .85 : .6), damp);
-    standing = KIND == 4 || KIND == 7 || KIND == 20 || KIND == 21 || KIND == 31 ? 0. : max(pooled, puddle * smoothstep(.05, .6, wetness) * (1. - uOpen * smoothstep(300., 700., away_)));
-    #if KIND == 13
+    diffuseColor.rgb *= mix(1., KIND == KIND_BAKED ? .82 : .55, damp * (1. - metalHere) * step(KIND == KIND_WET ? 0. : glowing, .01));
+    roughHere = mix(roughHere, roughHere * (KIND == KIND_BAKED ? .85 : .6), damp);
+    standing = KIND == KIND_MIRROR || KIND == KIND_LEAF || KIND == KIND_SLOPE || KIND == KIND_CANOPY || KIND == KIND_BAKED ? 0. : max(pooled, puddle * smoothstep(.05, .6, wetness) * (1. - uOpen * smoothstep(300., 700., away_)));
+    #if KIND == KIND_BLOCKS
       #ifndef PALE_STONE
       standing *= .5;
       #endif
       standing *= (1. - joint13) * (1. - .5 * rim13);
     #endif
-    #if KIND == 46
+    #if KIND == KIND_STAGE
       // Rain falls through the gaps between the boards.
       standing *= .15;
     #endif
-    #if KIND == 39
+    #if KIND == KIND_DECK
       // A deck is cambered and drains, so only a film stays, and longer on the planks that have worn hollow.
       standing *= .08 + .34 * hash(vec3(floor(vSpot.z / .15), 3., 3.));
     #endif
@@ -675,7 +675,7 @@ ${COACH_DECK_AND_CELLS}
     roughHere = mix(roughHere, mix(.05, .36, uOpen), standing);
     bumpN = normalize(mix(bumpN, flatN, standing * .92));
     // Drops ring out where water stands.
-    if (falling * standing > .02 && away_ < 40. && KIND != 31) {
+    if (falling * standing > .02 && away_ < 40. && KIND != KIND_BAKED) {
       vec2 cell_ = vWorld.xz * 3.4; vec2 id_ = floor(cell_);
       float h_ = hash(vec3(id_, 4.)), beat_ = uTime * (1.1 + .65 * h_) + h_ * 11., age_ = fract(beat_), turn_ = floor(beat_);
       vec2 center_ = .24 + .52 * vec2(hash(vec3(id_, turn_ + 2.)), hash(vec3(id_, turn_ + 9.)));
@@ -683,17 +683,17 @@ ${COACH_DECK_AND_CELLS}
       float crest_ = sin(wave_ * 55.) * smoothstep(.075, .0, abs(wave_)) * (1. - age_);
       bumpN = normalize(bumpN + vec3(off_.x, 0., off_.y) / max(r_, 1e-3) * crest_ * .16 * falling * smoothstep(.04, .32, standing) * step(.32, hash(vec3(id_, turn_ + 5.))));
     }
-    wetHere = KIND == 4 || KIND == 7 || KIND == 20 || KIND == 21 || KIND == 31 ? 0. : level * max(pooled * .8, min(1., wetness) * mix(mix(.12, .25, uOpen), 1., standing));
-    #if defined(TRODDEN) || KIND == 28
+    wetHere = KIND == KIND_MIRROR || KIND == KIND_LEAF || KIND == KIND_SLOPE || KIND == KIND_CANOPY || KIND == KIND_BAKED ? 0. : level * max(pooled * .8, min(1., wetness) * mix(mix(.12, .25, uOpen), 1., standing));
+    #if defined(TRODDEN) || KIND == KIND_FORMED
       // Silt and moss drink the rain. They darken and get a soft gloss, but mirror nothing.
       wetHere *= 1. - .75 * dull * (1. - standing); roughHere = mix(roughHere, mix(.93, .62, damp), .85 * dull * (1. - standing));
     #endif
-    #if KIND == 15
+    #if KIND == KIND_SAND
       wetHere *= mix(.05, 1., standing); roughHere = mix(max(roughHere, .62), roughHere, standing);
     #endif
-    #if KIND == 13
+    #if KIND == KIND_BLOCKS
       wetHere = level * min(1., wetness) * (.45 + .55 * tone13) * (1. - .8 * joint13); bumpN = normalize(bumpN + lean13);
-    #elif KIND == 34
+    #elif KIND == KIND_CANVAS
       roughHere = mix(roughHere, .46, damp * .9);
       wetHere = max(wetHere, damp * smoothstep(.05, .7, flatN.y) * .55);
     #endif
@@ -713,7 +713,7 @@ if (uLampPower > 0. && dot(toLamps_, toLamps_) < uLampBounds.w) {
     directLight.color = uLampColor[i] * uLampPower * fall * fall * 26. / (d2 + 1.6);
     directLight.visible = true;
     RE_Direct(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
-    #if KIND == 34
+    #if KIND == KIND_CANVAS
       float through_ = .25 + .75 * max(0., -dot(geometryNormal, directLight.direction));
       reflectedLight.directDiffuse += pow(max(diffuseColor.rgb, vec3(.02)), vec3(.75)) * directLight.color * through_ * .9;
     #endif
@@ -722,7 +722,7 @@ if (uLampPower > 0. && dot(toLamps_, toLamps_) < uLampBounds.w) {
 #ifdef WARM
   reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1., .54, .18) * (vWarm * 2.4 * uLampPower);
 #endif
-#if !defined(HELD) && KIND != 7 && KIND != 17 && KIND != 19 && KIND != 20 && KIND != 21 && KIND != 30
+#if !defined(HELD) && KIND != KIND_LEAF && KIND != KIND_SWELL && KIND != KIND_CITRUS_LEAF && KIND != KIND_SLOPE && KIND != KIND_CANOPY && KIND != KIND_SEA
 if (vWorld.y < -12.) {
   vec2 cuv_ = vec2((vWorld.x + 136.) * .00367647, (vWorld.z + 472.) * .00154321);
   if (cuv_.x > 0. && cuv_.x < 1. && cuv_.y > 0. && cuv_.y < 1.) {
@@ -749,7 +749,7 @@ ${THREE.ShaderChunk.envmap_physical_pars_fragment.replaceAll("textureLod( envMap
 
 /** Leaves are so rough that what they mirror is the even light around them, which is known already. */
 const SKY_ON_LEAVES = THREE.ShaderChunk.lights_fragment_maps.replace("vec3 iblRadiance = getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );", `
-#if KIND == 7 || KIND == 21
+#if KIND == KIND_LEAF || KIND == KIND_CANOPY
   vec3 iblRadiance = irradiance * RECIPROCAL_PI;
 #else
   vec3 iblRadiance = getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );
@@ -762,20 +762,20 @@ float open_ = skyOpen(vWorld.y);
 #ifndef HELD
   open_ *= mix(.55, 1., smoothstep(-1., .6, worldFlat.y)); // undersides see little of the sky
 #endif
-#if KIND == 45
+#if KIND == KIND_ROOF_GLASS
   vec3 glassSky_ = radiance;
 #endif
 irradiance *= open_ * uFill; radiance *= open_ * open_;
 float shut_ = 0.;
-#if KIND != 7 && KIND != 19 && KIND != 20 && KIND != 21 && KIND != 30 // what grows, and the sea, lie open
+#if KIND != KIND_LEAF && KIND != KIND_CITRUS_LEAF && KIND != KIND_SLOPE && KIND != KIND_CANOPY && KIND != KIND_SEA // what grows, and the sea, lie open
   float near_ = smoothstep(170., 110., away_);
   if (near_ > 0.) { shut_ = sheltered(vWorld + worldFlat * .6); shut_ *= shut_ * near_ * (1. - smoothstep(0., 3., hall_)); }
 #endif
 irradiance *= 1. - .8 * shut_; radiance *= 1. - .92 * shut_;
-#if KIND == 45
+#if KIND == KIND_ROOF_GLASS
   radiance = glassSky_ * mix(.55, 1., open_);
 ${MIRROR}#endif
-#if !defined(HELD) && KIND != 17 && KIND != 30
+#if !defined(HELD) && KIND != KIND_SWELL && KIND != KIND_SEA
 {
   // Below the steam, keep shadows in a cool slate-teal tone where brick and stone stay legible, leaving the solar city above untouched.
   float underSky_ = smoothstep(STEAM + 2., STEAM - 12., vWorld.y);
@@ -787,7 +787,7 @@ ${MIRROR}#endif
   }
 }
 #endif
-#if !defined(HELD) && KIND != 7 && KIND != 21
+#if !defined(HELD) && KIND != KIND_LEAF && KIND != KIND_CANOPY
   // Inside a hall only what faces the opening mirrors the sky, and the city outside hides most of that.
   if (hall_ > 0.) {
     vec3 ray_ = reflect(normalize(vWorld - cameraPosition), worldFlat);
@@ -799,20 +799,20 @@ ${MIRROR}#endif
     wetHere *= mix(1., .6, deep_); // the painter lays the sky on what is wet
   }
 #endif
-#if KIND == 17 || KIND == 30
+#if KIND == KIND_SWELL || KIND == KIND_SEA
   // The backs of the waves hide most of the pale sky near the horizon, and each glint of the sun stays small.
   radiance = mix(radiance, vec3(dot(radiance, vec3(.33))) * vec3(.68, .98, 1.), .6) * .72;
-  #if KIND == 30
+  #if KIND == KIND_SEA
     irradiance *= 1. + .3 * foam30; // foam scatters light from all around
     radiance *= mix(1., .55, high30) * (1. - .6 * maw30); // steep waves lean away from the pale sky
   #endif
   // The gold lies in a path below the sun.
   float under17 = pow(max(0., dot(normalize(vWorld.xz - cameraPosition.xz), normalize(uSun.xz))), 70.);
   reflectedLight.directSpecular *= mix(.12, 1.8, under17) * vec3(4.4, 2.7, .85) / (1. + 2.6 * dot(reflectedLight.directSpecular, vec3(.33)));
-#elif KIND == 18
+#elif KIND == KIND_WET
   reflectedLight.directSpecular /= 1. + 1.4 * dot(reflectedLight.directSpecular, vec3(.33));
 #endif
-#if KIND == 21
+#if KIND == KIND_CANOPY
   // Leaves at the edge of a crown glow when the sun stands behind them.
   float behind_ = dot(normalize(vWorld - cameraPosition), uSun);
   if (behind_ > .35) reflectedLight.directDiffuse += diffuseColor.rgb * uSunColor * sunThrough(vWorld, uSun) * pow(behind_, 4.) * smoothstep(-.3, .8, worldFlat.y) * .3;
@@ -834,18 +834,18 @@ ${MIRROR}#endif
   reflectedLight.directDiffuse += diffuseColor.rgb * throughPool(vWorld, worldFlat, wetHere);
 #endif
 // Under an open sky, wet sand and stone send light back up. Little of it gets into the crowns of trees. The sun's own glints stay as soft as in a haze.
-irradiance = mix(irradiance, (irradiance + dot(irradiance, vec3(.33)) * vec3(1.14, 1.22, .86)) * (KIND == 21 ? .8 : 1.5), uOpen);
+irradiance = mix(irradiance, (irradiance + dot(irradiance, vec3(.33)) * vec3(1.14, 1.22, .86)) * (KIND == KIND_CANOPY ? .8 : 1.5), uOpen);
 reflectedLight.directSpecular *= mix(vec3(1.), vec3(1., .82, .5), uOpen) / (1. + uOpen * dot(reflectedLight.directSpecular, vec3(.33)) * .9);
-#if !defined(HELD) && !defined(SAIL) && KIND != 17 && KIND != 18 && KIND != 30
+#if !defined(HELD) && !defined(SAIL) && KIND != KIND_SWELL && KIND != KIND_WET && KIND != KIND_SEA
   // A low sun lays one narrow column of gold on wet ground.
   float below_ = pow(max(0., dot(normalize(vWorld.xz - cameraPosition.xz), normalize(uSun.xz))), 200.);
   reflectedLight.directSpecular *= mix(vec3(1.), vec3(mix(.05, .15, below_)), uOpen * smoothstep(.6, .9, worldFlat.y));
 #endif
-#if KIND == 3
+#if KIND == KIND_PETAL
   // The sun comes through the glass as color.
   float through = pow(max(0., dot(normalize(vWorld - cameraPosition), uSun)), 3.) * .8 + .2;
   reflectedLight.directDiffuse += diffuseColor.rgb * (1. - bar) * through * 2.2 * sunThrough(vWorld, uSun) * uSunColor;
-#elif KIND == 34
+#elif KIND == KIND_CANVAS
   // Daylight warms the underside of a canvas awning.
   reflectedLight.directDiffuse += pow(max(diffuseColor.rgb, vec3(.02)), vec3(.8)) * uSunColor * sunThrough(vWorld, uSun) * (.18 + .55 * max(0., -dot(worldFlat, uSun))) * .32;
 #endif
@@ -944,6 +944,8 @@ export function texture(name: string, colors: boolean) {
 export const texturesLoaded = () => Promise.all(loading);
 
 const KINDS = { room: 1, facade: 2, petal: 3, mirror: 4, harlequin: 6, leaf: 7, pool: 8, hall: 9, net: 10, mark: 11, stucco: 12, blocks: 13, parlor: 14, sand: 15, lamplit: 16, swell: 17, wet: 18, citrusLeaf: 19, amberGlass: 19, slope: 20, canopy: 21, house: 25, slates: 26, paved: 27, formed: 28, wires: 29, sea: 30, baked: 31, coach: 32, cells: 33, canvas: 34, stones: 35, earth: 36, rill: 37, felt: 38, deck: 39, thicket: 40, leads: 41, rooflight: 42, blade: 43, grass: 44, roofGlass: 45, stage: 46, panes: 47, shuttered: 48, riveted: 49 };
+/** Every kind by name for the shaders, such as KIND_SEA. Citrus leaves and amber glass share a number, so they are shaded alike. */
+const KIND_NAMES = Object.fromEntries(Object.entries(KINDS).map(([name, n]) => [`KIND_${name.replace(/[A-Z]/g, (c) => `_${c}`).toUpperCase()}`, n]));
 /** The kinds that read the texture coordinates of the model. */
 const LAID_OUT = new Set<string>(["baked", "harlequin", "petal", "leaf", "hall", "mark", "lamplit", "slope", "parlor", "wet", "swell", "citrusLeaf", "amberGlass", "leads", "felt", "rooflight", "roofGlass", "blade", "grass", "shuttered", "riveted"]);
 /** Kinds that are drawn after the rest: those with holes, and the hillsides, which the city and the woods hide most of. */
@@ -958,7 +960,7 @@ export const LATE_LAYER = 6;
 
 const DEPTH_VERTEX = /* glsl */ `
 invariant gl_Position;
-#if KIND == 7
+#if KIND == KIND_LEAF
 out vec2 vCloth;
 #endif
 #if defined(MERGED) || defined(USE_INSTANCING)
@@ -967,7 +969,7 @@ flat out float vOne;
 #ifdef MERGED
 in float aOne;
 #endif
-#if KIND == 21
+#if KIND == KIND_CANOPY
 out vec3 vWorld, vNormal;
 #endif
 out vec3 vViewPosition;
@@ -989,10 +991,10 @@ void main() {
   #ifdef USE_INSTANCING
     vOne = fract(dot(instanceMatrix[3].xyz, vec3(.317, .731, .173)));
   #endif
-  #if KIND == 7
+  #if KIND == KIND_LEAF
     vCloth = uv;
   #endif
-  #if KIND == 21
+  #if KIND == KIND_CANOPY
     vWorld = (modelMatrix * mvPosition).xyz;
     vec3 objectNormal = vec3(normal);
     #ifdef USE_INSTANCING
@@ -1011,7 +1013,7 @@ const DEPTH_FRAGMENT = /* glsl */ `
 precision highp float;
 layout(location = 0) out vec4 c;
 layout(location = 1) out highp vec4 outData;
-#if KIND == 7
+#if KIND == KIND_LEAF
 in vec2 vCloth;
 #endif
 #if defined(MERGED) || defined(USE_INSTANCING)
@@ -1019,7 +1021,7 @@ flat in float vOne;
 #else
 const float vOne = 0.;
 #endif
-#if KIND == 21
+#if KIND == KIND_CANOPY
 in vec3 vWorld, vNormal;
 #endif
 in vec3 vViewPosition;
@@ -1035,9 +1037,9 @@ void main() {
       if (fleck >= farPlant) discard;
     #endif
   #endif
-  #if KIND == 7
+  #if KIND == KIND_LEAF
 ${LEAVES}    if (!stem7 && (row7 < 0. || row7 >= 4. || abs(v7) > width7)) discard;
-  #elif KIND == 21
+  #elif KIND == KIND_CANOPY
     float away21 = length(vViewPosition);
     vec3 worldFlat = normalize(inverseTransformDirection(normalize(vNormal) * (FRONT_ ? 1. : -1.), viewMatrix));
     float clump21 = noise(vWorld * 1.15), spray21 = noise(vWorld * 3.1 + 5.);
@@ -1058,6 +1060,7 @@ ${LEAVES}    if (!stem7 && (row7 < 0. || row7 >= 4. || abs(v7) > width7)) discar
 const depthPaints = new Map<string, THREE.ShaderMaterial>();
 function depthPaint(kind: number, side: THREE.Side, options: Options) {
   const defines: Record<string, string | number> = {
+    ...KIND_NAMES,
     KIND: kind,
     ...(options.sprout && { SPROUT: "" }),
     ...(options.crown && { CROWN: "" }),
@@ -1102,6 +1105,7 @@ export function paint(name: string, options: Options = {}) {
     ...(prepass && { depthFunc: THREE.EqualDepth, depthWrite: false }),
   });
   Object.assign(material.defines!, {
+    ...KIND_NAMES,
     KIND: kind ? KINDS[kind] : 0,
     THING: options.held ? 4 : options.line ? 3 : options.rides ? 2 : 1,
     ...(prepass && { NO_DISCARD: "" }),
@@ -1160,7 +1164,7 @@ export function paint(name: string, options: Options = {}) {
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, shared, own);
     shader.vertexShader = VERTEX_HEAD + shader.vertexShader.replace("#include <skinnormal_vertex>", `#include <skinnormal_vertex>\n${VERTEX_NORMAL}`).replace("#include <skinning_vertex>", `#include <skinning_vertex>\n${VERTEX_MOVE}`).replace("#include <shadowmap_vertex>", `#include <shadowmap_vertex>\n${VERTEX_TAIL}`);
-    const lights = THREE.ShaderChunk.lights_fragment_begin.replace("getSunLightInfo( sunLight, directLight );", "getSunLightInfo( sunLight, directLight );\n #if KIND == 7 || KIND == 21\n float hall_ = 0.;\n directLight.color *= sunThrough(vWorld, uSun) * sunHere;\n #else\n float hall_ = insideHall(vWorld);\n directLight.color *= sunThrough(vWorld, uSun) * sunHere * (1. - .85 * smoothstep(3., 11., hall_));\n #endif");
+    const lights = THREE.ShaderChunk.lights_fragment_begin.replace("getSunLightInfo( sunLight, directLight );", "getSunLightInfo( sunLight, directLight );\n #if KIND == KIND_LEAF || KIND == KIND_CANOPY\n float hall_ = 0.;\n directLight.color *= sunThrough(vWorld, uSun) * sunHere;\n #else\n float hall_ = insideHall(vWorld);\n directLight.color *= sunThrough(vWorld, uSun) * sunHere * (1. - .85 * smoothstep(3., 11., hall_));\n #endif");
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", `#include <common>\nuniform vec3 uSunColor;\n${FRAGMENT_HEAD}`)
       .replace("#include <envmap_physical_pars_fragment>", TWO_SKIES)
@@ -1173,7 +1177,7 @@ export function paint(name: string, options: Options = {}) {
       .replace("#include <lights_physical_fragment>", `#include <lights_physical_fragment>\n${SAIL_MIRRORS}`)
       .replace("#include <lights_fragment_begin>", `${lights}\n${LAMPLIGHT}`)
       .replace("#include <lights_fragment_maps>", `${SKY_ON_LEAVES}\n${SKY_SHARE}`)
-      .replace("#include <dithering_fragment>", "outData = vec4(oct(inverseTransformDirection(normal, viewMatrix)), wetHere, KIND == 30 ? 1.25 : float(THING));");
+      .replace("#include <dithering_fragment>", "outData = vec4(oct(inverseTransformDirection(normal, viewMatrix)), wetHere, KIND == KIND_SEA ? 1.25 : float(THING));");
     if (impostor) shader.fragmentShader = shader.fragmentShader.replace("varying vec3 vViewPosition;", "vec3 vViewPosition;").replace("#include <normal_pars_fragment>", "vec3 vNormal;")
       .replace("#include <shadowmap_pars_fragment>", THREE.ShaderChunk.shadowmap_pars_fragment.replace("varying vec4 vSunShadowWorldPosition;", "vec4 vSunShadowWorldPosition;").replace("varying vec3 vSunShadowWorldNormal;", "vec3 vSunShadowWorldNormal;"));
   };
@@ -1188,7 +1192,7 @@ const BUMP = /* glsl */ `
   // Carry the change in the normal over from the model's own space.
   vec3 change = bumpN - flatN;
   vec3 a_ = dFdx(vSpot), b_ = dFdy(vSpot), p_ = dFdx(-vViewPosition), q_ = dFdy(-vViewPosition);
-  float aa = dot(a_, a_), bb = dot(b_, b_), ab = dot(a_, b_), det_ = max(KIND == 31 ? 1e-20 : 1e-12, aa * bb - ab * ab);
+  float aa = dot(a_, a_), bb = dot(b_, b_), ab = dot(a_, b_), det_ = max(KIND == KIND_BAKED ? 1e-20 : 1e-12, aa * bb - ab * ab);
   vec2 k_ = vec2(dot(change, a_), dot(change, b_));
   vec2 s_ = vec2(bb * k_.x - ab * k_.y, aa * k_.y - ab * k_.x) / det_;
   normal = normalize(normal + p_ * s_.x + q_ * s_.y);
