@@ -20,7 +20,6 @@ import { drawBirds } from "./birds.draw";
 import { castsGeometry } from "./arches.draw";
 import { boxesGeometry, boxesShadowGeometry, scatter, shadowOf, stand, stillSpots } from "./models";
 import { drawPeople } from "./people.draw";
-import { plantings } from "./plantings";
 import { drawPlants } from "./plants.draw";
 import { RUNOFF, matrixAt } from "./place";
 import { drawPlaces } from "../places/draw";
@@ -104,7 +103,7 @@ export async function buildWorld(load: Loading) {
   marks.receiveShadow = true;
   world.add(marks);
   const isTrain = ([name]: [string, unknown]) => name.startsWith("train-");
-  const still = await stand(stillSpots(city.spots, plantings), load);
+  const still = await stand(stillSpots(city.spots, city.plantings), load);
   const farTrees = await drawImpostors();
   world.add(still.group, farTrees.group);
 

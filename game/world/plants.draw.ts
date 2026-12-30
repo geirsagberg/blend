@@ -4,7 +4,8 @@ import { driftAt } from "../look/meadow";
 import { paint } from "../look/paint";
 import { thinned } from "./detail";
 import { overlap } from "../movement/overlap";
-import { hillPlant, gardenPlant, plantings } from "./plantings";
+import { city } from "./city";
+import { hillPlant, gardenPlant } from "./plantings";
 import { fromBranch, MOUTHS, type Box } from "./level";
 import { partsOf } from "./models";
 import { matrixAt, noise, random } from "./place";
@@ -236,8 +237,8 @@ export async function drawPlants(world: THREE.Scene) {
     };
   }
   const stands = await Promise.all([
-    ...[...plantings].filter(([name]) => hillPlant.test(name)).map(([name, places]) => stand(name + "-near", places)),
-    ...[...plantings].filter(([name]) => gardenPlant.test(name)).map(([name, places]) => stand(name, places)),
+    ...[...city.plantings].filter(([name]) => hillPlant.test(name)).map(([name, places]) => stand(name + "-near", places)),
+    ...[...city.plantings].filter(([name]) => gardenPlant.test(name)).map(([name, places]) => stand(name, places)),
   ]);
   const low = await Promise.all([lay("undergrowth", "grass", "straw"), lay("shale", "stones", "cliff"), lay("rosette", "herbs", "herb")]);
   const turf = await lay("turf", "turf", "turf", TURF_REACH);

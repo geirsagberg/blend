@@ -1,6 +1,7 @@
 // Everything Pim can touch at a moment in time: the route, the city around it, and what moves.
 import { Matrix4, Quaternion, Vector3 } from "three";
 import { type Aim, settledOn } from "../look/weather";
+import { CELL, cellKey, cellsOf } from "./cells";
 import { city } from "./city";
 import { hill } from "./land";
 import { type Box, CARS, CAR_HALF, TRAINS, placeCar, route } from "./level";
@@ -24,27 +25,8 @@ const belong = movers.map((_, mover) => parts.flatMap((part, i) => (part.mover =
 /** How far the solid parts of each mover reach from its middle. */
 const reaches = movers.map((_, i) => Math.max(0, ...parts.filter(({ mover }) => mover === i).map(({ own: { center, half } }) => center.length() + half.length())));
 
-// What stands still is sorted into squares on the map, so a question about one spot only looks at what is near it.
-const CELL = 12;
-const key = (x: number, z: number) => (x + 500) * 1000 + z + 500;
-const cells = new Map<number, number[]>();
-const side = new Vector3();
-for (let index = 0; index < HILL; index++) {
-  const { center, half, turn } = solids[index];
-  let [wide, deep] = [0, 0];
-  for (const axis of ["x", "y", "z"] as const) {
-    side.set(0, 0, 0)[axis] = half[axis];
-    side.applyQuaternion(turn);
-    wide += Math.abs(side.x);
-    deep += Math.abs(side.z);
-  }
-  for (let x = Math.floor((center.x - wide) / CELL); x <= Math.floor((center.x + wide) / CELL); x++)
-    for (let z = Math.floor((center.z - deep) / CELL); z <= Math.floor((center.z + deep) / CELL); z++) {
-      const cell = cells.get(key(x, z));
-      if (cell) cell.push(index);
-      else cells.set(key(x, z), [index]);
-    }
-}
+// What stands still.
+const cells = cellsOf(solids.slice(0, HILL));
 
 const seen = new Uint32Array(solids.length);
 let visit = 0;
@@ -61,7 +43,7 @@ export function near(ax: number, az: number, bx: number, bz: number, reach: numb
       const [mx, mz] = [(x + 0.5) * CELL - ax, (z + 0.5) * CELL - az];
       const t = long ? Math.max(0, Math.min(1, (mx * dx + mz * dz) / long)) : 0;
       if ((mx - dx * t) ** 2 + (mz - dz * t) ** 2 > gap) continue;
-      for (const index of cells.get(key(x, z)) ?? []) {
+      for (const index of cells.get(cellKey(x, z)) ?? []) {
         if (seen[index] === visit) continue;
         seen[index] = visit;
         found.push(index);

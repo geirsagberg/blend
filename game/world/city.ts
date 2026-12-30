@@ -13,6 +13,7 @@ import { type Box, GROUND, PYLONS, QUAY, STAIR, STREET, SWITCHES, TUNNELS, TURNO
 import { TURNOUTS, apart, beside, fixedRails, mitred, reach } from "./turnout";
 import { AMBER, CITRUS, COVER, DANGER, ESTUARY, GRATE, MOSS, PALE, PATCH, RUNOFF, RUST, SALTS, SEVEN, SOOT, THREE, TRAIN, TWELVE, type Spot, boxAt, matrixAt, noise, random } from "./place";
 import { movers, onMover } from "./movers";
+import { isPlant, plantingsAmong } from "./plantings";
 import { PLACES, placeAt } from "../places";
 import type { Person, Round } from "./people";
 import { SHAPES as COMMON, type Shape, part } from "./shapes";
@@ -99,11 +100,15 @@ function createTools() {
   /** Everything Pim can touch, apart from the route itself. */
   const solid: Box[] = [];
   const spots = new Map<string, Matrix4[]>();
+  /** The solid parts of every plant, so that they go when the plant does. */
+  const trunks = new Map<Matrix4, Box[]>();
   const place = (name: string, matrix: Matrix4) => {
     const places = spots.get(name);
     if (places) places.push(matrix);
     else spots.set(name, [matrix]);
-    solid.push(...(SHAPES[name.split("/")[0]] ?? []).map((shape) => shape(matrix)));
+    const parts = (SHAPES[name.split("/")[0]] ?? []).map((shape) => shape(matrix));
+    if (isPlant(name)) trunks.set(matrix, parts);
+    solid.push(...parts);
   };
   const put = (name: string, spot: Spot) => place(name, matrixAt(spot));
 
@@ -231,7 +236,7 @@ function createTools() {
       build("concrete_dark", boxAt(x, foot + 0.4, z, 2, 0.6, 2));
     }
   };
-  return { lamps, pools, vents, crowds, gather, known, meet, swimmers, swim, linger, rounds, stroll, treads, tread, hollows, hollow, light, pool, solid, spots, place, put, built, casts, trim, build, marks, mark, holds, nextBeam, hold, lineUp, blocks, floorAt, pier, pierLamp, carry, main };
+  return { lamps, pools, vents, crowds, gather, known, meet, swimmers, swim, linger, rounds, stroll, treads, tread, hollows, hollow, light, pool, solid, spots, trunks, place, put, built, casts, trim, build, marks, mark, holds, nextBeam, hold, lineUp, blocks, floorAt, pier, pierLamp, carry, main };
 }
 export type Tools = ReturnType<typeof createTools>;
 
@@ -257,7 +262,7 @@ function layOut() {
   /** Chance for wear and tear, apart from the one that lays out the city. */
   const wear = random(77);
   const tools = createTools();
-  const { vents, gather, stroll, light, pool, place, put, trim, build, mark, holds, nextBeam, hold, lineUp, blocks, floorAt, pier, carry, main } = tools;
+  const { trunks, vents, gather, stroll, light, pool, place, put, trim, build, mark, holds, nextBeam, hold, lineUp, blocks, floorAt, pier, carry, main } = tools;
   const of = (...surfaces: string[]) => route.filter((b) => surfaces.includes(b.surface));
   const guard = (x: number, y: number, z: number, dx: number, dz: number) => {
     const spans = Math.ceil(Math.hypot(dx, dz) / 2.2);
@@ -810,7 +815,12 @@ function layOut() {
     const beam = nextBeam();
     for (const grip of grips) holds.push({ point: onMover(mover, grip, new Vector3()), beam, mover, grip });
   });
-  return tools;
+  // Trunks count while the city is laid out. Those whose plant didn't get to stand go now.
+  const plantings = plantingsAmong(tools.spots, [...route, ...tools.solid]);
+  for (const places of plantings.values()) for (const place of places) trunks.delete(place);
+  const gone = new Set([...trunks.values()].flat());
+  tools.solid.splice(0, tools.solid.length, ...tools.solid.filter((box) => !gone.has(box)));
+  return { ...tools, plantings };
 }
 
 /** One bed under both lines where they part: long timbers under all four rails, a girder along each outer side, and beams across.

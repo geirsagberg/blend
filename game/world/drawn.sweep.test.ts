@@ -8,7 +8,6 @@ import { city } from "./city";
 import { around, dressing, props } from "./houses";
 import type { Box } from "./level";
 import { boxGeometry } from "./models";
-import { plantings } from "./plantings";
 import { near, solids } from "./solids";
 
 /** What Pim passes through, by kind. Everything else that is drawn has to be solid. */
@@ -122,7 +121,7 @@ test("what looks solid is solid, wherever Pim can touch it", async () => {
 
   const spots = new Map<string, THREE.Matrix4[]>();
   const add = (name: string, places: THREE.Matrix4[]) => spots.set(name.split("/")[0], [...(spots.get(name.split("/")[0]) ?? []), ...places]);
-  for (const all of [city.spots, plantings, WARES]) for (const [name, places] of all) add(name, places);
+  for (const all of [city.spots, city.plantings, WARES]) for (const [name, places] of all) add(name, places);
   for (const [name, all] of Map.groupBy(props, ({ name }) => name)) add(name, all.map(({ place }) => place));
   for (const [name, places] of spots) {
     // Trains are solid where they are at the moment, and people never stop Pim.

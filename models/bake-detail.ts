@@ -8,7 +8,7 @@ import { city } from "../game/world/city";
 import { detailOf } from "../game/world/detail";
 import { modelDetail, writeDetail, writeModelDetail, type ModelDetail } from "../game/world/model-detail";
 import { modelParts, readModel, shadowShape, stand, stillSpots } from "../game/world/models";
-import { gardenPlant, hillPlant, plantings } from "../game/world/plantings";
+import { gardenPlant, hillPlant } from "../game/world/plantings";
 import { bakeList } from "../game/world/simplify";
 
 export const modelFolder = import.meta.dir;
@@ -27,9 +27,9 @@ export async function bakeModels(folder = modelFolder, gzipDetail = true) {
   }
 
   const material = new MeshBasicMaterial();
-  await stand(stillSpots(city.spots, plantings), startup(), { partsOf, shade: () => material, indices: bakeList });
+  await stand(stillSpots(city.spots, city.plantings), startup(), { partsOf, shade: () => material, indices: bakeList });
 
-  for (const name of plantings.keys()) {
+  for (const name of city.plantings.keys()) {
     const hill = hillPlant.test(name);
     if (!hill && !gardenPlant.test(name)) continue;
     const { parts } = await partsOf(hill ? name + "-near" : name);

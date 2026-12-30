@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { paint } from "../look/paint";
 import { fetchAsset } from "../preload";
 import { AROUND, RINGS, type Impostor, readImpostors } from "./impostors";
-import { plantings } from "./plantings";
+import { city } from "./city";
 
 const LAYERS = AROUND * RINGS.count;
 /** The cards are sorted again once the eye has moved this far. */
@@ -62,7 +62,7 @@ export async function drawImpostors() {
   const file = await fetchAsset("./models/impostors.bin");
   const { trees } = readImpostors(new Uint8Array(await new Response(file.body!.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()));
   const group = new THREE.Group();
-  const stands = trees.map((tree) => stand(tree, plantings.get(tree.name) ?? []));
+  const stands = trees.map((tree) => stand(tree, city.plantings.get(tree.name) ?? []));
   group.add(...stands.map(({ mesh }) => mesh));
   const from = new THREE.Vector3(Infinity, 0, 0);
   return { group, update(eye: THREE.Vector3) {

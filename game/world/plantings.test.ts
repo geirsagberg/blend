@@ -2,8 +2,9 @@ import { expect, test } from "bun:test";
 import { Quaternion, Vector3 } from "three";
 import { overlap } from "../movement/overlap";
 import { LAND, ground, isOurs } from "../places/weir/weir";
+import { city } from "./city";
 import { landAt } from "./land";
-import { hardscape, plantings } from "./plantings";
+import { hardscape } from "./plantings";
 import { FIRST_CAR, HILL, near, solids } from "./solids";
 
 const isTree = (name: string) => /oak|wood|pine|cypress|tree|blossom|citrus|olive/.test(name);
@@ -11,7 +12,7 @@ const isTree = (name: string) => /oak|wood|pine|cypress|tree|blossom|citrus|oliv
 test("Plant stems and lower branches clear the walls, steps, rails and paving", () => {
   const at = new Vector3(), normal = new Vector3();
   const hits: string[] = [];
-  for (const [name, places] of plantings) for (const place of places) {
+  for (const [name, places] of city.plantings) for (const place of places) {
     const { x, y, z } = at.setFromMatrixPosition(place);
     const scale = place.getMaxScaleOnAxis();
     const tree = isTree(name);
@@ -28,6 +29,13 @@ test("Plant stems and lower branches clear the walls, steps, rails and paving", 
     }
   }
   expect(hits).toEqual([]);
+});
+
+test("No solid trunk is left where a tree was taken away", () => {
+  const standing = new Set(solids);
+  const left = [...city.trunks].filter(([, trunk]) => trunk.some((box) => standing.has(box)));
+  expect(left.map(([place]) => new Vector3().setFromMatrixPosition(place).toArray().map(Math.round))).toEqual([]);
+  expect(city.trunks.size).toBeGreaterThan(0);
 });
 
 type Layer = { top: number; bottom: number; boulder?: boolean };
@@ -63,7 +71,7 @@ function groundUnder(y: number, layers: Layer[]) {
 test("No tree's trunk base is more than 5 cm above the ground under it", () => {
   const floating: string[] = [];
   let checked = 0;
-  for (const [name, places] of plantings) if (isTree(name)) for (const place of places) {
+  for (const [name, places] of city.plantings) if (isTree(name)) for (const place of places) {
     const { x, y, z } = new Vector3().setFromMatrixPosition(place);
     const layers = layersAt(x, z);
     // A tree may come up between boulders, or stand on one.

@@ -6,7 +6,6 @@ import { raycast } from "../movement/solid";
 import { city } from "./city";
 import { DECKS, THICK } from "./decks";
 import { type Box, mainBays } from "./level";
-import { plantings } from "./plantings";
 import { FIRST_CAR, solids } from "./solids";
 
 const arched = DECKS.filter(({ workshops }) => workshops);
@@ -104,5 +103,5 @@ test("every tree that stops Pim in the gardens under the sails can be seen", () 
   const onDecks = (places: Matrix4[]) => places.filter(({ elements: [, , , , , , , , , , , , x, y, z] }) => DECKS.some((deck) => Math.abs(x - deck.x) < deck.wide / 2 && Math.abs(z - deck.z) < deck.deep / 2 && y === deck.top));
   const laid = onDecks(city.spots.get("tree")!);
   expect(laid.length).toBeGreaterThan(30);
-  expect(laid.filter((tree) => !plantings.get("tree")!.includes(tree))).toEqual([]);
+  expect(laid.filter((tree) => !city.plantings.get("tree")!.includes(tree))).toEqual([]);
 });
