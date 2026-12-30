@@ -9,6 +9,7 @@ import type { Loading } from "../loading";
 import { fetchAsset, packedModel } from "../preload";
 import type { Box } from "./level";
 import { bakedIndices, modelDetail, readModelDetail, type ModelDetail } from "./model-detail";
+import { impostored } from "./impostors";
 import { hillPlant, gardenPlant } from "./plantings";
 import { PLACES } from "../places";
 import { type Near, boxPrint, madeFrom, placePrint, printOf } from "./visibility";
@@ -345,7 +346,8 @@ export async function stand(spots: Map<string, THREE.Matrix4[]>, load: Loading, 
   for (const [i, { variant, name, parts: all, places, detail }] of models.entries()) {
     const pause = placed(i);
     if (pause) await pause;
-    const parts = all.filter(({ surface }) => !surface.startsWith("close_"));
+    // Impostors stand in for the crowns of some trees.
+    const parts = all.filter(({ surface, options }) => !surface.startsWith("close_") && !(options.crown && impostored.has(name)));
     // Garden plants draw their close leaves separately. Bolts and rivets need no distant or shadow pass.
     if (!gardenPlant.test(name)) for (const { surface, geometry, local, options } of all) {
       if (!surface.startsWith("close_")) continue;

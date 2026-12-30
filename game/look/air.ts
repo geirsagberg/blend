@@ -25,6 +25,9 @@ export function noiseGrid() {
   return grid;
 }
 
+/** A random value for a spot. The bake of the impostors places leaves with it too. */
+export const HASH = /* glsl */ `float hash(vec3 p) { p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }`;
+
 export const AIR = /* glsl */ `
 const float STEAM = ${STEAM.toFixed(1)}, STREET = ${STREET.toFixed(1)};
 /** Where the wind blows, on the map. */
@@ -33,7 +36,7 @@ uniform float uTime, uSteam, uHaze, uOpen;
 /** Where the steam thins for a falling Pim: x, z, strength and radius. */
 uniform vec4 uRift;
 
-float hash(vec3 p) { p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
+${HASH}
 uniform highp sampler3D uNoise;
 /** Random values on a grid, blended smoothly in between. */
 float noise(vec3 p) {

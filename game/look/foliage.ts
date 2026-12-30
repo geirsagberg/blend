@@ -1,3 +1,67 @@
+import { AROUND, RINGS } from "../world/impostors";
+
+/** An impostor: a card that turns to the eye, and shows the pictures of a tree that were taken from about the same side. */
+export const IMPOSTOR = {
+  vertexHead: /* glsl */ `
+in vec4 aPlace; in vec2 aTurn; // where the tree stands and its size, then the cosine and sine of its turn
+uniform vec4 uMiddle; uniform vec2 uRows[${RINGS.count}];
+out vec3 vRay; flat out vec4 vPlace; flat out vec2 vTurn, vLens; flat out vec3 vEye;
+`,
+  vertexMove: /* glsl */ `
+  vec3 heart = aPlace.xyz + aPlace.w * vec3(aTurn.x * uMiddle.x + aTurn.y * uMiddle.z, uMiddle.y, aTurn.x * uMiddle.z - aTurn.y * uMiddle.x);
+  vec3 out_ = cameraPosition - heart; float dist_ = length(out_), wide_ = uMiddle.w * aPlace.w; out_ /= dist_;
+  vec3 side_ = normalize(vec3(out_.z, 0., -out_.x)), up_ = cross(out_, side_);
+  float ring_ = clamp((degrees(asin(out_.y)) - ${RINGS.from.toFixed(1)}) / ${RINGS.step.toFixed(1)}, 0., ${(RINGS.count - 1).toFixed(1)});
+  vec2 low_ = uRows[int(floor(ring_))], high_ = uRows[int(ceil(ring_))], reach_ = vec2(min(low_.x, high_.x), max(low_.y, high_.y)) * aPlace.w;
+  // What bulges towards the eye looks larger than it is.
+  float near_ = min(.7, wide_ / dist_); near_ = 1. / sqrt(1. - near_ * near_);
+  transformed = heart + (side_ * position.x * wide_ + up_ * mix(reach_.x, reach_.y, position.y)) * near_;
+  // Up close the tree itself stands here.
+  if (dist_ + wide_ * 1.2 < 27.) transformed = heart;
+  vRay = transformed - cameraPosition; vPlace = aPlace; vTurn = aTurn;
+  vEye = (cameraPosition - heart) / aPlace.w; vEye = vec3(aTurn.x * vEye.x - aTurn.y * vEye.z, vEye.y, aTurn.y * vEye.x + aTurn.x * vEye.z);
+  vLens = vec2(projectionMatrix[2][2], projectionMatrix[3][2]);
+`,
+  fragmentHead: /* glsl */ `
+in vec3 vRay; flat in vec4 vPlace; flat in vec2 vTurn, vLens; flat in vec3 vEye;
+uniform highp sampler2DArray uColors, uShapes; uniform vec4 uMiddle; uniform vec2 uRows[${RINGS.count}]; uniform float uDeep, uAcross;
+`,
+  /** Finds the spot of the tree behind this pixel, and leaves it in what the rest of the shader reads. */
+  find: /* glsl */ `
+  vec3 far21 = vRay / vPlace.w, ray21 = normalize(vec3(vTurn.x * far21.x - vTurn.y * far21.z, far21.y, vTurn.y * far21.x + vTurn.x * far21.z));
+  // The two pictures on either side of the ray, and the two rings. A pattern of dots mixes them, so each pixel reads only one and stays sharp.
+  float dots21 = fract(52.982 * fract(dot(gl_FragCoord.xy + 5.588 * 17., vec2(.06711, .005837)))), dots21b = fract(52.982 * fract(dot(gl_FragCoord.yx + 5.588 * 41., vec2(.06711, .005837))));
+  float turn21 = atan(-ray21.x, -ray21.z) / 6.28318 * ${AROUND.toFixed(1)}, ring21 = clamp((degrees(asin(-ray21.y)) - ${RINGS.from.toFixed(1)}) / ${RINGS.step.toFixed(1)}, 0., ${(RINGS.count - 1).toFixed(1)});
+  turn21 = floor(turn21) + step(dots21, smoothstep(.36, .64, fract(turn21)));
+  ring21 = min(floor(ring21) + step(dots21b, smoothstep(.36, .64, fract(ring21))), ${(RINGS.count - 1).toFixed(1)});
+  float a21 = turn21 / ${AROUND.toFixed(1)} * 6.28318, e21 = radians(${RINGS.from.toFixed(1)} + ring21 * ${RINGS.step.toFixed(1)});
+  vec3 out21 = vec3(sin(a21) * cos(e21), sin(e21), cos(a21) * cos(e21)), side21 = vec3(cos(a21), 0., -sin(a21)), up21 = cross(out21, side21);
+  float layer21 = ring21 * ${AROUND.toFixed(1)} + mod(turn21, ${AROUND.toFixed(1)});
+  vec2 row21 = uRows[int(ring21)];
+  float lod21 = max(0., log2(length(dFdx(vRay)) / vPlace.w * uAcross));
+  // Follow the ray to the depth in the picture. The first look tells about how deep, and the second one lands there.
+  float along21 = dot(ray21, out21), start21 = dot(vEye, out21);
+  vec3 spot21 = vEye - ray21 * start21 / along21; vec2 at21; vec4 shape21;
+  for (int k = 0; k < 2; k++) {
+    at21 = vec2(dot(spot21, side21) / uMiddle.w * .5 + .5, (dot(spot21, up21) - row21.x) / (row21.y - row21.x));
+    shape21 = textureLod(uShapes, vec3(at21, layer21), max(0., lod21 - 1.));
+    spot21 = vEye + ray21 * ((shape21.b * 2. - 1.) * uDeep - start21) / along21;
+  }
+  vec4 color21 = textureLod(uColors, vec3(at21, layer21), lod21);
+  if (color21.a < .5 || at21 != clamp(at21, 0., 1.)) discard;
+  vWorld = cameraPosition + normalize(vRay) * dot(spot21 - vEye, ray21) * vPlace.w;
+  vViewPosition = -(viewMatrix * vec4(vWorld, 1.)).xyz;
+  gl_FragDepth = (vLens.x - vLens.y / vViewPosition.z) * -.5 + .5;
+  vec3 leaf21 = vec3(shape21.rg * 2. - 1., 0.); leaf21.z = sqrt(max(.01, 1. - dot(leaf21.xy, leaf21.xy)));
+  leaf21 = side21 * leaf21.x + up21 * leaf21.y + out21 * leaf21.z;
+  if (dot(leaf21, ray21) > 0.) leaf21 = -leaf21;
+  leaf21 = vec3(vTurn.x * leaf21.x + vTurn.y * leaf21.z, leaf21.y, vTurn.x * leaf21.z - vTurn.y * leaf21.x);
+  vNormal = mat3(viewMatrix) * leaf21;
+  vSunShadowWorldPosition = vec4(vWorld, vViewPosition.z); vSunShadowWorldNormal = leaf21;
+  vOne = fract(dot(vPlace.xyz, vec3(.317, .731, .173)));
+`,
+};
+
 /** The outline of the leaves on a card. The depth pass and the color pass must cut the same shape. */
 export const LEAVES = /* glsl */ `
   #ifdef SPROUT
@@ -19,6 +83,16 @@ export const LEAVES = /* glsl */ `
   float u7 = x7 / (.6 + .4 * seed7), v7 = fract(row7) - .5;
   float width7 = seed7 < .14 ? 0. : 4. * u7 * (1. - u7) * (.31 + .18 * seed7) * mix(.76, 1.24, fract(shoot7 * 41.));
   bool stem7 = twig7 || x7 < .024 * (1.25 - sprig.y);
+`;
+
+/** The color of the leaves on a card, which the bake of the impostors shares. */
+export const LEAF_COLOR = /* glsl */ `  sprig.y = min(1., sprig.y);
+  float vein7 = abs(fract(u7 * 7. - abs(v7) * 1.5) - .5);
+  float rib7 = smoothstep(.044, .005, abs(v7)) + .38 * smoothstep(.09, .01, vein7);
+  // A young sprig is light and yellow, an old one dark and green. All of them lie in shade close to the branch.
+  float young7 = fract(shoot7 * 71.); young7 *= young7;
+  diffuseColor.rgb *= mix(vec3(.58, .71, .64), vec3(1.58, 1.32, .78), mix(seed7, young7, .6)) * mix(vec3(.62, .84, .66), vec3(1.42, 1.32, 1.), young7) * (.32 + 1.16 * sprig.y);
+  diffuseColor.rgb *= stem7 ? .48 : .88 + .45 * rib7 + .36 * abs(v7);
 `;
 
 export const ORCHARD = /* glsl */ `#elif KIND == 19 // the orchards: leaves and thin amber glass, both lit through from behind
@@ -51,7 +125,17 @@ export const ORCHARD = /* glsl */ `#elif KIND == 19 // the orchards: leaves and 
     roughHere += .2 * (grain - .5);
   #endif`;
 
-export const SPRIGS = /* glsl */ `#elif KIND == 7 && defined(BLOOM) // a head of small flowers, each with five petals around a yellow eye
+export const SPRIGS = /* glsl */ `#elif KIND == 7 && defined(IMPOSTOR)
+  diffuseColor.rgb = color21.rgb * color21.rgb * (.72 + .52 * noise(vWorld * 1.7));
+  bumpN = normalize(flatN + vec3(0., .25, 0.));
+  float leafy21 = smoothstep(.6, .4, color21.b * color21.b / max(.001, color21.g * color21.g));
+  glowColor = diffuseColor.rgb * uSunColor * vec3(1.18, 1., .38);
+  glowing = .23 * max(0., -dot(worldFlat, uSun)) * leafy21;
+  // Close trees have no shade of their own, so it comes in with distance.
+  float shade21 = smoothstep(40., 110., length(vViewPosition));
+  diffuseColor.rgb *= mix(1., .42 + .85 * shape21.a, shade21);
+  sunHere = mix(1., smoothstep(.0, .42, shape21.a), shade21); glowing *= sunHere;
+#elif KIND == 7 && defined(BLOOM) // a head of small flowers, each with five petals around a yellow eye
   vec2 g7 = vCloth * 3., cell7 = floor(g7); float own7 = hash(vec3(cell7, vOne * 9.)), own7b = fract(own7 * 57.);
   vec2 q7 = fract(g7) - .5 + (vec2(own7, own7b) - .5) * .26; float far7 = length(q7), turn7 = atan(q7.y, q7.x) + own7 * 40.;
   float fan7 = abs(cos(turn7 * 2.5)), petal7 = (.30 + .10 * own7b) * (.52 + .48 * sqrt(fan7));
@@ -67,14 +151,7 @@ export const SPRIGS = /* glsl */ `#elif KIND == 7 && defined(BLOOM) // a head of
 ${LEAVES}  #ifndef NO_DISCARD
     if (!stem7 && (row7 < 0. || row7 >= 4. || abs(v7) > width7)) discard;
   #endif
-  sprig.y = min(1., sprig.y);
-  float vein7 = abs(fract(u7 * 7. - abs(v7) * 1.5) - .5);
-  float rib7 = smoothstep(.044, .005, abs(v7)) + .38 * smoothstep(.09, .01, vein7);
-  // A young sprig is light and yellow, an old one dark and green. All of them lie in shade close to the branch.
-  float young7 = fract(shoot7 * 71.); young7 *= young7;
-  diffuseColor.rgb *= mix(vec3(.58, .71, .64), vec3(1.58, 1.32, .78), mix(seed7, young7, .6)) * mix(vec3(.62, .84, .66), vec3(1.42, 1.32, 1.), young7) * (.32 + 1.16 * sprig.y);
-  diffuseColor.rgb *= stem7 ? .48 : .88 + .45 * rib7 + .36 * abs(v7);
-  diffuseColor.rgb *= .72 + .52 * noise(vWorld * 1.7);
+${LEAF_COLOR}  diffuseColor.rgb *= .72 + .52 * noise(vWorld * 1.7);
   bumpN = normalize(flatN + vec3(side7 * v7, .25, v7));
   if (!stem7 && vViewPosition.z < 9.) {
     // Up close a leaf folds along its rib, so one half is darker. Its edge has dried, and rust sits in spots.

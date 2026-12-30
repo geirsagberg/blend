@@ -111,8 +111,8 @@ export function startPreload() {
   if (started || typeof fetch !== "function" || typeof location === "undefined") return;
   started = true;
   const tables = PACKED
-    ? ["./models/hashes.json", "./models/visibility.bin", "./models/harbor-sand.bin", "./models/sea.bin"]
-    : ["./models/hashes.json", "./models/visibility.bin", "./models/harbor-sand.bin"];
+    ? ["./models/hashes.json", "./models/visibility.bin", "./models/impostors.bin", "./models/harbor-sand.bin", "./models/sea.bin"]
+    : ["./models/hashes.json", "./models/visibility.bin", "./models/impostors.bin", "./models/harbor-sand.bin"];
   for (const url of tables) fetched.set(url, fetch(url));
   if (!PACKED) {
     modelsAvailable = false;

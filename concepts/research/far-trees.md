@@ -2,6 +2,8 @@
 
 Research for report `2026-12-30-13-56-25` (First Deck, afternoon): “How do other games make far away trees look better?”
 
+**Built: option 4.** [What was built](#what-was-built) says how. The rest of this page is the research before it.
+
 **Recommendation: option 1, then tune option 2 by eye.** Give the far crowns shade: dark between and under them, light on top. A rough version already turns the hill from separate balls into a wood, with no new triangles or draws. Build new crown shapes (option 3) only if the round outlines still bother Geir after that.
 
 ## What is wrong in the view
@@ -69,6 +71,22 @@ Bake each hill tree from 8 × 8 or 12 × 12 directions on the upper half of a sp
 
 Hill shadows were left out of the ranking. They would redraw the woods into the shadow map, which already takes a fifth of a frame, and option 1 gives most of the look.
 
+## What was built
+
+Geir chose option 4, with probe N as the look to reach. Beyond the handover, the eight hill trees in `IMPOSTORS` ([`impostors.ts`](../../game/world/impostors.ts)) are cards that show pictures of the close models. That is the hill woods, and also the oaks, scrub, pine, cypress and blossom that stand among them, since round blobs beside the new woods stood out.
+
+- **Rings of pictures, not a half sphere.** Each tree has 48 pictures: 12 around it, from 4 heights between 30° below and 36° above. In a count over 269 lookouts, about 85% of the trees were seen level or from below, because the hills rise over the city. The usual octahedral layout would spend most of its pictures on views from above. Seen from steeper than 36°, a tree keeps the highest ring and looks a little stretched.
+- **One picture per pixel.** Epic's baker blends three pictures. Here a dot pattern picks one of the neighboring pictures for each pixel, so leaves stay sharp and don't show double. The stored depth moves the picture to where the leaves are, and gives each pixel its own depth, so crowns cut into slopes, houses and each other as real ones do.
+- **Lit in the game.** The pictures hold color, normal, depth and how open each spot is to the sky, without light. The weather, sun and haze work as on everything else. The openness is the shade of option 1. It fades in between 40 and 110 m, because the close trees have none.
+- **The handover** uses the pattern and the 27–44 m distance that dissolve the close trees, worked out per pixel, so each pixel shows one or the other. The cards go on to the farthest hill, so there is no second handover. Smaller copies of the pictures keep the same share of leaves (Castaño), so crowns don't thin out with distance.
+- **No sway.** The close trees stand still in the wind, so the cards do too.
+- **Memory.** All eight trees take 22.7 MB on the graphics card, against 43 MB estimated for one. The pictures have 9 cm per pixel, which is enough from 40 m, and each is cut to the size of its tree. Color and coverage are compressed (BC3), and the rest is stored at half the size. Every desktop browser we know of reads BC3. Phones may not, and there is no fallback.
+- **The bake** is `bun run impostors`, run by hand after a change to the close trees. A test fails when the pictures are out of date. It writes `models/impostors.bin`, an 8.6 MB download.
+
+**Where it falls short.** A picture has one normal for each 9–18 cm, where a close tree has a normal for every leaf. So between 45 and 100 m the crowns look clumpier than in probe N. With the sun in front of them they are up to a fifth darker on screen, and with the sun behind them up to a fifth brighter. Lighting each pixel for a spread of normals was tried and dropped: it helped in one of five places and hurt in three.
+
+The frame time is not measured. A Steam process kept the graphics card about half busy.
+
 ## Pictures
 
 On the MacBook, in `~/Movies/Blend/2026-12-30-far-trees-research/`:
@@ -77,6 +95,8 @@ On the MacBook, in `~/Movies/Blend/2026-12-30-far-trees-research/`:
 - `before/2.00.png`: the report's view
 - `probe-A/`, `probe-B/`, `probe-AB/`, `probe-N/`: the whole view for each probe, with close-ups in `crop-*.png`
 - `probe.py`: the throwaway edits behind the probes, run from the root of a clean checkout. It resets `game/` first.
+
+What was built is in `~/Movies/Blend/2026-12-30-far-trees/`. `views-*.jpg` shows four views in afternoon, dusk and storm, on `main`, with probe N and with impostors. `handover-*.mp4` moves toward a wood from about 50 m to under 20 m.
 
 ## Sources and gaps
 
@@ -89,8 +109,10 @@ On the MacBook, in `~/Movies/Blend/2026-12-30-far-trees-research/`:
 7. [Next-Generation SpeedTree Rendering](https://developer.nvidia.com/gpugems/gpugems3/part-i-geometry/chapter-4-next-generation-speedtree-rendering), GPU Gems 3
 8. [Better fog](https://iquilezles.org/articles/fog/), Inigo Quilez
 9. [A forest of octahedral impostors](https://discourse.threejs.org/t/a-forest-of-octahedral-impostors/85735), three.js forum
+10. [Godot Octahedral Impostors](https://github.com/wojtekpil/Godot-Octahedral-Impostors)
+11. [Computing Alpha Mipmaps](http://the-witness.net/news/2010/09/computing-alpha-mipmaps/), Ignacio Castaño
 
-Sources 2–9 were read through a page-reading helper that reported what each says.
+Sources 2–11 were read through a page-reading helper that reported what each says.
 
 - Not read: Ryan Brucks's [post on octahedral impostors](https://shaderbits.com/blog/octahedral-impostors), which came back empty, and the Witcher 3 landscape talk, where only the abstract was open.
 - No developer source was found on far trees in Breath of the Wild or Ghost of Tsushima.
