@@ -46,5 +46,6 @@ The step is done when the run succeeds, or when the push started none.
 - Move captures worth keeping from `/tmp` and scratch folders into `~/Movies/Blend/<date>-<subject>/`. Never overwrite a file there.
 - Remove the builder's worktree after looking for ignored files worth keeping, and keep its branch.
 - Tell Geir what was published, with links to the clips, and what you chose on your own.
+- When Geir changed direction, add an entry to `decisions.md` in the private `blend-interview` repo (`~/Projects/blend-interview` on the Mac mini), as its README says, and push it.
 
 Then start the next piece in a fresh lead thread with `t3_thread_launch`, asking it to lead, so each piece starts with a small context. It takes the reports over in step 1.
