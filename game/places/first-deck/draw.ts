@@ -1,9 +1,11 @@
 // The glass of the mirror court, and the light it sends down the well.
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { AIR } from "../../look/air";
+import { AIR, direction } from "../../look/air";
 import { THICK_LAYER, view } from "../../look/drift";
 import { paint, shared } from "../../look/paint";
+import { WEATHERS } from "../../look/weather";
+import { raycast } from "../../movement/solid";
 import type { Lamp } from "../../world/city";
 import { GROUND } from "../../world/level";
 import { boxGeometry, partsOf } from "../../world/models";
@@ -29,8 +31,14 @@ const [TOP, FOOT] = [CHANDELIER.y - 0.3, GROUND + 0.1];
 const WIDE = CHANDELIER.outer - 0.3;
 /** How much the beams lean away from the sun, as a share of how slanted its own light is, and at most. More would throw them against the shaft and the piers. */
 const LEAN = { share: 0.045, most: 0.07 };
-/** The sine of the height where the sun starts to reach down the well, and where all of it does. Under a lower sun the light would have to come in from the side. */
-const HIGH = [0.25, 0.38];
+/** What the sun of each weather gives the mirrors on the deck: the share of each one's glass that it reaches, past the houses, the steel and the other mirrors. */
+const sunlit = () => Object.values(WEATHERS).map(({ sun: { around, up } }) => {
+  const sun = direction(around, up), across = [-0.7, 0, 0.7];
+  // The rays start clear of the mirror's own frame.
+  const open = (glass: Mirror, i: number, j: number) => raycast(onGlass(glass, i, j).addScaledVector(sun, 1.2), sun, 400) === Infinity;
+  const shares = standing.map((glass) => glass.out.dot(sun) <= 0 ? 0 : across.flatMap((i) => across.filter((j) => open(glass, i, j))).length / across.length ** 2);
+  return { sun, shares, mean: shares.reduce((sum, share) => sum + share) / shares.length };
+});
 
 const VERTEX = /* glsl */ `
 uniform vec2 drift; out vec3 vAt; out float vDeep;
@@ -41,16 +49,16 @@ void main() {
 const BEAMS = /* glsl */ `
 precision highp float;
 in vec3 vAt; in float vDeep;
-uniform highp sampler2D uDepth; uniform sampler2D uData; uniform vec2 uPixel, drift; uniform vec3 uEye, beamLight;
+uniform highp sampler2D uDepth; uniform sampler2D uData; uniform vec2 uPixel, drift; uniform vec3 uEye, beamLight; uniform float shares[8];
 ${AIR}
 const float TOP = ${TOP.toFixed(1)}, FOOT = ${FOOT.toFixed(1)}, WIDE = ${WIDE.toFixed(1)};
 const vec2 WELL = vec2(${WELL.x.toFixed(1)}, ${WELL.z.toFixed(1)});
 /** A spot seen along the beams, where they all stand upright around the middle of the well. */
 vec3 upright(vec3 p) { return vec3(p.x - WELL.x - drift.x * (TOP - p.y), p.y, p.z - WELL.y - drift.y * (TOP - p.y)); }
-/** How much of the sun falls on an upright spot. Each pane throws one beam, and what misses the ring under the shaft stays behind. */
+/** How much of the sun falls on an upright spot. Each pane throws one beam, as strong as its mirror on the deck is lit, and what misses the ring under the shaft stays behind. */
 float beam(vec3 q) {
-  float r = length(q.xz), pane = atan(q.z, q.x) * 1.27324 + 8., off = abs(fract(pane) - .5);
-  float even = .55 + .45 * sin(floor(mod(pane, 8.)) * 2.4 + uTime * .11);
+  float r = length(q.xz), pane = mod(atan(q.z, q.x) * 1.27324 + 8., 8.), off = abs(fract(pane) - .5);
+  float even = shares[min(int(pane), 7)] * (.55 + .45 * sin(floor(pane) * 2.4 + uTime * .11));
   float lit = smoothstep(.36, .1, off) * smoothstep(2.4, 3.8, r) * smoothstep(WIDE, WIDE - 1.4, r) * even;
   float under = length(q.xz + drift * (TOP - ${RING.y.toFixed(1)}));
   return lit * mix(1., smoothstep(${RING.r.toFixed(2)}, ${(RING.r - 0.7).toFixed(2)}, under), step(q.y, ${RING.y.toFixed(1)}));
@@ -108,7 +116,8 @@ void main() {
 /** The light the mirrors send down the well, in the air and on what it meets. */
 function drawBeams() {
   const middle = new THREE.Vector3(WELL.x, DECK, WELL.z);
-  const own = { drift: { value: new THREE.Vector2() }, beamLight: { value: new THREE.Vector3() } };
+  const own = { drift: { value: new THREE.Vector2() }, beamLight: { value: new THREE.Vector3() }, shares: { value: Array<number>(8).fill(0) } };
+  const suns = sunlit();
   const shape = new THREE.CylinderGeometry(WIDE + 0.1, WIDE + 0.1, TOP - FOOT + 0.6, 24, 1).translate(WELL.x, (TOP + FOOT) / 2, WELL.z);
   const light = (fragmentShader: string, src: THREE.BlendingDstFactor | THREE.BlendingSrcFactor) => {
     const mesh = new THREE.Mesh(shape, new THREE.ShaderMaterial({
@@ -126,14 +135,16 @@ function drawBeams() {
   const square: Lamp = { at: new THREE.Vector3(WELL.x, GROUND + 7, WELL.z), reach: 31, color: new THREE.Vector3() };
   return { air, square, update(eye: THREE.Vector3) {
     const sun = shared.uSun.value, color = shared.uSunColor.value, power = Math.max(color.x, color.y, color.z);
-    const reaches = THREE.MathUtils.smoothstep(sun.y, HIGH[0], HIGH[1]);
-    air.visible = power * reaches > 0.01 && eye.distanceToSquared(middle) < 120 ** 2;
+    // Between two weathers the sun fades out before it moves, and the beams go with it.
+    air.visible = power > 0 && eye.distanceToSquared(middle) < 120 ** 2;
     if (!air.visible) return void square.color.setScalar(0);
+    const { shares, mean } = suns.reduce((best, each) => (each.sun.dot(sun) > best.sun.dot(sun) ? each : best));
+    own.shares.value = shares;
     const flat = Math.hypot(sun.x, sun.z), lean = Math.min(LEAN.most, (LEAN.share * flat) / sun.y);
     own.drift.value.set(-sun.x, -sun.z).multiplyScalar(lean / flat);
     // Eyes get used to a strong sun, so a pale one behind the clouds is not as much weaker as it is dimmer.
-    own.beamLight.value.copy(color).multiplyScalar((0.028 * reaches) / Math.sqrt(power));
-    square.color.copy(own.beamLight.value).multiplyScalar(40);
+    own.beamLight.value.copy(color).multiplyScalar(0.028 / Math.sqrt(power));
+    square.color.copy(own.beamLight.value).multiplyScalar(40 * mean);
   } };
 }
 
