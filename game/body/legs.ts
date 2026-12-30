@@ -130,6 +130,8 @@ export class Body {
   /** The pelvis turns partway into a side step and lags the feet in a standing turn. */
   private twist = 0;
   private aloft = 0;
+  /** How far the hips stay over the feet when Pim looks down, from 0 standing to 1 at a run. */
+  private under = 0;
 
   constructor(private rig: Rig, private lastYaw = 0) {}
 
@@ -199,10 +201,14 @@ export class Body {
     spine.normalize();
     const drop = this.drop + (mode === "vault" ? 0.082 * over : 0);
     // Looking down bends the neck, which carries the eyes ahead of the chest. The collar stays behind the eyes when Pim leans.
-    const chestAt = eye.position.clone().addScaledVector(forward, -lerp(0.1, 0.24, down)).addScaledVector(UP, SHOULDER - EYE - drop).addScaledVector(v3(spine.x, 0, spine.z), -0.13);
+    const back = 0.14 * down;
+    const chestAt = eye.position.clone().addScaledVector(forward, -0.1 - back).addScaledVector(UP, SHOULDER - EYE - drop).addScaledVector(v3(spine.x, 0, spine.z), -0.13);
     if (ladder) chestAt.lerp(feet.clone().addScaledVector(forward, 0.09 + ladder.lean * (SHOULDER - 1.85 * tuck)).addScaledVector(UP, SHOULDER - drop - tuck), stance);
     const sway = mode === "run" ? Math.sin(p.stride * Math.PI) * effort : 0;
-    const hips = chestAt.clone().addScaledVector(spine, HIP - SHOULDER);
+    // At a run only the chest makes room, and the hips lean along with it, so that the legs can swing behind them.
+    // Slower, they hang under the chest, which leaves the shoes in view.
+    this.under += (effort - this.under) * (1 - Math.exp(-dt * 5));
+    const hips = chestAt.clone().addScaledVector(spine, HIP - SHOULDER).addScaledVector(forward, back * this.under).addScaledVector(this.lean, 0.33);
     // Lifted thighs roll the pelvis back under Pim.
     const lifted = this.legs.reduce((sum, { foot }) => sum + clamp(foot.y - 0.1, 0, 0.6) * clamp(foot.z + 0.3, 0, 0.7), 0);
     const upright = (tilt: number, twist: number) => {

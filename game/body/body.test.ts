@@ -109,6 +109,34 @@ describe("running", () => {
     }
   });
 
+  test.each([[6, 0], [8, 0], [10.5, 0], [6, -1.5], [8, -1.5], [10.5, -1.5]])("straight ahead a shoe holds its spot from landing to push-off at %d m/s with the view at %d", (pace, pitch) => {
+    const { root, body, p, head, eye } = bodyRig();
+    p.grounded = true;
+    p.pitch = pitch;
+    p.velocity.set(0, 0, -pace);
+    let land: THREE.Vector3 | null = null;
+    let held = 0;
+    for (let i = 0; i < 4 / STEP; i++) {
+      p.stride += pace * STEP / (1.05 + pace * 0.145);
+      p.position.addScaledVector(p.velocity, STEP);
+      head.step(p, STEP);
+      eye.position.copy(head.position);
+      eye.rotation.set(pitch, 0, head.roll);
+      eye.updateMatrixWorld();
+      body.update(p, head, eye, STEP);
+      if (i < 2 / STEP) continue;
+      if (!gait((p.stride % 2) / 2, pace).down) {
+        land = null;
+        continue;
+      }
+      const toe = eye.localToWorld(root.getObjectByName("toe_r")!.position.clone());
+      land ??= toe;
+      expect(toe.distanceTo(land)).toBeLessThan(0.001);
+      held++;
+    }
+    expect(held).toBeGreaterThan(20);
+  });
+
   test("quick changes of direction keep the knees and shoes apart without snapping the hips", () => {
     const { root, body, p, head, eye } = bodyRig();
     p.position.set(3, 38, -84);
@@ -189,6 +217,61 @@ async function playerModel() {
     textures.mockRestore();
   }
 }
+
+describe("a run seen from above", () => {
+  /** Runs straight ahead at a steady speed, and gives the joints in the world, a meter being a meter for the arms too, for every step of the last second. */
+  async function running(pace: number, pitch: number) {
+    const model = await playerModel();
+    const [eye, armsEye, head] = [new THREE.PerspectiveCamera(), new THREE.PerspectiveCamera(), new Head()];
+    // High above the city, where the hands find no obstacle to reach for.
+    const p = createPlayer(v3(0, 900, 0));
+    p.grounded = true;
+    p.pitch = pitch;
+    p.velocity.set(0, 0, -pace);
+    model.reset(p);
+    const joints = (root: THREE.Object3D, ...names: string[]) => names.map((name) => eye.localToWorld(root.getObjectByName(name)!.getWorldPosition(v3(0, 0, 0))));
+    return Array.from({ length: 3 / STEP }, () => {
+      p.stride += (pace * STEP) / (1.05 + pace * 0.145);
+      p.position.addScaledVector(p.velocity, STEP);
+      head.step(p, STEP);
+      eye.position.copy(head.position);
+      eye.rotation.set(pitch, 0, head.roll, "YXZ");
+      eye.updateMatrixWorld();
+      model.update(p, head, [], eye, armsEye, STEP, null);
+      const [hips] = joints(model.body, "hips");
+      return {
+        hips: hips.sub(p.position),
+        legs: ["r", "l"].map((side) => joints(model.body, `thigh_${side}`, `shin_${side}`)),
+        arms: model.arms.children.map((arm) => joints(arm, "upper", "forearm", "hand")),
+      };
+    }).slice(2 / STEP);
+  }
+
+  test.each([-0.87, -1.1, -1.48])("the hips stay over the feet and each thigh swings behind them, looking down by %d", async (pitch) => {
+    const [ahead, down] = [await running(10.5, 0), await running(10.5, pitch)];
+    down.forEach(({ hips }, i) => expect(hips.distanceTo(ahead[i].hips)).toBeLessThan(0.01));
+    for (const side of [0, 1]) {
+      const swing = down.map(({ legs }) => {
+        const [hip, knee] = legs[side];
+        return THREE.MathUtils.radToDeg(Math.atan2(hip.z - knee.z, hip.y - knee.y));
+      });
+      expect(Math.min(...swing)).toBeWithin(-42, -30);
+      expect(Math.max(...swing)).toBeWithin(55, 75);
+    }
+  });
+
+  test.each([-0.87, -1.1, -1.48])("each fist reaches 12 to 21 cm ahead of its shoulder on a bent elbow, looking down by %d", async (pitch) => {
+    const down = await running(10.5, pitch);
+    for (const side of [0, 1]) {
+      expect(Math.max(...down.map(({ arms }) => arms[side][0].z - arms[side][2].z))).toBeWithin(0.12, 0.21);
+      for (const { arms } of down) {
+        const [shoulder, elbow, wrist] = arms[side];
+        expect(wrist.distanceTo(shoulder)).toBeLessThan(0.55);
+        expect(elbow.clone().sub(shoulder).angleTo(wrist.clone().sub(elbow))).toBeGreaterThan(0.6);
+      }
+    }
+  });
+});
 
 /** How far the hand and wrist reach into Pom's hood and face, in meters. Below zero they are clear. */
 function insidePom(arms: THREE.Object3D) {
