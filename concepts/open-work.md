@@ -6,7 +6,7 @@ What is in progress and what comes next. Check Git and the running threads befor
 
 - **Raise the game towards its concept art**, one view at a time. Geir chooses the view. [Paint a reference](art-generation.md#painting-a-reference-from-the-game) over its gray capture, and Geir approves or adjusts it before a builder builds towards it. The First Deck's theater and Wash Steps' hall are done. Turned down: the weir from the pier, whose builder added a pier with bollards and white foam (`t3/the-weir-from-the-pier-towards-its`), and the thinned steam below the leap (`t3/the-drop-below-the-leap-towards-its`, of which only the wing curtain and the sandbag are in).
 - **Turning mirrors**, prioritized item 3: Geir chose whole mirrors that follow the sun exactly, with the weather moved into the fixed step so their solids turn and replays stay exact. Turning panes in fixed frames were turned down, since their glass nearly disappears from the deck. A Neon performance pass follows if the timing needs it.
-- **The cable way, the solar sails and the blank wall**, prioritized items 4–6: one builder each.
+- **The cable way and the solar sails**, prioritized items 4–5: one builder each.
 
 ## Noticed in the game
 
@@ -19,7 +19,6 @@ Prioritized:
 3. **Turn First Deck's mirrors towards the sun** (Geir, 30 December 2026). Asked about the beams, where the mirrors stand still set for the afternoon: "can we make them turn towards the light?"
 4. **Cables stick out of the orchards' cable way, and the orange crate should take a swing** (report `2026-12-30-12-30-20`, harvest). Geir: "cables stick out. Also, it should be possible to swing on the orange crate". The two cables run past the green A-frame's pulleys into the sky, and a crate of oranges hangs from a carriage on them. Prioritized by Geir, 30 December 2026.
 5. **The solar sails should be grabbable in general** (report `2026-12-30-12-32-51`, harvest). The picture looks up at a big orange fan-shaped sail on its mast above a concrete arch house. Prioritized by Geir, 30 December 2026.
-6. **A blank brick wall on Market Street** (report `2026-12-30-12-34-15`, storm). Geir: "this wall is very blank. Maybe some large poster? Also open for other ideas". A tall windowless brick end wall stands between concrete piers under the railway. Prioritized by Geir, 30 December 2026.
 
 Not prioritized:
 
@@ -62,6 +61,7 @@ Merged changes that may cost frame time or changed the scenery, for the thread t
 - The wider arches (merge `d684c40`): fewer piers and no lower arches under the First Deck, the Lift Court and the four decks in `decks.ts`, with new models for the hangers, ties and workshop bays. Neither baked nor timed.
 - The fan's glow in fog and on the water (merge `592c97c`): the mist behind the blades gets the city's haze per pixel, and the sea's glow has a little more arithmetic. Shaders only, no bake needed.
 - The sunbeams down First Deck's light well (merge `d1ac698`): beams drawn as volumes in the half-size steam picture, up to 20 samples a pixel, now in every weather with sun, and a light on the square that reaches 31 m. Tracing the mirrors adds about 65 ms to loading. No bake needed.
+- The ghost sign on Market Street (merge `c37cb38`): one plane, a shader variant and a 406 kB texture. Time the report view, and watch it for flicker in motion and from far away. No bake needed.
 - One ladder of nine kept on the orchards' piers, with a landing and a drain hopper (merge `dde1cb8`): the scenery changed, so it needs a bake. Less was added than removed.
 - The swimmers in the baths (merge `5c1177e`): three skinned people, up to six extra animated draws of about 16,000 triangles within 14 m, light bending worked out per vertex, and longer pose tables for everyone. Time the report view under the pool and the deck by the boilerman. No bake needed.
 - The shaft foot on Market Street and the damp patches (merge `06ed34e`): the daylight sheet is about 2% longer, and the wall shader turns its damp noise. Shaders only, no bake needed.
@@ -73,6 +73,7 @@ Choices the lead made without Geir: one line each, with the reason and the commi
 - The wider arches' hanger tops are built as pinned plates, not the flared gussets in `hanging-workshops`, which read like a column head (`d35201d`).
 - The fan's glow on the water reaches less far than before, so from the pier most of the glints near the viewer are gone (`1f50df3`).
 - The damp patches turned on every brick, stone and concrete wall in the city, not only the pier, since they share one shader (`0512e01`).
+- The blank wall got a faded painted sign for the baths, though Market Street's notes said to leave out signs, since Geir asked for a poster (`88dd5b5`).
 - The swimmers: two swim lengths, one breaststroke and one freestyle, and the third rests at the end holding the edge. They wear the steam side's swimwear, since the baths stand in the lower city. Capped at 150 Leonardo and 350 Tripo credits (brief of 30 December 2026). Tripo's strokes were unusable, so they are posed in `models/swim.py`. The swimmers' paintings are kept in `concepts/places/baths/swimmers/` (`ee8b5f6`).
 - First Deck's beams follow how much of each mirror the sun lights, in every weather, so harvest and clear lose the beams of shaded mirrors. The mirrors stand still in the game, set for the afternoon (`11bdd7c`).
 - The Lift Court has nine anchor plates on its inland face, one per rib, where `lifts-arches` paints six (`11bedd4`).
