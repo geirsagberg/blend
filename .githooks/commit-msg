@@ -31,6 +31,7 @@ const lines = text.split("\n");
 const at = lines.findIndex((line) => /^Model:/.test(line));
 const number = at >= 0 ? lines[at].match(/effort (\d+)/)?.[1] : undefined;
 const label = `Model: ${[name(selection.model), level, number && `effort ${number}`].filter(Boolean).join(", ")}`;
+if (!number && selection.model.startsWith("claude-")) console.error("commit-msg: Claude models see their effort number in a reasoning_effort tag. Amend the message to end with `Model: effort N`.");
 if (at >= 0) lines[at] = label;
 else {
   while (lines.length && lines.at(-1) === "") lines.pop();
