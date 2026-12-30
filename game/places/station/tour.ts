@@ -26,8 +26,22 @@ const LEGS: Leg[] = [
   { look: look(4, 11, 40), run: false, until: () => false },
 ];
 
+const play = (legs: Leg[]) => () => follow(legs, Math.atan2(at(0, 0, 0).x - at(0, 0, 1).x, at(0, 0, 0).z - at(0, 0, 1).z), 0.12);
+
 export const station: Tour = {
   start: look(-5.2, 0.95, -32),
   length: 40,
-  createBot: () => follow(LEGS, Math.atan2(at(0, 0, 0).x - at(0, 0, 1).x, at(0, 0, 0).z - at(0, 0, 1).z), 0.12),
+  createBot: play(LEGS),
+};
+
+/** Out of the station on the roof of the train, and on over the city, with a slow look around. */
+export const stationRide: Tour = {
+  start: station.start, length: 52,
+  createBot: play([
+    ...LEGS.slice(0, -1),
+    { ...LEGS.at(-1)!, until: (p) => p.time > 36.6 },
+    { look: [0, 6, -330], run: false, until: (p) => p.time > 41 },
+    { look: [-30, 30, -120], run: false, until: (p) => p.time > 46 },
+    { look: [0, 44, -60], run: false, until: () => false },
+  ]),
 };

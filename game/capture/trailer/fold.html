@@ -1,0 +1,146 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>The fold, drawn</title>
+<style>body { margin: 0; background: #000 } canvas { display: block }</style>
+<canvas></canvas>
+<script>
+  // Draws one swing from the side as flat shapes. The path is the one Pim takes in the tour `orchard-fold`.
+  // `path` holds { t, u, v, hand, line } for each step: meters along the way and up, and the line from the hand to the hook.
+  const canvas = document.querySelector("canvas"), pen = canvas.getContext("2d");
+  const INK = "#1d1a2b", FAR = "#d98f73", MID = "#a85f5b", SKY = ["#f6c79b", "#f0a582"], SUN = "#fff0d2", LINE = "#d5331f", PIER = "#6b3f4c";
+  const mix = (a, b, t) => a + (b - a) * t, clamp = (x) => Math.max(0, Math.min(1, x)), smooth = (x) => ((x = clamp(x)), x * x * (3 - 2 * x));
+  let path, length, clock;
+  window.setup = (width, height, steps, seconds) => {
+    Object.assign(canvas, { width, height });
+    [path, length] = [steps, seconds];
+    // The drawing takes its time around the fold, and keeps the pace of the game at both ends.
+    const slow = (t) => 1 + 2.4 * Math.exp(-(((t - path.fold) / 0.42) ** 2));
+    clock = [0];
+    const { from, to } = path;
+    for (let i = 1; i <= 600; i++) clock.push(clock[i - 1] + slow(from + ((to - from) * i) / 600));
+  };
+  const played = (seconds) => {
+    const goal = clamp(seconds / length) * clock[600];
+    const i = Math.max(1, clock.findIndex((c) => c >= goal));
+    return path.from + ((path.to - path.from) * (i - 1 + (goal - clock[i - 1]) / (clock[i] - clock[i - 1]))) / 600;
+  };
+  const at = (t) => {
+    const i = Math.max(1, path.steps.findIndex((s) => s.t >= t)), a = path.steps[i - 1], b = path.steps[i], k = (t - a.t) / (b.t - a.t);
+    return { ...b, u: mix(a.u, b.u, k), v: mix(a.v, b.v, k), hand: [mix(a.hand[0], b.hand[0], k), mix(a.hand[1], b.hand[1], k)] };
+  };
+  const shape = (color, points) => {
+    pen.fillStyle = color;
+    pen.beginPath();
+    points.forEach(([x, y]) => pen.lineTo(x, y));
+    pen.fill();
+  };
+  const stroke = (color, width, points) => {
+    Object.assign(pen, { strokeStyle: color, lineWidth: width, lineCap: "round", lineJoin: "round" });
+    pen.beginPath();
+    points.forEach(([x, y]) => pen.lineTo(x, y));
+    pen.stroke();
+  };
+  /** A solar sail: a fan of ribs with scalloped edges on a mast. */
+  function sail(color, x, y, r, foot, tilt = 0) {
+    stroke(color, r * 0.035, [[x, y], [x, foot]]);
+    pen.save();
+    pen.translate(x, y);
+    pen.rotate(tilt);
+    pen.fillStyle = color;
+    pen.beginPath();
+    pen.moveTo(0, 0);
+    for (let i = 0; i <= 9; i++) {
+      const a = Math.PI + (i / 9) * Math.PI;
+      if (!i) pen.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+      else pen.quadraticCurveTo(Math.cos(a - Math.PI / 18) * r * 1.1, Math.sin(a - Math.PI / 18) * r * 1.1, Math.cos(a) * r, Math.sin(a) * r);
+    }
+    pen.fill();
+    pen.restore();
+  }
+  function tree(color, x, foot, size) {
+    stroke(color, size * 0.1, [[x, foot], [x, foot - size * 0.6]]);
+    pen.fillStyle = color;
+    for (const [dx, dy, r] of [[0, 0.85, 0.34], [-0.26, 0.68, 0.26], [0.27, 0.7, 0.27]]) {
+      pen.beginPath();
+      pen.arc(x + dx * size, foot - dy * size, r * size, 0, 7);
+      pen.fill();
+    }
+  }
+  window.draw = (seconds) => {
+    const { width: W, height: H } = canvas, t = played(seconds), now = at(t), M = H / 32;
+    // The eye drifts along with Pim. The hook stays in the picture.
+    const part = smooth((t - path.from) / (path.to - path.from));
+    const eye = [mix(-3, 9, part), 36.5];
+    const X = (u, depth = 1) => W / 2 + (u - eye[0] * depth) * M, Y = (v) => H / 2 - (v - eye[1]) * M;
+    const sky = pen.createLinearGradient(0, 0, 0, H);
+    SKY.forEach((color, i) => sky.addColorStop(i, color));
+    pen.fillStyle = sky;
+    pen.fillRect(0, 0, W, H);
+    pen.fillStyle = SUN;
+    pen.beginPath();
+    pen.arc(X(19, 0.08), Y(38), 6.4 * M, 0, 7);
+    pen.fill();
+    // Far decks on their piers, and the steam they stand in.
+    for (const [u, w, top, color, depth] of [[-30, 13, 32, FAR, 0.25], [-9, 9, 35, FAR, 0.25], [9, 12, 30.5, FAR, 0.25], [30, 11, 34, FAR, 0.25], [-22, 10, 27, MID, 0.5], [12, 13, 25.5, MID, 0.5], [37, 12, 28, MID, 0.5]]) {
+      const [x, y] = [X(u, depth), Y(top)];
+      shape(color, [[x, y], [x + w * M, y], [x + w * M, y + 1.6 * M], [x, y + 1.6 * M]]);
+      for (let i = 0; i < 4; i++) shape(color, [[x + (i / 3) * (w - 1) * M, y], [x + ((i / 3) * (w - 1) + 1) * M, y], [x + ((i / 3) * (w - 1) + 1) * M, H], [x + (i / 3) * (w - 1) * M, H]]);
+      sail(color, x + w * 0.5 * M, y - 3.4 * M, w * 0.34 * M, y);
+    }
+    const steam = pen.createLinearGradient(0, Y(27), 0, H);
+    steam.addColorStop(0, "#f8d5b400");
+    steam.addColorStop(1, "#f8d9bcee");
+    pen.fillStyle = steam;
+    pen.fillRect(0, 0, W, H);
+
+    // The ledge Pim runs off, and the deck whose edge folds the line.
+    const { ledge, edge, sole, hook } = path;
+    const slab = (from, to, top, bottom) => shape(INK, [[X(from), Y(top)], [X(to), Y(top)], [X(to), Y(bottom)], [X(from), Y(bottom)]]);
+    slab(-60, ledge[0], ledge[1], ledge[1] - 3);
+    for (const u of [-58, -45, ledge[0] - 6]) slab(u, u + 2, ledge[1], -10);
+    for (const [u, size] of [[-21.5, 3.4], [-26, 4.2], [-31, 3.6]]) tree(INK, X(u), Y(ledge[1]), size * M);
+    for (const u of [6, 17]) shape(PIER, [[X(u), Y(sole)], [X(u + 2.2), Y(sole)], [X(u + 2.2), H], [X(u), H]]);
+    slab(edge[0], 23.5, edge[1], sole);
+    sail(INK, X(hook[0]), Y(hook[1]), 6 * M, Y(edge[1]), 0.12);
+    for (const [u, size] of [[16, 3.8], [20.5, 3.3]]) tree(INK, X(u), Y(edge[1]), size * M);
+
+    // The way Pim has come.
+    const trail = path.steps.filter((s) => s.t <= t && s.t > t - 1.3);
+    trail.forEach((s, i) => {
+      if (!i) return;
+      pen.globalAlpha = 0.75 * (1 - (t - s.t) / 1.3) ** 1.5;
+      stroke(SUN, 0.16 * M, [[X(trail[i - 1].u), Y(trail[i - 1].v + 1)], [X(s.u), Y(s.v + 1)]]);
+    });
+    pen.globalAlpha = 1;
+
+    // The line flies out, holds, and snaps back in.
+    const hand = [X(now.hand[0]), Y(now.hand[1])];
+    if (now.line) stroke(LINE, 0.26 * M, [hand, ...now.line.map(([u, v]) => [X(u), Y(v)])]);
+    const back = (t - path.off) / 0.22;
+    if (back > 0 && back < 1) stroke(LINE, 0.26 * M, [hand, [mix(X(edge[0]), hand[0], back), mix(Y(sole), hand[1], back)]]);
+
+    // Pim: a head, a body and four limbs that trail behind the way they move.
+    const later = at(Math.min(path.to, t + 0.02)), sooner = at(Math.max(path.from, t - 0.02));
+    const way = Math.atan2(-(later.v - sooner.v), later.u - sooner.u);
+    const running = t < path.leap, held = !!now.line;
+    const S = M * 1.9, hip = [X(now.u), Y(now.v + 0.95)];
+    const up = held ? Math.atan2(hand[1] - hip[1], hand[0] - hip[0]) : running ? -1.3 : mix(-1.2, way, 0.55);
+    const chest = [hip[0] + Math.cos(up) * 0.52 * S, hip[1] + Math.sin(up) * 0.52 * S];
+    const limb = (from, a, b, long, wide) => {
+      const joint = [from[0] + Math.cos(a) * long * S, from[1] + Math.sin(a) * long * S];
+      stroke(INK, wide * S, [from, joint, [joint[0] + Math.cos(b) * long * S, joint[1] + Math.sin(b) * long * S]]);
+    };
+    const stride = Math.sin(t * 17), down = Math.PI / 2;
+    const trailing = held ? mix(up + Math.PI, way + Math.PI, 0.35) : way + Math.PI;
+    const legs = running ? [[down - 0.9 * stride, down - 0.9 * stride + 0.7], [down + 0.9 * stride, down + 0.9 * stride + 0.7]] : held ? [[trailing - 0.25, trailing + 0.3], [trailing + 0.25, trailing + 0.95]] : [[trailing - 0.7, trailing + 0.1], [trailing + 0.15, trailing + 0.75]];
+    for (const [a, b] of legs) limb(hip, a, b, 0.4, 0.17);
+    stroke(INK, 0.3 * S, [hip, chest]);
+    if (held) stroke(INK, 0.13 * S, [chest, hand]);
+    else limb(chest, running ? down + 0.9 * stride : way - 0.5, running ? 0.3 + 0.5 * stride : way - 0.2, 0.3, 0.13);
+    limb(chest, running ? down - 0.9 * stride : trailing + (held ? 0.9 : 0.5), running ? 0.3 - 0.5 * stride : trailing + (held ? 0.5 : 0.8), 0.3, 0.13);
+    pen.fillStyle = INK;
+    pen.beginPath();
+    pen.arc(chest[0] + Math.cos(up + (held ? 0.55 : 0.1)) * 0.36 * S, chest[1] + Math.sin(up + (held ? 0.55 : 0.1)) * 0.36 * S, 0.19 * S, 0, 7);
+    pen.fill();
+  };
+</script>

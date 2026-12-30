@@ -3,7 +3,7 @@ import { createGame } from "../game";
 import { createBot as createRouteBot } from "../movement/bot";
 import { gray } from "../look/paint";
 import { WEATHERS, type WeatherName, rainIn, seaIn, weatherFrom } from "../look/weather";
-import { hover } from "../free-float";
+import { hover, lift } from "../free-float";
 import { forecast } from "../movement/forecast";
 import { type Input, type Player, createPlayer, step } from "../movement/player";
 import { soundtrack } from "../sound/sound";
@@ -74,6 +74,10 @@ async function start() {
       encoder.configure({ codec: "avc1.640034", width, height, framerate: FPS, bitrate: width * height * 22, avc: { format: "annexb" } });
       for (let i = 0; i < to * FPS; i++) {
         const t = i / FPS;
+        if (game.floating && t >= (flight?.lands ?? Infinity)) {
+          game.float(false);
+          game.resize(width, height);
+        }
         // What comes before the clip is played, but only its last moments are drawn.
         game.frame(1 / FPS, bot, t > from - 1.7);
         if (t < from) continue;
@@ -172,9 +176,14 @@ async function start() {
     async sound(begin: number, end: number) {
       const player = createPlayer(from, weatherFrom(location.search));
       const bot = createBot();
+      let floating = !!flight;
       const wav = await soundtrack(begin, end, (update, until) => {
         while (player.time < until) {
-          (flight ? hover : step)(player, bot(player));
+          if (floating && player.time >= (flight?.lands ?? Infinity)) {
+            floating = false;
+            lift(player);
+          }
+          (floating ? hover : step)(player, bot(player));
           const weather = forecast(player.sky);
           update(player, player.events, player.time, rainIn(weather), seaIn(weather));
         }
