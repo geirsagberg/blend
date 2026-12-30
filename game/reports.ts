@@ -11,7 +11,7 @@ const CODE = { branch: git("branch", "--show-current"), commit: git("rev-parse",
 /** The main checkout's `.env.local` holds the address, since a worktree has none. */
 const WEBHOOK = (await Bun.file(join(MAIN, ".env.local")).text().catch(() => "")).match(/^REPORT_WEBHOOK=(.*)$/m)?.[1].trim();
 /** What lies here waits for an agent, who moves it to `seen` on picking it up. */
-const FOLDER = join(MAIN, "reports");
+export const FOLDER = join(MAIN, "reports");
 /** What lies here waits for the player to send it. */
 const BATCH = join(FOLDER, "batch");
 /** Whether an agent has been told of what waits. One message covers every report until the agent picks them up. */
