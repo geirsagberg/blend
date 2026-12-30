@@ -311,27 +311,47 @@ export function layOutHills({ build, trim, put, solid }: Tools, landAt: (x: numb
     for (const shrub of shrubs) if (spots.every((spot) => Math.hypot(spot.x - shrub.x, spot.z - shrub.z) > 0.8 + 2.6 * shrub.scale!)) put("hill-scrub", shrub);
   }
 
-  // Where the hill meets the city it is held back by a wall, with planting on top.
-  for (const side of [-1, 1]) for (let z = 160; z > QUAY + 14; ) {
-    const long = 12 + Math.floor(roll() * 4) * 7;
-    const top = GROUND + 4 + roll() * 2.6;
-    if (roll() < 0.8) for (let k = 0; k < long; k += 7) {
-      const at = z - k - 3.5;
-      if (!wild(side * 118, at, 5)) continue;
-      const box = (x: number, wide: number, y: number, high: number): Box => ({ center: new Vector3(side * x, y - high / 2, at), half: new Vector3(wide / 2, high / 2, 3.5), turn: new Quaternion(), surface: "wall" });
-      build("ashlar", box(118.4, 8.4, top, 9));
-      trim("limestone", box(114.4, 0.7, top + 0.3, 0.32));
-      // The hill has slid out over the stones behind the coping and taken root there.
-      trim("hillside", { ...box(118.62, 7.7, top + 0.12, 0.2), half: new Vector3(3.85, 0.1, 3.46) });
-      // It stands on a footing course, and water from the hill runs off in a gutter along it.
-      trim("ashlar", box(114.3, 0.7, GROUND + 0.46, 0.6));
-      trim("kerb", box(113.82, 0.3, GROUND + 0.075, 0.2), box(113.32, 0.18, GROUND + 0.13, 0.25));
-      trim("setts_dark", box(113.54, 0.28, GROUND + 0.05, 0.1));
-      for (let i = 0; i < 2; i++) put("hill-scrub", { x: side * (115.6 + roll() * 3), y: top - 0.4, z: at + (i - 0.5) * 3.4, turn: roll() * 6, scale: 0.36 + roll() * 0.34 });
-      if (roll() < 0.35) put("hill-oak-0", { x: side * 119, y: top - 0.3, z: at, turn: roll() * 6, scale: 0.55 + roll() * 0.3 });
-      taken.push([side * 118, at, 3]);
+  // Where the hill meets the city it is held back by a wall of one height, with planting on top.
+  const top = GROUND + 5.2;
+  for (const side of [-1, 1]) {
+    /** Where the wall runs, from one end to the other down the valley. */
+    const runs: { from: number; to: number }[] = [];
+    for (let z = 160; z > QUAY + 14; ) {
+      const long = 12 + Math.floor(roll() * 4) * 7;
+      // An unused draw. Without it, everything planted from here on would move.
+      roll();
+      if (roll() < 0.8) for (let k = 0; k < long; k += 7) {
+        const at = z - k - 3.5;
+        if (!wild(side * 118, at, 5)) continue;
+        const last = runs.at(-1);
+        if (last && at + 3.5 >= last.to) last.to = at - 3.5;
+        else runs.push({ from: at + 3.5, to: at - 3.5 });
+        for (let i = 0; i < 2; i++) put("hill-scrub", { x: side * (115.6 + roll() * 3), y: top - 0.4, z: at + (i - 0.5) * 3.4, turn: roll() * 6, scale: 0.36 + roll() * 0.34 });
+        if (roll() < 0.35) put("hill-oak-0", { x: side * 119, y: top - 0.3, z: at, turn: roll() * 6, scale: 0.55 + roll() * 0.3 });
+        taken.push([side * 118, at, 3]);
+      }
+      z -= long;
     }
-    z -= long;
+    for (const { from, to } of runs) {
+      // The blocks of a run meet without a gap or an overlap.
+      const count = Math.round((from - to) / 7);
+      const long = (from - to) / count;
+      for (let i = 0; i < count; i++) {
+        const box = (x: number, wide: number, y: number, high: number): Box => ({ center: new Vector3(side * x, y - high / 2, from - (i + 0.5) * long), half: new Vector3(wide / 2, high / 2, long / 2), turn: new Quaternion(), surface: "wall" });
+        build("ashlar", box(118.4, 8.4, top, 9));
+        trim("limestone", box(114.4, 0.7, top + 0.3, 0.32));
+        // The hill has slid out over the stones behind the coping and taken root there. The grass stops just short of the ends of a run.
+        const grass = box(118.62, 7.7, top + 0.12, 0.2);
+        const [start, end] = [i ? 0 : 0.04, i < count - 1 ? 0 : 0.04];
+        grass.center.z += (end - start) / 2;
+        grass.half.z -= (start + end) / 2;
+        trim("hillside", grass);
+        // It stands on a footing course, and water from the hill runs off in a gutter along it.
+        trim("ashlar", box(114.3, 0.7, GROUND + 0.46, 0.6));
+        trim("kerb", box(113.82, 0.3, GROUND + 0.075, 0.2), box(113.32, 0.18, GROUND + 0.13, 0.25));
+        trim("setts_dark", box(113.54, 0.28, GROUND + 0.05, 0.1));
+      }
+    }
   }
 
   // Woods fill the gullies and stand along the crest. Scrub clings to the rock, and here and there a single tree stands over the rest.
