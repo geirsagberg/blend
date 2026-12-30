@@ -7,6 +7,7 @@ What is in progress and what comes next. Check Git and the running threads befor
 - **Raise the game towards its concept art**, one view at a time. Geir chooses the view. [Paint a reference](art-generation.md#painting-a-reference-from-the-game) over its gray capture, and Geir approves or adjusts it before a builder builds towards it. The First Deck's theater and Wash Steps' hall are done. Turned down: the weir from the pier, whose builder added a pier with bollards and white foam (`t3/the-weir-from-the-pier-towards-its`), and the thinned steam below the leap (`t3/the-drop-below-the-leap-towards-its`, of which only the wing curtain and the sandbag are in).
 - **Turning mirrors**, prioritized item 3: Geir chose whole mirrors that follow the sun exactly, with the weather moved into the fixed step so their solids turn and replays stay exact. Turning panes in fixed frames were turned down, since their glass nearly disappears from the deck. A Neon performance pass follows if the timing needs it.
 - **The cable way**, prioritized item 4: fix round for `holdRope` pulling Pim through the landing rail.
+- **The fan's glow on the water**, prioritized item 5: one builder, for both the repetition and the reach.
 
 ## Noticed in the game
 
@@ -18,6 +19,7 @@ Prioritized:
 2. **Paint a second reference for the Lift Court, from inside it** (Geir, 30 December 2026). The view captured there had Pim's arms in it, so capture it again without them.
 3. **Turn First Deck's mirrors towards the sun** (Geir, 30 December 2026). Asked about the beams, where the mirrors stand still set for the afternoon: "can we make them turn towards the light?"
 4. **Cables stick out of the orchards' cable way, and the orange crate should take a swing** (report `2026-12-30-12-30-20`, harvest). Geir: "cables stick out. Also, it should be possible to swing on the orange crate". The two cables run past the green A-frame's pulleys into the sky, and a crate of oranges hangs from a carriage on them. Prioritized by Geir, 30 December 2026.
+5. **The fan's glow on the water repeats in a pattern from low angles** (report `2026-12-30-13-13-41`, ebb, harbor). Geir: "Is it feasible to remove the repetitiveness of the reflection from low angles?" Seen from the beach beside the fan, its gold on the water breaks into the same small shapes over and over. Geir also notes the glow reaches too far to the right when seen from the right (30 December 2026). Prioritized by Geir, 30 December 2026.
 
 Not prioritized:
 
@@ -25,7 +27,6 @@ Not prioritized:
 - **A window's inside picture shows past the edge of its building** (report `2026-12-30-12-38-12`, ebb). Geir: "the depth shader seems to protrude past the edge of the building. Is there any way to fix this?" The room drawn behind a big arched window in the orchards reaches across the window's stone frame and the wall beside it.
 - **Blocky grass turfs, and a wall that should be uniform** (report `2026-12-30-12-39-07`, ebb). Flat squares of grass and dark seams lie on a terrace by the street, and the retaining wall's coping steps unevenly.
 - **The running animation looks wrong when looking down** (report `2026-12-30-12-40-18`, ebb). Geir: "Running animation really doesn't look right when looking down. Do more research into other games, like mirror's edge, and FPS body mods to games like Skyrim". Looking straight down, Pim's legs stand stiff and together and the arms hang wide, with the feet far below the hands.
-- **The fan's glow on the water repeats in a pattern from low angles** (report `2026-12-30-13-13-41`, ebb, harbor). Geir: "Is it feasible to remove the repetitiveness of the reflection from low angles?" Seen from the beach beside the fan, its gold on the water breaks into the same small shapes over and over. Geir also notes the glow reaches too far to the right when seen from the right (30 December 2026).
 - **The pool's water looks opaque from below** (report `2026-12-30-13-05-57`, clear, baths). Geir: "The water still seems opaque. I should be able to glimpse the building behind, preferrably with some nice refraction effect". Looking up through the glass floor towards the tower beside the pool, the water is flat turquoise and hides what lies beyond its edge.
 - **Is the curved truss by the railway grabbable?** (report `2026-12-30-13-06-39`, clear, baths). Geir: "is this part grabbable? doesn't seem like it". Looking straight up from near the baths at a steel truss walkway that bends from a concrete pier towards the railway.
 - **Pim casts no shadow on the ground.** A full body would be nice to have. Meanwhile, a few rough shapes of Pim's body that only cast into the sun's shadow would give a rough shadow that points the right way.
