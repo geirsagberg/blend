@@ -93,8 +93,8 @@ export type Event =
   | { kind: "pylon" }
   | { kind: "respawn" };
 
-/** On a climb the hands take the edge at `grip`, `entry` is how fast Pim came, forward and up, `along` is the way the ledge runs, and `back` is how far something solid holds the body off its way. */
-type Vault = { grip: number; along: Vector3; back: Vector3; entry: { ahead: number; up: number }; time: number; length: number; from: Vector3; direction: Vector3; distance: number; edge: number; rise: number; over: boolean; speed: number; car: number };
+/** On a climb the hands take the edge at `grip`, `entry` is how fast Pim came, forward and up, `along` is the way the ledge runs, and `back` is how far something solid holds the body off its way. `turned` is how far a train has turned the ledge since the climb began, in radians. In a `tight` one there is no room to hang low. */
+type Vault = { grip: number; tight: boolean; along: Vector3; back: Vector3; entry: { ahead: number; up: number }; time: number; length: number; from: Vector3; direction: Vector3; distance: number; edge: number; rise: number; over: boolean; speed: number; car: number; turned: number };
 /** `arrives` is when the hook, thrown at age 0, bites the beam. `clear` is the `target` of the line without bends, and `spare` is how much line Pom still pays out at a bend. `turning` is while Pim still turns onto a new arc after a bend. `gather` is how fast Pom takes in line since a bend, in meters per second. */
 type Rope = { point: Vector3; beam: number; length: number; target: number; taut: boolean; age: number; arrives: number; run: Run | null; float: Hung | null; mover: Carried | null; chimney: Chimney | null; clear: number; spare: number; turning: boolean; gather: number | null } & Wrapped;
 /** Running along the orchard line: how far along it the hook is, which way it goes, and how fast. */
@@ -250,13 +250,24 @@ function ride(p: Player) {
   stepSky(p, STEP);
   moveSolids(p.time, p.sky.aim);
   if (!box) return false;
-  const carry = (v: Vector3) => v.sub(before.center).applyQuaternion(before.turn.clone().invert()).applyQuaternion(box.turn).add(box.center);
+  const turn = (v: Vector3) => v.applyQuaternion(before.turn.clone().invert()).applyQuaternion(box.turn);
+  const carry = (v: Vector3) => turn(v.sub(before.center)).add(box.center);
   scratch.copy(p.position);
   carry(p.position);
   const ground = scratch.subVectors(p.position, scratch).divideScalar(STEP);
   p.velocity.add(ground).sub(p.ground);
   p.ground.copy(ground);
-  if (p.vault) carry(p.vault.from);
+  if (p.vault) {
+    // The hands hold the ledge, so it is that spot which goes along. The ledge turns with the car, and so does the way over it.
+    const { from, direction, along, back, edge, rise } = p.vault;
+    const { x, z } = turn(flat.set(0, 0, 1));
+    const yaw = Math.atan2(x, z);
+    from.addScaledVector(direction, edge).y += rise;
+    carry(from);
+    for (const way of [direction, along, back]) way.applyAxisAngle(UP, yaw);
+    from.addScaledVector(direction, -edge).y -= rise;
+    p.vault.turned += yaw;
+  }
   return true;
 }
 
@@ -965,8 +976,8 @@ function vaultOnto(p: Player, heading: Vector3, ahead: number, height: number, l
     return raycast(probe, scratch.set(0, -1, 0), 0.6) < 0.6;
   };
   while (edge > 0.1 && at(edge)) edge -= 0.08;
-  // Hands hang by the edge, so a climb has to know it to the centimeter.
-  if (high) for (let half = 0.04; half > 0.005; half /= 2) edge += at(edge + half) ? 0 : half;
+  // Fingers wrap the edge, so a climb has to know it to a few millimeters.
+  if (high) for (let half = 0.04; half > 0.002; half /= 2) edge += at(edge + half) ? 0 : half;
   let depth = 0;
   while (depth < 1.6 && at(ahead + depth)) depth += 0.1;
   let over = !high && depth < 1.5;
@@ -994,14 +1005,17 @@ function vaultOnto(p: Player, heading: Vector3, ahead: number, height: number, l
   const rise = height + 0.03;
   // From the ground a climb begins with a jump.
   const entry = { ahead: speed, up: p.grounded ? Math.max(up, 5) : up };
-  const grip = high ? MathUtils.clamp((2 * hangAt(rise)) / (Math.max(entry.up, 3) + PULL), 0.08, 0.5) : 0;
-  const length = high ? grip + MathUtils.clamp((4 * (distance - Math.max(0, edge - 0.3))) / pace, 0.38, 0.5) : Math.max(distance / pace, 0.2);
+  // A higher wall takes longer. How low Pim hangs in between makes no difference.
+  const length = high
+    ? MathUtils.clamp((2 * (rise - 1.44)) / (Math.max(entry.up, 3) + 3), 0.08, 0.5) + MathUtils.clamp((4 * (distance - Math.max(0, edge - 0.3))) / pace, 0.38, 0.5)
+    : Math.max(distance / pace, 0.2);
   // The face of the wall says which way the ledge runs.
   const along = new Vector3(-heading.z, 0, heading.x);
   probe.copy(p.position).addScaledVector(heading, edge - 0.05).y += height - 0.05;
   if (high && overlap(solids[ledge], probe, 0.5, normal) && Math.abs(normal.y) < 0.1) along.set(-normal.z, 0, normal.x).normalize();
-  const vault: Vault = { grip, along, back: new Vector3(), entry, time: 0, length, from: p.position.clone(), direction: heading, distance, edge, rise, over, speed: pace, car };
-  if (high && !hasRoom(vault)) return false;
+  const vault: Vault = { grip: high ? gripAt(rise, entry.up, false) : 0, tight: false, along, back: new Vector3(), entry, time: 0, length, from: p.position.clone(), direction: heading, distance, edge, rise, over, speed: pace, car, turned: 0 };
+  // An overhang can leave no room to hang low from the hands. Then Pim goes up close to the edge.
+  if (high && !hasRoom(vault) && !hasRoom(Object.assign(vault, { grip: gripAt(rise, entry.up, true), tight: true }))) return false;
   p.vault = vault;
   p.grounded = false;
   groundVelocity(ledge, p, p.ground);
@@ -1010,29 +1024,33 @@ function vaultOnto(p: Player, heading: Vector3, ahead: number, height: number, l
 }
 
 const ease = (t: number) => t * t * (3 - 2 * t);
-/** How fast Pim still rises when the hands take the edge. */
-const PULL = 3;
-/** How far the feet have come up by then: the eyes are level with the edge. */
-const hangAt = (rise: number) => Math.max(0, rise - 1.44);
+/** How far the feet have come up when the hands take the edge: the eyes are just below it, or level with it in a tight climb. */
+const hangAt = (rise: number, tight: boolean) => Math.max(0, rise - (tight ? 1.44 : 1.56));
+/** When the hands take the edge, for a climb that starts at the speed `up`. */
+const gripAt = (rise: number, up: number, tight: boolean) => MathUtils.clamp((2 * hangAt(rise, tight)) / (Math.max(up, 3) + 3), tight ? 0.08 : 0.12, 0.5);
 /** A smooth way from 0 to `to` in `length` seconds that starts and ends at the given speeds, `t` of the way through. */
 const between = (t: number, to: number, length: number, start: number, end: number) =>
   to * ease(t) + length * (start * t * (1 - t) ** 2 - end * t * t * (1 - t));
 /** How far forward and up a climb has come. First the jump carries Pim up the wall to the edge, then the arms pull them over it and into a run. */
 function climb(v: Vault) {
   const hang = Math.max(0, v.edge - 0.3);
+  const low = hangAt(v.rise, v.tight);
+  /** How fast Pim still rises when the hands take the edge. */
+  const pull = v.tight ? 3 : 2;
   if (v.time < v.grip) {
     const t = v.time / v.grip;
     const bend = Math.max(1.5, (v.entry.ahead * v.grip) / Math.max(0.05, hang));
-    return { forward: hang * (1 - (1 - t) ** bend), lift: between(t, hangAt(v.rise), v.grip, Math.min(v.entry.up, (3 * hangAt(v.rise)) / v.grip), Math.min(PULL, (3 * hangAt(v.rise)) / v.grip)) };
+    return { forward: hang * (1 - (1 - t) ** bend), lift: between(t, low, v.grip, Math.min(v.entry.up, (3 * low) / v.grip), Math.min(pull, (3 * low) / v.grip)) };
   }
   const length = v.length - v.grip;
   const t = Math.min(1, (v.time - v.grip) / length);
-  // The feet are over the edge a little before the body is.
-  const over = length * 0.85;
+  // The feet are over the edge a little before the body is. From a low hang they are still on their way up, and the knees take the rest.
+  const over = 0.85;
+  const land = v.tight ? 0 : 2.5;
   const step = v.distance - hang;
   return {
     forward: hang + step * t ** Math.max(1.5, (v.speed * length) / step),
-    lift: hangAt(v.rise) + between(Math.min(1, t / 0.85), v.rise - hangAt(v.rise), over, PULL, 0),
+    lift: low + between(Math.min(1, t / over), v.rise - low, length * over, pull, land),
   };
 }
 /** Whether there is a floor no more than `within` above or below a spot that is not inside something solid. */
@@ -1088,7 +1106,7 @@ function climbTo(v: Vault, spot: Vector3) {
 function hasRoom(vault: Vault) {
   const v = { ...vault, from: vault.from.clone(), back: vault.back.clone() };
   while (v.time < v.length) {
-    v.time = Math.min(v.length, v.time + 2 * STEP);
+    v.time = Math.min(v.length, v.time + STEP);
     if (!climbTo(v, spot)) return false;
   }
   return (v.from.equals(vault.from) && !v.back.lengthSq()) || floorAt(spot, 0.4);
@@ -1113,6 +1131,8 @@ function stepVault(p: Player, jumpPressed: boolean) {
   const [from, back] = [v.from.clone(), v.back.clone()];
   if (climbing) {
     // Pim can shuffle along the ledge, drop off by pulling back, or jump: away from the wall while they hang, and onward once they are over the edge.
+    // Holding forward keeps meaning up the wall as a train turns it.
+    if (v.car >= 0) wish.applyAxisAngle(UP, v.turned);
     const pull = wish.dot(v.direction);
     if (pull < -0.4 || jumpPressed) {
       const hanging = v.time < (v.grip + v.length) / 2;

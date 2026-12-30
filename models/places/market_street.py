@@ -383,10 +383,10 @@ def flat_roof(part, w, h, d, seed, roof):
     felted(part, w, h, d, seed, roof)
     for s in (-1, 1):
         part.box((s * (w / 2 - 0.2), d / 2, h + 0.4), (0.42, d, 0.8), "brick")
-        part.box((s * (w / 2 - 0.2), d / 2, h + 0.86), (0.6, d + 0.2, 0.14), "stone_dark")
+        part.box((s * (w / 2 - 0.2), d / 2, h + 0.86), (0.46, d + 0.04, 0.14), "stone_dark")
         y = 0.2 if s < 0 else d - 0.2
         part.box((0, y, h + 0.4), (w - 0.8, 0.42, 0.8), "brick")
-        part.box((0, y, h + 0.86), (w - 0.6, 0.6, 0.14), "stone_dark")
+        part.box((0, y, h + 0.86), (w - 0.8, 0.46, 0.14), "stone_dark")
     # Low twin flues with the clay mouths set into the coping, clear of a vaulting hand.
     for x, y, high in roof["flues"]:
         part.box((x, y, h + 0.07), (1.08, 0.94, 0.14), "lead")
@@ -400,7 +400,7 @@ def flat_roof(part, w, h, d, seed, roof):
     x, wide, rise = roof["front"]
     for k, up in ((1, rise * 0.55), (0.6, rise)):
         part.box((x, 0.2, h + 0.9 + up / 2), (wide * k, 0.4, up), "brick")
-        part.box((x, 0.2, h + 0.96 + up), (wide * k + 0.3, 0.6, 0.14), "stone_dark")
+        part.box((x, 0.2, h + 0.96 + up), (wide * k + 0.04, 0.44, 0.14), "stone_dark")
     for x, y, high, pots in roof["stacks"]:
         chimney(part, x, y, h, high, pots)
     if roof["stacks"][0][0] > 0:

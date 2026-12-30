@@ -182,8 +182,8 @@ export function layOutHills({ build, trim, put, solid }: Tools, landAt: (x: numb
       }
       for (const wall of runs) if (wall.length > 2) {
         const beds = along(wall, "drystone", 5.4, 8, high, 1);
-        along(wall, "soil", 4.84, 0.14, high + 0.055, 0.74, true);
-        along(wall, "limestone", 0.5, 0.35, high + 0.3, 3.54, true);
+        along(wall, "soil", 4.84, 0.14, high + 0.01, 0.74, true);
+        along(wall, "limestone", 0.5, 0.35, high + 0.02, 3.47, true);
         line(wall, 3.4);
         for (const point of wall) if (wild(point.x, point.z, 14)) {
           const { x, y: level, z } = point;

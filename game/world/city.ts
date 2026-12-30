@@ -323,7 +323,7 @@ function layOut() {
     const [coping, parapet, facing] = deck.workshops ? (["concrete", "concrete", 0.06] as const) : (["limestone", "ashlar", 0] as const);
     if (facing) trim("concrete", boxAt(x, top - THICK + 0.04, z, wide, 0.05, deep));
     for (const s of [-1, 1]) {
-      trim(coping, boxAt(x + s * (wide / 2 - 0.2), top + 1.15, z, 0.52, 0.12, deep + 0.12), boxAt(x, top + 1.15, z + s * (deep / 2 - 0.2), wide - 0.92, 0.12, 0.52));
+      trim(coping, boxAt(x + s * (wide / 2 - 0.2), top + 1.06, z, 0.44, 0.12, deep + 0.04), boxAt(x, top + 1.06, z + s * (deep / 2 - 0.2), wide - 0.84, 0.12, 0.44));
       if (facing) trim("concrete", boxAt(x + (s * wide) / 2, top - 0.1, z, 2 * facing, THICK - 0.1, deep + 2 * facing), boxAt(x, top - 0.1, z + (s * deep) / 2, wide - 2 * facing, THICK - 0.1, 2 * facing));
       build(parapet, boxAt(x + s * (wide / 2 - 0.2), top + 1.05, z, 0.4, 1.05, deep), boxAt(x, top + 1.05, z + s * (deep / 2 - 0.2), wide, 1.05, 0.4));
       for (let along = 2 - deep / 2; along < deep / 2; along += 3 + wear() * 5) mark(RUNOFF, x + s * (wide / 2 + facing), top - 0.6, z + along, 1.6 + wear(), 2.6, (s * Math.PI) / 2);

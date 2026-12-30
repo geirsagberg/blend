@@ -224,7 +224,7 @@ function longHouse(tools: Tools, put: (name: string, place: Matrix4) => void) {
   for (const s of [-1, 1]) dressing.push(boxAt(x + s * (long / 2 - CORNER - 0.15), top + 0.06, z + s * (deep / 2 + 0.34), 0.18, top + 0.06 - GROUND, 0.18, "lead"));
   const wall = (box: Box) => {
     build(bricks, box);
-    coped(boxAt(box.center.x, box.center.y + box.half.y + 0.14, box.center.z, box.half.x * 2 + 0.24, 0.16, box.half.z * 2 + 0.24, "house_coping"), roll, tools);
+    coped(boxAt(box.center.x, box.center.y + box.half.y + 0.01, box.center.z, box.half.x * 2 + 0.02, 0.16, box.half.z * 2 + 0.02, "house_coping"), roll, tools);
   };
   for (const s of [-1, 1]) {
     wall(boxAt(x, top + 0.7, z + s * (deep / 2 - 0.2), long, 0.9, 0.4));

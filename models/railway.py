@@ -527,7 +527,7 @@ def mouth():
                 span = wide if i % 2 == 0 else long
                 part.add([(*a, foot), (*b, foot), (*b, high), (*a, high)], [(0, 1, 2, 3)], "tunnel_stone", False,
                          [(0, foot), (span, foot), (span, high), (0, high)])
-            slab(part, (0, 0, high + 0.1), (wide + 0.16, long + 0.1, 0.24), "limestone", 0.04)
+            slab(part, (0, 0, high - 0.11), (wide + 0.04, long + 0.04, 0.24), "limestone", 0.04)
     part.at()
     # Damp runs down from the coping, and a pipe takes the rest.
     for s in (-1, 1):

@@ -113,12 +113,14 @@ def booking(p):
     p.blob((.59, 1.67, 1.64), (.11, .12, .12), "lantern", rings=5, sides=9)
     p.at()
 
-    # A clock and a bank of split flaps hang from the iron hoop.
+    # A bank of split flaps hangs from the iron hoop. A clock stands on it, on a foot that leaves room for hands on the edge.
+    face = 6.98
     for y in (-7.2, -28.8):
         for x in (-7.9, -4.1):
             top = SPRING + (HIGH - .55) * (1 - ((x + 2) / 9.36) ** 2) ** .5
             p.box((x, y, (top + 5.1) / 2), (.065, .065, top - 5.1), "station_iron")
         p.box((-6, y, 5), (4.14, .26, 1.95), "station_iron")
+        p.box((-6, y, 6.05), (.16, .2, .2), "station_iron")
         for s in (-1, 1):
             skin = Skin(p, lambda a, b: (-6 + s * a, y + s * .14, b), -1)
             text_on(skin, "SALTCOURT", 0, 5.51, .39, .01, "cream")
@@ -132,13 +134,13 @@ def booking(p):
                     if (i + 2 * j) % 7:
                         p.box((x, .17, z), (.09 + .041 * ((i + j) % 4), .02, .044), "station_edge")
             p.at()
-            p.tube([(-6, y, 6.78), (-6, y + s * .2, 6.78)], .88, "station_iron", 36)
-            p.tube([(-6, y + s * .2, 6.78), (-6, y + s * .22, 6.78)], .78, "cream", 36)
+            p.tube([(-6, y, face), (-6, y + s * .2, face)], .88, "station_iron", 36)
+            p.tube([(-6, y + s * .2, face), (-6, y + s * .22, face)], .78, "cream", 36)
             for i in range(12):
-                p.at(-6, y, 6.78, ry=s * i * pi / 6)
+                p.at(-6, y, face, ry=s * i * pi / 6)
                 p.box((0, s * .235, .65), (.052, .025, .13), "station_seam")
             for a, h in ((1.12, .4), (-1.95, .59)):
-                p.at(-6, y, 6.78, ry=s * a)
+                p.at(-6, y, face, ry=s * a)
                 p.box((0, s * .26, h / 2), (.068, .045, h), "station_iron")
             p.at()
 

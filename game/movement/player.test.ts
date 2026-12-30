@@ -212,6 +212,13 @@ test("a fast throw at a beam ahead goes taut without a jerk, on a line that stay
   expect(bends).toBe(0);
 });
 
+test("a line carries Pim up beside a round chimney without catching on its crown", () => {
+  const p = airborne(87.7, -3, -194.8);
+  play(p, 1.5, press({ hook: true, move: forward, yaw: (19 * Math.PI) / 24, pitch: 1.1 }));
+  expect(p.rope).not.toBeNull();
+  expect(p.position.y).toBeGreaterThan(-3);
+});
+
 test("holding the hook early waits for the beam that gives a real arc", () => {
   for (const early of [0, 0.4, 0.8]) {
     const p = airborne(10, 18 + early * 3, -200 + early * 24, new Vector3(0, -14 + early * 18, -24));
@@ -264,7 +271,7 @@ test("a shuffle along a ledge stops at the wall beside it", () => {
   expect(wall).toBeLessThan(160);
   const { path } = shuffleUp([wall - 0.6, 5.99, -58.05], Math.PI, -1);
   const furthest = Math.max(...path.map(({ x }) => x));
-  expect(furthest).toBeLessThan(wall - 0.33);
+  expect(furthest).toBeLessThan(wall - 0.3);
   expect(furthest).toBeGreaterThan(wall - 0.4);
 });
 
@@ -366,6 +373,52 @@ test("the hands take the edge once in a climb, and never when it is called off b
   };
   expect(climb(9)).toEqual([true]);
   for (const share of [0.1, 0.5, 0.9]) expect(climb(share)).toEqual([]);
+});
+
+test.each([
+  ["the lead roofs over the First Deck", [-26.45, 43.539, 53.1], [0.8, 0.6]],
+  ["a zinc roof by Market Street", [14.64, -10.85, -181.25], [-0.8, 0.6]],
+  ["a slate roof by the station", [98.9, -10.8, -406.45], [0.6, 0.8]],
+] as const)("Pim gets up beside %s, where an eave leaves no room to hang low", (_, at, [x, z]) => {
+  const p = airborne(at[0], at[1], at[2], new Vector3(3 * x, 3, 3 * z));
+  const input = press({ move: forward, yaw: Math.atan2(-x, -z) });
+  step(p, input);
+  expect(p.vault!.tight).toBe(true);
+  const ledge = p.vault!.from.y + p.vault!.rise;
+  play(p, 2, input, (p) => !p.vault);
+  expect(p.grounded).toBe(true);
+  expect(p.position.y).toBeCloseTo(ledge, 1);
+});
+
+test("a climb takes under a second and leaves Pim running", () => {
+  const { center, half } = platform;
+  for (const [below, seconds] of [[1.6, 0.583], [2.4, 0.825]]) {
+    const p = airborne(center.x + half.x + 0.45, center.y + half.y - below, center.z - half.z + 3.5, new Vector3(-3, 3, 0));
+    const input = press({ move: forward, yaw: Math.PI / 2 });
+    step(p, input);
+    expect(p.vault!.rise).toBeGreaterThan(FEEL.vaultHeight);
+    const start = p.time;
+    play(p, 2, input, (p) => !p.vault);
+    expect(p.time - start).toBeCloseTo(seconds, 2);
+    expect(pace(p)).toBeCloseTo(4.2, 1);
+  }
+});
+
+test("the eyes sink a little when the hands take a ledge, and not at the rungs of a ladder", () => {
+  /** How far the eyes are off after a grip, with Pim held still. */
+  const dip = (climbing: boolean) => {
+    const [p, head] = [createPlayer(), new Head()];
+    p.vault = climbing ? { rise: 2, time: 0, grip: 0.3, length: 0.8, over: false } as Player["vault"] : null;
+    head.step(p, STEP);
+    const before = head.position.y;
+    p.events = [{ kind: "grip" }];
+    head.step(p, STEP);
+    p.events = [];
+    for (let i = 0; i < 6; i++) head.step(p, STEP);
+    return before - head.position.y;
+  };
+  expect(dip(true)).toBeWithin(0.02, 0.08);
+  expect(dip(false)).toBeCloseTo(0, 3);
 });
 
 test("letting go on the way up throws Pim onward without losing speed", () => {

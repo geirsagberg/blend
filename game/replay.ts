@@ -14,6 +14,7 @@ const revive = (_: string, value: any) => (typeof value?.x === "number" && typeo
 export function replay({ start, solids, inputs }: Recording, each = (_: Player) => {}, weather: WeatherName = "afternoon") {
   const player: Player = JSON.parse(JSON.stringify(start), revive);
   player.sky ??= createSky(weather);
+  if (player.vault) player.vault.turned ??= 0;
   moveSolids(player.time, player.sky.aim);
   findSolids(player, solids);
   for (const input of inputs) {
