@@ -15,6 +15,7 @@ import { drawHouses } from "./houses.draw";
 import { fronts } from "./houses";
 import { orchardLine } from "./level";
 import { REACHES } from "./detail";
+import { drawImpostors } from "./impostors.draw";
 import { drawBirds } from "./birds.draw";
 import { castsGeometry } from "./arches.draw";
 import { boxesGeometry, boxesShadowGeometry, scatter, shadowOf, stand, stillSpots } from "./models";
@@ -104,7 +105,8 @@ export async function buildWorld(load: Loading) {
   world.add(marks);
   const isTrain = ([name]: [string, unknown]) => name.startsWith("train-");
   const still = await stand(stillSpots(city.spots, plantings), load);
-  world.add(still.group);
+  const farTrees = await drawImpostors();
+  world.add(still.group, farTrees.group);
 
   await load.step("houses");
   const houses = await drawHouses();
@@ -176,6 +178,7 @@ export async function buildWorld(load: Loading) {
   const suit = (eye: THREE.Vector3) => {
     houses.update(eye);
     still.update(eye);
+    farTrees.update(eye);
   };
   const position = new THREE.Vector3();
   const ahead = new THREE.Vector3();

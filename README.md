@@ -33,6 +33,7 @@ The route starts on the First Deck, high above the steam. Run down the lane and 
 - [`game/world`](game/world) holds the route and the city, [`game/body`](game/body) Pim and Pom, [`game/look`](game/look) the picture and [`game/sound`](game/sound) the sound.
 - [`models`](models) holds the models as `.glb` files. They are built in Blender by [`build.py`](models/build.py), so edit the scripts rather than the files. Rebuild all with `bun run models`, or name the ones you want.
 - `models/visibility.bin` lists the scenery hidden from each spot Pim can stand on. [When to time and bake](concepts/performance.md#when-to-time-and-bake) says who bakes it again, and when.
+- `models/impostors.bin` holds pictures of the hill trees, which stand in for them far away. After a change to one of those trees, take them again with `bun run impostors`.
 - `bun run capture` films the bot. [`capture.ts`](game/capture/capture.ts) lists the options. It needs `ffmpeg` and Playwright's Chromium (`bunx playwright-core install chromium`).
 
 ### Reports

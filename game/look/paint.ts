@@ -11,7 +11,7 @@ import { SAIL_MIRRORS, SAIL_PANES } from "./glass";
 import { HOUSE_HEAD, HOUSE_VERTEX, HOUSE_WALL, FELT, LEADS, ROOF_GLASS, ROOFLIGHT, SLATES } from "./houses";
 import { BAKED, SIGN, RIVETED, HARLEQUIN, NETS_AND_MARKS, COACH_DECK_AND_CELLS } from "./surface";
 import { WINDOWS, HALL, LAMPLIT, PARLOR } from "./rooms";
-import { LEAVES, ORCHARD, SPRIGS, CANOPY } from "./foliage";
+import { IMPOSTOR, LEAVES, ORCHARD, SPRIGS, CANOPY } from "./foliage";
 import { STUCCO, PAVING_AND_CONCRETE, WET_CONCRETE, SHUTTERED, BLOCKS } from "./stone";
 import { HILLSIDE, HILLSIDE_HEAD, SAND_STONES_AND_EARTH } from "./ground";
 import { SURFACES } from "./surfaces";
@@ -72,6 +72,9 @@ ${POSED_HEAD}
 #if KIND == 25
 ${HOUSE_VERTEX.head}
 #endif
+#ifdef IMPOSTOR
+${IMPOSTOR.vertexHead}
+#endif
 `;
 const VERTEX_NORMAL = /* glsl */ `
 #ifdef POSED
@@ -80,6 +83,9 @@ const VERTEX_NORMAL = /* glsl */ `
 #endif
 `;
 const VERTEX_MOVE = /* glsl */ `
+#ifdef IMPOSTOR
+${IMPOSTOR.vertexMove}
+#endif
 #ifdef COVER
   transformed *= 1. - smoothstep(COVER * .6, COVER, distance(cameraPosition, instanceMatrix[3].xyz));
 #endif
@@ -153,7 +159,12 @@ const FRAGMENT_HEAD = /* glsl */ `
   #define FRONT_ gl_FrontFacing
 #endif
 layout(location = 1) out highp vec4 outData; // normal in the world (octahedral), how wet, and what it is: 1 world, 2 train, 3 the line, 4 Pim
+#ifdef IMPOSTOR // these come from the picture, pixel by pixel
+vec3 vWorld; float vOne;
+${IMPOSTOR.fragmentHead}
+#else
 in vec3 vWorld;
+#endif
 #ifdef OWN_SPACE
 in vec3 vSpot; in vec3 vSpotNormal;
 #else
@@ -164,7 +175,7 @@ in vec2 vCloth;
 #endif
 #if defined(MERGED) || defined(USE_INSTANCING) || defined(FLANGE)
 flat in float vOne;
-#else
+#elif !defined(IMPOSTOR)
 const float vOne = 0.; // three tells only the vertex shader about instances, so they end up here too
 #endif
 #ifdef WARM
@@ -299,6 +310,9 @@ ${HILLSIDE_HEAD}
 
 const digits = (...all: number[]) => all.map((n) => n.toFixed(3)).join(", ");
 const COLOR = /* glsl */ `
+#ifdef IMPOSTOR
+${IMPOSTOR.find}
+#endif
 #if (defined(SPROUT) || defined(CROWN)) && !defined(NO_DISCARD)
   float farPlant = smoothstep(27., 44., length(vViewPosition));
   float fleck = fract(52.982 * fract(dot(gl_FragCoord.xy, vec2(.06711, .005837))));
@@ -1069,19 +1083,19 @@ export const gray = { on: false };
 const GRAY = /* glsl */ `
 diffuseColor.rgb = vec3(.2); bumpN = flatN; roughHere = .9; metalHere = glowing = wetHere = 0.; leading = 1.;`;
 
-type Options = { crown?: boolean; sprout?: boolean; cover?: number; held?: boolean; line?: boolean; grain?: number; flaps?: boolean; catch?: boolean; rides?: boolean; own?: boolean; merged?: boolean; dug?: boolean; warm?: boolean; bones?: THREE.DataTexture; frontSide?: boolean; unique?: boolean };
+type Options = { crown?: boolean; sprout?: boolean; cover?: number; held?: boolean; line?: boolean; grain?: number; flaps?: boolean; catch?: boolean; rides?: boolean; own?: boolean; merged?: boolean; dug?: boolean; warm?: boolean; bones?: THREE.DataTexture; frontSide?: boolean; unique?: boolean; impostor?: { name: string; uniforms: Record<string, THREE.IUniform> } };
 const paints = new Map<string, THREE.MeshStandardMaterial>();
 
 export function paint(name: string, options: Options = {}) {
-  const { bones, ...flags } = options;
-  const key = options.held || options.unique ? undefined : JSON.stringify([name, gray.on, bones?.id, Object.entries(flags).filter(([, value]) => value).sort()]);
+  const { bones, impostor, ...flags } = options;
+  const key = options.held || options.unique ? undefined : JSON.stringify([name, gray.on, bones?.id, impostor?.name, Object.entries(flags).filter(([, value]) => value).sort()]);
   const known = key && paints.get(key);
   if (known) return known;
 
   const surface = SURFACES[(options.held && HELD_NAMES[name]) || name];
   if (!surface) throw new Error(`No surface called ${name}`);
   const { color, map, tile = 1, rough = 0.8, metal = 0, bump = 1, rust = 0, stain = 0, glow = 0, soaked = 0, laid, trodden, sign } = surface;
-  const kind = options.sprout && surface.kind === "canopy" ? "leaf" : surface.kind;
+  const kind = (options.sprout || impostor) && surface.kind === "canopy" ? "leaf" : surface.kind;
   const side = options.frontSide || kind === "slope" || kind === "canopy" ? THREE.FrontSide : THREE.DoubleSide;
   const prepass = !options.held && !options.own && !options.flaps && !options.bones && !!options.sprout;
   const material = new THREE.MeshStandardMaterial({
@@ -1124,6 +1138,7 @@ export function paint(name: string, options: Options = {}) {
     ...(options.merged && { MERGED: "" }),
     ...(options.warm && { WARM: "" }),
     ...(options.bones && { POSED: "" }),
+    ...(impostor && { IMPOSTOR: "", CROWN: "" }),
   });
   const own = {
     uMap: { value: map ? texture(map, true) : null },
@@ -1139,8 +1154,9 @@ export function paint(name: string, options: Options = {}) {
     // Lamps in a train are seen from close by, so they burn lower.
     uGlow: { value: options.rides ? glow * 0.3 : glow },
     uLayer: { value: 0 },
+    ...impostor?.uniforms,
   };
-  material.userData = { uLayer: own.uLayer, late: Number(!!kind && LATE.has(kind)), kind, ...(prepass && { depth: depthPaint(kind ? KINDS[kind] : 0, side, options) }) };
+  material.userData = { uLayer: own.uLayer, late: Number(!!impostor || (!!kind && LATE.has(kind))), kind, ...(prepass && { depth: depthPaint(kind ? KINDS[kind] : 0, side, options) }) };
   // Marks and signs lie flat on what they are painted on.
   if (kind === "mark" || sign) Object.assign(material, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   material.onBeforeCompile = (shader) => {
@@ -1160,6 +1176,8 @@ export function paint(name: string, options: Options = {}) {
       .replace("#include <lights_fragment_begin>", `${lights}\n${LAMPLIGHT}`)
       .replace("#include <lights_fragment_maps>", `${SKY_ON_LEAVES}\n${SKY_SHARE}`)
       .replace("#include <dithering_fragment>", "outData = vec4(oct(inverseTransformDirection(normal, viewMatrix)), wetHere, KIND == 30 ? 1.25 : float(THING));");
+    if (impostor) shader.fragmentShader = shader.fragmentShader.replace("varying vec3 vViewPosition;", "vec3 vViewPosition;").replace("#include <normal_pars_fragment>", "vec3 vNormal;")
+      .replace("#include <shadowmap_pars_fragment>", THREE.ShaderChunk.shadowmap_pars_fragment.replace("varying vec4 vSunShadowWorldPosition;", "vec4 vSunShadowWorldPosition;").replace("varying vec3 vSunShadowWorldNormal;", "vec3 vSunShadowWorldNormal;"));
   };
   const programKey = JSON.stringify(material.defines);
   material.customProgramCacheKey = () => programKey;
