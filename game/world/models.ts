@@ -3,7 +3,7 @@ import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { paint } from "../look/paint";
 import { lures } from "../look/surfaces";
-import { type Piece, detailOf, detailsAt, mergePieces } from "./detail";
+import { type Piece, detailOf, detailsAt, mergePieces, writePiece } from "./detail";
 import type { Loading } from "../loading";
 import { fetchAsset, packedModel } from "../preload";
 import type { Box } from "./level";
@@ -275,26 +275,9 @@ export function shadowShape(parts: ReturnType<typeof modelParts>["parts"], detai
   let vOff = 0, iOff = 0;
   for (let i = 0; i < parts.length; i++) {
     const { geometry, local } = parts[i];
-    const srcPos = geometry.getAttribute("position");
-    const count = srcPos.count;
-    const e = local.elements;
-    const e0 = e[0], e1 = e[1], e2 = e[2], e4 = e[4], e5 = e[5], e6 = e[6], e8 = e[8], e9 = e[9], e10 = e[10], e12 = e[12], e13 = e[13], e14 = e[14];
-    const pArr = srcPos instanceof THREE.BufferAttribute && !srcPos.normalized ? srcPos.array : null;
-    for (let k = 0; k < count; k++) {
-      const vx = pArr ? pArr[k * 3] : srcPos.getX(k);
-      const vy = pArr ? pArr[k * 3 + 1] : srcPos.getY(k);
-      const vz = pArr ? pArr[k * 3 + 2] : srcPos.getZ(k);
-      const dst = (vOff + k) * 3;
-      pos[dst] = e0 * vx + e4 * vy + e8 * vz + e12;
-      pos[dst + 1] = e1 * vx + e5 * vy + e9 * vz + e13;
-      pos[dst + 2] = e2 * vx + e6 * vy + e10 * vz + e14;
-    }
-    if (geometry.index) {
-      const si = geometry.index.array;
-      for (let k = 0; k < si.length; k++) idx[iOff++] = si[k] + vOff;
-    } else {
-      for (let k = 0; k < count; k++) idx[iOff++] = vOff + k;
-    }
+    const count = geometry.getAttribute("position").count;
+    writePiece(geometry, local, { pos, idx }, vOff, iOff);
+    iOff += geometry.index ? geometry.index.count : count;
     vOff += count;
   }
   const merged = new THREE.BufferGeometry()

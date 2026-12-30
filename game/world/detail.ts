@@ -40,7 +40,63 @@ export function merge(pieces: Piece[]) {
   return geometry;
 }
 
+/** Where pieces are written when merged: corners and indices, and normals and texture coordinates if wanted. */
+export type Merged = { pos: Float32Array; idx: Uint32Array; norm?: Float32Array; uv?: Float32Array };
 const normalMat = new THREE.Matrix3();
+/** Writes one piece, moved into place by `matrix`, from corner `vOff` and index `iOff` on. */
+export function writePiece(source: THREE.BufferGeometry, matrix: THREE.Matrix4, { pos, idx, norm, uv }: Merged, vOff: number, iOff: number) {
+  const srcPos = source.getAttribute("position");
+  const count = srcPos.count;
+  const e = matrix.elements;
+  const e0 = e[0], e1 = e[1], e2 = e[2], e4 = e[4], e5 = e[5], e6 = e[6], e8 = e[8], e9 = e[9], e10 = e[10], e12 = e[12], e13 = e[13], e14 = e[14];
+  const pArr = srcPos instanceof THREE.BufferAttribute && !srcPos.normalized ? srcPos.array : null;
+  for (let k = 0; k < count; k++) {
+    const vx = pArr ? pArr[k * 3] : srcPos.getX(k);
+    const vy = pArr ? pArr[k * 3 + 1] : srcPos.getY(k);
+    const vz = pArr ? pArr[k * 3 + 2] : srcPos.getZ(k);
+    const dst = (vOff + k) * 3;
+    pos[dst] = e0 * vx + e4 * vy + e8 * vz + e12;
+    pos[dst + 1] = e1 * vx + e5 * vy + e9 * vz + e13;
+    pos[dst + 2] = e2 * vx + e6 * vy + e10 * vz + e14;
+  }
+  const srcNorm = norm && source.getAttribute("normal");
+  if (srcNorm) {
+    normalMat.getNormalMatrix(matrix);
+    const ne = normalMat.elements;
+    const n0 = ne[0], n1 = ne[1], n2 = ne[2], n3 = ne[3], n4 = ne[4], n5 = ne[5], n6 = ne[6], n7 = ne[7], n8 = ne[8];
+    const nArr = srcNorm instanceof THREE.BufferAttribute && !srcNorm.normalized ? srcNorm.array : null;
+    for (let k = 0; k < count; k++) {
+      const nx = nArr ? nArr[k * 3] : srcNorm.getX(k);
+      const ny = nArr ? nArr[k * 3 + 1] : srcNorm.getY(k);
+      const nz = nArr ? nArr[k * 3 + 2] : srcNorm.getZ(k);
+      let rx = n0 * nx + n3 * ny + n6 * nz;
+      let ry = n1 * nx + n4 * ny + n7 * nz;
+      let rz = n2 * nx + n5 * ny + n8 * nz;
+      const len = Math.hypot(rx, ry, rz);
+      if (len > 0) { rx /= len; ry /= len; rz /= len; }
+      const dst = (vOff + k) * 3;
+      norm[dst] = rx; norm[dst + 1] = ry; norm[dst + 2] = rz;
+    }
+  }
+  const srcUv = uv && source.getAttribute("uv");
+  if (srcUv) {
+    if (srcUv instanceof THREE.BufferAttribute && !srcUv.normalized && srcUv.array instanceof Float32Array && srcUv.array.length === count * 2) {
+      uv.set(srcUv.array, vOff * 2);
+    } else {
+      for (let k = 0; k < count; k++) {
+        uv[(vOff + k) * 2] = srcUv.getX(k);
+        uv[(vOff + k) * 2 + 1] = srcUv.getY(k);
+      }
+    }
+  }
+  if (source.index) {
+    const si = source.index.array;
+    for (let k = 0; k < si.length; k++) idx[iOff + k] = si[k] + vOff;
+  } else {
+    for (let k = 0; k < count; k++) idx[iOff + k] = vOff + k;
+  }
+}
+
 /** Transforms and merges pieces directly into pre-allocated typed arrays, avoiding per-piece BufferGeometry clones. */
 export function mergePieces(pieces: Piece[], warm: boolean, positionOnly: boolean) {
   let totalVerts = 0, totalIndices = 0;
@@ -52,60 +108,20 @@ export function mergePieces(pieces: Piece[], warm: boolean, positionOnly: boolea
   }
   const pos = new Float32Array(totalVerts * 3);
   const idx = new Uint32Array(totalIndices);
-  const norm = positionOnly ? null : new Float32Array(totalVerts * 3);
-  const uv = positionOnly ? null : new Float32Array(totalVerts * 2);
+  const norm = positionOnly ? undefined : new Float32Array(totalVerts * 3);
+  const uv = positionOnly ? undefined : new Float32Array(totalVerts * 2);
   const oneArr = positionOnly ? null : new Float32Array(totalVerts);
   const warmArr = !positionOnly && warm ? new Float32Array(totalVerts) : null;
 
   let vOff = 0, iOff = 0;
   for (let i = 0; i < pieces.length; i++) {
     const { source, matrix } = pieces[i];
-    const srcPos = source.getAttribute("position");
-    const count = srcPos.count;
-    const e = matrix.elements;
-    const e0 = e[0], e1 = e[1], e2 = e[2], e4 = e[4], e5 = e[5], e6 = e[6], e8 = e[8], e9 = e[9], e10 = e[10], e12 = e[12], e13 = e[13], e14 = e[14];
-    const pArr = srcPos instanceof THREE.BufferAttribute && !srcPos.normalized ? srcPos.array : null;
-    for (let k = 0; k < count; k++) {
-      const vx = pArr ? pArr[k * 3] : srcPos.getX(k);
-      const vy = pArr ? pArr[k * 3 + 1] : srcPos.getY(k);
-      const vz = pArr ? pArr[k * 3 + 2] : srcPos.getZ(k);
-      const dst = (vOff + k) * 3;
-      pos[dst] = e0 * vx + e4 * vy + e8 * vz + e12;
-      pos[dst + 1] = e1 * vx + e5 * vy + e9 * vz + e13;
-      pos[dst + 2] = e2 * vx + e6 * vy + e10 * vz + e14;
-    }
+    const count = source.getAttribute("position").count;
+    writePiece(source, matrix, { pos, idx, norm, uv }, vOff, iOff);
+    iOff += source.index ? source.index.count : count;
     if (!positionOnly) {
-      const srcNorm = source.getAttribute("normal");
-      if (srcNorm) {
-        normalMat.getNormalMatrix(matrix);
-        const ne = normalMat.elements;
-        const n0 = ne[0], n1 = ne[1], n2 = ne[2], n3 = ne[3], n4 = ne[4], n5 = ne[5], n6 = ne[6], n7 = ne[7], n8 = ne[8];
-        const nArr = srcNorm instanceof THREE.BufferAttribute && !srcNorm.normalized ? srcNorm.array : null;
-        for (let k = 0; k < count; k++) {
-          const nx = nArr ? nArr[k * 3] : srcNorm.getX(k);
-          const ny = nArr ? nArr[k * 3 + 1] : srcNorm.getY(k);
-          const nz = nArr ? nArr[k * 3 + 2] : srcNorm.getZ(k);
-          let rx = n0 * nx + n3 * ny + n6 * nz;
-          let ry = n1 * nx + n4 * ny + n7 * nz;
-          let rz = n2 * nx + n5 * ny + n8 * nz;
-          const len = Math.hypot(rx, ry, rz);
-          if (len > 0) { rx /= len; ry /= len; rz /= len; }
-          const dst = (vOff + k) * 3;
-          norm![dst] = rx; norm![dst + 1] = ry; norm![dst + 2] = rz;
-        }
-      }
-      const srcUv = source.getAttribute("uv");
-      if (srcUv) {
-        if (srcUv instanceof THREE.BufferAttribute && !srcUv.normalized && srcUv.array instanceof Float32Array && srcUv.array.length === count * 2) {
-          uv!.set(srcUv.array, vOff * 2);
-        } else {
-          for (let k = 0; k < count; k++) {
-            uv![(vOff + k) * 2] = srcUv.getX(k);
-            uv![(vOff + k) * 2 + 1] = srcUv.getY(k);
-          }
-        }
-      }
-      const one = e12 * 0.317 + e13 * 0.731 + e14 * 0.173;
+      const e = matrix.elements;
+      const one = e[12] * 0.317 + e[13] * 0.731 + e[14] * 0.173;
       oneArr!.fill(one - Math.floor(one), vOff, vOff + count);
       if (warmArr) {
         const srcWarm = source.getAttribute("aWarm");
@@ -117,12 +133,6 @@ export function mergePieces(pieces: Piece[], warm: boolean, positionOnly: boolea
           }
         }
       }
-    }
-    if (source.index) {
-      const si = source.index.array;
-      for (let k = 0; k < si.length; k++) idx[iOff++] = si[k] + vOff;
-    } else {
-      for (let k = 0; k < count; k++) idx[iOff++] = vOff + k;
     }
     vOff += count;
   }
