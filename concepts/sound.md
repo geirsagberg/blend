@@ -1,6 +1,8 @@
 # Sound
 
-How to decide what is heard, how to make it, and what Geir has turned down. What the music does is in the [README](../README.md#look-and-sound).
+How to decide what is heard, how to make it, and what Geir has turned down.
+
+**Movement plays the music.** Every step, catch and landing is a note. An eighth note lasts one stride at a sprint, so the feet fall on the beat. In flight a voice rises and falls with Pim. One song plays through both cities: below the steam its bells turn into warm keys, and the same notes land on a darker bass.
 
 ## Before you add a sound
 

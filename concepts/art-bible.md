@@ -8,6 +8,7 @@
 - Most of a picture sits in the middle values. Only the sun, lamps and their glints reach white. White ceramic in full sun is a warm light gray, and its texture still shows.
 - Air has depth. Distance goes hazy and takes the color of the sky.
 - Shadows are dark, soft at the far end and colored by the sky. They have shape, and a shadow that moves is a fine way to announce something big.
+- One sky, one light and one set of materials cover the whole city. The weather follows the route: afternoon on the First Deck, a storm for the leap, and dusk as the train climbs out of the steam. Some places have a light of their own.
 
 ## Color
 
@@ -34,7 +35,7 @@ Every object answers four questions. If one has no answer, the object goes.
 
 **Steam, below.** The piers, vaults and undersides of the city above, filled in with brick and steel buildings, baths, workshops and stalls. Mains of white glazed ceramic run along streets and into walls. Lamps, wet ground, rain that finds its way down.
 
-**Between them** is a real place: terrace edges, stairwells, viaducts, chimneys that let steam up and wells that let daylight down. Steam is weather, not a floor: thick near its vents, thin elsewhere. Passing through it is like passing through fog. The light dims and the lamps come up gradually, and the materials and the art style stay the same on both sides.
+**Between them** is a real place: terrace edges, stairwells, viaducts, chimneys that let steam up and wells that let daylight down. Steam is weather, not a floor: thick near its vents, thin elsewhere, and thinnest where Pim is about to fall. Passing through it is like passing through fog. The light dims and the lamps come up gradually, and the materials and the art style stay the same on both sides.
 
 Trains run on viaducts through both. Beams, cranes and the undersides of bridges are where Pom can hold on.
 

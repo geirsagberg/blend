@@ -3,7 +3,7 @@
 The T3 Code scheduled task that wakes the lead for reports from the game. Save it with `schedule_task` exactly as below, bound to the lead's thread.
 
 - **Title:** Report from Blend
-- **Trigger:** webhook, with the filter `body.report` starts with `20` and the replay key `{{body.report}}`. The game posts to it when `REPORT_WEBHOOK` is set, as the [README](../../../README.md) says.
+- **Trigger:** webhook, with the filter `body.report` starts with `20` and the replay key `{{body.report}}`. The game posts to it when `REPORT_WEBHOOK` is set, as [Working on the game](../../../game/README.md#reports) says.
 - **Send mode:** auto
 
 ## Prompt

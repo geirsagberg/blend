@@ -1,10 +1,14 @@
 # Blend
 
-[README.md](README.md) holds the game's direction. Read it before changing movement, art or sound.
+[The ideas behind Blend](concepts/ideas.md) says what the game aims for. Read it before changing movement.
+
+[Working on the game](game/README.md) says where things are in the code, how to start the game at a spot, and which files are generated.
 
 [The art bible](concepts/art-bible.md) says what Blend should feel like and what each kind of picture is for. Before making art, models or shaders, open the pictures of [the place you work on](concepts/places/README.md).
 
 [The art generation guide](concepts/art-generation.md) says which Leonardo.Ai model to use and how to prompt it. Read it before generating concept art.
+
+[The sound guide](concepts/sound.md) says when something should be heard, and how to make it. Read it before changing sound.
 
 [The performance guide](concepts/performance.md) tells how to compare two versions, and lists what has been tried. Read it before performance work.
 
