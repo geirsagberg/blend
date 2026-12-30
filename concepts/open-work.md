@@ -6,7 +6,6 @@ What is in progress and what comes next. Check Git and the running threads befor
 
 - **Raise the game towards its concept art**, one view at a time. Geir chooses the view. [Paint a reference](art-generation.md#painting-a-reference-from-the-game) over its gray capture, and Geir approves or adjusts it before a builder builds towards it. The First Deck's theater and Wash Steps' hall are done. Turned down: the weir from the pier, whose builder added a pier with bollards and white foam (`t3/the-weir-from-the-pier-towards-its`), and the thinned steam below the leap (`t3/the-drop-below-the-leap-towards-its`, of which only the wing curtain and the sandbag are in).
 - **The running animation**, prioritized item 2: research done in [first-person-body.md](research/first-person-body.md). Waiting for Geir to choose an option.
-- **The pool's water**, prioritized item 3: one builder.
 
 ## Noticed in the game
 
@@ -16,7 +15,6 @@ Prioritized:
 
 1. **Wash Steps' washing area doesn't match the geometry of its painting at all** (Geir, 29 December 2026). Block it out and repaint it properly. Windows on a single wall that doesn't enclose the building are see-through, perhaps with a nice glass effect. Plan with Geir before anyone builds.
 2. **The running animation looks wrong when looking down** (report `2026-12-30-12-40-18`, ebb). Geir: "Running animation really doesn't look right when looking down. Do more research into other games, like mirror's edge, and FPS body mods to games like Skyrim". Looking straight down, Pim's legs stand stiff and together and the arms hang wide, with the feet far below the hands. Research first (Geir, 30 December 2026).
-3. **The pool's water looks opaque from below** (report `2026-12-30-13-05-57`, clear, baths). Geir: "The water still seems opaque. I should be able to glimpse the building behind, preferrably with some nice refraction effect". Looking up through the glass floor towards the tower beside the pool, the water is flat turquoise and hides what lies beyond its edge. Together with the older report: **The baths' water needs to look better** (report `2026-12-29-23-05-08`, dusk). The picture looks up through the glass floor of the pool, at bright caustic lines and lane ropes with no one in the water. Done when resources allow (Geir, 30 December 2026).
 
 Not prioritized:
 
@@ -60,6 +58,7 @@ Merged changes that may cost frame time or changed the scenery, for the thread t
 - The fan's glow in fog and on the water (merge `592c97c`): the mist behind the blades gets the city's haze per pixel, and the sea's glow has a little more arithmetic. Shaders only, no bake needed.
 - The sunbeams down First Deck's light well (merge `d1ac698`): beams drawn as volumes in the half-size steam picture, up to 20 samples a pixel, now in every weather with sun, and a light on the square that reaches 31 m. Tracing the mirrors adds about 65 ms to loading. No bake needed.
 - The ghost sign on Market Street (merge `c37cb38`): one plane, a shader variant and a 406 kB texture. Time the report view, and watch it for flicker in motion and from far away. No bake needed.
+- The pool's water seen from below (merge `ac98abb`): one half-size copy of the picture and one break in the world pass, only below the surface within 85 m with the pool's box in view; up to four more texture reads per water pixel. The report view drew in 9.1 ms in one live run with no before. Time both report views and the approach. No bake needed.
 - Turning mirrors on First Deck (merge `1b1b966`): about two more draws in the picture and in each shadow pass, up to three more shaders to compile at load, and the scenery changed, so it needs a bake. If a view goes over 16 ms, Neon does a performance pass (Geir, 30 December 2026).
 - The fan's glow on the water (merge `6af8ae3`): two noise reads per water pixel instead of three, and a little more arithmetic. Time the report view `2026-12-30-13-13-41`. No bake needed.
 - The orchards' cable way (merge `3e2055a`): the A-frame model grew from 178 to 222 kB, so it needs a bake. The line's collision now sweeps the whole move in short steps, but only for moves longer than 0.34 m.
