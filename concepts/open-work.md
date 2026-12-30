@@ -5,7 +5,7 @@ What is in progress and what comes next. Check Git and the running threads befor
 ## In progress
 
 - **Raise the game towards its concept art**, one view at a time. Geir chooses the view. [Paint a reference](art-generation.md#painting-a-reference-from-the-game) over its gray capture, and Geir approves or adjusts it before a builder builds towards it. The First Deck's theater and Wash Steps' hall are done. Turned down: the weir from the pier, whose builder added a pier with bollards and white foam (`t3/the-weir-from-the-pier-towards-its`), and the thinned steam below the leap (`t3/the-drop-below-the-leap-towards-its`, of which only the wing curtain and the sandbag are in).
-- **Turning mirrors**, prioritized item 3: option 1 (turning panes in fixed frames) is turned down by Geir, since its glass nearly disappears from the deck. Option 2 (whole mirrors turning, with solids that turn) waits for Geir's decision on moving the weather into the fixed step. Pictures in `~/Movies/Blend/2026-12-30-turning-mirrors/`.
+- **Turning mirrors**, prioritized item 3: Geir chose whole mirrors that follow the sun exactly, with the weather moved into the fixed step so their solids turn and replays stay exact. Turning panes in fixed frames were turned down, since their glass nearly disappears from the deck. A Neon performance pass follows if the timing needs it.
 - **The cable way, the solar sails and the blank wall**, prioritized items 4–6: one builder each.
 
 ## Noticed in the game
