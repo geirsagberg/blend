@@ -108,7 +108,6 @@ export function createSound<C extends Context>(context: C, recording: AudioBuffe
   let nextCreak = 1.5;
   /** How each gear stood when its last tooth clicked. */
   const teeth = geared.map((i) => poses[i].turn.clone());
-  let nextSlosh = 0;
   let nextSnap = 0.8;
 
   const foot = (surface: string, at: number, weight: number, pan: number) => {
@@ -417,13 +416,6 @@ export function createSound<C extends Context>(context: C, recording: AudioBuffe
       }
     }
 
-    // Somebody pushes a sheet down in the tub, and the water comes back up around it.
-    if (washed > 0.1 && at > nextSlosh) {
-      nextSlosh = at + 1.3 + synth.random() * 2.2;
-      const side = pan(p, tub) * 0.8;
-      synth.burst({ at, type: "bandpass", from: 380, to: 1150, q: 1.1, length: 0.34, attack: 0.09, gain: 0.8 * washed, pan: side, out: near });
-      synth.burst({ at: at + 0.24, type: "bandpass", from: 1300, to: 520, q: 1.3, length: 0.4, attack: 0.07, gain: 0.55 * washed, pan: side, out: near });
-    }
     // Wet cloth fills with wind and snaps.
     const [sheet, blown] = nearestOf(sheets, p.position, 22);
     if (blown > 0.12 && at > nextSnap) {
