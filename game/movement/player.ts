@@ -1108,7 +1108,8 @@ function shuffle(v: Vault, pace: number) {
 
 function stepVault(p: Player, jumpPressed: boolean) {
   const v = p.vault!;
-  const climbing = v.rise > FEEL.vaultHeight;
+  // A low vault has no time to hang, so it goes over in one arc.
+  const climbing = v.grip > 0;
   const [from, back] = [v.from.clone(), v.back.clone()];
   if (climbing) {
     // Pim can shuffle along the ledge, drop off by pulling back, or jump: away from the wall while they hang, and onward once they are over the edge.

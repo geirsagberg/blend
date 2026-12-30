@@ -166,7 +166,7 @@ export async function createBody() {
       haste = 34;
     } else if (p.vault) {
       const v = p.vault;
-      const high = v.rise > 1.4;
+      const high = v.grip > 0;
       both = high;
       const across = v3(-v.direction.z, 0, v.direction.x);
       const edge = v.from.clone().addScaledVector(v.direction, v.edge + (high ? 0.06 : 0.1));

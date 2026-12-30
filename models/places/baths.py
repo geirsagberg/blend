@@ -86,7 +86,7 @@ def interior(part, to, x, z0, w, h, front, seed, plain=False):
 
 def wall(part, x, y, rz, a0, a1, z0, z1, holes=(), depth=0.45, mat="dressed", seed=1, plain=False):
     """A stone wall that faces -Y before it is turned by `rz`, from `a0` to `a1` along itself, with arched openings side by side.
-    A hole is (middle, width, sill, spring, rise, kind), where kind is `window`, `door` or `open`. A `plain` wall is one that nobody comes close to."""
+    A hole is (middle, width, sill, spring, rise, kind), where kind is `window`, `glass`, `door` or `open`. A `glass` one has no room painted behind it. A `plain` wall is one that nobody comes close to."""
     to = turned(x, y, rz)
     slab = lambda a, b, c, d: b - a > 0.01 and d - c > 0.01 and part.add(
         [to(p, o, q) for o in (0, depth) for p, q in ((a, c), (b, c), (b, d), (a, d))],
@@ -109,11 +109,12 @@ def wall(part, x, y, rz, a0, a1, z0, z1, holes=(), depth=0.45, mat="dressed", se
             ring = [(mid - k * math.cos(t), spring + m * math.sin(t)) for t in (t0, (t0 + t1) / 2, t1) for k, m in ((r, rise), (r + band, rise + band))]
             order = [ring[j] for j in (0, 1, 3, 5, 4, 2)]
             part.add([to(p, -proud, q) for p, q in order] + [to(p, 0.04, q) for p, q in order], [tuple(range(6))] + [(j, 6 + j, 6 + (j + 1) % 6, (j + 1) % 6) for j in range(6)], "limestone")
-        if kind == "window":
+        if kind in ("window", "glass"):
             part.add([to(p, o, q) for o in (-0.14, depth) for p, q in ((mid - r - 0.14, sill - 0.14), (mid + r + 0.14, sill - 0.14), (mid + r + 0.14, sill + 0.012), (mid - r - 0.14, sill + 0.012))],
                      [(0, 1, 2, 3), (0, 4, 5, 1), (3, 2, 6, 7)], "limestone")
         if kind != "open":
             joinery(part, to, mid, w, sill, spring, rise, depth * 0.55, kind, plain)
+        if kind in ("window", "door"):
             interior(part, to, mid, sill + 0.02 if kind == "window" else z0 + 0.03, w, spring + rise - (sill if kind == "window" else z0), depth, seed * 31 + n, plain)
         at = mid + r
     slab(at, a1, z0, z1)

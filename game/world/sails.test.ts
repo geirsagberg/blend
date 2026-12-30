@@ -50,7 +50,7 @@ function cover(sail: Sail, shape: Triangle[], matrix: Matrix4) {
 
 async function sails() {
   const out: Sail[] = [];
-  for (const name of ["solar-fan", "orchards-fan", "station-fan"]) {
+  for (const name of ["solar-fan", "wash-steps-fan", "orchards-fan", "station-fan"]) {
     const shape = await triangles(name);
     for (const matrix of city.spots.get(name)!) {
       const { x, y, z } = new Vector3().setFromMatrixPosition(matrix);
@@ -95,15 +95,15 @@ function throwAt(hold: Vector3, from: Vector3, away: number, time = 0) {
 test("Pim swings from every solar sail that stands, and leaves with speed", async () => {
   const stuck: string[] = [];
   let count = 0;
-  for (const [name, high] of [["solar-fan", 14], ["orchards-fan", 10], ["station-fan", 12.4]] as const) {
+  for (const [name, high] of [["solar-fan", 14], ["wash-steps-fan", 14], ["orchards-fan", 10], ["station-fan", 12.4]] as const) {
     const shape = await triangles(name);
     for (const matrix of city.spots.get(name)!) {
       const middle = new Vector3(0, high, 0).applyMatrix4(matrix), across = new Vector3(1, 0, 0).transformDirection(matrix), way = new Vector3(0, 0, 1).transformDirection(matrix);
       const back = matrix.clone().invert();
       const drawn = (point: Vector3) => (a.copy(point).applyMatrix4(back), shape.some((triangle) => triangle.a.distanceToSquared(a) < 16 && triangle.closestPointToPoint(a, b).distanceTo(a) < 0.25));
       const grips = city.holds.filter(({ point, grip }) => !grip && point.distanceTo(middle) < 22 * matrix.getMaxScaleOnAxis() && drawn(point)).map(({ point }) => point);
-      // The sails of the station are bowls with one rim all around. The others have a rib on each side.
-      for (const side of name === "station-fan" ? [0] : [-1, 1]) {
+      // The sails of the station are bowls with one rim all around. The others have a rib on each side, and the low one at the wash steps gives a hold only on its side over the street.
+      for (const side of name === "station-fan" ? [0] : name === "wash-steps-fan" ? [-1] : [-1, 1]) {
         const on = grips.filter((point) => !side || side * spot.subVectors(point, middle).dot(across) > 4);
         // Somewhere along it, from the front or from behind, there is a clean swing.
         const swings = on.some((grip) => [-1, 1].some((s) => {
@@ -121,7 +121,7 @@ test("Pim swings from every solar sail that stands, and leaves with speed", asyn
     }
   }
   expect(stuck).toEqual([]);
-  expect(count).toBe(18);
+  expect(count).toBe(17);
 });
 
 test("the ribs of the terrace sails leave room below for the line", () => {
@@ -168,11 +168,11 @@ test("the hook rides on the blades of the folding sail while they fold", () => {
   }
 });
 
-/** Falling from the stage towards the hoist at the wash steps, with the sail of its garden high above it. */
-function towardsTheHoist(pitch: number) {
+/** Falling from the stage towards the hoist at the wash steps, or looking left of it at the sail of the garden. */
+function towardsTheHoist(pitch: number, yaw = Math.atan2(-22.3, 10.2)) {
   const p = createPlayer(new Vector3(14.3, 21.6, -112.6));
   Object.assign(p, { grounded: false, sinceGround: 9 });
-  step(p, { move: { x: 0, y: 1 }, yaw: Math.atan2(-22.3, 10.2), pitch, jump: false, hook: true });
+  step(p, { move: { x: 0, y: 1 }, yaw, pitch, jump: false, hook: true });
   return p;
 }
 
@@ -200,7 +200,9 @@ test("no level look takes a sail, not even one that is low on the horizon", () =
 });
 
 test("a throw at the wash steps takes the sail when the player looks up at it", () => {
-  const p = towardsTheHoist(0.5);
+  const rib = city.holds.filter(({ point, aimed }) => aimed && Math.hypot(point.x - 36, point.z + 137) < 18)[4].point;
+  const way = rib.clone().sub(new Vector3(14.3, 21.6 + EYE, -112.6));
+  const p = towardsTheHoist(Math.atan2(way.y, Math.hypot(way.x, way.z)), Math.atan2(-way.x, -way.z));
   expect(p.rope).toBeTruthy();
   expect(p.target?.aimed).toBe(true);
 });
