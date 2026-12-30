@@ -119,8 +119,8 @@ export const SHUTTERED = /* glsl */ `#elif KIND == 48 // concrete cast against b
   float soft48 = fwidth(at48.y), joint48 = smoothstep(.026 + soft48, .008, end48 + (under48 ? 0. : .010 * (noise(vec3(along * 2.3, cast48, 6.)) - .5))) * min(1., .05 / max(soft48, .05));
   diffuseColor.rgb *= 1. - joint48 * face48 * (under48 ? .34 * near48 : .68);
   float hole48 = 1.;
-  if (vCloth.y > 15.) diffuseColor.rgb *= .30; // dirt in the corner along the raised band
-  else if (vCloth.y > 8.) diffuseColor.rgb *= 1.10 * (1. - .4 * smoothstep(.02 + fwidth(vCloth.x), .005, abs(fract(vCloth.x / 2.6 + .5) - .5) * 2.6)); // the band was cast in lengths
+  if (vCloth.y > 1500.) diffuseColor.rgb *= .30; // dirt in the corner along the raised band
+  else if (vCloth.y > 500.) diffuseColor.rgb *= 1.10 * (1. - .4 * smoothstep(.02 + fwidth(vCloth.x), .005, abs(fract(vCloth.x / 2.6 + .5) - .5) * 2.6)); // the band was cast in lengths
   else if (!under48 && upright > .5) {
     // Ties held the forms together, in rows. The band along an arch and the caps have none.
     vec2 tie48 = vec2((fract(vCloth.x / 1.4) - .5) * 1.4, (fract(vWorld.y / 2. + .5) - .5) * 2. + .02), id48 = vec2(floor(vCloth.x / 1.4), floor(vWorld.y / 2. + .5));

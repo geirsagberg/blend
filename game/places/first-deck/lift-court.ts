@@ -74,11 +74,12 @@ function layTies({ put, lineUp, mark }: Tools) {
     put(name, { x, y: Y, z, turn });
     mark(RUST, x, Y - r - 0.5, z, r * 1.7, 1.3, turn);
   };
-  // Along the edge that steps in, the bars run on into the wider part of the slab.
+  // Along the edge that steps in, the bars bear against the corner of the slab.
   for (const [x, a, b, ends] of [[WEST, SEA + IN, LAND - IN, [SEA + IN, LAND - IN]], [EAST, CORNER - IN, SEA + IN, [CORNER - IN, SEA + IN]], [STEP, LAND - IN, CORNER, [LAND - IN]]] as const) {
     lineUp("tie-bar", at(x, Y, a), at(x, Y, b), 2);
     for (const z of ends) plate("anchor-plate", x, z, x === WEST ? -Math.PI / 2 : Math.PI / 2, 0.62);
   }
+  put("tie-end", { x: STEP, y: Y, z: CORNER });
   for (let i = 0; i < RIBS; i++) plate("anchor-plate-small", MathUtils.clamp(ribAt(i), WEST + 0.45, STEP - 0.45), LAND, 0, 0.36);
 }
 
@@ -111,9 +112,29 @@ export function layLiftCourt(tools: Tools, { rope, balustrade, pier, arch, span,
   // The workshops between the arches have the brick fronts of those under the other decks.
   const [ROOM0, ROOM1, HIGH] = [-24.2, -7.6, UNDER - ROOMS], BAY = 3.6, PROUD = 0.24;
   rooms(ROOM0, ROOM1, SEAWARD - 1, INLAND + 1, UNDER, [], "brick");
-  const bay = (x: number, z: number, turn: number) => place("workshop-bay", matrixAt({ x, y: ROOMS, z, turn }).scale(at(1, HIGH / 10.7, 1)));
-  for (const [x, s] of [[ROOM0, -1], [ROOM1, 1]]) for (const i of [-1, 0, 1]) bay(x + s * PROUD, (SEAWARD + INLAND) / 2 + i * BAY, (s * Math.PI) / 2);
+  const bay = (x: number, z: number, turn: number, name = "workshop-bay") => place(name, matrixAt({ x, y: ROOMS, z, turn }).scale(at(1, HIGH / 10.7, 1)));
+  for (const [x, s] of [[ROOM0, -1], [ROOM1, 1]]) for (const i of [-1, 0, 1]) bay(x + s * PROUD, (SEAWARD + INLAND) / 2 + i * BAY, (s * Math.PI) / 2, s < 0 && i < 0 ? "workshop-door-bay" : undefined);
   for (const [z, s] of [[SEAWARD - 1, -1], [INLAND + 1, 1]]) for (const i of [-1.5, -0.5, 0.5, 1.5]) bay((ROOM0 + ROOM1) / 2 + i * BAY, z + s * PROUD, s > 0 ? 0 : Math.PI);
+  // One bay has a door. Its landing runs past the pier to the frame of the lift, where a gate opens to the shaft.
+  {
+    const [SIDE, OUT, FAR] = [SEAWARD + 2, SEAWARD + 3.3, SEAWARD + 5.3], [GATE, TURN, EDGE] = [-30.55, -26.1, ROOM0 - 0.3], low = ROOMS - 0.16;
+    build("grating", slab(GATE, EDGE, SIDE, OUT, ROOMS, 0.06), slab(TURN, EDGE, OUT, FAR, ROOMS, 0.06));
+    const beam = (x0: number, z0: number, x1: number, z1: number) => build("lift_green", bar("lift_green", at(x0, low, z0), at(x1, low, z1), 0.1, 0.2));
+    const SHAFTSIDE = SEAWARD + SHAFT.half;
+    beam(SHAFT.x0, SHAFTSIDE, SHAFT.x1, SHAFTSIDE);
+    for (const x of [GATE + 0.05, SHAFT.x1]) beam(x, SHAFTSIDE, x, OUT - 0.05);
+    beam(GATE, OUT - 0.05, EDGE, OUT - 0.05);
+    beam(TURN + 0.05, OUT, TURN + 0.05, FAR);
+    beam(TURN, FAR - 0.05, EDGE, FAR - 0.05);
+    // Struts lean on the pier and on the edge of the floor.
+    for (const x of [-27.4, -25]) build("lift_green", bar("lift_green", at(x, ROOMS - 1.5, SIDE), at(x, low, OUT - 0.05), 0.1));
+    build("lift_green", bar("lift_green", at(EDGE, ROOMS - 0.8, FAR - 0.05), at(TURN + 0.1, low, FAR - 0.05), 0.1));
+    const guard = [[GATE + 0.05, SIDE], [GATE + 0.05, OUT - 0.05], [TURN + 0.05, OUT - 0.05], [TURN + 0.05, FAR - 0.05], [EDGE, FAR - 0.05]].map(([x, z]) => at(x, ROOMS, z));
+    guard.slice(1).forEach((spot, i) => balustrade(guard[i], spot));
+    const gate = [GATE + 0.05, -29.9, -28.8, -27.95].map((x) => at(x, ROOMS, SIDE));
+    gate.slice(1).forEach((spot, i) => balustrade(gate[i], spot));
+    light(ROOM0 - PROUD - 0.44, ROOMS + 3.4, (SEAWARD + INLAND) / 2 - BAY, 6, AMBER, 0.8);
+  }
   layTies(tools);
 
   // ---------------------------------------------------------------- the paving

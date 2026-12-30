@@ -11,8 +11,8 @@ from mathutils import Vector
 from places.first_deck_lifts import plate, prism, strip
 from train import lathe
 
-GREEN, IRON, CAST = "riveted_green", "riveted_iron", "cast_iron"
-kit.PALETTE |= {GREEN: "#33483b", IRON: "#34312e"}
+GREEN, PALE, IRON, CAST = "riveted_green", "riveted_pale", "riveted_iron", "cast_iron"
+kit.PALETTE |= {GREEN: "#33483b", PALE: "#8d9a88", IRON: "#34312e"}
 
 BAY, TALL = 3.6, 10.7
 
@@ -158,42 +158,46 @@ def bay(name, door=False):
 
 
 # ---------------------------------------------------------------- the hangers and the girder
-BAR, APART = 0.17, 0.16
+BAR, APART, PALER = 0.17, 0.16, 8.66
 
 
-def pin(p, z, d):
-    """The round pin that a pair of bars hangs on."""
-    lathe(p, Vector(front(0, z, d)), Vector((0, -1, 0)), [(0, 0.15), (0.035, 0.15), (0.035, 0.105), (0.1, 0.1), (0.12, 0.075), (0.12, 0)], IRON, 12)
+def pin(p, z, d, mat=IRON):
+    """The round pin that a pair of bars hangs on, in its collar."""
+    out = Vector((0, -1, 0))
+    lathe(p, Vector(front(0, z, d)), out, [(0, 0.15), (0.035, 0.15), (0.035, 0.105)], IRON, 12)
+    lathe(p, Vector(front(0, z, d)), out, [(0.035, 0.105), (0.1, 0.1), (0.12, 0.075), (0.12, 0)], mat, 12)
 
 
-def cut_plate(p, z0, z1, wide, d0, d1, cut=0.12):
+def cut_plate(p, z0, z1, wide, d0, d1, mat=GREEN, cut=0.12):
     """An upright plate with its corners cut off, riveted along both sides."""
     half = wide / 2
-    prism(p, front, [(-half + cut, z0), (half - cut, z0), (half, z0 + cut), (half, z1 - cut), (half - cut, z1), (-half + cut, z1), (-half, z1 - cut), (-half, z0 + cut)], d0, d1, GREEN)
+    prism(p, front, [(-half + cut, z0), (half - cut, z0), (half, z0 + cut), (half, z1 - cut), (half - cut, z1), (-half + cut, z1), (-half, z1 - cut), (-half, z0 + cut)], d0, d1, mat)
     for s in (-1, 1):
         for k in range(round((z1 - z0 - 2 * cut) / 0.14) + 1):
-            lathe(p, Vector(front(s * (half - 0.07), z0 + cut + 0.02 + k * 0.14, d1)), Vector((0, -1, 0)), [(0, 0.03), (0.014, 0.022), (0.02, 0)], GREEN, 6)
+            lathe(p, Vector(front(s * (half - 0.07), z0 + cut + 0.02 + k * 0.14, d1)), Vector((0, -1, 0)), [(0, 0.03), (0.014, 0.022), (0.02, 0)], mat, 6)
 
 
 def hanger():
     """A pair of flat bars from a plate cast into the deck, down to the pin on the edge of the gallery. The gallery's floor is at z = 0 and its edge at y = 0."""
     p = Part("deck-hanger")
     top = TALL
-    plate(p, front, -0.48, 0.48, top - 0.045, top, -0.28, 0.36, GREEN)
+    # Down to the first strap the paint is paler, because the fittings hang in the shade of the deck.
+    plate(p, front, -0.48, 0.48, top - 0.045, top, -0.28, 0.36, PALE)
     for u in (-0.4, 0.4):
         for d in (-0.2, 0.28):
             bolt(p, front(u, top - 0.045, d), (0, 0, -1))
     # Two lugs stand down from it, and the bars hang between them on a pin.
-    cut_plate(p, top - 0.72, top - 0.04, 0.6, 0.065, 0.095)
-    cut_plate(p, top - 0.72, top - 0.04, 0.6, 0.14, 0.17)
-    pin(p, top - 0.4, 0.17)
+    cut_plate(p, top - 0.72, top - 0.04, 0.6, 0.065, 0.095, PALE)
+    cut_plate(p, top - 0.72, top - 0.04, 0.6, 0.14, 0.17, PALE)
+    pin(p, top - 0.4, 0.17, PALE)
     for s in (-1, 1):
         u0, u1 = s * APART - BAR / 2, s * APART + BAR / 2
-        flat(p, front, u0, u1, -0.1, top - 0.1, 0.1, 0.135, GREEN, [BAR / 2], True)
-        sheet(p, front(u0, -0.1, 0.1), front(u0, top - 0.1, 0.1), (BAR, 0, 0), [BAR / 2], GREEN)
+        for z0, z1, mat in ((-0.1, PALER, GREEN), (PALER, top - 0.1, PALE)):
+            flat(p, front, u0, u1, z0, z1, 0.1, 0.135, mat, [BAR / 2], True)
+            sheet(p, front(u0, z0, 0.1), front(u0, z1, 0.1), (BAR, 0, 0), [BAR / 2], mat)
     # Straps keep the two bars together.
-    for z in (3.2, 6.0, 8.6):
-        plate(p, front, -0.27, 0.27, z, z + 0.12, 0.09, 0.147, GREEN)
+    for z in (3.2, 6.0, PALER - 0.06):
+        plate(p, front, -0.27, 0.27, z, z + 0.12, 0.09, 0.147, PALE if z > 8 else GREEN)
     cut_plate(p, -0.62, 0.3, 0.66, 0.135, 0.175)
     pin(p, -0.2, 0.175)
     return p.build()
@@ -331,6 +335,18 @@ def tie_bar():
     return p.build()
 
 
+def tie_end():
+    """The plate in a corner that the two bars of a tie bear against. The corner is at x = 0, and the bars come toward it along the wall there."""
+    p = Part("tie-end")
+    plate(p, front, 0, 0.36, -0.58, 0.58, 0, 0.05, GREEN)
+    for z in (-0.3, 0.3):
+        # A shoe holds the end of each bar.
+        plate(p, front, 0, 0.12, z - 0.18, z + 0.18, 0.05, 0.16, GREEN)
+    for z in (-0.48, 0, 0.48):
+        bolt(p, front(0.26, z, 0.05), (0, -1, 0), 0.04, 0.05)
+    return p.build()
+
+
 def anchor(name, r, spokes):
     """A round cast-iron plate that spreads the pull of a tie over the concrete, with a rim, ribs and the nut on the tie's end."""
     p = Part(name)
@@ -355,6 +371,7 @@ MODELS = {
     "ring-strut-east": lambda: strut("ring-strut-east", -3.8, -2.35),
     "ring-strut-west": lambda: strut("ring-strut-west", -3.8, 2.35),
     "tie-bar": tie_bar,
+    "tie-end": tie_end,
     "anchor-plate": lambda: anchor("anchor-plate", 0.62, 8),
     "anchor-plate-small": lambda: anchor("anchor-plate-small", 0.36, 6),
 }

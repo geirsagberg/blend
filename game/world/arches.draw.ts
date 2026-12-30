@@ -11,8 +11,8 @@ const FINER = 2;
 /** The band along the edge of an arch: how wide it is, and how far it stands out. */
 const BAND = 0.4, PROUD = 0.08, DIRT = 0.06;
 const CHAMFER = 0.05;
-/** What the texture coordinates tell `SHUTTERED` in `stone.ts`: x counts meters from the middle of a face, and y says what part it is on. On a wall over a curve, y is the height above the curve instead. Under a curve, x follows it and y goes below zero, in meters across it. `EDGE` is the raised band, and `SEAM` the line of dirt along it. */
-const PLAIN = 0, EDGE = 10, SEAM = 20, FACE = 5, UNDER = -1;
+/** What the texture coordinates tell `SHUTTERED` in `stone.ts`: x counts meters from the middle of a face, and y says what part it is on. On a wall over a curve, y is the height above the curve instead. Under a curve, x follows it and y goes below zero, in meters across it. `EDGE` is the raised band, and `SEAM` the line of dirt along it. Both lie far above the height of any wall. */
+const PLAIN = 0, EDGE = 1000, SEAM = 2000, FACE = 5, UNDER = -1;
 
 /** Gathers corners into one shape. */
 function gatherer() {

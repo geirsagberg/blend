@@ -131,7 +131,8 @@ export const SHAPES: Record<string, Shape[]> = {
   "truss-main-end": [part("ceramic", 1, 2.45, 0, 2.2, 1.15, 1.15), part("ceramic", 2.1, 1.2, 0, 1.15, 2.4, 1.15)],
   // What hangs from the arches. They have to match `models/arches.py`.
   "workshop-bay": [part("brick", 0, 5.35, -0.11, 3.6, 10.7, 0.22)],
-  "workshop-door-bay": [part("brick", 0, 5.35, -0.11, 3.6, 10.7, 0.22)],
+  // The lamp over the door reaches out over the gallery.
+  "workshop-door-bay": [part("brick", 0, 5.35, -0.11, 3.6, 10.7, 0.22), part("steel", 0, 3.45, 0.44, 0.44, 0.42, 0.44)],
   "deck-hanger": [part("steel", 0, 5, 0.12, 0.6, 11.4, 0.12)],
   "gallery-girder": [part("steel", 0, -0.22, 0.01, 3.6, 0.52, 0.14)],
   "gallery-girder-end": [part("steel", 0, -0.22, 0.01, 2.4, 0.52, 0.14)],

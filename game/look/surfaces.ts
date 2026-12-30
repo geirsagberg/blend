@@ -56,6 +56,8 @@ export const COMMON: Record<string, Surface> = {
   /** Plates and bars with rows of rivets: painted green on the buildings, and nearly black in the shaft of the light well. */
   riveted_green: { map: "paint", tile: 1.1, color: "#3f5145", rough: 0.5, metal: 0.15, rust: 0.12, stain: 0.35, kind: "riveted" },
   riveted_iron: { map: "paint", tile: 1.1, color: "#403b37", rough: 0.52, metal: 0.25, rust: 0.2, stain: 0.3, kind: "riveted" },
+  /** The fittings that hold the hangers under a deck, pale enough to show in its shade. */
+  riveted_pale: { map: "paint", tile: 1.1, color: "#a3ad9c", rough: 0.55, metal: 0.05, rust: 0.12, stain: 0.35, kind: "riveted" },
   zinc: { map: "paint", tile: 1.8, color: "#8b9092", rough: 0.42, metal: 0.7, stain: 0.5 },
   grating: { map: "grate", tile: 0.5, color: "#504b45", rough: 0.6, metal: 0.5, bump: 1.6 },
   frame: { map: "paint", tile: 1.1, color: "#2b2f33", rough: 0.5, metal: 0.3, rust: 0.2 },
@@ -241,7 +243,7 @@ export const COMMON: Record<string, Surface> = {
   /** The hollow of a lid, lit by the steam under it. */
   lid_hollow: { ...painted, tile: 1.6, color: "#6a564a", rough: 0.6, metal: 0, rust: 0.4, stain: 0.6, glow: 0.12 },
   /** Roofing felt in lapped strips, gone over with tar. */
-  felt: { map: "render", tile: 1.3, color: "#403b37", rough: 0.78, bump: 0.8, soaked: 0.3, trodden: true, kind: "felt" },
+  felt: { map: "render", tile: 1.3, color: "#35322f", rough: 0.78, bump: 0.8, soaked: 0.3, trodden: true, kind: "felt" },
   /** Canvas under many coats of tar, each patch from its own barrel. */
   tar: { map: "cloth", tile: 1.8, color: "#2b2521", rough: 0.62, bump: 0.7, stain: 0.7 },
   tar_red: { map: "cloth", tile: 1.8, color: "#5a2a22", rough: 0.66, bump: 0.7, stain: 0.7 },
