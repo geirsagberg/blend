@@ -2,6 +2,7 @@
 // below. The hills on both sides are in `hills.ts`. Everything stands on something: `floorAt` finds what is under a pier. What is laid out here is both
 // drawn and solid, so nothing can look firm and give way. No rendering here.
 import { Box2, Box3, MathUtils, Matrix4, Quaternion, Vector2, Vector3 } from "three";
+import type { Cast } from "./arches";
 import { DECKS, THICK, besidePiers, carryOnArches, mend } from "./decks";
 import { FLOAT_SHAPES, layOutFloats } from "./floats";
 import { HILL_SHAPES, groundAt, layOutHills } from "./hills";
@@ -111,6 +112,8 @@ function createTools() {
     trim(surface, ...boxes);
     solid.push(...boxes.map((box) => ({ ...box, surface })));
   };
+  /** The concrete of the arches, with the boxes that stand in for it wherever its exact shape doesn't matter. */
+  const casts: { shape: Cast; boxes: Box[] }[] = [];
   const marks: Mark[] = [];
   /** Puts a mark on a wall that faces `turn`, or flat on the ground. A negative height turns it upside down. */
   const mark = (cell: number, x: number, y: number, z: number, wide: number, high: number, turn = 0, flat = false) => {
@@ -220,7 +223,7 @@ function createTools() {
       build("concrete_dark", boxAt(x, foot + 0.4, z, 2, 0.6, 2));
     }
   };
-  return { lamps, pools, vents, crowds, gather, known, meet, rounds, stroll, treads, tread, hollows, hollow, light, pool, solid, spots, place, put, built, trim, build, marks, mark, holds, nextBeam, hold, lineUp, blocks, floorAt, pier, pierLamp, carry, main };
+  return { lamps, pools, vents, crowds, gather, known, meet, rounds, stroll, treads, tread, hollows, hollow, light, pool, solid, spots, place, put, built, casts, trim, build, marks, mark, holds, nextBeam, hold, lineUp, blocks, floorAt, pier, pierLamp, carry, main };
 }
 export type Tools = ReturnType<typeof createTools>;
 
@@ -308,11 +311,15 @@ function layOut() {
     const { x, top, z, wide, deep, fan } = deck;
     const slab = boxAt(x, top, z, wide, THICK, deep);
     build("terrace", slab);
+    // The arched decks are cast in one with their edge. The older ones have a parapet of cut stone.
+    const [coping, parapet, facing] = deck.workshops ? (["concrete", "concrete", 0.06] as const) : (["limestone", "ashlar", 0] as const);
+    if (facing) trim("concrete", boxAt(x, top - THICK + 0.04, z, wide, 0.05, deep));
     for (const s of [-1, 1]) {
-      trim("limestone", boxAt(x + s * (wide / 2 - 0.2), top + 1.15, z, 0.52, 0.12, deep + 0.12), boxAt(x, top + 1.15, z + s * (deep / 2 - 0.2), wide - 0.92, 0.12, 0.52));
-      build("ashlar", boxAt(x + s * (wide / 2 - 0.2), top + 1.05, z, 0.4, 1.05, deep), boxAt(x, top + 1.05, z + s * (deep / 2 - 0.2), wide, 1.05, 0.4));
-      for (let along = 2 - deep / 2; along < deep / 2; along += 3 + wear() * 5) mark(RUNOFF, x + (s * wide) / 2, top - 0.6, z + along, 1.6 + wear(), 2.6, (s * Math.PI) / 2);
-      for (let along = 2 - wide / 2; along < wide / 2; along += 3 + wear() * 5) mark(RUNOFF, x + along, top - 0.6, z + (s * deep) / 2, 1.6 + wear(), 2.6, s < 0 ? Math.PI : 0);
+      trim(coping, boxAt(x + s * (wide / 2 - 0.2), top + 1.15, z, 0.52, 0.12, deep + 0.12), boxAt(x, top + 1.15, z + s * (deep / 2 - 0.2), wide - 0.92, 0.12, 0.52));
+      if (facing) trim("concrete", boxAt(x + (s * wide) / 2, top - 0.1, z, 2 * facing, THICK - 0.1, deep + 2 * facing), boxAt(x, top - 0.1, z + (s * deep) / 2, wide - 2 * facing, THICK - 0.1, 2 * facing));
+      build(parapet, boxAt(x + s * (wide / 2 - 0.2), top + 1.05, z, 0.4, 1.05, deep), boxAt(x, top + 1.05, z + s * (deep / 2 - 0.2), wide, 1.05, 0.4));
+      for (let along = 2 - deep / 2; along < deep / 2; along += 3 + wear() * 5) mark(RUNOFF, x + s * (wide / 2 + facing), top - 0.6, z + along, 1.6 + wear(), 2.6, (s * Math.PI) / 2);
+      for (let along = 2 - wide / 2; along < wide / 2; along += 3 + wear() * 5) mark(RUNOFF, x + along, top - 0.6, z + s * (deep / 2 + facing), 1.6 + wear(), 2.6, s < 0 ? Math.PI : 0);
     }
     if (deck.workshops) carryOnArches(tools, deck);
     else carry(slab);

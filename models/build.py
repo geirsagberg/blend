@@ -15,6 +15,7 @@ import bpy
 HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE))
 
+import arches  # noqa: E402
 import city  # noqa: E402
 import floats  # noqa: E402
 import hills  # noqa: E402
@@ -79,6 +80,7 @@ MODELS = {
     "bird-wing": partial(city.bird_piece, "bird_wing", city.gull_wing),
     "bird-tip": partial(city.bird_piece, "bird_tip", city.gull_tip),
     "grapple": city.grapple,
+    **arches.MODELS,
     **floats.MODELS,
     **hills.MODELS,
     **houses.MODELS,

@@ -5,7 +5,7 @@ import type { Tools } from "./city";
 import { type Box, GROUND, STREET } from "./level";
 import { AMBER, RUST, boxAt, random } from "./place";
 
-/** A garden with a fan. `workshops` says from which row of piers to which the rooms reach, counted from the sea. The bays beside them stay open. A half is the middle of a bay, where a wall hangs from the crowns of the arches. `shift` moves the row between the ends inland. */
+/** A garden with a fan. `workshops` says from which row of piers to which the rooms reach, counted from the sea. The bays beside them stay open. A half is the middle of a bay, where a wall hangs from the deck. `shift` moves the row between the ends inland. */
 export type Deck = { x: number; top: number; z: number; wide: number; deep: number; fan: number; workshops?: [number, number]; shift?: number; braced?: true };
 export const DECKS: Deck[] = [
   { x: -40, top: 33, z: -34, wide: 24, deep: 30, fan: 1.1, braced: true },
@@ -61,12 +61,12 @@ export function besidePiers(house: Box): Box | undefined {
 
 /** Wide arches between two lines of piers, with workshops between some of them. */
 export function carryOnArches(tools: Tools, deck: Deck) {
-  const { build, trim, hold, light, pierLamp, lineUp } = tools;
+  const { build, trim, put, hold, light, pierLamp, lineUp } = tools;
   const { lines, rows } = gridOf(deck);
   const face = PIER / 2, round = Math.max(...rows.slice(1).map((z, i) => (z - rows[i]) / 2 - face));
   // The crowns of the arches come up close under what they carry.
   const under = deck.top - THICK, spring = under - Math.min(round, RISE) - 0.7, floor = spring - 3.5;
-  const { pier, span, rooms, rail, glazing } = createArches(tools, { spring, floor });
+  const { pier, block, span, rooms, rail, glazing } = createArches(tools, { spring, floor });
   const [west, east] = [lines[0] + face, lines[1] - face];
   const [first, last] = deck.workshops!;
   const open = (row: number) => row < first || row > last;
@@ -75,7 +75,7 @@ export function carryOnArches(tools: Tools, deck: Deck) {
     const i = Math.min(Math.floor(row), rows.length - 2);
     return rows[i] + (rows[i + 1] - rows[i]) * (row - i);
   };
-  /** The seaward and the inland wall. One in the middle of a bay is a slab of concrete that hangs from the crowns of both arches. */
+  /** The seaward and the inland wall. One in the middle of a bay is of brick, and hangs from the deck with its gallery and the end of the floor. */
   const HUNG = 1.2, hung = [first, last].map((row) => !Number.isInteger(row));
   const [z0, z1] = [[first, -1], [last, 1]].map(([row, out], i) => along(row) + out * (hung[i] ? HUNG / 2 - 0.02 : face - BACK));
 
@@ -100,11 +100,10 @@ export function carryOnArches(tools: Tools, deck: Deck) {
 
   // ---------------------------------------------------------------- the workshops
   const [x0, x1] = [lines[0] - face + BACK, lines[1] + face - BACK];
-  rooms(x0, x1, z0, z1, under, [], "brick", GALLERY);
-  // Beams from pier to pier carry the floor, with a girder between them in every bay. A hung wall carries its end.
-  const FOOT = floor - 2.3;
+  const [inner0, inner1] = [z0, z1].map((z, i) => (hung[i] ? along([first, last][i]) : z));
+  rooms(x0, x1, inner0, inner1, under, [], "brick", GALLERY);
+  // Beams from pier to pier carry the floor, with a girder between them in every bay.
   rows.forEach((z, i) => { if (!open(i)) build("concrete", slab(west, east, z - 0.7, z + 0.7, floor - 0.9, 1.4)); });
-  [first, last].forEach((row, i) => { if (hung[i]) build("boards", slab(lines[0] - face, lines[1] + face, along(row) - HUNG / 2, along(row) + HUNG / 2, under, under - FOOT)); });
   /** The stretches of the workshops from pier to pier, or from a hung wall to a pier. */
   const bays = rows.slice(1).flatMap((z, i) => (i + 1 > first && i < last ? [[i < first ? along(first) + HUNG / 2 : rows[i] + face, i + 1 > last ? along(last) - HUNG / 2 : z - face]] : []));
   for (const [a, b] of bays) {
@@ -132,13 +131,42 @@ export function carryOnArches(tools: Tools, deck: Deck) {
     trim("steel", inPlane({ ...plane, thick: 0.2 }, middle - 0.6, middle + 0.6, floor, floor + 2.2));
     trim("wood", inPlane({ ...plane, thick: 0.26 }, middle - 0.5, middle + 0.5, floor, floor + 2.1));
     trim("lamp", inPlane({ ...plane, line: wall + out * 0.2, thick: 0.2 }, middle - 0.14, middle + 0.14, floor + 2.5, floor + 2.7));
+    gallery(axis, wall, out, from, to, middle);
+  };
+  /** The railing of the gallery in front of a wall, and the light over the door to it. */
+  const gallery = (axis: "x" | "z", wall: number, out: number, from: number, to: number, door: number, reach = 8, power = 1.2) => {
     const edge = wall + out * (GALLERY - 0.06), spot = (along: number) => (axis === "x" ? at(along, floor, edge) : at(edge, floor, along));
     rail(spot(from), spot(to));
-    const lamp = spot(middle);
-    light(lamp.x, floor + 2.7, lamp.z, 8, AMBER, 1.2);
+    const lamp = spot(door);
+    light(lamp.x, floor + 2.7, lamp.z, reach, AMBER, power);
+  };
+  /** A front of brick that hangs from the deck. Pairs of flat bars come down in front of it to a girder under the gallery, which carries both. They stand evenly between the piers, each before a pier of brick between two windows. */
+  const hungFront = (row: number, wall: number, out: number) => {
+    const middle = along(row), face = middle + (out * HUNG) / 2, edge = wall + out * GALLERY, turn = out > 0 ? 0 : Math.PI;
+    const [from, to] = [lines[0] - PIER / 2, lines[1] + PIER / 2], POST = 1, BAY = (east - west) / 5, DEPTH = 0.24;
+    /** The door is beside the middle pair, and a plain bay ends the wall where the painting has one. */
+    const bays = Array.from({ length: 6 }, (_, i) => ({ x: from + POST + (i + 0.5) * BAY, name: i === 2 ? "workshop-door-bay" : i < 5 ? "workshop-bay" : undefined }));
+    build("brick", slab(from + POST, to - POST, Math.min(face - out * DEPTH, middle - (out * HUNG) / 2), Math.max(face - out * DEPTH, middle - (out * HUNG) / 2), under, under - floor));
+    for (const { x, name } of bays) {
+      if (name) put(name, { x, y: floor, z: face, turn });
+      else build("brick", slab(x - BAY / 2, x + BAY / 2, Math.min(face, face - out * DEPTH), Math.max(face, face - out * DEPTH), under, under - floor));
+    }
+    // A post of concrete closes each end of the wall. The truss from the First Deck rests on one.
+    for (const x of [from + POST / 2, to - POST / 2]) block(boxAt(x, under, middle, POST, under - floor, HUNG));
+    build("concrete", slab(x0 - GALLERY, x1 + GALLERY, Math.min(edge, middle), Math.max(edge, middle), floor, 0.45));
+    const web = edge - out * 0.7;
+    build("girder", slab(from, to, Math.min(web, middle - (out * HUNG) / 2), Math.max(web, middle - (out * HUNG) / 2), floor - 0.45, 1.85));
+    for (let i = 0; i < 5; i++) {
+      const x = west + (i + 0.5) * BAY;
+      for (const name of ["deck-hanger", "gallery-girder"]) put(name, { x, y: floor, z: edge, turn });
+    }
+    const END = 2.4;
+    for (const x of [west - END / 2, east + END / 2]) put("gallery-girder-end", { x, y: floor, z: edge, turn });
+    // Its lamp also shows the bars up to the deck.
+    gallery("x", wall, out, west, east, bays[2].x, 17, 1.8);
   };
   for (const [a, b] of bays) for (const [wall, out] of [[x0, -1], [x1, 1]]) front("z", wall, out, a, b);
-  for (const [wall, out] of [[z0, -1], [z1, 1]]) front("x", wall, out, west, east);
+  [[z0, -1], [z1, 1]].forEach(([wall, out], i) => (hung[i] ? hungFront([first, last][i], wall, out) : front("x", wall, out, west, east)));
   // No pier closes the ends of the gallery in front of a hung wall.
   [[z0, -1], [z1, 1]].forEach(([wall, out], i) => {
     if (hung[i]) for (const [x, end, s] of [[west, x0, -1], [east, x1, 1]]) {

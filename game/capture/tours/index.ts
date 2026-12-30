@@ -11,6 +11,7 @@ import { orchards } from "../../places/orchards/tour";
 import { station } from "../../places/station/tour";
 import { underWashSteps, washSteps } from "../../places/wash-steps/tour";
 import { weirTour } from "../../places/weir/tour";
+import { archSwing, underArches } from "./arches";
 import { combs, fanLamps, lamps } from "./floats";
 import { train } from "./train";
 
@@ -33,6 +34,8 @@ export const TOURS: Record<string, Tour> = {
   "under-wash-steps": underWashSteps,
   "graft-quay": graftQuay,
   "under-graft-quay": underGraftQuay,
+  "under-arches": underArches,
+  "arch-swing": archSwing,
   combs,
   lamps,
   "fan-lamps": fanLamps,

@@ -1,8 +1,8 @@
 // What holds up the middle of the First Deck: piers and wide arches, the hall of workshops between them, and the shaft of the light well.
 import type { Tools } from "../../world/city";
 import { type Box, GROUND } from "../../world/level";
-import { AMBER, boxAt } from "../../world/place";
-import { CROWN, DECK, type Hole, type Kit, SEATS, at, inPlane, round, slab } from "./kit";
+import { AMBER, RUST, boxAt } from "../../world/place";
+import { CROWN, DECK, type Hole, type Kit, SEATS, at, bar, inPlane, round, slab } from "./kit";
 
 /** The light well: its middle and its radius. */
 export const WELL = { x: 0, z: -12, r: 8 };
@@ -46,8 +46,8 @@ export const route: Box[] = [
   slab(-7.5, 7.5, WELL.z - 7.5, WELL.z + 7.5, GROUND + 0.16, 0.6, "deck_flags"),
 ];
 
-export function layMiddle(tools: Tools, { steel, rail, pier, span, wall, glazing }: Kit) {
-  const { build, trim, hold, light, pool, main, gather, put } = tools;
+export function layMiddle(tools: Tools, { rail, pier, span, wall, glazing }: Kit) {
+  const { build, trim, solid, hold, light, pool, main, gather, put, mark } = tools;
   // ---------------------------------------------------------------- the deck
   build("concrete", slab(-13, 13, LANE, 34, DECK - 0.5, 2.5), slab(-13, 0, 34, 36, DECK - 0.5, 2.5), slab(-13, 13, -59, STEPS, DECK - 0.1, 2.9), slab(-13, 13, -59, STEPS - 3, CROWN - 0.5, 0.6));
   build("concrete", ...COURT.map(([x0, x1, z0, z1]) => slab(x0, x1, z0, z1, DECK - 0.5, 2.5)));
@@ -125,13 +125,19 @@ export function layMiddle(tools: Tools, { steel, rail, pier, span, wall, glazing
     }
   }
   // One ring hangs under the shaft, on a strut to each of the four piers around it. Pom holds it on the way down.
-  ring("girder", RING.r, 0.4, RING.y + 0.25, 0.09);
-  ring("girder", RING.r, 0.4, RING.y - 0.16, 0.09);
-  ring("girder", RING.r + 0.16, 0.08, RING.y + 0.2, 0.4);
+  // Its two flanges, and the web between them.
+  for (const [r, wide, top, high] of [[RING.r, 0.4, 0.25, 0.09], [RING.r, 0.4, -0.16, 0.09], [RING.r + 0.16, 0.08, 0.2, 0.4]]) solid.push(...round("steel", WELL.x, WELL.z, r, wide, RING.y + top, high));
+  for (let i = 0; i < 4; i++) put("shaft-ring", { x: WELL.x, y: RING.y, z: WELL.z, turn: (i * Math.PI) / 2 });
   hold(...Array.from({ length: 25 }, (_, i) => (i / 24) * Math.PI * 2).map((a) => at(WELL.x + Math.cos(a) * RING.r, RING.y - 0.3, WELL.z + Math.sin(a) * RING.r)));
   for (const s of [-1, 1]) {
-    steel(at(s * 6.8, RING.y, -8.2), at(s * 9.1, RING.y, -8.2), 0.4);
-    steel(at(s * 5.2, RING.y, -17.8), at(s * 9.1, RING.y, -20.2), 0.4);
+    const turn = s > 0 ? 0 : Math.PI;
+    for (const [name, z, ring] of [["ring-strut", -8.2, at(s * 6.8, RING.y, -8.2)], [s > 0 ? "ring-strut-east" : "ring-strut-west", -20.2, at(s * 5.2, RING.y, -17.8)]] as const) {
+      const wall = at(s * (EDGE - WIDE / 2), RING.y, z);
+      put(name, { ...wall, turn });
+      solid.push(bar("steel", ring, wall, 0.4), boxAt(wall.x - s * 0.025, RING.y + 0.5, z, 0.05, 1, 0.84, "steel"));
+      mark(RUST, wall.x, RING.y - 1.3, z, 0.8, 1.7, (-s * Math.PI) / 2);
+      mark(RUST, wall.x, RING.y - 1.1, z + 0.3, 0.35, 1.2, (-s * Math.PI) / 2);
+    }
   }
 
   // ---------------------------------------------------------------- under the deck

@@ -26,7 +26,7 @@ export type Surface = {
   /** How wet it stays when the weather is dry. Above 1, water stands on more of it. */
   soaked?: number;
   /** A surface with a pattern of its own, drawn in `paint.ts`. */
-  kind?: "room" | "facade" | "petal" | "mirror" | "harlequin" | "leaf" | "pool" | "hall" | "net" | "sea" | "mark" | "stucco" | "slope" | "canopy" | "blocks" | "parlor" | "sand" | "house" | "slates" | "lamplit" | "paved" | "formed" | "swell" | "wet" | "citrusLeaf" | "amberGlass" | "wires" | "baked" | "coach" | "cells" | "canvas" | "stones" | "rill" | "earth" | "felt" | "deck" | "stage" | "thicket" | "leads" | "rooflight" | "roofGlass" | "blade" | "grass" | "panes";
+  kind?: "room" | "facade" | "petal" | "mirror" | "harlequin" | "leaf" | "pool" | "hall" | "net" | "sea" | "mark" | "stucco" | "slope" | "canopy" | "blocks" | "parlor" | "sand" | "house" | "slates" | "lamplit" | "paved" | "formed" | "swell" | "wet" | "citrusLeaf" | "amberGlass" | "wires" | "baked" | "coach" | "cells" | "canvas" | "stones" | "rill" | "earth" | "felt" | "deck" | "stage" | "thicket" | "leads" | "rooflight" | "roofGlass" | "blade" | "grass" | "panes" | "shuttered" | "riveted";
 };
 
 export const concrete = { map: "concrete", tile: 2.6, rough: 0.86, stain: 0.7 };
@@ -162,3 +162,21 @@ export const COACH_DECK_AND_CELLS = /* glsl */ `#elif KIND == 32 // the skin of 
   diffuseColor.rgb *= .75 + .5 * hash(vec3(floor(at33), 4.));
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.33, .33, .30), clamp(gap33 * .2 + lead33 * .22, 0., 1.));
   roughHere += .25 * smoothstep(.45, .75, fbm(vSpot * vec3(3., 3., 1.2)));`;
+
+export const RIVETED = /* glsl */ `#elif KIND == 49 // iron plates riveted together. The model says in vCloth how far along a row of rivets a spot is, and how far from it. 9 is a plate without any.
+  {
+    // glTF turns the second coordinate upside down.
+    float across49 = 1. - vCloth.y;
+    vec2 at49 = vec2((fract(vCloth.x / .115) - .5) * .115, across49); float big49 = max(fwidth(vCloth.x), fwidth(vCloth.y)), off49 = length(at49), near49 = smoothstep(.05, .012, big49);
+    float row49 = step(abs(across49), 1.) * step(.0001, fwidth(vCloth.x) + fwidth(vCloth.y));
+    float head49 = row49 * smoothstep(.024 + big49 * .5, .020 - big49 * .3, off49) * near49;
+    // Damp stays around the heads and in the seams, so rust starts there and runs down.
+    float own49 = floor(dot(vSpot, vec3(.7, 1.9, .7))), grit49 = noise(vSpot * 37.), old49 = noise(vSpot * 1.3 + 4.), seam49 = row49 * smoothstep(.075, .02, abs(across49));
+    float rust49 = smoothstep(.60, .82, old49 * .62 + grit49 * .24 + .17 * seam49 + .13 * hash(vec3(floor(vCloth.x / .115), own49, 3.)) * row49 * smoothstep(.05, .022, off49) * near49);
+    float run49 = smoothstep(.62, .84, noise(vec3(along * 13., vSpot.y * .8, 7.)) * .7 + .3 * old49) * upright;
+    diffuseColor.rgb *= mix(1., .55, row49 * (1. - near49) * smoothstep(.05, .0, abs(across49)) * .5);
+    diffuseColor.rgb *= 1. - .45 * row49 * near49 * smoothstep(.034, .024, off49) * (1. - head49);
+    diffuseColor.rgb = mix(diffuseColor.rgb * (1. + .25 * head49), vec3(.115, .055, .028) * (.5 + grit49), max(rust49 * .8, run49 * .4));
+    roughHere = mix(roughHere, .88, max(rust49, run49 * .5)); metalHere *= 1. - rust49;
+    if (head49 > 0.) bumpN = skinned(bumpN, vec2(vCloth.x, across49), at49 / .024 * .75 * head49);
+  }`;

@@ -9,10 +9,10 @@ import { FLOORS, ROOFS } from "./roofs";
 import { SEA, POOL, RILL_BASIN_AND_SEA } from "./sea";
 import { SAIL_MIRRORS, SAIL_PANES } from "./glass";
 import { HOUSE_HEAD, HOUSE_VERTEX, HOUSE_WALL, FELT, LEADS, ROOF_GLASS, ROOFLIGHT, SLATES } from "./houses";
-import { BAKED, HARLEQUIN, NETS_AND_MARKS, COACH_DECK_AND_CELLS } from "./surface";
+import { BAKED, RIVETED, HARLEQUIN, NETS_AND_MARKS, COACH_DECK_AND_CELLS } from "./surface";
 import { WINDOWS, HALL, LAMPLIT, PARLOR } from "./rooms";
 import { LEAVES, ORCHARD, SPRIGS, CANOPY } from "./foliage";
-import { STUCCO, PAVING_AND_CONCRETE, WET_CONCRETE, BLOCKS } from "./stone";
+import { STUCCO, PAVING_AND_CONCRETE, WET_CONCRETE, SHUTTERED, BLOCKS } from "./stone";
 import { HILLSIDE, HILLSIDE_HEAD, SAND_STONES_AND_EARTH } from "./ground";
 import { SURFACES } from "./surfaces";
 import { packedTexture } from "../preload";
@@ -517,6 +517,8 @@ ${LAMPLIT}
 ${PAVING_AND_CONCRETE}
 ${RILL_BASIN_AND_SEA}
 ${WET_CONCRETE}
+${SHUTTERED}
+${RIVETED}
 ${HILLSIDE}
 ${CANOPY}
 ${BLOCKS}
@@ -925,9 +927,9 @@ export function texture(name: string, colors: boolean) {
 }
 export const texturesLoaded = () => Promise.all(loading);
 
-const KINDS = { room: 1, facade: 2, petal: 3, mirror: 4, harlequin: 6, leaf: 7, pool: 8, hall: 9, net: 10, mark: 11, stucco: 12, blocks: 13, parlor: 14, sand: 15, lamplit: 16, swell: 17, wet: 18, citrusLeaf: 19, amberGlass: 19, slope: 20, canopy: 21, house: 25, slates: 26, paved: 27, formed: 28, wires: 29, sea: 30, baked: 31, coach: 32, cells: 33, canvas: 34, stones: 35, earth: 36, rill: 37, felt: 38, deck: 39, thicket: 40, leads: 41, rooflight: 42, blade: 43, grass: 44, roofGlass: 45, stage: 46, panes: 47 };
+const KINDS = { room: 1, facade: 2, petal: 3, mirror: 4, harlequin: 6, leaf: 7, pool: 8, hall: 9, net: 10, mark: 11, stucco: 12, blocks: 13, parlor: 14, sand: 15, lamplit: 16, swell: 17, wet: 18, citrusLeaf: 19, amberGlass: 19, slope: 20, canopy: 21, house: 25, slates: 26, paved: 27, formed: 28, wires: 29, sea: 30, baked: 31, coach: 32, cells: 33, canvas: 34, stones: 35, earth: 36, rill: 37, felt: 38, deck: 39, thicket: 40, leads: 41, rooflight: 42, blade: 43, grass: 44, roofGlass: 45, stage: 46, panes: 47, shuttered: 48, riveted: 49 };
 /** The kinds that read the texture coordinates of the model. */
-const LAID_OUT = new Set<string>(["baked", "harlequin", "petal", "leaf", "hall", "mark", "lamplit", "slope", "parlor", "wet", "swell", "citrusLeaf", "amberGlass", "leads", "felt", "rooflight", "roofGlass", "blade", "grass"]);
+const LAID_OUT = new Set<string>(["baked", "harlequin", "petal", "leaf", "hall", "mark", "lamplit", "slope", "parlor", "wet", "swell", "citrusLeaf", "amberGlass", "leads", "felt", "rooflight", "roofGlass", "blade", "grass", "shuttered", "riveted"]);
 /** Kinds that are drawn after the rest: those with holes, and the hillsides, which the city and the woods hide most of. */
 const LATE = new Set(["leaf", "net", "wires", "mark", "swell", "sea", "canopy", "slope", "rill"]);
 /** Pom's face is glazed, though the model calls it cream like cloth. */

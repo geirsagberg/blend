@@ -50,7 +50,7 @@ export function layTheater(tools: Tools, kit: Kit) {
 }
 
 /** The piers and arches, and the scene dock under the stage. */
-function carryTheater(tools: Tools, { pier, arch, span, rooms }: Kit) {
+function carryTheater(tools: Tools, { pier, block, arch, span, rooms }: Kit) {
   const { build, hold } = tools;
   /** The underside of the steps at a spot along them, where the raking beams touch every one. */
   const soffit = (z: number) => CROWN - 1.2 - (SEATS - z) * RISE;
@@ -65,7 +65,7 @@ function carryTheater(tools: Tools, { pier, arch, span, rooms }: Kit) {
     arch({ axis: "z", line: s * SIDE, thick: 4 }, LEG.z[0] + TOWER / 2, SEATS - WIDE / 2, LOW, HIGH, (z) => (z < FOOT - 2 ? PIT : Math.max(PIT, soffit(z)) + 0.9));
     span({ axis: "z", line: s * SIDE, thick: 4 }, LEG.z[1] + TOWER / 2, LEG.z[0] - TOWER / 2, HALL);
     // The first rows rest on the pier they pass over.
-    for (const i of [0, 1]) build("boards", slab(s * SIDE - 2, s * SIDE + 2, SEATS - i - 1, SEATS - i, CROWN - i * RISE - 1.1, CROWN - i * RISE - 1.1 - UNDER));
+    for (const i of [0, 1]) block(slab(s * SIDE - 2, s * SIDE + 2, SEATS - i - 1, SEATS - i, CROWN - i * RISE - 1.1, CROWN - i * RISE - 1.1 - UNDER));
   }
   // The arches across go up into the slab they carry, so that no gap shows under the steps. Those under the tower leave room for the mains.
   span({ axis: "x", line: SEATS - 0.6, thick: 2.4 }, WIDE / 2 - SIDE, SIDE - WIDE / 2, UNDER, UNDER + 2.9);
