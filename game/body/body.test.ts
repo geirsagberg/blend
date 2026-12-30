@@ -109,7 +109,7 @@ describe("running", () => {
     }
   });
 
-  test.each([[6, 0], [8, 0], [10.5, 0], [6, -1.5], [8, -1.5], [10.5, -1.5]])("straight ahead a shoe holds its spot from landing to push-off at %d m/s with the view at %d", (pace, pitch) => {
+  test.each([[3.5, 0], [6, 0], [8, 0], [10.5, 0], [3.5, -1.5], [6, -1.5], [8, -1.5], [10.5, -1.5]])("straight ahead a shoe holds its spot from landing to push-off at %d m/s with the view at %d", (pace, pitch) => {
     const { root, body, p, head, eye } = bodyRig();
     p.grounded = true;
     p.pitch = pitch;
@@ -159,6 +159,40 @@ describe("running", () => {
         expect(hips.angleTo(last)).toBeLessThan(0.08);
         feet.forEach((foot, j) => expect(foot.position.distanceTo(before[j])).toBeLessThan(0.12));
       }
+    }
+  });
+
+  // Joint limits from the CDC and AAOS, as threejs-game-rendering lists them. The peaks are its gait table to 6.4 m/s, and Clark 2020 for the thigh.
+  test.each([[3.5, 39, 108], [4.5, 42, 119], [6.4, 53, 122], [8.5, 65, 122], [10.5, 77, 122]])("over a whole stride at %d m/s no joint snaps or leaves its range, and the leg folds as a runner's", (pace, thighPeak, kneePeak) => {
+    const { root, body, p, head, eye } = bodyRig();
+    p.grounded = true;
+    p.velocity.set(0, 0, -pace);
+    const at = (name: string) => eye.localToWorld(root.getObjectByName(name)!.position.clone());
+    /** How far a bone leans from straight down, forward up, in degrees. */
+    const leaning = (from: THREE.Vector3, to: THREE.Vector3) => THREE.MathUtils.radToDeg(Math.atan2(from.z - to.z, from.y - to.y));
+    const poses = Array.from({ length: 3 / STEP }, () => {
+      p.stride += (pace * STEP) / (1.05 + pace * 0.145);
+      p.position.addScaledVector(p.velocity, STEP);
+      head.step(p, STEP);
+      eye.position.copy(head.position);
+      eye.rotation.set(0, 0, head.roll);
+      eye.updateMatrixWorld();
+      body.update(p, head, eye, STEP);
+      const [thigh, shin] = [leaning(at("thigh_r"), at("shin_r")), leaning(at("shin_r"), at("foot_r"))];
+      const toes = v3(0, 0, -1).applyQuaternion(root.getObjectByName("foot_r")!.quaternion).applyQuaternion(eye.quaternion);
+      const pelvis = v3(0, -1, 0).applyQuaternion(root.getObjectByName("hips")!.quaternion).applyQuaternion(eye.quaternion);
+      return { hip: thigh - leaning(v3(0, 0, 0), pelvis), thigh, knee: thigh - shin, ankle: shin - THREE.MathUtils.radToDeg(Math.atan2(toes.y, -toes.z)) };
+    }).slice(2 / STEP);
+    const all = (joint: keyof (typeof poses)[number]) => poses.map((pose) => pose[joint]);
+    for (const [joint, least, most] of [["hip", -20, 130], ["knee", 10, 138], ["ankle", -30, 55]] as const) {
+      expect(Math.min(...all(joint))).toBeGreaterThan(least);
+      expect(Math.max(...all(joint))).toBeLessThan(most);
+    }
+    expect(Math.min(...all("thigh"))).toBeLessThan(-9);
+    expect(Math.abs(Math.max(...all("thigh")) - thighPeak)).toBeLessThan(5);
+    expect(Math.abs(Math.max(...all("knee")) - kneePeak)).toBeLessThan(9);
+    for (let i = 1; i < poses.length; i++) {
+      for (const joint of ["thigh", "knee", "ankle"] as const) expect(Math.abs(poses[i][joint] - poses[i - 1][joint])).toBeLessThan(8 + 0.7 * pace);
     }
   });
 
@@ -240,6 +274,8 @@ describe("a run seen from above", () => {
       model.update(p, head, [], eye, armsEye, STEP, null);
       const [hips] = joints(model.body, "hips");
       return {
+        behind: hips.z - eye.position.z,
+        aim: eye.rotation.toArray().slice(0, 3),
         hips: hips.sub(p.position),
         legs: ["r", "l"].map((side) => joints(model.body, `thigh_${side}`, `shin_${side}`)),
         arms: model.arms.children.map((arm) => joints(arm, "upper", "forearm", "hand")),
@@ -256,8 +292,16 @@ describe("a run seen from above", () => {
         return THREE.MathUtils.radToDeg(Math.atan2(hip.z - knee.z, hip.y - knee.y));
       });
       expect(Math.min(...swing)).toBeWithin(-42, -30);
-      expect(Math.max(...swing)).toBeWithin(55, 75);
+      expect(Math.max(...swing)).toBeWithin(72, 82);
     }
+  });
+
+  test.each([-0.87, -1.1, -1.48])("the eyes slide ahead of the hips and keep their aim, looking down by %d", async (pitch) => {
+    const [ahead, down] = [await running(10.5, 0), await running(10.5, pitch)];
+    down.forEach(({ behind, aim }, i) => {
+      expect(behind).toBeWithin(ahead[i].behind + 0.04, 0.45);
+      expect(aim).toEqual([pitch, 0, ahead[i].aim[2]]);
+    });
   });
 
   test.each([-0.87, -1.1, -1.48])("each fist reaches 12 to 21 cm ahead of its shoulder on a bent elbow, looking down by %d", async (pitch) => {
