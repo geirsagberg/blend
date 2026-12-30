@@ -24,6 +24,7 @@ export class Spring {
 const { clamp, smoothstep, lerp } = MathUtils;
 const right = new Vector3();
 const flat = new Vector3();
+const line = new Vector3();
 
 export class Head {
   readonly position = new Vector3();
@@ -62,9 +63,10 @@ export class Head {
     let lean = clamp((side - this.lastSide) / dt, -30, 30) * 0.0016 + clamp(side, -8, 8) * 0.0022;
     this.lastSide = side;
     if (p.rope?.taut) {
-      const to = leadsTo(p.rope);
-      const x = (to.x - p.position.x) * right.x + (to.z - p.position.z) * right.z;
-      lean += clamp(Math.atan2(x, Math.max(4, to.y - p.position.y - EYE)), -0.9, 0.9) * 0.34;
+      // Only the way the line leads counts, not how close the bend is.
+      line.copy(leadsTo(p.rope)).sub(p.position).y -= EYE;
+      line.setLength(p.rope.length);
+      lean += clamp(Math.atan2(line.dot(right), Math.max(4, line.y)), -0.9, 0.9) * 0.34;
     }
     if (p.vault && !p.vault.over) lean += 0.012;
     if (p.vault?.over) lean += 0.07;
