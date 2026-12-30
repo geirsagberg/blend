@@ -18,6 +18,8 @@ const WARE_CHUNK = 56;
 
 /** How many lanterns the slates mirror at once. */
 const NEAR = 30;
+/** How far off the shaft is seen, in meters. It fades in over the last part of the way. */
+const FAR = 480;
 /** How wide the shaft is where it meets the paving, up between the decks, and where it leaves the mirror. */
 const [FOOT, HEAD, GLASS] = [8, 5, 4.2];
 /** The sheet leans, so one side of its lower edge hangs over the paving. It goes on this far past the foot, as a share of its length, until its light has faded out. */
@@ -29,11 +31,12 @@ const own = {
   uFlame: { value: Array.from({ length: NEAR }, () => new THREE.Vector4(0, 1e4, 0, 0)) },
   /** How far down in the street the eye is, from 0 above the roofs to 1. */
   uDeep: { value: 0 },
+  uFade: { value: 0 },
 };
 const HEADER = /* glsl */ `
 precision highp float; out vec4 c;
 uniform highp sampler2D uDepth; uniform sampler2D uData; uniform vec2 uPixel;
-uniform vec3 uAirLight, uEye, uTop, uFoot; uniform float uRain, uWet, uLampPower, uDeep;
+uniform vec3 uAirLight, uEye, uTop, uFoot; uniform float uRain, uWet, uLampPower, uDeep, uFade;
 ${AIR}
 /** Distance to the world behind, less the distance to this. */
 float gap(float deep) { vec2 uv = gl_FragCoord.xy * uPixel; if (texture(uData, uv).w > 3.5) return -1.; float z = texture(uDepth, uv).r * 2. - 1.; return 2. * .12 * 3000. / (3000.12 - z * 2999.88) - deep; }
@@ -65,7 +68,7 @@ void main() {
   float high = mix(1., .42, smoothstep(.05, .45, vAt.y)) * smoothstep(1., .55, vAt.y) * smoothstep(${(-TAIL).toFixed(3)}, .06, vAt.y);
   // Brightest again where it leaves the glass.
   high *= (1. + .9 * smoothstep(${(END - 0.22).toFixed(3)}, ${END.toFixed(3)}, vAt.y)) * smoothstep(${END.toFixed(3)}, ${(END - 0.025).toFixed(3)}, vAt.y);
-  float a = (across * .75 + core * .45) * bands * falling * high * smoothstep(-2., 2.5, room) * (.35 + .65 * uDeep);
+  float a = (across * .75 + core * .45) * bands * falling * high * smoothstep(-2., 2.5, room) * (.35 + .65 * uDeep) * uFade;
   c = vec4(vec3(.78, .96, .88) * uAirLight * 4.4 * a, 0.);
 }`;
 
@@ -391,10 +394,12 @@ export async function drawMarketStreet(): Promise<Drawing> {
       for (const { group, box } of chunks) group.visible = showWares && box.distanceToPoint(eye) < WARE_RANGE;
       if (cables) cables.visible = showWares && eye.z < -130 && eye.z > -355;
       own.uDeep.value = 1 - THREE.MathUtils.smoothstep(eye.y, -8, 14);
-      air.visible = inStreet;
+      const away = SHAFT.foot.distanceTo(eye);
+      air.visible = away < FAR;
       if (!air.visible) return;
+      own.uFade.value = 1 - THREE.MathUtils.smoothstep(away, FAR * 0.6, FAR);
       if (poses) aimShaft(poses[MIRROR], { top: own.uTop.value, foot: own.uFoot.value });
-      const deep = own.uDeep.value > 0.04;
+      const deep = inStreet && own.uDeep.value > 0.04;
       const raining = deep && shared.uRain.value > 0;
       const wet = deep && shared.uWet.value > 0;
       // From above the roofs only the shaft shows.
@@ -403,6 +408,7 @@ export async function drawMarketStreet(): Promise<Drawing> {
       flamesMesh.visible = deep && flamesBox.distanceToPoint(eye) < 90;
       for (const { mesh, box } of splashes) mesh.visible = raining && box.distanceToPoint(eye) < 60;
       for (const { mesh, box } of glints) mesh.visible = wet && box.distanceToPoint(eye) < 45;
+      if (!deep) return;
       // The one after the last is where they fade out, so none comes or goes at once.
       const near = LANTERNS.map((at) => ({ at, away: at.distanceTo(eye) })).sort((a, b) => a.away - b.away).slice(0, NEAR + 1);
       const edge = near[NEAR]?.away ?? 99;
