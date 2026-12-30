@@ -25,4 +25,5 @@ Put stairs inside both wings from the changing rooms to the pool deck.
 
 Afternoon sun passes through water. Move turquoise ripples over the stone. Keep the lamps amber.
 Pim can vault the approach wall, climb the balcony from the door ledge and swing under the arches.
-Leave out swimmers, stalls under the pool and any pier in the lane.
+Three swimmers share the pool. A [chimney rigger](swimmers/rigger.webp) does the crawl in the front lane, a [retired tram driver](swimmers/tram-driver.webp) swims breaststroke at the far end, and a [boilerman](swimmers/boilerman.webp) rests there with a hand on the rim. From the street they are dark against the light.
+Leave out stalls under the pool and any pier in the lane.

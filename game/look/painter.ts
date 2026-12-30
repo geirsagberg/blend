@@ -368,14 +368,14 @@ export class Painter {
   }
 
   /** Starts on the shaders. The browser works on many of them at once, while the rest loads. */
-  async compile(eye: THREE.Camera) {
+  async compile(eye: THREE.Camera, roots: THREE.Object3D[] = [this.scene, this.air, this.foliageDepth]) {
     this.foliage ??= this.gatherFoliage(this.scene);
     this.renderer.setRenderTarget(this.world);
     const { mask } = eye.layers;
     eye.layers.enable(FOLIAGE_LAYER);
     eye.layers.enable(LATE_LAYER);
     try {
-      await Promise.all([this.scene, this.air, this.foliageDepth].map((scene) => this.renderer.compileAsync(scene, eye)));
+      await Promise.all(roots.map((root) => this.renderer.compileAsync(root, eye, root.parent ? this.scene : undefined)));
     } finally {
       eye.layers.mask = mask;
     }

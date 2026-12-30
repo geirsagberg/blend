@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import { AIR } from "../../look/air";
 import { view } from "../../look/drift";
-import { shared } from "../../look/paint";
+import { POSED_HEAD, shared, texture } from "../../look/paint";
 import { STREET } from "../../world/level";
 import { GLASS, POOL, ROPES, WATER_TOP } from "./baths";
 import type { Drawing } from "../place";
@@ -55,47 +55,27 @@ void main() { float before = length(cross(vec3(dFdx(vFrom), 0.), vec3(dFdy(vFrom
 const [X0, X1, Z0, Z1] = POOL;
 const f = (v: number) => v.toFixed(3);
 const OCT = "vec2 oct(vec3 n) { n /= abs(n.x) + abs(n.y) + abs(n.z); return n.z >= 0. ? n.xy : (1. - abs(n.yx)) * vec2(n.x >= 0. ? 1. : -1., n.y >= 0. ? 1. : -1.); }";
-/** The pool is one block of water. Every ray is bent at the glass or the surface and followed to where it leaves. */
-const WATER_FRAGMENT = /* glsl */ `
+/** What everything in the pool is drawn with, seen from outside: `vAt` is where a ray meets the glass or the surface. */
+const POOL_HEAD = /* glsl */ `
 precision highp float; precision highp int;
 layout(location = 0) out vec4 c; layout(location = 1) out highp vec4 outData;
-in vec3 vAt, vFace; uniform sampler2D uRipples; uniform vec3 uSun, uSunColor;
+in vec3 vAt; uniform sampler2D uRipples; uniform vec3 uSun, uSunColor;
 ${AIR}${SLOPE}
 const vec3 LOW = vec3(${f(X0)}, ${f(GLASS)}, ${f(Z0)}), HIGH = vec3(${f(X1)}, ${f(WATER_TOP)}, ${f(Z1)});
 ${OCT}
 /** Daylight that has come down through the water, seen from below. */
 vec3 daylight(vec2 at, float bright) { return mix(vec3(.003, .115, .125), vec3(.012, .27, .25), bright) * (.25 + 1.3 * noise(vec3(at * .23, uTime * .06))); }
-void main() {
-  vec3 dir = normalize(vAt - cameraPosition), face = normalize(vFace), n = face;
+/** Which way the water leans where a ray meets it: long waves with short ones on their backs. Far away the short ones would only flicker. */
+vec3 leaning(vec3 face) {
+  if (face.y < .5) return face;
+  vec2 gap = min(vAt.xz - LOW.xz, HIGH.xz - vAt.xz);
+  float rim = smoothstep(.8, .0, min(gap.x, gap.y));
+  vec2 g = rim * slope(vAt.zx * 4. + uTime * .17) * 3. + slope(vAt.xz) * 2.2 + slope(vAt.zx * 1.9 + uTime * .12).yx * 1.7 / (1. + distance(vAt, cameraPosition) * .06);
+  return normalize(vec3(-g.x, 1., -g.y));
+}
+/** Lays the water, the ropes and the glass over what a ray found after \`t\` meters in the pool. */
+vec3 throughWater(vec3 col, vec3 dir, vec3 ray, float t, vec3 face, vec3 n) {
   bool top = face.y > .5, front = abs(face.y) < .5;
-  // Swimmers have just left: long waves with short ones on their backs. Far away the short ones would only flicker.
-  if (top) {
-    vec2 gap = min(vAt.xz - LOW.xz, HIGH.xz - vAt.xz);
-    float rim = smoothstep(.8, .0, min(gap.x, gap.y));
-    vec2 g = rim * slope(vAt.zx * 4. + uTime * .17) * 3. + slope(vAt.xz) * 2.2 + slope(vAt.zx * 1.9 + uTime * .12).yx * 1.7 / (1. + distance(vAt, cameraPosition) * .06); n = normalize(vec3(-g.x, 1., -g.y));
-  }
-  vec3 ray = refract(dir, n, 1. / 1.33);
-  vec3 way = 1. / (ray + step(abs(ray), vec3(1e-5)) * 1e-5), ends = max((LOW - vAt) * way, (HIGH - vAt) * way);
-  float t = min(ends.x, min(ends.y, ends.z));
-  vec3 col; vec3 p = vAt + ray * t;
-  // Light thrown back up by the street and the bottom of the pool.
-  vec3 deep = vec3(.002, .045, .055);
-  if (ends.y <= t + 1e-3 && ray.y > 0.) {
-    vec2 g = slope(p.xz) * 3.2 + slope(p.xz * 2.3 + 4.) * 1.2; vec3 up = normalize(vec3(-g.x, 1., -g.y));
-    float through = smoothstep(.60, .80, dot(ray, up));
-    vec3 out_ = refract(ray, -up, 1.33);
-    float sunny = pow(max(0., dot(normalize(out_ + vec3(1e-4)), normalize(uSun + vec3(0., .6, 0.)))), 5.);
-    col = mix(deep * (.6 + 1.6 * noise(vec3(p.xz * vec2(1.1, 2.6), uTime * .3))), daylight(p.xz, through * .7) + vec3(.50, .55, .30) * sunny * .35, through);
-  } else if (ray.y < 0. && ends.y <= t + 1e-3) {
-    float ripple = texture(uRipples, p.xz / ${f(TILE)}).r;
-    col = vec3(.008, .20, .20) * (.8 + .25 * min(ripple, 2.));
-  } else {
-    // The end walls are tiled, and ripples run over them.
-    vec2 wall = vec2(ends.x < ends.z ? p.z : p.x, p.y);
-    vec2 tile = abs(fract(wall / .3) - .5);
-    float ripple = texture(uRipples, vec2(wall.x, wall.y * .8 + wall.x * .2) / ${f(TILE)}).r;
-    col = vec3(.015, .21, .21) * (1. - .22 * step(.46, max(tile.x, tile.y))) * (.8 + .3 * min(ripple, 2.)) * mix(.7, 1.35, (p.y - LOW.y) / (HIGH.y - LOW.y));
-  }
   col = mix(vec3(.010, .165, .17), col, exp(-t * .09));
   // The ropes between the lanes: blue floats on a line, bleached on top.
   // From above they are models that lie in the surface, and through the ends of the pool only the nearest shows.
@@ -138,8 +118,80 @@ void main() {
     col = mix(col * (1.1 + 2.2 * (n.x + n.z)), above, fresnel) + uSunColor * pow(max(0., dot(r, uSun)), 500.) * 3.;
   }
   if (!top) col *= 1. - .39 * smoothstep(.11, .01, abs(vAt.y - HIGH.y + .06));
-  c = vec4(col, 1.); outData = vec4(oct(top ? n : face), top ? .5 : 0., 1.);
+  return col;
 }`;
+/** The pool is one block of water. Every ray is bent at the glass or the surface and followed to where it leaves. */
+const WATER_FRAGMENT = /* glsl */ `${POOL_HEAD}
+in vec3 vFace;
+void main() {
+  vec3 dir = normalize(vAt - cameraPosition), face = normalize(vFace), n = leaning(face);
+  vec3 ray = refract(dir, n, 1. / 1.33);
+  vec3 way = 1. / (ray + step(abs(ray), vec3(1e-5)) * 1e-5), ends = max((LOW - vAt) * way, (HIGH - vAt) * way);
+  float t = min(ends.x, min(ends.y, ends.z));
+  vec3 col; vec3 p = vAt + ray * t;
+  // Light thrown back up by the street and the bottom of the pool.
+  vec3 deep = vec3(.002, .045, .055);
+  if (ends.y <= t + 1e-3 && ray.y > 0.) {
+    vec2 g = slope(p.xz) * 3.2 + slope(p.xz * 2.3 + 4.) * 1.2; vec3 up = normalize(vec3(-g.x, 1., -g.y));
+    float through = smoothstep(.60, .80, dot(ray, up));
+    vec3 out_ = refract(ray, -up, 1.33);
+    float sunny = pow(max(0., dot(normalize(out_ + vec3(1e-4)), normalize(uSun + vec3(0., .6, 0.)))), 5.);
+    col = mix(deep * (.6 + 1.6 * noise(vec3(p.xz * vec2(1.1, 2.6), uTime * .3))), daylight(p.xz, through * .7) + vec3(.50, .55, .30) * sunny * .35, through);
+  } else if (ray.y < 0. && ends.y <= t + 1e-3) {
+    float ripple = texture(uRipples, p.xz / ${f(TILE)}).r;
+    col = vec3(.008, .20, .20) * (.8 + .25 * min(ripple, 2.));
+  } else {
+    // The end walls are tiled, and ripples run over them.
+    vec2 wall = vec2(ends.x < ends.z ? p.z : p.x, p.y);
+    vec2 tile = abs(fract(wall / .3) - .5);
+    float ripple = texture(uRipples, vec2(wall.x, wall.y * .8 + wall.x * .2) / ${f(TILE)}).r;
+    col = vec3(.015, .21, .21) * (1. - .22 * step(.46, max(tile.x, tile.y))) * (.8 + .3 * min(ripple, 2.)) * mix(.7, 1.35, (p.y - LOW.y) / (HIGH.y - LOW.y));
+  }
+  c = vec4(throughWater(col, dir, ray, t, face, n), 1.); outData = vec4(oct(face.y > .5 ? n : face), face.y > .5 ? .5 : 0., 1.);
+}`;
+
+/** The water hides what is in it, since it is drawn as one solid block. So the part of a swimmer under the surface is drawn once more, just in front
+ * of the glass or the surface that it is seen through, and moved to where the bent light shows it. */
+const SWIMMER_VERTEX = /* glsl */ `
+uniform float uTime;
+${POSED_HEAD}${SLOPE}
+const vec3 LOW = vec3(${f(X0)}, ${f(GLASS)}, ${f(Z0)}), HIGH = vec3(${f(X1)}, ${f(WATER_TOP)}, ${f(Z1)});
+out vec3 vAt, vBody, vTurned; flat out vec3 vFace; out vec2 vSkin;
+void main() {
+  mat4 pose = posedMatrix();
+  vBody = (instanceMatrix * pose * vec4(position, 1.)).xyz; vTurned = mat3(instanceMatrix) * mat3(pose) * normal; vSkin = vec2(uv.x, 1. - uv.y);
+  // The side of the pool that the eye looks in through.
+  vec3 p = clamp(vBody, LOW + .001, HIGH - .001), to = cameraPosition - p;
+  vec3 way = (mix(LOW, HIGH, step(0., to)) - p) / (to + (step(0., to) * 2. - 1.) * 1e-5);
+  vFace = (way.x < way.y && way.x < way.z ? vec3(1., 0., 0.) : way.y < way.z ? vec3(0., 1., 0.) : vec3(0., 0., 1.)) * sign(to);
+  float deep = min(way.x, min(way.y, way.z)) * dot(to, vFace), off = max(1e-4, dot(to, vFace) - deep);
+  vec3 aside = to - vFace * dot(to, vFace); float wide = max(1e-5, length(aside));
+  // Light bends there. A few steps find the spot where it bends just enough to reach the eye.
+  float x = wide * off / (off + deep);
+  for (int i = 0; i < 5; i++) {
+    float r = wide - x, a = inversesqrt(x * x + off * off), b = inversesqrt(r * r + deep * deep);
+    x = clamp(x - (x * a - 1.33 * r * b) / (off * off * a * a * a + 1.33 * deep * deep * b * b * b), 0., wide);
+  }
+  vAt = p + vFace * deep + aside * (1. - x / wide);
+  if (vFace.y > .5) vAt.xz += (slope(vAt.xz) * 2.2 + slope(vAt.zx * 1.9 + uTime * .12).yx * 1.7) * .25 * deep;
+  // What is nearer stays in front.
+  float near = .01 + .06 * exp(-.3 * distance(vAt, vBody));
+  gl_Position = projectionMatrix * viewMatrix * vec4(vAt + normalize(cameraPosition - vAt) * near, 1.);
+}`;
+const SWIMMER_FRAGMENT = /* glsl */ `${POOL_HEAD}
+in vec3 vBody, vTurned; flat in vec3 vFace; in vec2 vSkin; uniform sampler2D uMap;
+void main() {
+  if (vBody.y > HIGH.y || any(greaterThan(abs(vAt - (LOW + HIGH) * .5), (HIGH - LOW) * .5 + .02))) discard;
+  vec3 dir = normalize(vAt - cameraPosition), ray = vBody - vAt, n = normalize(vTurned); float t = length(ray);
+  // Daylight falls on their backs in ripples. From below they are dark against it.
+  float ripple = texture(uRipples, vBody.xz / ${f(TILE)}).r;
+  vec3 col = texture(uMap, vSkin).rgb * (vec3(.05, .20, .20) * (.6 + .4 * n.y) + vec3(.34, .62, .52) * max(0., n.y) * (.5 + .5 * min(ripple, 3.)));
+  c = vec4(throughWater(col, dir, ray / max(t, 1e-4), t, vFace, leaning(vFace)), 1.); outData = vec4(oct(vFace), vFace.y > .5 ? .5 : 0., 1.);
+}`;
+/** Paints the part of someone that is under water, posed by a table of bones. */
+export const underwater = (who: string, bones: THREE.DataTexture) => new THREE.ShaderMaterial({
+  glslVersion: THREE.GLSL3, uniforms: { ...shared, uBones: { value: bones }, uMap: { value: texture(who, true) } }, vertexShader: SWIMMER_VERTEX, fragmentShader: SWIMMER_FRAGMENT,
+});
 
 /** One float with the bit of line beside it, as rings along x: where each lies, and how wide it is. */
 const FLOAT = [[-0.23, 0.035], [-0.19, 0.035], [-0.185, 0.1], [-0.165, 0.135], [-0.13, 0.15], [0.13, 0.15], [0.165, 0.135], [0.185, 0.1], [0.19, 0.035], [0.23, 0.035]];

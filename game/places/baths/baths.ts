@@ -19,6 +19,11 @@ export const DECK = STREET + 10.95;
 export const BALCONY_FLOOR = STREET + BALCONY.y;
 /** The ropes between the lanes, by z. */
 export const ROPES = Array.from({ length: 11 }, (_, i) => Z - 2.4 - i * 2.62);
+/** The middle of the lane between a rope and the next, from where a swimmer turns to where they turn back. They keep to the right. */
+export const lane = (rope: number) => {
+  const z = (ROPES[rope] + ROPES[rope + 1]) / 2;
+  return { from: new Vector3(POOL[0] + 1.8, WATER_TOP, z), to: new Vector3(POOL[1] - 1.8, WATER_TOP, z), wide: 1.1 };
+};
 const ARCHES = [0.28, 6.2, 12.4, 18.6, 24.8, 30.72];
 /** Where the upper walk ends towards the pool. */
 const SQUARE = -19.5;
@@ -147,7 +152,7 @@ export const baths: Place = {
     "baths-casing": [solid("steel", -1.55, 1.55, 0, 24.6, -1.55, 1.55)],
   },
   layOut(tools) {
-    const { build, trim, put, gather, meet, stroll, solid: solids, hold, light, vents } = tools;
+    const { build, trim, put, gather, meet, swim, linger, stroll, solid: solids, hold, light, vents } = tools;
     const roll = random(61);
     const here = { x: X, y: STREET, z: Z };
     /** A box in the frame of the models. */
@@ -281,6 +286,11 @@ export const baths: Place = {
     for (const [x, y, n, reach, power] of [[-10, 3.7, -7.45, 11, 1], [-7.3, 3.3, -1.3, 9, 0.8], [-7, 3.5, 5.05, 12, 1.35], [-7.2, 3.5, 21.7, 10, 0.9], [10.2, 3.7, -1.55, 10, 1]] as const) light(X + x, STREET + y, Z - n, reach, AMBER, power * 1.7);
     for (const n of [36.7, 45.4, 54.3, 62.8, 71.3]) light(X - 6.5, STREET + 2.6, Z - n, 12, PALE, 0.5);
     for (const [x, y, n] of [[16.9, 16, -2.2], [13.4, 14.7, -1.6]]) vents.push({ at: new Vector3(X + x, STREET + y, Z - n), size: 3.4, rise: 5 });
+
+    // A chimney rigger trains in the front lane, a retired tram driver takes her daily lengths at the far end, and a boilerman has stopped to talk to her.
+    swim("rigger", "crawl", lane(0), 3);
+    swim("driver", "breaststroke", lane(9), 14);
+    linger("boilerman", new Vector3(POOL[0] + 0.41, WATER_TOP, (ROPES[8] + ROPES[9]) / 2 - 0.3), 0);
 
     // White flowers in pots, by the doors and along the street.
     for (const [x, n, scale] of [[-9.5, -9.35, 1.3], [-9.6, -2.55, 0.92], [-7, 34.2, 0.9], [-7.05, 40, 0.8], [-7.05, 46.3, 0.95], [-7.05, 50.4, 1], [-7.05, 58.4, 0.85], [-7.05, 65.6, 0.95], [-7.05, 72, 0.8]] as const) put("baths-pot", { x: X + x, y: STREET, z: Z - n, turn: n, scale });

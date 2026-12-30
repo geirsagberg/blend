@@ -68,7 +68,7 @@ It is weak at rerouting thin cables, where the old one stays, and at exact count
 
 A person is painted by Seedream 5.5, modeled and rigged by Tripo Studio, and packed by `models/person.py`.
 
-1. **Paint.** Give the picture of someone already made as the only reference, and ask for "a new character in the same painting style as image 1, in exactly the same A-pose, framing, plain light gray background and soft even light". Then describe the person, clothes that end at the hip, wear and height. Say "arms held about 40 degrees out", "a clear gap between the legs" and "five clearly separate, relaxed fingers". 37 credits.
+1. **Paint.** Give the picture of someone already made, such as [the boilerman](places/baths/swimmers/boilerman.webp), as the only reference, and ask for "a new character in the same painting style as image 1, in exactly the same A-pose, framing, plain light gray background and soft even light". Then describe the person, clothes that end at the hip, wear and height. Say "arms held about 40 degrees out", "a clear gap between the legs" and "five clearly separate, relaxed fingers". 37 credits.
 2. **Model.** Image to model with HD v3.5, 20,000 faces, PBR textures and delight. Then rig it as a biped and export a GLB. About 65 Tripo credits.
 3. **Unpack.** Tripo's files are compressed in a way Blender cannot read: `npx @gltf-transform/cli dequantize in.glb out.glb`.
 4. **Pack.** `uv run models/person.py out.glb <name> <height>`, then add the name to `game/world/people.ts` and `game/look/surfaces.ts`.
@@ -76,5 +76,7 @@ A person is painted by Seedream 5.5, modeled and rigged by Tripo Studio, and pac
 For a named character, the only reference is a crop of their portrait. List what to keep and what to take away, and take away everything they carry. `models/cast.py` poses them as in the portrait and builds what they carry, and `meet` in a place's `layOut` says where they stand. Check the texture before packing: Tripo gave one of them red nails.
 
 Every Tripo rig has the same bones, so the clips in `person-moves.glb` fit everyone. A new clip costs about 10 credits: retarget the preset on the walker and export it with all the others. Retexturing a model smears the face.
+
+Tripo has no usable swimming. Its `swim` preset is a crouched sidestroke, and two rounds of text-to-motion gave still poses, a crawl along the ground and a bent-over run. `models/swim.py` poses the strokes in the pool instead, with the same tools as `models/cast.py`.
 
 For web research on other image and video models, never tried on Blend, see [an older version of this guide](https://github.com/geirsagberg/blend/blob/2f8d141/concepts/art-generation.md#not-tried-here).

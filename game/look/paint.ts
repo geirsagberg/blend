@@ -18,7 +18,8 @@ import { SURFACES } from "./surfaces";
 import { packedTexture } from "../preload";
 import { TUNNEL_ENDS, WATER } from "../world/level";
 
-const POSED_HEAD = /* glsl */ `
+/** Poses an instanced crowd that shares one table of bone matrices. */
+export const POSED_HEAD = /* glsl */ `
 in vec4 aPose; in vec4 skinIndex; in vec4 skinWeight;
 uniform sampler2D uBones;
 mat4 posedBone(int bone, int row) {

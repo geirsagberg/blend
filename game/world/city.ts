@@ -14,7 +14,7 @@ import { TURNOUTS, apart, beside, fixedRails, mitred, reach } from "./turnout";
 import { AMBER, CITRUS, COVER, DANGER, ESTUARY, GRATE, MOSS, PALE, PATCH, RUNOFF, RUST, SALTS, SEVEN, SOOT, THREE, TRAIN, TWELVE, type Spot, boxAt, matrixAt, noise, random } from "./place";
 import { movers, onMover } from "./movers";
 import { PLACES, placeAt } from "../places";
-import type { Round } from "./people";
+import type { Person, Round } from "./people";
 import { SHAPES as COMMON, type Shape, part } from "./shapes";
 import { foundations, mills } from "./streets";
 import type { Chimney } from "./rings";
@@ -74,6 +74,12 @@ function createTools() {
   const known: { who: string; at: Vector3; turn: number }[] = [];
   /** One of the named people stands here, and looks toward a spot. */
   const meet = (who: string, at: Vector3, toward: Vector3) => known.push({ who, at, turn: Math.atan2(at.x - toward.x, at.z - toward.z) });
+  /** Those in the water, at the height of its surface. */
+  const swimmers: Pick<Person, "who" | "move" | "at" | "turn" | "beat" | "round">[] = [];
+  /** Someone swims up and down a lane, `late` seconds ahead of the clock. */
+  const swim = (who: string, move: "crawl" | "breaststroke", round: Round, late: number) => swimmers.push({ who, move, at: round.from, turn: 0, beat: late, round });
+  /** Someone rests with their left hand on the rim of a pool. */
+  const linger = (who: string, at: Vector3, turn: number) => swimmers.push({ who, move: "hold", at, turn, beat: 0 });
   const rounds: Round[] = [];
   const stroll = (from: Vector3, to: Vector3, wide = 1) => rounds.push({ from, to, wide });
   /** Where many feet have passed, so that the paving is polished there. */
@@ -223,7 +229,7 @@ function createTools() {
       build("concrete_dark", boxAt(x, foot + 0.4, z, 2, 0.6, 2));
     }
   };
-  return { lamps, pools, vents, crowds, gather, known, meet, rounds, stroll, treads, tread, hollows, hollow, light, pool, solid, spots, place, put, built, casts, trim, build, marks, mark, holds, nextBeam, hold, lineUp, blocks, floorAt, pier, pierLamp, carry, main };
+  return { lamps, pools, vents, crowds, gather, known, meet, swimmers, swim, linger, rounds, stroll, treads, tread, hollows, hollow, light, pool, solid, spots, place, put, built, casts, trim, build, marks, mark, holds, nextBeam, hold, lineUp, blocks, floorAt, pier, pierLamp, carry, main };
 }
 export type Tools = ReturnType<typeof createTools>;
 

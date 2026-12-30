@@ -3,7 +3,8 @@ import * as THREE from "three";
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 import { paint, posedDepth } from "../look/paint";
 import { loadModel, SHADOW_LAYER } from "./models";
-import { NAMED, PEOPLE, along, people } from "./people";
+import { underwater } from "../places/baths/draw";
+import { NAMED, PEOPLE, SWIMMERS, along, people } from "./people";
 import { matrixAt } from "./place";
 
 /** How far away each level of detail is used, and how far away people still throw a shadow. */
@@ -130,6 +131,12 @@ async function castOf(name: string, most: number, common: Moves) {
   const surface = paint(`person-${name}`, { bones: table });
   const level = (detail: string) => skins.find((skin) => skin.name === detail)!;
   const cast = { clips: moves.clips, near: [draw(level("near"), surface)], mid: [draw(level("mid"), surface)], far: [draw(level("far"), surface)], shadow: [shade(level("far"), surface)] };
+  if (SWIMMERS.includes(name)) {
+    const below = underwater(`person-${name}`, table);
+    for (const detail of ["near", "mid", "far"] as const) cast[detail].push(draw(level(detail), below));
+    // The water hides their shadows.
+    cast.shadow = [];
+  }
   if (own) {
     const gear = crew(own.scene, moves, most);
     for (const skin of gear.skins) {
@@ -141,8 +148,8 @@ async function castOf(name: string, most: number, common: Moves) {
   return cast;
 }
 
-/** Named people stationed > 280 m from the start (beyond `REACH.far = 110 m`), streamed in right after frame 1. */
-const FAR_PEOPLE = new Set(["oma", "ama", "halibut"]);
+/** People more than 260 m from the start (beyond `REACH.far = 110 m`), streamed in right after frame 1. */
+const FAR_PEOPLE = new Set([...NAMED, ...SWIMMERS]);
 
 /** Those nearby who stand still turn to watch Pim go by, and some hop when it was close. */
 export async function drawPeople() {
@@ -190,7 +197,7 @@ export async function drawPeople() {
         if (round) ({ at, turn } = along(round, (time + p.beat) * clip.speed * scale));
         const distance = Math.hypot(at.x - eye.x, at.y + 1.6 - eye.y, at.z - eye.z);
         if (distance > REACH.far) return;
-        if (!round) {
+        if (!round && p.move !== "hold") {
           const near = distance < 16;
           const wanted = near ? Math.atan2(at.x - eye.x, at.z - eye.z) : p.turn;
           turn = p.now += Math.atan2(Math.sin(wanted - p.now), Math.cos(wanted - p.now)) * Math.min(1, passed * (near ? 7 : 1.5));
